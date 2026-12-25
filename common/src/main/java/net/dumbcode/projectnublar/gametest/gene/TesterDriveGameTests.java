@@ -11,8 +11,12 @@ import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -44,17 +48,24 @@ public final class TesterDriveGameTests {
     /** An edit inside the slider range at 100 % DNA, in percent. */
     private static final double SMALL_EDIT = 5;
 
-    /** The edits of the horn set and the horn colour, one each. */
-    private static final int HORN_EDITS = 2;
+    /** The edits of the horn set, the horn colour and the yellow tips, one each. */
+    private static final int HORN_EDITS = 3;
+
+    /** The edit of the pigment pick: an animal has one picked condition at most. */
+    private static final int PIGMENT_EDITS = 1;
+
+    /** Every condition that the Pigment row can offer. */
+    private static final int CONDITIONS = 14;
 
     private TesterDriveGameTests() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * The command's drive opens the edit of each gene, the colours, the Phenotype gene and the
-     * special genes of every dinosaur, and the two horn lists of the Triceratops only. It has an
-     * edit slot for each edit, and the server's check takes a genome with all of them at once.
+     * The command's drive opens the edit of each gene, the colours, the Phenotype gene with every
+     * pigment condition and the special genes of every dinosaur, and the three horn lists of the
+     * Triceratops only. It has an edit slot for each edit, and the server's check takes a genome
+     * with all of them at once.
      */
     public static void theDriveOpensEveryEdit(GameTestHelper helper) {
         Set<EntityType<?>> dinosaurs =
@@ -85,7 +96,11 @@ public final class TesterDriveGameTests {
         helper.assertTrue(EditRules.canEdit(FULL_PERCENT, gates), "no gene edit" + of);
         helper.assertTrue(
                 EditRules.canColourFreely(drive, FULL_PERCENT, gates), "no free colour" + of);
-        int mostEdits = HORN_EDITS + EditRules.specialSlots(FULL_PERCENT, gates);
+        helper.assertValueEqual(
+                EditRules.pigmentEntries(dinosaur, drive).size(),
+                CONDITIONS,
+                "the unlocked conditions" + of);
+        int mostEdits = HORN_EDITS + PIGMENT_EDITS + EditRules.specialSlots(FULL_PERCENT, gates);
         for (Genes.Gene gene : GeneInit.getList()) {
             if (gene.kind() != GeneKind.GENDER && hasSource(gene, table)) {
                 helper.assertTrue(
@@ -118,7 +133,7 @@ public final class TesterDriveGameTests {
             boolean open =
                     switch (choice) {
                         case PHENOTYPE, SPECIAL_GENE -> true;
-                        case HORN_SET, HORN_COLOUR -> horns;
+                        case HORN_SET, HORN_COLOUR, YELLOW_TIPS -> horns;
                     };
             helper.assertValueEqual(
                     EditRules.isOpen(choice, FULL_PERCENT, species, gates),
@@ -143,7 +158,10 @@ public final class TesterDriveGameTests {
         return DriveData.fromStack(drive);
     }
 
-    /** Returns a genome with an edit of each gene that the species may edit, and a sure gender. */
+    /**
+     * Returns a genome with an edit of each gene that the species may edit, a sure gender, a
+     * pigment pick and, for a species with horns, a pick from each horn list.
+     */
     private static DinoData editOfEverything(
             EntityType<?> dinosaur, BaseSpecies species, GeneTable table) {
         DinoData wish = new DinoData();
@@ -157,7 +175,20 @@ public final class TesterDriveGameTests {
         }
         DinoData male = wish.withGenderChoice(GenderChoice.MALE, true);
         List<VariantLayer> layers = EditRules.colourLayers(male, species);
-        return male.withLayerColours(Map.of(layers.getFirst(), LayerColour.of(0x3A5F2B)));
+        return male.withLayerColours(Map.of(layers.getFirst(), LayerColour.of(0x3A5F2B)))
+                .withLookChoices(looksOfEverything(species));
+    }
+
+    private static LookChoices looksOfEverything(BaseSpecies species) {
+        Phenotype albino = Phenotype.NONE.withPigment(PigmentCondition.ALBINO);
+        return species.hornLists()
+                ? new LookChoices(
+                        albino,
+                        Optional.of(HornLook.SETS.getFirst()),
+                        Optional.of(HornLook.COLOURS.getFirst()),
+                        Optional.of(true),
+                        List.of())
+                : LookChoices.NONE.withPhenotype(albino);
     }
 
     /** Returns whether a drive can isolate the gene: an animal gives it, or fish colours do. */

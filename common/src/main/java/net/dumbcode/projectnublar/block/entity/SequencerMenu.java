@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
@@ -9,7 +11,10 @@ import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -34,7 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #getDataSlot}, at the {@code DATA_} indices of {@link SequencerBlockEntity}).
  *
  * <p>The screen's buttons reach the server through {@code clickMenuButton} with the ids of {@link
- * MenuButton}; the tab ids change nothing on the server. The colour buttons go to the server hook
+ * MenuButton}; the tab ids change nothing on the server. The colour buttons of the Edit tab come in
+ * a payload of their own, as they name the dinosaur that the tab shows, and go to the server hook
  * that the loader's set-up sets ({@link #setColourButtons}).
  *
  * <p>On the server the menu sends its player the Edit tab's view of the Sequencer through a second
@@ -43,16 +49,12 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class SequencerMenu extends MachineMenu {
     /**
-     * The screen sends fixed {@code clickMenuButton} ids. The tabs use 100–102, the Edit colour
-     * buttons use 103–105 and Cancel uses 106.
+     * The screen sends fixed {@code clickMenuButton} ids. The tabs use 100–102 and Cancel uses 106.
      */
     public enum MenuButton {
         SEQUENCE_TAB(100),
         EDIT_TAB(101),
         SYNTH_TAB(102),
-        COLOUR_NATURAL(103),
-        COLOUR_RANDOM(104),
-        COLOUR_RESET(105),
         CANCEL_SYNTH(106);
 
         private final int id;
@@ -67,15 +69,42 @@ public final class SequencerMenu extends MachineMenu {
         }
     }
 
-    /** The colour buttons of the Edit tab, which {@link #colourButtons} answers. */
-    private static final List<MenuButton> COLOUR_BUTTONS =
-            List.of(MenuButton.COLOUR_NATURAL, MenuButton.COLOUR_RANDOM, MenuButton.COLOUR_RESET);
+    /** The colour buttons of the Edit tab, which {@link #pressColourButton} takes. */
+    public enum ColourButton {
+        /** Rolls the palettes of the species. */
+        NATURAL(0),
+        /** Rolls each colour layer. */
+        RANDOM(1),
+        /** Gives the species default. */
+        RESET(2);
+
+        private static final ColourButton[] allButtons = values();
+
+        /** The button on the wire, by its own id, never by its place in the enum. */
+        public static final StreamCodec<ByteBuf, ColourButton> STREAM_CODEC =
+                ByteBufCodecs.idMapper(ColourButton::byId, button -> button.id);
+
+        private final int id;
+
+        ColourButton(int id) {
+            this.id = id;
+        }
+
+        private static ColourButton byId(int id) {
+            for (ColourButton button : allButtons) {
+                if (button.id == id) {
+                    return button;
+                }
+            }
+            throw new DecoderException("unknown colour button id " + id);
+        }
+    }
 
     /**
      * What the server does at a press of a colour button: nothing until the loader's set-up sets it
      * ({@link #setColourButtons}). Set once at set-up, read on the server thread.
      */
-    private static ColourButtons colourButtons = (player, menu, sequencer, button) -> {};
+    private static ColourButtons colourButtons = (player, menu, sequencer, button, shown) -> {};
 
     /**
      * What sends a player the Edit tab's view: nothing until the loader's set-up sets it ({@link
@@ -282,10 +311,10 @@ public final class SequencerMenu extends MachineMenu {
     }
 
     /**
-     * Cancels a run for {@link MenuButton#CANCEL_SYNTH} and hands colour buttons to the server hook
-     * ({@link #setColourButtons}). Accepts the tab ids and does nothing for them.
+     * Cancels a run for {@link MenuButton#CANCEL_SYNTH}. Accepts the tab ids and does nothing for
+     * them.
      *
-     * @return true for a tab, colour button or Cancel
+     * @return true for a tab or Cancel
      */
     @Override
     public boolean clickMenuButton(Player player, int id) {
@@ -293,17 +322,22 @@ public final class SequencerMenu extends MachineMenu {
             this.sequencer.cancelSynthesis();
             return true;
         }
-        for (MenuButton button : COLOUR_BUTTONS) {
-            if (id == button.getId()) {
-                if (player instanceof ServerPlayer serverPlayer) {
-                    colourButtons.press(serverPlayer, this, this.sequencer, button);
-                }
-                return true;
-            }
-        }
         return id == MenuButton.SEQUENCE_TAB.getId()
                 || id == MenuButton.EDIT_TAB.getId()
                 || id == MenuButton.SYNTH_TAB.getId();
+    }
+
+    /**
+     * Hands a press of a colour button to the server hook ({@link #setColourButtons}). The server
+     * thread only.
+     *
+     * @param player the player of this menu
+     * @param button the colour button
+     * @param shown the dinosaur that the player's Edit tab shows, which the Sequencer allows
+     *     ({@link SequencerBlockEntity#checkShown})
+     */
+    public void pressColourButton(ServerPlayer player, ColourButton button, EntityType<?> shown) {
+        colourButtons.press(player, this, this.sequencer, button, shown);
     }
 
     /** Sends everything to the client as the framework does, then the Edit tab's view. */
@@ -339,8 +373,7 @@ public final class SequencerMenu extends MachineMenu {
      * Sets what the server does at a press of a colour button. Each loader's common set-up sets it
      * once, so this class names no class of the network packages (no package cycle).
      *
-     * @param handler answers each press of {@link MenuButton#COLOUR_NATURAL}, {@link
-     *     MenuButton#COLOUR_RANDOM} and {@link MenuButton#COLOUR_RESET}
+     * @param handler answers each press of a {@link ColourButton}
      */
     public static void setColourButtons(ColourButtons handler) {
         colourButtons = Objects.requireNonNull(handler, "handler");
@@ -380,11 +413,13 @@ public final class SequencerMenu extends MachineMenu {
          * @param menu the player's open Sequencer menu
          * @param sequencer the Sequencer of the menu
          * @param button the colour button
+         * @param shown the dinosaur that the player's Edit tab shows
          */
         void press(
                 ServerPlayer player,
                 SequencerMenu menu,
                 SequencerBlockEntity sequencer,
-                MenuButton button);
+                ColourButton button,
+                EntityType<?> shown);
     }
 }

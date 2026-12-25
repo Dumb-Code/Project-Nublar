@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import io.netty.buffer.ByteBufUtil;
@@ -50,12 +51,17 @@ public final class SpeciesValidation {
     private static final String FAMILIES_FIELD = "look.colour_families";
     private static final String LINKS_FIELD = "look.colour_links";
     private static final String NAMED_VARIANTS_FIELD = "look.named_variants";
+    /** The least colour strength of a male: below it he is grey. */
+    private static final double MIN_COLOUR_STRENGTH = 0.1;
+    /** The largest space that the model of a skin set can need, in blocks. */
+    private static final double MAX_BOUNDS_BLOCKS = 64;
     /** The largest hue span of a family: half a turn to each side reaches every hue. */
     private static final int MAX_HUE_SPAN = 180;
 
     /** Backlog M0.B00: sizes 0.01 to 15 blocks. */
     private static final double MIN_SIZE_BLOCKS = 0.01;
     private static final double MAX_SIZE_BLOCKS = 15;
+    private static final String SIZE_WEIGHTS_FIELD = "growth.gender_size_weights";
     /** A young animal is not larger than the adult: 8 for 0.08 is a typing error. */
     private static final double MAX_YOUNG_SIZE_RATIO = 1;
     private static final String YOUNG_SIZE_RATIO_RULE =
@@ -140,6 +146,25 @@ public final class SpeciesValidation {
     }
 
     /**
+     * Returns every key of one object of a species file that the codec does not know, as {@link
+     * #unknownKeys(JsonObject)} does for a whole file.
+     *
+     * @param path   the path of the object in the file, such as {@code look.variants[1]}
+     * @param record the object
+     * @return the paths of the unknown keys, empty when there are none; unmodifiable
+     * @throws IllegalArgumentException if a species file has no such object
+     */
+    public static List<String> unknownKeys(String path, JsonObject record) {
+        Set<String> known = recordKeysAt(path);
+        if (known == null) {
+            throw new IllegalArgumentException("No object of a species file: " + path);
+        }
+        List<String> unknown = new ArrayList<>();
+        addUnknown(path, record, known, unknown);
+        return List.copyOf(unknown);
+    }
+
+    /**
      * Returns the path of every key that {@link #unknownKeys} accepts in a species file: the keys
      * at the root with the two {@link #LOAD_CONDITION_KEYS}, the keys of each block and the keys of
      * each record nested in a block. A key inside a list entry has no list index:
@@ -164,12 +189,19 @@ public final class SpeciesValidation {
                 unknown.add(keyPath);
                 continue;
             }
-            // A record inside a list entry is known by its path without the list indices.
-            Set<String> recordKeys = RECORD_KEYS.get(LIST_INDEX.matcher(keyPath).replaceAll(""));
+            Set<String> recordKeys = recordKeysAt(keyPath);
             if (recordKeys != null) {
                 addUnknownInRecord(keyPath, entry.getValue(), recordKeys, unknown);
             }
         }
+    }
+
+    /**
+     * The known keys of the object at {@code path}; null for a value that is no such object. An
+     * object inside a list entry is known by its path without the list indices.
+     */
+    private static @Nullable Set<String> recordKeysAt(String path) {
+        return RECORD_KEYS.get(LIST_INDEX.matcher(path).replaceAll(""));
     }
 
     /**
@@ -197,7 +229,8 @@ public final class SpeciesValidation {
      * {@code field=<key> value=<value> rule=<rule>}, the key as {@code <block>.<key>}. The rules:
      * every number is finite (no NaN or infinity, at any level; such a number breaks only this
      * rule); each {@code _min} at most its {@code _max} (group size, clutch, height range, depth,
-     * intelligence rating); base height and height range 0.01 to 15 blocks;
+     * intelligence rating); base height and height range 0.01 to 15 blocks, and each
+     * {@code growth.gender_size_weights} times the base height too;
      * {@code growth.growth_days} not negative (0 makes each animal an adult at once); both
      * {@code growth.young_size_ratios} above 0 and at most 1, and the hatchling's at most the
      * infant's; no negative stat;
@@ -215,6 +248,7 @@ public final class SpeciesValidation {
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
      * most 0.6 of half of it; {@code behaviour.lead_snap_distance} 4 to 32; a clade in one of the
      * three prey lists at most; each number of {@code mouth.spit_opening} -16 to 16;
+     * {@code eyeshine.pupil} 0 to 1;
      * any named {@code look.egg_model} in {@link EggModels#all()}; each
      * {@code look.palettes} layer listed once, with palettes or an offset (not both, not neither),
      * each of its palettes weighing more than 0, and an offset from a layer of the same variant
@@ -225,13 +259,16 @@ public final class SpeciesValidation {
      * no link follower in a family or as the lead of a link; each {@code look.named_variants} id
      * listed once, with at least one gene and with the skin of a {@code look.variants} entry or the
      * own set ({@link #unknownSkins}). When the palettes, families and links break no rule, each
-     * layer must also have a shade of its own for each sex ({@link ColourSolve}), with each
-     * repeated palette counted one time.
+     * layer that a whole animal of the base set draws must also have a shade of its own for each
+     * sex ({@link ColourSolve}), with each repeated palette counted one time.
      *
      * <p>Each text that {@link SpeciesProjection} sends to the clients is at most as long as its
-     * wire codec allows, in UTF-8 bytes: {@code entity_type} 64, {@code fossil.period} 32, each
-     * {@code look.variants} id 32, {@code look.egg_model} 64, and in each {@code look.palettes}
-     * entry the variant 32 and the layer 64. So a file that loads can always be sent.
+     * wire codec allows, in UTF-8 bytes: {@code entity_type} 64, {@code fossil.period} 32,
+     * {@code look.egg_model} 64, and in each {@code look.palettes} entry the variant 32 and the
+     * layer 64. So a file that loads can always be sent.
+     *
+     * <p>The entries of {@code look.variants} have rules of their own ({@link #variantBreaks} and
+     * {@link #overrideBreaks}), because a mistake in one does not stop the file.
      *
      * <p>This form checks the shades with the default {@code colors} values.
      *
@@ -281,6 +318,8 @@ public final class SpeciesValidation {
         checkNamedSpecies(data, breaks);
         checkPreyLists(data.diet(), breaks);
         data.mouth().spitOpening().ifPresent(opening -> checkSpitOpening(opening, breaks));
+        data.eyeshine().ifPresent(
+                eyeshine -> breaks.within("eyeshine.pupil", eyeshine.pupil(), 0, 1));
         data.look().eggModel().filter(model -> !EggModels.all().contains(model))
                 .ifPresent(model -> breaks.add("look.egg_model", model, "known egg model"));
         int breaksBefore = breaks.messages().size();
@@ -295,6 +334,77 @@ public final class SpeciesValidation {
         breaks.within("look.colour_range", data.look().colourRange(), 0, MAX_COLOUR_RANGE);
         checkNamedVariants(data.look(), breaks);
         checkSyncedTexts(data, breaks);
+        return breaks.messages();
+    }
+
+    /**
+     * Returns one message per rule that an entry of {@code look.variants} breaks, in the form of
+     * {@link #ruleBreaks}: the id and the texture folder at most 32 UTF-8 bytes, the texture folder
+     * only characters of an {@link Identifier} path, each biome group a known one
+     * ({@link BiomeGroup}), {@code male_colour_strength} 0.1 to 1; and for a model of its own the
+     * name of its files at most 64 UTF-8 bytes, {@code height_blocks} 0.01 to 15 and both bounds
+     * above 0 and at most 64. An entry that breaks one gives no skin set; its file still loads.
+     * {@link #overrideBreaks} checks the overrides.
+     *
+     * @param path    the path of the entry in the file, such as {@code look.variants[1]}
+     * @param variant the decoded entry
+     * @return the messages, empty when the entry breaks no rule; unmodifiable
+     */
+    public static List<String> variantBreaks(String path, SpeciesData.Variant variant) {
+        Breaks breaks = new Breaks();
+        addNotFinite(path, encoded(SpeciesData.Variant.CODEC, variant), breaks);
+        breaks.atMostBytes(path + ".id", variant.id(), SpeciesProjection.MAX_VARIANT_BYTES);
+        String textureSet = variant.textureSet();
+        breaks.atMostBytes(path + ".texture_set", textureSet, SkinSet.MAX_TEXTURE_SET_BYTES);
+        if (!Identifier.isValidPath(textureSet)) {
+            breaks.add(path + ".texture_set", textureSet, "only [a-z0-9/._-]");
+        }
+        for (String group : variant.biomeGroups()) {
+            if (BiomeGroup.byName(group) == null) {
+                breaks.add(path + ".biome_groups", group, "a known fossil biome group");
+            }
+        }
+        breaks.within(path + ".male_colour_strength", variant.maleColourStrength(),
+                MIN_COLOUR_STRENGTH, SkinSet.FULL_COLOUR_STRENGTH);
+        variant.model().ifPresent(model -> checkModel(path + ".model", model, breaks));
+        return breaks.messages();
+    }
+
+    private static void checkModel(String path, SkinModel model, Breaks breaks) {
+        breaks.atMostBytes(path + ".files", model.files().toString(), SkinModel.MAX_FILES_BYTES);
+        breaks.within(path + ".height_blocks", model.heightBlocks(), MIN_SIZE_BLOCKS,
+                MAX_SIZE_BLOCKS);
+        String rule = "above 0 and at most " + MAX_BOUNDS_BLOCKS;
+        breaks.aboveZeroAtMost(path + ".bounds_width", model.boundsWidth(), MAX_BOUNDS_BLOCKS,
+                rule);
+        breaks.aboveZeroAtMost(path + ".bounds_height", model.boundsHeight(), MAX_BOUNDS_BLOCKS,
+                rule);
+    }
+
+    /**
+     * Returns one message per rule that the animals of a skin set would break with the overrides of
+     * the set: the rules of the {@code growth}, {@code movement} and {@code body} blocks, for the
+     * blocks of the species with the overrides laid over them. So the size weights of the species
+     * also hold for the height of the set. One rule is for the override alone, because the species
+     * key has no range: {@code movement.walk_to_run_switch_speed} 0.5 to 12. A message names a key
+     * as the rules of the blocks do, such as {@code growth.base_height_blocks}. A set that breaks a
+     * rule has the values of its species.
+     *
+     * @param species   the species record; its own blocks break no rule
+     * @param overrides the overrides of the set
+     * @return the messages, empty when they break no rule; unmodifiable
+     */
+    public static List<String> overrideBreaks(SpeciesData species,
+                                              SkinProfile.Overrides overrides) {
+        Breaks breaks = new Breaks();
+        addNotFinite("", encoded(SkinProfile.Overrides.CODEC, overrides), breaks);
+        checkGrowth(overrides.growth().over(species.growth()), breaks);
+        checkMovement(overrides.movement().over(species.movement()), breaks);
+        overrides.movement().walkToRunSwitchSpeed().ifPresent(speed -> breaks.within(
+                "movement.walk_to_run_switch_speed", speed, MIN_BODY_SPEED, MAX_RUN_SPEED));
+        // No rule of the body joins two of its values, so those of the species need no second look.
+        SkinProfile.BodyValues body = overrides.body();
+        checkBodyValues(body.accelerationTicks(), body.wadeShare(), body.waterline(), breaks);
         return breaks.messages();
     }
 
@@ -336,10 +446,13 @@ public final class SpeciesValidation {
      * file form, so a new key of any block, map or list is checked with no change here.
      */
     private static void checkFinite(SpeciesData data, Breaks breaks) {
-        JsonElement file = SpeciesData.CODEC.encodeStart(JsonOps.INSTANCE, data)
+        addNotFinite("", encoded(SpeciesData.CODEC, data), breaks);
+    }
+
+    private static <T> JsonElement encoded(Codec<T> codec, T value) {
+        return codec.encodeStart(JsonOps.INSTANCE, value)
                 .getOrThrow(message -> new IllegalStateException(
                         "A species record does not encode: " + message));
-        addNotFinite("", file, breaks);
     }
 
     private static void addNotFinite(String path, JsonElement element, Breaks breaks) {
@@ -395,6 +508,43 @@ public final class SpeciesValidation {
         breaks.within("breeding.lab_hatch_success", breeding.labHatchSuccess(), 0, MAX_CHANCE);
     }
 
+    /**
+     * Returns one message per size weight of a sex that breaks its rule: an average adult of the sex
+     * is 0.01 to 15 blocks high, as every adult. So a weight is above 0 and finite.
+     *
+     * @param weights          the {@code growth.gender_size_weights} of a species
+     * @param baseHeightBlocks the {@code growth.base_height_blocks} of the species
+     * @return the messages, empty when the weights break no rule; unmodifiable
+     */
+    static List<String> sizeWeightBreaks(
+            SpeciesData.GenderSizeWeights weights, double baseHeightBlocks) {
+        Breaks breaks = new Breaks();
+        addNotFinite(SIZE_WEIGHTS_FIELD, encoded(SpeciesData.GenderSizeWeights.CODEC, weights),
+                breaks);
+        checkSizeWeights(weights, baseHeightBlocks, breaks);
+        return breaks.messages();
+    }
+
+    private static void checkSizeWeights(
+            SpeciesData.GenderSizeWeights weights, double baseHeightBlocks, Breaks breaks) {
+        checkSizeWeight("male", weights.male(), baseHeightBlocks, breaks);
+        checkSizeWeight("female", weights.female(), baseHeightBlocks, breaks);
+    }
+
+    private static void checkSizeWeight(
+            String sex, double weight, double baseHeightBlocks, Breaks breaks) {
+        // A base height outside the range has its own message.
+        boolean isBaseGood = baseHeightBlocks >= MIN_SIZE_BLOCKS
+                && baseHeightBlocks <= MAX_SIZE_BLOCKS;
+        double height = weight * baseHeightBlocks;
+        if (isBaseGood && Double.isFinite(weight)
+                && (height < MIN_SIZE_BLOCKS || height > MAX_SIZE_BLOCKS)) {
+            breaks.add(SIZE_WEIGHTS_FIELD + "." + sex, weight,
+                    "times growth.base_height_blocks (" + baseHeightBlocks + ") within "
+                            + MIN_SIZE_BLOCKS + " to " + MAX_SIZE_BLOCKS);
+        }
+    }
+
     private static void checkGrowth(SpeciesData.Growth growth, Breaks breaks) {
         breaks.within("growth.base_height_blocks", growth.baseHeightBlocks(), MIN_SIZE_BLOCKS,
                 MAX_SIZE_BLOCKS);
@@ -408,6 +558,8 @@ public final class SpeciesValidation {
             breaks.minNotAboveMax("growth.height_range_min", min.orElseThrow(),
                     "growth.height_range_max", max.orElseThrow());
         }
+        growth.genderSizeWeights().ifPresent(weights ->
+                checkSizeWeights(weights, growth.baseHeightBlocks(), breaks));
 
         breaks.notNegative("growth.growth_days", growth.growthDays());
         SpeciesData.YoungSizeRatios young = growth.youngSizeRatios();
@@ -485,11 +637,17 @@ public final class SpeciesValidation {
     private static void checkBody(SpeciesData.Body body, Breaks breaks) {
         body.adultMassKg().ifPresent(mass -> breaks.within("body.adult_mass_kg", mass,
                 WeightClass.MIN_ADULT_MASS_KG, WeightClass.MAX_ADULT_MASS_KG));
-        body.accelerationTicks().ifPresent(ticks -> breaks.within("body.acceleration_ticks", ticks,
+        checkBodyValues(body.accelerationTicks(), body.wadeShare(), body.waterline(), breaks);
+    }
+
+    private static void checkBodyValues(Optional<Integer> accelerationTicks,
+                                        Optional<Double> wadeShare, Optional<Double> waterline,
+                                        Breaks breaks) {
+        accelerationTicks.ifPresent(ticks -> breaks.within("body.acceleration_ticks", ticks,
                 WeightClass.MIN_ACCELERATION_TICKS, WeightClass.MAX_ACCELERATION_TICKS));
-        body.wadeShare().ifPresent(share -> breaks.within("body.wade_share", share,
+        wadeShare.ifPresent(share -> breaks.within("body.wade_share", share,
                 WeightClass.MIN_WADE_SHARE, WeightClass.MAX_WADE_SHARE));
-        body.waterline().ifPresent(share -> breaks.within("body.waterline", share,
+        waterline.ifPresent(share -> breaks.within("body.waterline", share,
                 WeightClass.MIN_WATERLINE, WeightClass.MAX_WATERLINE));
     }
 
@@ -781,10 +939,6 @@ public final class SpeciesValidation {
         SpeciesData.Look look = data.look();
         look.eggModel().ifPresent(model -> breaks.atMostBytes("look.egg_model", model.toString(),
                 SpeciesProjection.MAX_EGG_MODEL_BYTES));
-        for (int i = 0; i < look.variants().size(); i++) {
-            breaks.atMostBytes("look.variants[" + i + "].id", look.variants().get(i).id(),
-                    SpeciesProjection.MAX_VARIANT_BYTES);
-        }
         for (int i = 0; i < look.palettes().size(); i++) {
             VariantLayer key = look.palettes().get(i).key();
             String field = PALETTES_FIELD + "[" + i + "]";
@@ -798,11 +952,12 @@ public final class SpeciesValidation {
     private static void checkShades(SpeciesData data, ColourGates colours, Breaks breaks) {
         SpeciesData.Look look = data.look().withoutRepeats();
         for (Gender sex : Gender.values()) {
-            ColourSolve.unsolvedLayer(look, sex, colours).ifPresent(layer -> breaks.add(
-                    PALETTES_FIELD, nameOf(layer), "a palette color of this layer of a "
-                            + sex.getSerializedName() + " " + data.entityType() + " is at least "
-                            + colours.minDifference()
-                            + " (delta E 2000) from the layers before it"));
+            ColourSolve.unsolvedLayer(data.entityType(), look, sex, colours).ifPresent(
+                    layer -> breaks.add(PALETTES_FIELD, nameOf(layer),
+                            "a palette color of this layer of a " + sex.getSerializedName() + " "
+                                    + data.entityType() + " is at least "
+                                    + colours.minDifference()
+                                    + " (delta E 2000) from the layers before it"));
         }
     }
 

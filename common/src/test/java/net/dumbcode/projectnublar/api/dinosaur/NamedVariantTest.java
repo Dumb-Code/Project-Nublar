@@ -38,6 +38,13 @@ class NamedVariantTest {
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000d024");
     private static final String SORNA = "sorna";
     private static final String NUBLAR = "nublar";
+
+    /** The skin sets that a species file lists: sorna of the forest and nublar of the plains. */
+    private static final List<SpeciesData.Variant> TWO_SETS =
+            List.of(
+                    new SpeciesData.Variant(SORNA, "forest", SORNA),
+                    new SpeciesData.Variant(NUBLAR, "plains", NUBLAR));
+
     private static final int TURTLE_RGB = 0x2E5A1C;
 
     private static Genes.Gene aggression;
@@ -409,7 +416,7 @@ class NamedVariantTest {
                 below);
     }
 
-    /** A species with no listed variant, as each of the six, prints the stored genome itself. */
+    /** A species with the base set alone prints the stored genome itself. */
     @Test
     void printedGenomeOfASpeciesWithNoVariantIsTheStoredGenome() {
         DinoData stored = clean();
@@ -422,8 +429,8 @@ class NamedVariantTest {
     }
 
     /**
-     * Below 100 % the clone has the variant of the drive's biomes, and equal shares give the own
-     * set (D180). At 100 % the genome keeps its own pick.
+     * The clone has the skin set of the drive's biomes, and equal shares give the base set (D180).
+     * With no pick that is so at 100 % too.
      */
     @Test
     void printedGenomeTakesTheBiomeVariantBelowFullDna() {
@@ -434,8 +441,9 @@ class NamedVariantTest {
 
         assertEquals(Optional.of(NUBLAR), printedVariant(stored, plains));
         assertEquals(8_000, even.speciesHundredths(EntityTypes.HORSE), "the even drive is at 80 %");
-        assertEquals(Optional.empty(), printedVariant(stored, even));
-        assertEquals(Optional.empty(), printedVariant(stored, full));
+        assertEquals(Optional.of(""), printedVariant(stored, even));
+        assertEquals(10_000, full.speciesHundredths(EntityTypes.HORSE), "the full drive");
+        assertEquals(Optional.of(NUBLAR), printedVariant(stored, full));
         assertEquals(clean(), stored, "the stored genome does not change");
     }
 
@@ -472,7 +480,8 @@ class NamedVariantTest {
                 List.of(),
                 Map.of(),
                 List.of(named),
-                List.of());
+                LookRowsTest.setsOf(),
+                (set, model, sex) -> List.of(LookRowsTest.row("base")));
     }
 
     /**
@@ -489,7 +498,7 @@ class NamedVariantTest {
                 new SpeciesData.Look(
                         Optional.empty(),
                         LayerColour.MAX_RGB,
-                        twoSets().variantData(),
+                        TWO_SETS,
                         layers,
                         SpeciesData.Look.DEFAULT_COLOUR_RANGE,
                         List.of(),
@@ -498,13 +507,14 @@ class NamedVariantTest {
                 true,
                 false,
                 false,
-                List.of(SORNA, NUBLAR),
+                List.of(VariantLayer.OWN_SET, SORNA, NUBLAR),
                 BaseSpecies.colourLayersOf(look),
                 BaseSpecies.LookLists.NONE,
                 List.of(),
                 BaseSpecies.colourUnitsOf(look),
                 List.of(named),
-                twoSets().variantData());
+                twoSets().sets(),
+                (set, model, sex) -> List.of(LookRowsTest.row("base"), LookRowsTest.row("belly")));
     }
 
     /** A layer painted in a grey brown, with a median, so that it draws in its saved colour. */
@@ -542,21 +552,20 @@ class NamedVariantTest {
         return genome;
     }
 
-    /** A species with the variant sorna of the forest and nublar of the plains. */
+    /** A species with the sets sorna of the forest and nublar of the plains. */
     private static BaseSpecies twoSets() {
         return new BaseSpecies(
                 true,
                 false,
                 false,
-                List.of(SORNA, NUBLAR),
+                List.of(VariantLayer.OWN_SET, SORNA, NUBLAR),
                 List.of(),
                 BaseSpecies.LookLists.NONE,
                 List.of(),
                 Map.of(),
                 List.of(),
-                List.of(
-                        new SpeciesData.Variant(SORNA, "forest", SORNA),
-                        new SpeciesData.Variant(NUBLAR, "plains", NUBLAR)));
+                LookRowsTest.setsOf(TWO_SETS.toArray(SpeciesData.Variant[]::new)),
+                null);
     }
 
     /** The context of a full drive at the slider range {@code range} at 100 % DNA. */
@@ -575,7 +584,6 @@ class NamedVariantTest {
                         d.startingEditSlots(),
                         d.specialSlotThresholds(),
                         d.variationPercent(),
-                        d.morphChance(),
                         d.sliderRangeAtEditThreshold(),
                         range,
                         d.previewCensorBelow(),

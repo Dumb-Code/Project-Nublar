@@ -1407,7 +1407,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
 
     /**
      * Walk the requested side step; wait while not idle (getting up, eating); give up after
-     * {@link #SIDE_STEP_MAX_TICKS} of walking (the wait does not count: a get-up alone takes about 69 ticks).
+     * {@link #SIDE_STEP_MAX_TICKS} of walking (the wait does not count: a get-up alone takes up to about 140 ticks).
      */
     private void continueSideStep(ServerLevel level, DinoGroup group, HerdBodies bodies, int self) {
         double dx = this.sideX - this.mob.getX();

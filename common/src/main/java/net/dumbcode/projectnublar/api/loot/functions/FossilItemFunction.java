@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.fossil.FortuneTierUp;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -19,7 +20,10 @@ import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunct
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
-/** Produces one fossil from the mined ore, applying Fortune to its quality. */
+/**
+ * Produces one fossil from the mined ore, applying Fortune to its quality. A fossil from a biome
+ * that favours a pigment condition remembers the biome ({@link PigmentBiomes#storedAt}).
+ */
 public final class FossilItemFunction extends LootItemConditionalFunction {
     public static final MapCodec<FossilItemFunction> MAP_CODEC =
             RecordCodecBuilder.mapCodec(i -> commonFields(i).apply(i, FossilItemFunction::new));
@@ -35,7 +39,8 @@ public final class FossilItemFunction extends LootItemConditionalFunction {
 
     @Override
     public Set<ContextKey<?>> getReferencedContextParams() {
-        return Set.of(LootContextParams.BLOCK_STATE, LootContextParams.TOOL);
+        return Set.of(LootContextParams.BLOCK_STATE, LootContextParams.ORIGIN,
+                LootContextParams.TOOL);
     }
 
     @Override
@@ -50,8 +55,11 @@ public final class FossilItemFunction extends LootItemConditionalFunction {
                         .getOrThrow(Enchantments.FORTUNE), tool);
         Quality quality = FortuneTierUp.apply(state.getValue(FossilBlock.QUALITY), fortune,
                 NublarConfig.fortuneTierUpChancePerLevel(), context.getRandom().nextDouble());
-        return FossilItem.create(block.species(), state.getValue(block.piece()), quality,
-                state.getValue(FossilBlock.BIOME_GROUP));
+        var group = state.getValue(FossilBlock.BIOME_GROUP);
+        var biome = PigmentBiomes.storedAt(context.getLevel(),
+                context.getOptionalParameter(LootContextParams.ORIGIN), group);
+        return FossilItem.create(block.species(), state.getValue(block.piece()), quality, group,
+                biome);
     }
 
     @Override

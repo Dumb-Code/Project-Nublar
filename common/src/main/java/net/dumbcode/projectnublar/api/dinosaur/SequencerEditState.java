@@ -1,6 +1,9 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.Objects;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -45,29 +48,47 @@ public final class SequencerEditState {
      * Returns what Begin gives a synthesis run: a copy of the Edit data, or the genome that Begin
      * makes of them for the drive in the slot ({@link EditRules#genomeToPrint}) as the server
      * stores it, with the drive's id. The hidden colours of the Edit data go with it, but a clean
-     * genome hides nothing. With no context, as for a base that is no dinosaur, the Edit data go as
-     * they are.
+     * genome hides nothing, such as the one for edits of another drive. With no context, as for a
+     * base that is no dinosaur, the Edit data go as they are.
+     *
+     * <p>With a context the run's genome also gets the pull of the fossil biomes of the drive in
+     * the slot ({@link DinoData#pigmentPull}), whatever drive the edits are of, because the hatch
+     * cannot read a drive. The tags of the server give the class of each biome that the fossils
+     * remember ({@link PigmentBiomes#classOfId}). The Edit data never hold a pull.
      *
      * @param stored the Sequencer's Edit data; not changed
+     * @param base the dinosaur base that the run prints ({@link DefaultBase#forEdits}): the one of
+     *     the Edit data, or another one for edits of another drive
      * @param hidden the hidden colours of the Edit data
      * @param context the drive in the slot, with its id, and the server's facts of the dinosaur
      *     base that the run prints; null for no dinosaur base
+     * @param registries the registries of the server, with the biome tags
      * @return the run's genome, a new object, and its hidden colours
      */
     public static RunStart runStart(
-            DinoData stored, HiddenColours hidden, @Nullable EditContext context) {
+            DinoData stored,
+            @Nullable EntityType<?> base,
+            HiddenColours hidden,
+            @Nullable EditContext context,
+            HolderLookup.Provider registries) {
         if (context == null) {
             return new RunStart(stored.copy(), hidden);
         }
-        DinoData chosen = EditRules.genomeToPrint(stored, context);
+        DinoData edits = EditRules.ownEdits(stored, context.drive(), base);
+        DinoData chosen = EditRules.genomeToPrint(edits, context);
+        PigmentPull pull =
+                PigmentPull.of(
+                        context.drive(),
+                        chosen.getBaseDino(),
+                        biome -> PigmentBiomes.classOfId(registries, biome));
         if (chosen == stored) {
-            return new RunStart(stored.copy(), hidden);
+            return new RunStart(stored.withPigmentPull(pull), hidden);
         }
-        // Below 100 % DNA a clean genome has the biome's variant too.
-        DinoData clean = DefaultBase.cleanGenome(stored.getBaseDino());
+        // With no pick a clean genome has the skin set of the drive's biome too.
+        DinoData clean = DefaultBase.cleanGenome(edits.getBaseDino());
         boolean isClean = chosen.equals(EditRules.genomeToPrint(clean, context));
         return new RunStart(
-                EditRules.storedGenome(chosen, context, chosen),
+                EditRules.storedGenome(chosen, context, chosen).withPigmentPull(pull),
                 isClean ? HiddenColours.NONE : hidden);
     }
 

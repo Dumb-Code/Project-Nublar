@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 public class GallimimusEntity extends HerbivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code GallimimusRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 1F;
+    public static final float ADULT_SCALE_OFFSET = 1F;
     /**
      * Adult box width, in blocks: the herd box, the same as the {@code sized()} value of the entity type.
      * Used in both size modes.
@@ -19,6 +19,10 @@ public class GallimimusEntity extends HerbivoreDinosaur {
      * {@code base_height_blocks} of its species file, 3.3.
      */
     private static final float BOX_HEIGHT = 2.6F;
+    /** The height of an adult of the size of {@link #BOX_HEIGHT}, in blocks: its head is above the box. */
+    private static final float ADULT_HEIGHT = 3.3F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code gallimimus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -36,7 +40,7 @@ public class GallimimusEntity extends HerbivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, ADULT_HEIGHT);
     }
 
     /**
@@ -45,11 +49,11 @@ public class GallimimusEntity extends HerbivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 }

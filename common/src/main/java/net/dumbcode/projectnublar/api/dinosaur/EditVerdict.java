@@ -10,7 +10,7 @@ public enum EditVerdict {
     OK,
     /**
      * The screen made the wish or the preset on an older view of the Sequencer: the drive data in
-     * the slot or the rules changed since (D927). The packet's handler refuses it before the check.
+     * the slot or the rules changed since (D927). The server refuses it before the check.
      */
     STALE_VIEW,
     /** A share or a gene value is not a number: NaN or infinite. */
@@ -66,7 +66,8 @@ public enum EditVerdict {
     /**
      * A look choice whose list is not open ({@link EditRules#isOpen}), or a pick that its list does
      * not hold ({@link EditRules#lookEntries}): only the Triceratops lists horns, and F2.7 fills
-     * the special list (decision 12).
+     * the special list (decision 12). Also a pigment condition that the drive has not unlocked
+     * ({@link EditRules#pigmentEntries}).
      */
     LOOK_CLOSED,
     /** A Variant pick or a fixed layer of a variant that the species does not list. */

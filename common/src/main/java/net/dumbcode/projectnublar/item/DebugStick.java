@@ -2,6 +2,9 @@ package net.dumbcode.projectnublar.item;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
+import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Dominance;
@@ -113,6 +116,7 @@ public class DebugStick extends Item {
                         + ", hunting: " + BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.HUNTING.get())
                         + ", next hunger tick in " + dinosaur.ticksToNextHungerTick() + " ticks");
                 lines.add(riskBehaviourLine(dinosaur));
+                lines.add(lookLine(dinosaur));
 
                 for (String line : lines) {
                     player.sendSystemMessage(Component.literal(line));
@@ -147,7 +151,24 @@ public class DebugStick extends Item {
         return "Risk behaviour: " + dinosaur.riskBehaviour().getSerializedName();
     }
 
-    /** Sneak and use in the air: switches the dinosaur colour layers off and on, to measure their frame-rate cost. */
+    /**
+     * Returns the info dump's line that names the skin set that the animal wears, its pigment copies
+     * and its pigment look, with its vitiligo as far as it has spread now
+     * ({@link HatchTrace#lookText}).
+     *
+     * @param dinosaur the animal
+     * @return the line
+     */
+    public static String lookLine(Dinosaur dinosaur) {
+        DinoData genome = dinosaur.getDinoData();
+        int vitiligoStep = genome.variation().pigmentLook().vitiligoStep(GrowthClock.now(dinosaur.level()));
+        return "Look: " + HatchTrace.lookText(dinosaur.skinSet().id(), genome, vitiligoStep);
+    }
+
+    /**
+     * Sneak and use in the air: while the layers are off, every dinosaur draws its base layer alone, to measure what
+     * the finished skins cost.
+     */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!player.isShiftKeyDown()) {
@@ -155,8 +176,8 @@ public class DebugStick extends Item {
         }
         if (level.isClientSide()) {
             DebugFlags.skipDinoColourLayers = !DebugFlags.skipDinoColourLayers;
-            player.sendOverlayMessage(Component.literal("Dinosaur colour layers: "
-                    + (DebugFlags.skipDinoColourLayers ? "off (measuring)" : "on")));
+            player.sendOverlayMessage(Component.literal("Dinosaur skins: "
+                    + (DebugFlags.skipDinoColourLayers ? "base layer only (measuring)" : "all layers")));
         }
         return InteractionResult.SUCCESS;
     }

@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
 
 /**
  * The server's answer to Natural, Random and Reset in the colour control of the Edit tab (F1.5 Task
@@ -58,15 +59,17 @@ public final class SequencerColourButtons {
      * @param menu the player's open Sequencer menu
      * @param sequencer the Sequencer of the menu
      * @param button the colour button
-     * @throws IllegalArgumentException if {@code button} is not a colour button
+     * @param shown the dinosaur that the player's Edit tab shows
      */
     public static void press(
             ServerPlayer player,
             SequencerMenu menu,
             SequencerBlockEntity sequencer,
-            SequencerMenu.MenuButton button) {
+            SequencerMenu.ColourButton button,
+            EntityType<?> shown) {
+        RandomSource random = player.level().getRandom();
         Services.NETWORK.sendToPlayer(
-                player, trial(menu.containerId, sequencer, button, player.level().getRandom()));
+                player, trial(menu.containerId, sequencer, button, shown, random));
     }
 
     /**
@@ -75,14 +78,15 @@ public final class SequencerColourButtons {
      * @param containerId the id of the player's open menu
      * @param sequencer the Sequencer: its drive and its genome
      * @param button the colour button
+     * @param shown the dinosaur that the player's Edit tab shows
      * @param random the server random
      * @return the try to send
-     * @throws IllegalArgumentException if {@code button} is not a colour button
      */
     private static ColourTrialPayload trial(
             int containerId,
             SequencerBlockEntity sequencer,
-            SequencerMenu.MenuButton button,
+            SequencerMenu.ColourButton button,
+            EntityType<?> shown,
             RandomSource random) {
         ColourTrialResult result = resultOf(button);
         if (result == ColourTrialResult.RESET) {
@@ -92,7 +96,7 @@ public final class SequencerColourButtons {
         if (!EditRules.isIsolated(drive, COLOUR, GeneTable.current())) {
             return new ColourTrialPayload(containerId, ColourTrialResult.LOCKED, Map.of());
         }
-        DinoData genome = sequencer.getDinoData();
+        DinoData genome = sequencer.editsInSlot(shown);
         BaseSpecies base = BaseSpecies.of(genome.getBaseDino(), SpeciesRegistry::get);
         Map<VariantLayer, LayerColour> colours;
         if (result == ColourTrialResult.NATURAL) {
@@ -110,13 +114,11 @@ public final class SequencerColourButtons {
     }
 
     /** The result that a colour button asks for. */
-    private static ColourTrialResult resultOf(SequencerMenu.MenuButton button) {
+    private static ColourTrialResult resultOf(SequencerMenu.ColourButton button) {
         return switch (button) {
-            case COLOUR_NATURAL -> ColourTrialResult.NATURAL;
-            case COLOUR_RANDOM -> ColourTrialResult.RANDOM;
-            case COLOUR_RESET -> ColourTrialResult.RESET;
-            case CANCEL_SYNTH, SEQUENCE_TAB, EDIT_TAB, SYNTH_TAB ->
-                    throw new IllegalArgumentException("not a colour button: " + button);
+            case NATURAL -> ColourTrialResult.NATURAL;
+            case RANDOM -> ColourTrialResult.RANDOM;
+            case RESET -> ColourTrialResult.RESET;
         };
     }
 

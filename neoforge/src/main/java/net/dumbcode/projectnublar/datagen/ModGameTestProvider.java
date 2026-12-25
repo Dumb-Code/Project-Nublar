@@ -223,6 +223,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("abackwardtimesetaddsnothing"),
                     environment("thenetherreadstheoverworldclock"),
                     environment("anightssleepgrowsababyvelociraptor"),
+                    environment("theclientcomputesthesamestepastheserver"),
                     environment("adinosaurthatdrinkseachdaylivespastdaythree"),
                     environment("ahatchlingeatsanddrinksatonceafterthehatch"),
                     environment("aspeedgeneofthirtypercentmovesthirtypercentfaster"),
@@ -500,6 +501,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles"),
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
+                    Map.entry(environment("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges"),
+                            new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("withaminimumgrowthofzeroanewborncarcassleavesbones"),
                             new ServerConfigTestEnvironment("body.remains_min_growth", "0")),
                     Map.entry(environment("aswimmerbrakesinfourticksalsowhentheconfiggoestoonepointzero"),
@@ -541,6 +544,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             optionalHerdTest("memberneverenterslowgap", HerdGameTests.LOWGAP, 3500),
             optionalHerdTest("herdskirtswater", HerdGameTests.SHORE, 3400),
             new TestEntry("scalefollowsgrowthstage", HerdGameTests.ARENA, 100, SCALE_SWITCH, true),
+            speciesTest("thedebugsticknamestheskinsetthecopiesandthelook"),
             speciesTest("summoneddinosaurtakesspeciesstats"),
             speciesTest("specieschangereachesalivinganimal"),
             speciesTest("aspecieswithnorecordusesthefallback"),
@@ -556,6 +560,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("needtimesandcountssurvivesaveandload"),
             fossilTest("everybiomegroupholdsabiome", 20),
             fossilTest("vanillabiomesresolvetothespecgroups", 20),
+            fossilTest("thefivepigmenttagsholdtheirvanillabiomes", 20),
+            fossilTest("aminedlushcavesfossilandamberremembertheirbiomeandamovedoredoesnot", 20),
             fossilTest("amberoredropsamberwithitsorigin", 20),
             fossilTest("ambertooltiphidesthespecies", 20),
             fossilTest("everyspecieshasablockforitspiecesonly", 20),
@@ -1377,6 +1383,22 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("abredyoungneverrunsthefamilydraw"),
             speciesTest("abredyoungkeepstwocloseinheritedcolours"),
             speciesTest("ananimalsavedbeforeloadswithitscolours"),
+            // The rolled horns and the mark of an edited colour in the save (F2.4).
+            speciesTest("ahatchedtriceratopskeepsitshornsoversaveandload"),
+            speciesTest("colourseditedsurvivessaveandload"),
+            // The pigment genes and the look of a bred young (F2.4). The second one prints two eggs
+            // and hatches one; the third one replaces a species record.
+            speciesTest("aclonekeepsitscopiesanditslookoversaveandload"),
+            configuredMachineTest("beginwritesthepullofthedriveintotheegg", 200),
+            speciesTest("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth"),
+            // Vitiligo and chimeras (F2.4). The client test skips a night. The carcass test waits
+            // for a death clip and 300 ticks more.
+            growthTest("anadultwithastartedvitiligokeepsitoversaveandload", 40),
+            growthTest("anadultthatmissedtodaydoesnotrollagainaftersaveandload", 40),
+            speciesTest("achimerakeepsitssecondhalfanditseyeoversaveandload"),
+            clockTest("theclientcomputesthesamestepastheserver", 40),
+            growthTest("acarcasskeepsthevitiligostepofthedeath", 800),
+            growthTest("aheldanimalcountsitsadultdaysbyitsage", 20),
             // Placed eggs run alone. A blocked or refused hatch retries after 100 ticks.
             speciesTest("usinganeggonatopfaceplacesoneeggandtakesoneitem"),
             speciesTest("aneggwithnogenomeisnotplacedandstaysinthehand"),
@@ -1464,6 +1486,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // GeneTestInit. The reload test replaces the species records, so it runs alone.
             machineTest("awishofanoldversionisrefusedandgetstheview", 20),
             machineTest("astalerefusalsyncsthegenomeandtheretryisstored", 20),
+            machineTest("awishofanotherdriveisrefusedalsoonthenewview", 20),
             machineTest("apresetofanoldversionisrefused", 20),
             machineTest("twoeditsinarowbothpass", 20),
             machineTest("otherdrivedataraisetheversion", 60),
@@ -1702,6 +1725,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("therowthepreviewandthetubehaveonevariant", 200),
             machineTest("adriveswapdropsthepickatsynthesis", 100),
             machineTest("anuntouchedsequencerprintsthebiomevariant", 100),
+            // The skin set of the fossil biome (F2.4), registered by GeneTestInit. Up to four runs.
+            machineTest("avelociraptorfromdesertfossilsisnublarandonefrombadlandsfossilsissorna", 300),
+            machineTest("agallimimusmostlyfrombadlandsshowsthesecondsetandwithequaldnathebaseset", 200),
+            machineTest("overtwentymalesornacloneseachistheplainsornasetwithnolayerpicks", 100),
             machineTest("thepartsgooninanyorderafterthebase", 400),
             machineTest("apartwithnobaseisnotplaced", 400),
             machineTest("anunfinishedprinteropensnoscreenandtakesnothingfromahopper", 400),
@@ -1767,6 +1794,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("anidleprinterislitbyitsownbasedraw", 40),
             machineTest("afullhopperunderawaitingeggsendsnosync", 200),
             machineTest("arefusedbegintakesnobase", 100),
+            // The edits belong to the drive that they were made on, registered by GeneTestInit. Two
+            // runs, then three.
+            machineTest("theeditsstaywiththeirdriveatbegin", 200),
+            machineTest("adrivewithoutthebaseprintsitsowndinosaur", 200),
+            machineTest("arollonanotherdriveisforacleananimal", 20),
+            machineTest("apresetonanotherdriveisunderitsowndinosaur", 20),
+            machineTest("arollisforthedinosaurthatthepageshows", 20),
+            machineTest("apresetisunderthedinosaurthatthepageshows", 20),
+            machineTest("onitsowndrivethestoreddinosaurdecides", 20),
             machineTest("adriveat99percentdropsthekeptpickandstoresthehealthedit", 20),
             // The named-variant log line and the debug preset command (F1.5b Task 26). Both
             // change the species records, so each runs alone.
@@ -1863,6 +1899,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
             ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimehalves", 40),
             ownGrowthTest("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges", 40),
             ownGrowthTest("asavewiththeoldgrowthtimeloadswiththesamefraction", 40),
             ownGrowthTest("anoldsavewithnogrowthtimetakesthetimeoftoday", 40),
             ownGrowthTest("anewbaseheightchangestheratioofananimalwhoseheightstays", 40),
@@ -2050,6 +2087,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ahungrytriceratopsignoresit", 140),
             dryGrowthTest("acarcasssurvivessaveandload", 200),
             growthTest("adarkenedcarcasshasdarkerlayercolours", 20),
+            growthTest("acarcasskeepsthepigmentgenesandtheskinsetoversaveandload", 20),
             growthTest("nobloworblastusesupacarcass", 60),
             dryGrowthTest("aburningcarcasslosesnomeat", 140),
             growthTest("akilledcarcassgoeswithnodrops", 20),
@@ -2463,6 +2501,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("machinepacketgates"), true),
             new TestEntry("onlyanopensequencertakesabase", HerdGameTests.ARENA, 20,
                     environment("machinepacketgates"), true),
+            new TestEntry("onlyanopensequenceranswersacolourbutton", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true),
             new TestEntry("onlyanopenincubatortakesanegg", HerdGameTests.ARENA, 20,
                     environment("machinepacketgates"), true),
             new TestEntry("onlyanopenincubatormovesanegg", HerdGameTests.ARENA, 20,
@@ -2683,7 +2723,24 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anappendedcableamergednetworkandareloadednetworkhavethelossoftheirrealway", 1200),
             machineTest("thenetworkisthesameafterareloadofthechunk", 1200),
             machineTest("ageneratorchecksonlythespaceofthenewpart", 20),
-            machineTest("breakingageneratorsendsoneburstatthebrokencell", 20));
+            machineTest("breakingageneratorsendsoneburstatthebrokencell", 20),
+            // The size, movement and clips of a skin set (F2.4).
+            ownGrowthTest("asetwithelevententhsoftheheightiselevententhsastallwithscalemodeonandoff", 20),
+            ownGrowthTest("ananimalwithadroppedidhasthespeciesprofileandkeepsitsid", 100),
+            ownGrowthTest("afemaledilophosaurusistenpercenttallerthanamale", 20),
+            ownGrowthTest("amaletyrannosaurusisastallasitsspecies", 20),
+            ownGrowthTest("asetwithitsownmodelneedstheroomofthatmodel", 20),
+            trackTest("asetwithitsownrunspeedrunsatit", 300),
+            ownGrowthTest("asetwithitsownturnrateturnsatitonbothsides", 20),
+            ownGrowthTest("aoneshotontheserverlastsaslongastheclipofthemodel", 100),
+            ownGrowthTest("eachbetasetislistedwithitsrowsforbothsexes", 20),
+            ownGrowthTest("asornavelociraptorhasitsownmodelfiles", 20),
+            ownGrowthTest("anotherbaseheightleavesbothraptorsintheirhitbox", 40),
+            ownGrowthTest("ananimalgetsupforaslongastheclipofitsmodel", 400),
+            ownGrowthTest("themalesornasethasthequillrowandthefemalehasnot", 20),
+            ownGrowthTest("eachoftheeightmaleraptorlookspassesthelayercheck", 20),
+            configuredMachineTest("apigmentpickandatippickhatchaspickedandsurvivesaveandload", 200),
+            ownGrowthTest("asetwithitsownmodelplaysonlytheclipsofitsfile", 120));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

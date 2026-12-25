@@ -18,14 +18,17 @@ public record ConfigMigration(int version, List<Step> steps) {
             new TunedDefault("fossils.ore_rarity.amber", 0.2625, 0.525);
     private static final Step UNCHANGED_V2 = new Step(2, List.of(), List.of());
 
+    /** Version 3 drops {@code editing.morph_chance} of the server file. No key takes its value. */
+    private static final Step UNCHANGED_V3 = new Step(3, List.of(), List.of());
+
     static final ConfigMigration COMMON =
             new ConfigMigration(
                     NublarConfig.CONFIG_VERSION,
-                    List.of(new Step(2, List.of(), List.of(AMBER_V2))));
+                    List.of(new Step(2, List.of(), List.of(AMBER_V2)), UNCHANGED_V3));
     static final ConfigMigration SERVER =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2));
+            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3));
     static final ConfigMigration CLIENT =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2));
+            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3));
 
     /** Orders the steps so that a later change can use an earlier name or default. */
     public ConfigMigration {

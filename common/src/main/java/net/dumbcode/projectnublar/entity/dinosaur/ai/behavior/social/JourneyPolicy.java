@@ -451,7 +451,7 @@ final class JourneyPolicy {
     /**
      * Ruling Q1: the herd leaves its slots to rest in the rest hours, or once the rest pause is longer than
      * {@link #SHORT_REST_PAUSE_TICKS}; never while the leader gets up (fix round 1: a rest of about 400 ticks
-     * passes the short pause during its 69-tick get-up, and the herd would lie down as the leader walks on).
+     * passes the short pause during its get-up, and the herd would lie down as the leader walks on).
      *
      * @param leaderRising the leader is in its get-up ({@code isRising} or the getting-up memory)
      */

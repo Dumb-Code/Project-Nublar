@@ -59,6 +59,7 @@ public interface ProcessorInput {
         tube.setEntityType(fossil.getEntityType());
         tube.setVariant(fossil.getVariant());
         tube.setBiomeGroup(fossil.getBiomeGroup());
+        tube.setBiome(fossil.getBiome());
         tube.setSource(DnaSource.FOSSIL);
         tube.setDnaPercentage(fossil.getDnaPercentage());
         return tube;

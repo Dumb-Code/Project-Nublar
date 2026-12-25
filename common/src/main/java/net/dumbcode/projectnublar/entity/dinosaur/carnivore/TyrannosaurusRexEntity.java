@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -22,8 +23,17 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
-    /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code TyrannosaurusRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 1F;
+    /** Adult scale of the female's model at {@code SIZE} gene 0 (from the 1.20.1 {@code TyrannosaurusRenderer}). */
+    public static final float ADULT_SCALE_OFFSET = 1F;
+    /** The top of the male's model at rest, in blocks at render scale 1: higher than the female's. */
+    private static final float MALE_MODEL_TOP = 4.140F;
+    /**
+     * Adult scale of the male's model at {@code SIZE} gene 0: with it a male too is as tall as the species, 4.0
+     * blocks.
+     */
+    public static final float MALE_ADULT_SCALE_OFFSET = 4.0F / MALE_MODEL_TOP;
+    /** The model and animation files of the males. */
+    private static final Identifier MALE_MODEL = Constants.modLoc("tyrannosaurus_rex_male");
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 190. Used in both size modes.
@@ -34,6 +44,8 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
      * "Model heights", line 2782 (inside the card's adult range of 3.78 to 6 blocks). Used in both size modes.
      */
     private static final float BOX_HEIGHT = 4.0F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code tyrannosaurus_rex.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used
@@ -54,7 +66,8 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        float ofTheSex = this.isMale() ? MALE_ADULT_SCALE_OFFSET : ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ofTheSex, BOX_HEIGHT);
     }
 
     /**
@@ -63,12 +76,23 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
+    }
+
+    /** The top of the model of its sex; {@link #modelBounds()} is that of the female for both. */
+    @Override
+    protected float standingTop() {
+        return this.topOfDrawnModel(this.isMale() ? MALE_MODEL_TOP : MODEL_TOP);
+    }
+
+    @Override
+    protected Identifier speciesModel() {
+        return this.isMale() ? MALE_MODEL : super.speciesModel();
     }
 
     /** The head part, in unscaled sizes: the part follows this animal's scale itself ({@code PartEntity}). */
@@ -120,16 +144,6 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
             serverLevel.addFreshEntity(part);
         }
         part.setParent(parent);
-        if (parent != null && !part.level().isClientSide()) {
-            float renderYawOffset =  parent.yBodyRot;
-
-            if(part.getPartName().equals("head")) {
-                part.setPos(parent.getHeadBonePos());
-                //   part.setPos(parent.getHeadBonePos().x + part.radius * Mth.cos((float) (renderYawOffset * (Math.PI / 180.0F) + part.angleYaw)), parent.getEntityData().get(Dinosaur.DINOSAUR_HEAD_Y), parent.getHeadBonePos().z + part.radius * Mth.sin((float) (renderYawOffset * (Math.PI / 180.0F) + part.angleYaw)));
-            }
-
-
-        }
     }
 
     @Override

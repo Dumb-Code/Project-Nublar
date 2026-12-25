@@ -26,7 +26,8 @@ import org.spongepowered.asm.mixin.Mixins;
  * AbstractClientPlayerMixin}, {@code AvatarRendererMixin}, {@code CameraMixin}, {@code
  * ClientLanguageMixin}, {@code ClientPacketListenerMixin}, {@code HudMixin}, {@code
  * HumanoidModelMixin}, {@code InventoryScreenMixin}, {@code ItemInHandRendererMixin}, {@code
- * LivingEntityRendererMixin}). A wrong client hook shows at the first start of a client.
+ * LivingEntityRendererMixin}, {@code MinecraftMixin}). A wrong client hook shows at the first start
+ * of a client.
  */
 final class NeoForgeMixinAuditGameTest {
     /** The mixin config of this loader, at the root of the mod's own files. */

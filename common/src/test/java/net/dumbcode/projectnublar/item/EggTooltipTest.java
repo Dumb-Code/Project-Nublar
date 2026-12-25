@@ -18,8 +18,8 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
@@ -333,13 +333,16 @@ class EggTooltipTest {
                 new CloneVariation(
                         Map.of(speed, 1.05),
                         1.08,
-                        Morph.ALBINO,
                         Optional.of(Gender.MALE),
                         RiskBehaviour.LONER,
                         Map.of(speed, 12.0),
                         Map.of(
                                 new VariantLayer("", "base"),
-                                new LayerColour(0xABCDEF, 100, 100, 100)));
+                                new LayerColour(0xABCDEF, 100, 100, 100)),
+                        Optional.of(new CloneVariation.RolledHorns("horn3", "black")),
+                        true,
+                        true,
+                        PigmentLook.NONE);
         for (EggKind kind : EggKind.values()) {
             assertEquals(lines(genome, kind), lines(genome.withVariation(rolled), kind));
         }

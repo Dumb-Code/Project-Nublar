@@ -32,6 +32,10 @@ dependencies {
     // Structure rules in ArchitectureTest. The core library with plain JUnit tests: archunit-junit5
     // would raise the JUnit Platform to 1.14 under the pinned 1.10 launcher.
     testImplementation 'com.tngtech.archunit:archunit:1.5.1'
+    // MaskedPassTest writes vertices into a real buffer of the game, which is native memory.
+    def os = org.gradle.internal.os.OperatingSystem.current()
+    def arm = System.getProperty('os.arch') in ['aarch64', 'arm64'] ? '-arm64' : ''
+    testRuntimeOnly "org.lwjgl:lwjgl:3.4.1:natives-${os.windows ? 'windows' : os.macOsX ? 'macos' : 'linux'}${arm}"
 }
 
 // Unit tests may use Minecraft value classes (for example Vec3); the main compile classpath holds Minecraft.
@@ -49,6 +53,13 @@ test {
     inputs.files(rootProject.file('docs/config-reference.md'), rootProject.file('docs/species-data-reference.md'),
             rootProject.file('docs/samples/species/example_species.json'))
             .withPropertyName('referencePages')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    // SkinBakerTest reads the hook that makes the skins, and its line in the mixin list, of both loaders.
+    inputs.files(rootProject.file('fabric/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftMixin.java'),
+            rootProject.file('fabric/src/main/resources/projectnublar.fabric.mixins.json'),
+            rootProject.file('neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftMixin.java'),
+            rootProject.file('neoforge/src/main/resources/projectnublar.neoforge.mixins.json'))
+            .withPropertyName('skinHooks')
             .withPathSensitivity(PathSensitivity.RELATIVE)
     // ArchitectureTest's frozen violations: the ones in the code when a rule was added, which do not
     // fail. A new one fails. A normal run removes the entries the code no longer has; commit the

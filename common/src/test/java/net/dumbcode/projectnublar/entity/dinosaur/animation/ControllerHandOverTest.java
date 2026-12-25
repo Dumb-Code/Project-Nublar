@@ -18,6 +18,7 @@ import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.GeoLocator;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.math.MathParser;
 import com.geckolib.loading.math.MathValue;
 import com.geckolib.loading.math.MolangQueries;
@@ -206,6 +207,12 @@ class ControllerHandOverTest {
     };
     /** Partial tick 0.5: at 1.0 GeckoLib asks the Minecraft client for its delta tracker. */
     private final GeoRenderState renderState = new GeoRenderState() {
+        /** In the game GeckoLib gives each state its data. */
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return Map.of();
+        }
+
         @Override
         public float getPartialTick() {
             return 0.5F;

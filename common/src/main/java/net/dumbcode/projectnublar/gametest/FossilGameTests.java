@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -16,21 +17,26 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentClass;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.api.fossil.QualitySpread;
 import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
+import net.dumbcode.projectnublar.api.loot.functions.FossilItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.ProcessorInput;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
@@ -60,6 +66,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StaticCache2D;
+import net.minecraft.util.context.ContextKeySet;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -898,6 +905,106 @@ public final class FossilGameTests {
         }
     }
 
+    /** Checks the vanilla biomes of each pigment class, also of the ones with two of the tags. */
+    public static void theFivePigmentTagsHoldTheirVanillaBiomes(GameTestHelper helper) {
+        var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+        assertPigment(helper, biomes, PigmentClass.WHITE, "snowy_plains", "ice_spikes",
+                "snowy_taiga", "grove", "snowy_slopes", "jagged_peaks", "frozen_peaks",
+                "frozen_river", "snowy_beach");
+        assertPigment(helper, biomes, PigmentClass.DARK, "jungle", "bamboo_jungle",
+                "sparse_jungle", "dark_forest");
+        assertPigment(helper, biomes, PigmentClass.RED, "badlands", "eroded_badlands",
+                "wooded_badlands", "savanna", "savanna_plateau", "windswept_savanna");
+        assertPigment(helper, biomes, PigmentClass.PALE, "desert", "beach");
+        assertPigment(helper, biomes, PigmentClass.SHIFTS, "swamp", "mangrove_swamp", "lush_caves");
+        assertPigment(helper, biomes, null, "plains", "forest", "pale_garden", "taiga",
+                "windswept_hills", "river", "dripstone_caves", "ocean", "deep_dark", "the_void");
+        helper.assertTrue(biomes.getOrThrow(Biomes.SNOWY_BEACH)
+                .is(PigmentBiomes.tag(PigmentClass.PALE)), "A snowy beach is a beach too");
+        helper.succeed();
+    }
+
+    /**
+     * Mines a cave fossil and cave amber in lush caves, in dripstone caves and in the plains, where
+     * a player can place an ore that Silk Touch gave. The Processor's samples remember the same.
+     */
+    public static void aMinedLushCavesFossilAndAmberRememberTheirBiomeAndAMovedOreDoesNot(
+            GameTestHelper helper) {
+        var slab = new Slab(helper, Biomes.LUSH_CAVES);
+        var lushCaves = Biomes.LUSH_CAVES.identifier();
+        ItemStack fossil = checkCaveDrops(slab, lushCaves);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(fossil,
+                checkCaveDrops(slab, lushCaves)), "Two lush caves fossils do not stack");
+
+        slab.refillBiome(Biomes.DRIPSTONE_CAVES);
+        ItemStack plain = checkCaveDrops(slab, null);
+        helper.assertTrue(!ItemStack.isSameItemSameComponents(fossil, plain),
+                "A lush caves fossil stacks with one of the dripstone caves");
+        slab.refillBiome(Biomes.PLAINS);
+        ItemStack moved = checkCaveDrops(slab, null);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(plain, moved),
+                "A moved ore gives another fossil than before");
+
+        assertNoBiomeWithNoOrigin(helper);
+        helper.succeed();
+    }
+
+    /** Mines both cave ores in the slab, checks what they remember and returns the fossil. */
+    private static ItemStack checkCaveDrops(Slab slab, @Nullable Identifier biome) {
+        var helper = slab.helper;
+        var pick = new ItemStack(Items.IRON_PICKAXE);
+        ItemStack fossil = mineAt(helper, caveFossilOre(), slab.center(), pick);
+        var tube = ProcessorInput.fossilSample(fossil);
+        for (DNAData data : List.of(DNAData.fromStack(fossil), tube)) {
+            helper.assertTrue(data.getBiomeGroup() == BiomeGroup.CAVES
+                            && Objects.equals(data.getBiome(), biome),
+                    "Expected a cave fossil with the biome " + biome + ", got " + data.getBiome());
+        }
+
+        ItemStack amber = mineAt(helper, amberOre(BiomeGroup.CAVES), slab.center(), pick);
+        var origin = new AmberOrigin(DepthBand.JURASSIC, BiomeGroup.CAVES,
+                Optional.ofNullable(biome));
+        helper.assertTrue(origin.equals(amber.get(DataComponentInit.AMBER_ORIGIN.get())),
+                "Expected amber from " + origin + ", got " + amber.getComponents());
+        var amberTube = AmberItem.rollSample(amber, slab.random, 100);
+        helper.assertTrue(amberTube != null && amberTube.getBiomeGroup() == BiomeGroup.CAVES
+                && Objects.equals(amberTube.getBiome(), biome), "The amber sample lost its biome");
+
+        Component caves = Component.translatable("biome_group.projectnublar.caves");
+        Component line = biome == null ? caves
+                : Component.translatable("tooltip.projectnublar.group_and_biome", caves,
+                        Component.translatableWithFallback("biome.minecraft.lush_caves",
+                                "minecraft:lush_caves"));
+        for (ItemStack stack : List.of(fossil, amber)) {
+            var lines = stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                    TooltipFlag.NORMAL);
+            helper.assertTrue(lines.contains(line), "Expected " + line + " in " + lines);
+        }
+        return fossil;
+    }
+
+    /** Drops with no position, as a loot table of another mod can ask for them. */
+    private static void assertNoBiomeWithNoOrigin(GameTestHelper helper) {
+        var noOrigin = new ContextKeySet.Builder().required(LootContextParams.BLOCK_STATE).build();
+        var fossilParams = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.BLOCK_STATE, caveFossilOre()).create(noOrigin);
+        var fossil = FossilItemFunction.fossilItem().build().apply(ItemStack.EMPTY,
+                new LootContext.Builder(fossilParams).create(Optional.empty()));
+        var data = DNAData.fromStack(fossil);
+        helper.assertTrue(data.getBiomeGroup() == BiomeGroup.CAVES && data.getBiome() == null,
+                "A fossil with no position has the biome " + data.getBiome());
+
+        var amberParams = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.BLOCK_STATE, amberOre(BiomeGroup.CAVES))
+                .create(noOrigin);
+        var amber = AmberItemFunction.amberItem().build().apply(
+                new ItemStack(ItemInit.AMBER_ITEM.get()),
+                new LootContext.Builder(amberParams).create(Optional.empty()));
+        helper.assertTrue(new AmberOrigin(DepthBand.JURASSIC, BiomeGroup.CAVES)
+                        .equals(amber.get(DataComponentInit.AMBER_ORIGIN.get())),
+                "Amber with no position lost its group or has a biome");
+    }
+
     /** Checks ordinary amber loot and the block state preserved by Silk Touch. */
     public static void amberOreDropsAmberWithItsOrigin(GameTestHelper helper) {
         for (FossilBase base : FossilBase.values()) {
@@ -1298,11 +1405,16 @@ public final class FossilGameTests {
 
         Slab(GameTestHelper helper, ResourceKey<Biome> biome) {
             this(helper, helper.absolutePos(new BlockPos(2, 2, 2)));
+            refillBiome(biome);
+            fill(Blocks.STONE);
+        }
+
+        /** Gives the whole slab another biome. */
+        void refillBiome(ResourceKey<Biome> biome) {
             // The block biome lookup can sample a neighboring four-block biome cell.
             int pad = QuartPos.SIZE;
             fillBiome(start.offset(-pad, -pad, -pad), start.offset(15 + pad, 7 + pad, 15 + pad),
                     biome);
-            fill(Blocks.STONE);
         }
 
         void fillBiome(BlockPos from, BlockPos to, ResourceKey<Biome> biome) {
@@ -2279,23 +2391,47 @@ public final class FossilGameTests {
                 BiomeGroup.BADLANDS);
     }
 
+    private static BlockState caveFossilOre() {
+        return FossilBlocks.state(EntityInit.VELOCIRAPTOR.getId(), FossilBase.STONE,
+                FossilPiece.VELOCIRAPTOR_SKULL.getSerializedName(), Quality.PRISTINE,
+                BiomeGroup.CAVES);
+    }
+
+    private static BlockState amberOre(BiomeGroup group) {
+        return FossilBlocks.amber(FossilBase.STONE).defaultBlockState()
+                .setValue(AmberOreBlock.DEPTH_BAND, DepthBand.JURASSIC)
+                .setValue(AmberOreBlock.BIOME_GROUP, group);
+    }
+
     private static ItemStack mineFossil(GameTestHelper helper, BlockState ore, ItemStack pick) {
-        var drops = Block.getDrops(ore, helper.getLevel(), helper.absolutePos(BlockPos.ZERO),
-                null, null, pick);
+        return mineAt(helper, ore, helper.absolutePos(BlockPos.ZERO), pick);
+    }
+
+    private static ItemStack mineAt(
+            GameTestHelper helper, BlockState ore, BlockPos pos, ItemStack pick) {
+        var drops = Block.getDrops(ore, helper.getLevel(), pos, null, null, pick);
         helper.assertTrue(drops.size() == 1 && drops.getFirst().getCount() == 1,
                 "Expected exactly one drop, got " + drops);
         return drops.getFirst();
     }
 
     private static ItemStack mineAmber(GameTestHelper helper, ItemStack pick) {
-        var state = FossilBlocks.amber(FossilBase.STONE).defaultBlockState()
-                .setValue(AmberOreBlock.DEPTH_BAND, DepthBand.JURASSIC)
-                .setValue(AmberOreBlock.BIOME_GROUP, BiomeGroup.RIVER);
-        List<ItemStack> drops = Block.getDrops(state, helper.getLevel(),
-                helper.absolutePos(BlockPos.ZERO), null, null, pick);
-        helper.assertTrue(drops.size() == 1 && drops.getFirst().getCount() == 1,
-                "Expected exactly one drop, got " + drops);
-        return drops.getFirst();
+        return mineAt(helper, amberOre(BiomeGroup.RIVER), helper.absolutePos(BlockPos.ZERO), pick);
+    }
+
+    private static void assertPigment(GameTestHelper helper, Registry<Biome> biomes,
+                                      @Nullable PigmentClass expected, String... names) {
+        for (String name : names) {
+            Identifier id = Identifier.withDefaultNamespace(name);
+            var biome = biomes.get(id).orElseThrow(
+                    () -> new IllegalStateException("Missing biome " + id));
+            PigmentClass actual = PigmentBiomes.classOf(biome);
+            helper.assertTrue(actual == expected,
+                    name + ": expected " + expected + ", got " + actual);
+            helper.assertTrue(
+                    actual == PigmentBiomes.classOfId(helper.getLevel().registryAccess(), id),
+                    name + ": another class by its id");
+        }
     }
 
     private static void assertGroup(GameTestHelper helper, Registry<Biome> biomes,

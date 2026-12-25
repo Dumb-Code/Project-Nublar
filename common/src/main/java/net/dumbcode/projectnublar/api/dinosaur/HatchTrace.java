@@ -93,12 +93,95 @@ public record HatchTrace(
                 + roll.sizeFactor()
                 + " gender="
                 + animal.gender()
-                + " morph="
-                + roll.morph()
                 + " colours="
                 + colourLine()
                 + " riskBehaviour="
-                + roll.riskBehaviour();
+                + roll.riskBehaviour()
+                + " "
+                // Vitiligo starts on a grown animal, so it has not spread at a hatch.
+                + lookText(animal.lookChoices().phenotype().modelVariant(), animal, 0);
+    }
+
+    /**
+     * Returns what an animal wears and carries, for a tester to read: its skin set, the two copies
+     * of each pigment gene, the conditions that it shows, their strength, the pattern and the seed
+     * of its patches, its vitiligo and the second half of a chimera. The hatch trace writes it with
+     * the set id that the genome saves, also when the species does not list that set. The Debug
+     * Stick writes it with the set that the animal wears.
+     *
+     * @param skinSet the id of the skin set
+     * @param genome the genome of the animal
+     * @param vitiligoStep how far its vitiligo has spread ({@link PigmentLook#vitiligoStep})
+     * @return one line
+     */
+    public static String lookText(String skinSet, DinoData genome, int vitiligoStep) {
+        PigmentLook look = genome.variation().pigmentLook();
+        PigmentLook.HalfLook main = look.main();
+        return "skinSet="
+                + setName(skinSet)
+                + " pigmentCopies="
+                + copiesText(genome.pigment())
+                + " shown="
+                + namesOf(genome.pigment().shown())
+                + " strength="
+                + main.strength()
+                + " patches="
+                + main.piebald()
+                        .map(patches -> patches.pattern().getSerializedName())
+                        .orElse("none")
+                + " patchSeed="
+                + main.patchSeed()
+                + " vitiligo="
+                + look.vitiligo().map(white -> vitiligoText(white, vitiligoStep)).orElse("none")
+                + " chimera="
+                + look.chimera().map(HatchTrace::chimeraText).orElse("none");
+    }
+
+    private static String copiesText(PigmentGenes genes) {
+        StringJoiner result = new StringJoiner(", ", "{", "}");
+        for (PigmentGene gene : PigmentGene.values()) {
+            PigmentGenes.Copies copies = genes.copies(gene);
+            result.add(
+                    gene.getSerializedName()
+                            + "="
+                            + copies.first().getSerializedName()
+                            + "/"
+                            + copies.second().getSerializedName());
+        }
+        return result.toString();
+    }
+
+    private static String namesOf(List<PigmentCondition> conditions) {
+        StringJoiner result = new StringJoiner(", ", "[", "]");
+        for (PigmentCondition condition : conditions) {
+            result.add(condition.getSerializedName());
+        }
+        return result.toString();
+    }
+
+    private static String vitiligoText(PigmentLook.Vitiligo vitiligo, int step) {
+        return "{pattern="
+                + vitiligo.pattern().getSerializedName()
+                + ", step="
+                + step
+                + "/"
+                + PigmentLook.VITILIGO_STEPS
+                + "}";
+    }
+
+    private static String chimeraText(PigmentLook.Chimera chimera) {
+        return "{split="
+                + chimera.split().getSerializedName()
+                + ", shown="
+                + namesOf(chimera.genes().shown())
+                + ", eye="
+                + chimera.eye().getSerializedName()
+                + String.format(Locale.ROOT, " #%06X", chimera.eyeColour())
+                + "}";
+    }
+
+    private static String setName(String id) {
+        return id.isEmpty() ? "<own>" : onOneLine(id);
     }
 
     private static Map<String, Double> namedGenes(Map<Genes.Gene, Double> values) {
@@ -130,7 +213,11 @@ public record HatchTrace(
                             colour.tintStrengthPercent(),
                             colours.get(key)));
         }
-        // A saved variant or layer name can contain a line break.
-        return result.toString().replace("\r", "\\r").replace("\n", "\\n");
+        return onOneLine(result.toString());
+    }
+
+    /** A saved variant or layer name can contain a line break. */
+    private static String onOneLine(String text) {
+        return text.replace("\r", "\\r").replace("\n", "\\n");
     }
 }

@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -90,6 +91,23 @@ class DnaTubeTextTest {
 
         assertEquals("Unidentified DNA", amber.getTubeName().getString());
         assertEquals(List.of("34.5% DNA"), tooltipOf(amber));
+    }
+
+    /** Two tubes that do not stack because of their biome look different, also from amber. */
+    @Test
+    void onlyATubeThatRemembersItsBiomeShowsWhereItIsFrom() {
+        DNAData sample = new DNAData();
+        sample.setEntityType(EntityTypes.PIG);
+        sample.setDnaPercentage(0.5);
+        sample.setBiomeGroup(BiomeGroup.CAVES);
+        assertEquals(List.of("50% DNA"), tooltipOf(sample));
+
+        sample.setBiome(Identifier.withDefaultNamespace("lush_caves"));
+        assertEquals(List.of("50% DNA", "Caves: Lush Caves"), tooltipOf(sample));
+        sample.setState(DnaState.UNIDENTIFIED);
+        assertEquals(List.of("50% DNA", "Caves: Lush Caves"), tooltipOf(sample));
+        sample.setBiome(Identifier.parse("more_caves:wet_cave"));
+        assertEquals(List.of("50% DNA", "Caves: more_caves:wet_cave"), tooltipOf(sample));
     }
 
     @Test

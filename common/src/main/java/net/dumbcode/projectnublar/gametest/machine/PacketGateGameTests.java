@@ -18,10 +18,12 @@ import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu.ColourButton;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
+import net.dumbcode.projectnublar.network.c2s.ColourButtonPayload;
 import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
@@ -30,10 +32,12 @@ import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
+import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 import net.minecraft.server.level.ServerPlayer;
@@ -84,6 +88,7 @@ public final class PacketGateGameTests {
                         UpdateEditInfoPacket.TYPE, this::onlyAnOpenSequencerAcceptsAnEdit,
                         SaveColourPresetPacket.TYPE, this::onlyAnOpenSequencerSavesAPreset,
                         BasePickPayload.TYPE, this::onlyAnOpenSequencerTakesABase,
+                        ColourButtonPayload.TYPE, this::onlyAnOpenSequencerAnswersAColourButton,
                         PlaceIncubatorEggPacket.TYPE, this::onlyAnOpenIncubatorTakesAnEgg,
                         MoveIncubatorEggPacket.TYPE, this::onlyAnOpenIncubatorMovesAnEgg,
                         SwitchMachineTabPayload.TYPE, this::onlyAValidMenuCanSwitchMachines);
@@ -145,12 +150,45 @@ public final class PacketGateGameTests {
         var linked = sequencer(helper, LINKED);
         var lab = new Lab(helper, machine, linked);
         lab.check(
-                id -> pick(machine.getBlockPos()),
+                id -> pick(machine, machine.getBlockPos()),
                 sender -> lab.checkGenome(),
                 sender -> {
-                    lab.refuse(sender, "another Sequencer", pick(linked.getBlockPos()));
-                    lab.refuse(sender, "no machine", pick(machine.getBlockPos().above(5)));
+                    lab.refuse(sender, "another Sequencer", pick(machine, linked.getBlockPos()));
+                    lab.refuse(sender, "no machine", pick(machine, machine.getBlockPos().above(5)));
                 });
+    }
+
+    /**
+     * Checks that a press of Natural gets a colour try only through the current menu, and only for
+     * the dinosaur that the drive can make. A press changes no machine, so the tries that the
+     * sender gets show what the server did.
+     */
+    public void onlyAnOpenSequencerAnswersAColourButton(GameTestHelper helper) {
+        var machine = sequencer(helper, MASTER);
+        var lab = new Lab(helper, machine, sequencer(helper, LINKED));
+        lab.check(
+                id ->
+                        new ColourButtonPayload(
+                                id, ColourButton.NATURAL, EntityInit.TYRANNOSAURUS_REX.get()),
+                sender -> helper.assertValueEqual(colourTries(sender), 1L, "colour tries"),
+                sender ->
+                        lab.refuse(
+                                sender,
+                                "a dinosaur that is not on the drive",
+                                new ColourButtonPayload(
+                                        sender.containerMenu.containerId,
+                                        ColourButton.NATURAL,
+                                        EntityInit.VELOCIRAPTOR.get())));
+    }
+
+    /** Returns how many colour tries the server sent the player. */
+    private static long colourTries(ServerPlayer player) {
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        return connection.sent().stream()
+                .filter(packet ->
+                        packet instanceof ClientboundCustomPayloadPacket custom
+                                && custom.payload() instanceof ColourTrialPayload)
+                .count();
     }
 
     private SequencerBlockEntity sequencer(GameTestHelper helper, BlockPos pos) {
@@ -159,8 +197,12 @@ public final class PacketGateGameTests {
         return machine;
     }
 
-    private static BasePickPayload pick(BlockPos pos) {
-        return new BasePickPayload(pos, Optional.of(EntityInit.TYRANNOSAURUS_REX.get()), false);
+    private static BasePickPayload pick(SequencerBlockEntity machine, BlockPos pos) {
+        return new BasePickPayload(
+                pos,
+                Optional.of(EntityInit.TYRANNOSAURUS_REX.get()),
+                false,
+                machine.viewVersion());
     }
 
     /** Checks both the cursor and the bed, including each coordinate outside the bed. */
@@ -407,6 +449,7 @@ public final class PacketGateGameTests {
             helper.assertTrue(ItemStack.matches(after.cursor, before.cursor), what + " cursor");
             helper.assertTrue(
                     ItemStack.listMatches(after.items, before.items), what + " inventory");
+            helper.assertValueEqual(after.colourTries, before.colourTries, what + " colour tries");
         }
 
         private Snapshot snapshot(ServerPlayer player) {
@@ -416,12 +459,17 @@ public final class PacketGateGameTests {
                     machines.stream().map(this::save).toList(),
                     new OpenMenu(menu.getClass(), menu.containerId, pos),
                     menu.getCarried().copy(),
-                    MachineClickGameTests.contents(player.getInventory()));
+                    MachineClickGameTests.contents(player.getInventory()),
+                    colourTries(player));
         }
     }
 
     private record OpenMenu(Class<?> type, int id, @Nullable BlockPos pos) {}
 
     private record Snapshot(
-            List<CompoundTag> saves, OpenMenu menu, ItemStack cursor, List<ItemStack> items) {}
+            List<CompoundTag> saves,
+            OpenMenu menu,
+            ItemStack cursor,
+            List<ItemStack> items,
+            long colourTries) {}
 }

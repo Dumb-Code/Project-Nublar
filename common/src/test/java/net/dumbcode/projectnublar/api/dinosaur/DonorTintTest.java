@@ -381,7 +381,6 @@ class DonorTintTest {
                 d.startingEditSlots(),
                 d.specialSlotThresholds(),
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),

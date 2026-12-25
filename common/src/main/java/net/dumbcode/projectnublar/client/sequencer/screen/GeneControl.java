@@ -1,14 +1,19 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.sequencer.screen.GeneGridLayout.Bar;
@@ -249,6 +254,9 @@ final class GeneControl {
 
     /**
      * Returns the genome with a clicked choice: Male or Female is sure when the drive allows it.
+     * Another sex can have other layers, so the layer picks change with it ({@link #picksFor}). It
+     * can have other swatch layers too, so a donor swatch colour with no place there goes while the
+     * drive locks colours of the player's own ({@link EditRules#withoutLockedColours}).
      */
     static DinoData gender(EditModel model, GenderChoice choice) {
         DinoData genome = model.candidate();
@@ -257,14 +265,35 @@ final class GeneControl {
         }
         DinoData next = clicked(model, choice);
         Phenotype look = next.lookChoices().phenotype();
-        if (look.layers().isPresent()
-                && (choice == GenderChoice.RANDOM
-                        || look.layers().orElseThrow().order().stream()
-                                .anyMatch(layer ->
-                                        !model.sources().base().isColourLayer(layer, choice)))) {
-            return ChoiceList.phenotype(next, look.withLayers(null));
+        LayerPicks picks = look.layers().orElse(null);
+        if (picks != null) {
+            next = ChoiceList.phenotype(next, look.withLayers(picksFor(model, picks, choice)));
         }
-        return next;
+        return EditRules.withoutLockedColours(next, model.context());
+    }
+
+    /**
+     * Returns the layer picks that an animal of the choice can have too. With a pattern that the
+     * sex does not have, and with Random, all of them go. A detail colour that the sex does not
+     * have goes alone.
+     */
+    private static @Nullable LayerPicks picksFor(
+            EditModel model, LayerPicks picks, GenderChoice choice) {
+        BaseSpecies species = model.sources().base();
+        if (choice == GenderChoice.RANDOM
+                || picks.order().stream()
+                        .anyMatch(layer -> !species.isColourLayer(layer, choice))) {
+            return null;
+        }
+        String worn = VariantPicks.shownVariant(model.candidate(), model.sources());
+        Map<String, String> fixed = new HashMap<>(picks.fixedLayers());
+        fixed.entrySet()
+                .removeIf(pick -> {
+                    var layer = new VariantLayer(pick.getValue(), pick.getKey());
+                    return !BaseSpecies.BASE_LAYER.equals(pick.getKey())
+                            && !species.isDetailPick(worn, layer, choice);
+                });
+        return new LayerPicks(fixed, picks.order());
     }
 
     /** Returns the genome with its own Male or Female made sure by the player's click (D906). */
@@ -474,7 +503,9 @@ final class GeneControl {
     /** The horn lists give the title the whole row up to the close mark. */
     static Header fitHeader(Bar bar, int panelWidth, int slots, int editsWidth, Font font) {
         Component name = GeneGrid.name(bar);
-        if (bar.look() == LookChoice.HORN_SET || bar.look() == LookChoice.HORN_COLOUR) {
+        if (bar.look() == LookChoice.HORN_SET
+                || bar.look() == LookChoice.HORN_COLOUR
+                || bar.look() == LookChoice.YELLOW_TIPS) {
             int room = panelWidth - TITLE_LEFT - CLOSE_RIGHT;
             return new Header(FittedText.of(name, room, font, true));
         }

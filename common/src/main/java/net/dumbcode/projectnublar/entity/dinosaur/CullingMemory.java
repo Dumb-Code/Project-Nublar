@@ -1,9 +1,5 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
-import java.util.HashSet;
-import java.util.Set;
-import net.dumbcode.projectnublar.data.SpeciesRegistry;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
@@ -27,9 +23,6 @@ public final class CullingMemory {
 
     /** Vanilla's draw distance per block of mean box side ({@code shouldRenderAtSqrDistance}). */
     private static final double DISTANCE_PER_BLOCK = 64;
-
-    /** The broken boxes that the log names already. Render thread only. */
-    private static final ReportedSpecies REPORTED = new ReportedSpecies();
 
     /** The last box that passed {@link #fits}; {@code null} before the first one. */
     public @Nullable AABB lastValid;
@@ -63,6 +56,28 @@ public final class CullingMemory {
     }
 
     /**
+     * Returns the box that holds the hitbox and the drawn model. It makes this one box and no other
+     * object, because each dinosaur asks in each frame.
+     *
+     * @param hitbox the box that vanilla uses
+     * @param x the place of the model's origin
+     * @param y the height of the model's origin
+     * @param z the place of the model's origin
+     * @param reach how far the model reaches from its origin to each side, in blocks
+     * @param height the height of the model, in blocks
+     */
+    public static AABB around(
+            AABB hitbox, double x, double y, double z, double reach, double height) {
+        return new AABB(
+                Math.min(hitbox.minX, x - reach),
+                Math.min(hitbox.minY, y),
+                Math.min(hitbox.minZ, z - reach),
+                Math.max(hitbox.maxX, x + reach),
+                Math.max(hitbox.maxY, y + height),
+                Math.max(hitbox.maxZ, z + reach));
+    }
+
+    /**
      * Returns the culling box to use this frame. A valid {@code wanted} box is stored and used. For
      * an invalid one the stored box serves until one tick after its own, then the vanilla box.
      *
@@ -79,36 +94,5 @@ public final class CullingMemory {
         }
         long age = tick - lastValidTick;
         return lastValid != null && age >= 0 && age <= 1 ? lastValid : vanilla;
-    }
-
-    /**
-     * Records that an animal of {@code species} has a broken culling box. Render thread only.
-     *
-     * @param species the entity type id of the animal
-     * @return {@code true} once per species until the next species sync: the box needs a log line
-     */
-    public static boolean firstReport(Identifier species) {
-        return REPORTED.add(species, SpeciesRegistry.projectionGeneration());
-    }
-
-    /** The species whose broken box is in the log already, since the last species sync. */
-    static final class ReportedSpecies {
-        private final Set<Identifier> reported = new HashSet<>();
-        private int generation;
-
-        /**
-         * Records a broken box and tells if it needs a log line.
-         *
-         * @param species the entity type id of the animal
-         * @param syncGeneration the number of the current species sync; a new one starts again
-         * @return {@code true} once per species and sync
-         */
-        boolean add(Identifier species, int syncGeneration) {
-            if (syncGeneration != generation) {
-                reported.clear();
-                generation = syncGeneration;
-            }
-            return reported.add(species);
-        }
     }
 }

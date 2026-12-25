@@ -14,13 +14,14 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The base dinosaur of a genome that has none yet: one rule for the Edit tab and the server (the
- * lead's bug of 2026-12-13). A Sequencer that no edit has touched holds a genome with no base,
- * which its save and sync give the Pig ({@code DinoData.CODEC}, P131). The Edit tab starts such a
- * genome from a clean genome of the default base ({@link #cleanGenome}, D840) and sends it to the
- * server when the tab shows; at Begin the server stores the same default when no Edit tab sent one,
- * so the synthesized embryo has the base that the Edit tab shows. When the drive gives no default
- * base at the clone threshold, Begin refuses the genome ({@link #missing}), so synthesis never
- * prints a genome with no dinosaur base.
+ * lead's bug of 2026-12-13). The edits of another drive take it too when the drive in the slot
+ * cannot make their dinosaur ({@link #forEdits}). A Sequencer that no edit has touched holds a
+ * genome with no base, which its save and sync give the Pig ({@code DinoData.CODEC}, P131). The
+ * Edit tab starts such a genome from a clean genome of the default base ({@link #cleanGenome},
+ * D840) and sends it to the server when the tab shows; at Begin the server stores the same default
+ * when no Edit tab sent one, so the synthesized embryo has the base that the Edit tab shows. When
+ * the drive gives no default base at the clone threshold, Begin refuses the genome ({@link
+ * #missing}), so synthesis never prints a genome with no dinosaur base.
  */
 public final class DefaultBase {
     private static final double FULL_PERCENT = 100D;
@@ -63,6 +64,75 @@ public final class DefaultBase {
             }
         }
         return dinosaurs.isEmpty() ? null : dinosaurs.getFirst();
+    }
+
+    /**
+     * Returns the base dinosaur that the Edit data have on the drive in the slot, the one rule of
+     * the Edit tab, the risk line and Begin. It is the dinosaur of the Edit data. There are two
+     * exceptions, and both take the drive's own dinosaur ({@link #of}): Edit data with no dinosaur
+     * base, and edits of another drive ({@link EditRules#isOfAnotherDrive}) when the drive in the
+     * slot has too little DNA of their base to make it. When that drive can make no dinosaur at
+     * all, the base stays, so Begin says that DNA is missing. The base stays with an empty slot
+     * too. The rule only reads: the stored edits keep their base for their own drive.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     * @param isDinosaur true for a dinosaur of the mod ({@link #isDinosaur})
+     * @param gates the editing values
+     * @param selected the dinosaur that the Sequence tab selects, or null; it counts only where the
+     *     drive's own dinosaur does
+     * @return the base, or null when the Edit data have none and the drive has no dinosaur DNA
+     */
+    public static @Nullable EntityType<?> forEdits(
+            DinoData stored,
+            DriveData drive,
+            Predicate<EntityType<?>> isDinosaur,
+            EditGates gates,
+            @Nullable EntityType<?> selected) {
+        EntityType<?> base = stored.getBaseDino();
+        boolean hasBase = base != null && isDinosaur.test(base);
+        if (hasBase && (!EditRules.isOfAnotherDrive(stored, drive) || makes(drive, base, gates))) {
+            return base;
+        }
+        EntityType<?> own = of(drive, isDinosaur, gates, selected);
+        return hasBase && (own == null || !makes(drive, own, gates)) ? base : own;
+    }
+
+    /**
+     * Returns whether the server takes a request of the Edit tab that names the dinosaur which the
+     * tab shows, such as a press of Random. It takes only a request for the base that the Edit data
+     * have on the drive in the slot ({@link #forEdits}). Where the drive's own dinosaur is the
+     * base, that is each dinosaur that the drive can make. Where the stored edits give the base, a
+     * request for another dinosaur comes from a page that shows older edits.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param drive the drive in the slot
+     * @param isDinosaur true for a dinosaur of the mod ({@link #isDinosaur})
+     * @param gates the editing values
+     * @param shown the dinosaur that the request names
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public static EditVerdict checkShown(
+            DinoData stored,
+            DriveData drive,
+            Predicate<EntityType<?>> isDinosaur,
+            EditGates gates,
+            EntityType<?> shown) {
+        EntityType<?> base = forEdits(stored, drive, isDinosaur, gates, shown);
+        if (base == shown) {
+            return EditVerdict.OK;
+        }
+        if (!isDinosaur.test(shown)) {
+            return EditVerdict.BASE_NOT_DINOSAUR;
+        }
+        return base != null && base == stored.getBaseDino()
+                ? EditVerdict.STALE_VIEW
+                : EditVerdict.BASE_BELOW_CLONE_THRESHOLD;
+    }
+
+    /** Whether Begin makes the species: it asks for some DNA also with a clone threshold of 0. */
+    private static boolean makes(DriveData drive, EntityType<?> type, EditGates gates) {
+        return drive.speciesHundredths(type) > 0 && clonable(drive, type, gates);
     }
 
     /**

@@ -9,6 +9,7 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.serialization.DataResult;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -16,6 +17,9 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.IdRedirects;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentRoll;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -45,7 +49,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * {@code /projectnublar debug spawn <species> [male|female] [genome <tag>]} (design D34): one adult
  * with known genes at the command's place. The animal has no rolled variation, a size roll of 1 and
- * no risk behaviour, so two animals of one command are equal but for a rolled gender. A place with
+ * no risk behaviour, so two animals of one command are equal but for a rolled gender. The pigment
+ * conditions that its genes show have one fixed look ({@link PigmentRoll#fixedLook}). A place with
  * no room for the body gives an error and no animal.
  *
  * <p>The tag is the saved form of a genome ({@link DinoData#CODEC}). That codec drops a gene name
@@ -175,12 +180,12 @@ public final class DebugSpawnCommand {
     }
 
     /**
-     * Returns the genome with no rolled variation and with a gender: the given one, else the one
-     * that the genome holds or picks, else a coin.
+     * Returns the genome with no rolled variation, with the fixed look of its pigment conditions
+     * and with a gender: the given one, else the one that the genome holds or picks, else a coin.
      */
     private static DinoData withKnownRolls(
             DinoData genome, @Nullable Gender given, RandomSource random) {
-        DinoData known = genome.withVariation(CloneVariation.EMPTY);
+        DinoData known = genome.withVariation(knownVariation(genome.pigment()));
         Genes.Gene gene = GeneInit.GENDER.get();
         Gender gender = given;
         if (gender == null && known.getAdvancedGenes().containsKey(gene)) {
@@ -191,6 +196,25 @@ public final class DebugSpawnCommand {
         }
         known.setGeneValue(gene, gender == Gender.MALE ? MALE_GENE_VALUE : FEMALE_GENE_VALUE);
         return known;
+    }
+
+    /** Nothing rolled; for genes that show a condition, with the look that makes it visible. */
+    private static CloneVariation knownVariation(PigmentGenes genes) {
+        CloneVariation none = CloneVariation.EMPTY;
+        if (genes.shown().isEmpty()) {
+            return none;
+        }
+        return new CloneVariation(
+                none.statFactors(),
+                none.sizeFactor(),
+                none.gender(),
+                none.riskBehaviour(),
+                none.randomGenePercents(),
+                none.layerColours(),
+                none.horns(),
+                none.yellowTips(),
+                none.coloursEdited(),
+                new PigmentLook(PigmentRoll.fixedLook(genes), Optional.empty(), Optional.empty()));
     }
 
     private static Gender pickedOrRolled(GenderChoice choice, RandomSource random) {

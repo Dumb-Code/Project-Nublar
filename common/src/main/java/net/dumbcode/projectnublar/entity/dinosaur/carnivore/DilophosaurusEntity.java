@@ -11,7 +11,7 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
      * adult height (D11, {@code docs/plan/feature-specs.md}, "Size"). The rest-pose model is 57.4 units tall.
      * It was 0.5 on 1.20.1.
      */
-    private static final float ADULT_SCALE_OFFSET = 0.84F;
+    public static final float ADULT_SCALE_OFFSET = 0.84F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 194: 0.56 at render scale 0.5, brought to scale 0.84. Used in both size modes.
@@ -23,6 +23,8 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
      * {@code docs/codebase-analysis.md}, "Model heights", line 2784. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 3.01F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code dilophosaurus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -46,7 +48,7 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, BOX_HEIGHT);
     }
 
     /**
@@ -55,16 +57,16 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 
     @Override
     protected float standingTop() {
-        return STANDING_TOP;
+        return this.topOfDrawnModel(STANDING_TOP);
     }
 }

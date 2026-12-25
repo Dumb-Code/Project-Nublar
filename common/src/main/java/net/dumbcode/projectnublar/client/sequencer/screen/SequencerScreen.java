@@ -33,6 +33,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
@@ -163,6 +164,8 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     public SequencerScreen(SequencerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        // Another world can give its menu the id of one that a lost connection left open.
+        EditView.clear();
         this.editPage = new EditPage(this);
         this.pages =
                 List.of(
@@ -1001,8 +1004,15 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     /** Sends a base pick, or Begin with one, to this Sequencer ({@link BasePickPayload}). */
     void sendBasePick(@Nullable EntityType<?> picked, boolean begin) {
-        var pick = new BasePickPayload(this.menu.pos(), Optional.ofNullable(picked), begin);
+        var pick =
+                new BasePickPayload(
+                        this.menu.pos(), Optional.ofNullable(picked), begin, EditView.version());
         Services.NETWORK.sendToServer(pick);
+    }
+
+    /** Sends Begin for the dinosaur that the screen shows ({@link EditCandidate#baseOfBegin}). */
+    void sendBegin() {
+        sendBasePick(this.editPage.candidate().baseOfBegin(), true);
     }
 
     /** Hands the server's colour try to the Edit page of the open Sequencer screen (Task 20). */
@@ -1022,7 +1032,8 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     @Override
     public void removed() {
-        EditView.clear();
+        LocalPlayer player = this.minecraft.player;
+        EditView.leave(player != null && player.containerMenu == this.menu);
         super.removed();
     }
 

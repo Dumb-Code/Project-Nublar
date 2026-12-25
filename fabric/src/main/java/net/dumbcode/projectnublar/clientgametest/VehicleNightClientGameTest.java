@@ -1,13 +1,10 @@
 package net.dumbcode.projectnublar.clientgametest;
 
-import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
-import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.DrawnLight.Spot;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
@@ -206,9 +203,7 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
 
     /** Else the first pictures could show the plain game, and pass. */
     private static void awaitPack(ClientGameTestContext context) {
-        context.waitFor(client -> IrisHook.mode() != RecolourMode.RECOLOUR, PACK_LOAD_TICKS);
-        RecolourMode mode = context.computeOnClient(client -> IrisHook.mode());
-        require(mode == RecolourMode.PACK_TINT, "The shader pack is not in use: " + mode);
+        context.waitFor(client -> IrisHook.isShaderPackInUse(), PACK_LOAD_TICKS);
     }
 
     /** One kind of vehicle on the dark roads. */

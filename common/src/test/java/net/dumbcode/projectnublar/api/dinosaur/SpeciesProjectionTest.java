@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
  */
 class SpeciesProjectionTest {
     private static final Identifier REX = Identifier.fromNamespaceAndPath("projectnublar", "rex");
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
 
     @BeforeAll
     static void bootstrap() {
@@ -77,7 +79,7 @@ class SpeciesProjectionTest {
             SpeciesProjection decoded = SpeciesProjection.STREAM_CODEC.decode(buf);
             assertEquals(projection, decoded);
             assertEquals(List.of(first, shared, last), decoded.layers());
-            assertEquals(shared.median(), decoded.medianOf("base", Gender.MALE));
+            assertEquals(shared.median(), decoded.medianOf(BASE, Gender.MALE));
             assertEquals(0, buf.readableBytes());
         } finally {
             buf.release();
@@ -170,7 +172,7 @@ class SpeciesProjectionTest {
         SpeciesProjection projection = new SpeciesProjection(REX, 4.0F, "cretaceous");
 
         assertEquals(List.of(), projection.medians());
-        assertNull(projection.medianOf("base", Gender.MALE));
+        assertNull(projection.medianOf(BASE, Gender.MALE));
     }
 
     /**
@@ -183,13 +185,38 @@ class SpeciesProjectionTest {
         int max = SpeciesProjection.MAX_MEDIANS;
         assertEquals(DinoData.MAX_LAYER_COLOURS, max);
 
-        assertEquals(max, SpeciesProjection.STREAM_CODEC.decode(wireBytes(max)).medians().size());
+        SpeciesProjection most = SpeciesProjection.STREAM_CODEC.decode(wireBytes(max));
+        assertEquals(max, most.medians().size());
+        assertEquals(
+                new SkinNumbers(4, 2, 6, 10, 15), SkinSets.of(most.skins()).getFirst().numbers());
+        assertEquals(Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)), most.skins().eyeshine());
+        assertEquals(1, most.sizeWeightOf(Gender.MALE));
+        assertEquals(1.1, most.sizeWeightOf(Gender.FEMALE));
         assertThrows(
                 DecoderException.class,
                 () -> SpeciesProjection.STREAM_CODEC.decode(wireBytes(max + 1)));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new SpeciesProjection(REX, 4.0F, "cretaceous", medians(max + 1)));
+    }
+
+    /** A server never loads such weights. The previews would draw a dot, or no animal at all. */
+    @Test
+    void sizeWeightsThatNoSpeciesFileMayHaveAreRefused() {
+        for (double weight : new double[] {0, -1, 1_000, Double.NaN, Double.POSITIVE_INFINITY}) {
+            ByteBuf buf = wireBytes(1);
+            // The weight of the female is the last double.
+            buf.setDouble(buf.writerIndex() - Double.BYTES, weight);
+
+            DecoderException refused =
+                    assertThrows(
+                            DecoderException.class,
+                            () -> SpeciesProjection.STREAM_CODEC.decode(buf),
+                            "weight " + weight);
+            assertTrue(
+                    refused.getMessage().contains("gender_size_weights.female"),
+                    refused.getMessage());
+        }
     }
 
     @Test
@@ -233,11 +260,43 @@ class SpeciesProjectionTest {
                                 median("base", Gender.MALE, 33.5F),
                                 median("belly", Gender.FEMALE, 67.5F)));
 
-        assertEquals(33.5F, projection.medianOf("base", Gender.MALE).lightness());
-        assertEquals(40F, projection.medianOf("base", Gender.FEMALE).lightness());
-        assertEquals(67.5F, projection.medianOf("belly", Gender.FEMALE).lightness());
-        assertNull(projection.medianOf("belly", Gender.MALE));
-        assertNull(projection.medianOf("pattern", Gender.MALE));
+        VariantLayer belly = VariantLayer.ownSet("belly");
+        assertEquals(33.5F, projection.medianOf(BASE, Gender.MALE).lightness());
+        assertEquals(40F, projection.medianOf(BASE, Gender.FEMALE).lightness());
+        assertEquals(67.5F, projection.medianOf(belly, Gender.FEMALE).lightness());
+        assertNull(projection.medianOf(belly, Gender.MALE));
+        assertNull(projection.medianOf(VariantLayer.ownSet("pattern"), Gender.MALE));
+    }
+
+    /** Two sets with a layer of one name each keep their own median. */
+    @Test
+    void theMedianOfALayerOfAnotherSetIsFound() {
+        SpeciesProjection projection =
+                new SpeciesProjection(
+                        REX,
+                        4.0F,
+                        "cretaceous",
+                        List.of(
+                                median("base", null, 40F),
+                                medianOfSorna("base", null, 21F),
+                                medianOfSorna("base", Gender.MALE, 22.5F),
+                                medianOfSorna("back", Gender.FEMALE, 61F)));
+        VariantLayer sornaBase = new VariantLayer("sorna", "base");
+        VariantLayer sornaBack = new VariantLayer("sorna", "back");
+
+        assertEquals(22.5F, projection.medianOf(sornaBase, Gender.MALE).lightness());
+        assertEquals(21F, projection.medianOf(sornaBase, Gender.FEMALE).lightness());
+        assertEquals(61F, projection.medianOf(sornaBack, Gender.FEMALE).lightness());
+        assertNull(projection.medianOf(sornaBack, Gender.MALE));
+        assertNull(projection.medianOf(new VariantLayer("jw", "base"), Gender.MALE));
+        assertEquals(40F, projection.medianOf(BASE, Gender.MALE).lightness());
+        assertNull(projection.medianOf(VariantLayer.ownSet("back"), Gender.FEMALE));
+    }
+
+    private static SpeciesProjection.LayerMedian medianOfSorna(
+            String layer, Gender sex, float lightness) {
+        return new SpeciesProjection.LayerMedian(
+                new VariantLayer("sorna", layer), sex, new Palette.Median(28.7F, lightness));
     }
 
     /** The wire form of a projection with {@code count} medians, written by hand. */
@@ -253,6 +312,18 @@ class SpeciesProjectionTest {
         buf.writeBoolean(false).writeInt(0xFFFFFF).writeDouble(0.75);
         ByteBufCodecs.VAR_INT.encode(buf, 45);
         buf.writeFloat(10F).writeFloat(15F).writeFloat(3_820F).writeFloat(1F);
+        // One skin set: the base set with the first biome group, and no model.
+        ByteBufCodecs.VAR_INT.encode(buf, 1);
+        ByteBufCodecs.STRING_UTF8.encode(buf, "");
+        ByteBufCodecs.STRING_UTF8.encode(buf, "");
+        ByteBufCodecs.VAR_INT.encode(buf, 1);
+        ByteBufCodecs.VAR_INT.encode(buf, 0);
+        buf.writeBoolean(false);
+        buf.writeDouble(4).writeDouble(2).writeDouble(6).writeDouble(10).writeDouble(15);
+        buf.writeDouble(1);
+        buf.writeBoolean(true).writeInt(0xC8F03C).writeDouble(0.4);
+        // The size weights of the male and of the female.
+        buf.writeBoolean(true).writeDouble(1).writeDouble(1.1);
         return buf;
     }
 

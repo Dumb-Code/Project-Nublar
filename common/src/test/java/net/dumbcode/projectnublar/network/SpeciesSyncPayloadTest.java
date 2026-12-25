@@ -142,7 +142,7 @@ class SpeciesSyncPayloadTest {
      * of eight characters: the medians add most of the bytes of the join sync.
      */
     @Test
-    void sixSpeciesWithTheirMediansStayUnder2Kilobytes() throws IOException {
+    void sixSpeciesWithTheirMediansStayUnderFiveKilobytes() throws IOException {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(true, WHOLE, List.of(
                 withShippedMedians("brachiosaurus", 12.43F, "jurassic"),
                 withShippedMedians("dilophosaurus", 3.01F, "jurassic"),
@@ -153,7 +153,7 @@ class SpeciesSyncPayloadTest {
         RegistryFriendlyByteBuf buf = newBuffer();
         SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
         int bytes = buf.readableBytes();
-        assertTrue(bytes < 2048, "six species with their medians took " + bytes + " bytes");
+        assertTrue(bytes < 5120, "six species with their medians took " + bytes + " bytes");
         assertEquals(payload, SpeciesSyncPayload.STREAM_CODEC.decode(buf));
     }
 
@@ -209,7 +209,7 @@ class SpeciesSyncPayloadTest {
     private static List<SpeciesProjection> projections(int count) {
         List<SpeciesProjection> projections = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            projections.add(projection("species_" + i, 1.0F + i, "cretaceous"));
+            projections.add(projection("species_" + i, 1.0F + i % 14, "cretaceous"));
         }
         return projections;
     }

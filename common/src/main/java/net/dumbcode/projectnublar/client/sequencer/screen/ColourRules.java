@@ -134,10 +134,10 @@ final class ColourRules {
     }
 
     /**
-     * Returns a genome of the page with the variant that its animal draws: below 100 % DNA the one
-     * that the biome of the drive's DNA gives, which the preview shows and the clone gets ({@link
-     * NamedVariants#withBiomeVariant}, the server's one rule). For its layers only: the candidate
-     * never holds that variant, as the check refuses each wish with a closed look.
+     * Returns a genome of the page with the variant that its animal draws: with no pick of the
+     * player, at any share of DNA, the one that the biome of the drive's DNA gives, which the
+     * preview shows and the clone gets ({@link NamedVariants#withBiomeVariant}, the server's one
+     * rule). For its layers only: the candidate never holds a variant that only the biome gave.
      *
      * @param genome a genome of the page; not changed
      * @param model the model of the page, for the drive and the species' facts
@@ -237,8 +237,8 @@ final class ColourRules {
      * of a tool starts from what the preview shows: the painted colour for the sex that the preview
      * shows, which the server sends with the species, drawn as the preview draws it with the tint
      * of the donors ({@link DonorTint#preview}, D878) on the variant that the animal draws ({@link
-     * #drawn}): the shader's maths ({@link LayerTint}) on that one texel, with the layer's median.
-     * With no donor it is the painted colour.
+     * #drawn}): the maths of the bake ({@link LayerTint}) on that one texel, with the layer's
+     * median. With no donor it is the painted colour.
      *
      * @param shown the model of the candidate that the window shows
      * @param key the layer, or null for none
@@ -270,9 +270,9 @@ final class ColourRules {
         if (tint == null) {
             return painted;
         }
-        // The renderer reads the median by layer name, as RecolourCache does.
+        // Each skin set has its own texture of a layer, with a median of its own.
         boolean basePass = BaseSpecies.BASE_LAYER.equals(key.layer());
-        int packed = LayerTint.pack(tint, species.medianOf(key.layer(), sex), basePass);
+        int packed = LayerTint.pack(tint, species.medianOf(key, sex), basePass);
         return LayerTint.apply(ARGB.opaque(painted), packed) & LayerColour.MAX_RGB;
     }
 
@@ -589,16 +589,19 @@ final class ColourRules {
     }
 
     /**
-     * Returns the packet of "Save preset": the colours of {@link #presetColours}.
+     * Returns the packet of "Save preset": the shown dinosaur with the colours of {@link
+     * #presetColours}.
      *
      * @param containerId the menu id
+     * @param base the dinosaur of {@code shown}
      * @param shown the model of the candidate with the try
      * @param viewVersion the version of the screen's view ({@link EditView})
      * @param request the number of the save
      */
     static SaveColourPresetPacket presetPacket(
-            int containerId, EditModel shown, int viewVersion, int request) {
-        return new SaveColourPresetPacket(containerId, presetColours(shown), viewVersion, request);
+            int containerId, EntityType<?> base, EditModel shown, int viewVersion, int request) {
+        return new SaveColourPresetPacket(
+                containerId, base, presetColours(shown), viewVersion, request);
     }
 
     /**

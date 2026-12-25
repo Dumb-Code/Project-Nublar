@@ -322,7 +322,7 @@ final class SynthesisPage implements SequencerPage {
             this.press.cancel();
             this.clock.cancel();
         } else {
-            this.screen.sendBasePick(SpeciesList.selectedIn(this.screen.children()), true);
+            this.screen.sendBegin();
             this.press.begin(this.done);
             this.clock.begin();
         }

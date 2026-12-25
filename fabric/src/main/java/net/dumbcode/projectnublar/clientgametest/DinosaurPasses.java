@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -10,12 +9,20 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
-import net.dumbcode.projectnublar.client.renderer.DinoColourLayer;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
+import net.dumbcode.projectnublar.client.model.SkinFiles;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
-import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -34,26 +41,31 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The passes that the game itself draws for a dinosaur in a screen's picture (picture-in-picture:
  * the Edit preview, the Sequence tab's card): the render type of each pass and the alpha of its
- * vertices. This render layer is added last to the species' renderer. Once armed, it records the
- * next draw of the species into a picture-in-picture texture: before that draw's base pass it puts
- * forwarding collections into the picture's submit storage, so each custom geometry of the draw
- * passes through them to the game unchanged, and after the colour layers it draws each recorded
- * pass once more into a counter of vertices. Client thread only.
+ * vertices, and the layers of the skin that it draws. This render layer is added last to the
+ * species' renderer. Once armed, it records the next draw of the species with a finished skin into
+ * a picture-in-picture texture: before that draw's body it puts forwarding collections into the
+ * picture's submit storage, so each custom geometry of the draw passes through them to the game
+ * unchanged, and after the layers over the body it draws each recorded pass once more into a
+ * counter of vertices. Client thread only.
  */
 final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRenderState> {
     private static final int OPAQUE = 255;
 
     /**
-     * The renderer's visibility of each colour layer in a frame ({@code
-     * DinosaurRenderer.LAYER_VISIBLE}): GeckoLib keeps one ticket per name and type.
+     * The last order of a pass over the body: the shining eyes. The eyelids and the glow marks have
+     * the order 1, and the body and its outline 0.
      */
-    private static final DataTicket<boolean[]> LAYER_VISIBLE =
-            DataTicket.create("projectnublar_dinosaur_layer_visible", boolean[].class);
+    private static final int LAST_ORDER = 2;
+
+    /** A waking animal shows no eyelids, and a Triceratops one of its horn layers. */
+    private static final String EYELIDS = "eyelids";
+
+    private static final String HORNS = "horn";
 
     private boolean armed;
     private @Nullable List<Submitted> recording;
     private @Nullable String blocked;
-    private @Nullable LivingEntityRenderState drawnState;
+    private @Nullable Skin drawnSkin;
     private List<Pass> drawn = List.of();
 
     private DinosaurPasses(DinosaurRenderer dinosaurs) {
@@ -62,8 +74,8 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
 
     /**
      * Arms the recording layer of a species for its next draw into a screen's picture, and adds the
-     * layer to the species' renderer the first time. The species must have drawn a female once, so
-     * that its colour layers come before this one.
+     * layer to the species' renderer the first time. The renderer has its own layers from the
+     * start, so this one comes after them.
      *
      * @param client the game
      * @param type the species
@@ -71,24 +83,11 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
      */
     static DinosaurPasses arm(Minecraft client, EntityType<? extends Dinosaur> type) {
         DinosaurPasses passes =
-                findOrAdd(
-                        client,
-                        probe(client, type),
-                        DinosaurPasses.class,
-                        dinosaurs -> {
-                            boolean isColoured = false;
-                            for (var layer : dinosaurs.getRenderLayers()) {
-                                isColoured |= layer instanceof DinoColourLayer;
-                            }
-                            require(
-                                    isColoured,
-                                    type + " has drawn no animal yet, so it has no colour layer");
-                            return new DinosaurPasses(dinosaurs);
-                        });
+                findOrAdd(client, probe(client, type), DinosaurPasses.class, DinosaurPasses::new);
         passes.armed = true;
         passes.recording = null;
         passes.blocked = null;
-        passes.drawnState = null;
+        passes.drawnSkin = null;
         passes.drawn = List.of();
         return passes;
     }
@@ -121,71 +120,67 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
 
     /** Returns true once the armed layer recorded a draw into a screen's picture. */
     boolean hasDrawn() {
-        return this.drawnState != null || this.blocked != null;
+        return this.drawnSkin != null || this.blocked != null;
     }
 
     /**
-     * Fails unless the recorded draw drew the base texture and the texture of each colour layer
-     * that the animal showed, every pass with opaque vertices. A screen draws its animal into a
-     * picture whose alpha it blends over the screen, so a pass with clear vertices leaves holes
-     * there that the world does not show (lead, 2026-12-13). The animal must be female and have no
-     * colour of the player or the hatch: each layer then draws with vanilla's translucent type.
+     * Fails unless the recorded draw was one pass of vanilla's cutout type with opaque vertices,
+     * and its skin was made of every layer of the animal: the base, each colour layer and each
+     * detail, and one horn layer for a Triceratops. A screen draws its animal into a picture whose
+     * alpha it blends over the screen, so a pass with clear vertices leaves holes there that the
+     * world does not show (lead, 2026-12-13). The animal must be awake and wear the base set of its
+     * species.
      *
-     * @param client the game
      * @param where names the part of the screen in the failure messages
      */
-    void requireEveryLayer(Minecraft client, String where) {
+    void requireEveryLayer(String where) {
         require(this.blocked == null, where + ": " + this.blocked);
-        LivingEntityRenderState state = this.drawnState;
-        require(state != null, where + " was not drawn into a screen's picture");
-        List<RenderType> expected = new ArrayList<>();
-        expected.add(RenderTypes.entityCutout(this.renderer.getTextureLocation(state)));
-        for (Identifier texture : layerTextures(client, state)) {
-            expected.add(RenderTypes.entityTranslucent(texture));
-        }
-        for (RenderType type : expected) {
-            require(drawsType(type), where + " does not draw " + type + ": " + this.drawn);
-        }
-        for (Pass pass : this.drawn) {
-            require(
-                    pass.vertices() > 0 && pass.lowestAlpha() == OPAQUE,
-                    where + " draws a pass with no vertex or with clear vertices: " + pass);
-        }
-    }
-
-    private boolean drawsType(RenderType type) {
-        for (Pass pass : this.drawn) {
-            if (pass.type() == type) {
-                return true;
-            }
-        }
-        return false;
+        Skin skin = this.drawnSkin;
+        require(skin != null, where + " was not drawn into a screen's picture");
+        require(
+                this.drawn.size() == 1
+                        && this.drawn.getFirst().type() == RenderTypes.entityCutout(skin.texture()),
+                where + " does not draw " + skin.texture() + " in one pass: " + this.drawn);
+        Pass pass = this.drawn.getFirst();
+        require(
+                pass.vertices() > 0 && pass.lowestAlpha() == OPAQUE,
+                where + " draws a pass with no vertex or with clear vertices: " + pass);
+        List<Identifier> laid = BakedSkins.filesOf(skin.key());
+        Set<Identifier> wanted = layerTextures(skin.species(), skin.sex());
+        require(laid.containsAll(wanted), where + " has the layers " + laid + ", not " + wanted);
+        List<Identifier> others = laid.stream().filter(file -> !wanted.contains(file)).toList();
+        boolean hasHorns = skin.species() == EntityInit.TRICERATOPS.get();
+        require(
+                others.size() == (hasHorns ? 1 : 0)
+                        && others.stream().allMatch(DinosaurPasses::isHornFile),
+                where + " also has the layers " + others);
     }
 
     /**
-     * Puts forwarding collections into the picture's storage before the base pass of an armed draw
-     * into a picture-in-picture texture: at order 0 and at the order of each colour layer.
+     * Puts forwarding collections into the picture's storage before the body of an armed draw into
+     * a picture-in-picture texture: at the order of the body and at each one of a pass over it. The
+     * first pictures of a new animal can show the base layer file alone, until its skin is ready:
+     * such a draw is passed over, so a skin that never comes fails the test that waits for it.
      */
     @Override
     public void preRender(
             RenderPassInfo<LivingEntityRenderState> info, SubmitNodeCollector renderTasks) {
         if (!this.armed
                 || RenderSystem.outputColorTextureOverride == null
-                || !(renderTasks instanceof SubmitNodeStorage storage)) {
+                || !(renderTasks instanceof SubmitNodeStorage storage)
+                || BakedSkins.keyOf(info.renderState()) == null) {
             return;
         }
         this.armed = false;
-        boolean[] visible = info.renderState().getGeckolibData(LAYER_VISIBLE);
-        int lastOrder = visible == null ? 0 : visible.length;
         Int2ObjectAVLTreeMap<SubmitNodeCollection> orders = storage.getSubmitsPerOrder();
-        for (int order = 0; order <= lastOrder; order++) {
+        for (int order = 0; order <= LAST_ORDER; order++) {
             SubmitNodeCollection collection = orders.get(order);
             if (collection != null && !isEmpty(collection)) {
                 this.blocked = "order " + order + " of the picture held another draw";
                 return;
             }
             // The picture keeps used orders between draws. Even an empty Forwarding can
-            // still send the base pass at order 0 to the previous species' recorder.
+            // still send the body at order 0 to the previous species' recorder.
             orders.put(order, new Forwarding(this));
         }
         this.recording = new ArrayList<>();
@@ -200,7 +195,7 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
         return true;
     }
 
-    /** Draws each recorded pass into a counter of vertices, after the colour layers submitted. */
+    /** Draws each recorded pass into a counter of vertices, after the layers over the body. */
     @Override
     public void submitRenderTask(
             RenderPassInfo<LivingEntityRenderState> info, SubmitNodeCollector renderTasks) {
@@ -216,7 +211,15 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
             passes.add(new Pass(submit.type(), vertices.count, vertices.lowestAlpha));
         }
         this.drawn = List.copyOf(passes);
-        this.drawnState = info.renderState();
+        // Read at once: another look can take the place of this skin in the next frame.
+        LivingEntityRenderState state = info.renderState();
+        boolean isMale = Boolean.TRUE.equals(state.getGeckolibData(DinosaurRenderer.MALE));
+        this.drawnSkin =
+                new Skin(
+                        state.entityType,
+                        isMale ? Gender.MALE : Gender.FEMALE,
+                        BakedSkins.textureOf(state),
+                        Objects.requireNonNull(BakedSkins.keyOf(state), "key"));
     }
 
     /** Makes a female of the species on the client, as the screens make their animals. */
@@ -227,41 +230,43 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
     }
 
     /**
-     * Returns the textures of the colour layers that the state shows: the layers that the renderer
-     * builds for a female of the species and marks visible in this frame. A layer may show on one
-     * animal only (a Triceratops shows one of its horn sets), so a new female of the species must
-     * show as many layers, not the same ones.
+     * Returns the files of the layers that every waking animal of a species and sex wears in the
+     * base set: the base, each colour layer and each detail, from the folder of its sex or the one
+     * that both sexes share. The horns of a Triceratops are not among them, because each animal has
+     * one of 12 horn layers.
      */
-    private static List<Identifier> layerTextures(Minecraft client, LivingEntityRenderState state) {
-        Dinosaur probe = probe(client, state.entityType);
-        boolean drawnMale = Boolean.TRUE.equals(state.getGeckolibData(DinosaurRenderer.MALE));
-        require(
-                !probe.isMale() && !drawnMale,
-                "The layer check expects a female " + state.entityType);
-        List<DinoLayer> layers = probe.getLayers();
-        boolean[] visible = state.getGeckolibData(LAYER_VISIBLE);
-        require(
-                visible != null && visible.length == layers.size(),
-                "The render state of " + state.entityType + " has no visibility per layer");
-        List<Identifier> textures = new ArrayList<>();
-        int shownOnProbe = 0;
-        for (int i = 0; i < layers.size(); i++) {
-            DinoLayer layer = layers.get(i);
-            if (!layer.getRenderRequirement().apply(probe)) {
-                continue;
-            }
-            if (layer.isVisibleFor(probe)) {
-                shownOnProbe++;
-            }
-            if (visible[i]) {
-                textures.add(layer.getTextureLocation(probe));
+    static Set<Identifier> layerTextures(EntityType<?> species, Gender sex) {
+        Identifier id = EntityType.getKey(species);
+        SkinFiles.Resolved files = SkinFiles.of(id, SkinSets.BASE, sex);
+        Set<Identifier> textures = new LinkedHashSet<>();
+        textures.add(fileOf(files, BaseSpecies.BASE_LAYER));
+        for (SpeciesLayers.Layer row : SpeciesLayers.of(id, SkinSets.BASE, sex)) {
+            if (!row.name().equals(EYELIDS) && !row.name().startsWith(HORNS)) {
+                textures.add(fileOf(files, row.name()));
             }
         }
-        require(
-                !textures.isEmpty() && textures.size() == shownOnProbe,
-                state.entityType + " shows " + textures + "; a new one shows " + shownOnProbe);
         return textures;
     }
+
+    private static Identifier fileOf(SkinFiles.Resolved files, String layer) {
+        return Objects.requireNonNull(files.file(layer, null), () -> "No file of " + layer);
+    }
+
+    /** Whether a layer file is one of the horns of a Triceratops. */
+    static boolean isHornFile(Identifier file) {
+        String path = file.getPath();
+        return path.startsWith(HORNS, path.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * The skin of the recorded draw.
+     *
+     * @param species the species of the animal
+     * @param sex its sex
+     * @param texture the texture that it drew
+     * @param key the layers that the texture had in that draw
+     */
+    private record Skin(EntityType<?> species, Gender sex, Identifier texture, BakeKey key) {}
 
     /** One pass as submitted: its render type and the draw that the game runs later. */
     private record Submitted(

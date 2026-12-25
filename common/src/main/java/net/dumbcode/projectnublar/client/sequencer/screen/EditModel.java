@@ -33,7 +33,9 @@ import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.MixBar;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -655,7 +657,7 @@ final class EditModel {
     /**
      * What the page knows besides the candidate. Immutable when the colours function is.
      *
-     * @param drive the drive in the slot; {@link DriveData#EMPTY} for none
+     * @param drive the drive in the slot; {@link DriveData#EMPTY} for none ({@link #driveIn})
      * @param table the gene table that both sides read
      * @param gates the editing values of the server file
      * @param risk the risk numbers of the server file
@@ -670,6 +672,9 @@ final class EditModel {
             RiskCoefficients risk,
             BaseSpecies base,
             Function<DinoData.EntityInfo, ColourSwatch> colours) {
+        /** A drive with no data, under an id that no real drive gets ({@link #driveIn}). */
+        static final DriveData NEW_DRIVE = DriveData.EMPTY.withId(Util.NIL_UUID);
+
         /**
          * Checks that no component is null.
          *
@@ -682,6 +687,19 @@ final class EditModel {
             Objects.requireNonNull(risk, "risk");
             Objects.requireNonNull(base, "base");
             Objects.requireNonNull(colours, "colours");
+        }
+
+        /**
+         * Returns the data of the drive slot as the page reads them: {@link DriveData#EMPTY} for an
+         * empty slot only. The data of a new drive equal it too, so that drive is {@link
+         * #NEW_DRIVE} here, and the edits of another drive are not its own ({@link
+         * EditRules#isOfAnotherDrive}).
+         *
+         * @param slot the item in the drive slot
+         */
+        static DriveData driveIn(ItemStack slot) {
+            DriveData drive = DriveData.fromStack(slot);
+            return !slot.isEmpty() && drive.equals(DriveData.EMPTY) ? NEW_DRIVE : drive;
         }
     }
 

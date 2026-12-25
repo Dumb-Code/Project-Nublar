@@ -10,7 +10,7 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
      * Adult scale at {@code SIZE} gene 0: 12.5 blocks tall, the lead's interim adult height (D11, {@code docs/plan/feature-specs.md}, "Size").
      * It was 2.5 on 1.20.1.
      */
-    private static final float ADULT_SCALE_OFFSET = 1.61F;
+    public static final float ADULT_SCALE_OFFSET = 1.61F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 192 (the legs spread 3.68 blocks at render scale 2.5, "Notes on the layouts",
@@ -24,6 +24,8 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
      * the value with F3+B. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 12.43F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code brachiosaurus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -41,7 +43,7 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, BOX_HEIGHT);
     }
 
     /**
@@ -50,11 +52,11 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -49,6 +50,22 @@ class SpeciesDataCodecTest {
         } catch (IOException e) {
             throw new UncheckedIOException(path, e);
         }
+    }
+
+    /**
+     * The record of one of the {@link #SHIPPED} files with no colours for a crest: the Velociraptor
+     * has them for the model of another skin set, so a whole raptor gets none of them.
+     */
+    static SpeciesData shippedWithNoCrest(String species) {
+        JsonObject json = toJson(shipped(species));
+        JsonArray palettes = new JsonArray();
+        json.getAsJsonObject("look").getAsJsonArray("palettes").forEach(entry -> {
+            if (!entry.getAsJsonObject().get("layer").getAsString().equals("crest")) {
+                palettes.add(entry);
+            }
+        });
+        json.getAsJsonObject("look").add("palettes", palettes);
+        return parse(json).getOrThrow();
     }
 
     /**
@@ -103,7 +120,17 @@ class SpeciesDataCodecTest {
                 new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0), 8,
                         16, false),
                 new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus")), 0xE8D8C0,
-                        List.of(new SpeciesData.Variant("plain", "desert", "rex_plain")),
+                        List.of(new SpeciesData.Variant("plain", "rex_plain", List.of("desert"),
+                                Optional.of(new SkinModel(Constants.modLoc("rex_plain"), 4.4, 7,
+                                        5)), 0.65,
+                                new SkinProfile.Overrides(
+                                        new SkinProfile.GrowthValues(Optional.of(4.2),
+                                                Optional.of(3.9), Optional.of(5.8)),
+                                        new SkinProfile.MovementValues(Optional.of(2.1),
+                                                Optional.of(6.4), Optional.of(4.1),
+                                                Optional.of(9.0), Optional.of(14.0)),
+                                        new SkinProfile.BodyValues(Optional.of(17),
+                                                Optional.of(0.5), Optional.of(0.4))))),
                         List.of(new Palette.Layer(VariantLayer.ownSet("body"), Optional.empty(),
                                         List.of(new Palette(new InclusiveRange<>(20, 40),
                                                 new InclusiveRange<>(20, 30),
@@ -118,7 +145,8 @@ class SpeciesDataCodecTest {
                 Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
                         Optional.of(0.6), Optional.of(0.45))),
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
-                BodyProfile.FALLBACK);
+                BodyProfile.FALLBACK,
+                Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
     }
 
     /** {@link #full()} as a Gallimimus, the one species that may also have both abilities. */
@@ -159,6 +187,80 @@ class SpeciesDataCodecTest {
         for (SpeciesData data : List.of(SpeciesData.FALLBACK, full(), withColourGroups())) {
             assertEquals(data, parse(toJson(data)).getOrThrow());
         }
+    }
+
+    /** Each value by its own accessor, so a key that reads into another component fails. */
+    @Test
+    void aSkinSetReadsEveryKey() {
+        JsonObject json = toJson(full());
+        JsonObject entry = json.getAsJsonObject("look").getAsJsonArray("variants").get(0)
+                .getAsJsonObject();
+        entry.addProperty("male_colour_strength", 0.65);
+        entry.add("model", JsonParser.parseString("""
+                {"files": "projectnublar:rex_plain", "height_blocks": 4.4, "bounds_width": 7,
+                 "bounds_height": 5}"""));
+        entry.add("overrides", JsonParser.parseString("""
+                {"growth": {"base_height_blocks": 4.2, "height_range_min": 3.9,
+                            "height_range_max": 5.8},
+                 "movement": {"walk_speed": 2.1, "run_speed": 6.4, "walk_to_run_switch_speed": 4.1,
+                              "turn_rate_deg_per_tick": 9, "hatchling_turn_rate_deg_per_tick": 14},
+                 "body": {"acceleration_ticks": 17, "wade_share": 0.5, "waterline": 0.4}}"""));
+        SpeciesData.Variant set = parse(json).getOrThrow().look().variants().getFirst();
+
+        assertEquals("plain", set.id());
+        assertEquals("rex_plain", set.textureSet());
+        assertEquals(List.of("desert"), set.biomeGroups());
+        assertEquals(0.65, set.maleColourStrength(), DELTA);
+        assertEquals(new SkinModel(Constants.modLoc("rex_plain"), 4.4, 7, 5),
+                set.model().orElseThrow());
+        assertEquals(new SkinProfile.GrowthValues(Optional.of(4.2), Optional.of(3.9),
+                Optional.of(5.8)), set.overrides().growth());
+        assertEquals(new SkinProfile.MovementValues(Optional.of(2.1), Optional.of(6.4),
+                Optional.of(4.1), Optional.of(9.0), Optional.of(14.0)),
+                set.overrides().movement());
+        assertEquals(new SkinProfile.BodyValues(Optional.of(17), Optional.of(0.5),
+                Optional.of(0.4)), set.overrides().body());
+    }
+
+    /** The older key {@code biome_group} still gives the set its one biome group. */
+    @Test
+    void theOlderBiomeGroupKeyIsAListOfOne() {
+        JsonObject json = toJson(full());
+        JsonObject set = json.getAsJsonObject("look").getAsJsonArray("variants").get(0)
+                .getAsJsonObject();
+        assertEquals(JsonParser.parseString("[\"desert\"]"), set.remove("biome_groups"));
+        assertFalse(set.has("biome_group"), "a record writes the list only");
+        assertEquals(List.of(), parse(json).getOrThrow().look().variants().getFirst()
+                .biomeGroups());
+
+        for (String key : List.of("model", "male_colour_strength", "overrides")) {
+            assertNotNull(set.remove(key), key);
+        }
+        set.addProperty("biome_group", "forest");
+
+        SpeciesData.Variant read = parse(json).getOrThrow().look().variants().getFirst();
+        assertEquals(List.of("forest"), read.biomeGroups());
+        assertEquals(1, read.maleColourStrength(), DELTA);
+        assertEquals(Optional.empty(), read.model());
+        assertEquals(SkinProfile.Overrides.NONE, read.overrides());
+    }
+
+    @Test
+    void theEyeshineReadsItsColourAndItsPupil() {
+        JsonObject json = toJson(full());
+        JsonObject eyeshine = json.getAsJsonObject("eyeshine");
+        assertTrue("#C8F03C".equalsIgnoreCase(eyeshine.get("colour").getAsString()));
+        eyeshine.remove("pupil");
+        assertEquals(Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.55)),
+                parse(json).getOrThrow().eyeshine());
+        assertFirstAndLastOfRange("eyeshine", "pupil", 0, 1);
+        assertRefused("eyeshine", "pupil", -0.1);
+        assertRefused("eyeshine", "pupil", 1.1);
+
+        json.remove("eyeshine");
+        assertEquals(Optional.empty(), parse(json).getOrThrow().eyeshine());
+        json.add("eyeshine", new JsonObject());
+        assertTrue(parse(json).error().orElseThrow().message().startsWith("eyeshine: "));
     }
 
     @Test
@@ -427,6 +529,15 @@ class SpeciesDataCodecTest {
             assertFirstAndLastOfRange("movement", key, 2, 30);
             assertRefused("movement", key, 1);
             assertRefused("movement", key, 31);
+        }
+    }
+
+    /** The key has no range until a clip reads it: a file with any number keeps loading. */
+    @Test
+    void anySwitchSpeedOfTheSpeciesLoads() {
+        for (double speed : new double[] {-1, 0, 0.4, 20}) {
+            assertEquals(List.of(), breaksWith("movement", "walk_to_run_switch_speed", speed),
+                    "switch speed " + speed);
         }
     }
 

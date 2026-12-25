@@ -38,7 +38,7 @@ public final class EggOpening {
     private static final double MAX_START_SCALE = 0.5;
     // Leave most of the free space above the horns while the cap turns.
     private static final double SPACE_BELOW_FEET = 0.125;
-    private static final Identifier REX = Constants.modLoc("tyrannosaurus_rex");
+    private static final Identifier MALE_REX = Constants.modLoc("tyrannosaurus_rex_male");
     // The male mesh reaches 107.44 pixels back and 66.24 up, beyond the base model's box.
     private static final EntityDimensions MALE_REX_BOUNDS =
             EntityDimensions.scalable(2 * 6.72F, 4.15F);
@@ -278,10 +278,15 @@ public final class EggOpening {
         return climb(seconds(ticks), MAX_START_SCALE, 0, 1, 1);
     }
 
-    /** Returns the box of the mesh that hatches, including the longer male tail. */
-    public static EntityDimensions hatchlingBounds(
-            Identifier species, boolean male, EntityDimensions base) {
-        return male && REX.equals(species) ? MALE_REX_BOUNDS : base;
+    /**
+     * Returns the box of the mesh that hatches. The tail of the male Tyrannosaurus is longer than
+     * its species' box.
+     *
+     * @param model the name of the model files that the hatchling draws
+     * @param base the bounds that the hatchling gives for this model
+     */
+    public static EntityDimensions hatchlingBounds(Identifier model, EntityDimensions base) {
+        return MALE_REX.equals(model) ? MALE_REX_BOUNDS : base;
     }
 
     /**

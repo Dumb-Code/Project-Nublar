@@ -46,7 +46,7 @@ class DinosaurSyncedDataOrderTest {
         return List.of(
                 Dinosaur.DINO_DATA, Dinosaur.DINO_FAMILY_UUID, Dinosaur.DINO_MATE,
                 Dinosaur.BABY_DATA_ID, Dinosaur.JUVENILE_DATA_ID, Dinosaur.SUB_ADULT_DATA_ID, Dinosaur.ADULT_DATA_ID,
-                Dinosaur.SHOULD_TICK_STAMINA, Dinosaur.GROUP_LEADER, Dinosaur.DINOSAUR_HEAD_POS, Dinosaur.ONE_SHOT,
+                Dinosaur.SHOULD_TICK_STAMINA, Dinosaur.GROUP_LEADER, Dinosaur.ONE_SHOT,
                 Dinosaur.HERD_TRAVELS, Dinosaur.SCALE_MODE,
                 Dinosaur.IS_EATING_STATE, Dinosaur.IS_DRINKING_STATE, Dinosaur.IS_NESTING_STATE,
                 Dinosaur.IS_ROARING_STATE, Dinosaur.IS_SPEAKING_STATE, Dinosaur.IS_SITTING_STATE,

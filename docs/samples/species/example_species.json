@@ -233,15 +233,68 @@
     "egg_scale": 1.0,
     "_egg_tint": "Optional. The color of the shell. Default #FFFFFF.",
     "egg_tint": "#EAD9C9",
-    "_variants": "Optional. The skins of the species, at most 16.",
+    "_variants": "Optional. The skins of the species beside its own one, at most 16. A mistake in one entry leaves out only that skin.",
     "variants": [
       {
-        "_id": "Required. The name of the skin, 1 to 32 bytes.",
+        "_id": "Required. The name of the skin, 1 to 32 bytes. Each name once.",
         "id": "example_skin",
-        "_biome_group": "Required. The biome group of the skin.",
-        "biome_group": "desert",
-        "_texture_set": "Required. The textures of the skin.",
-        "texture_set": "example_skin"
+        "_texture_set": "Required. The texture folder of the skin inside the folder of the species, 1 to 32 bytes: small letters, digits and / . _ -",
+        "texture_set": "example_skin",
+        "_biome_groups": "Optional. The biome groups whose fossils give this skin. The own skin of the species has every group that no entry names.",
+        "biome_groups": ["badlands", "hills", "caves"],
+        "_male_colour_strength": "Optional. 0.1 to 1, default 1. How strong the colors of a male are, against those of a female.",
+        "male_colour_strength": 0.65,
+        "_model": "Optional. The model of the skin. Without the key: the model of the species.",
+        "model": {
+          "_files": "Required in the object. The name of the model file and of the animation file, at most 64 bytes.",
+          "files": "projectnublar:example_skin",
+          "_height_blocks": "Required in the object. 0.01 to 15. The height of the model at rest, as measured.",
+          "height_blocks": 3.2,
+          "_bounds_width": "Required in the object. Above 0, at most 64. The width of the space that the model needs. The game draws the animal while a part of the space is on the screen.",
+          "bounds_width": 4.5,
+          "_bounds_height": "Required in the object. Above 0, at most 64. The height of that space.",
+          "bounds_height": 3.5
+        },
+        "_overrides": "Optional. The values that the animals of this skin have in place of those of the species. Each key is optional and has the rule of the same key of the species. A mistake here gives the skin the values of the species.",
+        "overrides": {
+          "_growth": "Optional. The size.",
+          "growth": {
+            "_base_height_blocks": "The height of an adult.",
+            "base_height_blocks": 2.8,
+            "_height_range_min": "The lowest height of an adult.",
+            "height_range_min": 2.3,
+            "_height_range_max": "The highest height of an adult.",
+            "height_range_max": 3.3
+          },
+          "_movement": "Optional. The speeds in blocks per second, and the turn rates in degrees per tick.",
+          "movement": {
+            "_walk_speed": "0.5 to 8.",
+            "walk_speed": 2.4,
+            "_run_speed": "0.5 to 12, not below walk_speed.",
+            "run_speed": 6.8,
+            "_walk_to_run_switch_speed": "0.5 to 12.",
+            "walk_to_run_switch_speed": 4.2,
+            "_turn_rate_deg_per_tick": "2 to 30. The turn rate of an adult.",
+            "turn_rate_deg_per_tick": 11,
+            "_hatchling_turn_rate_deg_per_tick": "2 to 30. The turn rate at hatch.",
+            "hatchling_turn_rate_deg_per_tick": 19
+          },
+          "_body": "Optional. The body values.",
+          "body": {
+            "_acceleration_ticks": "1 to 200. Ticks from rest to full speed.",
+            "acceleration_ticks": 9,
+            "_wade_share": "0.2 to 1.0. The animal swims in deeper water than this share of its height.",
+            "wade_share": 0.52,
+            "_waterline": "0.2 to 0.9. The share of its height under water while it floats.",
+            "waterline": 0.6
+          }
+        }
+      },
+      {
+        "id": "example_second_skin",
+        "texture_set": "example_second_skin",
+        "_biome_group": "The older key for one biome group. It still works. Use biome_groups in new files.",
+        "biome_group": "desert"
       }
     ],
     "_named_variants": "Optional. The variants that a player picks in the Edit tab, at most 16.",
@@ -346,6 +399,14 @@
         "follower": "stripes"
       }
     ]
+  },
+
+  "_eyeshine": "Optional. The eyes of the species shine in the dark, as those of a spider do. Without the block they stay dark.",
+  "eyeshine": {
+    "_colour": "Required in the block. The color of the iris in the dark.",
+    "colour": "#C8F03C",
+    "_pupil": "Optional. 0 to 1, default 0.55. How bright the pupil is, as a share of that color.",
+    "pupil": 0.55
   },
 
   "_carried_over": "Required. Values of the 1.20.1 version of the mod. Later versions replace them.",

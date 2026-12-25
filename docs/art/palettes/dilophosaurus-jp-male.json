@@ -1,0 +1,44 @@
+{
+  "species": "dilophosaurus", "set": "", "colour_range": 1.0,
+  "palettes": [
+    {"layer": "base", "sex": "male", "median": {"saturation": 15.9, "lightness": 38.0}, "palettes": [
+      {"hue": [47, 48], "saturation": [15, 17], "lightness": [37, 40], "weight": 40},
+      {"hue": [48, 50], "saturation": [15, 17], "lightness": [37, 40], "weight": 40},
+      {"hue": [45, 53], "saturation": [14, 20], "lightness": [34, 36], "weight": 8},
+      {"hue": [45, 53], "saturation": [14, 20], "lightness": [41, 43], "weight": 8},
+      {"hue": [41, 58], "saturation": [11, 25], "lightness": [29, 33], "weight": 3},
+      {"hue": [41, 58], "saturation": [11, 25], "lightness": [44, 49], "weight": 1}
+    ]},
+    {"layer": "back", "sex": "male", "median": {"saturation": 18.1, "lightness": 28.6}, "palettes": [
+      {"hue": [49, 50], "saturation": [17, 19], "lightness": [28, 29], "weight": 40},
+      {"hue": [50, 51], "saturation": [17, 19], "lightness": [28, 29], "weight": 40},
+      {"hue": [46, 53], "saturation": [15, 20], "lightness": [26, 27], "weight": 8},
+      {"hue": [46, 53], "saturation": [15, 20], "lightness": [30, 31], "weight": 8},
+      {"hue": [40, 57], "saturation": [12, 23], "lightness": [23, 25], "weight": 3},
+      {"hue": [40, 57], "saturation": [12, 23], "lightness": [32, 34], "weight": 1}
+    ]},
+    {"layer": "belly", "sex": "male", "median": {"saturation": 36.4, "lightness": 58.6}, "palettes": [
+      {"hue": [46, 47], "saturation": [34, 37], "lightness": [57, 60], "weight": 40},
+      {"hue": [47, 48], "saturation": [34, 37], "lightness": [57, 60], "weight": 40},
+      {"hue": [44, 50], "saturation": [30, 39], "lightness": [55, 56], "weight": 8},
+      {"hue": [44, 50], "saturation": [30, 39], "lightness": [61, 61], "weight": 8},
+      {"hue": [40, 54], "saturation": [23, 42], "lightness": [50, 54], "weight": 3},
+      {"hue": [40, 54], "saturation": [23, 42], "lightness": [62, 65], "weight": 1}
+    ]},
+    {"layer": "pattern", "sex": "male", "median": {"saturation": 5.0, "lightness": 23.9}, "palettes": [
+      {"hue": [86, 86], "saturation": [5, 6], "lightness": [23, 25], "weight": 80},
+      {"hue": [86, 86], "saturation": [5, 7], "lightness": [22, 22], "weight": 8},
+      {"hue": [86, 86], "saturation": [5, 7], "lightness": [26, 27], "weight": 8},
+      {"hue": [86, 86], "saturation": [5, 7], "lightness": [19, 21], "weight": 3},
+      {"hue": [86, 86], "saturation": [5, 7], "lightness": [28, 31], "weight": 1}
+    ]},
+    {"layer": "red", "sex": "male", "median": {"saturation": 44.4, "lightness": 35.1}, "palettes": [
+      {"hue": [26, 29], "saturation": [40, 50], "lightness": [32, 38], "weight": 40},
+      {"hue": [29, 31], "saturation": [40, 50], "lightness": [32, 38], "weight": 40},
+      {"hue": [20, 35], "saturation": [31, 60], "lightness": [26, 31], "weight": 8},
+      {"hue": [20, 35], "saturation": [31, 60], "lightness": [39, 45], "weight": 8},
+      {"hue": [10, 42], "saturation": [15, 79], "lightness": [14, 25], "weight": 3},
+      {"hue": [10, 42], "saturation": [15, 79], "lightness": [46, 56], "weight": 1}
+    ]}
+  ]
+}

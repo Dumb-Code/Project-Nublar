@@ -26,8 +26,8 @@ import org.spongepowered.asm.mixin.Mixins;
  * {@code client} list ({@code AbstractClientPlayerMixin}, {@code AvatarRendererMixin}, {@code
  * CameraMixin}, {@code ClientLanguageMixin}, {@code ClientPacketListenerMixin}, {@code HudMixin},
  * {@code HumanoidModelMixin}, {@code InventoryScreenMixin}, {@code ItemInHandRendererMixin}, {@code
- * LivingEntityRendererMixin}, {@code SectionCompileCountMixin}). A wrong client hook shows at the
- * first start of a client.
+ * LivingEntityRendererMixin}, {@code MinecraftMixin}, {@code SectionCompileCountMixin}). A wrong
+ * client hook shows at the first start of a client.
  */
 final class FabricMixinAuditGameTest {
     /** The mixin config of this loader, at the root of the mod's own files. */

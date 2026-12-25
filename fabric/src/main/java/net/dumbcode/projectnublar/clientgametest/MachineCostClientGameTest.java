@@ -82,6 +82,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * Sequencer seen 3 blocks in front of its door with the crosshair on it, so the game draws its
  * block outline (F1.4b Task 16); its base case is the empty view of scene A at 3 blocks.
  *
+ * <p>Scene C, dinosaurs: the two herds of {@link HerdCostCases}, 64 blocks west of scene A with no
+ * machine in view. Cases: the herds with their base texture alone, and the herds as they are drawn
+ * in play. The scene note of each case holds the passes and the vertices of a frame.
+ *
  * <p>Each case settles for 5 s, then runs five windows of 20 s (the controller's method for the
  * gates of Tasks 15 and 16; Task 14 ran three, guess G6). A frame clock on the client times every
  * frame. A Java Flight Recorder recording with the JDK's "profile" settings covers the windows. A
@@ -93,7 +97,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *
  * <p>Opt-in: the test runs only when {@code nublar.clientgametest.only} names it ({@code
  * NUBLAR_TESTS=MachineCostClientGameTest}, or {@code -PclientGameTests=MachineCostClientGameTest}),
- * so a run of every client GameTest skips its 18 minutes.
+ * so a run of every client GameTest skips its 23 minutes.
  */
 public final class MachineCostClientGameTest implements FabricClientGameTest {
     private static final FrameClock CLOCK = new FrameClock();
@@ -119,6 +123,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                 run.lockWorld();
                 run.measureProcessor();
                 run.measureScreens();
+                run.measureHerds();
             }
         }
     }
@@ -148,6 +153,10 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
 
         /** Scene B is this far east of scene A, out of scene A's view. */
         private static final int SCREEN_PLACE_EAST = 64;
+
+        /** The ground below the camera of scene C, out of the view of the other scenes. */
+        private static final Vec3 HERD_GROUND =
+                new Vec3(MASTER.getX() - 64, MASTER.getY(), MASTER.getZ());
 
         private static final BlockPos SEQUENCER = new BlockPos(68, -60, -7);
         private static final BlockPos CHEST = new BlockPos(66, -60, -5);
@@ -612,6 +621,23 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
             });
         }
 
+        // --- Scene C, the herds -----------------------------------------------------------------
+
+        void measureHerds() {
+            HerdCostCases herds = HerdCostCases.place(this.context, this.world, HERD_GROUND);
+            // The chunks of the new place arrive and build first.
+            this.context.waitTicks(MOVE_WARM_UP_TICKS);
+            requireMachinesDrawn(0, "scene C, every machine out of view");
+            try (Restore _ = herds.layersOff()) {
+                for (HerdCostCases.Count count : herds.count()) {
+                    require(count.mostPasses() == 1, "The layers are not off: " + count);
+                }
+                measure("herd_layers_off", "Herd, layers off", herds::describe);
+            }
+            measure("herd_as_drawn", "Herd, as drawn", herds::describe);
+            this.context.takeScreenshot("cost_herd");
+        }
+
         // --- Measurement and report -------------------------------------------------------------
 
         private void measure(String id, String label, Function<Minecraft, String> notes) {
@@ -729,7 +755,13 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                                 "sequencer_reduced_motion",
                                 "chest",
                                 SCREEN_GATE_PERCENT,
-                                "D311"));
+                                "D311"),
+                        new Ratio(
+                                "Herd, as drawn, against the herd with layers off",
+                                "herd_as_drawn",
+                                "herd_layers_off",
+                                NO_GATE,
+                                ""));
 
         private CostReport() {
             throw new AssertionError("No instances");

@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -60,6 +61,7 @@ public final class AmberItem extends Item {
             selected = SpeciesSelector.rollAmber(origin.depthBand(), origin.biomeGroup(),
                     random.nextDouble(), table);
             sample.setBiomeGroup(origin.biomeGroup());
+            sample.setBiome(origin.biome().orElse(null));
         }
         sample.setEntityType(BuiltInRegistries.ENTITY_TYPE.getValue(selected));
         sample.setDnaPercentage(rollYieldFraction(random, maxYieldPercent));
@@ -80,8 +82,8 @@ public final class AmberItem extends Item {
         tooltips.accept(Component.translatable("tooltip.projectnublar.unknown_species"));
         AmberOrigin origin = stack.get(DataComponentInit.AMBER_ORIGIN.get());
         if (origin != null) {
-            tooltips.accept(Component.translatable(
-                    "biome_group.projectnublar." + origin.biomeGroup().getSerializedName()));
+            tooltips.accept(
+                    PigmentBiomes.originLine(origin.biomeGroup(), origin.biome().orElse(null)));
         }
     }
 }

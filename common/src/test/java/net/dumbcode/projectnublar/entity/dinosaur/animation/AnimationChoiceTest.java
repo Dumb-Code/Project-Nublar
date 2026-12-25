@@ -75,6 +75,16 @@ class AnimationChoiceTest {
     }
 
     @Test
+    void aLengthFromGeckoLibGivesTheTicksOfTheFile() {
+        // GeckoLib reads a length as a float: 1.2 becomes 1.2000000477.
+        assertEquals(24, AnimationChoice.ticks(1.2F));
+        assertEquals(24, AnimationChoice.ticks(1.2D));
+        assertEquals(25, AnimationChoice.ticks(1.21F), "rounded up");
+        // Its length of a clip with no length and no keyframe.
+        assertEquals(AnimationChoice.LENGTH_UNKNOWN, AnimationChoice.ticks(Double.MAX_VALUE));
+    }
+
+    @Test
     void flinchLastsTheConfiguredValueOrTheAnimationLength() {
         assertEquals(39, AnimationChoice.flinchTicks(39, 18), "a positive species value is kept");
         assertEquals(25, AnimationChoice.flinchTicks(0, 25), "0: the flinch animation's length");
@@ -121,6 +131,36 @@ class AnimationChoiceTest {
         assertTrue(main > samples / 2, "variants together are picked less than half the time: misc.idle " + main);
         int total = AnimationChoice.MAIN_IDLE_WEIGHT + AnimationChoice.IDLE_VARIANT_WEIGHT * (idle.length - 1);
         assertEquals(samples * AnimationChoice.MAIN_IDLE_WEIGHT / (double) total, main, 2D);
+    }
+
+    @Test
+    void anIdlePickWithNoMainIdleInTheFileKeepsItsWeight() {
+        // sniffair, lookleft and lookright, as in the Gallimimus file, but no misc.idle: 6 of 9 picks stand still.
+        int[] variants = {2, 4, 5};
+        int[] counts = new int[AnimationChoice.IDLE.size()];
+        for (int i = 0; i < 900; i++) {
+            counts[AnimationChoice.pickIdle(variants, (i + 0.5D) / 900)]++;
+        }
+        assertEquals(600, counts[AnimationChoice.MAIN_IDLE]);
+        assertEquals(100, counts[2]);
+        assertEquals(100, counts[4]);
+        assertEquals(100, counts[5]);
+        assertEquals(AnimationChoice.MAIN_IDLE, AnimationChoice.pickIdle(new int[0], 0.999D), "no idle at all");
+    }
+
+    @Test
+    void anIdlePickWithTheMainIdleIsTheWeightedPick() {
+        int[] idle = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
+        for (int i = 0; i < 1000; i++) {
+            assertEquals(AnimationChoice.IDLE.pick(idle, i / 1000D), AnimationChoice.pickIdle(idle, i / 1000D));
+        }
+    }
+
+    @Test
+    void aRestWithNoClipFallsBackToTheLieDownClip() {
+        assertSame(AnimationChoice.SIT, AnimationChoice.resolve(AnimationChoice.REST, false));
+        assertSame(AnimationChoice.REST, AnimationChoice.resolve(AnimationChoice.REST, true));
+        assertNull(AnimationChoice.resolve(AnimationChoice.SIT, false), "neither clip: the controller stops");
     }
 
     @Test

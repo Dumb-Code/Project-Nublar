@@ -250,19 +250,20 @@ final class EggOpeningTest {
         checkCorners("dilophosaurus", 4.915F, 4.248F, 0.84F);
         checkCorners("gallimimus", 2.950F, 3.301F, 1F);
         checkCorners("tyrannosaurus_rex", 6.194F, 4.023F, 1F);
-        checkCorners("tyrannosaurus_rex_male", 6.194F, 4.023F, 1F);
+        checkCorners("tyrannosaurus_rex_male", 6.194F, 4.023F, 4F / 4.14F);
+        checkCorners("velociraptor_sorna", 5.174F, 3.515F, 2.1F / 3.515F);
+        checkCorners("brachiosaurus_sorna", 5.0285F, 7.768F, 12.43F / 7.768F);
     }
 
     private static void checkCorners(String file, float reach, float top, float offset)
             throws IOException {
-        String name = file.replace("_male", "");
+        String name = file.replace("_male", "").replace("_sorna", "");
         SpeciesData species = SpeciesDataCodecTest.shipped(name);
         Identifier egg = species.look().eggModel().orElseThrow();
         float size = species.look().eggScale();
         float hatchling = (float) (offset * HATCHLING_SIZE);
         EntityDimensions base = EntityDimensions.scalable(2 * reach, top);
-        EntityDimensions body =
-                EggOpening.hatchlingBounds(species.entityType(), !file.equals(name), base);
+        EntityDimensions body = EggOpening.hatchlingBounds(Constants.modLoc(file), base);
         List<Vector3f> points = babyCorners(file);
         float rim = Float.POSITIVE_INFINITY;
         for (int piece = 0; piece < CAP_PIECES; piece++) {

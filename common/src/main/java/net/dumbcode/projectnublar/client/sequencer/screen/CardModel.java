@@ -11,12 +11,14 @@ import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,16 +29,18 @@ import org.joml.Quaternionf;
  * The turning animal of the info card: the game's own entity with the variant of the drive entry,
  * as large as the model area allows at every angle (D315, {@link CardFit}), on a thin ring. It is
  * the only 3D model of the Sequence tab. The player's hand turns, zooms and moves it ({@link
- * PreviewView}); with reduced motion only the hand turns it. A dinosaur shows the chosen sex
- * (D911).
+ * PreviewView}); with reduced motion only the hand turns it. A dinosaur shows the chosen sex (D911)
+ * and plays its idle clip, also while the hand holds it.
  *
  * <p>The card makes one entity for each animal that it shows and keeps only the last one. Client
  * thread only.
  *
- * <p>A still animal is drawn once (F1.4b Task 16): while it neither turns nor slides, the card
+ * <p>A still animal is drawn once (F1.4b Task 16): while it neither moves nor slides, the card
  * names its picture ({@link #stillPicture}), and the group renderer shows the texture of an earlier
  * frame again. The card keeps the animal's render state for that picture, so it is not extracted
- * again either. A turning or sliding animal is drawn in each frame, as before.
+ * again either. Still are a vanilla animal that the hand holds, and with reduced motion every
+ * animal. The skin of a still dinosaur is a part of its picture ({@link #followSkin}): when it is
+ * ready, the card draws the dinosaur once more. A moving or sliding animal is drawn in each frame.
  */
 final class CardModel {
     /** The free room above the animal: the row of the name, so no animal stands behind it. */
@@ -44,7 +48,7 @@ final class CardModel {
 
     /**
      * The free room beside the animal, at both sides together. A dinosaur's tail swings past the
-     * bounds of its model.
+     * bounds of its model ({@link CardFit.Size#swing}).
      */
     private static final int ROOM_BESIDE = 16;
 
@@ -83,12 +87,15 @@ final class CardModel {
 
     private @Nullable Consumer<DinoData> setGenome;
 
-    /** The frame time up to which the animal has turned, and whether it turns by itself. */
+    /** The frame time up to which the animal has turned and aged. */
     private double turnedUntil;
 
-    private boolean turns;
+    /** Whether the animal looks different in each frame: it turns by itself or plays its clip. */
+    private boolean moves;
 
-    /** Names the still picture of the shown animal; new for another animal, area, sex or view. */
+    /**
+     * Names the still picture of the shown animal; new for another animal, area, sex, view or skin.
+     */
     private Object pictureKey = new Object();
 
     /** The view that {@link #pictureKey} was made for. */
@@ -97,6 +104,11 @@ final class CardModel {
     private float pictureZoom;
     private float picturePanX;
     private float picturePanY;
+
+    /** The texture that the dinosaur of {@link #pictureKey} wears, and the slot of its skin. */
+    private @Nullable Identifier pictureTexture;
+
+    private BakeCache.@Nullable Slot pictureSlot;
 
     /** The still picture that {@link #stillState} was made for, or null. */
     private @Nullable Object stillStateKey;
@@ -149,9 +161,13 @@ final class CardModel {
      * changes: no drive and no sample does.
      */
     void swapSex() {
-        this.sex = this.sex == Gender.MALE ? Gender.FEMALE : Gender.MALE;
+        this.sex = otherSex();
         this.pictureKey = new Object();
-        showSex();
+        showSex(this.sex);
+    }
+
+    private Gender otherSex() {
+        return this.sex == Gender.MALE ? Gender.FEMALE : Gender.MALE;
     }
 
     /**
@@ -163,12 +179,12 @@ final class CardModel {
     void followSex(DinoData genome, Consumer<DinoData> setGenome) {
         this.genome = genome;
         this.setGenome = setGenome;
-        showSex();
+        showSex(this.sex);
     }
 
-    private void showSex() {
+    private void showSex(Gender shown) {
         if (this.genome != null && this.setGenome != null) {
-            this.setGenome.accept(PreviewSubject.withShownGender(this.genome, this.sex));
+            this.setGenome.accept(PreviewSubject.withShownGender(this.genome, shown));
         }
     }
 
@@ -220,35 +236,65 @@ final class CardModel {
         if (row.variant() != null) {
             AnimalVariants.apply(living, row.variant(), living.registryAccess());
         }
-        if (living instanceof Dinosaur dinosaur) {
-            followSex(dinosaur.getDinoData(), dinosaur::setDinoData);
-        }
         this.animal = living;
-        fit(sizeOf(living));
+        if (living instanceof Dinosaur dinosaur) {
+            followSex(dinosaur.getDinoData(), genome -> this.previews.setGenome(dinosaur, genome));
+            fit(sizeOfLargerSex(dinosaur));
+        } else {
+            fit(sizeOf(living));
+        }
     }
 
     /**
-     * Returns the size of an animal. A dinosaur gives the bounds of its model; a vanilla animal is
-     * measured as it draws, because its hitbox is much smaller.
+     * Returns the size that the larger one of the two sexes needs. The card draws both at its
+     * scale, so the sex button shows which one is larger, and neither leaves the area.
+     */
+    private CardFit.Size sizeOfLargerSex(Dinosaur dinosaur) {
+        showSex(otherSex());
+        CardFit.Size other = sizeOf(dinosaur);
+        showSex(this.sex);
+        CardFit.Size shown = sizeOf(dinosaur);
+        return shown.with(other);
+    }
+
+    /**
+     * Returns the size of an animal. A dinosaur needs the room of its main idle ({@link
+     * PreviewFit#sizeOf}); a vanilla animal is measured as it draws, because its hitbox is much
+     * smaller.
      */
     private CardFit.Size sizeOf(LivingEntity living) {
         if (living instanceof Dinosaur dinosaur) {
-            EntityDimensions bounds = dinosaur.modelBounds().scale(dinosaur.scaleFactor());
-            return new CardFit.Size(bounds.width(), bounds.height(), 0);
+            return sizeOf(dinosaur.drawnModel(), dinosaur.modelBounds(), dinosaur.scaleFactor());
         }
         return CardFit.of(
                 this.previews.renderState(living), living.getBbWidth(), living.getBbHeight());
     }
 
+    /** Returns the size of a dinosaur: see {@link PreviewFit#sizeOf} for the parameters. */
+    static CardFit.Size sizeOf(Identifier model, EntityDimensions bounds, float scale) {
+        EntityDimensions needed = PreviewFit.sizeOf(model, bounds, scale);
+        return new CardFit.Size(bounds.width() * scale, needed.width(), needed.height(), 0);
+    }
+
     /** Sizes the animal so that it fills the area and never leaves it while it turns. */
     void fit(CardFit.Size size) {
         this.size = size;
-        this.pixelsPerBlock =
+        this.pixelsPerBlock = perBlockAt(this.area, size);
+    }
+
+    /**
+     * Returns the GUI pixels per block at which an animal fits an area. The free room beside its
+     * model is for a moving tail, which may reach up to the edge of the picture and not past it.
+     */
+    static float perBlockAt(Area area, CardFit.Size size) {
+        int inside = 2 * (area.width / 2);
+        float perBlock =
                 fitPixelsPerBlock(
-                        this.size.length(),
-                        this.size.height() + this.size.below(),
-                        2 * (this.area.width / 2) - ROOM_BESIDE,
-                        this.area.floorY - this.area.roomAbove);
+                        size.length(),
+                        size.height() + size.below(),
+                        inside - ROOM_BESIDE,
+                        area.floorY - area.roomAbove);
+        return Math.min(perBlock, (inside - 2) / size.swing());
     }
 
     /**
@@ -266,16 +312,21 @@ final class CardModel {
 
     /**
      * Turns the animal up to a frame's time while it turns by itself ({@link
-     * EditPreview#turnsByItself}). Call it once before {@link #extract}.
+     * EditPreview#turnsByItself}), and moves the clip of a dinosaur on. Call it once before {@link
+     * #extract}.
      *
      * @param nowSeconds the frame time in seconds
      * @param held true while the player drags the animal
      */
     void turn(double nowSeconds, boolean held) {
-        this.turns = EditPreview.turnsByItself(MotionSettings.reducedMotion(), held, false);
-        if (this.turns) {
-            this.view.turn(nowSeconds - this.turnedUntil);
+        boolean reducedMotion = MotionSettings.reducedMotion();
+        boolean turns = EditPreview.turnsByItself(reducedMotion, held, false);
+        double stepSeconds = nowSeconds - this.turnedUntil;
+        if (turns) {
+            this.view.turn(stepSeconds);
         }
+        this.previews.age(stepSeconds);
+        this.moves = turns || (!reducedMotion && this.animal instanceof Dinosaur);
         this.turnedUntil = nowSeconds;
     }
 
@@ -302,8 +353,20 @@ final class CardModel {
         }
         // The game draws an entity in a texture of its own, which does not follow the page's slide.
         int x = areaX + Math.round(graphics.pose().m20());
+        this.previews.extractEntityGroup(frame(living, x, areaY, slid));
+    }
+
+    /**
+     * Returns the shown animal as this frame draws it: its still picture, or a new one.
+     *
+     * @param living the shown animal
+     * @param areaX the left edge of the model area on the screen
+     * @param areaY the top edge of the model area on the screen
+     * @param slid how far below its place the animal is in GUI pixels
+     */
+    GuiEntityGroupRenderState frame(LivingEntity living, int areaX, int areaY, float slid) {
         Object still = picture(slid);
-        this.previews.extractEntityGroup(group(renderState(living, still), x, areaY, slid, still));
+        return group(renderState(living, still), areaX, areaY, slid, still);
     }
 
     /**
@@ -344,17 +407,18 @@ final class CardModel {
     }
 
     /**
-     * Returns the name of this frame's still picture, or null while the animal turns by itself or
-     * slides. A zoom, a pan or a turn by hand since the last frame gives it a new name.
+     * Returns the name of this frame's still picture, or null while the animal moves or slides. A
+     * zoom, a pan, a turn by hand or another skin since the last frame gives it a new name.
      *
      * @param slid how far below its place the animal is in GUI pixels
      */
     @Nullable
     Object picture(float slid) {
-        if (!this.turns) {
+        if (!this.moves) {
             followView();
+            followSkin();
         }
-        return stillPicture(this.pictureKey, this.turns, slid);
+        return stillPicture(this.pictureKey, this.moves, slid);
     }
 
     private void followView() {
@@ -372,6 +436,26 @@ final class CardModel {
         this.pictureZoom = zoom;
         this.picturePanX = panX;
         this.picturePanY = panY;
+        this.pictureKey = new Object();
+    }
+
+    /**
+     * Asks for the skin of a still dinosaur in this frame, so that no other animal takes its slot,
+     * and starts a new picture when the dinosaur wears another skin than in the last one. The same
+     * slot can hold another skin later, so the slot counts beside the texture. Allocates nothing
+     * while the skin stays.
+     */
+    private void followSkin() {
+        if (!(this.animal instanceof Dinosaur dinosaur)) {
+            return;
+        }
+        Identifier texture = this.previews.skinOf(dinosaur);
+        BakeCache.Slot slot = dinosaur.drawnSkin().slot();
+        if (texture.equals(this.pictureTexture) && Objects.equals(slot, this.pictureSlot)) {
+            return;
+        }
+        this.pictureTexture = texture;
+        this.pictureSlot = slot;
         this.pictureKey = new Object();
     }
 
@@ -404,16 +488,16 @@ final class CardModel {
 
     /**
      * Returns the name of the animal's picture while it stays the same from frame to frame: {@code
-     * pictureKey} while the animal neither turns by itself nor slides, else null, which draws it
-     * again in each frame. The entity of a card is not ticked, so its pose does not move by itself.
+     * pictureKey} while the animal neither moves nor slides, else null, which draws it again in
+     * each frame.
      *
      * @param pictureKey names the still picture of the shown animal in the current area and view
-     * @param turns true while the animal turns by itself
+     * @param moves true while the animal turns by itself or plays its clip
      * @param slid how far below its place the animal is in GUI pixels
      * @return {@code pictureKey}, or null
      */
-    static @Nullable Object stillPicture(Object pictureKey, boolean turns, float slid) {
-        return !turns && slid == 0 ? pictureKey : null;
+    static @Nullable Object stillPicture(Object pictureKey, boolean moves, float slid) {
+        return !moves && slid == 0 ? pictureKey : null;
     }
 
     /** Draws the ring around the origin of the pose: two short runs in each pixel row. */

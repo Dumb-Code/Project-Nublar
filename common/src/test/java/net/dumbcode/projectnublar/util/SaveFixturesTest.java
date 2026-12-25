@@ -213,8 +213,21 @@ class SaveFixturesTest {
         assertTrue(genome.getString("baseDino").orElseThrow().startsWith("projectnublar:"));
         roundTrip(genome, "look", LookChoices.CODEC);
         if (genome.contains("variation")) {
-            roundTrip(genome, "variation", CloneVariation.CODEC);
+            checkVariation(genome);
         }
+    }
+
+    /** An old save can have a colour morph. The game reads past it and does not write it again. */
+    private static void checkVariation(CompoundTag genome) {
+        CompoundTag saved = genome.getCompound("variation").orElseThrow();
+        CompoundTag current = saved.copy();
+        current.remove("morph");
+        assertEquals(
+                CloneVariation.CODEC.parse(NbtOps.INSTANCE, current).getOrThrow(),
+                CloneVariation.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
+        CompoundTag rewritten = new CompoundTag();
+        rewritten.put("variation", current);
+        roundTrip(rewritten, "variation", CloneVariation.CODEC);
     }
 
     private static <T> void roundTrip(CompoundTag genome, String key, Codec<T> codec) {

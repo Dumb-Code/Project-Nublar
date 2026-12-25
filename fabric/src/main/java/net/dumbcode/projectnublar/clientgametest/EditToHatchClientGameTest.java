@@ -12,6 +12,8 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -19,6 +21,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
@@ -42,7 +45,7 @@ import net.minecraft.world.phys.Vec3;
  * F1.5 P6. Three checked genome edits reach a dinosaur hatched from an incubated egg.
  *
  * <p>{@code f15_p6_tinted_preview} shows a Brachiosaurus with the applied Base tint in the Edit
- * preview.
+ * preview. The finished skin that it draws has its Base layer in the picked colour.
  *
  * <p>{@code f15_p6_hatched} shows the hatched Brachiosaurus from the side, head to tail in frame
  * and roughly half the picture height, with its male crest and applied Base tint visible.
@@ -95,19 +98,23 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
                 test.escape();
                 test.chooseMale();
                 test.escape();
-                Integer before =
-                        context.computeOnClient(
-                                client -> EditPreviewClientGameTest.tint(Playtest.frame(client)));
+                test.check(frame ->
+                        require(
+                                EditPreviewClientGameTest.baseColour(frame) == LayerTint.NONE,
+                                "The skin of the preview has a Base colour before the pick"));
                 applyBaseColour(test);
                 var genome = test.serverGenome();
                 require(
                         genome.editCount() == CLONES && genome.sourceDrive().isPresent(),
                         "The three edits must use all three slots and name their source drive");
+                LayerColour picked = genome.layerColours().get(BASE_LAYER);
                 test.check(frame -> {
-                    Integer after = EditPreviewClientGameTest.tint(frame);
+                    var median = SpeciesRegistry.projection(base).medianOf(BASE_LAYER, Gender.MALE);
+                    int wanted = LayerTint.pack(picked, median, true);
                     require(
-                            after != null && !after.equals(before),
-                            "The preview tint did not change");
+                            wanted != LayerTint.NONE
+                                    && EditPreviewClientGameTest.baseColour(frame) == wanted,
+                            "The skin of the preview has not the picked Base colour " + picked);
                 });
                 test.capture("f15_p6_tinted_preview");
                 hatch(test, genome, base);

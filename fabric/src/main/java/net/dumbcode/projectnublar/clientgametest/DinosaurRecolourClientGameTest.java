@@ -20,7 +20,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -48,6 +47,9 @@ import net.minecraft.world.phys.Vec3;
  *       {@code f15_raptor_silhouette.png}, from which both recolour tests take the raptor's body
  *       pixels ({@link RaptorRecolourScene#body}).
  * </ol>
+ *
+ * <p>In each picture the raptor is one pass: its finished skin, with its colours in the texture,
+ * and vanilla's render type. The scene checks this before it takes a picture.
  *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
@@ -137,8 +139,16 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     @Override
     public void runTest(ClientGameTestContext context) {
         if (ClientGameTestSelection.shouldRun(getClass())) {
-            photograph(context);
-            photographFixedFaults(context);
+            // The templates are older than the shadows of the dinosaurs and show none.
+            boolean before =
+                    context.computeOnClient(client -> client.options.entityShadows().get());
+            context.runOnClient(client -> client.options.entityShadows().set(false));
+            try {
+                photograph(context);
+                photographFixedFaults(context);
+            } finally {
+                context.runOnClient(client -> client.options.entityShadows().set(before));
+            }
         }
         ClientGameTestScreenshots.reportMismatches(context);
     }
@@ -272,7 +282,6 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                         new CloneVariation(
                                 Map.of(),
                                 1,
-                                Morph.NONE,
                                 Optional.of(Gender.MALE),
                                 RiskBehaviour.NONE,
                                 Map.of(),

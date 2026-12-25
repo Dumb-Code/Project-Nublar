@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.gene;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,9 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -179,22 +183,34 @@ public final class EditCheckGameTests {
         helper.succeed();
     }
 
+    /**
+     * Below the edit threshold a stored Male stays, on its own drive only, and no other pick is
+     * taken but Random.
+     */
     private static void assertGenderGate(
             GameTestHelper helper, SequencerBlockEntity sequencer, ServerPlayer player) {
+        UUID id =
+                DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE))
+                        .id()
+                        .orElseThrow();
         DinoData male = rexWish().withGenderChoice(GenderChoice.MALE, false);
         send(player, sequencer, male);
         helper.assertValueEqual(
                 sequencer.getDinoData().genderChoice(), GenderChoice.MALE, "Male at full DNA");
         DNAData sample = fullSample(EntityInit.TYRANNOSAURUS_REX.get());
         sample.setDnaPercentage(0.60);
-        DriveData partial = DriveData.EMPTY.withSample(sample).withId(UUID.randomUUID());
-        insertDrive(sequencer, partial);
-        // A refusal would leave the full drive's id on the stored genome.
+        DriveData partial = DriveData.EMPTY.withSample(sample);
+        DinoData first = sequencer.getDinoData();
+        insertDrive(sequencer, partial.withId(UUID.randomUUID()));
         send(player, sequencer, male);
+        helper.assertTrue(
+                sequencer.getDinoData() == first, "another drive took the Male at 60% DNA");
+        // The drive of the edit, now with less DNA.
+        insertDrive(sequencer, partial.withId(id));
+        send(player, sequencer, male);
+        helper.assertTrue(sequencer.getDinoData() != first, "Male at 60% DNA was refused");
         helper.assertValueEqual(
-                sequencer.getDinoData(),
-                male.withSourceDrive(partial.id().orElseThrow()),
-                "retaining Male at 60% DNA");
+                sequencer.getDinoData(), male.withSourceDrive(id), "retaining Male at 60% DNA");
         send(player, sequencer, rexWish());
         DinoData accepted = sequencer.getDinoData().copy();
         helper.assertValueEqual(accepted.genderChoice(), GenderChoice.RANDOM, "Random at 60% DNA");
@@ -261,7 +277,11 @@ public final class EditCheckGameTests {
                 species.variants(),
                 species.colourLayers(),
                 species.lookLists(),
-                species.detailLayers());
+                species.detailLayers(),
+                Map.of(),
+                List.of(),
+                species.sets(),
+                species.rows());
     }
 
     /** A player who has no Sequencer screen open changes nothing with the packet. */
@@ -314,9 +334,9 @@ public final class EditCheckGameTests {
      * and an edit slot that no other edit uses (D576, D906; F1.4d, the tester's "it is changed to
      * sure"), whatever comes: seeded random wishes through the packet's handler, with clicks and
      * more edits than slots, samples that take the drive in the slot past the threshold, hatches of
-     * the stored genome, the drive out and in again, and a poor drive in between. No wish is
-     * refused for a pick that is not sure. Each drive starts below the threshold with a Male beside
-     * two edits, which fill its slots.
+     * the stored genome, the drive out and in again, and a poor drive in between, which has none of
+     * the edits and leaves them alone. No wish is refused for a pick that is not sure. Each drive
+     * starts below the threshold with a Male beside two edits, which fill its slots.
      */
     public static void aSureGenderAlwaysHasAnEditSlotThroughRandomEdits(GameTestHelper helper) {
         RandomSource random = RandomSource.create(RANDOM_DRIVES);
@@ -381,11 +401,15 @@ public final class EditCheckGameTests {
                 sequencer.setItem(slot, drive);
             }
             case 5 -> {
-                // A poor drive takes the sure pick away, and the good one does not give it back.
+                // The edits belong to their drive: a poor one has none and takes nothing from them.
                 ItemStack drive = sequencer.removeItem(slot, 1);
-                insertDrive(sequencer, drivePartWay());
-                before = sequencer.getDinoData();
-                helper.assertFalse(before.genderSure(), "a sure pick on a poor drive");
+                DriveData poor = drivePartWay();
+                insertDrive(sequencer, poor);
+                helper.assertTrue(
+                        sequencer.getDinoData() == before, "a poor drive changed the stored edits");
+                helper.assertFalse(
+                        EditRules.ownEdits(before, poor).genderSure(),
+                        "a sure pick on a poor drive");
                 sequencer.setItem(slot, drive);
             }
             default -> {
@@ -707,17 +731,28 @@ public final class EditCheckGameTests {
     /** D811: the mixed variant, fixed layers and draw order survive a hatch and an entity save. */
     public static void aPhenotypePickReachesTheSavedHatchling(GameTestHelper helper) {
         EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
-        DriveData drive = rexDrive(UUID.randomUUID()).withHatch(rex, SORNA).withHatch(rex, NUBLAR);
+        DriveData drive =
+                rexDrive(UUID.randomUUID())
+                        .withHatch(rex)
+                        .withHatch(rex, SORNA)
+                        .withHatch(rex, NUBLAR);
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
         insertDrive(sequencer, drive);
         VariantLayer stripes = new VariantLayer(SORNA, "stripes");
         VariantLayer belly = new VariantLayer(NUBLAR, "belly");
+        SpeciesData record = SpeciesRegistry.get(rex);
+        SpeciesData.Look twoSets =
+                record.look()
+                        .withVariants(
+                                List.of(
+                                        new SpeciesData.Variant(SORNA, "forest", SORNA),
+                                        new SpeciesData.Variant(NUBLAR, "plains", NUBLAR)));
         BaseSpecies fixture =
                 new BaseSpecies(
                         true,
                         true,
                         false,
-                        List.of(SORNA, NUBLAR),
+                        List.of(VariantLayer.OWN_SET, SORNA, NUBLAR),
                         List.of(
                                 new BaseSpecies.ColourLayer(new VariantLayer(SORNA, "base"), null),
                                 new BaseSpecies.ColourLayer(new VariantLayer(NUBLAR, "base"), null),
@@ -726,7 +761,14 @@ public final class EditCheckGameTests {
                         BaseSpecies.LookLists.NONE,
                         List.of(
                                 new BaseSpecies.DetailLayer(
-                                        new VariantLayer(SORNA, "eyes"), Gender.MALE)));
+                                        new VariantLayer(SORNA, "eyes"), Gender.MALE)),
+                        Map.of(),
+                        List.of(),
+                        SkinSets.of(record.withLook(twoSets)),
+                        (set, model, sex) ->
+                                List.of(
+                                        row("belly", SpeciesLayers.Kind.BELLY),
+                                        row("stripes", SpeciesLayers.Kind.PATTERN)));
         LayerPicks picks =
                 new LayerPicks(Map.of("base", NUBLAR, "eyes", SORNA), List.of(stripes, belly));
         Phenotype phenotype =
@@ -747,6 +789,11 @@ public final class EditCheckGameTests {
                             look,
                             "saved look");
                 });
+    }
+
+    /** One colour row of the test species, drawn at its place. */
+    private static SpeciesLayers.Layer row(String name, SpeciesLayers.Kind kind) {
+        return new SpeciesLayers.Layer(name, kind, 1, null, false, null, List.of());
     }
 
     /**
@@ -894,12 +941,13 @@ public final class EditCheckGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
-                    new BasePickPayload(pos, Optional.of(rex), true)
+                    new BasePickPayload(pos, Optional.of(rex), true, sequencer.viewVersion())
                             .handle(player, SpeciesRegistry::get);
                     helper.assertTrue(
                             sequencer.isSynthesizing(), "Begin with a pick did not start");
                     helper.assertValueEqual(sequencer.getDinoData(), expected, "picked genome");
-                    new BasePickPayload(pos, Optional.of(brachiosaurus), false)
+                    int version = sequencer.viewVersion();
+                    new BasePickPayload(pos, Optional.of(brachiosaurus), false, version)
                             .handle(player, SpeciesRegistry::get);
                     assertUnchanged(helper, sequencer, expected, "the late pick");
                 })
@@ -907,7 +955,11 @@ public final class EditCheckGameTests {
                 .thenSucceed();
     }
 
-    /** The clean syringe names the bare drive. Putting the first drive back restores the edits. */
+    /**
+     * The clean syringe names the bare drive. Putting the first drive back restores the edits. A
+     * Begin that was sent before the swap is refused, though both drives make a Tyrannosaurus: the
+     * page showed the edited one.
+     */
     public static void beginPrintsTheGenomeOfTheDriveInTheSlot(GameTestHelper helper) {
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
         DinoData wish = speedEdit(speedPercent());
@@ -917,6 +969,7 @@ public final class EditCheckGameTests {
         send(player, sequencer, wish);
         assertAccepted(helper, sequencer, drive, wish);
         DinoData stored = sequencer.getDinoData().copy();
+        int seen = sequencer.viewVersion();
 
         int slot = SequencerMachine.SLOT_STORAGE;
         ItemStack first = sequencer.removeItem(slot, 1);
@@ -930,6 +983,7 @@ public final class EditCheckGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
+                    assertBeginStartsNothing(helper, player, sequencer, Optional.of(rex), seen);
                     helper.assertFalse(
                             DriveData.fromStack(sequencer.getItem(slot)).hasId(),
                             "the bare drive already had an id");
@@ -978,9 +1032,47 @@ public final class EditCheckGameTests {
 
     private static void pressBegin(
             GameTestHelper helper, ServerPlayer player, SequencerBlockEntity sequencer) {
-        new BasePickPayload(sequencer.getBlockPos(), Optional.empty(), true)
+        new BasePickPayload(
+                        sequencer.getBlockPos(), Optional.empty(), true, sequencer.viewVersion())
                 .handle(player, SpeciesRegistry::get);
         helper.assertTrue(sequencer.isSynthesizing(), "Begin did not start synthesis");
+    }
+
+    /**
+     * Sends a Begin on a Sequencer that can start a run, and fails when it starts one, takes an
+     * ingredient, changes the edits or gives the drive in the slot an id.
+     *
+     * @param shown the dinosaur that the sender's screen shows
+     * @param viewVersion the version of the view that the sender's screen shows
+     */
+    static void assertBeginStartsNothing(
+            GameTestHelper helper,
+            ServerPlayer player,
+            SequencerBlockEntity sequencer,
+            Optional<EntityType<?>> shown,
+            int viewVersion) {
+        DinoData edits = sequencer.getDinoData().copy();
+        int water = sequencer.sequencerData().get(SequencerBlockEntity.DATA_WATER_LEVEL);
+        List<ItemStack> before = new ArrayList<>();
+        for (int slot = 0; slot < sequencer.getContainerSize(); slot++) {
+            before.add(sequencer.getItem(slot).copy());
+        }
+
+        new BasePickPayload(sequencer.getBlockPos(), shown, true, viewVersion)
+                .handle(player, SpeciesRegistry::get);
+
+        helper.assertFalse(
+                sequencer.isSynthesizing(), "Begin started on another view than " + viewVersion);
+        assertUnchanged(helper, sequencer, edits, "the refused Begin");
+        helper.assertValueEqual(
+                sequencer.sequencerData().get(SequencerBlockEntity.DATA_WATER_LEVEL),
+                water,
+                "the water after the refused Begin");
+        for (int slot = 0; slot < before.size(); slot++) {
+            helper.assertTrue(
+                    ItemStack.matches(before.get(slot), sequencer.getItem(slot)),
+                    "the refused Begin changed slot " + slot);
+        }
     }
 
     private static void assertSyringe(
@@ -1161,7 +1253,7 @@ public final class EditCheckGameTests {
     }
 
     /** A drive with all the sequenced fish colours, which isolate the colour gene, and no DNA. */
-    private static DriveData colouredDrive() {
+    static DriveData colouredDrive() {
         CompoundTag saved = new CompoundTag();
         saved.store("fish_colours", DyeColor.CODEC.listOf(), EditRules.colourNeeds());
         return DriveData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();

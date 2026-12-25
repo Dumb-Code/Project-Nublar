@@ -4,7 +4,6 @@ import com.geckolib.constant.dataticket.DataTicket;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
-import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -449,7 +448,7 @@ public final class GroundLight {
      * his pack on and off while he plays.
      */
     static boolean isPackInUse() {
-        return IrisHook.mode() == RecolourMode.PACK_TINT;
+        return IrisHook.isShaderPackInUse();
     }
 
     /**

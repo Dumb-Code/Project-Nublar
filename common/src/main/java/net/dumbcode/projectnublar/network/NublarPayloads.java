@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
+import net.dumbcode.projectnublar.network.c2s.ColourButtonPayload;
 import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
@@ -83,6 +84,8 @@ public final class NublarPayloads {
                     (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
             new Entry<>(BasePickPayload.TYPE, BasePickPayload.STREAM_CODEC,
                     (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
+            new Entry<>(ColourButtonPayload.TYPE, ColourButtonPayload.STREAM_CODEC,
+                    ColourButtonPayload::handle),
             new Entry<>(VehicleStatePayload.TYPE, VehicleStatePayload.STREAM_CODEC,
                     VehicleStatePayload::handle),
             new Entry<>(VehicleActionPayload.TYPE, VehicleActionPayload.STREAM_CODEC,

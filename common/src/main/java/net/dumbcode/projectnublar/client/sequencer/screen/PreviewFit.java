@@ -1,6 +1,9 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.Map;
+import net.dumbcode.projectnublar.Constants;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityDimensions;
 
@@ -11,7 +14,7 @@ import net.minecraft.world.entity.EntityDimensions;
  * While a panel opens or closes, the box's width moves on a spring, and the fit follows the box's
  * whole-pixel width in each frame.
  */
-final class PreviewFit {
+public final class PreviewFit {
     /** The box while the colour window is open: moved right and down over the effect panel. */
     static final ScreenRectangle COLOUR_BOX = EditLayout.colourPreviewBox();
 
@@ -44,8 +47,29 @@ final class PreviewFit {
     /** The player's middle from the left of the box: the mock-up's player at x + 11, 16 wide. */
     private static final int PLAYER_CENTRE_X = 19;
 
+    /**
+     * How far each model reaches in its main idle while it breathes, in blocks at scale 1: the
+     * width of the turning circle of its tail tip, and its highest point. Measured on the model and
+     * clip files; a new file that reaches elsewhere needs new numbers.
+     */
+    private static final Map<Identifier, EntityDimensions> IDLE_REACH =
+            Map.of(
+                    Constants.modLoc("tyrannosaurus_rex"), idle(6.201F, 4.075F),
+                    Constants.modLoc("tyrannosaurus_rex_male"), idle(6.745F, 4.195F),
+                    Constants.modLoc("velociraptor"), idle(5.192F, 3.585F),
+                    Constants.modLoc("velociraptor_sorna"), idle(5.184F, 3.535F),
+                    Constants.modLoc("dilophosaurus"), idle(4.952F, 3.623F),
+                    Constants.modLoc("gallimimus"), idle(2.952F, 3.348F),
+                    Constants.modLoc("triceratops"), idle(3.018F, 2.292F),
+                    Constants.modLoc("brachiosaurus"), idle(4.744F, 7.765F),
+                    Constants.modLoc("brachiosaurus_sorna"), idle(5.093F, 7.894F));
+
     private PreviewFit() {
         throw new AssertionError("No instances");
+    }
+
+    private static EntityDimensions idle(float tail, float top) {
+        return EntityDimensions.scalable(2 * tail, top);
     }
 
     /** The margins of the two places that the preview draws in. */
@@ -116,6 +140,25 @@ final class PreviewFit {
                         height - stage.floorAboveBottom - stage.roomAbove);
         // The player's drawn arms fit the room too.
         return Math.min(perBlock, roomWidth / (2 * PLAYER_DRAWN_HALF_WIDTH));
+    }
+
+    /**
+     * Returns the size that a dinosaur needs in a view, in blocks: the bounds of its model, or how
+     * far it reaches in its main idle ({@link #IDLE_REACH}) where that is more. So no head reaches
+     * under the name above it, and no tail tip is cut while the animal turns. A model with no
+     * numbers there needs its bounds. Makes an object: call it for a new model or scale, not in
+     * each frame.
+     *
+     * @param model the model that the dinosaur draws ({@code Dinosaur#drawnModel})
+     * @param bounds the bounds of that model at scale 1 ({@code Dinosaur#modelBounds})
+     * @param scale the scale of the dinosaur ({@code Dinosaur#scaleFactor})
+     */
+    public static EntityDimensions sizeOf(Identifier model, EntityDimensions bounds, float scale) {
+        EntityDimensions idle = IDLE_REACH.getOrDefault(model, bounds);
+        return EntityDimensions.scalable(
+                        Math.max(bounds.width(), idle.width()),
+                        Math.max(bounds.height(), idle.height()))
+                .scale(scale);
     }
 
     /** Returns the line that the animal stands on, for a room's bottom edge. */

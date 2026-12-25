@@ -31,6 +31,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.LookRowsTest;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -166,8 +167,9 @@ class ColourControlTest {
 
     /** A model of a species with a Sorna and a Nublar look, on a drive with 80 % of the plains. */
     private static EditModel onThePlains(DinoData wish, DriveData extra) {
+        List<String> variants = List.of(VariantLayer.OWN_SET, "sorna", "nublar");
         List<BaseSpecies.ColourLayer> layers = new ArrayList<>();
-        for (String variant : List.of("sorna", "nublar")) {
+        for (String variant : variants) {
             for (String layer : List.of("base", "belly")) {
                 layers.add(new BaseSpecies.ColourLayer(new VariantLayer(variant, layer), null));
             }
@@ -177,15 +179,16 @@ class ColourControlTest {
                         true,
                         false,
                         false,
-                        List.of("sorna", "nublar"),
+                        variants,
                         layers,
                         BaseSpecies.LookLists.NONE,
                         List.of(),
                         Map.of(),
                         List.of(),
-                        List.of(
+                        LookRowsTest.setsOf(
                                 new SpeciesData.Variant("sorna", "forest", "sorna"),
-                                new SpeciesData.Variant("nublar", "plains", "nublar")));
+                                new SpeciesData.Variant("nublar", "plains", "nublar")),
+                        null);
         DNAData plains = new DNAData();
         plains.setEntityType(EntityTypes.HORSE);
         plains.setDnaPercentage(0.3);
@@ -619,7 +622,7 @@ class ColourControlTest {
     /**
      * With a donor the preview shows its tint on a layer with no colour (D878), so the tools start
      * from the colour that the preview draws there: half a turtle tints the base with the turtle's
-     * first swatch and the belly with its second, at a tint strength of 60 %, by the shader's maths
+     * first swatch and the belly with its second, at a tint strength of 60 %, by the bake's maths
      * on the painted colour ({@code LayerTint}; with no median the texel keeps its own lightness).
      * The first move of a slider keeps that colour.
      */
@@ -678,7 +681,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -746,7 +749,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -799,7 +802,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         Map<VariantLayer, LayerColour> stored = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
         DinoData server = genome().withLayerColours(stored);
@@ -873,9 +876,11 @@ class ColourControlTest {
         colourTry.set(colours, genome);
 
         SaveColourPresetPacket packet =
-                ColourRules.presetPacket(7, model(colourTry.applyTo(genome), SPECIES), 12, 3);
+                ColourRules.presetPacket(
+                        7, EntityTypes.HORSE, model(colourTry.applyTo(genome), SPECIES), 12, 3);
 
         assertEquals(7, packet.containerId());
+        assertSame(EntityTypes.HORSE, packet.base());
         assertEquals(colours, packet.colours());
         assertEquals(12, packet.viewVersion());
         assertEquals(3, packet.request());
@@ -917,7 +922,8 @@ class ColourControlTest {
         DinoData unseen = genome().withLayerColours(Map.of(sornaBase, olive));
 
         SaveColourPresetPacket packet =
-                ColourRules.presetPacket(7, onThePlains(random, DriveData.EMPTY), 12, 3);
+                ColourRules.presetPacket(
+                        7, EntityTypes.HORSE, onThePlains(random, DriveData.EMPTY), 12, 3);
 
         assertEquals(Map.of(nublarBase, red, nublarBelly, olive), packet.colours());
         assertTrue(PresetSave.isEmpty(onThePlains(unseen, DriveData.EMPTY)));
@@ -1206,7 +1212,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -1256,7 +1262,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -1315,7 +1321,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES, clones),
                         (wish, viewVersion) -> 0,
                         reason -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData applied = genome().withGenderChoice(GenderChoice.MALE, true);
         applied.setGeneValue(Genes.byName("speed"), 5);
@@ -1346,7 +1352,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES, DriveData.EMPTY, 0.6),
                         recording(sent),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         candidate.follow(genome().withGenderChoice(GenderChoice.MALE, false), EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -1459,7 +1465,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         recording(sent),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -1492,7 +1498,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);

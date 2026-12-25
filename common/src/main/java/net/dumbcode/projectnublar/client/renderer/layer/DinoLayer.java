@@ -1,53 +1,26 @@
 package net.dumbcode.projectnublar.client.renderer.layer;
 
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityType;
-
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Predicate;
 
+/**
+ * One texture layer of the base skin set of a species for one sex, as the client lists it. The skin of an animal is laid
+ * from its genome ({@code SkinLooks}), not from these.
+ */
 public class DinoLayer {
     private final String layerName;
     private final int basicLayer;
-    private final Function<Dinosaur, Boolean> renderRequirement;
-    /**
-     * Per-entity visibility, checked on every frame. {@link #renderRequirement} cannot do this job: it is read once,
-     * when the renderer builds its layer list, so it can only describe things that never change for the entity.
-     * Layers that follow a changing state (for example eyelids that close while the animal rests) use this instead.
-     */
-    private Predicate<Dinosaur> visibleWhen = dino -> true;
     /**
      * The layer this one is drawn directly below, or {@code null} to draw it at its place in the list. A layer's
      * place in the list picks its colour, so a layer whose art lies under an earlier layer moves with this, not by
      * its place.
      */
     private @Nullable String drawnBelow;
-    private static final String MALE = "male";
-    private static final String FEMALE = "female";
-    /** Entity type the cached texture locations belong to. */
-    private @Nullable EntityType<?> cachedType;
-    private @Nullable Identifier cachedMale;
-    private @Nullable Identifier cachedFemale;
-
-    public DinoLayer(String layerName, int basicLayer, Function<Dinosaur, Boolean> renderRequirement) {
-        this.layerName = layerName;
-        this.basicLayer = basicLayer;
-        this.renderRequirement = renderRequirement;
-    }
 
     public DinoLayer(String layerName, int basicLayer) {
-        this(layerName,basicLayer,(b) -> true);
-    }
-
-    /** Sets the per-frame visibility test of this layer. Call it once, while the layer is built. */
-    public DinoLayer visibleWhen(Predicate<Dinosaur> visibleWhen) {
-        this.visibleWhen = visibleWhen;
-        return this;
+        this.layerName = layerName;
+        this.basicLayer = basicLayer;
     }
 
     /**
@@ -98,46 +71,12 @@ public class DinoLayer {
                 + ", which is not a layer of the list drawn at its own place");
     }
 
-    public boolean isVisibleFor(Dinosaur dino) {
-        return visibleWhen.test(dino);
-    }
-
     public int getBasicLayer() {
         return basicLayer;
-    }
-
-    /**
-     * Returns the texture of this layer for the given dinosaur. The texture depends only on the entity type and the
-     * gender, so the two possible locations are built once per entity type and then reused. This keeps the per-frame
-     * render path free of string and {@link Identifier} allocation. Vanilla memoizes
-     * {@code RenderType.entityTranslucent} per {@link Identifier}, so a stable instance here is enough to avoid
-     * a render type lookup that allocates.
-     * Called on the render thread only, so the cache needs no locking.
-     */
-    public Identifier getTextureLocation(Dinosaur dino) {
-        EntityType<?> type = dino.getType();
-        if (type != cachedType) {
-            cachedType = type;
-            cachedMale = null;
-            cachedFemale = null;
-        }
-        boolean male = MALE.equals(dino.getStringDinoGender());
-        Identifier cached = male ? cachedMale : cachedFemale;
-        if (cached == null) {
-            Identifier dinoLoc = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-            cached = Identifier.fromNamespaceAndPath(dinoLoc.getNamespace(),"textures/entity/" + dinoLoc.getPath() + "/" + (male ? MALE : FEMALE) + "/" + layerName + ".png");
-            if (male) {
-                cachedMale = cached;
-            } else {
-                cachedFemale = cached;
-            }
-        }
-        return cached;
     }
 
     public String getLayerName() {
         return layerName;
     }
-    public Function<Dinosaur, Boolean> getRenderRequirement() {return renderRequirement;}
 
 }

@@ -28,13 +28,13 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param dinosaur whether the species is a dinosaur of the mod; false for no species
  * @param noDonorJump whether the species takes no jump ({@link DonorEffects#NO_DONOR_JUMP}, D575)
- * @param hornLists whether the species has the horn set and horn colour lists: the Triceratops
- *     (D571)
- * @param variants the species' variant ids ({@code look.variants}); {@link VariantLayer#OWN_SET}
- *     alone for a species that lists none
+ * @param hornLists whether the species has the horn set, horn colour and yellow tips lists: the
+ *     Triceratops (D571)
+ * @param variants the ids of the species' skin sets: {@link VariantLayer#OWN_SET}, the base set,
+ *     then those of {@code look.variants}
  * @param colourLayers the species' colour layers with their sex, in the order of its file
  * @param lookLists the ids that the horn and special gene lists offer ({@link
- *     EditRules#lookEntries}): the horn sets and horn colours of {@link HornLook} for the
+ *     EditRules#lookEntries}): the horn sets, horn colours and tips of {@link HornLook} for the
  *     Triceratops, and no special gene until F2.7 fills that list (decision 12)
  * @param detailLayers the species' detail layers by variant and sex ({@link
  *     SpeciesLayers.Kind#DETAIL}): the layers that keep the artist's colour, horn layers too
@@ -44,8 +44,11 @@ import org.jetbrains.annotations.Nullable;
  * @param namedVariants the species' named variants ({@code look.named_variants}, D800), in file
  *     order. The server has their genes as written; a client has them as the animal gets them, from
  *     the Edit tab's view
- * @param variantData the species' {@code look.variants} entries, in file order; empty for a species
- *     that lists none
+ * @param sets the species' skin sets, the base set first ({@link SkinSets}): the biome groups and
+ *     the model of each. Empty for facts with no sets, such as those of a client before the sync:
+ *     then no biome decides a set
+ * @param rows the layers of the species that have a file for a model ({@link LookRows}); null for
+ *     facts with no rows, which allow no layer pick
  */
 public record BaseSpecies(
         boolean dinosaur,
@@ -57,7 +60,8 @@ public record BaseSpecies(
         List<DetailLayer> detailLayers,
         Map<Gender, List<ColourUnits.Unit>> colourUnits,
         List<NamedVariant> namedVariants,
-        List<SpeciesData.Variant> variantData) {
+        List<SkinSet> sets,
+        LookRows.@Nullable Fitted rows) {
     /** No species, or one that is not a dinosaur of the mod: the check refuses its wish. */
     public static final BaseSpecies NOT_A_DINOSAUR =
             new BaseSpecies(false, false, false, List.of(VariantLayer.OWN_SET), List.of());
@@ -82,14 +86,14 @@ public record BaseSpecies(
                                 Collectors.toUnmodifiableMap(
                                         Map.Entry::getKey, units -> List.copyOf(units.getValue())));
         namedVariants = List.copyOf(namedVariants);
-        variantData = List.copyOf(variantData);
+        sets = List.copyOf(sets);
         if (variants.isEmpty()) {
-            throw new IllegalArgumentException("a species has at least its own set as a variant");
+            throw new IllegalArgumentException("a species has at least its base set");
         }
     }
 
     /**
-     * Makes the facts of a species with no named variant and no {@code look.variants} entry.
+     * Makes the facts of a species with no named variant, no skin sets and no rows.
      *
      * @param dinosaur whether the species is a dinosaur of the mod
      * @param noDonorJump whether the species takes no jump
@@ -121,7 +125,8 @@ public record BaseSpecies(
                 detailLayers,
                 colourUnits,
                 List.of(),
-                List.of());
+                List.of(),
+                null);
     }
 
     /**
@@ -201,9 +206,9 @@ public record BaseSpecies(
 
     /**
      * Returns the facts of {@code type}: whether it is a dinosaur of the mod, the {@code
-     * no_donor_jump} tag, the horn lists and, for a dinosaur, the variants, named variants, colour
-     * layers and colour units of its species record and the detail layers of those variants in the
-     * layer table. Needs the loaded tags and, for a dinosaur, the loaded species records.
+     * no_donor_jump} tag, the horn lists and, for a dinosaur, the skin sets, named variants, colour
+     * layers and colour units of its species record and the rows of those sets in the layer table.
+     * Needs the loaded tags and, for a dinosaur, the loaded species records.
      *
      * @param type the base species; null for a wish with none
      * @param species the species record of a dinosaur, as the server holds it
@@ -219,7 +224,7 @@ public record BaseSpecies(
         return ofLook(
                 BuiltInRegistries.ENTITY_TYPE.getKey(type),
                 DonorEffects.noDonorJump(type),
-                species.apply(type).look());
+                species.apply(type));
     }
 
     /**
@@ -227,11 +232,13 @@ public record BaseSpecies(
      *
      * @param id the species' entity type id
      * @param noDonorJump whether the species takes no jump
-     * @param look the species record's look
+     * @param species the species record
      */
-    static BaseSpecies ofLook(Identifier id, boolean noDonorJump, SpeciesData.Look look) {
+    static BaseSpecies ofLook(Identifier id, boolean noDonorJump, SpeciesData species) {
+        SpeciesData.Look look = species.look();
         boolean horns = hasHorns(id);
-        List<String> variants = idsOf(look.variants());
+        List<SkinSet> sets = SkinSets.of(species);
+        List<String> variants = idsOf(sets);
         return new BaseSpecies(
                 true,
                 noDonorJump,
@@ -242,12 +249,13 @@ public record BaseSpecies(
                 detailLayersOf(id, variants),
                 colourUnitsOf(look),
                 look.namedVariants(),
-                look.variants());
+                sets,
+                new SpeciesLayers.OfSpecies(id));
     }
 
     /**
-     * Returns the facts on a client that has no view of the Edit tab: the species has only its own
-     * set and no named variant.
+     * Returns the facts on a client that has no view of the Edit tab: the species has the skin sets
+     * of the projection and no named variant.
      *
      * @param type the base type or null when none is picked
      * @param projection the server projection or null before sync or for a missing record
@@ -255,33 +263,28 @@ public record BaseSpecies(
      */
     public static BaseSpecies of(
             @Nullable EntityType<?> type, @Nullable SpeciesProjection projection) {
-        return of(type, projection, List.of(), List.of());
+        return of(type, projection, List.of());
     }
 
     /**
-     * Returns the same facts on a client, using the synced palettes, tag and entity id, the detail
-     * layers of the layer table, and the variants that the Edit tab's view gives.
+     * Returns the same facts on a client, using the synced palettes and skin sets, the tag, the
+     * entity id, the rows of the layer table, and the named variants that the Edit tab's view
+     * gives. With no projection the species has only its base set.
      *
      * @param type the base type or null when none is picked
      * @param projection the server projection or null before sync or for a missing record
-     * @param variants the species' {@code look.variants} entries; empty for only the own set
      * @param namedVariants the species' named variants
      * @return the facts for the screen's check
      */
     public static BaseSpecies of(
             @Nullable EntityType<?> type,
             @Nullable SpeciesProjection projection,
-            List<SpeciesData.Variant> variants,
             List<NamedVariant> namedVariants) {
         if (!DefaultBase.isDinosaur(type)) {
             return NOT_A_DINOSAUR;
         }
         return ofProjection(
-                EntityType.getKey(type),
-                DonorEffects.noDonorJump(type),
-                projection,
-                variants,
-                namedVariants);
+                EntityType.getKey(type), DonorEffects.noDonorJump(type), projection, namedVariants);
     }
 
     /**
@@ -290,34 +293,35 @@ public record BaseSpecies(
      * @param id the species' entity type id
      * @param noDonorJump whether the species takes no jump
      * @param projection the server projection or null before sync or for a missing record
-     * @param variants the species' {@code look.variants} entries
      * @param namedVariants the species' named variants
      */
     static BaseSpecies ofProjection(
             Identifier id,
             boolean noDonorJump,
             @Nullable SpeciesProjection projection,
-            List<SpeciesData.Variant> variants,
             List<NamedVariant> namedVariants) {
         List<ColourLayer> layers = new ArrayList<>();
+        List<SkinSet> sets = List.of();
         if (projection != null) {
             for (SpeciesProjection.LayerMedian layer : projection.layers()) {
                 layers.add(new ColourLayer(layer.layer(), layer.sex()));
             }
+            sets = SkinSets.of(projection.skins());
         }
         boolean horns = hasHorns(id);
-        List<String> variantIds = idsOf(variants);
+        List<String> variants = idsOf(sets);
         return new BaseSpecies(
                 true,
                 noDonorJump,
                 horns,
-                variantIds,
+                variants,
                 layers,
                 lookListsOf(horns),
-                detailLayersOf(id, variantIds),
+                detailLayersOf(id, variants),
                 Map.of(),
                 namedVariants,
-                variants);
+                sets,
+                new SpeciesLayers.OfSpecies(id));
     }
 
     /**
@@ -344,16 +348,11 @@ public record BaseSpecies(
         return horns ? HornLook.lookLists() : LookLists.NONE;
     }
 
-    /** Returns the ids of the variants; the own set alone for a species that lists none. */
-    private static List<String> idsOf(List<SpeciesData.Variant> variants) {
-        if (variants.isEmpty()) {
-            return List.of(VariantLayer.OWN_SET);
-        }
-        List<String> ids = new ArrayList<>(variants.size());
-        for (SpeciesData.Variant variant : variants) {
-            ids.add(variant.id());
-        }
-        return ids;
+    /** Returns the ids of the skin sets; the base set alone when none is known. */
+    private static List<String> idsOf(List<SkinSet> sets) {
+        return sets.isEmpty()
+                ? List.of(VariantLayer.OWN_SET)
+                : sets.stream().map(SkinSet::id).toList();
     }
 
     /**
@@ -417,8 +416,8 @@ public record BaseSpecies(
     }
 
     /**
-     * Returns true when {@code id} is a variant of the species: one of {@link #variants}. The own
-     * set ({@link VariantLayer#OWN_SET}) is one only for a species that lists no variant.
+     * Returns true when {@code id} is a skin set of the species: one of {@link #variants}. The base
+     * set ({@link VariantLayer#OWN_SET}) is one of every species.
      *
      * @param id a variant id
      */
@@ -443,19 +442,89 @@ public record BaseSpecies(
     }
 
     /**
-     * Returns true when {@code key} is a detail layer of the species for an animal of the gender
-     * choice; for Random, of either sex.
+     * Returns the names of the detail layers that an animal draws: those of the skin set that it
+     * wears, in list order. The Edit page has a row for each of them and for no other.
      *
-     * @param key the variant and layer
+     * @param wornSet the id of the set that the animal wears; an unknown one counts as the base set
+     * @param sex the sex of the animal
+     * @return the names, a new list
+     */
+    public List<String> detailNames(String wornSet, Gender sex) {
+        String worn = wornId(wornSet);
+        List<String> names = new ArrayList<>();
+        for (DetailLayer layer : this.detailLayers) {
+            if (layer.sex() == sex && layer.key().variant().equals(worn)) {
+                names.add(layer.key().layer());
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Returns true when an animal of the gender choice can have the colour that a detail layer has
+     * in a skin set: the set has the layer, and so has the set that the animal wears. A male of the
+     * JP Dilophosaurus has no green frills, so he cannot have the green of the JPTG ones either.
+     *
+     * @param wornSet the id of the set that the animal wears; an unknown one counts as the base set
+     * @param pick the layer and the set of its colour
      * @param choice the genome's gender choice
      */
-    public boolean isDetailLayer(VariantLayer key, GenderChoice choice) {
+    public boolean isDetailPick(String wornSet, VariantLayer pick, GenderChoice choice) {
+        return isDetailLayer(new VariantLayer(wornId(wornSet), pick.layer()), choice)
+                && isDetailLayer(pick, choice);
+    }
+
+    /** Whether a set has a detail layer for an animal of the gender choice; Random: either sex. */
+    private boolean isDetailLayer(VariantLayer key, GenderChoice choice) {
         for (DetailLayer layer : this.detailLayers) {
             if (layer.key().equals(key) && isFor(layer.sex(), choice)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The id of the set that an animal with this saved id wears. */
+    private String wornId(String set) {
+        return hasVariant(set) ? set : VariantLayer.OWN_SET;
+    }
+
+    /**
+     * Returns the layers that a look on the model of a skin set can have ({@link
+     * LookRows#available}), for an animal of the gender choice; for Random, of either sex.
+     *
+     * @param modelSet the id of the set whose model the animal draws
+     * @param choice the genome's gender choice
+     * @return the layers, each once; unmodifiable. Empty for facts with no rows
+     */
+    public List<VariantLayer> availableLayers(String modelSet, GenderChoice choice) {
+        return layersOf(choice, sex -> LookRows.available(rows, sets, modelSet, sex));
+    }
+
+    /**
+     * Returns the belly and pattern layers of a whole skin set from the bottom to the top ({@link
+     * LookRows#defaultOrder}), for an animal of the gender choice; for Random, of either sex.
+     *
+     * @param modelSet the id of the set
+     * @param choice the genome's gender choice
+     * @return the layers, each once; unmodifiable. Empty for facts with no rows
+     */
+    public List<VariantLayer> wholeSetLayers(String modelSet, GenderChoice choice) {
+        return layersOf(choice, sex -> LookRows.defaultOrder(rows, sets, modelSet, sex));
+    }
+
+    private List<VariantLayer> layersOf(
+            GenderChoice choice, Function<Gender, List<VariantLayer>> ofSex) {
+        if (this.rows == null) {
+            return List.of();
+        }
+        Set<VariantLayer> layers = new LinkedHashSet<>();
+        for (Gender sex : Gender.values()) {
+            if (isFor(sex, choice)) {
+                layers.addAll(ofSex.apply(sex));
+            }
+        }
+        return List.copyOf(layers);
     }
 
     /** Returns true when an animal of the gender choice has a layer of {@code sex}; null: both. */
@@ -509,18 +578,23 @@ public record BaseSpecies(
     }
 
     /**
-     * The ids that the Edit tab's horn set, horn colour and special gene lists offer for the
-     * species; the screen lists them and the check refuses any other pick ({@link
+     * The ids that the Edit tab's horn set, horn colour, yellow tips and special gene lists offer
+     * for the species; the screen lists them and the check refuses any other pick ({@link
      * EditRules#lookEntries}).
      *
      * @param hornSets the Triceratops horn sets (D571)
      * @param hornColours the Triceratops horn colours (D571)
+     * @param yellowTips the entries of the Triceratops yellow tips ({@link HornLook#TIPS})
      * @param specialGenes the special genes
      */
     public record LookLists(
-            List<String> hornSets, List<String> hornColours, List<String> specialGenes) {
+            List<String> hornSets,
+            List<String> hornColours,
+            List<String> yellowTips,
+            List<String> specialGenes) {
         /** No list offers anything: the lists of a species with no horns, until F2.7. */
-        public static final LookLists NONE = new LookLists(List.of(), List.of(), List.of());
+        public static final LookLists NONE =
+                new LookLists(List.of(), List.of(), List.of(), List.of());
 
         /**
          * Copies the lists.
@@ -530,6 +604,7 @@ public record BaseSpecies(
         public LookLists {
             hornSets = List.copyOf(hornSets);
             hornColours = List.copyOf(hornColours);
+            yellowTips = List.copyOf(yellowTips);
             specialGenes = List.copyOf(specialGenes);
         }
     }

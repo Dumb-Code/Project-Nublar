@@ -299,7 +299,7 @@ The legacy branch `1.20.1` used these tools:
 | `block`, `block/entity` | Machines, fences, generator, feeder, fossil blocks and amber blocks |
 | `block/api` | Fence connections and geometry, multiblock helpers, block entities that sync |
 | `client/screen`, `client/widget` | Machine screens. 26 widgets |
-| `client/renderer`, `client/model` | Renderers for dinosaurs, fences and the feeder. `DinoLayer` |
+| `client/renderer`, `client/model` | Renderers for dinosaurs, fences and the feeder. `SkinLooks` and `SkinFiles` choose the layer files of each dinosaur, and `renderer/bake` lays them into one skin |
 | `data` | `GeneDataReloadListener`, `BehaviourDataReloadListener`, `DietReloadListener`, `FossilConfigReloadListener` |
 | `entity/dinosaur` | `Dinosaur`, `CarnivoreDinosaur`, `HerbivoreDinosaur`, six species, `PartEntity`, `DinosaurPart` |
 | `entity/ai` | Behaviours, sensors, tasks, `FenceAwareNavigation` |
@@ -634,11 +634,11 @@ It uses slots 1, 4 and 7, an orange body and light blue glass. The turn starts a
 
 - **`DNAData`** holds the entity type, percentage, variant, fossil piece, quality and embryo flag for a sample.
 - **`DinoData`** (`J/api/dinosaur/DinoData.java`) holds the genome. Tubes and eggs carry it in the `projectnublar:dino_data` item component. Its save and network codecs carry the base dinosaur and its share, donor shares, number-gene overrides and incubation progress and time left. The base share has its own field. The codec also reads old genomes that kept the base share with the donors.
-- Optional fields hold player colours by variant and layer, the gender choice and sure flag, look choices, the source drive UUID and the animal's rolled variation. A layer colour has RGB, saturation, opacity and tint strength. The look choices hold the Phenotype (whole variant, named variant and layer picks), horn set, horn colour and special genes. Copying the genome keeps these fields.
-- **`DriveData`** is immutable. On an accepted edit the server adds the UUID of the drive in the slot to the genome. `HatchLedger` saves pending counts on the server by drive UUID and species. A successful hatch adds one count and records its look variant. A genome with no source drive adds no count. The Sequencer collects pending counts into a new drive value and clears them from the ledger. Copies share a UUID and the unlocks already stored on them. A pending count is collected once.
+- Optional fields hold player colours by variant and layer, the gender choice and sure flag, look choices, the source drive UUID and the animal's rolled variation. A layer colour has RGB, saturation, opacity and tint strength. The look choices hold the Phenotype (whole variant, named variant and layer picks), horn set, horn colour, yellow horn tips, special genes and a picked pigment condition. The genome also holds two copies of each of the four pigment genes, and in an egg the pull of the fossil biomes on them. Copying the genome keeps these fields.
+- **`DriveData`** is immutable. On an accepted edit the server adds the UUID of the drive in the slot to the genome. The edits belong to that drive: with another drive in the slot the Edit tab and Begin start from a clean genome (`EditRules.ownEdits`). `HatchLedger` saves pending counts on the server by drive UUID and species. A successful hatch adds one count and records its look variant. A genome with no source drive adds no count. The Sequencer collects pending counts into a new drive value and clears them from the ledger. Copies share a UUID and the unlocks already stored on them. A pending count is collected once.
 - **Rules.** `EditRules`, `GeneValues`, `GenomeRisk` and `CloneRoll` live with the genome in `J/api/dinosaur/`. `EditRules` checks what a drive allows. `GeneValues` combines the donor effects, rolled random-gene values, edits and trade-offs. The server config supplies the gates and risk coefficients.
 - **Rebuild.** `GenomeEffects` in `J/entity/dinosaur/` rebuilds derived stats on the first server tick and after a genome, growth stage or data change. A stamp lets it skip an identical rebuild. It applies the species base, gene effect, growth factor and rolled variation, and caches the gene factors that the animal uses.
-- **Hatch.** `IncubatedEggItem` calls `CloneRoll` on the server. The roll makes a copy for the animal and stores its stat and size factors, gender, morph, risk behaviour, random-gene values and natural layer colours in `CloneVariation`. The egg carries the genome before those rolls. The hatch also records the drive tally in the ledger. Breeding also calls `CloneRoll` so each young animal rolls its own variation.
+- **Hatch.** `PlacedEggEntity` calls `EggHatch.roll` on the server, which calls `CloneRoll`. The roll makes a copy for the animal and stores its stat and size factors, gender, risk behaviour, random-gene values, natural layer colours, horns, yellow horn tips and pigment look in `CloneVariation`. The pigment look holds the strength of the conditions, the places of white patches, a vitiligo and the second half of a chimera. `PigmentRoll` rolls the two copies of each pigment gene. The egg carries the genome before those rolls. The hatch also records the drive tally in the ledger. Breeding also calls `CloneRoll` so each young animal rolls its own variation.
 
 ---
 
@@ -1839,7 +1839,7 @@ At 320 GUI pixels, Basic and Advanced sit under the tabs and the preview is narr
 
 The preview fits the animal beside a player for scale. Drag to turn it and use the wheel to zoom from 1× to 4×. Double-click to reset. Inspect expands the preview across the page. Below 30% base DNA the animal appears black under static.
 
-The Phenotype list picks the whole variant or individual layers. Base is first in the list and detail layers are last. Drag the Belly or pattern rows to change their order, or focus a row and use Shift+Up or Shift+Down. The genome saves the layer picks and their order. The current preview shows the whole variant. The shipped species use their own single look sets.
+The Phenotype list picks the whole variant or individual layers. Base is first in the list and detail layers are last. Drag the Belly or pattern rows to change their order, or focus a row and use Shift+Up or Shift+Down. The genome saves the layer picks and their order. The preview shows the picks. The list has a row for each detail layer of the shown variant.
 
 **Colour.** Select the colour gene in Advanced to open the colour window. It shows Base, Belly and the enabled pattern layers in Phenotype order when those layers are available. The claws, teeth, nostrils, eyes and mouth are not editable. Select a layer to use the wheel, brightness strip, saturation, opacity and tint strength. The wheel uses a shipped sprite with a brightness overlay. The server supplies Natural and Random tries. Reset clears colours for the applicable layers. Loading a preset starts a new try.
 
@@ -1867,7 +1867,7 @@ The immunity gene reduces Poison time to zero at +100% by default. The default j
 
 The trade-off strength scales each cost from the gain before any costs apply. More speed lowers maximum health. More strength raises stomach capacity. More size lowers speed and raises stomach capacity. More defense lowers speed. More health lowers health regeneration.
 
-At hatch the server rolls stat variation within ±8% by default. The size roll also uses the species' gender size weight. The server rolls gender, natural colours for layers the player left uncoloured, and a rare albino or melanistic morph. Rabbit DNA adds an albino chance proportional to its share. The abnormal behaviour roll can store Stresses Easily, Day and Night Flipped, Loner or More Aggressive on the hatchling. The Edit and Synthesis pages show risk before hatch. The current hatch path stores the abnormal behaviour result. The hatch failure figure is a risk estimate on these pages.
+At hatch the server rolls stat variation within ±8% by default. The size roll also uses the species' gender size weight. The server rolls gender, natural colours for layers the player left uncoloured, and two copies of each of four pigment genes. Two equal copies show a condition, such as albino, melanistic or piebald. One copy shows nothing, and the young can inherit it. The biomes of the fossils and the DNA of some donors raise the chance of a condition. Rabbit DNA adds an albino chance proportional to its share. The abnormal behaviour roll can store Stresses Easily, Day and Night Flipped, Loner or More Aggressive on the hatchling. The Edit and Synthesis pages show risk before hatch. The current hatch path stores the abnormal behaviour result. The hatch failure figure is a risk estimate on these pages.
 
 #### Later packages
 
@@ -1882,7 +1882,7 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 
 - Velociraptor has hyper intelligence by default (D43). Hyper intelligence lets the animal detect electric fences without power. Dilophosaurus has poison from hatch (D181).
 - Camouflage and thermal detection are for Tyrannosaurus, Velociraptor and Dilophosaurus (D42). Camouflage makes an animal harder to see. A camouflaged ambusher waits the same time as an uncamouflaged one (D112).
-- Bioluminescence is for all six species. Each species uses one glow mask across all its skin sets (D42).
+- Bioluminescence is for all six species. Each species has one glow mask for each model and sex, and all its skin sets on that model share it (D42).
 - The vanilla frog supplies the gender-swapping gene until the common reed frog is available. The gene works only in a group of one gender. The incubator has no sex lever. The gene rule sets hatch gender (D73).
 - A full lysine reserve lasts three in-game days (72,000 ticks). At zero the animal falls into a coma and dies one in-game day later (24,000 ticks). These times are configurable. Only food supplies lysine, for example chicken and eggs (D170).
 - Beta includes diet genes, quirks and donor colour shifts. Each quirk plays at a random interval of two to five minutes (2,400 to 6,000 ticks), set in config. For each parent with a given quirk, the young has a separate 50% chance to inherit it. A young has a 50% chance to get one parent's abnormal behaviour. An animal with More Aggressive still warns before it attacks (D44).
@@ -2150,7 +2150,7 @@ The glass pass follows all five screen orders. It culls back faces and writes no
   - The project lead accepted the hit-part layouts of the other five species: Tyrannosaurus 13 parts, Triceratops 12, Brachiosaurus 17, Velociraptor 12 and Dilophosaurus 11.
   - Playtests tune the growth times and the size ratios.
 - Looks:
-  - Albino and melanistic morphs are tints of the normal layers. They need no new textures.
+  - Albino, melanistic and the other pigment conditions change the colours of the normal layers. The colours come from a table for each species (`assets/projectnublar/pigment/<species>.json`), and code places white patches. They need no new textures.
   - The Velociraptor Sorna variant uses its own JP3 model and the Sorna list of 21 clips (D90).
   - In Beta: both Velociraptor quill sets (D94) and the Dilophosaurus JWD skin (D89).
   - Not in Beta: the Big Eatie and Little Eatie looks of the Tyrannosaurus (D87).
@@ -3140,7 +3140,7 @@ The survey rated 135 techniques from creature mods against modules B11 to B27. T
 
 - Nublar's own code causes most of the cost. Three block-scanning sensors cost about 22 ms per tick at 100 dinosaurs, with aligned spikes near 440 ms (estimate). A feeder registry, a remembered water source and gated, jittered SmartBrainLib 2 sensors cut this cost below 0.1 ms.
 - SmartBrainLib 2 ticks the brain itself. The manual brain tick must go, or every brain ticks two times.
-- Per-tick machine packets, fence line walks and colour layers are the next costs. The colour layers use about 80 % of each frame with 20 Gallimimus. The layer bake fixes it.
+- Per-tick machine packets, fence line walks and colour layers were the next costs. The colour layers used about 80 % of each frame with 20 Gallimimus. Since F2.4 the game lays the layers of a dinosaur into one skin, so its body draws in one pass.
 - The mods agree on vanilla idioms: commands like a wolf, eggs like a turtle, group retaliation like a bee and a 5-minute breeding cooldown.
 - No surveyed creature mod implements twelve Nublar features, for example chance-based detection, scent trails, stamina-limited chases and wire-health fences. Vanilla classes supply most of their parts.
 - The survey gave 27 clean-room specifications (S1 to S27) and six open items (O1 to O6).

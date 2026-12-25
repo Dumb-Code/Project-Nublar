@@ -6,6 +6,7 @@ import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -19,8 +20,8 @@ import net.minecraft.world.entity.EntityType;
 /**
  * Client-to-server: the dinosaur that the client picks as the base of Edit data that has none, and
  * for Begin, the press of Begin. The Edit tab sends the base that it shows for such data; the
- * Synthesis tab's Begin sends the species that the Sequence tab selects. Field order on the wire:
- * the BlockPos, the pick (optional entity type), then the Begin flag.
+ * Synthesis tab's Begin sends the dinosaur that the screen shows. Field order on the wire: the
+ * BlockPos, the pick (optional entity type), the Begin flag, then the view version as a var-int.
  *
  * <p>The server checks that the sender has this Sequencer's menu open and that the block is a
  * Sequencer. It never takes the pick as it is: the Sequencer resolves the base by its own rule
@@ -29,11 +30,17 @@ import net.minecraft.world.entity.EntityType;
  * already stays, so a late pick never replaces a genome that a player's edit stored ({@link
  * SequencerBlockEntity#takeDinosaurBase}).
  *
+ * <p>Begin takes ingredients, so it makes only what the player saw: a Begin of another view version
+ * is refused, as the drive was swapped or the rules changed, and so is one for another dinosaur
+ * than the Sequencer has now ({@link SequencerBlockEntity#checkShown}).
+ *
  * @param pos the Sequencer's master position
  * @param picked the picked dinosaur, or empty for none
  * @param begin true for a press of Begin, which starts synthesis after the pick
+ * @param viewVersion the version of the view that the screen shows; only Begin reads it
  */
-public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, boolean begin)
+public record BasePickPayload(
+        BlockPos pos, Optional<EntityType<?>> picked, boolean begin, int viewVersion)
         implements CustomPacketPayload {
     /** The payload id's path, for the log. */
     private static final String ID = "base_pick";
@@ -41,7 +48,7 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
     /** The payload id, {@code projectnublar:base_pick}. */
     public static final Type<BasePickPayload> TYPE = new Type<>(Constants.modLoc(ID));
 
-    /** The position, the pick, then the Begin flag. */
+    /** The position, the pick, the Begin flag, then the view version. */
     public static final StreamCodec<RegistryFriendlyByteBuf, BasePickPayload> STREAM_CODEC =
             StreamCodec.composite(
                     BlockPos.STREAM_CODEC,
@@ -50,6 +57,8 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
                     BasePickPayload::picked,
                     ByteBufCodecs.BOOL,
                     BasePickPayload::begin,
+                    ByteBufCodecs.VAR_INT,
+                    BasePickPayload::viewVersion,
                     BasePickPayload::new);
 
     /**
@@ -70,7 +79,9 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
     /**
      * Applies the pick on the server thread (the loader adapter enqueues it), then Begin when it is
      * one. Does nothing and logs one debug line when the sender has no menu of this Sequencer open
-     * or the block is no Sequencer ({@link SequencerPayloadChecks#openSequencer}).
+     * or the block is no Sequencer ({@link SequencerPayloadChecks#openSequencer}). A Begin for
+     * something else than the Sequencer has now starts nothing and takes nothing, and its reason is
+     * logged ({@link #checkBegin}).
      *
      * @param sender the player who sent the payload
      * @param species the server's species records for the edit check
@@ -86,6 +97,11 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
         }
         EntityType<?> pick = picked.orElse(null);
         if (begin) {
+            EditVerdict verdict = checkBegin(sequencer);
+            if (verdict != EditVerdict.OK) {
+                SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
+                return;
+            }
             // The facts of the base that Begin takes, worked out with no write: a refused Begin
             // leaves an untouched Sequencer untouched.
             BaseSpecies base = BaseSpecies.of(sequencer.dinosaurBase(pick), species);
@@ -93,5 +109,16 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
         } else {
             sequencer.takeDinosaurBase(pick);
         }
+    }
+
+    /**
+     * Whether the screen showed the drive and the dinosaur that Begin would take now. A screen that
+     * knows no dinosaur names none, and the view version alone decides.
+     */
+    private EditVerdict checkBegin(SequencerBlockEntity sequencer) {
+        if (viewVersion != sequencer.viewVersion()) {
+            return EditVerdict.STALE_VIEW;
+        }
+        return picked.map(sequencer::checkShown).orElse(EditVerdict.OK);
     }
 }

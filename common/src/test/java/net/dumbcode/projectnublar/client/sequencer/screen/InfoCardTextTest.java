@@ -12,10 +12,13 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.minecraft.client.gui.Font;
@@ -143,17 +146,65 @@ class InfoCardTextTest {
                         .withFailedEgg(EntityTypes.COW)
                         .withHatch(EntityTypes.PIG);
 
-        List<InfoCard.Stat> cow = InfoCard.stats(drive, EntityTypes.COW);
+        List<InfoCard.Stat> cow = InfoCard.stats(drive, EntityTypes.COW, List.of());
 
-        assertEquals(
-                List.of("2 Hatched", "1 Failed"),
-                cow.stream()
-                        .map(stat -> stat.value().getString() + " " + stat.label().getString())
-                        .toList());
+        assertEquals(List.of("2 Hatched", "1 Failed", "0 Variants"), texts(cow));
         assertEquals(0xFFFFFFFF, cow.get(0).colour());
         assertEquals(0xFFE08080, cow.get(1).colour(), "a failure is red");
+        assertEquals(0xFFFFFFFF, cow.get(2).colour());
         assertEquals(
-                "0", InfoCard.stats(DriveData.EMPTY, EntityTypes.COW).get(1).value().getString());
+                List.of("0 Hatched", "0 Failed", "0 Variants"),
+                texts(InfoCard.stats(DriveData.EMPTY, EntityTypes.COW, List.of())));
+    }
+
+    /**
+     * Two clones of one set count once, and a set that the species no longer has does not count.
+     */
+    @Test
+    void theStatsRowCountsTheSkinSetsHatchedOnThisDrive() {
+        List<SkinSet> sets = List.of(set(""), set("sorna"), set("jw"));
+        DriveData drive =
+                DriveData.EMPTY
+                        .withHatch(EntityTypes.COW, "sorna")
+                        .withHatch(EntityTypes.COW, "sorna")
+                        .withHatch(EntityTypes.COW, "gone")
+                        .withFailedEgg(EntityTypes.COW)
+                        .withHatch(EntityTypes.PIG, "jw");
+        assertEquals("1 Variants", variants(drive, sets));
+
+        DriveData withTheBaseSet = drive.withHatch(EntityTypes.COW);
+        assertEquals("2 Variants", variants(withTheBaseSet, sets));
+        assertEquals("3 Variants", variants(withTheBaseSet.withHatch(EntityTypes.COW, "jw"), sets));
+    }
+
+    @Test
+    void aDriveWithNoHatchOfTheSpeciesShowsZeroVariants() {
+        DriveData drive = DriveData.EMPTY.withHatch(EntityTypes.PIG).withFailedEgg(EntityTypes.COW);
+
+        assertEquals("0 Variants", variants(drive, List.of(set(""), set("sorna"))));
+    }
+
+    /** Line 115 of the mock-up: the middles at 225, 268 and 311 px, the texts from 204 px on. */
+    @Test
+    void theThreeStatsOfTheWideFrameStandWhereTheMockUpHasThem() {
+        assertEquals(
+                List.of(21, 64, 107),
+                List.of(InfoCard.statMiddle(0), InfoCard.statMiddle(1), InfoCard.statMiddle(2)));
+        assertEquals(List.of(42, 85), List.of(InfoCard.statDivider(1), InfoCard.statDivider(2)));
+    }
+
+    private static String variants(DriveData drive, List<SkinSet> sets) {
+        return texts(InfoCard.stats(drive, EntityTypes.COW, sets)).get(2);
+    }
+
+    private static List<String> texts(List<InfoCard.Stat> stats) {
+        return stats.stream()
+                .map(stat -> stat.value().getString() + " " + stat.label().getString())
+                .toList();
+    }
+
+    private static SkinSet set(String id) {
+        return new SkinSet(id, id, List.of(), Optional.empty(), new SkinNumbers(1, 0, 0, 1, 1), 1);
     }
 
     /**

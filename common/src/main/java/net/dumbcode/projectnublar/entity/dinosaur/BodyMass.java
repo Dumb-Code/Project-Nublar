@@ -40,14 +40,14 @@ public final class BodyMass {
     }
 
     /**
-     * Returns the body values of the animal's species. Server only, as {@link
-     * Dinosaur#getSpeciesData} is.
+     * Returns the body values of the animal: those of its species, or of its skin set where the set
+     * has its own. Server only, as {@link Dinosaur#skinProfile} is.
      *
      * @param animal the animal
-     * @return the species' body values
+     * @return the body values
      */
     public static BodyProfile profile(Dinosaur animal) {
-        return animal.getSpeciesData().bodyProfile();
+        return animal.skinProfile().body();
     }
 
     /**

@@ -55,6 +55,9 @@ class DinoDataCodecTest {
     private static final Genes.Gene GENDER =
             new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER);
     private static final UUID DRIVE = UUID.fromString("3f0c1d52-8a7e-4b6f-9c2d-5e1a7b3c9d04");
+    private static final PigmentGenes ALBINO_CARRIER = PigmentGenes.NORMAL.with(
+            PigmentGene.DARK, PigmentCondition.ALBINO, PigmentCondition.NORMAL);
+    private static final PigmentPull TAIGA_PULL = new PigmentPull(0.6, 0, 0.25, 0, 0);
     private static final VariantLayer OWN_BASE = VariantLayer.ownSet("base");
     /**
      * A two-variant fixture (no species has two variants until F2.2): both have a layer
@@ -64,7 +67,8 @@ class DinoDataCodecTest {
     private static final VariantLayer SORNA_STRIPES = new VariantLayer("sorna", "stripes");
     /** The keys that F1.5 adds; every one is optional. */
     private static final Set<String> NEW_KEYS = Set.of(
-            "layerColours", "genderChoice", "genderSure", "look", "variation", "sourceDrive");
+            "layerColours", "genderChoice", "genderSure", "look", "variation", "sourceDrive",
+            "pigment", "pigmentPull");
 
     @BeforeAll
     static void bootstrap() {
@@ -91,7 +95,7 @@ class DinoDataCodecTest {
         return DinoData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
     }
 
-    /** {@code data} with every field that F1.5 adds set to a value other than its default. */
+    /** {@code data} with every key of {@link #NEW_KEYS} set to a value other than its default. */
     private static DinoData withEveryNewField(DinoData data) {
         return data.withLayerColours(Map.of(OWN_BASE, LayerColour.of(0x123456),
                         NUBLAR_STRIPES, new LayerColour(0xABCDEF, 40, 60, 80),
@@ -100,7 +104,9 @@ class DinoDataCodecTest {
                 .withLookChoices(new LookChoices(mixedLook(), Optional.of("long_brow"),
                         Optional.of("ivory"), List.of("glow", "fins")))
                 .withVariation(rolled(Gender.FEMALE))
-                .withSourceDrive(DRIVE);
+                .withSourceDrive(DRIVE)
+                .withPigment(ALBINO_CARRIER)
+                .withPigmentPull(TAIGA_PULL);
     }
 
     /**
@@ -117,9 +123,12 @@ class DinoDataCodecTest {
 
     /** What a hatch could roll, with the given gender. */
     private static CloneVariation rolled(Gender gender) {
-        return new CloneVariation(Map.of(SPEED, 1.05), 0.97, Morph.ALBINO, Optional.of(gender),
+        return new CloneVariation(Map.of(SPEED, 1.05), 0.97, Optional.of(gender),
                 RiskBehaviour.LONER, Map.of(AGGRESSION, -7.5),
-                Map.of(VariantLayer.ownSet("belly"), LayerColour.of(0x8A6F4D)));
+                Map.of(VariantLayer.ownSet("belly"), LayerColour.of(0x8A6F4D)),
+                Optional.of(new CloneVariation.RolledHorns("horn4", "black")), true, true,
+                new PigmentLook(new PigmentLook.HalfLook(0.8, 77, Optional.empty(), 0),
+                        Optional.empty(), Optional.empty()));
     }
 
     /**
@@ -441,7 +450,7 @@ class DinoDataCodecTest {
         LayerColour rolledBelly = LayerColour.of(0x00FF00);
         LayerColour picked = LayerColour.of(0x0000FF);
         VariantLayer stripes = VariantLayer.ownSet("stripes");
-        CloneVariation rolled = new CloneVariation(Map.of(), 1, Morph.NONE, Optional.empty(),
+        CloneVariation rolled = new CloneVariation(Map.of(), 1, Optional.empty(),
                 RiskBehaviour.NONE, Map.of(),
                 Map.of(stripes, rolledStripes, VariantLayer.ownSet("belly"), rolledBelly));
         DinoData hatched = full().withVariation(rolled);
@@ -458,14 +467,12 @@ class DinoDataCodecTest {
 
     /**
      * A built look value is one that the codec saves: the constructors refuse each id that the
-     * codec refuses, an empty one and one of 65 characters.
+     * codec refuses, an empty one and one of 65 characters. An empty variant is the base set.
      */
     @Test
     void aLookIdThatTheCodecRefusesIsRefusedWhenBuilt() {
         String longId = "x".repeat(VariantLayer.MAX_ID_LENGTH + 1);
         for (String bad : List.of("", longId)) {
-            assertThrows(IllegalArgumentException.class,
-                    () -> new Phenotype(Optional.of(bad), Optional.empty(), Optional.empty()));
             assertThrows(IllegalArgumentException.class,
                     () -> new Phenotype(Optional.empty(), Optional.of(bad), Optional.empty()));
             assertThrows(IllegalArgumentException.class, () -> new LookChoices(
@@ -477,6 +484,8 @@ class DinoDataCodecTest {
             assertThrows(IllegalArgumentException.class,
                     () -> new LayerPicks(Map.of(bad, "sorna"), List.of()));
         }
+        assertThrows(IllegalArgumentException.class,
+                () -> new Phenotype(Optional.of(longId), Optional.empty(), Optional.empty()));
         assertThrows(IllegalArgumentException.class,
                 () -> new LayerPicks(Map.of("base", longId), List.of()));
 
@@ -522,6 +531,8 @@ class DinoDataCodecTest {
         assertEquals(data.lookChoices(), decoded.lookChoices());
         assertEquals(rolled(Gender.FEMALE), decoded.variation());
         assertEquals(Optional.of(DRIVE), decoded.sourceDrive());
+        assertEquals(ALBINO_CARRIER, decoded.pigment());
+        assertEquals(TAIGA_PULL, decoded.pigmentPull());
     }
 
     /**
@@ -542,6 +553,8 @@ class DinoDataCodecTest {
         assertEquals(LookChoices.NONE, decoded.lookChoices());
         assertEquals(CloneVariation.EMPTY, decoded.variation());
         assertEquals(Optional.empty(), decoded.sourceDrive());
+        assertEquals(PigmentGenes.NORMAL, decoded.pigment());
+        assertEquals(PigmentPull.NONE, decoded.pigmentPull());
         assertEquals(decoded, parse(encode(decoded)));
     }
 
@@ -574,6 +587,8 @@ class DinoDataCodecTest {
         assertEquals(original.lookChoices(), copy.lookChoices());
         assertEquals(original.variation(), copy.variation());
         assertEquals(original.sourceDrive(), copy.sourceDrive());
+        assertEquals(original.pigment(), copy.pigment());
+        assertEquals(original.pigmentPull(), copy.pigmentPull());
         assertEquals(original, original.storedCopy(), "saveTo stores every new field");
     }
 
@@ -594,6 +609,8 @@ class DinoDataCodecTest {
         assertNotEquals(base, base.withVariation(rolled(Gender.MALE)));
         assertNotEquals(base,
                 base.withSourceDrive(UUID.fromString("00000000-0000-0000-0000-000000000001")));
+        assertNotEquals(base, base.withPigment(PigmentGenes.NORMAL));
+        assertNotEquals(base, base.withPigmentPull(PigmentPull.NONE));
     }
 
     /** A with method gives a new genome and leaves the one it was called on as it was. */
@@ -603,6 +620,19 @@ class DinoDataCodecTest {
         withEveryNewField(original);
         assertEquals(full(), original);
         assertEquals(Map.of(), original.layerColours());
+    }
+
+    /** A later change of each other field keeps the pigment genes and the pull of the biomes. */
+    @Test
+    void aLaterChangeKeepsThePigmentGenes() {
+        DinoData data = full().withPigment(ALBINO_CARRIER).withPigmentPull(TAIGA_PULL)
+                .withLayerColours(Map.of(OWN_BASE, LayerColour.of(0x123456)))
+                .withGenderChoice(GenderChoice.MALE, true)
+                .withLookChoices(LookChoices.NONE)
+                .withVariation(rolled(Gender.MALE))
+                .withSourceDrive(DRIVE);
+        assertEquals(ALBINO_CARRIER, data.pigment());
+        assertEquals(TAIGA_PULL, data.pigmentPull());
     }
 
     /**
@@ -748,11 +778,11 @@ class DinoDataCodecTest {
         CompoundTag tag = encode(withEveryNewField(full()));
         tag.putString("genderChoice", "sideways");
         CompoundTag variation = tag.getCompoundOrEmpty("variation");
-        variation.putString("morph", "striped");
+        variation.putString("riskBehaviour", "sings");
         tag.put("variation", variation);
         DinoData decoded = parse(tag);
         assertEquals(GenderChoice.RANDOM, decoded.genderChoice());
-        assertEquals(Morph.NONE, decoded.variation().morph());
+        assertEquals(RiskBehaviour.NONE, decoded.variation().riskBehaviour());
         assertEquals(Optional.of(Gender.FEMALE), decoded.variation().gender(),
                 "the other values stay");
     }

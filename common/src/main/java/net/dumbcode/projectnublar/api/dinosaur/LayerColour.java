@@ -14,8 +14,8 @@ import net.minecraft.util.ARGB;
  *
  * <p>The three percents each do one thing on the animal (D920): the saturation makes the colour
  * more grey, the tint strength mixes the painted texture with the coloured one, and the opacity
- * lets the layers below show. {@link LayerTint} packs them for the mod's own shader. While a shader
- * pack draws, the layer is a grey mask times the one tint {@link #argb(int)}.
+ * lets the layers below show. {@link LayerTint} packs them for the bake of the animal's skin.
+ * {@link #argb(int)} mixes them into one colour.
  *
  * @param rgb the colour, {@code 0xRRGGBB}, from 0 to {@link #MAX_RGB}
  * @param saturationPercent how much of the colour's own saturation the layer keeps: 0 is its grey,
@@ -179,10 +179,10 @@ public record LayerColour(
     }
 
     /**
-     * Returns the layer as one ARGB tint, for a render path that multiplies a grey mask by it. The
-     * saturation pulls the colour toward its grey ({@link #saturatedRgb()}), the tint strength
-     * pulls the result toward the painted colour, which the mask has lost, and the opacity is the
-     * alpha.
+     * Returns the layer as one ARGB colour, for a reader that needs a single one, as the darker
+     * steps of a carcass. The saturation pulls the colour toward its grey ({@link
+     * #saturatedRgb()}), the tint strength pulls the result toward the painted colour, and the
+     * opacity is the alpha.
      *
      * @param paintedRgb the colour at a tint strength of 0 %, {@code 0xRRGGBB}: the one that the
      *     layer is painted in ({@link SpeciesProjection#paintedOf})

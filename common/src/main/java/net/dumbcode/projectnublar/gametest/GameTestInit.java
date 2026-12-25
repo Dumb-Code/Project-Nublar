@@ -477,6 +477,15 @@ public final class GameTestInit {
                 () -> FossilGameTests::everyBiomeGroupHoldsABiome);
         TEST_FUNCTIONS.register("vanillabiomesresolvetothespecgroups",
                 () -> FossilGameTests::vanillaBiomesResolveToTheSpecGroups);
+        TEST_FUNCTIONS.register(
+                "thedebugsticknamestheskinsetthecopiesandthelook",
+                () -> GenomeHatchGameTests::theDebugStickNamesTheSkinSetTheCopiesAndTheLook);
+        TEST_FUNCTIONS.register("thefivepigmenttagsholdtheirvanillabiomes",
+                () -> FossilGameTests::theFivePigmentTagsHoldTheirVanillaBiomes);
+        TEST_FUNCTIONS.register(
+                "aminedlushcavesfossilandamberremembertheirbiomeandamovedoredoesnot",
+                () -> FossilGameTests
+                        ::aMinedLushCavesFossilAndAmberRememberTheirBiomeAndAMovedOreDoesNot);
         TEST_FUNCTIONS.register("amberoredropsamberwithitsorigin",
                 () -> FossilGameTests::amberOreDropsAmberWithItsOrigin);
         TEST_FUNCTIONS.register("ambertooltiphidesthespecies",
@@ -1183,6 +1192,34 @@ public final class GameTestInit {
                 () -> GenomeHatchGameTests::aBredYoungKeepsTwoCloseInheritedColours);
         TEST_FUNCTIONS.register("ananimalsavedbeforeloadswithitscolours",
                 () -> GenomeHatchGameTests::anAnimalSavedBeforeLoadsWithItsColours);
+        // The rolled look in the save (F2.4).
+        TEST_FUNCTIONS.register("ahatchedtriceratopskeepsitshornsoversaveandload",
+                () -> GenomeHatchGameTests::aHatchedTriceratopsKeepsItsHornsOverSaveAndLoad);
+        TEST_FUNCTIONS.register("colourseditedsurvivessaveandload",
+                () -> GenomeHatchGameTests::coloursEditedSurvivesSaveAndLoad);
+        // The pigment genes and the look of a bred young (F2.4).
+        TEST_FUNCTIONS.register("aclonekeepsitscopiesanditslookoversaveandload",
+                () -> PigmentGameTests::aCloneKeepsItsCopiesAndItsLookOverSaveAndLoad);
+        TEST_FUNCTIONS.register("beginwritesthepullofthedriveintotheegg",
+                () -> PigmentGameTests::beginWritesThePullOfTheDriveIntoTheEgg);
+        TEST_FUNCTIONS.register("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth",
+                () -> PigmentGameTests::twoBreedingAnimalsOfTwoSetsGetAYoungWithCopiesAndLayersOfBoth);
+        TEST_FUNCTIONS.register(
+                "apigmentpickandatippickhatchaspickedandsurvivesaveandload",
+                () -> PigmentGameTests::aPigmentPickAndATipPickHatchAsPickedAndSurviveSaveAndLoad);
+        // Vitiligo and chimeras (F2.4).
+        TEST_FUNCTIONS.register("anadultwithastartedvitiligokeepsitoversaveandload",
+                () -> VitiligoGameTests::anAdultWithAStartedVitiligoKeepsItOverSaveAndLoad);
+        TEST_FUNCTIONS.register("anadultthatmissedtodaydoesnotrollagainaftersaveandload",
+                () -> VitiligoGameTests::anAdultThatMissedTodayDoesNotRollAgainAfterSaveAndLoad);
+        TEST_FUNCTIONS.register("achimerakeepsitssecondhalfanditseyeoversaveandload",
+                () -> VitiligoGameTests::aChimeraKeepsItsSecondHalfAndItsEyeOverSaveAndLoad);
+        TEST_FUNCTIONS.register("theclientcomputesthesamestepastheserver",
+                () -> VitiligoGameTests::theClientComputesTheSameStepAsTheServer);
+        TEST_FUNCTIONS.register("acarcasskeepsthevitiligostepofthedeath",
+                () -> VitiligoGameTests::aCarcassKeepsTheVitiligoStepOfTheDeath);
+        TEST_FUNCTIONS.register("aheldanimalcountsitsadultdaysbyitsage",
+                () -> VitiligoGameTests::aHeldAnimalCountsItsAdultDaysByItsAge);
         // Placed eggs (F1.9).
         TEST_FUNCTIONS.register("usinganeggonatopfaceplacesoneeggandtakesoneitem",
                 () -> PlacedEggGameTests::usingAnEggOnATopFacePlacesOneEggAndTakesOneItem);
@@ -1865,6 +1902,8 @@ public final class GameTestInit {
                 () -> GrowthReloadGameTests::aHalfGrownAnimalKeepsItsFractionWhenItsGrowthTimeHalves);
         TEST_FUNCTIONS.register("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles",
                 () -> GrowthReloadGameTests::aFrozenAnimalKeepsItsFractionWhenItsGrowthTimeDoubles);
+        TEST_FUNCTIONS.register("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges",
+                () -> GrowthReloadGameTests::aFullyGrownAnimalKeepsItsAdultDaysWhenItsGrowthTimeChanges);
         TEST_FUNCTIONS.register("asavewiththeoldgrowthtimeloadswiththesamefraction",
                 () -> GrowthReloadGameTests::aSaveWithTheOldGrowthTimeLoadsWithTheSameFraction);
         TEST_FUNCTIONS.register("anoldsavewithnogrowthtimetakesthetimeoftoday",
@@ -2424,6 +2463,8 @@ public final class GameTestInit {
                 () -> CarcassGameTests::aCarcassSurvivesSaveAndLoad);
         TEST_FUNCTIONS.register("adarkenedcarcasshasdarkerlayercolours",
                 () -> CarcassGameTests::aDarkenedCarcassHasDarkerLayerColours);
+        TEST_FUNCTIONS.register("acarcasskeepsthepigmentgenesandtheskinsetoversaveandload",
+                () -> CarcassGameTests::aCarcassKeepsThePigmentGenesAndTheSkinSetOverSaveAndLoad);
         TEST_FUNCTIONS.register("nobloworblastusesupacarcass",
                 () -> CarcassGameTests::noBlowOrBlastUsesUpACarcass);
         TEST_FUNCTIONS.register("aburningcarcasslosesnomeat",
@@ -3085,6 +3126,42 @@ public final class GameTestInit {
                 () -> PlacedEggGameTests::twoSpeciesWithOneEggModelSendTwoTints);
         TEST_FUNCTIONS.register("abrokenprintsendsbitswiththetintofitsspecies",
                 () -> EggPrinterGameTests::aBrokenPrintSendsBitsWithTheTintOfItsSpecies);
+        TEST_FUNCTIONS.register("asetwithelevententhsoftheheightiselevententhsastallwithscalemodeonandoff",
+                () -> SkinSetGameTests::aSetWithElevenTenthsOfTheHeightIsElevenTenthsAsTallWithScaleModeOnAndOff);
+        TEST_FUNCTIONS.register("ananimalwithadroppedidhasthespeciesprofileandkeepsitsid",
+                () -> SkinSetGameTests::anAnimalWithADroppedIdHasTheSpeciesProfileAndKeepsItsId);
+        TEST_FUNCTIONS.register("afemaledilophosaurusistenpercenttallerthanamale",
+                () -> SkinSetGameTests::aFemaleDilophosaurusIsTenPercentTallerThanAMale);
+        TEST_FUNCTIONS.register("amaletyrannosaurusisastallasitsspecies",
+                () -> SkinSetGameTests::aMaleTyrannosaurusIsAsTallAsItsSpecies);
+        TEST_FUNCTIONS.register("asetwithitsownmodelneedstheroomofthatmodel",
+                () -> SkinSetGameTests::aSetWithItsOwnModelNeedsTheRoomOfThatModel);
+        TEST_FUNCTIONS.register("asetwithitsownrunspeedrunsatit",
+                () -> SkinSetGameTests::aSetWithItsOwnRunSpeedRunsAtIt);
+        TEST_FUNCTIONS.register("asetwithitsownturnrateturnsatitonbothsides",
+                () -> SkinSetGameTests::aSetWithItsOwnTurnRateTurnsAtItOnBothSides);
+        TEST_FUNCTIONS.register("aoneshotontheserverlastsaslongastheclipofthemodel",
+                () -> SkinSetGameTests::aOneShotOnTheServerLastsAsLongAsTheClipOfTheModel);
+        TEST_FUNCTIONS.register("asetwithitsownmodelplaysonlytheclipsofitsfile",
+                () -> SkinSetGameTests::aSetWithItsOwnModelPlaysOnlyTheClipsOfItsFile);
+        TEST_FUNCTIONS.register(
+                "eachbetasetislistedwithitsrowsforbothsexes",
+                () -> SkinSetGameTests::eachBetaSetIsListedWithItsRowsForBothSexes);
+        TEST_FUNCTIONS.register(
+                "asornavelociraptorhasitsownmodelfiles",
+                () -> SkinSetGameTests::aSornaVelociraptorHasItsOwnModelFiles);
+        TEST_FUNCTIONS.register(
+                "anotherbaseheightleavesbothraptorsintheirhitbox",
+                () -> SkinSetGameTests::anotherBaseHeightLeavesBothRaptorsInTheirHitbox);
+        TEST_FUNCTIONS.register(
+                "ananimalgetsupforaslongastheclipofitsmodel",
+                () -> SkinSetGameTests::anAnimalGetsUpForAsLongAsTheClipOfItsModel);
+        TEST_FUNCTIONS.register(
+                "themalesornasethasthequillrowandthefemalehasnot",
+                () -> SkinSetGameTests::theMaleSornaSetHasTheQuillRowAndTheFemaleHasNot);
+        TEST_FUNCTIONS.register(
+                "eachoftheeightmaleraptorlookspassesthelayercheck",
+                () -> SkinSetGameTests::eachOfTheEightMaleRaptorLooksPassesTheLayerCheck);
     }
 
     private GameTestInit() {

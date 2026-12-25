@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -28,8 +29,11 @@ final class TesterDrive {
     /** The saved form's name of the fish colours ({@link DriveData#CODEC}), a frozen contract. */
     private static final String FISH_COLOURS_KEY = "fish_colours";
 
-    /** The edits of no number gene and no special gene: colour, gender, horn set, horn colour. */
-    private static final int LOOK_EDITS = 4;
+    /**
+     * The edits of no number gene and no special gene: colour, gender, horn set, horn colour,
+     * yellow tips and pigment condition.
+     */
+    private static final int LOOK_EDITS = 6;
 
     private TesterDrive() {
         throw new AssertionError("No instances");
@@ -37,9 +41,9 @@ final class TesterDrive {
 
     /**
      * Returns a Hard Drive with 100 % DNA of {@code dinosaur} and of every animal that gives a
-     * gene, every fish colour of the colour gene, a hatch of each look variant of the dinosaur, and
-     * enough hatches for an edit of everything at once. The drive has no id, as a new drive has
-     * none. It needs the loaded species records.
+     * gene, every fish colour of the colour gene, a hatch of each look variant of the dinosaur,
+     * each pigment condition unlocked, and enough hatches for an edit of everything at once. The
+     * drive has no id, as a new drive has none. It needs the loaded species records.
      *
      * @param dinosaur one of the mod's dinosaurs
      * @param table the gene data that names the animals that give the genes
@@ -53,6 +57,11 @@ final class TesterDrive {
         BaseSpecies species = BaseSpecies.of(dinosaur, SpeciesRegistry::get);
         for (String variant : species.variants()) {
             data = data.withHatch(dinosaur, variant);
+        }
+        for (PigmentCondition condition : PigmentCondition.values()) {
+            if (condition != PigmentCondition.NORMAL) {
+                data = data.withUnlockedPigment(dinosaur, condition);
+            }
         }
         int edits = mostEdits(gates);
         while (EditRules.editSlots(data.cloneCount(dinosaur), gates) < edits) {

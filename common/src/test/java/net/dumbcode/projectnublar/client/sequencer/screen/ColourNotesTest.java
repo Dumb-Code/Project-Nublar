@@ -117,7 +117,7 @@ class ColourNotesTest {
                             return sent.size();
                         },
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         candidate.follow(ColourControlTest.genome(), EditGates.DEFAULTS);
         EditView.open(MENU, answer -> {});

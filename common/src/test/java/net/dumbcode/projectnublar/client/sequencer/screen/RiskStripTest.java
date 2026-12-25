@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -178,6 +179,53 @@ class RiskStripTest {
         assertEquals(before, stored, "the stored genome");
     }
 
+    /** Edits belong to their drive: with another one in the slot the line is of a clean genome. */
+    @Test
+    void theSynthesisLineOfAnotherDriveIsOfTheCleanGenome() {
+        UUID first = new UUID(0L, 1L);
+        DinoData stored = DefaultBase.cleanGenome(EntityTypes.HORSE);
+        stored.setGeneValue(IMMUNITY, 5);
+        stored = stored.withSourceDrive(first);
+        DriveData full = drive(Map.of(EntityTypes.HORSE, 1.0, EntityTypes.TURTLE, 1.0));
+
+        assertSame(stored, genomeOfBegin(stored, full.withId(first), null));
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.HORSE),
+                genomeOfBegin(stored, full.withId(new UUID(0L, 2L)), null));
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.HORSE),
+                genomeOfBegin(stored, EditModel.Sources.NEW_DRIVE, null),
+                "a new drive with no data");
+        assertEquals(stored, genomeOfBegin(stored, DriveData.EMPTY, null), "an empty slot");
+    }
+
+    /**
+     * Edits of another drive with too little DNA of their base: Begin takes the drive's own
+     * dinosaur, the one that the Sequence tab selects first. The base stays when the drive can make
+     * no dinosaur.
+     */
+    @Test
+    void theSynthesisLineOfADriveWithoutTheBaseIsOfItsOwnDinosaur() {
+        DinoData stored =
+                DefaultBase.cleanGenome(EntityTypes.HORSE).withSourceDrive(new UUID(0L, 1L));
+        UUID second = new UUID(0L, 2L);
+        DriveData donkeys = drive(Map.of(EntityTypes.DONKEY, 1.0, EntityTypes.HORSE, 0.4));
+        DriveData none = drive(Map.of(EntityTypes.DONKEY, 0.4, EntityTypes.HORSE, 0.4));
+
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.DONKEY),
+                genomeOfBegin(stored, donkeys.withId(second), EntityTypes.HORSE));
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.HORSE),
+                genomeOfBegin(stored, none.withId(second), EntityTypes.DONKEY));
+        assertSame(stored, genomeOfBegin(stored, donkeys.withId(new UUID(0L, 1L)), null));
+        // With a clone threshold of 0 Begin still asks for some DNA of the base.
+        DriveData little = drive(Map.of(EntityTypes.DONKEY, 0.01)).withId(second);
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.DONKEY),
+                genomeOfBegin(stored, little, null, withCloneThreshold(0)));
+    }
+
     /**
      * A stored mix with less base than the least share (D919), such as one of an older version: the
      * Edit tab shows its donors cut to the share, Begin prints it so, and the line gives its risk.
@@ -295,7 +343,6 @@ class RiskStripTest {
                 d.startingEditSlots(),
                 d.specialSlotThresholds(),
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),

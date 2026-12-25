@@ -219,16 +219,21 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     }
 
     /**
-     * Returns the dinosaur that a genome with no dinosaur base starts from ({@link DefaultBase#of},
-     * the server's rule): the one that the Sequence tab selects when it has DNA at the clone
-     * threshold, else the drive's first dinosaur by id that has, else its first dinosaur by id;
-     * null when the drive has no dinosaur DNA.
+     * Returns the dinosaur that the Edit tab starts from ({@link DefaultBase#forEdits}, the
+     * server's rule): the base of the Sequencer's genome. A genome with no dinosaur base, and one
+     * of another drive whose base this drive cannot make, take the drive's own dinosaur: the one
+     * that the Sequence tab selects when it has DNA at the clone threshold, else the drive's first
+     * dinosaur by id that has.
      *
      * @param pool the drive and the rules that pick the animals
+     * @param stored the Sequencer's genome as the client has it
      * @param selected the species that the Sequence tab selects, or null
+     * @return the base, or null when the genome has none and the drive has no dinosaur DNA
      */
-    static @Nullable EntityType<?> firstBase(Pool pool, @Nullable EntityType<?> selected) {
-        return DefaultBase.of(pool.drive(), pool.isDinosaur(), pool.gates(), selected);
+    static @Nullable EntityType<?> baseOf(
+            Pool pool, DinoData stored, @Nullable EntityType<?> selected) {
+        return DefaultBase.forEdits(
+                stored, pool.drive(), pool.isDinosaur(), pool.gates(), selected);
     }
 
     /** The sequenced dinosaurs, one row per species with the DNA of all its variants. */

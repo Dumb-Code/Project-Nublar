@@ -12,7 +12,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `config_version` | `2` | int, set by Nublar | — | F1.14 |
+| `config_version` | `3` | int, set by Nublar | — | F1.14 |
 | `features.breeding` | `true` | boolean | 11.10 | M0.B00 |
 | `fossils.column_bottom_y` | `-20` | int, -64..319 | 11.1 | M0.B00 |
 | `fossils.column_top_y` | `75` | int, -64..319 | 11.1 | M0.B00 |
@@ -102,7 +102,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `config_version` | `2` | int, set by Nublar | — | F1.14 |
+| `config_version` | `3` | int, set by Nublar | — | F1.14 |
 | `machines.speed_factor` | `1.0` | double, 0.1..10.0 | 11.8 | F1.14 |
 | `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
@@ -164,7 +164,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `editing.starting_edit_slots` | `2` | int, 0..100 (starting edit slots per species on each drive) | 11.6 | F1.5 |
 | `editing.special_slot_thresholds` | `[50, 75, 100]` | list of 3 ints, 0..100, not falling (base DNA % per special slot) | 11.6 | F1.5 |
 | `editing.variation_percent` | `8.0` | double, 0.0..50.0 (± % of each clone stat; tuned in playtest) | 11.6 | F1.5 |
-| `editing.morph_chance` | `0.05` | double, 0.0..1.0 (albino or melanistic chance) | 11.6 | F1.5 |
 | `editing.slider_range.at_edit_threshold` | `10` | int, 0..100 (gene slider ± % at the edit threshold) | 11.6 | F1.5 |
 | `editing.slider_range.at_full` | `30` | int, 0..100 (gene slider ± % at 100 % DNA) | 11.6 | F1.5 |
 | `editing.preview_censor_below` | `30` | int, 0..100 (base DNA % below which the preview is black) | 11.6 | F1.5 |
@@ -224,6 +223,34 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
+| `pigment.common.show_chance` | `0.01` | double, 0..1 (chance that a lab clone shows one given common condition) | 11.6 | F2.4 |
+| `pigment.common.carrier_chance` | `0.125` | double, 0..1 (chance that a lab clone carries one given common condition unseen) | 11.6 | F2.4 |
+| `pigment.uncommon.show_chance` | `0.00303` | double, 0..1 (chance that a lab clone shows one given uncommon condition) | 11.6 | F2.4 |
+| `pigment.uncommon.carrier_chance` | `0.05` | double, 0..1 (chance that a lab clone carries one given uncommon condition unseen) | 11.6 | F2.4 |
+| `pigment.rare.show_chance` | `0.00125` | double, 0..1 (chance that a lab clone shows one given rare condition) | 11.6 | F2.4 |
+| `pigment.rare.carrier_chance` | `0.025` | double, 0..1 (chance that a lab clone carries one given rare condition unseen) | 11.6 | F2.4 |
+| `pigment.very_rare.show_chance` | `0.001` | double, 0..1 (chance that a lab clone shows one given very rare condition) | 11.6 | F2.4 |
+| `pigment.very_rare.carrier_chance` | `0.01` | double, 0..1 (chance that a lab clone carries one given very rare condition unseen) | 11.6 | F2.4 |
+| `pigment.biome_pull` | `0.5` | double, 0..10 (part by which fossils of a fitting biome raise a condition; 0 turns it off) | 11.6 | F2.4 |
+| `pigment.combo_chance` | `0.002` | double, 0..1 (share of unedited lab clones that show two conditions or more) | 11.6 | F2.4 |
+| `pigment.strength_min` | `0.6` | double, 0..1 (weakest look of a condition) | 11.6 | F2.4 |
+| `pigment.strength_max` | `1.0` | double, 0..1 (strongest look of a condition) | 11.6 | F2.4 |
+| `pigment.abundant_growth_min` | `0.2` | double, 0..1 (least growth of an abundant pattern) | 11.6 | F2.4 |
+| `pigment.abundant_growth_max` | `1.0` | double, 0..1 (most growth of an abundant pattern) | 11.6 | F2.4 |
+| `pigment.vitiligo_adult_chance` | `0.02` | double, 0..1 (chance over all the days of the window) | 11.6 | F2.4 |
+| `pigment.vitiligo_window_days` | `10` | int, 1..1000 (first in-game days as an adult) | 11.6 | F2.4 |
+| `pigment.vitiligo_stress_factor` | `2.0` | double, 1..10 (no effect until dinosaurs have stress) | 11.6 | F2.4 |
+| `pigment.vitiligo_spread_days_min` | `10` | int, 1..1000 (in-game days) | 11.6 | F2.4 |
+| `pigment.vitiligo_spread_days_max` | `40` | int, 1..1000 (in-game days) | 11.6 | F2.4 |
+| `pigment.vitiligo_stop_chance` | `0.333` | double, 0..1 (chance that it stops before it has spread in full) | 11.6 | F2.4 |
+| `pigment.chimera_chance` | `0.002` | double, 0..1 (chance per hatch) | 11.6 | F2.4 |
+| `pigment.chimera_patchwork_chance` | `0.2` | double, 0..1 (chance that a chimera is a patchwork) | 11.6 | F2.4 |
+| `pigment.donor_chance.axolotl` | `0.05` | double, 0..1 (leucistic chance of pink axolotl DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.black_cat` | `0.05` | double, 0..1 (melanistic chance of black cat DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.blue_parrot` | `0.05` | double, 0..1 (axanthic chance of blue parrot DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.horse` | `0.05` | double, 0..1 (vitiligo chance of horse DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.calico_cat` | `0.05` | double, 0..1 (chimera chance of calico cat DNA at a full donor share) | 11.6 | F2.4 |
+| `look.yellow_tip_chance` | `0.1` | double, 0..1 (chance that a cloned Triceratops has yellow horn tips) | 11.6 | F2.4 |
 | `vehicles.jeep.top_speed` | `28.0` | double, 5..44 (blocks per second on a road) | 11.12 | F4.3 |
 | `vehicles.jeep.seconds_to_top_speed` | `4.0` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
 | `vehicles.jeep.engine_trim` | `1.012` | double, 1..1.1 (factor on the pull of the engine) | 11.12 | F4.3 |
@@ -424,6 +451,15 @@ Notes:
 - `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
 - `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
+- The `pigment.*` keys set how often a dinosaur hatches with a pigment condition, such as albino, melanistic or piebald, and how strong it looks (F2.4). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
+- `pigment.<rarity>.show_chance` is the chance that a lab clone shows one given condition of that rarity. `pigment.<rarity>.carrier_chance` is the chance that it carries the condition but does not show it. A young can get the condition from such parents.
+- `pigment.biome_pull` sets how much fossils from a fitting kind of biome raise a condition. At 0.5, a condition is half as likely again when all of the DNA is from there. At 0 the biome changes nothing.
+- `pigment.combo_chance` is the share of unedited lab clones that show two conditions or more. The other chances already give some of these animals, and the game adds only the rest.
+- `pigment.strength_min` and `pigment.strength_max` set how strongly a condition colors an animal. `pigment.abundant_growth_min` and `pigment.abundant_growth_max` set how far the pattern of an abundant animal grows. `pigment.vitiligo_spread_days_min` and `pigment.vitiligo_spread_days_max` set how long vitiligo takes to spread. When a minimum is above its maximum, the game uses the minimum for both.
+- `pigment.vitiligo_adult_chance` is the chance that a dinosaur gets vitiligo on one of its first `pigment.vitiligo_window_days` in-game days as an adult. `pigment.vitiligo_stress_factor` has no effect until dinosaurs have stress. `pigment.vitiligo_stop_chance` is the chance that the white patches stop before they have spread in full.
+- `pigment.chimera_chance` is the chance that a dinosaur hatches as a chimera, with two looks on one body. `pigment.chimera_patchwork_chance` is the chance that these looks are mixed in patches and are not two halves.
+- `pigment.donor_chance.<donor>` is what the DNA of that animal adds to one chance at a share of `editing.donor_max_share` or more. A lower share adds less. The pink axolotl adds to leucistic, the black cat to melanistic, the blue parrot to axanthic, the horse to vitiligo and the calico cat to chimera. The key for the rabbit is `editing.rabbit_albino_chance`.
+- `look.yellow_tip_chance` is the chance that a cloned Triceratops hatches with yellow horn tips.
 - The `vehicles.*` keys of the server file set how the Jeep and the truck drive (F4.3). `vehicles.jeep.<key>` is for the Jeep and `vehicles.truck.<key>` for the truck, with the same key names. The server sends these values to each player, and the client that drives uses them, not its own server file. The server loads the file again by itself when you save it, and a changed value then holds for every player, with no restart. The command `/reload` does not load this file. When `disableConfigWatcher` is on in the settings of NeoForge or of Forge Config API Port, a change needs a restart. All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
 - The largest speed of a vehicle with a boost is 44 blocks per second, whatever the keys say.
 - `top_speed` is the speed on a road (D1168). `seconds_to_top_speed` sets how long the vehicle takes from rest to 95 % of it, and `engine_trim` makes that time exact. `reverse_share` sets the top speed in reverse. `braking` and `coasting` are the speed that the vehicle loses each second with the brake and with no key held. A brake that starts above `hard_brake_share` of the top speed leaves tire marks under every wheel (D1172).
@@ -457,7 +493,7 @@ Notes:
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `config_version` | `2` | int, set by Nublar | — | F1.14 |
+| `config_version` | `3` | int, set by Nublar | — | F1.14 |
 | `machines.renderer_view_distance` | `48` | int, 16..128 | 11.8 | F1.10 |
 | `hover_box.enabled` | `true` | boolean | 11.8 | F1.10 |
 | `hover_box.offset_x` | `8` | int, -200..200 | 11.8 | F1.10 |
@@ -467,6 +503,10 @@ Notes:
 | `names.full_species_names` | `false` | boolean | 11.1 | F1.1 |
 | `screen.reduced_motion` | `false` | boolean | 11.8 | F1.4 |
 | `screen.contrast` | `standard` | one of `standard`, `medium`, `high` | 11.8 | F1.4 |
+| `render.bake_cache_size` | `32` | int, 1..512 (finished dinosaur skins) | 11.9 | F2.4 |
+| `render.bake_edited_ceiling` | `128` | int, 1..512 (at least `render.bake_cache_size`) | 11.9 | F2.4 |
+| `detail.added_gap_blocks` | `4.0` | double, 0..16 (blocks) | 11.9 | F2.4 |
+| `debug.render_counts` | `false` | boolean (log the drawn dinosaurs) | 11.9 | F2.4 |
 | `vehicles.body_movement` | `STRONG` | enum, OFF / LIGHT / STRONG / VERY_SOFT | 11.12 | F4.3 |
 | `vehicles.driver_hands` | `true` | boolean | 11.12 | F4.3 |
 | `vehicles.driver_view_tilt` | `true` | boolean | 11.12 | F4.3 |
@@ -497,6 +537,10 @@ Notes:
 - `names.full_species_names` sets how species names show. When it is `false` (the default), you see the genus only, for example "Tyrannosaurus". When it is `true`, you see the full species name: Tyrannosaurus Rex, Brachiosaurus Altithorax, Dilophosaurus Wetherilli, Gallimimus Bullatus, Triceratops Horridus or Velociraptor Mongoliensis. The value applies everywhere a species name shows: animals, fossils, fossil ores, test tubes, eggs, tooltips, machine screens, and the server's messages when a dinosaur dies or breaks a fence. The game reads the value when it loads its language, so a change applies at the next resource reload (F3 + T), language change or restart. It changes only your own view: the server needs no setting, and each player sees the names in their own setting.
 - `screen.reduced_motion` makes screen changes appear at once. Slides, fades and waves stop, the rings stand still and the glow holds steady.
 - `screen.contrast` selects a fixed colour palette. Use `medium` or `high` for brighter dim text, borders, tracks and lines.
+- `render.bake_cache_size` sets how many finished dinosaur skins the game keeps. When more different dinosaurs are in view, some show the plain colors of their kind. A higher value uses more video memory.
+- `render.bake_edited_ceiling` sets how far that number can grow for dinosaurs with colors that a player chose or with a pigment condition. A value below `render.bake_cache_size` counts as `render.bake_cache_size`. When such a herd has been out of view for one minute, the skins above `render.bake_cache_size` go and their video memory is free again.
+- `detail.added_gap_blocks` is a margin in blocks on each side of a distance at which a dinosaur changes its detail. A far dinosaur moves in fewer frames, and the margin stops it from switching to and fro.
+- `debug.render_counts` logs every 600 frames how many dinosaurs the game draws, and how many it draws more than once in a frame. It changes no picture.
 - The `vehicles.*` keys of the client file set what you see and hear of the vehicles (F4.3). They change only your own view. How a vehicle drives is in the server file.
 - `vehicles.body_movement` is how much the body of a vehicle dips, leans and bounces (D1158). `OFF` also stops the shake of a running engine. The game takes the names in upper and lower case.
 - `vehicles.driver_hands` shows your hands on the steering wheel in first person. `vehicles.driver_view_tilt` tilts your view a little with the vehicle, `vehicles.view_shake` shakes it at a landing, and `vehicles.view_recentre` turns it back to straight ahead a moment after you last moved the mouse. `vehicles.fov_change` widens your view at speed and in a boost. When it is off, `vehicles.slipstream_view` does nothing. The vanilla setting "FOV Effects" scales it too.
@@ -543,7 +587,7 @@ This page lists the ids only.
 
 Stop the game or server before you replace a settings file. **If you paste a version 1 file in while the game runs, the loader corrects it without migration.** It can remove old keys before Nublar can move their values.
 
-Each file has a `config_version` above the first section. Leave it unchanged. A file without this key counts as version 1. Version 2 doubles the default rate for Amber Ore in new chunks. In the common file, Nublar changes `fossils.ore_rarity.amber` from `0.2625` to `0.525` and keeps any other value. In the server and client files, only the version changes.
+Each file has a `config_version` above the first section. Leave it unchanged. A file without this key counts as version 1. Version 2 doubles the default rate for Amber Ore in new chunks. In the common file, Nublar changes `fossils.ore_rarity.amber` from `0.2625` to `0.525` and keeps any other value. In the server and client files, only the version changes. Version 3 drops `editing.morph_chance` of the server file, the old chance of an albino or melanistic clone. The `pigment` settings replace it and start at their defaults.
 
 When an update raises the version, Nublar first saves the original beside the file, for example `projectnublar-server.toml.v1.bak`. It keeps the first backup for each old version. A renamed setting keeps its value. A new default applies only if the setting still has its old default. The log shows each changed setting and its old and new values.
 

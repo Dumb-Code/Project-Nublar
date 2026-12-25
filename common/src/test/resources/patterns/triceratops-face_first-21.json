@@ -1,0 +1,10 @@
+{
+  "model": "geckolib/models/entity/triceratops.geo.json",
+  "eyes": "textures/entity/triceratops/female/eyes.png",
+  "pattern": "face_first",
+  "seed": 21,
+  "seeds": 8,
+  "coverage": 0.165,
+  "blocks": 16354,
+  "grid": "triceratops-face_first-21.png"
+}

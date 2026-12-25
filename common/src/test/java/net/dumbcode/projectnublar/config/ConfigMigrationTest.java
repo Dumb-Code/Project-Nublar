@@ -52,17 +52,17 @@ class ConfigMigrationTest {
         file.set(AMBER, 0.26);
         assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
         assertEquals(0.26, (double) file.get(AMBER), 1.0E-9);
-        assertEquals(2, file.getInt("config_version"));
+        assertEquals(3, file.getInt("config_version"));
     }
 
     @Test
-    void aFileWithNoVersionAndAFileOfVersion1BothEndAtVersion2() {
+    void aFileWithNoVersionAndAFileOfVersion1BothEndAtVersion3() {
         for (var migration :
                 List.of(ConfigMigration.COMMON, ConfigMigration.SERVER, ConfigMigration.CLIENT)) {
             for (var file : List.of(CommentedConfig.inMemory(), versionOne())) {
                 file.set(AMBER, 0.2625);
                 migration.migrate(file);
-                assertEquals(2, file.getInt("config_version"));
+                assertEquals(3, file.getInt("config_version"));
                 double expected = migration == ConfigMigration.COMMON ? 0.525 : 0.2625;
                 assertEquals(expected, (double) file.get(AMBER), 1.0E-9);
             }
@@ -76,7 +76,21 @@ class ConfigMigrationTest {
         assertEquals(1, ConfigMigration.COMMON.migrate(file).size());
         assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
         assertEquals(0.525, (double) file.get(AMBER), 1.0E-9);
-        assertEquals(2, file.getInt("config_version"));
+        assertEquals(3, file.getInt("config_version"));
+    }
+
+    @Test
+    void aFileOfVersion2EndsAtVersion3WithTheSameSettings() {
+        for (var migration :
+                List.of(ConfigMigration.COMMON, ConfigMigration.SERVER, ConfigMigration.CLIENT)) {
+            CommentedConfig file = CommentedConfig.inMemory();
+            file.set("config_version", 2);
+            // The old default of version 1 is an owner's own value in version 2.
+            file.set(AMBER, 0.2625);
+            assertTrue(migration.migrate(file).isEmpty());
+            assertEquals(3, file.getInt("config_version"));
+            assertEquals(0.2625, (double) file.get(AMBER), 1.0E-9);
+        }
     }
 
     @Test

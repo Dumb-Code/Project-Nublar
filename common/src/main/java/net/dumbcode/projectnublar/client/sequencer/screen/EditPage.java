@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -33,6 +32,7 @@ import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -62,7 +62,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The colour gene opens the {@link ColourControl} window. A colour try ({@link ColourTry}) lives
  * beside the candidate until Apply: the preview shows the candidate with the try, every other
- * control sends the candidate without it, and closing the screen drops it (F1.5 Task 20).
+ * control sends the candidate without it. Closing the screen drops it (F1.5 Task 20), and so does
+ * another drive in the slot.
  *
  * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
  * in the form that the page writes ({@link EditForm}), which the controls change. It builds a new
@@ -136,10 +137,14 @@ final class EditPage implements SequencerPage {
         this.screen = screen;
         this.menu = screen.getMenu();
         var send = this.colourTry.sending(screen::sendUpdate);
-        Supplier<@Nullable EntityType<?>> first =
-                () -> AnimalPicker.firstBase(pool(), SpeciesList.selectedIn(screen.children()));
-        Consumer<EntityType<?>> claim = base -> screen.sendBasePick(base, false);
-        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, first, claim);
+        EditCandidate.BaseRule base =
+                (stored, picks) ->
+                        AnimalPicker.baseOf(
+                                pool(),
+                                stored,
+                                picks ? SpeciesList.selectedIn(screen.children()) : null);
+        Consumer<EntityType<?>> claim = first -> screen.sendBasePick(first, false);
+        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, base, claim);
     }
 
     @Override
@@ -248,6 +253,7 @@ final class EditPage implements SequencerPage {
     public void onShown() {
         this.shown = true;
         this.candidate.pageShown(gates());
+        this.colourTry.followBase(this.candidate);
         this.viewSwitch.setShown(true);
         this.preview.setShown(true);
         this.effects.visible = true;
@@ -299,11 +305,13 @@ final class EditPage implements SequencerPage {
     /**
      * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
      * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive, the
-     * gene table or the species' variants changed. An accepted Apply shows the new edit slot count.
-     * Last, the page has shown the last view of the Sequencer ({@link EditView#show}).
+     * gene table or the species' variants changed. Another drive drops the colour try, the dinosaur
+     * that the player only looked at and the animal of the preview. An accepted Apply shows the new
+     * edit slot count. Last, the page has shown the last view of the Sequencer ({@link
+     * EditView#show}).
      */
     private void refresh() {
-        DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
+        DriveData drive = EditModel.Sources.driveIn(this.menu.storageSlot.getItem());
         GeneTable table = GeneTable.current();
         var species = SpeciesRegistry.projections();
         boolean sourcesChanged =
@@ -313,13 +321,20 @@ final class EditPage implements SequencerPage {
         this.shownSpecies = species;
         this.shownDrive = drive;
         this.shownTable = table;
-        this.candidate.followView(EditView.current(), gates());
         DinoData server = serverGenome();
+        if (this.colourTry.followDrive(drive, server)) {
+            discardLook();
+            this.preview.letGoOfDrive();
+        }
+        this.colourTry.noteSample(
+                this.menu.dnaInputSlot.getItem().get(DataComponentInit.DNA_DATA.get()));
+        this.candidate.followView(EditView.current(), gates());
         var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;
         boolean followed = server != null && this.candidate.follow(server, gates());
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild(gates());
         }
+        this.colourTry.followBase(this.candidate);
         Component used = ColourRules.accepted(answer, this.candidate);
         if (used != null) {
             showEvent(used, SequencerSprites.MESSAGE_ACCENT);
@@ -350,7 +365,7 @@ final class EditPage implements SequencerPage {
                         NublarConfig.editing().risk(),
                         baseSpecies(
                                 candidate.getBaseDino(),
-                                this.candidate.viewOf(candidate),
+                                this.candidate.viewOf(candidate, this.shownDrive),
                                 BaseSpecies::of),
                         this::coloursOf));
     }

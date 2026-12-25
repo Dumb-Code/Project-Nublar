@@ -475,7 +475,7 @@ final class RiskStrip extends AbstractWidget {
                 return;
             }
             DinoData stored = sequencer.getDinoData();
-            DriveData drive = DriveData.fromStack(menu.storageSlot.getItem());
+            DriveData drive = EditModel.Sources.driveIn(menu.storageSlot.getItem());
             if (hasNewSources(stored, drive, picked)) {
                 makeLines(stored, drive, picked, font);
             }
@@ -548,8 +548,9 @@ final class RiskStrip extends AbstractWidget {
 
         /**
          * Returns the genome that Begin prints from the stored Edit data, by the server's rules:
-         * the one of {@link EditRules#genomeToPrint}, or, for Edit data with no dinosaur base, a
-         * clean genome of the drive's default base ({@link DefaultBase#of}).
+         * the one of {@link EditRules#genomeToPrint}, or, when the run takes the drive's own
+         * dinosaur and not the base of the Edit data ({@link DefaultBase#forEdits}), a clean genome
+         * of it.
          *
          * @param stored the Sequencer's stored Edit data
          * @param picked the dinosaur that the screen sends with Begin, or null for none
@@ -563,15 +564,16 @@ final class RiskStrip extends AbstractWidget {
                 @Nullable EntityType<?> picked,
                 Function<@Nullable EntityType<?>, EditContext> contextOf) {
             EditContext context = contextOf.apply(stored.getBaseDino());
-            if (context.base().dinosaur()) {
-                return EditRules.genomeToPrint(stored, context);
-            }
             EntityType<?> base =
-                    DefaultBase.of(
+                    DefaultBase.forEdits(
+                            stored,
                             context.drive(),
                             type -> contextOf.apply(type).base().dinosaur(),
                             context.gates(),
                             picked);
+            if (context.base().dinosaur() && base == stored.getBaseDino()) {
+                return EditRules.genomeToPrint(stored, context);
+            }
             // Begin asks for DNA of the base also with a clone threshold of 0.
             if (base == null || context.drive().speciesHundredths(base) <= 0) {
                 return null;

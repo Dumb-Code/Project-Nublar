@@ -1,0 +1,10 @@
+{
+  "model": "geckolib/models/entity/brachiosaurus_sorna.geo.json",
+  "eyes": "textures/entity/brachiosaurus/sorna/shared/eyes.png",
+  "pattern": "face_first",
+  "seed": 7,
+  "seeds": 8,
+  "coverage": 0.165,
+  "blocks": 26720,
+  "grid": "brachiosaurus_sorna-face_first-7.png"
+}

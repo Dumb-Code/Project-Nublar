@@ -6,14 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ColourUnits.Unit;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.ColourFamily;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.ColourLink;
 import net.minecraft.util.InclusiveRange;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,10 +29,15 @@ class ColourUnitsTest {
     private static final LayerColour GREEN = LayerColour.of(0x308030);
     private static final LayerColour BLUE = LayerColour.of(0x303080);
 
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
     @Test
     void theUnitTestCountsTheFollowerAndTheOffsetLayers() {
         Palette.Layer outline = offset("outline", "belly");
-        Unit unit = new Unit(layer("body"), layer("belly"), List.of(outline), null, false);
+        Unit unit = unit(layer("body"), layer("belly"), outline);
         Map<VariantLayer, LayerColour> colours =
                 Map.of(key("body"), RED, key("belly"), GREEN, key("outline"), BLUE);
 
@@ -57,7 +65,7 @@ class ColourUnitsTest {
 
     @Test
     void aLayerWithNoColourIsNotTested() {
-        Unit unit = new Unit(layer("body"), layer("belly"), List.of(), null, false);
+        Unit unit = unit(layer("body"), layer("belly"));
         Map<VariantLayer, LayerColour> colours = Map.of(key("body"), RED);
 
         assertEquals(
@@ -199,7 +207,10 @@ class ColourUnitsTest {
         assertEquals(List.of(), ColourUnits.of(look, "sorna", Gender.MALE), "no other variant");
     }
 
-    /** The Dilophosaurus draws its pattern, red and white outline with the colour index 3. */
+    /**
+     * The female Dilophosaurus draws its pattern, red and white outline with the colour index 3.
+     * The male has no white outline.
+     */
     @Test
     void threeLayersOfOneColourIndexAreThreeUnits() {
         SpeciesData.Look look = SpeciesDataCodecTest.shipped("dilophosaurus").look();
@@ -210,13 +221,140 @@ class ColourUnitsTest {
                             .filter(layer -> layer.colourIndex() == 3)
                             .map(SpeciesLayers.Layer::name)
                             .toList();
-            assertEquals(3, sameIndex.size(), sameIndex.toString());
+            assertEquals(sex == Gender.FEMALE ? 3 : 2, sameIndex.size(), sameIndex.toString());
 
             List<String> leads = leads(ColourUnits.of(look, VariantLayer.OWN_SET, sex));
 
             assertTrue(leads.containsAll(sameIndex), leads.toString());
             assertEquals("base", leads.getFirst());
         }
+    }
+
+    // Looks of two skin sets
+
+    /**
+     * The base and the tip are of the base set, the belly and the crest of Sorna. The Sorna belly
+     * is in the family of the base, and the tip follows the Sorna crest.
+     */
+    @Test
+    void aFamilyAndALinkHoldByNameOverTheLayersOfTwoSets() {
+        SpeciesData.Look look =
+                look(
+                        List.of(
+                                layer("tip"),
+                                layer(sorna("base")),
+                                layer(sorna("crest")),
+                                layer(sorna("belly")),
+                                layer("base"),
+                                layer("belly")),
+                        List.of(family("base", "belly")),
+                        List.of(new ColourLink("crest", "tip")));
+
+        List<Unit> units =
+                ColourUnits.of(
+                        look,
+                        List.of(key("base"), sorna("belly"), sorna("crest"), key("tip")),
+                        Gender.MALE);
+
+        assertEquals(
+                List.of(key("base"), sorna("belly"), sorna("crest")),
+                units.stream().map(unit -> unit.lead().key()).toList());
+        assertTrue(units.get(0).familyLead());
+        assertEquals(units.get(0).family(), units.get(1).family());
+        assertEquals(key("tip"), units.get(2).follower().key());
+        assertEquals(
+                List.of("base", "belly", "tip"),
+                leads(ColourUnits.of(look, VariantLayer.OWN_SET, Gender.MALE)),
+                "with no crest the tip stands alone");
+    }
+
+    /** The own source of the outline is off, so it follows the drawn layer of that name. */
+    @Test
+    void anOffsetLayerFollowsTheDrawnLayerWithTheNameOfItsSource() {
+        Palette.Layer outline =
+                new Palette.Layer(
+                        sorna("outline"),
+                        List.of(),
+                        Optional.of(new Palette.Offset("red", 0, 0, -10)));
+        SpeciesData.Look look =
+                look(
+                        List.of(layer("base"), layer("red"), layer(sorna("red")), outline),
+                        List.of(),
+                        List.of(new ColourLink("base", "red")));
+
+        List<Unit> units =
+                ColourUnits.of(
+                        look, List.of(key("base"), key("red"), sorna("outline")), Gender.MALE);
+
+        assertEquals(1, units.size());
+        assertEquals(List.of(outline), units.getFirst().offsets());
+        assertEquals(key("red"), units.getFirst().sourceOf(outline).key());
+        assertEquals(
+                List.of(List.of()),
+                ColourUnits.of(look, List.of(key("base"), sorna("outline")), Gender.MALE).stream()
+                        .map(Unit::offsets)
+                        .toList(),
+                "with no red at all it keeps the artist's colour");
+    }
+
+    /**
+     * The file lists the crest of each raptor set, but a whole raptor has its crest in the body. A
+     * look that names the other crest has a unit for it. An unknown set counts as the base set.
+     */
+    @Test
+    void aWholeAnimalHasNoUnitForALayerOfAnotherModel() {
+        SpeciesData.Look look =
+                look(
+                        List.of(
+                                layer("base"),
+                                layer("belly"),
+                                layer("stripes"),
+                                layer("crest"),
+                                layer(sorna("base")),
+                                layer(sorna("belly")),
+                                layer(sorna("stripes")),
+                                layer(sorna("quills")),
+                                layer(sorna("crest"))));
+        var sornaCrest =
+                new LayerPicks(Map.of(), List.of(key("belly"), key("stripes"), sorna("crest")));
+
+        List<VariantLayer> nublar = List.of(key("base"), key("belly"), key("stripes"));
+        assertEquals(nublar, raptorLeads(look, pick("")));
+        assertEquals(nublar, raptorLeads(look, Phenotype.NONE));
+        assertEquals(nublar, raptorLeads(look, pick("gone")));
+        assertEquals(
+                List.of(sorna("base"), sorna("belly"), sorna("stripes"), sorna("quills")),
+                raptorLeads(look, pick("sorna")));
+        assertEquals(
+                List.of(key("base"), key("belly"), key("stripes"), sorna("crest")),
+                raptorLeads(look, pick("").withLayers(sornaCrest)));
+        var sornaBase = new LayerPicks(Map.of("base", "sorna"), List.of(key("belly")));
+        assertEquals(
+                List.of(key("belly"), sorna("base")),
+                raptorLeads(look, pick("").withLayers(sornaBase)).stream()
+                        .sorted(Comparator.comparing(VariantLayer::variant))
+                        .toList());
+        assertEquals(
+                List.of("base", "belly", "stripes", "crest"),
+                leads(ColourUnits.ofAnimal(look, List.of(), null, pick(""), Gender.MALE)),
+                "with no layer table each layer of the file counts");
+    }
+
+    /** The lead layers of the units of a male raptor with some picks. */
+    private static List<VariantLayer> raptorLeads(SpeciesData.Look look, Phenotype picks) {
+        List<SkinSet> sets = LookRowsTest.setsOf(LookRowsTest.SORNA);
+        return ColourUnits.ofAnimal(look, sets, LookRowsTest.RAPTOR_ROWS, picks, Gender.MALE)
+                .stream()
+                .map(unit -> unit.lead().key())
+                .toList();
+    }
+
+    private static Phenotype pick(String set) {
+        return new Phenotype(Optional.of(set), Optional.empty(), Optional.empty());
+    }
+
+    private static Unit unit(Palette.Layer lead, Palette.Layer follower, Palette.Layer... offsets) {
+        return new Unit(lead, follower, List.of(offsets), null, false, SpeciesData.Look.NONE);
     }
 
     private static List<Unit> units(SpeciesData.Look look) {
@@ -245,8 +383,16 @@ class ColourUnitsTest {
         return VariantLayer.ownSet(name);
     }
 
-    /** A layer with one palette; every such layer draws one colour alike. */
+    private static VariantLayer sorna(String name) {
+        return new VariantLayer("sorna", name);
+    }
+
     private static Palette.Layer layer(String name) {
+        return layer(key(name));
+    }
+
+    /** A layer with one palette; every such layer draws one colour alike. */
+    private static Palette.Layer layer(VariantLayer key) {
         Palette palette =
                 new Palette(
                         new InclusiveRange<>(20, 40),
@@ -254,7 +400,7 @@ class ColourUnitsTest {
                         new InclusiveRange<>(30, 50),
                         10);
         return new Palette.Layer(
-                key(name),
+                key,
                 Optional.empty(),
                 List.of(palette),
                 Optional.empty(),

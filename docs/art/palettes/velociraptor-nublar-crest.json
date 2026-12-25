@@ -1,0 +1,20 @@
+{
+  "species": "velociraptor", "set": "", "colour_range": 0.6,
+  "palettes": [
+    {"layer": "crest", "sex": "female", "median": {"saturation": 29.9, "lightness": 81.0}, "model": "velociraptor_sorna", "palettes": [
+      {"hue": [11, 37], "saturation": [25, 40], "lightness": [71, 84], "weight": 40},
+      {"hue": [37, 38], "saturation": [25, 40], "lightness": [71, 84], "weight": 40},
+      {"hue": [319, 359], "saturation": [16, 61], "lightness": [50, 70], "weight": 8},
+      {"hue": [319, 359], "saturation": [16, 61], "lightness": [85, 89], "weight": 8},
+      {"hue": [223, 359], "saturation": [0, 100], "lightness": [11, 49], "weight": 3},
+      {"hue": [223, 359], "saturation": [0, 100], "lightness": [90, 98], "weight": 1}
+    ]},
+    {"layer": "crest", "sex": "male", "median": {"saturation": 5.2, "lightness": 19.0}, "model": "velociraptor_sorna", "palettes": [
+      {"hue": [311, 311], "saturation": [5, 5], "lightness": [18, 20], "weight": 80},
+      {"hue": [311, 311], "saturation": [5, 5], "lightness": [17, 17], "weight": 8},
+      {"hue": [311, 311], "saturation": [5, 5], "lightness": [21, 21], "weight": 8},
+      {"hue": [311, 311], "saturation": [5, 5], "lightness": [15, 16], "weight": 3},
+      {"hue": [311, 311], "saturation": [5, 5], "lightness": [22, 23], "weight": 1}
+    ]}
+  ]
+}

@@ -13,6 +13,8 @@ public enum LookChoice {
     HORN_SET,
     /** The Triceratops horn colour. */
     HORN_COLOUR,
+    /** The yellow tips of the Triceratops horns. */
+    YELLOW_TIPS,
     /** A special gene. */
     SPECIAL_GENE
 }

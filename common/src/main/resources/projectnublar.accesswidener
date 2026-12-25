@@ -18,4 +18,12 @@ accessible class net/minecraft/world/item/CreativeModeTab$Output
 accessible method net/minecraft/world/level/block/state/BlockBehaviour canBeReplaced (Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/Fluid;)Z
 accessible method net/minecraft/world/level/block/EndGatewayBlock canBeReplaced (Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/Fluid;)Z
 accessible method net/minecraft/world/level/block/EndPortalBlock canBeReplaced (Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/Fluid;)Z
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertices I
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertexPointer J
+accessible field com/mojang/blaze3d/vertex/BufferBuilder entityFormat Z
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertexSize I
+accessible field com/mojang/blaze3d/vertex/BufferBuilder buffer Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;
+accessible method com/mojang/blaze3d/vertex/BufferBuilder ensureBuilding ()V
+accessible method com/mojang/blaze3d/vertex/BufferBuilder endLastVertex ()V
+accessible field com/mojang/blaze3d/vertex/BufferBuilder primitiveTopology Lcom/mojang/blaze3d/PrimitiveTopology;
 accessible method net/minecraft/client/renderer/rendertype/RenderType create (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)Lnet/minecraft/client/renderer/rendertype/RenderType;

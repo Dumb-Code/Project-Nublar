@@ -96,7 +96,7 @@ public record SpeciesSyncPayload(
     /**
      * Returns the payloads of one snapshot: whole projections, in order, in as many chunks as they
      * need, and one chunk for no projection, because the switch travels too. The byte bounds of a
-     * projection keep the largest snapshot at 6 chunks, below {@link #MAX_CHUNKS}.
+     * projection keep the largest snapshot at 7 chunks, below {@link #MAX_CHUNKS}.
      *
      * @param breedingEnabled the server's {@code features.breeding}
      * @param generation      the server's number of the data load

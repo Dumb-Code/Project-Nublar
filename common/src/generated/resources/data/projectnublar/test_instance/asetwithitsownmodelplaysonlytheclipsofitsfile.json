@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asetwithitsownmodelplaysonlytheclipsofitsfile",
+  "function": "projectnublar:asetwithitsownmodelplaysonlytheclipsofitsfile",
+  "max_ticks": 120,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

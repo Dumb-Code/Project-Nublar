@@ -13,8 +13,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link LayerColour}: its bounds, its save form, its saturated colour and the one ARGB tint that a
- * grey mask is multiplied by while a shader pack draws.
+ * {@link LayerColour}: its bounds, its save form, its saturated colour and the one ARGB colour that
+ * its percents mix into.
  */
 class LayerColourTest {
     @BeforeAll
@@ -62,7 +62,7 @@ class LayerColourTest {
         assertTrue((half >> 16 & 0xFF) > 0x4C && (half >> 16 & 0xFF) < 0xFF, "half way between");
     }
 
-    /** The shader path packs the saturated colour; the shader-pack path goes on to the tint. */
+    /** The bake packs the saturated colour; the one ARGB colour goes on to the tint strength. */
     @Test
     void saturatedRgbIsTheFirstStepOfArgb() {
         for (int saturation = 0; saturation <= 100; saturation += 25) {
@@ -84,7 +84,7 @@ class LayerColourTest {
         assertEquals(0xFF7F7F7F, half, "half way from white to black, by the vanilla sRGB lerp");
     }
 
-    /** A grey mask has lost the painted colour, so 0 % goes back to that and not to white. */
+    /** At a tint strength of 0 % the colour is the painted one, and not white. */
     @Test
     void theTintOfAMaskGoesFromThePaintedColourToTheColour() {
         int painted = 0x6D553C;

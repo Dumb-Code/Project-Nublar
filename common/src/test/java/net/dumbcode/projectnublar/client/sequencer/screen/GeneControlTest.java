@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static net.dumbcode.projectnublar.client.sequencer.screen.GeneGridTest.genome;
+import static net.dumbcode.projectnublar.client.sequencer.screen.GeneGridTest.layerModel;
 import static net.dumbcode.projectnublar.client.sequencer.screen.GeneGridTest.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -302,13 +303,18 @@ class GeneControlTest {
                 assertEquals(usage, number.tooltip(90, usage));
                 assertEquals(1, number.scrollLimit());
 
-                for (LookChoice horn : List.of(LookChoice.HORN_SET, LookChoice.HORN_COLOUR)) {
+                Map<LookChoice, String> horns =
+                        Map.of(
+                                LookChoice.HORN_SET, "Horn set",
+                                LookChoice.HORN_COLOUR, "Horn color",
+                                LookChoice.YELLOW_TIPS, "Yellow tips");
+                for (var horn : horns.entrySet()) {
                     var bar =
                             GeneGridLayout.BARS.stream()
-                                    .filter(entry -> entry.look() == horn)
+                                    .filter(entry -> entry.look() == horn.getKey())
                                     .findFirst()
                                     .orElseThrow();
-                    String expected = horn == LookChoice.HORN_SET ? "Horn set" : "Horn color";
+                    String expected = horn.getValue();
                     var header = GeneControl.fitHeader(bar, box.width(), 5, editsWidth, font);
                     panel.open(header.title().shown(), -1, 0);
                     assertEquals(expected, panel.title().getString());
@@ -359,58 +365,59 @@ class GeneControlTest {
 
     @Test
     void tabThenShiftDownMovesBellyAndTheGripCanMoveItBackBeforeRelease() {
-        DinoData whole = ChoiceList.pick(model(100, genome()), LookChoice.PHENOTYPE, "sorna");
-        DinoData male = GeneControl.gender(model(100, whole), GenderChoice.MALE);
+        DinoData whole = ChoiceList.pick(layerModel(genome()), LookChoice.PHENOTYPE, "sorna");
+        DinoData male = GeneControl.gender(layerModel(whole), GenderChoice.MALE);
         var changed = new AtomicReference<>(male);
         var sent = new AtomicReference<DinoData>();
         var layers = new ChoiceList.Layers(changed::set, () -> sent.set(changed.get()));
         layers.visible = true;
-        layers.show(model(100, male), String::length, -1);
+        layers.show(layerModel(male), String::length, -1);
         KeyEvent tab = new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0);
+        assertTrue(layers.keyPressed(tab)); // Pigment
         assertTrue(layers.keyPressed(tab)); // Base
         assertTrue(layers.keyPressed(tab)); // Belly
         assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, GLFW.GLFW_MOD_SHIFT)));
         var belly = new VariantLayer("sorna", "belly");
-        assertEquals(belly, ChoiceList.order(model(100, sent.get())).get(1));
-        layers.show(model(100, sent.get()), String::length, -1);
+        assertEquals(belly, ChoiceList.order(layerModel(sent.get())).get(1));
+        layers.show(layerModel(sent.get()), String::length, -1);
         assertEquals(
-                Component.translatable(GeneGrid.KEY + "place", layers.rows().get(4).name(), 2, 2),
+                Component.translatable(GeneGrid.KEY + "place", layers.rows().get(5).name(), 2, 2),
                 layers.getMessage());
         var button = new MouseButtonInfo(0, 0);
-        layers.onClick(new MouseButtonEvent(3, 45, button), false);
-        var up = new MouseButtonEvent(3, 35, button);
+        layers.onClick(new MouseButtonEvent(3, 55, button), false);
+        var up = new MouseButtonEvent(3, 45, button);
         layers.onDrag(up, 0, -10);
-        assertEquals(belly, ChoiceList.order(model(100, changed.get())).getFirst());
-        assertEquals(belly, ChoiceList.order(model(100, sent.get())).get(1));
+        assertEquals(belly, ChoiceList.order(layerModel(changed.get())).getFirst());
+        assertEquals(belly, ChoiceList.order(layerModel(sent.get())).get(1));
         layers.onRelease(up);
         assertEquals(changed.get(), sent.get());
     }
 
     @Test
     void mixedLayersFollowSexAndMoveOnlyInsideTheOrder() {
-        DinoData whole = ChoiceList.pick(model(100, genome()), LookChoice.PHENOTYPE, "sorna");
-        assertFalse(ChoiceList.layersOpen(model(100, whole)));
-        DinoData male = GeneControl.gender(model(100, whole), GenderChoice.MALE);
-        assertTrue(ChoiceList.layersOpen(model(100, male)));
+        DinoData whole = ChoiceList.pick(layerModel(genome()), LookChoice.PHENOTYPE, "sorna");
+        assertFalse(ChoiceList.layersOpen(layerModel(whole)));
+        DinoData male = GeneControl.gender(layerModel(whole), GenderChoice.MALE);
+        assertTrue(ChoiceList.layersOpen(layerModel(male)));
         VariantLayer belly = new VariantLayer("sorna", "belly");
         VariantLayer stripes = new VariantLayer("sorna", "stripes");
         VariantLayer spots = new VariantLayer("nublar", "spots");
-        assertEquals(List.of(belly, stripes), ChoiceList.order(model(100, male)));
-        DinoData mixed = ChoiceList.toggle(model(100, male), spots);
-        assertEquals(List.of(belly, stripes, spots), ChoiceList.order(model(100, mixed)));
-        DinoData moved = ChoiceList.move(model(100, mixed), spots, 1);
-        assertEquals(List.of(belly, spots, stripes), ChoiceList.order(model(100, moved)));
-        assertEquals(EditVerdict.OK, model(100, moved).verdict());
+        assertEquals(List.of(belly, stripes), ChoiceList.order(layerModel(male)));
+        DinoData mixed = ChoiceList.toggle(layerModel(male), spots);
+        assertEquals(List.of(belly, stripes, spots), ChoiceList.order(layerModel(mixed)));
+        DinoData moved = ChoiceList.move(layerModel(mixed), spots, 1);
+        assertEquals(List.of(belly, spots, stripes), ChoiceList.order(layerModel(moved)));
+        assertEquals(EditVerdict.OK, layerModel(moved).verdict());
         assertEquals(male.editCount(), moved.editCount());
         assertEquals(
-                moved, ChoiceList.toggle(model(100, moved), new VariantLayer("nublar", "crest")));
-        assertEquals(moved, ChoiceList.move(model(100, moved), belly, -1));
+                moved, ChoiceList.toggle(layerModel(moved), new VariantLayer("nublar", "crest")));
+        assertEquals(moved, ChoiceList.move(layerModel(moved), belly, -1));
         assertEquals(
                 List.of(belly, stripes),
-                ChoiceList.order(model(100, ChoiceList.toggle(model(100, moved), spots))));
-        DinoData reset = GeneControl.gender(model(100, moved), GenderChoice.RANDOM);
+                ChoiceList.order(layerModel(ChoiceList.toggle(layerModel(moved), spots))));
+        DinoData reset = GeneControl.gender(layerModel(moved), GenderChoice.RANDOM);
         assertTrue(reset.lookChoices().phenotype().layers().isEmpty());
-        assertEquals(EditVerdict.OK, model(100, reset).verdict());
+        assertEquals(EditVerdict.OK, layerModel(reset).verdict());
     }
 
     /** A Male pick that no slot makes sure: two gene edits fill the slots of a new drive. */
