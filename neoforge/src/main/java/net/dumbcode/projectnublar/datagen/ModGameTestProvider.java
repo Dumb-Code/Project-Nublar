@@ -1146,6 +1146,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("astackofplantmatterpaysfor32ticksatdoublespeed", 40),
             machineTest("anoutsidecablewakesamachineaboveitscapacity", 260),
             machineTest("anunfinishedgeneratornamesitsnextpartateverycell", 20),
+            machineTest("offhandpartfitsanunfinishedgenerator", 20),
             machineTest("advancedgeneratorpartshowsthecoreshoverlines", 20),
             machineTest("advancedgeneratorstartsoff", 5),
             machineTest("advancedgeneratorpumpclickstartsitattick63", 65),

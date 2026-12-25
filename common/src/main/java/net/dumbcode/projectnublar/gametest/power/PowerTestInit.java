@@ -468,6 +468,9 @@ public final class PowerTestInit {
                 "anoutsidecablewakesamachineaboveitscapacity",
                 () -> PowerInteropGameTests::anOutsideCableWakesAMachineAboveItsCapacity);
         TEST_FUNCTIONS.register(
+                "offhandpartfitsanunfinishedgenerator",
+                () -> AdvancedGeneratorBlockGameTests::offHandPartFitsAnUnfinishedGenerator);
+        TEST_FUNCTIONS.register(
                 "anunfinishedgeneratornamesitsnextpartateverycell",
                 () -> AdvancedGeneratorBlockGameTests::anUnfinishedGeneratorNamesItsNextPartAtEveryCell);
         TEST_FUNCTIONS.register(

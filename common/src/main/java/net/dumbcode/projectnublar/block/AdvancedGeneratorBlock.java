@@ -244,6 +244,24 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
+    private static boolean canPlacePart(int placed, int part) {
+        return MachineAssembly.canPlace(placed, part, AdvancedGeneratorParts.requiresMask(part));
+    }
+
+    private static boolean canPlaceNow(ItemStack stack, int placed) {
+        if (!ItemInit.isGeneratorPart(stack.getItem())) {
+            return false;
+        }
+        // The Chassis starts a new generator. Only the other parts fit an existing one.
+        var parts = ItemInit.ADVANCED_GENERATOR_PARTS;
+        for (int part = AdvancedGeneratorParts.HOUSING; part < parts.size(); part++) {
+            if (stack.getItem() == parts.get(part).get()) {
+                return canPlacePart(placed, part);
+            }
+        }
+        return false;
+    }
+
     /**
      * Checks the footprint and the space the part adds on both sides without loading chunks. The
      * server fits the part before it notifies neighbours. The caller handles the item and sound.
@@ -251,7 +269,7 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
     public static boolean tryAddPart(
             Level level, BlockPos core, BlockState base, int part, @Nullable Player player) {
         int placed = base.getValue(PARTS);
-        if (!MachineAssembly.canPlace(placed, part, AdvancedGeneratorParts.requiresMask(part))) {
+        if (!canPlacePart(placed, part)) {
             return false;
         }
         int updated = placed | (1 << part);
@@ -326,7 +344,8 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
             return InteractionResult.SUCCESS;
         }
         if (!isComplete(state)) {
-            if (!player.getMainHandItem().isEmpty()) {
+            if (!player.getMainHandItem().isEmpty()
+                    || canPlaceNow(player.getOffhandItem(), state.getValue(PARTS))) {
                 return InteractionResult.PASS;
             }
             owner.sendPartFirst(player);

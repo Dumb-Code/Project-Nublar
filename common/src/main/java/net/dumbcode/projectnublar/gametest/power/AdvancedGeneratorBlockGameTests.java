@@ -26,6 +26,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -789,6 +790,56 @@ public final class AdvancedGeneratorBlockGameTests {
                         helper.getLevel(), helper.absolutePos(pos), Direction.NORTH),
                 0,
                 "comparator output at " + pos);
+    }
+
+    /** An empty main hand lets a part that fits go on from the off hand at either cell. */
+    public static void offHandPartFitsAnUnfinishedGenerator(GameTestHelper helper) {
+        var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 1);
+        var side = cell(CORE, Direction.NORTH, 1);
+        var all = parts(31);
+        Item housing = all.get(1);
+        Item rack = all.get(2);
+        Item breaker = all.get(3);
+
+        placed.assertPartFirst(housing, () -> checkOffHand(placed, side, breaker, 1, false));
+        checkOffHand(placed, CORE, housing, 3, true);
+        placed.assertPartFirst(rack, () -> checkOffHand(placed, CORE, housing, 3, false));
+        placed.assertPartFirst(rack, () -> checkOffHand(placed, side, Items.STICK, 3, false));
+        // The breaker can go on before the rack, even though the hint names the rack.
+        checkOffHand(placed, side, breaker, 11, true);
+        helper.succeed();
+    }
+
+    private static void checkOffHand(
+            AdvancedGeneratorFixtures placed, BlockPos pos, Item item, int mask, boolean fits) {
+        var helper = placed.helper();
+        var player = placed.player();
+        var listener = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        int before = listener.sent().size();
+        var hand = InteractionHand.OFF_HAND;
+        player.setItemInHand(hand, new ItemStack(item, 2));
+        var main = placed.useAt(pos, Direction.UP);
+        helper.assertTrue(
+                fits ? main == InteractionResult.PASS : main.consumesAction(),
+                "wrong main-hand result at " + pos);
+        if (main == InteractionResult.PASS) {
+            var hit = AdvancedGeneratorFixtures.hit(helper.absolutePos(pos), Direction.UP);
+            var off = player.gameMode.useItemOn(
+                    player, helper.getLevel(), player.getOffhandItem(), hand, hit);
+            helper.assertTrue(off.consumesAction(), "off hand failed at " + pos);
+        }
+        var state = placed.core().getBlockState();
+        helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), mask, "parts");
+        helper.assertTrue(
+                ItemStack.matches(player.getOffhandItem(), new ItemStack(item, fits ? 1 : 2)),
+                "wrong off-hand stack at " + pos);
+        int messages = 0;
+        for (var packet : listener.sent().subList(before, listener.sent().size())) {
+            if (packet instanceof ClientboundSystemChatPacket chat && chat.overlay()) {
+                messages++;
+            }
+        }
+        helper.assertValueEqual(messages, fits ? 0 : 1, "messages at " + pos);
     }
 
     /** All cells name the next part until the last part restores the five generator lines. */

@@ -1,4 +1,4 @@
-"""Build the four item masks and four item overlays. Check the lead's 51 pictures.
+"""Build the four item masks and three item overlays. Check the lead's 51 pictures.
 
 Run python -B tools/machine-looks/make_item_dye.py from the repository root.
 """
