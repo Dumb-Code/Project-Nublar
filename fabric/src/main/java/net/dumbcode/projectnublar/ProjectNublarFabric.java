@@ -22,16 +22,8 @@ import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
-import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
-import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
-import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
-import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
-import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
-import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
-import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
-import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
@@ -118,92 +110,25 @@ public class ProjectNublarFabric implements ModInitializer {
             BuiltInRegistries.BLOCK.addAlias(oldId, newId);
             BuiltInRegistries.ITEM.addAlias(oldId, newId);
         });
-        // The GameTests of the gene data sync; only the loader entry points name them.
-        GeneTestInit.loadClass();
-        // The Sequencer's pipe GameTest, with this loader's item transfer API.
-        GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
-                SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_TEST_ID, () -> helper ->
-                IncubatorRunGameTests.aPipeThatOnlyTestsPlantMatterChangesNothingInTheIncubator(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_REFUSAL_ID, () -> helper ->
-                IncubatorRunGameTests.aPipePutsNoEggAndNoUpgradeIntoTheIncubator(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_EXTRACT_ID, () -> helper ->
-                IncubatorRunGameTests.aPipeTakesNothingOutOfTheIncubator(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.WRONG_NAME, () -> helper ->
-                FeatureConditionGameTests.aRecipeWithBredingGivesOneLineWithTheRecipeAndTheName(
-                        helper, new FabricConditionProbe()));
-        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
-                FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
-                        helper, new FabricConditionProbe()));
-        GameTestInit.TEST_FUNCTIONS.register("abridgethatisoffgivesnothingatasocket",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::aBridgeThatIsOffGivesNothingAtASocket);
-        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::aTransferThatIsTakenBackAfterTheCoreWasReplacedLosesNoEnergyAndFillsNoOtherBuffer);
-        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbacklosesnoenergy",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::aTransferThatIsTakenBackLosesNoEnergy);
-        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptatasocketfollowsaremovedandareplacedcore",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore);
-        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptbeforethelastpartgivesenergyafterit",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt);
-        GameTestInit.TEST_FUNCTIONS.register("aquestionwithnosidegivesnothingateachofthe16cells",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::aQuestionWithNoSideGivesNothingAtEachOfThe16Cells);
-        GameTestInit.TEST_FUNCTIONS.register("asocketgivesenergyandnootherofthe40facesdoes",
-                () -> FabricAdvancedGeneratorBridgeGameTest ::aSocketGivesEnergyAndNoOtherOfThe40FacesDoes);
-        GameTestInit.TEST_FUNCTIONS.register("apipeputsfuelinateachofthe40outsideplaces", () -> helper ->
-                AdvancedGeneratorBlockGameTests.aPipePutsFuelInAtEachOfThe40OutsidePlaces(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
-                () -> FabricConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
-        GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
-                () -> FabricConfigReloadGameTest::aReloadWithNoChangeStartsNothingAndCostsOneCheck);
-        GameTestInit.TEST_FUNCTIONS.register("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed",
-                () -> FabricConfigReloadGameTest::aPrinterThatWaitsForBoneMealStartsWhenTheCommonFileLowersTheNeed);
-        GameTestInit.TEST_FUNCTIONS.register("aprocessorthatwaitsfor250mbstartswhentheneedgoesdownto200",
-                () -> FabricConfigReloadGameTest::aProcessorThatWaitsFor250MbStartsWhenTheNeedGoesDownTo200);
-        GameTestInit.TEST_FUNCTIONS.register("apipewithnosidefollowsthesamerule", () -> helper ->
-                GeneratorGameTests.aPipeWithNoSideFollowsTheSameRule(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("fromaadvancedgeneratorwithcoalandanemptybucketonlythebucketcomesout", () -> helper ->
-                GeneratorGameTests.fromAAdvancedGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", () -> helper ->
-                GeneratorGameTests.aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("theincubatortakesplantmatterfromapipeandgivesnothingout", () -> helper ->
-                MachinePipeGameTests.theIncubatorTakesPlantMatterFromAPipeAndGivesNothingOut(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackchangesnothing", () -> helper ->
-                MachinePipeGameTests.aTransferThatIsTakenBackChangesNothing(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("achipatankupgradeandtheinputofarunstay", () -> helper ->
-                MachinePipeGameTests.aChipATankUpgradeAndTheInputOfARunStay(
-                        helper, FabricItemPipe::move));
-        GameTestInit.TEST_FUNCTIONS.register("themachinesowninputsgoinanditsoutputcomesout", () -> helper ->
-                MachinePipeGameTests.theMachinesOwnInputsGoInAndItsOutputComesOut(
-                        helper, FabricItemPipe::move));
+        if (TestCode.PRESENT) {
+            FabricGameTests.register();
+        }
         MachineFluidStorage.register();
         MachineItemLookup.register();
-        GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
-                () -> FabricProcessorPipeGameTest::checkPipeWater);
-        GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
-                () -> FabricSequencerPipeGameTest::checkPipeWater);
-        GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",
-                () -> FabricMixinAuditGameTest::everyMixinIsApplied);
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.
-        PowerTestInit.loadClass();
+        if (TestCode.PRESENT) {
+            PowerTestInit.loadClass();
+        }
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         // The vehicles and their GameTests; only the loader entry points name these packages.
         VehicleInit.loadClass();
-        VehicleTestInit.testBreakEvent(FabricBreakEvent::listen);
-        VehicleTestInit.loadClass();
+        if (TestCode.PRESENT) {
+            FabricGameTests.registerVehicles();
+        }
         VehicleHooks.install();
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
         SequencerMenu.setViewSender(EditViews::send);
@@ -277,7 +202,9 @@ public class ProjectNublarFabric implements ModInitializer {
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
         // The path budget of the GameTest server; it does nothing on any other server.
-        ServerLifecycleEvents.SERVER_STARTED.register(GameTestInit::onServerStarted);
+        if (TestCode.PRESENT) {
+            ServerLifecycleEvents.SERVER_STARTED.register(GameTestInit::onServerStarted);
+        }
         // A GameTest can listen to the chunk loads; in play nobody does.
         ServerChunkEvents.CHUNK_LOAD.register(
                 (level, chunk, isNew) -> ChunkLoads.loaded(level, chunk.getPos()));

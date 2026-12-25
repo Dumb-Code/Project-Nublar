@@ -149,15 +149,19 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 EggPrinterRenderer::new);
         BlockEntityRenderers.register(BlockInit.INCUBATOR.masterType().get(),
                 IncubatorRenderer::new);
-        BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
-                TestMachineRenderer::new);
+        if (TestCode.PRESENT) {
+            BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
+                    TestMachineRenderer::new);
+        }
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
         BlockEntityRenderers.register(BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get(),
                 AdvancedGeneratorRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> {
-                    MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+                    if (TestCode.PRESENT) {
+                        MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+                    }
                     MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
                     MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
                     MenuScreens.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);

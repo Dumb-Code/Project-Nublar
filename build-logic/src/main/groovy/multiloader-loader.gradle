@@ -48,3 +48,34 @@ tasks.named('sourcesJar', Jar) {
     dependsOn(configurations.commonResources)
     from(configurations.commonResources)
 }
+
+// What a player does not need stays out of the jar. The game of the project's own runs reads the
+// build folders and not the jar, so the GameTests and the data generation go on as before. Game code
+// asks TestCode.PRESENT before it touches a test class.
+tasks.named('jar', Jar) {
+    filteringCharset = 'UTF-8'
+    includeEmptyDirs = false
+    // Files for the build: the data generator's record, and the access file of the other loader.
+    exclude '.cache/**', 'templates/**'
+    exclude project.name == 'fabric' ? 'META-INF/accesstransformer.cfg' : '*.accesswidener'
+    // The GameTests, what only they use, and the data generation.
+    exclude '**/gametest/**', '**/clientgametest/**', '**/datagen/**', '**/*gametest_*'
+    exclude '**/*GameTest*.class', '**/*ConditionProbe*.class', '**/SectionCompileCountMixin*.class'
+    exclude 'data/*/test_instance/**', 'data/*/test_environment/**', 'data/*/structure/herd_*.nbt'
+    // Flat skins that no renderer loads: it stacks the layer files on base.png.
+    ['brachiosaurus', 'dilophosaurus', 'gallimimus', 'triceratops', 'tyrannosaurus_rex', 'velociraptor'].each {
+        exclude "assets/*/textures/entity/${it}/*/${it}.png"
+    }
+    exclude 'assets/*/textures/entity/*/*/dilophosaurus_frill_open.png'
+    exclude 'assets/*/textures/entity/*/*/base_layer.png'
+
+    // Lines that name a test file.
+    filesMatching(['fabric.mod.json', '*.mixins.json', 'data/**/tags/**/*.json', 'assets/*/lang/*.json']) {
+        filter { line ->
+            line =~ /projectnublar\.clientgametest\.|SectionCompileCountMixin|[:.]gametest_/ ? null : line
+        }
+    }
+    filesMatching('**/*.json') {
+        filter(JsonWithoutSpace)
+    }
+}

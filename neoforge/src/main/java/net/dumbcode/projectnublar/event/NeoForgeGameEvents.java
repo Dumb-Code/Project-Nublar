@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.util.DebugFlags;
+import net.dumbcode.projectnublar.TestCode;
 import net.dumbcode.projectnublar.world.ChunkLoads;
 import net.dumbcode.projectnublar.world.LevelWork;
 import net.minecraft.server.level.ServerLevel;
@@ -248,7 +249,9 @@ public final class NeoForgeGameEvents {
      */
     @SubscribeEvent
     public static void setTheTestPathBudget(ServerStartedEvent event) {
-        GameTestInit.onServerStarted(event.getServer());
+        if (TestCode.PRESENT) {
+            GameTestInit.onServerStarted(event.getServer());
+        }
     }
 
     /**

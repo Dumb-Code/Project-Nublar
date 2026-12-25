@@ -45,7 +45,9 @@ public class ProjectNublar {
         FeatureInit.loadClass();
         PlacementModifierInit.loadClass();
         MenuTypeInit.loadClass();
-        TestMachineInit.loadClass();
+        if (TestCode.PRESENT) {
+            TestMachineInit.loadClass();
+        }
         CreativeTabInit.loadClass();
         DataSerializerInit.loadClass();
         RecipeInit.loadClass();
@@ -54,7 +56,9 @@ public class ProjectNublar {
         MemoryModuleTypeInit.loadClass();
         SoundInit.loadClass();
         ParticleInit.loadClass();
-        GameTestInit.loadClass();
+        if (TestCode.PRESENT) {
+            GameTestInit.loadClass();
+        }
         NublarReloadListeners.register();
     }
 

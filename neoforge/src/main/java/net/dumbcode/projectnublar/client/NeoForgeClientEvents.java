@@ -37,6 +37,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.ParticleInit;
+import net.dumbcode.projectnublar.TestCode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.particle.ParticleProvider;
@@ -132,8 +133,10 @@ public final class NeoForgeClientEvents {
                 EggPrinterRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.INCUBATOR.masterType().get(),
                 IncubatorRenderer::new);
-        event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
-                TestMachineRenderer::new);
+        if (TestCode.PRESENT) {
+            event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
+                    TestMachineRenderer::new);
+        }
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get(),
@@ -227,7 +230,9 @@ public final class NeoForgeClientEvents {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
         event.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
         event.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
-        event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+        if (TestCode.PRESENT) {
+            event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+        }
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }
 
