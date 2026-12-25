@@ -42,6 +42,7 @@ import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.IdAliases;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
+import net.dumbcode.projectnublar.util.DebugFlags;
 import net.dumbcode.projectnublar.world.ChunkLoads;
 import net.dumbcode.projectnublar.world.LevelWork;
 import net.fabricmc.api.ModInitializer;
@@ -217,6 +218,7 @@ public class ProjectNublarFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(ProjectNublarFabric::calmGameTestWorld);
         // At the stop, not at a start: the next world's data load runs before its server starts.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WeightClassReloadListener.forget());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> DebugFlags.forgetServer());
         // The power network manager of each server level runs at the end of the level's tick.
         ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
         // The growth clock looks at the overworld's day time only; it skips the other levels.

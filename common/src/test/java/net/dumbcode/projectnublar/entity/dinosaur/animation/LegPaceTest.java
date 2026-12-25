@@ -15,9 +15,11 @@ import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
+import java.util.Map;
 import java.util.stream.DoubleStream;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip;
 import net.minecraft.resources.Identifier;
@@ -103,6 +105,34 @@ class LegPaceTest {
                 walks = gait.moving();
             }
             assertTrue(walks, "it never walks");
+        }
+    }
+
+    /** Before, the legs stood still until the stand had lasted 8 ticks. */
+    @Test
+    void aWalkThatBeginsAgainSoonAfterAStopMovesTheLegsSoon() {
+        for (int standTicks = 1; standTicks <= 4; standTicks++) {
+            MovementGait gait = new MovementGait();
+            double attribute = GALLIMIMUS.attribute;
+            LegClip clip = GALLIMIMUS.clip;
+            for (int i = 0; i < GALLIMIMUS.paceTicks; i++) {
+                gait.tick(GALLIMIMUS.pace, attribute, clip, clip);
+            }
+            while (gait.moving()) {
+                gait.tick(0, attribute, clip, clip);
+            }
+            for (int i = 0; i < standTicks; i++) {
+                gait.tick(0, attribute, clip, clip);
+            }
+            double onStillLegs = 0;
+            for (double step : GALLIMIMUS.start) {
+                gait.tick(step, attribute, clip, clip);
+                onStillLegs += gait.moving() ? 0 : step;
+            }
+            assertTrue(gait.moving(), "it does not walk again");
+            assertTrue(
+                    onStillLegs < 0.05,
+                    "after " + standTicks + " ticks it slides " + onStillLegs + " blocks");
         }
     }
 
@@ -238,6 +268,12 @@ class LegPaceTest {
 
     /** A frame at a time in ticks. */
     private record FrameState(double time) implements GeoRenderState {
+        /** In the game GeckoLib gives each state its data. */
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return Map.of();
+        }
+
         @Override
         public float getPartialTick() {
             // GeckoLib asks the game for its clock at 1, and there is no game here.

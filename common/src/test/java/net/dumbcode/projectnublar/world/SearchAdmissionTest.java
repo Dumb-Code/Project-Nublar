@@ -101,6 +101,26 @@ class SearchAdmissionTest {
     }
 
     @Test
+    void anAskerKeepsItsOrderInTheLineOfEachOfItsGates() {
+        SearchAdmission herd = new SearchAdmission(1, 0);
+        SearchAdmission level = new SearchAdmission(1, 0);
+        assertTrue(ask(1, NOW, level));
+        assertFalse(ask(2, NOW, herd, level), "the level has no place");
+        assertTrue(ask(3, NOW, herd));
+        assertFalse(ask(4, NOW, herd, level), "the herd has no place");
+
+        assertFalse(ask(5, NOW + 1, herd), "the place belongs to asker 4");
+        assertFalse(ask(4, NOW + 1, herd, level), "the level's place belongs to asker 2");
+        assertFalse(ask(2, NOW + 1, herd, level), "the herd's place belongs to asker 5 now");
+
+        // Asker 2 waited first, so it comes before both in the line of the herd too.
+        assertFalse(ask(4, NOW + 2, herd, level));
+        assertTrue(ask(2, NOW + 2, herd, level));
+        assertTrue(ask(4, NOW + 3, herd, level));
+        assertTrue(ask(5, NOW + 4, herd));
+    }
+
+    @Test
     void aRefusedAskWithNoQueueStandsInNoLineAndDelaysNoOtherAsker() {
         SearchAdmission gate = new SearchAdmission(1, 0);
         assertTrue(SearchAdmission.admitNoQueue(id(1), NOW, gate));

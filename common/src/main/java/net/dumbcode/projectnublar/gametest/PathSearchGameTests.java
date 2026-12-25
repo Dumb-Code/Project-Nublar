@@ -140,7 +140,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(
                         helper, EntityInit.GALLIMIMUS.get(), LandPathGameTests.START, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -175,7 +175,6 @@ public final class PathSearchGameTests {
                             assertNoWay(helper, animal);
                             assertSearches(
                                     helper, animal, Map.of(Outcome.FOUND, 1, Outcome.PARTIAL, 6));
-                            SearchCount.enable(false);
                             WaterPathGameTests.end(helper, animal);
                         })
                 .thenSucceed();
@@ -193,7 +192,7 @@ public final class PathSearchGameTests {
         Dinosaur prisoner =
                 LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), WALLED_PLACE, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -212,7 +211,6 @@ public final class PathSearchGameTests {
                             assertFailsInTheAir(helper, animal);
                             assertSearches(helper, animal, Map.of(Outcome.FOUND, 2));
 
-                            SearchCount.enable(false);
                             animal.discard();
                             prisoner.discard();
                         })
@@ -256,7 +254,7 @@ public final class PathSearchGameTests {
             animals.add(FewHabits.spawn(helper, new BlockPos(4, FLOOR_Y, row), WALK));
         }
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -301,7 +299,7 @@ public final class PathSearchGameTests {
         Crowd crowd = new Crowd(helper, 2);
         WalkTarget[] walk = new WalkTarget[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -357,7 +355,7 @@ public final class PathSearchGameTests {
         }
         List<Dinosaur> animals = List.copyOf(waiting);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -392,7 +390,7 @@ public final class PathSearchGameTests {
         Crowd crowd = new Crowd(helper, 2);
         Path[] first = new Path[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS, () -> animal.setLeashedTo(holder, true))
@@ -433,7 +431,7 @@ public final class PathSearchGameTests {
         Crowd crowd = new Crowd(helper, 2);
         Path[] first = new Path[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -491,7 +489,7 @@ public final class PathSearchGameTests {
         Dinosaur animal = velociraptorBeforeStreams(helper);
         BlockPos goal = WaterPathGameTests.BEHIND_STREAMS;
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -538,7 +536,7 @@ public final class PathSearchGameTests {
         BlockPos place = helper.absolutePos(newGoal);
         Path[] oldRoute = new Path[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -583,6 +581,54 @@ public final class PathSearchGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The prey stands behind walls to the east of the hunter, near water. While the second try
+     * waits it comes to stand behind walls to the west, so that try finds no way either.
+     */
+    public static void aHunterWhosePreyGoesElsewhereWhileItsSecondTryWaitsGetsNoWayToTheOldPlace(
+            GameTestHelper helper) {
+        BlockPos start = new BlockPos(11, FLOOR_Y, 12);
+        BlockPos oldPlace = WALLED_PLACE;
+        BlockPos newPlace = new BlockPos(4, FLOOR_Y, 10);
+        wallIn(helper, oldPlace);
+        wallIn(helper, newPlace);
+        WaterPathGameTests.fillWater(helper, 11, 12, 15, 15, 1);
+        Dinosaur hunter = LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), start, 1);
+        Mob prey = helper.spawn(EntityTypes.COW, oldPlace);
+        prey.setNoAi(true);
+        ChunkLoadWatch.guard(helper);
+        TestCleanup.countSearches(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            BrainUtil.setTargetOfEntity(hunter, prey);
+                            takePlaces(helper, PLACES - 1);
+                            assertRefused(helper, hunter, oldPlace);
+                            assertSearches(
+                                    helper, hunter, Map.of(Outcome.PARTIAL, 1, Outcome.REFUSED, 1));
+                            prey.snapTo(helper.absoluteVec(Vec3.atBottomCenterOf(newPlace)));
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            Path path = ask(helper, hunter, newPlace);
+                            assertSearches(
+                                    helper, hunter, Map.of(Outcome.PARTIAL, 2, Outcome.REFUSED, 1));
+                            helper.assertTrue(path != null, "no path at all");
+                            helper.assertValueEqual(
+                                    path.getTarget(),
+                                    helper.absolutePos(newPlace),
+                                    "the goal of the path");
+                            int endX = relative(helper, path.getEndNode().asBlockPos()).getX();
+                            helper.assertTrue(endX < start.getX(), "the path leads to x " + endX);
+                            prey.discard();
+                            WaterPathGameTests.end(helper, hunter);
+                            endCount(hunter);
+                        })
+                .thenSucceed();
+    }
+
     /** The first animal shows which ledge a search with no refusal takes from this place. */
     public static void aRefusedLedgeSearchMarksNoLedgeFailedAndGoesOnInTheNextTick(
             GameTestHelper helper) {
@@ -591,7 +637,7 @@ public final class PathSearchGameTests {
         swimmers.add(lake.swimmer(EntityInit.VELOCIRAPTOR.get(), 1, 10, 11));
         BlockPos[] ledge = new BlockPos[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         FLOAT_TICKS,
@@ -634,7 +680,7 @@ public final class PathSearchGameTests {
         Dinosaur swimmer = FewHabits.spawn(helper, new BlockPos(11, FLOOR_Y - 2, 11), CLIMB_OUT);
         Crowd crowd = new Crowd(helper, 2);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenWaitUntil(() -> crowd.assertComesBefore(swimmer))
                 .thenExecute(() -> {
@@ -674,7 +720,7 @@ public final class PathSearchGameTests {
         WalkTarget old = sendTo(swimmer, helper.absolutePos(new BlockPos(30, FLOOR_Y - 1, 12)));
         Crowd crowd = new Crowd(helper, 2);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenWaitUntil(() -> crowd.assertComesBefore(swimmer))
                 .thenExecute(() -> {
@@ -725,7 +771,7 @@ public final class PathSearchGameTests {
                         helper, EntityInit.GALLIMIMUS.get(), LandPathGameTests.START, 1);
         Path[] first = new Path[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -761,7 +807,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(
                         helper, EntityInit.VELOCIRAPTOR.get(), LandPathGameTests.START, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -789,7 +835,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), WALLED_PLACE, 1);
         int[] ticks = new int[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenIdle(LandPathGameTests.STAND_TICKS)
                 .thenExecuteFor(
@@ -820,7 +866,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(
                         helper, EntityInit.VELOCIRAPTOR.get(), LandPathGameTests.START, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -845,7 +891,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(
                         helper, EntityInit.BRACHIOSAURUS.get(), LandPathGameTests.START, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -902,7 +948,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(
                         helper, EntityInit.TRICERATOPS.get(), LandPathGameTests.START, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -927,7 +973,7 @@ public final class PathSearchGameTests {
             animals.add(LandPathGameTests.walker(helper, type, LEG_START, 1));
         }
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -981,7 +1027,7 @@ public final class PathSearchGameTests {
         verdict.watch(tyrannosaurus);
         verdict.watch(brachiosaurus);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -1172,6 +1218,15 @@ public final class PathSearchGameTests {
             GameTestHelper helper, Path expected, @Nullable Path path) {
         helper.assertTrue(path != null, "no path");
         helper.assertValueEqual(placesOf(path), placesOf(expected), "the places of the path");
+        helper.assertValueEqual(typesOf(path), typesOf(expected), "what lies at these places");
+    }
+
+    private static List<PathType> typesOf(Path path) {
+        List<PathType> types = new ArrayList<>();
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            types.add(path.getNode(i).type);
+        }
+        return types;
     }
 
     private static List<BlockPos> placesOf(Path path) {
@@ -1182,7 +1237,7 @@ public final class PathSearchGameTests {
         return places;
     }
 
-    /** The way of 24 blocks leads round a wall. */
+    /** The way of 24 blocks leads round a wall. The animal walks it twice, first with no cache. */
     public static void
             aLoneAdultBrachiosaurusWalksAFixedRouteWithTheCacheOnAndOffOnTheSamePathWithFewerThanTwentyThousandBlockReads(
                     GameTestHelper helper) {
@@ -1193,7 +1248,7 @@ public final class PathSearchGameTests {
         WalkVerdict verdict = WalkVerdict.of(helper, List.of(wall));
         verdict.watch(animal);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -1201,7 +1256,7 @@ public final class PathSearchGameTests {
                             Path without = uncached(helper, animal, LEG_GOAL);
                             long readsWithout = SearchCount.blockReads();
                             helper.assertTrue(without != null && without.canReach(), "no way");
-                            Path with = LandPathGameTests.findPath(helper, animal, LEG_GOAL);
+                            Path with = ask(helper, animal, LEG_GOAL);
                             long reads = SearchCount.blockReads();
                             assertSamePlaces(helper, without, with);
                             helper.assertTrue(
@@ -1211,13 +1266,28 @@ public final class PathSearchGameTests {
                                             + " blocks, and "
                                             + readsWithout
                                             + " with no cache");
+                            animal.getNavigation().moveTo(without, 1);
                         })
-                .thenWaitUntil(() -> {
-                    double x = LandPathGameTests.relative(helper, animal).x;
-                    helper.assertTrue(x > LEG_GOAL.getX() - 1.5, "it is only at x " + x);
+                .thenWaitUntil(() -> assertAtLegGoal(helper, animal))
+                .thenExecute(() -> {
+                    animal.getNavigation().stop();
+                    verdict.allowOneLongStep(animal);
+                    putAt(helper, animal, LEG_START.getX() + 0.5, LEG_START.getZ() + 0.5);
                 })
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            Path with = LandPathGameTests.findPath(helper, animal, LEG_GOAL);
+                            helper.assertTrue(with.canReach(), "no way the second time");
+                        })
+                .thenWaitUntil(() -> assertAtLegGoal(helper, animal))
                 .thenExecute(() -> endCount(animal))
                 .thenSucceed();
+    }
+
+    private static void assertAtLegGoal(GameTestHelper helper, Dinosaur animal) {
+        double x = LandPathGameTests.relative(helper, animal).x;
+        helper.assertTrue(x > LEG_GOAL.getX() - 1.5, "it is only at x " + x);
     }
 
     public static void aBlockPlacedOnTheRouteBetweenTwoSearchesChangesTheSecondPath(
@@ -1705,9 +1775,9 @@ public final class PathSearchGameTests {
                             Path path = animal.getNavigation().createPath(Set.of(goal), 0);
 
                             helper.assertTrue(path != null, "no path at all");
-                            helper.assertFalse(
-                                    path.canReach(), "the path reaches a goal far away");
-                            helper.assertTrue(path.getNodeCount() > 1, "the path ends at the start");
+                            helper.assertFalse(path.canReach(), "the path reaches a goal far away");
+                            helper.assertTrue(
+                                    path.getNodeCount() > 1, "the path ends at the start");
                         })
                 .thenSucceed();
     }
@@ -1723,7 +1793,7 @@ public final class PathSearchGameTests {
                 LandPathGameTests.walker(
                         helper, EntityInit.VELOCIRAPTOR.get(), LandPathGameTests.START, 1);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -1992,9 +2062,8 @@ public final class PathSearchGameTests {
                 .toList();
     }
 
-    /** Turns the count of this test off and takes its animals away. */
+    /** Takes the animals away. The count goes on until the test is over. */
     private static void endCount(Dinosaur... animals) {
-        SearchCount.enable(false);
         for (Dinosaur animal : animals) {
             animal.discard();
         }

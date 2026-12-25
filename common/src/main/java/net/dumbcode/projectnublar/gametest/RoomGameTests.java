@@ -6,7 +6,6 @@ import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdLeading;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
@@ -25,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -391,7 +391,7 @@ public final class RoomGameTests {
                 .thenExecute(() -> {
                     RoomRecords.setForTest(herd.leader(), Result.OPEN);
                     herd.putAt(far, 24, MIDDLE + 20);
-                    SearchCount.enable(true);
+                    TestCleanup.countSearches(helper);
                     Vec3 goal = helper.absoluteVec(new Vec3(100, FLOOR_Y, MIDDLE));
                     helper.assertTrue(LeaderJourney.beginRoam(herd.leader(), goal), "no journey");
                 })
@@ -413,7 +413,6 @@ public final class RoomGameTests {
                 .thenExecuteAfter(
                         5,
                         () -> {
-                            SearchCount.enable(false);
                             crowd.leave();
                             herd.end();
                         })
@@ -682,21 +681,12 @@ public final class RoomGameTests {
 
     /** The east side of the pen has no fence: the world ends there. */
     public static void aPenThatEndsAtTheWorldBorderReadsClosed(GameTestHelper helper) {
+        WorldStateTestEnvironment.require(helper);
         new Pen(helper, ROW, ROW, 7).build(Blocks.OAK_FENCE);
         for (int z = FIRST + 1; z < LAST; z++) {
             helper.setBlock(new BlockPos(LAST, FLOOR_Y, z), Blocks.AIR);
         }
         WorldBorder border = helper.getLevel().getWorldBorder();
-        double middleX = border.getCenterX();
-        double middleZ = border.getCenterZ();
-        double size = border.getSize();
-        Runnable putBack =
-                () -> {
-                    border.setSize(size);
-                    border.setCenter(middleX, middleZ);
-                };
-        // This one runs only when the time is over.
-        helper.runBeforeTestEnd(putBack);
         BlockPos edge = helper.absolutePos(new BlockPos(LAST, FLOOR_Y, ROW));
         border.setCenter(edge.getX() - 100, edge.getZ());
         border.setSize(200);
@@ -704,10 +694,7 @@ public final class RoomGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenWaitUntil(() -> RoomScenes.assertClosed(helper, animal, SMALL_PEN))
-                .thenExecute(() -> {
-                    putBack.run();
-                    animal.discard();
-                })
+                .thenExecute(animal::discard)
                 .thenSucceed();
     }
 
@@ -815,13 +802,82 @@ public final class RoomGameTests {
                                 (animal.tickCount + animal.getId()) % GrowthCurve.PASS_TICKS == 0,
                                 "its growth pass is not now"))
                 .thenExecute(() -> RoomScenes.swapStep(helper, EntityInit.GALLIMIMUS.get(), 3))
+                // With its new step it reads a ground of its own, for which it must ask.
+                .thenExecuteFor(2 * GrowthCurve.PASS_TICKS, () -> RoomRecords.recordFor(animal))
+                .thenExecute(() -> {
+                    helper.assertTrue(animal.maxUpStep() >= 2, "it has its old step");
+                    RoomScenes.assertKnows(helper, animal, top, true);
+                    animal.discard();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A block of stone 2 high stands in the pen of a Brachiosaurus that grows a little. Its size
+     * stays in the same half block of width and block of height, but its step goes from 1.5 to 2.
+     */
+    public static void aPenIsMeasuredAgainWhenItsAnimalGrowsIntoAHigherStep(GameTestHelper helper) {
+        new Pen(helper, ROW, ROW, 7).build(Blocks.OAK_FENCE);
+        BlockPos top = new BlockPos(ROW + 4, FLOOR_Y + 2, ROW);
+        BlockPos.betweenClosed(top.offset(-1, -2, -1), top.offset(1, -1, 1))
+                .forEach(place -> helper.setBlock(place, Blocks.STONE));
+        Dinosaur animal =
+                LandPathGameTests.walker(
+                        helper,
+                        EntityInit.BRACHIOSAURUS.get(),
+                        new BlockPos(ROW, FLOOR_Y, ROW),
+                        0.763);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> RoomScenes.assertKnows(helper, animal, top, false))
+                .thenExecute(() -> {
+                    helper.assertTrue(animal.maxUpStep() == 1.5, "its step is not 1.5");
+                    int width = Mth.ceil(animal.getBbWidth() * 2);
+                    int height = Mth.ceil(animal.getBbHeight());
+                    animal.setGrowthFraction(0.796);
+                    helper.assertTrue(animal.maxUpStep() == 2, "its step is not 2");
+                    helper.assertValueEqual(
+                            Mth.ceil(animal.getBbWidth() * 2), width, "its width in half blocks");
+                    helper.assertValueEqual(
+                            Mth.ceil(animal.getBbHeight()), height, "its height in blocks");
+                })
+                .thenWaitUntil(() -> RoomScenes.assertKnows(helper, animal, top, true))
+                .thenExecute(animal::discard)
+                .thenSucceed();
+    }
+
+    /**
+     * The first one of a herd to ask hangs in the air, as one whose land stopped to tick while it
+     * fell. Its mate on the ground gets the measure all the same.
+     */
+    public static void anAnimalInTheAirDoesNotKeepItsMateFromAMeasure(GameTestHelper helper) {
+        Pen pen = new Pen(helper, ROW, ROW, 7);
+        pen.build(Blocks.OAK_FENCE);
+        Herd herd = new Herd(helper, EntityInit.GALLIMIMUS.get(), 2, pen);
+        herd.animals().forEach(Dinosaur::removeFreeWill);
+        Dinosaur floating = herd.follower(0);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(herd::join)
+                .thenExecute(() -> {
+                    floating.setNoAi(true);
+                    floating.setPos(floating.position().add(0, 3, 0));
+                    floating.setOnGround(false);
+                    helper.assertTrue(
+                            RoomRecords.recordFor(floating) == null, "its ground is known already");
+                })
                 .thenExecuteAfter(
-                        2 * GrowthCurve.PASS_TICKS,
-                        () -> {
-                            helper.assertTrue(animal.maxUpStep() >= 2, "it has its old step");
-                            RoomScenes.assertKnows(helper, animal, top, true);
-                            animal.discard();
-                        })
+                        5,
+                        () ->
+                                helper.assertTrue(
+                                        RoomRecords.isMeasureQueued(floating),
+                                        "the one in the air asks for nothing"))
+                .thenExecuteFor(20, () -> RoomRecords.recordFor(herd.leader()))
+                .thenExecute(() -> {
+                    helper.assertFalse(floating.onGround(), "it has come down");
+                    RoomScenes.assertClosed(helper, herd.leader(), SMALL_PEN);
+                    herd.end();
+                })
                 .thenSucceed();
     }
 
@@ -986,6 +1042,47 @@ public final class RoomGameTests {
                         () -> {
                             helper.assertTrue(most[0] > 1_000, "at most " + most[0] + " cells");
                             helper.assertTrue(sum[0] > 55_000, "in all " + sum[0] + " cells");
+                            animals.forEach(Dinosaur::discard);
+                        })
+                .thenSucceed();
+    }
+
+    /** They all stand on magma, where a measure finds no place to begin. */
+    public static void theBeginsOfManyMeasuresCountForTheLimitOfATick(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        int rows = 6;
+        int inRow = 10;
+        BlockPos first = new BlockPos(20, FLOOR_Y, 20);
+        BlockPos.betweenClosed(first.offset(-2, -1, -2), first.offset(4 * inRow, -1, 4 * rows))
+                .forEach(place -> helper.setBlock(place, Blocks.MAGMA_BLOCK));
+        List<Dinosaur> animals = new ArrayList<>();
+        for (int i = 0; i < rows * inRow; i++) {
+            BlockPos place = first.offset(4 * (i % inRow), 0, 4 * (i / inRow));
+            animals.add(LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), place, 1));
+        }
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                animals.stream().allMatch(Dinosaur::onGround), "one falls still"))
+                .thenExecute(() -> animals.forEach(RoomRecords::recordFor))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    animals.stream().anyMatch(RoomRecords::isMeasureQueued),
+                                    "one tick looked for the ground of all");
+                            int cells = RoomRecords.cellsOfLastTick(helper.getLevel());
+                            helper.assertTrue(
+                                    cells > 0 && cells <= MOST_CELLS_PER_TICK,
+                                    "a tick took " + cells + " cells");
+                        })
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            helper.assertTrue(
+                                    animals.stream().noneMatch(RoomRecords::isMeasureQueued),
+                                    "a measure still waits");
                             animals.forEach(Dinosaur::discard);
                         })
                 .thenSucceed();

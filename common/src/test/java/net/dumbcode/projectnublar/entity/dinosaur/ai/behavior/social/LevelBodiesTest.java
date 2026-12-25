@@ -364,6 +364,29 @@ class LevelBodiesTest {
         assertNull(level.turnBlocker(leader, -178, backX, backZ, 0.6, false));
     }
 
+    /** Nearer than the least gap of 1 on the way there, and never through the other one. */
+    @Test
+    void aTurnOnAPathThatSweepsTooNearToAnotherHerdIsHeldAlsoWhenItsEndIsClear() {
+        double way = Math.toRadians(-160);
+        double wayX = -Math.sin(way);
+        double wayZ = Math.cos(way);
+        Body walker = triceratops(1, OTHER_HERD, 0, 0, 0);
+        Body other = triceratops(2, HERD, 3.2, 0, 0);
+        Body atItsEnd = triceratops(1, OTHER_HERD, 0, 0, -160);
+        Body onTheWay = triceratops(1, OTHER_HERD, 0, 0, -90);
+        assertTrue(HerdSpacing.trunkGap(walker, other) > 1.05, "clear at the start");
+        assertTrue(HerdSpacing.trunkGap(atItsEnd, other) > 1.05, "clear at the end");
+        double sweep = HerdSpacing.trunkGap(onTheWay, other);
+        assertTrue(sweep > 0.4 && sweep < 0.6, "on the way " + sweep);
+        assertEquals(
+                2, idOf(snapshot(walker, other).turnBlocker(walker, -10, wayX, wayZ, 0.6, false)));
+
+        Body mate = triceratops(2, OTHER_HERD, 3.2, 0, 0);
+        assertNull(snapshot(walker, mate).turnBlocker(walker, -10, wayX, wayZ, 0.6, false));
+        // It is too near already, and the turn leads it away.
+        assertNull(snapshot(onTheWay, other).turnBlocker(onTheWay, -100, wayX, wayZ, 0.6, false));
+    }
+
     @Test
     void aTurnThatLeavesOneAnimalIsStillHeldBeforeItSwingsThroughAnother() {
         BodySpine spine = TrunkGapTest.BRACHIOSAURUS;
@@ -488,6 +511,22 @@ class LevelBodiesTest {
         assertEquals(2, idOf(snapshot(self, other).blockerAt(self, x, z, 0.6, false)));
         assertNull(snapshot(self, animal(2, 1.83, 0)).blockerAt(self, x, z, 0.6, false), "a mate");
         assertNull(snapshot(self, other).crowdedBy(self), "it is not too near");
+    }
+
+    /** Chest to chest, the longest trunks of the snapshot: 1.62 apart, and 1.02 after the step. */
+    @Test
+    void theSearchReachesAsFarAsTheMarginToAnotherHerd() {
+        Body self = triceratops(1, HERD, 0, 0, 0);
+        LevelBodies level = snapshot(self, triceratops(2, OTHER_HERD, 0, 5.62, 180));
+        assertEquals(2, idOf(level.blockerAt(self, 0, 1, 0.6, false)), "the guard");
+        assertEquals(2, idOf(level.crowder(self, 0, 1, 0.06)), "the steering");
+
+        level = snapshot(self, triceratops(2, HERD, 0, 5.62, 180));
+        assertNull(level.blockerAt(self, 0, 1, 0.6, false), "a mate");
+        assertNull(level.crowder(self, 0, 1, 0.06), "a mate");
+        level = snapshot(self, triceratops(2, OTHER_HERD, 0, 5.66, 180));
+        assertNull(level.blockerAt(self, 0, 1, 0.6, false), "far enough away");
+        assertNull(level.crowder(self, 0, 1, 0.06), "far enough away");
     }
 
     @Test

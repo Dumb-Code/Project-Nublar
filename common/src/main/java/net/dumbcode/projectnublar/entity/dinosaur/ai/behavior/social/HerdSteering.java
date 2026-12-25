@@ -462,6 +462,7 @@ final class HerdSteering {
             // it): waiting, wherever the body stands (checked before arrival, so it reports as
             // waiting). A deliberate wait, not a yield: it does not count against MAX_WAIT_TICKS.
             this.waiting = true;
+            this.yieldingOnly = false;
             this.yieldBlocker = null;
             this.blockedTicks = 0;
             this.stopTicks = 0;

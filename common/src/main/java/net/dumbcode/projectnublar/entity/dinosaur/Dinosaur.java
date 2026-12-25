@@ -41,6 +41,7 @@ import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
@@ -2131,6 +2132,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));
 
         this.saveContainer.read(input);
+        if (this.freshSpawn && this.tickCount == 0) {
+            // The data of a spawn egg can be that of another animal: the new one is no member of its herd.
+            GroupManager.forgetSavedHerd(this);
+        }
         this.companion.load();
         this.diedCooked = this.saveContainer.get(DIED_COOKED_KEY, Codec.BOOL).orElse(false);
         this.entityData.set(
@@ -2660,8 +2665,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Server: a turn on the spot begins from the way that the body faces, as a walk backward does ({@link
      * #startReverse}). The look of a standing animal turns its body with no change of the yaw, and a turn from the old
-     * yaw would first swing the body back. It changes nothing while the animal walks or turns. Only the turn gate of
-     * the move control and the look at a newcomer ({@link NewcomerLook#turnTo}) call it.
+     * yaw would first swing the body back. It changes nothing while the animal walks or turns. Only the move
+     * control and the look at a newcomer ({@link NewcomerLook#turnTo}) call it.
      */
     public void turnFromBody() {
         if ((long) this.tickCount - this.turnTick > BODY_SETTLE_TICKS) {
@@ -2933,25 +2938,23 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         );
     }
 
-    /**
-     * Whether a walk to water may start: the way of a tired swimmer to a bank comes first, and so does the way of a
-     * young to its companion before it sleeps, as the sleep itself does.
-     */
+    /** Whether a walk to water may start: the way of a tired swimmer to a bank comes first. */
     private static boolean mayWalkToWater(Dinosaur dinosaur) {
-        return !dinosaur.seeksBank() && !dinosaur.companion.walksToRest() && mayDrink(dinosaur);
+        return !dinosaur.seeksBank() && mayDrink(dinosaur);
     }
 
     /** Whether a walk to a feeder or to food on the ground may start, by the rule of {@link #mayWalkToWater}. */
     private static boolean mayWalkToFood(Dinosaur dinosaur) {
-        return !dinosaur.seeksBank() && !dinosaur.companion.walksToRest() && mayEat(dinosaur);
+        return !dinosaur.seeksBank() && mayEat(dinosaur);
     }
 
+    /** Also for water in reach: a young that wants to sleep goes to its companion first. */
     private static boolean mayDrink(Dinosaur dinosaur) {
-        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.WATER);
+        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.WATER) && !dinosaur.companion.goesToRestFirst();
     }
 
     private static boolean mayEat(Dinosaur dinosaur) {
-        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD);
+        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD) && !dinosaur.companion.goesToRestFirst();
     }
 
     @Override
@@ -3674,6 +3677,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public void die(DamageSource source) {
         DeathMessageHandler.onLivingDeath(this, source);
         GroupManager.leave(this);
+        this.withdrawPathRequest();
         if (!this.dead) {
             this.diedCooked = this.diesCooked(source);
             if (!this.level().isClientSide()) {
@@ -3704,10 +3708,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.bodyParts.clear();
         } else {
             DinosaurPart.discardAll(this.bodyParts);
+            this.withdrawPathRequest();
             // An animal that unloads keeps its herd. The level is still the old one after a trip.
             if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
                 GroupManager.leave(this);
             }
+        }
+    }
+
+    /** Gives up a path search that waits: an animal that is gone must hold back nobody in a line. */
+    private void withdrawPathRequest() {
+        if (this.navigation instanceof SearchControl search) {
+            search.withdrawRequest();
         }
     }
 

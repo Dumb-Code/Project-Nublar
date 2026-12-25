@@ -18,11 +18,13 @@ import net.dumbcode.projectnublar.world.FenceReports;
 import net.dumbcode.projectnublar.world.LevelWork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The measured ground of the herds and of the animals with no herd (BD-25 parts B to D, F2.2): one
- * record per herd, body size and part of the ground. In game this is how a herd knows its pen.
+ * record per herd, body size, step and part of the ground. In game this is how a herd knows its
+ * pen.
  *
  * <p>A record is made when somebody asks for the ground of an animal ({@link #recordFor}), and it
  * is there a few ticks later. When a block in it changes, or a fence tells of a change, it is stale
@@ -295,7 +297,8 @@ public final class RoomRecords {
         return null;
     }
 
-    private static boolean holdsMiddle(RoomRecord record, DinoGroup herd) {
+    /** Whether the ground of a record holds the middle of the herd area. */
+    static boolean holdsMiddle(RoomRecord record, DinoGroup herd) {
         return record.holds(herd.centreX(), herd.centreY(), herd.centreZ());
     }
 
@@ -315,8 +318,12 @@ public final class RoomRecords {
         return herd == null ? animal.getUUID() : herd;
     }
 
+    /** It takes the step of the attribute: for a part of a move an animal can have no step. */
     private static int keyOf(Dinosaur animal) {
-        return RoomRules.bodyKey(animal.getBbWidth(), animal.getBbHeight());
+        return RoomRules.bodyKey(
+                animal.getBbWidth(),
+                animal.getBbHeight(),
+                animal.getAttributeValue(Attributes.STEP_HEIGHT));
     }
 
     /** Whether an animal has the owner and the body size of a record. */
@@ -324,15 +331,20 @@ public final class RoomRecords {
         return keyOf(animal) == record.bodyKey() && ownerOf(animal).equals(record.owner());
     }
 
-    /** An animal of a record that is in its cells now, the leader of the herd first; or null. */
+    /**
+     * An animal of a record that is in its cells now, the leader of the herd first; or null. One
+     * that jumps or falls comes last.
+     */
     static @Nullable Dinosaur readerIn(ServerLevel level, RoomRecord record) {
         Dinosaur found = null;
         for (Dinosaur animal : loadedOf(level, record.owner())) {
             if (reads(animal, record) && record.holds(animal)) {
-                if (GroupManager.isLeader(animal)) {
+                boolean canMeasure = RoomFills.canMeasure(animal);
+                if (canMeasure && GroupManager.isLeader(animal)) {
                     return animal;
                 }
-                found = found == null ? animal : found;
+                boolean isBetter = found == null || canMeasure && !RoomFills.canMeasure(found);
+                found = isBetter ? animal : found;
             }
         }
         return found;

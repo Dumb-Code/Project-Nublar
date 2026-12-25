@@ -163,7 +163,7 @@ public final class PresetCommand {
      * Returns the dinosaur that the player looks at; null for none. A look at a part of its body,
      * such as the neck, is a look at the animal. A block in front of the animal hides it.
      */
-    private static @Nullable Dinosaur inSight(ServerPlayer player, HitResult look) {
+    static @Nullable Dinosaur inSight(ServerPlayer player, HitResult look) {
         Entity seen =
                 MachineCommand.entityInSight(player, look, entity -> dinosaurOf(entity) != null);
         return dinosaurOf(seen);

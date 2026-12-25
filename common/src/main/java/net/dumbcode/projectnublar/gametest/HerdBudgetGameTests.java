@@ -94,7 +94,7 @@ public final class HerdBudgetGameTests {
         List<Dinosaur> herd = spawn(helper, type, places);
         List<Asker> askers = new ArrayList<>();
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
@@ -198,32 +198,36 @@ public final class HerdBudgetGameTests {
         WaterPathGameTests.fillWater(helper, 8, 8, 20, 20, 1);
         List<BlockPos> places =
                 List.of(
-                        floor(18, 6), floor(18, 9), floor(18, 12), floor(18, 15), floor(18, 18),
-                        floor(14, 6), floor(14, 11), floor(14, 16));
+                        floor(18, 6),
+                        floor(18, 9),
+                        floor(18, 12),
+                        floor(18, 15),
+                        floor(18, 18),
+                        floor(14, 6),
+                        floor(14, 11),
+                        floor(14, 16));
         List<Dinosaur> herd = spawn(helper, EntityInit.GALLIMIMUS.get(), places);
         List<Asker> askers = new ArrayList<>();
         List<Dinosaur> followers = new ArrayList<>();
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
                             Dinosaur leader = leaderFirst(helper, herd);
-                            // 12 blocks east of each of the eight places the ground is free. 14 blocks east
+                            // 12 blocks east of each of the eight places the ground is free. 14
+                            // blocks east
                             // of one of them stands a tree, and any animal can be the leader.
-                            askers.add(
-                                    Asker.forWalk(leader, leader.blockPosition().east(12)));
+                            askers.add(Asker.forWalk(leader, leader.blockPosition().east(12)));
                             for (Dinosaur member : herd.subList(1, 6)) {
                                 BlockPos goal = member.blockPosition().east(12);
                                 askers.add(Asker.forFallback(member, goal));
                                 followers.add(member);
                             }
-                            askers.add(
-                                    Asker.forNeed(herd.get(6), helper.absolutePos(drink)));
-                            askers.add(
-                                    Asker.forWalk(herd.get(7), helper.absolutePos(walled)));
+                            askers.add(Asker.forNeed(herd.get(6), helper.absolutePos(drink)));
+                            askers.add(Asker.forWalk(herd.get(7), helper.absolutePos(walled)));
                             askers.forEach(Asker::ask);
                         })
                 .thenExecuteAfter(1, () -> askers.forEach(Asker::ask))
@@ -269,7 +273,7 @@ public final class HerdBudgetGameTests {
                         EntityInit.GALLIMIMUS.get(),
                         List.of(floor(5, 5), floor(5, 9), floor(5, 13)));
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
@@ -283,8 +287,7 @@ public final class HerdBudgetGameTests {
                                     List.of(
                                             Asker.forWalk(leader, leg),
                                             Asker.forFallback(member, trail),
-                                            Asker.forNeed(herd.get(2),
-                                                    helper.absolutePos(drink)));
+                                            Asker.forNeed(herd.get(2), helper.absolutePos(drink)));
                             askers.forEach(Asker::ask);
                             askers.forEach(asker -> asker.assertServed(helper));
                             helper.assertValueEqual(
@@ -314,7 +317,7 @@ public final class HerdBudgetGameTests {
         Path[] before = new Path[1];
         long[] asked = new long[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
@@ -322,8 +325,7 @@ public final class HerdBudgetGameTests {
                         () -> {
                             leaderFirst(helper, herd);
                             Dinosaur walker = herd.get(3);
-                            Asker walk =
-                                    Asker.forWalk(walker, towardMiddle(helper, walker, 16));
+                            Asker walk = Asker.forWalk(walker, towardMiddle(helper, walker, 16));
                             helper.assertTrue(walk.ask(), "the walker has no path");
                             before[0] = walker.getNavigation().getPath();
                         })
@@ -341,8 +343,7 @@ public final class HerdBudgetGameTests {
                                                         ? Asker.forWalk(member, goal)
                                                         : Asker.forNeed(member, goal));
                             }
-                            askers.add(
-                                    Asker.forNeed(herd.get(4), helper.absolutePos(drink)));
+                            askers.add(Asker.forNeed(herd.get(4), helper.absolutePos(drink)));
                             askers.forEach(Asker::ask);
                             SearchControl.of(herd.get(3)).requestReplacement();
                         })
@@ -379,11 +380,14 @@ public final class HerdBudgetGameTests {
                         helper,
                         EntityInit.BRACHIOSAURUS.get(),
                         List.of(
-                                floor(4, 12), floor(4, 4), floor(4, 19), floor(12, 4),
+                                floor(4, 12),
+                                floor(4, 4),
+                                floor(4, 19),
+                                floor(12, 4),
                                 floor(12, 19)));
         Asker[] stuck = new Asker[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
@@ -396,25 +400,31 @@ public final class HerdBudgetGameTests {
                             first.endWalk();
                             stuck[0] = Asker.forFallback(member, goal.east(6));
                         })
-                .thenExecuteAfter(1, () -> {
-                    assertServedAtOnce(helper, herd.get(1));
-                    assertRefused(helper, stuck[0]);
-                })
-                .thenExecuteAfter(1, () -> {
-                    assertServedAtOnce(helper, herd.get(2));
-                    assertRefused(helper, stuck[0]);
-                })
-                .thenExecuteAfter(1, () -> {
-                    assertRefused(helper, stuck[0]);
-                    assertServedAtOnce(helper, herd.get(3));
-                })
-                .thenExecuteAfter(1, () -> {
-                    assertServedAtOnce(helper, herd.get(4));
-                    assertRefused(helper, stuck[0]);
-                })
                 .thenExecuteAfter(
-                        COOLDOWN_TICKS - 5,
-                        () -> assertRefused(helper, stuck[0]))
+                        1,
+                        () -> {
+                            assertServedAtOnce(helper, herd.get(1));
+                            assertRefused(helper, stuck[0]);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertServedAtOnce(helper, herd.get(2));
+                            assertRefused(helper, stuck[0]);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertRefused(helper, stuck[0]);
+                            assertServedAtOnce(helper, herd.get(3));
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertServedAtOnce(helper, herd.get(4));
+                            assertRefused(helper, stuck[0]);
+                        })
+                .thenExecuteAfter(COOLDOWN_TICKS - 5, () -> assertRefused(helper, stuck[0]))
                 .thenExecuteAfter(
                         1,
                         () -> {
@@ -450,10 +460,7 @@ public final class HerdBudgetGameTests {
     public static void aMemberThatItsHerdHoldsBackTakesNoPlaceOfTheLevel(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         List<Dinosaur> herd =
-                spawn(
-                        helper,
-                        EntityInit.BRACHIOSAURUS.get(),
-                        List.of(floor(5, 5), floor(5, 17)));
+                spawn(helper, EntityInit.BRACHIOSAURUS.get(), List.of(floor(5, 5), floor(5, 17)));
         List<Dinosaur> loners =
                 spawn(
                         helper,
@@ -461,7 +468,7 @@ public final class HerdBudgetGameTests {
                         List.of(floor(14, 4), floor(14, 8), floor(14, 12), floor(14, 16)));
         List<Asker> members = new ArrayList<>();
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
@@ -500,7 +507,7 @@ public final class HerdBudgetGameTests {
         List<Dinosaur> east = spawn(helper, type, List.of(floor(56, 6), floor(56, 17)));
         List<Asker> askers = new ArrayList<>();
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -536,9 +543,8 @@ public final class HerdBudgetGameTests {
      * The first search of the drink finds no way and spends the place of the herd. In the next tick
      * the second try comes before the mate that asks first.
      */
-    public static void
-            inAHerdOfBrachiosaurusAPendingSecondTryRunsInTheNextTickWithNoNewFirstSearch(
-                    GameTestHelper helper) {
+    public static void inAHerdOfBrachiosaurusAPendingSecondTryRunsInTheNextTickWithNoNewFirstSearch(
+            GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         BlockPos drink = drinkBehindWalls(helper);
         List<Dinosaur> herd =
@@ -549,37 +555,38 @@ public final class HerdBudgetGameTests {
         List<Asker> askers = new ArrayList<>();
         long[] asked = new long[1];
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> formHerd(helper, herd))
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
                             Dinosaur mate = herd.get(1);
-                            askers.add(
-                                    Asker.forWalk(mate, mate.blockPosition().south(6)));
-                            askers.add(
-                                    Asker.forNeed(herd.getFirst(),
-                                            helper.absolutePos(drink)));
+                            askers.add(Asker.forWalk(mate, mate.blockPosition().south(6)));
+                            askers.add(Asker.forNeed(herd.getFirst(), helper.absolutePos(drink)));
                             asked[0] = helper.getLevel().getGameTime();
                             helper.assertFalse(askers.get(1).ask(), "two searches in one tick");
                         })
-                .thenExecuteAfter(1, () -> {
-                    helper.assertFalse(askers.getFirst().ask(), "the mate takes the place");
-                    helper.assertTrue(askers.get(1).ask(), "the second try does not run");
-                    List<SearchCount.Search> searches = searchesOf(herd.getFirst());
-                    assertOutcomes(
-                            helper,
-                            herd.getFirst(),
-                            List.of(Outcome.PARTIAL, Outcome.REFUSED, Outcome.PARTIAL));
-                    helper.assertValueEqual(
-                            searches.getLast().gameTime(), asked[0] + 1, "the second try");
-                })
-                .thenExecuteAfter(1, () -> {
-                    helper.assertTrue(askers.getFirst().ask(), "the mate still waits");
-                    askers.forEach(asker -> asker.assertServed(helper));
-                    end(herd);
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(askers.getFirst().ask(), "the mate takes the place");
+                            helper.assertTrue(askers.get(1).ask(), "the second try does not run");
+                            List<SearchCount.Search> searches = searchesOf(herd.getFirst());
+                            assertOutcomes(
+                                    helper,
+                                    herd.getFirst(),
+                                    List.of(Outcome.PARTIAL, Outcome.REFUSED, Outcome.PARTIAL));
+                            helper.assertValueEqual(
+                                    searches.getLast().gameTime(), asked[0] + 1, "the second try");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(askers.getFirst().ask(), "the mate still waits");
+                            askers.forEach(asker -> asker.assertServed(helper));
+                            end(herd);
+                        })
                 .thenSucceed();
     }
 
@@ -727,13 +734,11 @@ public final class HerdBudgetGameTests {
         SearchAdmission[] gates = FallbackBudget.gatesOf(member, member.blockPosition());
         helper.assertValueEqual(gates.length, 1, "the gates of a Brachiosaurus herd");
         helper.assertTrue(
-                SearchAdmission.admitAll(
-                        UUID.randomUUID(), helper.getLevel().getGameTime(), gates),
+                SearchAdmission.admitAll(UUID.randomUUID(), helper.getLevel().getGameTime(), gates),
                 "the herd has no place in this tick");
     }
 
     private static void end(List<Dinosaur> animals) {
-        SearchCount.enable(false);
         animals.forEach(Dinosaur::discard);
     }
 
@@ -781,8 +786,7 @@ public final class HerdBudgetGameTests {
         return counts;
     }
 
-    private static void assertAtMost(
-            GameTestHelper helper, Map<Long, Integer> searches, int most) {
+    private static void assertAtMost(GameTestHelper helper, Map<Long, Integer> searches, int most) {
         for (int count : searches.values()) {
             helper.assertTrue(count <= most, count + " searches in one tick, at most " + most);
         }

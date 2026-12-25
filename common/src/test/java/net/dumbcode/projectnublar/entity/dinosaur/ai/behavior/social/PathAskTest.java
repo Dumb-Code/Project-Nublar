@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
@@ -52,9 +53,45 @@ class PathAskTest {
         assertEquals(1, line.withdrawn, "a taken path left the line already");
     }
 
+    /** The land of the goal unloads before the next ask, so no search runs. */
+    @Test
+    void aPendingAskThatFailsLeavesTheLineWithItsGoal() {
+        LineOfSearches line = new LineOfSearches();
+        BlockPos goal = new BlockPos(4, 64, 9);
+        PathAsk ask = new PathAsk();
+        ask.settle(State.FAILED, line, goal);
+        assertNull(line.withdrawnGoal, "it never waited");
+        ask.settle(State.PENDING, line, goal);
+        assertNull(line.withdrawnGoal, "it still waits");
+        ask.settle(State.FAILED, line, goal);
+        assertEquals(goal, line.withdrawnGoal);
+        assertEquals(0, line.withdrawn, "it gave up the request of another asker too");
+        assertSame(State.FAILED, ask.state());
+    }
+
+    /** At the end of a journey a mate can take the slot to which a member waits for a path. */
+    @Test
+    void anAskForASlotThatTheMemberGaveAwayLeavesTheLine() {
+        LineOfSearches line = new LineOfSearches();
+        PathAsk ask = new PathAsk();
+        TravelFollow member = new TravelFollow(new FollowFormation.Headway(ask));
+        member.noteRank(2, false, 100);
+        ask.settle(State.PENDING, line);
+        member.noteRank(2, true, 101);
+        assertSame(State.PENDING, ask.state(), "it still goes to that slot");
+        member.noteRank(5, true, 102);
+        assertSame(State.IDLE, ask.state());
+        assertEquals(1, line.withdrawn, "it leaves the line");
+
+        ask.settle(State.PENDING, line);
+        member.noteRank(4, false, 103);
+        assertSame(State.PENDING, ask.state(), "on the way the goal is a place of the trail");
+    }
+
     /** Counts the requests that are given up; it searches nothing. */
     private static final class LineOfSearches implements SearchControl {
         private int withdrawn;
+        private @Nullable BlockPos withdrawnGoal;
 
         @Override
         public SearchResult lastResult() {
@@ -68,7 +105,7 @@ class PathAskTest {
 
         @Override
         public void withdrawRequestTo(BlockPos goal) {
-            throw new AssertionError("not asked in this test");
+            this.withdrawnGoal = goal;
         }
 
         @Override

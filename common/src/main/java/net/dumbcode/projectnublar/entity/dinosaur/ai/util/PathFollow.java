@@ -534,6 +534,10 @@ final class PathFollow {
                         this.mob.getKnownSpeed().horizontalDistance(),
                         this.gates);
         this.isLinedUp = aim != null;
+        if (this.navigation.isDone()) {
+            // On the line of a door the body went past the last place: its walk is over.
+            return;
+        }
         if (this.isLinedUp) {
             control.setWantedPosition(
                     aim.x, this.navigation.groundYAt(aim), aim.z, this.navigation.speedModifier());
@@ -630,13 +634,17 @@ final class PathFollow {
         return lane.scale(way.dot(lane) / lane.lengthSqr()).subtract(way);
     }
 
-    /** Whether an area lies in land that is loaded: no look ahead may load any. */
     private boolean isLoaded(double minX, double minZ, double maxX, double maxZ) {
+        return isLoaded(this.level, minX, minZ, maxX, maxZ);
+    }
+
+    /** Whether an area lies in land that is loaded: no look ahead may load any. */
+    static boolean isLoaded(Level level, double minX, double minZ, double maxX, double maxZ) {
         int lastX = SectionPos.blockToSectionCoord(maxX);
         int lastZ = SectionPos.blockToSectionCoord(maxZ);
         for (int x = SectionPos.blockToSectionCoord(minX); x <= lastX; x++) {
             for (int z = SectionPos.blockToSectionCoord(minZ); z <= lastZ; z++) {
-                if (this.level.getChunkForCollisions(x, z) == null) {
+                if (level.getChunkForCollisions(x, z) == null) {
                     return false;
                 }
             }
@@ -797,9 +805,11 @@ final class PathFollow {
     }
 
     /**
-     * Whether the body would go on over an edge, or into a hazard that it does not touch yet,
-     * before it comes to rest from its real speed. A body that stands is tested as if it walked at
-     * its slowest, else it would creep to the edge while it turns. A swimmer cannot fall.
+     * Whether the body would go on over an edge, or into a hazard that is new to it ({@link
+     * BlockReads#entersHazard}), before it comes to rest from its real speed. A body that stands is
+     * tested as if it walked at its slowest, else it would creep to the edge while it turns. A
+     * swimmer cannot fall. Land that is not loaded counts as a danger: after a hard push the look
+     * goes that far.
      *
      * <p>Above its walk, on a wide curve, and in a turn to a place behind it, also a wall ahead is
      * a danger ({@link #meetsWall}): the straight run of a hunter goes past the bend at the corner
@@ -836,7 +846,6 @@ final class PathFollow {
         }
         AABB body = dinosaur.getBoundingBox();
         BlockFilter filter = dinosaur.blockFilter();
-        boolean isInHazard = BlockReads.touchesHazard(this.level, body, filter);
         double leastRoll =
                 BendBrake.rollBlocks(
                         GroundSpeed.MIN_WALK_BLOCKS_PER_TICK, BodyMass.brakingTicks(dinosaur));
@@ -844,11 +853,15 @@ final class PathFollow {
         double roll =
                 Math.max(leastRoll, BendBrake.rollBlocks(dinosaur) + BendBrake.speedOf(dinosaur));
         Vec3 way = Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll);
+        AABB sweep = body.expandTowards(way);
+        if (!this.isLoaded(sweep.minX, sweep.minZ, sweep.maxX, sweep.maxZ)) {
+            return true;
+        }
         int steps = Mth.ceil(roll / LOOK_AHEAD_STEP);
         for (int step = 1; step <= steps; step++) {
             AABB ahead = body.move(way.scale((double) step / steps));
             if (!BlockReads.fullSupport(this.level, ahead, filter)
-                    || (!isInHazard && BlockReads.touchesHazard(this.level, ahead, filter))
+                    || BlockReads.entersHazard(this.level, body, ahead, filter)
                     || (countsWalls && this.meetsWall(dinosaur, ahead, filter))) {
                 return true;
             }

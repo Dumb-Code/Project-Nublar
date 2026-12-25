@@ -161,11 +161,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     /** The herds in a regular world, for {@link CrowdRegularWorldClientGameTest}. */
     static void regularWorld(ClientGameTestContext context) {
         try (Restore _ = FramePerformance.fixedSettings(context);
-                TestSingleplayerContext world =
-                        context.worldBuilder()
-                                .setUseConsistentSettings(false)
-                                .adjustSettings(CrowdCostClientGameTest::regular)
-                                .create()) {
+                TestSingleplayerContext world = createRegularWorld(context)) {
             StillAnimalScene scene = new StillAnimalScene(context, world);
             scene.eggs.input.command("time set 1000");
             scene.eggs.input.command("weather clear");
@@ -184,6 +180,14 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 }
             }
         }
+    }
+
+    /** Creates the regular world of the measurements. */
+    static TestSingleplayerContext createRegularWorld(ClientGameTestContext context) {
+        return context.worldBuilder()
+                .setUseConsistentSettings(false)
+                .adjustSettings(CrowdCostClientGameTest::regular)
+                .create();
     }
 
     /** A new world as a player makes it, but of one seed and with a day that stands still. */
@@ -251,7 +255,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     }
 
     /** Creates the creative flat world with no time, weather or mob change. */
-    private static TestSingleplayerContext createWorld(ClientGameTestContext context) {
+    static TestSingleplayerContext createWorld(ClientGameTestContext context) {
         return context.worldBuilder()
                 .setUseConsistentSettings(true)
                 .adjustSettings(settings -> {

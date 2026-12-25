@@ -453,7 +453,10 @@ final class CrowdRelief {
         if (requested) {
             this.leavesPath = isOnPath;
         }
-        if (requested && !ask.byOtherHerd() && hasRoomToPass(ask.dirX(), ask.dirZ())) {
+        if (requested
+                && !ask.byOtherHerd()
+                && ask.walker() != null
+                && hasRoomToPass(ask.walker(), ask.dirX(), ask.dirZ())) {
             this.passer = ask.walker();
             this.passDirX = ask.dirX();
             this.passDirZ = ask.dirZ();
@@ -475,15 +478,23 @@ final class CrowdRelief {
      * the animal walks on after it. Before, it stood there for the mate that could not pass, and
      * held the whole file behind it, again with each ask.
      *
+     * <p>The room is how far the body of this animal can shift, so it has to hold the whole width
+     * of the mate and the gap between the two.
+     *
+     * @param walkerId the mate
      * @param dirX the unit direction of the way of the mate
      * @param dirZ the unit direction of the way of the mate
      */
-    private boolean hasRoomToPass(double dirX, double dirZ) {
+    private boolean hasRoomToPass(UUID walkerId, double dirX, double dirZ) {
         DinoGroup group = GroupManager.groupOf(this.dinosaur);
         if (group == null || !(this.dinosaur.level() instanceof ServerLevel level)) {
             return true;
         }
-        double width = this.dinosaur.spacingWidth();
+        Dinosaur walker = GroupManager.resolve(level, walkerId);
+        if (walker == null) {
+            return false;
+        }
+        double width = walker.spacingWidth();
         double minimum = HerdSpacing.hardMinimum(width, width, false, true);
         float oneSide = sideRoom(level, group, -dirZ, dirX, minimum);
         float otherSide = oneSide >= minimum ? 0F : sideRoom(level, group, dirZ, -dirX, minimum);

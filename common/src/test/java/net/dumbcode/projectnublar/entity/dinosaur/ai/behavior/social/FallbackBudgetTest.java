@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.world.SearchAdmission;
 import org.junit.jupiter.api.Test;
@@ -160,6 +162,38 @@ class FallbackBudgetTest {
         assertFalse(asksFallback(E, 11));
         assertTrue(asksFallback(F, 12));
         assertTrue(asksFallback(E, 12));
+    }
+
+    @Test
+    void membersThatWaitAtTheHerdAndMembersThatWaitAtTheLevelAllGetTheirPath() {
+        SearchAdmission level = new SearchAdmission(4, 0);
+        SearchAdmission[] gates = {this.budget.gates(false, true)[0], level};
+        UUID first = new UUID(0L, 7L);
+        UUID second = new UUID(0L, 8L);
+        for (int stranger = 0; stranger < 4; stranger++) {
+            assertTrue(SearchAdmission.admitAll(new UUID(1L, stranger), 0, level));
+        }
+        for (UUID member : new UUID[] {first, second, A, B, C, D}) {
+            assertFalse(SearchAdmission.admitAll(member, 0, gates), "the level is full");
+        }
+        assertTrue(SearchAdmission.admitAll(first, 1, gates));
+        assertTrue(SearchAdmission.admitAll(second, 1, gates));
+        for (UUID member : new UUID[] {E, F}) {
+            assertFalse(SearchAdmission.admitAll(member, 1, gates), "the herd is full");
+        }
+
+        // Each asks in every second tick, those of the level and those of the herd by turns.
+        List<UUID> evenTicks = new ArrayList<>(List.of(A, B, C, D));
+        List<UUID> oddTicks = new ArrayList<>(List.of(E, F));
+        for (int tick = 2; tick <= 12; tick++) {
+            long now = tick;
+            List<UUID> asking = tick % 2 == 0 ? evenTicks : oddTicks;
+            int before = asking.size();
+            asking.removeIf(member -> SearchAdmission.admitAll(member, now, gates));
+            assertTrue(before - asking.size() <= 2, "more than two paths in tick " + tick);
+        }
+        assertEquals(List.of(), evenTicks);
+        assertEquals(List.of(), oddTicks);
     }
 
     @Test

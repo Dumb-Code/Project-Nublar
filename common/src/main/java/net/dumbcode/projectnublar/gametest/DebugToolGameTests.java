@@ -588,7 +588,7 @@ public final class DebugToolGameTests {
         RouteScene scene = RouteScene.make(helper, start);
         Dinosaur animal = scene.animal();
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -660,9 +660,96 @@ public final class DebugToolGameTests {
                         () -> {
                             helper.assertTrue(
                                     RoutePins.placeOf(animal) == null, "the pin of a gone animal");
-                            SearchCount.enable(false);
                         })
                 .thenSucceed();
+    }
+
+    /** A look decides, as the answer without an animal says: the watched animal does not count. */
+    public static void theRouteCommandTakesTheAnimalInSightAndNotTheWatchedOne(
+            GameTestHelper helper) {
+        BlockPos start = new BlockPos(4, FLOOR_Y, 12);
+        RouteScene scene = RouteScene.make(helper, start);
+        Dinosaur watched =
+                GrowthGameTests.spawn(
+                        helper, EntityInit.VELOCIRAPTOR.get(), start.offset(16, 0, 8), 1);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            run(helper, scene.source(), "watch " + watched.getUUID());
+                            scene.assertAnswers(
+                                    pin(helper, start.east(12)), "pin", "reaches", "exit.reached");
+                            helper.assertTrue(
+                                    RoutePins.placeOf(watched) == null,
+                                    "the watched one has a pin");
+                            helper.assertTrue(
+                                    RoutePins.placeOf(scene.animal()) != null, "it has no pin");
+                            scene.assertRefusals();
+                            run(helper, scene.source(), "watch clear");
+                            scene.animal().discard();
+                            watched.discard();
+                        })
+                .thenSucceed();
+    }
+
+    /** The land of the pin is not loaded any more. The last route stays for the next ask. */
+    public static void anAskForAPinOnLandThatIsNotLoadedKeepsTheLastRoute(GameTestHelper helper) {
+        BlockPos start = new BlockPos(4, FLOOR_Y, 12);
+        RouteScene scene = RouteScene.make(helper, start);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            Node node = new Node(0, 0, 0);
+                            RouteReport last =
+                                    RouteReport.of(
+                                            new Path(List.of(node), BlockPos.ZERO, true), 1, 1);
+                            RoutePins.pin(
+                                    scene.animal(), helper.absolutePos(start).offset(10_000, 0, 0));
+                            RoutePins.keep(scene.animal(), last);
+
+                            scene.run(scene.source(), "again");
+
+                            helper.assertTrue(
+                                    scene.output()
+                                            .messages
+                                            .toString()
+                                            .contains("argument.pos.unloaded"),
+                                    "the answer is " + scene.output().messages);
+                            helper.assertTrue(
+                                    RoutePins.keep(scene.animal(), last) == last,
+                                    "the last route is gone");
+                            scene.animal().discard();
+                        })
+                .thenSucceed();
+    }
+
+    /** Both searches are short. The one that comes to deep water may look at more places. */
+    public static void theRouteCommandNamesTheLimitOfASearchThatSwims(GameTestHelper helper) {
+        SwimLake lake = SwimLake.pit(helper, 8, 14, 1, 22, 4);
+        BlockPos start = new BlockPos(5, FLOOR_Y, 12);
+        RouteScene scene = RouteScene.make(helper, start);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            int onLand = limitOfAsk(scene, start.north(3));
+                            int inWater = limitOfAsk(scene, new BlockPos(9, FLOOR_Y - 1, 12));
+                            helper.assertTrue(
+                                    inWater > onLand,
+                                    "the limit is " + inWater + " with water and " + onLand);
+                            lake.end(scene.animal());
+                        })
+                .thenSucceed();
+    }
+
+    /** Asks for a route and returns the most places at which its search may look. */
+    private static int limitOfAsk(RouteScene scene, BlockPos goal) {
+        scene.assertAnswers(pin(scene.helper(), goal), "pin", "*", "exit.*");
+        return (int) scene.contentsOf(scene.output().messages.getLast()).getArgs()[1];
     }
 
     /** The two routes have the first 24 places in common, and 29 and 30 places. */

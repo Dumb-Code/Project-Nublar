@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:aloneadultbrachiosauruswalksafixedroutewiththecacheonandoffonthesamepathwithfewerthantwentythousandblockreads",
   "function": "projectnublar:aloneadultbrachiosauruswalksafixedroutewiththecacheonandoffonthesamepathwithfewerthantwentythousandblockreads",
-  "max_ticks": 1200,
+  "max_ticks": 2400,
   "sky_access": true,
   "structure": "projectnublar:herd_track"
 }

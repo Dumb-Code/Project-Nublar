@@ -61,6 +61,13 @@ final class TravelOrder {
     static final double LOOK_AHEAD = 3.0D;
     /** The lane offset is clamped by the side room up to this far past the look-ahead point: about one turning radius. */
     static final double ROOM_AHEAD = 4.0D;
+    /** The side room up to this far past a slot holds the lane of the animal that stands in it ({@link #slot}). */
+    static final double SLOT_ROOM_AHEAD = LOOK_AHEAD + ROOM_AHEAD;
+    /**
+     * The goal of a fallback path lies at most this far ahead of the member (start value). A path search reaches
+     * about 43 blocks, and one walk is 30 to 50 long. A path to a farther goal ends on the way, in the lane of the mates.
+     */
+    static final double FALLBACK_REACH = 28.0D;
     /** At this arc gap (target minus own arc; negative = ahead of the target) a follower stands. */
     static final double AHEAD_GAP = -0.5D;
     /** Two that are nearer to each other than this along the way keep their places in the order. */
@@ -166,6 +173,8 @@ final class TravelOrder {
     private long layoutTick = DinoGroup.UNSET;
     /** The trail head arc the latest layout was laid from; NaN when the layout has no slots. */
     private double layoutHeadArc = Double.NaN;
+    /** The side room so far ahead of a row counts for its lanes, in blocks ({@link #refresh}). */
+    private double roomAhead = ROW_ROOM_WINDOW;
     /** The rows that {@link #columnBlocks} lays: nobody walks to them. */
     private final Rows settledRows = new Rows(this::roomAt);
 
@@ -197,7 +206,7 @@ final class TravelOrder {
     }
 
     /** Whether the members changed since the order was last compared with them. */
-    boolean isBehindRoster() {
+    private boolean isBehindRoster() {
         return !this.isCompared || this.comparedVersion != this.roster.version();
     }
 
@@ -238,7 +247,10 @@ final class TravelOrder {
         this.rows.changeSizes(placeOfA, placeOfB);
     }
 
-    /** Takes a member out of the order: those behind it in its band move up, the other bands stay. */
+    /**
+     * Takes a member out of the order: those behind it in its band move up, the other bands stay. The others keep
+     * their slots until the next {@link #refresh}. After a journey none comes, and the late members still go to them.
+     */
     void remove(UUID member) {
         int place = this.places.removeInt(member);
         if (place < 0) {
@@ -257,7 +269,7 @@ final class TravelOrder {
                 this.bands.remove(b);
             }
         }
-        dropLayout();
+        this.rows.removePlace(place);
     }
 
     /** Forgets the latest layout: no member has a slot until the next {@link #refresh}. */
@@ -314,6 +326,7 @@ final class TravelOrder {
         if (isBehindRoster()) {
             this.comparedVersion = this.roster.version();
             this.isCompared = true;
+            boolean wasOneBand = this.bands.size() == 1;
             for (int i = this.order.size() - 1; i >= 0; i--) {
                 UUID member = this.order.get(i);
                 if (!this.roster.contains(member) || this.roster.isLeader(member) || !members.isPresent(member)) {
@@ -321,6 +334,11 @@ final class TravelOrder {
                 }
             }
             addMissing(members);
+            boolean isOneBand = this.rule.bandsOf(this.order.size() + 1) == 1;
+            if (isOneBand != wasOneBand) {
+                // The herd came over the limit of its species, or below it.
+                this.isCut = false;
+            }
         }
         if (!this.isCut) {
             cut();
@@ -375,18 +393,23 @@ final class TravelOrder {
     // The layout.
 
     /**
-     * Gives each follower its slot of this tick, once per tick, from the trail's head (the leader) back.
+     * Gives each follower its slot of this tick, from the trail's head (the leader) back: once per tick, and once
+     * more after a member came or left in it.
      *
      * @param now the game time
      * @param rule which herds of the species make bands
      * @param form how the whole herd walks
+     * @param rowRoomAhead how far ahead of a row the side room counts for its lanes, in blocks: {@link
+     *     #ROW_ROOM_WINDOW} on the way, and {@link #SLOT_ROOM_AHEAD} at the end, where each animal of the row has to
+     *     stand in its own lane
      * @param members the live members
      */
-    void refresh(long now, Band.Rule rule, Form form, Members members) {
-        if (this.layoutTick == now) {
+    void refresh(long now, Band.Rule rule, Form form, double rowRoomAhead, Members members) {
+        if (isLaidOut(now)) {
             return;
         }
         takeInMembers(rule, members);
+        this.roomAhead = rowRoomAhead;
         this.layoutTick = now;
         this.layoutHeadArc = this.trail.headArc();
         this.rows.reserve(this.order.size());
@@ -405,8 +428,9 @@ final class TravelOrder {
         this.trail.holdColumn(Math.max(column, this.rows.singleFile(this.order.size())));
     }
 
+    /** Whether the slots are those of this tick and of the members as they are now. */
     boolean isLaidOut(long now) {
-        return this.layoutTick == now;
+        return this.layoutTick == now && !isBehindRoster();
     }
 
     /**
@@ -422,7 +446,7 @@ final class TravelOrder {
         boolean isInBands = this.bands.size() > 1;
         double most = form == Form.CLOSED || isInBands && form == Form.URGENT ? 0D
                 : isInBands && form == Form.BY_GROUND ? mostOpen(band, isLeadersBand, place) : 1D;
-        band.settleOpenness(most, hasSetOff);
+        band.settleOpenness(this.layoutTick, most, hasSetOff);
         double openness = form == Form.TIGHT_ROWS ? 0D : band.openness();
 
         int firstRow = band.first();
@@ -505,12 +529,12 @@ final class TravelOrder {
     }
 
     /**
-     * Side room on the tighter side near an arc: the tightest point within {@link #ROW_ROOM_WINDOW} either way.
-     * NaN when not measured (no point, or either side unknown anywhere in the window).
+     * Side room on the tighter side near an arc: the tightest point from {@link #ROW_ROOM_WINDOW} behind it to
+     * {@link #roomAhead} ahead of it. NaN when not measured (no point, or either side unknown anywhere there).
      */
     private double roomAt(double arc) {
-        return Math.min(this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + ROW_ROOM_WINDOW, true),
-                this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + ROW_ROOM_WINDOW, false));
+        return Math.min(this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + this.roomAhead, true),
+                this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + this.roomAhead, false));
     }
 
     /**
@@ -673,7 +697,8 @@ final class TravelOrder {
      * {@code farthest}, and where two animals fit beside each other. On the path the member passes through its mates,
      * so a path that ends in a corridor would leave it beside or in one of them, where nobody can step aside. When the
      * place ahead is that narrow, the goal lies behind the narrow part, or else before it. A path ends a little before
-     * its goal ({@link FollowFormation#FALLBACK_CLOSE_ENOUGH}), so that part has the room too.
+     * its goal ({@link FollowFormation#FALLBACK_CLOSE_ENOUGH}), so that part has the room too. It never lies more than
+     * {@link #FALLBACK_REACH} ahead, so there is none in the middle of a long corridor.
      *
      * @param farthest the last arc that may be the goal
      * @param isFree whether no mate stands at an arc
@@ -681,7 +706,7 @@ final class TravelOrder {
      */
     static double fallbackArc(LeaderTrail trail, double arc, double farthest, double width,
                               DoublePredicate isFree) {
-        double last = Math.min(farthest, trail.headArc());
+        double last = Math.min(Math.min(farthest, arc + FALLBACK_REACH), trail.headArc());
         double nearest = arc + FollowFormation.FALLBACK_MIN_DISTANCE;
         double wanted = Math.min(arc + TravelFollow.FALLBACK_AHEAD, last);
         for (double goal = Math.max(wanted, nearest); goal <= last; goal += LeaderTrail.SPACING) {
@@ -706,12 +731,13 @@ final class TravelOrder {
      * HerdLeading#shoreFor}), and then two can get a path to it at the same time, as with {@link #fallbackArc}.
      *
      * @param isClear whether no mate stands in an arc; a mate near it may be too near ({@link MateView#standsIn})
-     * @return NaN when a mate stands in the slot, or when only one animal fits there
+     * @return NaN when a mate stands in the slot, when only one animal fits there, or when it is too far for one path
      */
     static double arcAtTheEnd(LeaderTrail trail, double arc, double slot, double width,
                               DoublePredicate isFree, DoublePredicate isClear) {
         double goal = fallbackArc(trail, arc, slot, width, isFree);
-        if (!Double.isNaN(goal) || !hasRoomToEnd(trail, slot, width) || !isClear.test(slot)) {
+        if (!Double.isNaN(goal) || slot - arc > FALLBACK_REACH || !hasRoomToEnd(trail, slot, width)
+                || !isClear.test(slot)) {
             return goal;
         }
         return slot;
@@ -897,6 +923,18 @@ final class TravelOrder {
                 Size size = this.sizes[a];
                 this.sizes[a] = this.sizes[b];
                 this.sizes[b] = size;
+            }
+        }
+
+        /** An animal goes, and those behind it move up with their slots. */
+        private void removePlace(int place) {
+            int behind = this.sizes.length - place - 1;
+            if (behind > 0) {
+                System.arraycopy(this.sizes, place + 1, this.sizes, place, behind);
+                System.arraycopy(this.arcs, place + 1, this.arcs, place, behind);
+                System.arraycopy(this.offsets, place + 1, this.offsets, place, behind);
+                System.arraycopy(this.pitches, place + 1, this.pitches, place, behind);
+                System.arraycopy(this.forms, place + 1, this.forms, place, behind);
             }
         }
 
@@ -1138,15 +1176,15 @@ final class TravelOrder {
     /**
      * A follower's slot as the debug visuals draw it: the trail point at its target arc moved out by its
      * lane offset, clamped by the side room the follower itself would use standing at the slot
-     * ({@link #follow} with the projection at the slot: from the slot to {@link #LOOK_AHEAD} +
-     * {@link #ROOM_AHEAD} past it), so the dot never lies where the real target could not. Speed 0 (unused).
+     * ({@link #follow} with the projection at the slot: from the slot to {@link #SLOT_ROOM_AHEAD}
+     * past it), so the dot never lies where the real target could not. Speed 0 (unused).
      * {@code null} for an empty trail.
      */
     static @Nullable Target slot(LeaderTrail trail, double targetArc, double offset) {
         if (trail.size() == 0) {
             return null;
         }
-        return offsetTarget(trail, targetArc, offset, targetArc, targetArc + LOOK_AHEAD + ROOM_AHEAD, 0D);
+        return offsetTarget(trail, targetArc, offset, targetArc, targetArc + SLOT_ROOM_AHEAD, 0D);
     }
 
     /**

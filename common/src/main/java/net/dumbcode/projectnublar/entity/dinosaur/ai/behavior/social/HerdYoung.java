@@ -105,6 +105,15 @@ public final class HerdYoung {
         return herd;
     }
 
+    /**
+     * Whether an animal has just grown past half and has not looked for a herd since: it first
+     * tries that of its adult, so no other animal starts a herd with it ({@link JoinGroup}).
+     */
+    static boolean goesToHerdOfAdult(Dinosaur grown) {
+        return grown.level() instanceof ServerLevel level
+                && of(level).herdOf(grown.getUUID(), GroupManager.of(level)) != null;
+    }
+
     /** Returns the adult that an animal took last; {@code null} with none that is loaded. */
     static @Nullable Dinosaur adultOf(Dinosaur animal) {
         if (!(animal.level() instanceof ServerLevel level)) {

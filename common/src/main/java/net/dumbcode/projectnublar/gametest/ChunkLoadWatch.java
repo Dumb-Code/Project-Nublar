@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Finds code of the mod that loads land. While it is armed for a test, it hears of each chunk that
  * loads in the test's area ({@link ChunkLoads}). It records a chunk that the mod loaded, with the
- * first line of the mod in the stack; a load with no such line (a ticket, vanilla) it only counts.
+ * first line of the mod in the stack. A load with no such line comes from a ticket or from vanilla.
  *
  * <p>The area is the arena of the test and {@value #REACH_BLOCKS} blocks round it, or the reach
  * that the test gives. It is wide, because the reads that load land are the far ones: all land near
@@ -51,27 +51,19 @@ final class ChunkLoadWatch {
     private static final String MOD_PACKAGE = "net.dumbcode.projectnublar.";
     private static final String GAME_PACKAGE = "net.minecraft.";
 
-    /**
-     * A test that misses this many ticks is over. A level ticks before the tests of the same tick,
-     * so while its test runs, a watch is at most one tick behind.
-     */
-    private static final int MISSED_TICKS = 2;
-
-    /** The watches of the test that runs now, and of tests that ended since the last chunk load. */
+    /** The watches of the test that runs now, and of one that ended a moment ago. */
     private static final List<ChunkLoadWatch> ARMED = new ArrayList<>();
 
     private final GameTestHelper helper;
     private final ServerLevel level;
     private final AABB area;
     private final List<Load> modLoads = new ArrayList<>();
-    private int otherLoads;
-    private long lastTestTick;
+    private final List<ChunkPos> otherLoads = new ArrayList<>();
 
     private ChunkLoadWatch(GameTestHelper helper, int reachBlocks) {
         this.helper = helper;
         this.level = helper.getLevel();
         this.area = helper.getBounds().inflate(reachBlocks);
-        this.lastTestTick = this.level.getGameTime();
     }
 
     /**
@@ -98,8 +90,15 @@ final class ChunkLoadWatch {
         ChunkLoadWatch watch = new ChunkLoadWatch(helper, reachBlocks);
         ARMED.add(watch);
         ChunkLoads.listen(ChunkLoadWatch::hear);
-        helper.onEachTick(() -> watch.lastTestTick = watch.level.getGameTime());
+        TestCleanup.atEnd(helper, () -> disarm(watch));
         return watch;
+    }
+
+    private static void disarm(ChunkLoadWatch watch) {
+        ARMED.remove(watch);
+        if (ARMED.isEmpty()) {
+            ChunkLoads.listen(null);
+        }
     }
 
     /**
@@ -127,9 +126,9 @@ final class ChunkLoadWatch {
         return List.copyOf(this.modLoads);
     }
 
-    /** Returns how many chunks loaded with no line of the mod in the stack. */
-    int otherLoads() {
-        return this.otherLoads;
+    /** Returns the chunks that loaded with no line of the mod in the stack, the first one first. */
+    List<ChunkPos> otherLoads() {
+        return List.copyOf(this.otherLoads);
     }
 
     /** Fails the test when the mod has loaded a chunk; the message names the chunk and the line. */
@@ -184,13 +183,8 @@ final class ChunkLoadWatch {
                                 Component.literal("the arena has no test block")));
     }
 
-    /** Gives a load to each armed watch in whose area it lies, and drops the watches that ended. */
+    /** Gives a load to each armed watch in whose area it lies. */
     private static void hear(ServerLevel level, ChunkPos pos) {
-        ARMED.removeIf(watch -> watch.isOver(level));
-        if (ARMED.isEmpty()) {
-            ChunkLoads.listen(null);
-            return;
-        }
         String line = null;
         boolean lineIsKnown = false;
         for (ChunkLoadWatch watch : ARMED) {
@@ -208,16 +202,10 @@ final class ChunkLoadWatch {
 
     private void record(ChunkPos pos, @Nullable String line) {
         if (line == null) {
-            this.otherLoads++;
+            this.otherLoads.add(pos);
         } else {
             this.modLoads.add(new Load(pos, line));
         }
-    }
-
-    /** Whether the test of this watch is over, seen from a level that has just loaded a chunk. */
-    private boolean isOver(ServerLevel heard) {
-        return this.level.getServer() != heard.getServer()
-                || this.level.getGameTime() - this.lastTestTick > MISSED_TICKS;
     }
 
     private boolean covers(ChunkPos pos) {

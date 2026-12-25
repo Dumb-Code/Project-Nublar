@@ -23,6 +23,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -170,6 +171,38 @@ public final class CompanionGameTests {
         tickCompanion(young, now + PICK_TICKS, PICK_TICKS);
         helper.assertValueEqual(counted.reads, 10, "the entries that two picks read");
         helper.assertValueEqual(young.companion().id(), other.getUUID(), "its companion");
+        helper.succeed();
+    }
+
+    /**
+     * The first pick reads eight of nine entries: seven pigs and a young that is much older. Then
+     * the senses see one pig less, so each entry has another place. The second pick still reads the
+     * ninth one, the closest in age.
+     */
+    public static void aPickGoesOnWithItsListWhenTheMemoryChanges(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur young = youngAt(helper, type, 0.1, 12.5, 12.5);
+        Dinosaur older = youngAt(helper, type, 0.4, 16.5, 12.5);
+        Dinosaur closest = youngAt(helper, type, 0.1, 17.5, 12.5);
+        List<LivingEntity> near = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            near.add(
+                    helper.spawnWithNoFreeWill(
+                            EntityTypes.PIG, new BlockPos(11 + i % 3, 1, 10 + i / 3)));
+        }
+        near.add(older);
+        near.add(closest);
+        BrainUtil.setMemory(young, MemoryModuleType.NEAREST_LIVING_ENTITIES, List.copyOf(near));
+        long now = helper.getLevel().getGameTime();
+        tickCompanion(young, now, PICK_TICKS);
+        helper.assertTrue(young.companion().id() == null, "it took one before it saw all");
+
+        near.removeFirst().discard();
+        BrainUtil.setMemory(young, MemoryModuleType.NEAREST_LIVING_ENTITIES, List.copyOf(near));
+        tickCompanion(young, now + PICK_TICKS, PICK_TICKS);
+
+        helper.assertValueEqual(young.companion().id(), closest.getUUID(), "its companion");
         helper.succeed();
     }
 
@@ -587,6 +620,96 @@ public final class CompanionGameTests {
         DinoNeedsUtils.setCurrentThirst(calf, 0F);
 
         helper.assertFalse(calf.companion().walksToRest(), "it walks on with an empty bar");
+        helper.succeed();
+    }
+
+    /**
+     * A thirsty calf stands beside water when its sleep window begins, and its companion 7 blocks
+     * away. It goes to its companion first, and it does not drink on the way.
+     */
+    public static void aThirstyCalfGoesToItsCompanionBeforeItDrinks(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        BlockPos water = new BlockPos(7, BabyGameTests.FLOOR_Y - 1, 12);
+        helper.setBlock(water, Blocks.WATER);
+        Dinosaur calf = youngAt(helper, type, 0.3, 9, 12.5);
+        Dinosaur companion = youngAt(helper, type, 0.3, 16, 12.5);
+        link(helper, calf, List.of(companion));
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        BabyGameTests.SETTLE_TICKS,
+                        () -> {
+                            helper.setTime(NIGHT);
+                            DinoNeedsUtils.setCurrentThirst(calf, 50F);
+                            BrainUtil.setMemory(calf, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+                            BrainUtil.setMemory(
+                                    calf,
+                                    MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
+                                    helper.absolutePos(water));
+                            wake(calf);
+                            helper.onEachTick(() ->
+                                    helper.assertFalse(
+                                            calf.isDrinking() && !calf.isResting(),
+                                            "it drinks first"));
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(calf.isResting(), "it is awake"))
+                .thenExecute(() -> assertLieTogether(helper, calf, companion))
+                .thenSucceed();
+    }
+
+    /**
+     * The players sleep while a calf is on its way to its companion. In the morning it lies down no
+     * more, so it has no way to a rest either.
+     */
+    public static void theWalkToTheRestEndsWithTheNight(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur calf = youngAt(helper, type, 0.3, 5, 12.5);
+        Dinosaur companion = youngAt(helper, type, 0.3, 17, 12.5);
+        link(helper, calf, List.of(companion));
+        helper.setTime(NIGHT);
+        wake(calf);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(calf.companion().walksToRest(), "it does not walk"))
+                .thenExecute(() -> helper.setTime(MORNING))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertFalse(calf.companion().walksToRest(), "it still goes");
+                            helper.assertFalse(
+                                    BrainUtil.hasMemory(calf, MemoryModuleType.WALK_TARGET),
+                                    "it has a goal");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A calf stands on a block of stone 3 high, right beside its companion on the floor. That is
+     * not side by side: it goes down to the other side first.
+     */
+    public static void aCalfOnAnotherFloorIsNotBesideItsCompanion(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        for (BlockPos pos : BlockPos.betweenClosed(14, 1, 11, 16, 3, 13)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        Dinosaur calf = youngAt(helper, type, 0.3, 9, 12.5);
+        Dinosaur companion = youngAt(helper, type, 0.3, 12.5, 12.5);
+        double gap = CalfDistance.beside(companion.spacingWidth(), calf.spacingWidth(), true);
+        Vec3 bed = helper.absoluteVec(BabyGameTests.at(12.5, 12.5));
+        companion.snapTo(bed.x, bed.y, bed.z, 0F, 0F);
+        calf.setPos(helper.absoluteVec(BabyGameTests.at(12.5 + gap, 12.5).add(0, 3, 0)));
+        link(helper, calf, List.of(companion));
+
+        helper.assertFalse(calf.companion().isReadyToRest(), "it lies down on the stone");
+        WalkTarget walk = BrainUtil.getMemory(calf, MemoryModuleType.WALK_TARGET);
+        helper.assertValueEqual(
+                walk.getTarget().currentBlockPosition().getY(),
+                companion.getBlockY(),
+                "the height of its place");
         helper.succeed();
     }
 

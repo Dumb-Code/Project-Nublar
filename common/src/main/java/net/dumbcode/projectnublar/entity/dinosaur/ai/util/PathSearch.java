@@ -601,11 +601,8 @@ final class PathSearch {
             float maxPathLength,
             int reachRange,
             float visitedShare) {
-        JourneyLimits limit = this.limits;
-        if (limit == null || !goal.isNear(limit.goal())) {
-            limit = this.limitsInUse;
-        }
-        if (limit != null && goal.isNear(limit.goal())) {
+        JourneyLimits limit = this.limitsTo(goal);
+        if (limit != null) {
             this.evaluator.setLimits(limit.jumpRise(), limit.stepRise(), limit.swimAllowed());
         } else {
             this.evaluator.setLimits(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, true);
@@ -743,7 +740,8 @@ final class PathSearch {
      * and the toll are the normal ones again when it returns.
      *
      * @param first what the first search gave
-     * @return the better one of the two paths; null when the search is refused, and then it is kept
+     * @return the better one of the two paths; null when the search is refused, and then it is
+     *     kept. A first path that is out of date is never the better one
      */
     private @Nullable Path searchAgain(
             Request now,
@@ -773,10 +771,23 @@ final class PathSearch {
         }
         if (second == null || !second.canReach()) {
             this.failedRetry = new Failure(now.goal, this.level.getGameTime());
-            return first;
+            if (now.kept == null || !this.isOutOfDate(first, now.goal)) {
+                return first;
+            }
         }
-        this.markPlaces(second);
+        if (second != null) {
+            this.markPlaces(second);
+        }
         return second;
+    }
+
+    /**
+     * Whether a path of some ticks ago is no way to a goal any more: the prey went elsewhere
+     * meanwhile, or the way now has limits that the path breaks.
+     */
+    private boolean isOutOfDate(Path path, Goal goal) {
+        JourneyLimits limit = this.limitsTo(goal);
+        return !goal.isNear(path.getTarget()) || (limit != null && this.breaksLimits(path, limit));
     }
 
     /**
@@ -816,11 +827,12 @@ final class PathSearch {
             }
             int places = this.evaluator.visitedNodes();
             int landPlaces = this.finder.nodesOf(this.visitedShare());
-            boolean isOnLand = places < landPlaces;
             return RouteReport.of(
                     found,
                     places,
-                    isOnLand ? landPlaces : this.finder.nodesOf(this.swimShare(landPlaces)));
+                    this.evaluator.cameToWater()
+                            ? this.finder.nodesOf(this.swimShare(landPlaces))
+                            : landPlaces);
         } finally {
             this.isInspecting = false;
             this.lastResult = resultBefore;
@@ -897,6 +909,16 @@ final class PathSearch {
         }
     }
 
+    /** The limits that a search to a goal keeps, or null for none. */
+    private @Nullable JourneyLimits limitsTo(Goal goal) {
+        if (this.limits != null && goal.isNear(this.limits.goal())) {
+            return this.limits;
+        }
+        return this.limitsInUse != null && goal.isNear(this.limitsInUse.goal())
+                ? this.limitsInUse
+                : null;
+    }
+
     /** Ends the limits of {@link #setJourneyLimits}. */
     void clearJourneyLimits() {
         this.limits = null;
@@ -932,14 +954,14 @@ final class PathSearch {
      * way out of the water, or when its land is not loaded.
      */
     private double riseOfStep(Path path, int number) {
+        // A wide body stands up to 1.5 blocks beside the block of its node.
+        Vec3 from = path.getEntityPosAtNode(this.mob, number - 1);
+        Vec3 to = path.getEntityPosAtNode(this.mob, number);
         boolean isKnown =
                 path.getNode(number - 1).type != PathType.WATER
-                        && this.level.isLoaded(path.getNodePos(number - 1))
-                        && this.level.isLoaded(path.getNodePos(number));
-        return isKnown
-                ? this.navigation.groundYAt(path.getEntityPosAtNode(this.mob, number))
-                        - this.navigation.groundYAt(path.getEntityPosAtNode(this.mob, number - 1))
-                : 0;
+                        && this.level.isLoaded(BlockPos.containing(from))
+                        && this.level.isLoaded(BlockPos.containing(to));
+        return isKnown ? this.navigation.groundYAt(to) - this.navigation.groundYAt(from) : 0;
     }
 
     /**
@@ -953,12 +975,25 @@ final class PathSearch {
         BlockPos to = path.getNodePos(landing);
         JumpEdge.Jumper body =
                 this.mob instanceof Dinosaur dinosaur ? JumpEdge.Jumper.of(dinosaur) : null;
-        if (body == null || !this.level.isLoaded(from) || !this.level.isLoaded(to)) {
+        if (body == null || !this.isLoadedRound(from, to, body.columns())) {
             return Double.POSITIVE_INFINITY;
         }
         double feet = this.navigation.groundYAt(path.getEntityPosAtNode(this.mob, landing - 1));
         JumpEdge edge = JumpEdge.findBetween(this.level, FenceJump.IN_WORLD, body, from, feet, to);
         return edge == null ? Double.POSITIVE_INFINITY : edge.top() - feet;
+    }
+
+    /**
+     * Whether the land under a body at two nodes, and one block more on each side, is loaded: the
+     * test of a jump onto a fence reads the ground behind the fence too.
+     */
+    private boolean isLoadedRound(BlockPos from, BlockPos to, int columns) {
+        return PathFollow.isLoaded(
+                this.level,
+                Math.min(from.getX(), to.getX()) - 1,
+                Math.min(from.getZ(), to.getZ()) - 1,
+                Math.max(from.getX(), to.getX()) + columns,
+                Math.max(from.getZ(), to.getZ()) + columns);
     }
 
     // The result.

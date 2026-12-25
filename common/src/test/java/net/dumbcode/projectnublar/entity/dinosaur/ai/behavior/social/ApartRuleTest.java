@@ -55,12 +55,10 @@ class ApartRuleTest {
         LevelBodies bodies = new LevelBodies();
         bodies.begin(now);
         Object2LongMap<UUID> apartSince = new Object2LongOpenHashMap<>();
-        this.places.forEach(
-                (member, x) -> {
-                    bodies.add(TrunkGapTest.gallimimus(member, x, 0, 0));
-                    apartSince.put(
-                            id(member), this.stamps.getOrDefault(member, ApartRule.NO_STAMP));
-                });
+        this.places.forEach((member, x) -> {
+            bodies.add(TrunkGapTest.gallimimus(member, x, 0, 0));
+            apartSince.put(id(member), this.stamps.getOrDefault(member, ApartRule.NO_STAMP));
+        });
         for (int i = 0; i < FAR_BODIES; i++) {
             bodies.add(TrunkGapTest.gallimimus(1000 + i, 5000 + 10 * i, 5000, 0));
         }
@@ -68,8 +66,8 @@ class ApartRuleTest {
         verdict.rejoined().forEach(id -> this.stamps.remove(member(id)));
         verdict.strayed().forEach(id -> this.stamps.put(member(id), now));
         this.ownHerds.clear();
-        verdict.ownHerds().forEach(
-                part -> {
+        verdict.ownHerds()
+                .forEach(part -> {
                     Set<Integer> members = new HashSet<>();
                     part.forEach(id -> members.add(member(id)));
                     this.ownHerds.add(members);
@@ -171,8 +169,7 @@ class ApartRuleTest {
 
     @Test
     void theMainBodyIsTheSameInEitherLoadOrder() {
-        Map<Integer, Long> expected =
-                Map.of(1, START, 2, START, 3, START + 400, 4, START + 400);
+        Map<Integer, Long> expected = Map.of(1, START, 2, START, 3, START + 400, 4, START + 400);
         for (boolean isMainBodyFirst : new boolean[] {true, false}) {
             clear();
             this.stamps.put(1, START);

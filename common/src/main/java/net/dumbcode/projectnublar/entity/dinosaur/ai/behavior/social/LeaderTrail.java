@@ -20,12 +20,18 @@ final class LeaderTrail {
     static final double SPARE_BLOCKS = 16D;
     /** The leader records a point every this many blocks walked. */
     static final double SPACING = 1.0D;
+    /**
+     * A leader that is farther than this from its newest point was put there: the trail begins anew at its place, or
+     * the herd would get slots on ground that the leader never walked. No path search of a follower reaches so far
+     * either. Over a shorter way, such as a step to the side before a gap, the trail goes on.
+     */
+    static final double LONGEST_STEP = 64.0D;
 
     /** How the leader came to a point of the trail. */
     enum Mark {
         /** It walked. */
         NONE,
-        /** It jumped on its way from the point before ({@link #jumpRiseAt} says how high). */
+        /** It jumped on its way from the point before ({@link #highestJump} says how high). */
         JUMP,
         /** It swam. */
         SWIM
@@ -146,8 +152,15 @@ final class LeaderTrail {
             if (step < SPACING) {
                 return -1;
             }
-            arc = this.arcs[this.newest] + step;
-            isAtStep = this.arcs[this.newest] < this.stepEnd;
+            if (step > LONGEST_STEP) {
+                // The arc goes on: each place of the old trail lies behind the new one.
+                arc = this.arcs[this.newest] + SPACING;
+                clear();
+                this.nextSwim = mark == Mark.SWIM;
+            } else {
+                arc = this.arcs[this.newest] + step;
+                isAtStep = this.arcs[this.newest] < this.stepEnd;
+            }
         }
         this.newest = (this.newest + 1) % capacity();
         this.xs[this.newest] = x;
@@ -187,26 +200,6 @@ final class LeaderTrail {
     /** Returns the buffer index of the point before the one at the buffer index {@code index}. */
     int before(int index) {
         return Math.floorMod(index - 1, capacity());
-    }
-
-    /**
-     * Returns how the leader came through the place at {@code arc}: the mark of the first point at or past it. A
-     * jump out of the water reads as a jump. {@link Mark#NONE} for an empty trail.
-     */
-    Mark markAt(double arc) {
-        if (this.size == 0) {
-            return Mark.NONE;
-        }
-        int point = at(pointPast(arc));
-        if (this.jumpRises[point] > 0D) {
-            return Mark.JUMP;
-        }
-        return this.swims[point] ? Mark.SWIM : Mark.NONE;
-    }
-
-    /** Returns the rise of the jump by which the leader came through the place at {@code arc}; 0 for none. */
-    double jumpRiseAt(double arc) {
-        return this.size == 0 ? 0D : this.jumpRises[at(pointPast(arc))];
     }
 
     /** Returns the highest rise that the leader jumped between two places of the trail; 0 for none. */

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ReverseLimits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnGate.Verdict;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class TurnGateTest {
@@ -110,6 +111,35 @@ class TurnGateTest {
         assertEquals(20, TurnGate.degreesLeft(350, 10), TOLERANCE);
         assertEquals(20, TurnGate.degreesLeft(-170, 170), TOLERANCE);
         assertEquals(180, TurnGate.degreesLeft(0, 180), TOLERANCE);
+    }
+
+    /**
+     * The point moves from 179 to -177 degrees. That is 4 degrees, but the shorter way to it leads
+     * round the other side, where a post can stand ({@code
+     * TurnRoomTest.aPostInsideTheSweepHasNone}).
+     */
+    @Test
+    void theRoomOnOneSideSaysNothingOfTheTurnToTheOtherSide() {
+        assertTrue(holds(179, 175), "the same side");
+        assertFalse(holds(179, -177), "over the back to the other side");
+        assertTrue(holds(-179, -170), "the same side");
+        assertFalse(holds(-179, 177), "over the back to the other side");
+        assertFalse(holds(179, 160), "far from the last yaw");
+    }
+
+    /** Whether an answer for a turn from 0 to one yaw holds for a turn to another one. */
+    private static boolean holds(float asked, float wanted) {
+        return new TurnGate.RoomAnswer(100, Vec3.ZERO, 0, asked, true)
+                .holdsFor(101, Vec3.ZERO, 0, wanted);
+    }
+
+    @Test
+    void theRoomIsAskedAgainAfterAWhileInAnotherPlaceAndAtAnotherHeight() {
+        TurnGate.RoomAnswer answer = new TurnGate.RoomAnswer(100, Vec3.ZERO, 0, 90, true);
+        assertTrue(answer.holdsFor(119, new Vec3(0.2, 0, 0.1), 30, 90));
+        assertFalse(answer.holdsFor(120, Vec3.ZERO, 30, 90), "a block can be there now");
+        assertFalse(answer.holdsFor(101, new Vec3(0.2, 0, 0.2), 30, 90), "another place");
+        assertFalse(answer.holdsFor(101, new Vec3(0, 0.5, 0), 30, 90), "a slab higher");
     }
 
     /** Beside a long wall each walk backward would lead along the wall, and to no room. */

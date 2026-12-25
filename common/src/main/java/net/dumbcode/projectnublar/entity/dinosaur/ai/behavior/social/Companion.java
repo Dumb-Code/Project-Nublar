@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.NublarSaveContainer;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -117,6 +118,11 @@ public final class Companion {
     /** The place for a rest is reached at this level distance, in blocks. */
     private static final double REST_PLACE_BLOCKS = 0.75;
 
+    /**
+     * Two animals whose feet are more than this apart in height are on different floors, in blocks.
+     */
+    private static final double SAME_FLOOR_BLOCKS = 1.5;
+
     /** At most so many animals near it, the nearest first, keep a side or a place taken. */
     private static final int MOST_NEIGHBOURS = 8;
 
@@ -135,7 +141,13 @@ public final class Companion {
 
     private long nextPickTime = NOT_SET;
 
-    /** The next entry of the memory to look at; a pick looks only at some. */
+    /**
+     * The animals near it when this sweep began; null between two sweeps. The senses put a new list
+     * into the memory each second, in which the places are others.
+     */
+    private @Nullable List<LivingEntity> swept;
+
+    /** The next entry of {@link #swept} to look at; a pick looks only at some. */
     private int nextEntry;
 
     /** The best one of the entries that this sweep through the memory has seen. */
@@ -193,16 +205,20 @@ public final class Companion {
          * @param isTogether whether the companion is loaded and near now
          * @param gameTime the game time now
          * @param apartTicks the time apart after which the link ends
-         * @return this link when nothing changed; {@code null} when it ends
+         * @return this link when nothing changed; {@code null} when it ends, also when the two are
+         *     near again after that time
          */
         @Nullable
         Link after(boolean isTogether, long gameTime, int apartTicks) {
-            if (isTogether) {
-                return this.apartSince == TOGETHER ? this : to(this.companion);
+            if (isTogether && this.apartSince == TOGETHER) {
+                return this;
             }
             long since = this.apartSince == TOGETHER ? gameTime : this.apartSince;
             if (gameTime - since >= apartTicks) {
                 return null;
+            }
+            if (isTogether) {
+                return to(this.companion);
             }
             return since == this.apartSince ? this : new Link(this.companion, since);
         }
@@ -316,6 +332,10 @@ public final class Companion {
      * @param gameTime the game time now
      */
     public void tick(long gameTime) {
+        if (this.restPlace != null && (this.link == null || !isInSleepWindow())) {
+            // The night is over, or the companion is gone: nobody lies down beside it any more.
+            endRestWalk();
+        }
         if (this.link != null) {
             if ((gameTime + this.owner.getId()) % CHECK_TICKS == 0) {
                 check(gameTime);
@@ -333,7 +353,14 @@ public final class Companion {
         this.nextPickTime = gameTime + TravelKeys.companionPickIntervalTicks();
         if (this.owner.isYoung() && this.owner.isAlive()) {
             pick();
+        } else {
+            this.swept = null;
         }
+    }
+
+    private boolean isInSleepWindow() {
+        long dayTime = this.owner.level().getOverworldClockTime();
+        return this.owner.getSpeciesData().inSleepWindow(dayTime);
     }
 
     private void check(long gameTime) {
@@ -391,11 +418,14 @@ public final class Companion {
 
     /**
      * Looks at the next entries of the memory of the animals near it. When it has seen all that are
-     * in reach, it takes the best one: with many animals near it a sweep takes several picks.
+     * in reach, it takes the best one: with many animals near it a sweep takes several picks. They
+     * all read the list of the first one.
      */
     private void pick() {
-        List<LivingEntity> near =
-                BrainUtil.getMemory(this.owner, MemoryModuleType.NEAREST_LIVING_ENTITIES);
+        if (this.swept == null) {
+            this.swept = BrainUtil.getMemory(this.owner, MemoryModuleType.NEAREST_LIVING_ENTITIES);
+        }
+        List<LivingEntity> near = this.swept;
         if (near == null) {
             return;
         }
@@ -416,6 +446,7 @@ public final class Companion {
         }
         this.nextEntry = isSwept ? 0 : end;
         if (isSwept) {
+            this.swept = null;
             Candidate winner = this.best;
             this.best = null;
             if (winner != null) {
@@ -723,6 +754,25 @@ public final class Companion {
     }
 
     /**
+     * Whether the young goes to the side of its companion to sleep before it eats or drinks, by the
+     * conditions of {@code Rest}: it is on that walk, or the walk begins in this tick. One whose
+     * hunger or thirst bar is empty goes to food or water first.
+     */
+    public boolean goesToRestFirst() {
+        if (this.restPlace != null) {
+            return walksToRest();
+        }
+        return this.link != null
+                && !HerdNeeds.isDown(this.owner)
+                && !this.owner.isWaterTired()
+                && !BrainUtil.hasMemory(this.owner, MemoryModuleTypeInit.IS_DEHYDRATED.get())
+                && !BrainUtil.hasMemory(this.owner, MemoryModuleTypeInit.IS_STARVING.get())
+                && HerdNeeds.sleepsNow(this.owner)
+                && HerdNeeds.mayRest(this.owner)
+                && findRestPlace() != null;
+    }
+
+    /**
      * Whether an animal that wants to sleep may lie down now. A young with a companion near it
      * first walks to the side of the companion, for at most {@value #REST_WALK_TICKS} ticks. The
      * first call starts the walk; call it in each tick until it returns {@code true}.
@@ -762,29 +812,43 @@ public final class Companion {
 
     private boolean startRestWalk(long now) {
         this.restPlace = null;
-        Dinosaur other = find();
-        double radius = TravelKeys.companionTogetherRadius();
-        if (other == null
-                || this.owner.distanceToSqr(other) > radius * radius
-                || other.companion().isGoingBeside(this.owner)
-                        && isNextTo(other, other.companion().restPlace)) {
-            return false;
-        }
-        Vec3 place = chooseRestPlace(other);
+        Vec3 place = findRestPlace();
         if (place == null) {
             return false;
         }
         this.restWalkEnd = now + REST_WALK_TICKS;
         this.restWalkTries = 0;
         this.restMoves = 0;
-        walkToRestPlace(other, place);
+        walkToRestPlace(this.companion, place);
         return true;
+    }
+
+    /**
+     * Returns the place to which the young goes before it lies down; {@code null} when it lies down
+     * where it is.
+     */
+    private @Nullable Vec3 findRestPlace() {
+        Dinosaur other = find();
+        double radius = TravelKeys.companionTogetherRadius();
+        if (other == null
+                || this.owner.distanceToSqr(other) > radius * radius
+                || other.companion().isGoingBeside(this.owner)
+                        && isNextTo(other, other.companion().restPlace)) {
+            return null;
+        }
+        return chooseRestPlace(other);
     }
 
     /** Whether the young stands so near to a place of another one that the two lie side by side. */
     private boolean isNextTo(Dinosaur other, Vec3 place) {
         double distance = this.owner.position().subtract(place).horizontalDistance();
-        return distance >= leastGap(other) && distance <= restGap(other) + 1;
+        return isOnSameFloor(this.owner.position(), place)
+                && distance >= leastGap(other)
+                && distance <= restGap(other) + 1;
+    }
+
+    private static boolean isOnSameFloor(Vec3 body, Vec3 place) {
+        return Math.abs(body.y - place.y) <= SAME_FLOOR_BLOCKS;
     }
 
     private double restGap(Dinosaur other) {
@@ -875,7 +939,8 @@ public final class Companion {
      * in any case, up to 1.4 blocks from the place, and no new one begins.
      */
     static boolean isAtRestPlace(Vec3 body, Vec3 place) {
-        return place.subtract(body).horizontalDistance() <= REST_PLACE_BLOCKS
+        return isOnSameFloor(body, place)
+                        && place.subtract(body).horizontalDistance() <= REST_PLACE_BLOCKS
                 || BlockPos.containing(body).equals(BlockPos.containing(place));
     }
 
@@ -901,7 +966,10 @@ public final class Companion {
         double toRight = ownZ * headingX - ownX * headingZ;
         double gap = restGap(other);
         boolean isLevel = Math.abs(ownX * headingX + ownZ * headingZ) <= 1;
-        if (isLevel && Math.abs(toRight) >= leastGap(other) && Math.abs(toRight) <= gap + 1) {
+        if (isLevel
+                && isOnSameFloor(this.owner.position(), there)
+                && Math.abs(toRight) >= leastGap(other)
+                && Math.abs(toRight) <= gap + 1) {
             return null;
         }
 

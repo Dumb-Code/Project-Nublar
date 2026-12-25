@@ -54,6 +54,9 @@ final class RoomRules {
     /** What a question with the full stand test counts, in cells of free ground. */
     static final int FULL_TEST_CELLS = 8;
 
+    /** What the begin of a fill counts: the most places at which it looks for a start. */
+    static final int START_CELLS = 6 * FULL_TEST_CELLS;
+
     /** Two heights this close are equal, in blocks. */
     private static final double SAME_HEIGHT = 1.0E-4;
 
@@ -168,6 +171,19 @@ final class RoomRules {
         return Mth.ceil(width * 2 - SAME_HEIGHT) << 16 | Mth.ceil(height - SAME_HEIGHT);
     }
 
+    /**
+     * Returns the number of a body as {@link #bodyKey(double, double)}, with its step in half
+     * blocks: of two animals of nearly one size only one can get up a bank.
+     */
+    static int bodyKey(double width, double height, double step) {
+        return Mth.floor(leastStep(step) * 2 + SAME_HEIGHT) << 24 | bodyKey(width, height);
+    }
+
+    /** Returns the step that a measure takes for a body: at least one block. */
+    private static double leastStep(double step) {
+        return Math.max(1D, step);
+    }
+
     /** Returns how many columns a body covers on one axis, as the path search counts them. */
     static int columnsOf(double width) {
         return Mth.floor(width + 1);
@@ -181,6 +197,15 @@ final class RoomRules {
     /** Returns the cell in which a body stands, on one axis. */
     static int cellOf(double middle, int columns) {
         return columns % 2 == 0 ? Mth.floor(middle + 0.5) : Mth.floor(middle);
+    }
+
+    /**
+     * Returns on which side of the middle of its cell a body stands, on one axis: -1 or 1. A body
+     * that leans on a fence can have its middle in a cell of the fence; its own ground is on this
+     * side.
+     */
+    private static int sideOf(double middle, int cell, int columns) {
+        return middle < middleOf(cell, columns) ? -1 : 1;
     }
 
     /**
@@ -262,6 +287,11 @@ final class RoomRules {
 
         private int nextSide;
 
+        /** The lowest and the highest row of the cells. */
+        private int lowestRow = Integer.MAX_VALUE;
+
+        private int highestRow = Integer.MIN_VALUE;
+
         private boolean metFence;
         private @Nullable Result result;
 
@@ -274,12 +304,13 @@ final class RoomRules {
          */
         Fill(int columns, double step, double drop) {
             this.columns = columns;
-            this.step = Math.max(1D, step);
+            this.step = leastStep(step);
             this.drop = drop;
         }
 
         /**
-         * Begins at the place of a body, or beside it when it stands half in a wall there.
+         * Begins at the place of a body, or beside it when it stands half in a wall there: first on
+         * the side on which its middle is, because a fence can lie between that and the other.
          *
          * @param middleX the middle of the body
          * @param middleZ the middle of the body
@@ -289,18 +320,18 @@ final class RoomRules {
         boolean begin(Ground ground, double middleX, double feetY, double middleZ) {
             int x = cellOf(middleX, this.columns);
             int z = cellOf(middleZ, this.columns);
-            if (ground.ticks(x, z) && this.enter(ground, x, feetY, z, false)) {
-                return true;
-            }
-            for (Direction side : Direction.Plane.HORIZONTAL) {
-                int besideX = x + side.getStepX();
-                int besideZ = z + side.getStepZ();
-                if (ground.ticks(besideX, besideZ)
-                        && this.enter(ground, besideX, feetY, besideZ, false)) {
-                    return true;
-                }
-            }
-            return false;
+            int sideX = sideOf(middleX, x, this.columns);
+            int sideZ = sideOf(middleZ, z, this.columns);
+            return this.beginsAt(ground, x, feetY, z)
+                    || this.beginsAt(ground, x + sideX, feetY, z)
+                    || this.beginsAt(ground, x, feetY, z + sideZ)
+                    || this.beginsAt(ground, x + sideX, feetY, z + sideZ)
+                    || this.beginsAt(ground, x - sideX, feetY, z)
+                    || this.beginsAt(ground, x, feetY, z - sideZ);
+        }
+
+        private boolean beginsAt(Ground ground, int x, double feetY, int z) {
+            return ground.ticks(x, z) && this.enter(ground, x, feetY, z, false);
         }
 
         /**
@@ -388,8 +419,11 @@ final class RoomRules {
         }
 
         private void add(int x, double feetY, int z, boolean isDeep) {
-            long cell = BlockPos.asLong(x, rowOf(feetY), z);
+            int row = rowOf(feetY);
+            long cell = BlockPos.asLong(x, row, z);
             if (this.cells.add(cell)) {
+                this.lowestRow = Math.min(this.lowestRow, row);
+                this.highestRow = Math.max(this.highestRow, row);
                 this.order.add(cell);
                 this.feet.add(feetY);
                 if (isDeep) {
@@ -453,8 +487,7 @@ final class RoomRules {
         }
 
         /**
-         * Whether a cell or one beside it belongs to the ground. A body that leans on a fence has
-         * its middle a little beside a cell. No cell behind a fence is so near.
+         * Whether a cell or one beside it belongs to the ground, as for the goal of a walk.
          *
          * @param rows how many rows above and below count too
          */
@@ -465,6 +498,50 @@ final class RoomRules {
                         || this.cells.contains(BlockPos.asLong(x - 1, y, z))
                         || this.cells.contains(BlockPos.asLong(x, y, z + 1))
                         || this.cells.contains(BlockPos.asLong(x, y, z - 1))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Whether the middle of a body is in the ground or a little beside it, as when the body
+         * leans on a fence. In the corner of a fence only the slanted cell is ground.
+         *
+         * <p>A body of one column can have its middle in the column of a fence, on both sides of
+         * it. Then only the cells on its own side count. A wider body does not come so near to a
+         * cell behind a fence.
+         *
+         * @param rows how many rows above and below count too
+         */
+        boolean holdsBody(double middleX, double feetY, double middleZ, int rows) {
+            int x = cellOf(middleX, this.columns);
+            int z = cellOf(middleZ, this.columns);
+            int row = rowOf(feetY);
+            if (this.hasCellNear(x, row, z, rows)) {
+                return true;
+            }
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if ((dx != 0 || dz != 0)
+                            && this.isOnSide(middleX, x, dx)
+                            && this.isOnSide(middleZ, z, dz)
+                            && this.hasCellNear(x + dx, row, z + dz, rows)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** Whether the cell so far beside that of a body can be its ground, on one axis. */
+        private boolean isOnSide(double middle, int cell, int away) {
+            return away == 0 || this.columns > 1 || away == sideOf(middle, cell, this.columns);
+        }
+
+        private boolean hasCellNear(int x, int row, int z, int rows) {
+            for (int y = row - rows; y <= row + rows; y++) {
+                if (this.cells.contains(BlockPos.asLong(x, y, z))) {
                     return true;
                 }
             }
@@ -507,12 +584,18 @@ final class RoomRules {
 
         /**
          * Whether a block can change what the fill found: it lies in a body or right under one, or
-         * in the column beside one.
+         * in the column beside one. Under a swimmer it counts as deep as the body is high: there it
+         * can become a bottom on which the body wades.
          *
          * @param height the height of the body, in blocks
          */
         boolean isTouchedBy(BlockPos pos, double height) {
             int above = Mth.ceil(height + this.step);
+            int depth = this.deep.isEmpty() ? 1 : 1 + Mth.ceil(height);
+            int most = Math.max(depth, 1 + Mth.ceil(this.drop));
+            if (pos.getY() - above + 1 > this.highestRow || pos.getY() + most < this.lowestRow) {
+                return false;
+            }
             int low = this.columns / 2 - this.columns;
             int high = this.columns / 2 + 1;
             for (int dx = low; dx <= high; dx++) {
@@ -520,7 +603,7 @@ final class RoomRules {
                     boolean isBesideX = dx == low || dx == high;
                     boolean isBesideZ = dz == low || dz == high;
                     if (!(isBesideX && isBesideZ)
-                            && this.isNear(pos, dx, dz, above, isBesideX || isBesideZ)) {
+                            && this.isNear(pos, dx, dz, above, depth, isBesideX || isBesideZ)) {
                         return true;
                     }
                 }
@@ -528,15 +611,20 @@ final class RoomRules {
             return false;
         }
 
-        private boolean isNear(BlockPos pos, int dx, int dz, int above, boolean isBeside) {
+        private boolean isNear(
+                BlockPos pos, int dx, int dz, int above, int depth, boolean isBeside) {
             int x = pos.getX() + dx;
             int z = pos.getZ() + dz;
             // The ground under the feet, and beside the last cell also the foot of the drop there.
             int below = isBeside ? 1 + Mth.ceil(this.drop) : 1;
-            for (int row = pos.getY() - above + 1; row <= pos.getY() + below; row++) {
+            int first = Math.max(this.lowestRow, pos.getY() - above + 1);
+            int last = Math.min(this.highestRow, pos.getY() + Math.max(below, depth));
+            for (int row = first; row <= last; row++) {
                 long cell = BlockPos.asLong(x, row, z);
                 if (this.cells.contains(cell)
-                        && (row <= pos.getY() + 1 || this.boundary.contains(cell))) {
+                        && (row <= pos.getY() + 1
+                                || row <= pos.getY() + below && this.boundary.contains(cell)
+                                || this.deep.contains(cell))) {
                     return true;
                 }
             }

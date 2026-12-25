@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
+import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -166,6 +167,18 @@ class BandTest {
         assertEquals(HEAD - ROWS_OF_A_BAND * OPEN_PITCH, this.arcOf(10), EPSILON);
     }
 
+    /** The stick says "tight everywhere" then. */
+    @Test
+    void theSwitchOfTheDebugStickMakesTheRowsOfOneBandTightOnAnUrgentTripToo() {
+        DebugFlags.fixedTravelSpacing = true;
+        try {
+            this.travel(12, JourneyPolicy.Kind.URGENT, OPEN_ROOM);
+        } finally {
+            DebugFlags.fixedTravelSpacing = false;
+        }
+        assertEquals(HEAD - ROWS_OF_A_BAND * TIGHT_PITCH, this.arcOf(10), EPSILON);
+    }
+
     /** Makes the trail narrow from one arc to another. */
     private void narrowTrail(int fromArc, int toArc) {
         for (int arc = fromArc; arc <= toArc; arc++) {
@@ -295,16 +308,53 @@ class BandTest {
     @Test
     void aMemberThatJoinsDuringTravelIsAtTheEndOfTheOrderInThatTick() {
         this.travel(3, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
-        assertFalse(this.group.orderDirty());
         UUID newcomer = this.join(50);
-        assertTrue(this.group.orderDirty());
         this.layOut();
-        assertFalse(this.group.orderDirty());
         assertEquals(
                 List.of(this.followers.get(0), this.followers.get(1), newcomer),
                 this.group.travelOrder());
         assertEquals(HEAD - 2 * OPEN_PITCH, this.group.targetArcOf(newcomer), EPSILON);
         assertEquals(3, this.group.rank(newcomer));
+    }
+
+    /** The slots of the tick are laid already when it joins. */
+    @Test
+    void aMemberThatJoinsAfterTheLayoutOfTheTickHasASlotInThatTickAndNoBandOpensTwice() {
+        this.travel(36, JourneyPolicy.Kind.ROAM, 1F);
+        for (int x = 0; x < LeaderTrail.MIN_CAPACITY; x++) {
+            this.group.trail().setRoom(x, OPEN_ROOM, OPEN_ROOM);
+        }
+        this.layOut();
+        double lead = this.arcOf(11);
+        UUID newcomer = this.join(50);
+        this.group.refreshLayout(this.now, RULE, this.herd);
+        assertTrue(this.group.targetArcOf(newcomer) < this.arcOf(34), "it has no slot");
+        assertEquals(36, this.group.rank(newcomer));
+        assertEquals(lead, this.arcOf(11), EPSILON, "the bands open once in a tick");
+    }
+
+    @Test
+    void theOthersKeepTheirSlotsWhenAMemberIsGoneAfterTheJourney() {
+        this.travel(6, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
+        this.group.arrive(this.now);
+        this.layOut();
+        this.group.endJourney(HEAD, 64, 0);
+        double[] arcs = new double[5];
+        double[] lanes = new double[5];
+        for (int i = 0; i < 5; i++) {
+            arcs[i] = this.arcOf(i);
+            lanes[i] = this.group.laneOffsetOf(this.followers.get(i));
+        }
+        UUID gone = this.followers.get(1);
+        this.group.remove(gone);
+        assertTrue(Double.isNaN(this.group.targetArcOf(gone)));
+        for (int i : new int[] {0, 2, 3, 4}) {
+            UUID late = this.followers.get(i);
+            assertEquals(arcs[i], this.arcOf(i), EPSILON, "follower " + i);
+            assertEquals(lanes[i], this.group.laneOffsetOf(late), EPSILON, "follower " + i);
+            double away = this.group.blocksFromSlot(late, arcs[i] - 30, lanes[i]);
+            assertEquals(30, away, EPSILON, "it has not arrived");
+        }
     }
 
     /** Behind a fence it has no slot on a roaming journey. On a drag it may jump the fence. */
@@ -377,6 +427,63 @@ class BandTest {
         assertEquals(0, this.group.bandOf(this.followers.get(10)));
         assertEquals(1, this.group.bandOf(this.followers.get(11)));
         assertEquals(3, this.group.bandOf(newcomer));
+    }
+
+    @Test
+    void aHerdThatComesOverTheLimitOnTheWayIsCutIntoBandsAndBelowItIsOneAgain() {
+        UUID leader = this.travel(24, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
+        this.followers.add(this.join(50));
+        this.layOut();
+        assertEquals(3, this.group.bandCount());
+        for (int i = 0; i < 24; i++) {
+            int band = i < 11 ? 0 : i < 23 ? 1 : 2;
+            assertEquals(band, this.group.bandOf(this.followers.get(i)), "follower " + i);
+        }
+        this.group.remove(this.followers.remove(3));
+        this.layOut();
+        assertEquals(1, this.group.bandCount());
+        assertTrue(this.group.isSameBand(leader, this.followers.get(22)));
+        assertEquals(HEAD - 8 * OPEN_PITCH, this.arcOf(22), EPSILON, "with no gap ahead of it");
+    }
+
+    /** The leader stops in or right behind a narrow place, also with room on one side only. */
+    @Test
+    void atTheEndNoTwoSlotsLieAtOnePlaceBesideANarrowOne() {
+        this.travel(7, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
+        this.group.arrive(this.now);
+        float[][] rooms = {{0, 0}, {0, OPEN_ROOM}, {1.4F, OPEN_ROOM}, {1.5F, 1.5F}};
+        for (float[] room : rooms) {
+            for (int first = 184; first <= HEAD; first++) {
+                for (int arc = 170; arc <= HEAD; arc++) {
+                    boolean isNarrow = arc >= first && arc <= first + 8;
+                    this.group
+                            .trail()
+                            .setRoom(
+                                    arc % LeaderTrail.MIN_CAPACITY,
+                                    isNarrow ? room[0] : OPEN_ROOM,
+                                    isNarrow ? room[1] : OPEN_ROOM);
+                }
+                this.layOut();
+                this.assertSlotsAreApart("room " + room[0] + " from " + first);
+            }
+        }
+    }
+
+    private void assertSlotsAreApart(String where) {
+        for (int i = 0; i < this.followers.size(); i++) {
+            for (int j = i + 1; j < this.followers.size(); j++) {
+                TravelOrder.Target one = this.slotOf(i);
+                TravelOrder.Target other = this.slotOf(j);
+                double apart = Math.hypot(one.x() - other.x(), one.z() - other.z());
+                String pair = i + " and " + j + ", " + where;
+                assertTrue(apart > 2, apart + " blocks apart: " + pair);
+            }
+        }
+    }
+
+    private TravelOrder.Target slotOf(int follower) {
+        double lane = this.group.laneOffsetOf(this.followers.get(follower));
+        return TravelOrder.slot(this.group.trail(), this.arcOf(follower), lane);
     }
 
     @Test

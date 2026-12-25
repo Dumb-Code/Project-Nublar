@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "projectnublar:growth",
+  "environment": "projectnublar:ajumpoverafenceandafallofsixblockspassthewalkverdict",
   "function": "projectnublar:ajumpoverafenceandafallofsixblockspassthewalkverdict",
   "max_ticks": 600,
   "sky_access": true,

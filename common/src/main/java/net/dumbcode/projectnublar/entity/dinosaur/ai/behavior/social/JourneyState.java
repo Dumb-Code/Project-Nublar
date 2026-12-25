@@ -41,6 +41,15 @@ public final class JourneyState {
      */
     static final int LAST_RUNG_LOOKS = 12;
 
+    /**
+     * The members wait so long for a leader in land that does not tick; then another one leads
+     * (start value).
+     */
+    static final int FROZEN_LEADER_TICKS = 100;
+
+    /** Two looks that are farther apart do not see the same stop: the members stopped too. */
+    static final int FROZEN_LOOK_GAP_TICKS = 40;
+
     private Phase phase = Phase.NONE;
 
     /**
@@ -209,6 +218,11 @@ public final class JourneyState {
 
     private double lastLeaderX;
     private double lastLeaderZ;
+
+    /** The first and last look at which the leader did not tick ({@link #leaderStaysFrozen}). */
+    private long frozenSince;
+
+    private long lastFrozenLook = JourneyPolicy.NO_TRY;
 
     /**
      * Unit direction of the leader's last step of at least {@link JourneyPolicy#DRAG_MIN_STEP}; 0,
@@ -463,6 +477,19 @@ public final class JourneyState {
         this.lastLeaderTick = DinoGroup.UNSET;
     }
 
+    /**
+     * Notes a look of a member that ticks at a leader that does not.
+     *
+     * @return whether the leader has not ticked for {@link #FROZEN_LEADER_TICKS} while members did
+     */
+    boolean leaderStaysFrozen(long now) {
+        if (now - this.lastFrozenLook > FROZEN_LOOK_GAP_TICKS) {
+            this.frozenSince = now;
+        }
+        this.lastFrozenLook = now;
+        return now - this.frozenSince >= FROZEN_LEADER_TICKS;
+    }
+
     int journeys() {
         return this.journeys;
     }
@@ -621,6 +648,14 @@ public final class JourneyState {
         return true;
     }
 
+    /**
+     * Whether the leader of a roaming journey is still on its way through deep water: it swam, and
+     * it has not stood on land since.
+     */
+    boolean isInCrossing() {
+        return !Double.isNaN(this.waterArc) && Double.isNaN(this.landArc);
+    }
+
     /** Whether the leader came through deep water and the herd is not gathered behind it yet. */
     boolean hasWaterBehind() {
         return !Double.isNaN(this.landArc);
@@ -750,8 +785,17 @@ public final class JourneyState {
         return settling() && settledTicks(now) >= JourneyPolicy.SETTLE_TICKS;
     }
 
+    /**
+     * How long the leader has stood at the end of the journey, in ticks. For a member that is late
+     * when the herd grazes again, the close-up is over.
+     */
     long settledTicks(long now) {
-        return now - this.settleStart;
+        if (dragStanding()) {
+            return this.stillTicks;
+        }
+        return this.settleStart == DinoGroup.UNSET
+                ? JourneyPolicy.CLOSE_UP_TICKS
+                : now - this.settleStart;
     }
 
     /** Whether a member goes to its slot now, also when it stands beside it or ahead of it. */

@@ -41,6 +41,7 @@ import net.minecraft.world.level.gameevent.DynamicGameEventListener;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gameevent.GameEventListener;
 import net.minecraft.world.level.gameevent.PositionSource;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -470,6 +471,50 @@ public final class LeafBreakGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A leaf waits to break when somebody switches {@code mob_griefing} off, so it stays. With the
+     * rule on again it breaks. All in one tick, so no other test meets the rule.
+     */
+    public static void aLeafThatWaitsStaysWhenMobGriefingGoesOff(GameTestHelper helper) {
+        WorldStateTestEnvironment.requireTestServer(helper);
+        ServerLevel level = helper.getLevel();
+        Dinosaur animal =
+                GrowthGameTests.spawn(
+                        helper,
+                        EntityInit.TYRANNOSAURUS_REX.get(),
+                        new BlockPos(MIDDLE_ROW, FLOOR_Y, MIDDLE_ROW),
+                        1);
+        ChargeFlag.setForTest(animal, true);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            BlockPos leaf = animal.blockPosition().above();
+                            level.setBlockAndUpdate(leaf, LEAVES);
+                            animal.move(MoverType.SELF, new Vec3(0.05, 0, 0));
+                            helper.assertTrue(
+                                    LevelWork.of(level).isWaitingFor(leaf), "it touches no leaf");
+                            setMobGriefing(level, false);
+                            try {
+                                LevelWork.finishAll(level.getServer());
+                            } finally {
+                                setMobGriefing(level, true);
+                            }
+                            helper.assertTrue(
+                                    level.getBlockState(leaf).is(Blocks.OAK_LEAVES),
+                                    "the leaf broke with the rule off");
+
+                            animal.move(MoverType.SELF, new Vec3(0.05, 0, 0));
+                            LevelWork.finishAll(level.getServer());
+                            helper.assertTrue(level.getBlockState(leaf).isAir(), "the leaf stays");
+                        })
+                .thenSucceed();
+    }
+
+    private static void setMobGriefing(ServerLevel level, boolean isOn) {
+        level.getGameRules().set(GameRules.MOB_GRIEFING, isOn, level.getServer());
+    }
+
     // The edge of the loaded land.
 
     /**
@@ -478,6 +523,7 @@ public final class LeafBreakGameTests {
      */
     public static void atTheEdgeOfTheLoadedLandALeafAndALogStayAndNoChunkLoads(
             GameTestHelper helper) {
+        WorldStateTestEnvironment.requireTestServer(helper);
         Dinosaur animal =
                 GrowthGameTests.spawn(
                         helper,
@@ -499,6 +545,9 @@ public final class LeafBreakGameTests {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, lastRow);
         BlockPos leaf = new BlockPos(x, y, lastRow);
         BlockPos log = leaf.east(2);
+        helper.assertTrue(
+                level.getBlockState(leaf).isAir() && level.getBlockState(log).isAir(),
+                "a block stands where the test puts the leaf or the log");
         // These flags touch no neighbour, so the test itself loads no chunk.
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
         Vec3 home = animal.position();

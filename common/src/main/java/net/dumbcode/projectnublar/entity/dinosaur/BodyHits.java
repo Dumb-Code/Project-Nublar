@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import it.unimi.dsi.fastutil.ints.Int2LongLinkedOpenHashMap;
 import java.util.List;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -46,6 +48,9 @@ final class BodyHits {
     /** Vanilla's bounce of a player who spins into a body ({@code checkAutoSpinAttack}). */
     private static final double SPIN_BOUNCE = -0.2;
 
+    /** So far below a place vanilla still looks for the feet of a body, in blocks. */
+    private static final double SEARCH_DOWN_BLOCKS = 4;
+
     private final Dinosaur animal;
 
     /** The game time at which each arrow hit, by its entity id, the oldest first. */
@@ -75,7 +80,12 @@ final class BodyHits {
      */
     ProjectileDeflection takeAtPart(Projectile projectile) {
         EntityHitResult hit = new EntityHitResult(this.animal, projectile.position());
-        this.withBodyBox(() -> projectile.hitTargetOrDeflectSelf(hit));
+        Runnable act = () -> projectile.hitTargetOrDeflectSelf(hit);
+        if (projectile instanceof AbstractThrownPotion && !projectile.level().isClientSide()) {
+            this.withBodyBoxAt(projectile.getY(), act);
+        } else {
+            this.withBodyBox(act);
+        }
         if (projectile instanceof AbstractArrow arrow
                 && arrow.getPierceLevel() > 0
                 && arrow.isAlive()) {
@@ -194,7 +204,32 @@ final class BodyHits {
     private void standIn(AreaEffectCloud cloud) {
         // The second tick must not make the cloud smaller.
         cloud.setRadius(cloud.getRadius() - cloud.getRadiusPerTick());
-        this.withBodyBox(cloud::tick);
+        this.withBodyBoxAt(cloud.getY(), cloud::tick);
+    }
+
+    /**
+     * Runs one act of vanilla that looks for bodies at a height, as {@link #withBodyBox}. Vanilla
+     * finds no entity whose feet are in a section of the world that ends more than a few blocks
+     * below the place ({@link #SEARCH_DOWN_BLOCKS}). So for an act at a high neck the feet are at
+     * that height meanwhile.
+     */
+    private void withBodyBoxAt(double y, Runnable act) {
+        Vec3 feet = this.animal.position();
+        if (SectionPos.posToSectionCoord(y - SEARCH_DOWN_BLOCKS)
+                <= SectionPos.posToSectionCoord(feet.y)) {
+            this.withBodyBox(act);
+            return;
+        }
+        AABB body = this.animal.bodyBoxInWorld();
+        Vec3 raised = new Vec3(feet.x, y, feet.z);
+        this.animal.setPosRaw(raised.x, raised.y, raised.z);
+        this.animal.setBoundingBox(body);
+        try {
+            act.run();
+        } finally {
+            Vec3 now = this.animal.position();
+            this.animal.setPos(now.equals(raised) ? feet : now);
+        }
     }
 
     /** Runs one act of vanilla in which this animal is as large as its body box. */

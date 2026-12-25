@@ -100,6 +100,23 @@ class JourneyStateTest {
         assertFalse(journey.isLate(MEMBER), "it is there");
     }
 
+    /** From 200 ticks on a member at its slot keeps it: that needs the time of each kind of end. */
+    @Test
+    void theTimeOfTheCloseUpIsKnownAlsoForADragAndForALateMember() {
+        JourneyState journey = new JourneyState();
+        journey.begin(JourneyPolicy.Kind.URGENT, 0, 64, 0);
+        journey.beginDrag(0, 64, 0);
+        for (int tick = 1; tick <= 201; tick++) {
+            journey.countStill(0, 0);
+            assertEquals(tick, journey.settledTicks(5000 + tick), "ticks that the leader stood");
+        }
+        journey.stop();
+        journey.noteLate(List.of(MEMBER), 5202);
+        assertFalse(
+                TravelOrder.mayChangeSlots(13, 1, 1, 11.8, journey.settledTicks(5300)),
+                "the close-up is over");
+    }
+
     @Test
     void aLateMemberThatTheStuckLadderDoesNotSetFreeGivesUp() {
         JourneyState journey = roaming();
@@ -187,7 +204,8 @@ class JourneyStateTest {
         JourneyState journey = roaming();
         assertTrue(journey.pathEnded(9, 0, 100));
         journey.leaderIsHeld(150);
-        // At tick 200 it is as near to its target as it ever comes, and then a block back and forth.
+        // At tick 200 it is as near to its target as it ever comes, and then a block back and
+        // forth.
         for (int now = 200; now < 1_400; now += 100) {
             assertTrue(journey.pathEnded(now % 200 == 0 ? 10 : 9, 0, now), "at tick " + now);
             journey.leaderIsHeld(now + 50);
@@ -272,8 +290,7 @@ class JourneyStateTest {
         assertEquals(20, HerdLeading.shoreBehind(trail, Double.NaN, 16.5), 1.0E-9);
         assertTrue(Double.isNaN(HerdLeading.shoreBehind(trail, Double.NaN, 21)));
         trail.record(26, 64, 0, LeaderTrail.Mark.SWIM, 0);
-        assertTrue(
-                Double.isNaN(HerdLeading.shoreBehind(trail, Double.NaN, 4)), "the leader swims");
+        assertTrue(Double.isNaN(HerdLeading.shoreBehind(trail, Double.NaN, 4)), "the leader swims");
     }
 
     @Test
@@ -302,8 +319,7 @@ class JourneyStateTest {
                     trail.record(
                             x, 64, 0, swims ? LeaderTrail.Mark.SWIM : LeaderTrail.Mark.NONE, 0);
                     if (swims) {
-                        journey.leaderSwims(
-                                trail.headArc(), HerdLeading.placeAhead(trail, x, 0));
+                        journey.leaderSwims(trail.headArc(), HerdLeading.placeAhead(trail, x, 0));
                     } else if (x >= bank + 0.6) {
                         journey.leaderIsOnLand(trail.headArc());
                     }
@@ -373,6 +389,33 @@ class JourneyStateTest {
     }
 
     @Test
+    void aLeaderIsInACrossingFromItsFirstSwimUntilItStandsOnLand() {
+        JourneyState journey = roaming();
+        assertFalse(journey.isInCrossing());
+        journey.leaderSwims(20, 20);
+        assertTrue(journey.isInCrossing());
+        journey.leaderIsOnLand(30);
+        assertFalse(journey.isInCrossing(), "the water lies behind it");
+        journey.leaderSwims(40, 40);
+        assertTrue(journey.isInCrossing(), "the next water");
+        journey.stop();
+        assertFalse(journey.isInCrossing());
+    }
+
+    /** Its members look each 20 ticks, but only while the land where they are ticks. */
+    @Test
+    void aLeaderIsFrozenWhenItsMembersSeeItForAHundredTicksWithNoLongPause() {
+        JourneyState journey = roaming();
+        for (int now = 1000; now < 1100; now += 20) {
+            assertFalse(journey.leaderStaysFrozen(now), "at tick " + now);
+        }
+        assertTrue(journey.leaderStaysFrozen(1100));
+        // The whole herd stood still for a day. Its members tick a moment before the leader.
+        assertFalse(journey.leaderStaysFrozen(25_000));
+        assertFalse(journey.leaderStaysFrozen(25_020));
+    }
+
+    @Test
     void aJourneyThatEndsBehindTheWaterKeepsItsRanksClosed() {
         JourneyState journey = roaming();
         journey.leaderSwims(20, 20);
@@ -436,7 +479,8 @@ class JourneyStateTest {
         assertTrue(journey.guardsYoung(MEMBER));
         assertFalse(journey.guardsYoung(OTHER), "the young is no guard");
         journey.stop();
-        assertTrue(journey.guardsYoung(MEMBER), "the herd grazes, and the young still cannot follow");
+        assertTrue(
+                journey.guardsYoung(MEMBER), "the herd grazes, and the young still cannot follow");
         journey.begin(JourneyPolicy.Kind.ROAM, 0, 64, 0);
         assertFalse(journey.guardsYoung(MEMBER), "the next journey");
     }

@@ -206,6 +206,36 @@ public final class HerdYoungGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A lone adult in reach of the young looks for a herd right after the young grew past half. The
+     * herd of the young's adult is out of its reach. It may start no herd with the young.
+     */
+    public static void nobodyStartsAHerdWithOneThatHasJustGrownPastHalf(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        List<Dinosaur> own = pairOf(helper, type, 4.5, 12.5);
+        DinoGroup herd = GroupManager.groupOf(own.getFirst());
+        Dinosaur young = onlyFollows(helper, type, 0.4, 12.5, 12.5);
+        Dinosaur loner = BabyGameTests.still(helper, type, 1, BabyGameTests.at(44.5, 12.5));
+        helper.startSequence()
+                .thenWaitUntil(() -> assertIsOfHerd(helper, young, herd))
+                .thenExecute(() -> {
+                    young.setNoAi(true);
+                    young.setPos(helper.absoluteVec(BabyGameTests.at(18.5, 12.5)));
+                    young.setGrowthFraction(0.6);
+
+                    join(helper, List.of(loner));
+                    helper.assertFalse(loner.hasGroup(), "it started a herd with the young");
+                    join(helper, List.of(young));
+                    helper.assertTrue(
+                            GroupManager.groupOf(young) == herd, "it is not in its adult's herd");
+                    join(helper, List.of(loner));
+                    helper.assertTrue(
+                            GroupManager.groupOf(loner) == herd, "the loner is out of reach");
+                })
+                .thenSucceed();
+    }
+
     /** The parent walks 12 blocks. At first an adult that is no parent is nearer to the baby. */
     public static void aBabyBelowAQuarterStillFollowsItsParentAsBefore(GameTestHelper helper) {
         BabyGameTests.prepare(helper);

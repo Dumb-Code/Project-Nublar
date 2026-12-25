@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.minecraft.core.BlockPos;
@@ -26,17 +31,10 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Where the last rung sets a stuck animal down. The floor is a layer of stone with its top at 0,
@@ -204,6 +202,23 @@ class SnapRungTest {
 
         this.world.fill(1, 1, 0, 1, 2, 0, Blocks.AIR.defaultBlockState());
         assertSpot(1.5, 1, 0.5, SnapRung.find(this.world, this.body(), feet, longReach));
+    }
+
+    /**
+     * The sky over the ring is open, so its top is free. The reach of the config goes up to 4
+     * blocks.
+     */
+    @Test
+    void theTopOfAHighWallIsNotTakenAtALongReach() {
+        this.closeRing();
+        Vec3 feet = new Vec3(0.5, 0, 0.5);
+        for (double longReach : new double[] {3, 4}) {
+            assertNull(SnapRung.find(this.world, this.body(), feet, longReach));
+        }
+
+        this.world.put(1, 1, 0, Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
+        this.world.put(1, 2, 0, Blocks.AIR.defaultBlockState());
+        assertSpot(1.5, 1.5, 0.5, SnapRung.find(this.world, this.body(), feet, 3));
     }
 
     /** The panel of an open trapdoor stands at the side of its block: nobody stands on it. */

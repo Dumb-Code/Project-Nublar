@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -184,6 +185,36 @@ class GapTurnsTest {
         assertEquals(500, now - turnTick, 5);
     }
 
+    /**
+     * The first herd is through and grazes. One of it walks to and fro right behind the gap, and
+     * nobody of it wants to come through again. So no other turn ends the wait of the second herd.
+     */
+    @Test
+    void whoWalksToAndFroBehindTheGapDoesNotHoldTheNextHerdForGood() {
+        Gap gap = new Gap();
+        this.count(gap.visitOf(this.herd), 0, true, 0);
+        gap.settleTurn(0, LEADERS);
+        int now = 0;
+        while (now < 1000 && !(now > 0 && gap.mayEnter(this.other, 5))) {
+            now += 5;
+            gap.visitOf(this.other).ask(now, 4);
+            this.count(gap.visitOf(this.herd), now % 10 == 0 ? 2 : 1, true, now);
+            gap.settleTurn(now, LEADERS);
+        }
+        assertEquals(310, now, 5);
+    }
+
+    /** One that walks 0.03 blocks per tick is on its way out for as long as it gets on. */
+    @Test
+    void whoWalksOutSlowlyHoldsTheNextHerdUntilItIsPast() {
+        Visit leaving = new Visit();
+        this.count(leaving, 0, true, 0);
+        for (int now = 5; now <= 600; now += 5) {
+            this.count(leaving, 0.03 * now, true, now);
+            assertEquals(0.03 * now, leaving.leavingBlocks(), 1.0E-9, "tick " + now);
+        }
+    }
+
     /** The gap ends at x = 53, and the leader walks on to the west. */
     @Test
     void theEdgeOfTheGapIsNotAheadOfALeaderThatHasComeOut() {
@@ -233,6 +264,47 @@ class GapTurnsTest {
         for (double x = -2.5; x < 6; x++) {
             assertSame(first, turns.gapAt(x, 64, 0.5), "x " + x);
         }
+    }
+
+    /** A passage through a hill, and one right above it: herds find both again and again. */
+    @Test
+    void twoGapsOnTwoFloorsKeepTheirCells() throws ReflectiveOperationException {
+        GapTurns turns = new GapTurns();
+        List<Place> low = List.of(new Place(new Vec3(0.5, 64, 0.5), 0, 1, 2));
+        List<Place> high = List.of(new Place(new Vec3(0.5, 72, 0.5), 0, 1, 2));
+        Gap lower = turns.gapWith(low);
+        Gap upper = turns.gapWith(high);
+        assertNotSame(lower, upper);
+        for (int look = 0; look < 100; look++) {
+            assertSame(lower, turns.gapWith(low));
+            assertSame(upper, turns.gapWith(high));
+            assertSame(lower, turns.gapAt(0.5, 64, 0.5), "the lower floor");
+            assertSame(upper, turns.gapAt(0.5, 72, 0.5), "the upper floor");
+        }
+        assertNull(turns.gapAt(0.5, 68, 0.5), "between the floors");
+        assertEquals(1, countPlaces(lower));
+        assertEquals(1, countPlaces(upper));
+    }
+
+    /** Each of the two reaches over the middle of the other one, so it takes cells from it. */
+    @Test
+    void twoWideGapsBesideEachOtherNoteEachPlaceOnce() throws ReflectiveOperationException {
+        GapTurns turns = new GapTurns();
+        Gap first = turns.gapWith(List.of(narrow(0.5, 0.5, 3)));
+        Gap second = turns.gapWith(List.of(narrow(3.5, 0.5, 3)));
+        assertNotSame(first, second);
+        for (int look = 0; look < 100; look++) {
+            assertSame(first, turns.gapWith(List.of(narrow(0.5, 0.5, 3))));
+            assertSame(second, turns.gapWith(List.of(narrow(3.5, 0.5, 3))));
+        }
+        assertEquals(1, countPlaces(first));
+        assertEquals(1, countPlaces(second));
+    }
+
+    private static int countPlaces(Gap gap) throws ReflectiveOperationException {
+        Field places = Gap.class.getDeclaredField("places");
+        places.setAccessible(true);
+        return ((List<?>) places.get(gap)).size();
     }
 
     /** A place of a way to the south, as wide to each side as {@code reach}. */
@@ -433,6 +505,23 @@ class GapTurnsTest {
             }
         }
         assertArrayEquals(new int[] {600, 600, 600}, turns);
+    }
+
+    /** Two herds wait when the first one is through, and the heavier one came later. */
+    @Test
+    void whenTheFirstHerdIsThroughTheOneThatHasWaitedLongestGoesNext() {
+        Claim light = new Claim(this.other, LIGHT, 2, false, false, 5);
+        Claim heavy = new Claim(new DinoGroup(6), HEAVY, 3, false, false, 50);
+        Claim first = inside(this.herd, HEAVY, 1, true);
+        this.turn.settle(5, List.of(first, light));
+        this.turn.settle(50, List.of(first, light, heavy));
+        assertSame(this.herd, this.turn.first());
+
+        this.turn.settle(55, List.of(light, heavy));
+        assertSame(this.other, this.turn.first());
+        // Its leader is still on its way to the gap.
+        this.turn.settle(60, List.of(light, heavy));
+        assertSame(this.other, this.turn.first());
     }
 
     // The lane of the herd that waits.

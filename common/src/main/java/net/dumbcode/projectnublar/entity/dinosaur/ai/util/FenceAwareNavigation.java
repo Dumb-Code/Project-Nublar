@@ -163,7 +163,9 @@ public class FenceAwareNavigation extends GroundPathNavigation
 
     /**
      * Runs vanilla's search, or gives the path in use back when it goes to one of the goals.
-     * Vanilla notes the goal and the range of a new path for its next plan.
+     * Vanilla notes the goal and the range of a new path for its next plan. It takes the noted goal for that of the
+     * path in use, also when the animal only looked for that path and never set off on it. Then the path in use is
+     * no answer.
      *
      * @param visitedShare the part of the places that the search may look at
      * @param mayGiveBack  whether the path in use can be the answer
@@ -172,7 +174,8 @@ public class FenceAwareNavigation extends GroundPathNavigation
                                    int reachRange, float maxPathLength, float visitedShare,
                                    boolean mayGiveBack) {
         Path inUse = this.path;
-        if (!mayGiveBack) {
+        boolean goesToNotedGoal = inUse != null && inUse.getTarget().equals(this.getTargetPos());
+        if (!mayGiveBack || !goesToNotedGoal) {
             this.path = null;
         }
         this.setMaxVisitedNodesMultiplier(visitedShare);

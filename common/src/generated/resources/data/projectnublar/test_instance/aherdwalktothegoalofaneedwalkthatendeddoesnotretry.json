@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "projectnublar:growth",
+  "environment": "projectnublar:aherdwalktothegoalofaneedwalkthatendeddoesnotretry",
   "function": "projectnublar:aherdwalktothegoalofaneedwalkthatendeddoesnotretry",
   "max_ticks": 200,
   "sky_access": true,

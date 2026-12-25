@@ -556,7 +556,12 @@ public final class BodyFit {
     boolean isFreeAt(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
         AABB box = boxAt(walker, x, z, feetY, feetY + walker.getBbHeight());
         return BlockReads.isFreeFor(
-                level, walker, box, ThinCover.readAsAir(walker), walker.blockFilter());
+                level,
+                walker,
+                box,
+                ThinCover.readAsAir(walker),
+                walker.blockFilter(),
+                contextOf(walker));
     }
 
     /** Whether a block is a door that stands open. */

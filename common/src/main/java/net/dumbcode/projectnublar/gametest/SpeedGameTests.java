@@ -5,12 +5,15 @@ import it.unimi.dsi.fastutil.doubles.DoubleList;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.cow.Cow;
@@ -253,12 +256,18 @@ public final class SpeedGameTests {
                 .thenWaitUntil(run::assertRestsAtGoal)
                 .thenExecute(() -> {
                     double before = run.greatestStep(place -> place.x < corner.x - 2);
+                    // Still in its row, so it has not begun to turn.
+                    double inRow =
+                            run.leastStep(place ->
+                                    place.distanceTo(corner) < 1 && place.z < corner.z + 0.3);
                     double atCorner = run.leastStep(place -> place.distanceTo(corner) < 1);
                     double after = run.greatestStep(place -> place.z > corner.z + 2);
-                    String speeds = before + ", " + atCorner + " and " + after;
+                    String speeds = before + ", " + inRow + ", " + atCorner + " and " + after;
                     helper.assertTrue(
                             before >= 0.29 && after >= 0.29,
                             "it does not run before and after the corner: " + speeds);
+                    helper.assertTrue(
+                            inRow <= 0.25, "it does not brake before it turns: " + speeds);
                     helper.assertTrue(
                             atCorner <= 0.13, "it does not slow down at the corner: " + speeds);
                     helper.assertTrue(
@@ -528,6 +537,110 @@ public final class SpeedGameTests {
                             helper.assertFalse(
                                     control.isSelfPropelled(), "its roll-out costs stamina");
                         })
+                .thenSucceed();
+    }
+
+    /** The way of a player who walks, in blocks per tick. */
+    private static final double PLAYER_STEP = 0.216;
+
+    /**
+     * A Tyrannosaurus stands beside a cow, which is 60 degrees off its way, and turns to it. Then
+     * the cow walks off at the pace of a player. The hunter follows it, and the cow stays in the
+     * reach of a bite that has begun. Before, only its body turned: it ran on 60 degrees beside the
+     * cow, and its body swung away from it.
+     */
+    public static void aHunterRunsAfterThePreyBesideItInTheWayThatItsBodyFaces(
+            GameTestHelper helper) {
+        Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
+        Cow prey = preyThatItLooksAt(helper, hunter, 60);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            setStamina(hunter.animal, 1F);
+                            BrainUtil.setTargetOfEntity(hunter.animal, prey);
+                        })
+                .thenWaitUntil(() -> assertFaces(helper, hunter.animal, prey, 5))
+                .thenExecuteFor(
+                        40,
+                        () -> {
+                            prey.setPos(prey.position().add(PLAYER_STEP, 0, 0));
+                            assertFaces(helper, hunter.animal, prey, 20);
+                            helper.assertTrue(
+                                    hunter.animal.isWithinBiteReach(prey, 1),
+                                    "a bite misses the cow now");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A Tyrannosaurus looks at a cow behind it until its body faces it. Then the cow is out of
+     * reach, and it runs after it. Before, its body swung back to its old way first.
+     */
+    public static void aHunterStartsItsChaseFromTheWayThatItsBodyFaces(GameTestHelper helper) {
+        Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
+        Cow prey = preyThatItLooksAt(helper, hunter, 135);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(LandPathGameTests.STAND_TICKS)
+                .thenWaitUntil(() -> assertFaces(helper, hunter.animal, prey, 5))
+                .thenExecute(() -> {
+                    setStamina(hunter.animal, 1F);
+                    prey.setPos(prey.position().add(12, 0, 0));
+                    BrainUtil.setTargetOfEntity(hunter.animal, prey);
+                    hunter.sendAhead(hunter.animal.runModifier());
+                })
+                .thenExecuteFor(40, () -> assertFaces(helper, hunter.animal, prey, 10))
+                .thenSucceed();
+    }
+
+    /**
+     * A cow with no AI 2 blocks before the way of the test. The hunter looks at it all the time.
+     */
+    private static Cow preyThatItLooksAt(GameTestHelper helper, Walk hunter, float offItsWay) {
+        // Before its first tick a body takes a yaw with no turn.
+        hunter.animal.setYRot(AHEAD + offItsWay);
+        hunter.animal.setYBodyRot(AHEAD + offItsWay);
+        hunter.animal.setYHeadRot(AHEAD + offItsWay);
+        Cow prey = helper.spawn(EntityTypes.COW, new BlockPos(START_X + 2, FLOOR_Y, 12));
+        prey.setNoAi(true);
+        helper.onEachTick(() -> hunter.animal.getLookControl().setLookAt(prey));
+        return prey;
+    }
+
+    private static void assertFaces(
+            GameTestHelper helper, Dinosaur hunter, Cow prey, double mostDegrees) {
+        Vec3 way = prey.position().subtract(hunter.position());
+        float yaw = (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90F;
+        float beside = Mth.degreesDifferenceAbs(hunter.yBodyRot, yaw);
+        helper.assertTrue(
+                beside <= mostDegrees, "its body faces " + beside + " degrees beside the cow");
+    }
+
+    /**
+     * Slowness V leaves a quarter of its speed, so its slowest walk needs a modifier over 1. A
+     * tired animal walks too: 0.028 blocks per tick. Before, it crept with still legs.
+     */
+    public static void aSlowedTiredGallimimusStillWalks(GameTestHelper helper) {
+        Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), 12);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            walk.animal.addEffect(
+                                    new MobEffectInstance(MobEffects.SLOWNESS, 400, 4));
+                            setStamina(walk.animal, 0.3F);
+                            walk.sendAhead(1);
+                        })
+                .thenIdle(40)
+                .thenExecuteFor(
+                        40,
+                        () ->
+                                helper.assertTrue(
+                                        GroundSpeed.isWalk(walk.lastStep() * 1.05, 0),
+                                        "it moves only " + walk.lastStep()))
                 .thenSucceed();
     }
 

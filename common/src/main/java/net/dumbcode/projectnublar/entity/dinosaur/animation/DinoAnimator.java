@@ -19,7 +19,6 @@ import com.geckolib.animation.state.AnimationTest;
 import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.KeyFrameEvent;
 import com.geckolib.cache.animation.Animation;
-import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
 import com.geckolib.model.GeoModel;
@@ -360,8 +359,9 @@ public final class DinoAnimator {
 
     /**
      * Follows the server's turn intent, the one sign of a turn on the spot: the gait of such an animal stands. Like a
-     * gait, a turn lasts at least {@link MovementGait#HOLD_TICKS} before it changes. Each counts for itself: a turn can
-     * start while the last walk still blends out, and it goes on from the pose that shows
+     * gait, a turn lasts at least {@link MovementGait#HOLD_TICKS} before it changes. The time between two turns has no
+     * such least length: a short turn would be over before its legs step. Each counts for itself: a turn can start while
+     * the last walk still blends out, and it goes on from the pose that shows
      * ({@link RestartableAnimationController#blendsFromFadingPose}).
      */
     private void followTurn() {
@@ -369,7 +369,7 @@ public final class DinoAnimator {
         if (this.turnTicks < MovementGait.HOLD_TICKS) {
             this.turnTicks++;
         }
-        if (wanted != this.turn && this.turnTicks >= MovementGait.HOLD_TICKS) {
+        if (wanted != this.turn && (this.turn == TurnIntent.NONE || this.turnTicks >= MovementGait.HOLD_TICKS)) {
             this.turn = wanted;
             this.turnTicks = 0;
             this.turnPose = findTurnPose(wanted);
@@ -420,10 +420,8 @@ public final class DinoAnimator {
         if (intent == TurnIntent.NONE) {
             return null;
         }
-        BakedAnimations clips = DinoAnimationAvailability.loadedFileOf(this.dinosaur.drawnModel());
         RawAnimation pose = intent == TurnIntent.LEFT ? TURN_LEFT_POSE : TURN_RIGHT_POSE;
-        return clips != null && clips.getAnimation(pose.getAnimationStages().getFirst().animationName()) != null
-                ? pose : null;
+        return this.clips.hasClip(pose.getAnimationStages().getFirst().animationName()) ? pose : null;
     }
 
     /** Whether the walk or the run clip plays: for the gait, or for a turn on the spot. */

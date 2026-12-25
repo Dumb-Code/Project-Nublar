@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amemberthatisheldbackdoesnotwanttomove",
+  "function": "projectnublar:amemberthatisheldbackdoesnotwanttomove",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

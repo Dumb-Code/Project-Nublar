@@ -57,8 +57,8 @@ public final class SearchCount {
      * enable(false)}: the count goes on while another test still uses it, and it is empty again
      * when the last one ends. So read {@link #searches} before you turn it off.
      *
-     * <p>A test that fails leaves the count on. That costs memory only, because each test reads the
-     * searches of its own animals.
+     * <p>The list grows as long as the count is on. So a GameTest turns it on with {@code
+     * TestCleanup.countSearches}, which turns it off also after a test that failed or was stopped.
      */
     public static void enable(boolean on) {
         users = Math.max(0, on ? users + 1 : users - 1);

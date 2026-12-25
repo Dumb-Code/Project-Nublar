@@ -1643,7 +1643,8 @@ public final class GrowthGameTests {
                 .thenSucceed();
     }
 
-    private static Dinosaur useSpawnEgg(
+    /** Spawns an animal from an item with entity data, as a spawn egg does. */
+    static Dinosaur useSpawnEgg(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             CompoundTag data,

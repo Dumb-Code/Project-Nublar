@@ -103,8 +103,11 @@ final class TravelFollow implements FollowFormation.Follower {
         TAIL
     }
 
-    private final FollowFormation.Headway headway = new FollowFormation.Headway();
+    private final FollowFormation.Headway headway;
     private Aim aim = Aim.SLOT;
+
+    /** Its place in the travel order in this tick ({@link #noteRank}). */
+    private int rank;
 
     /** Last tick's arc on the trail, the hint for the next projection; NaN on entering. */
     private double lastArc = Double.NaN;
@@ -161,6 +164,15 @@ final class TravelFollow implements FollowFormation.Follower {
     private final MateView.Progress towardMates = new MateView.Progress();
     private final double[] meanOffset = new double[2];
 
+    TravelFollow() {
+        this(new FollowFormation.Headway());
+    }
+
+    /** Makes one that gets on with this headway, for unit tests. */
+    TravelFollow(FollowFormation.Headway headway) {
+        this.headway = headway;
+    }
+
     @Override
     public FollowFormation.Headway headway() {
         return this.headway;
@@ -211,9 +223,11 @@ final class TravelFollow implements FollowFormation.Follower {
             this.headway.rest(control, Double.NaN, now);
             return;
         }
+        this.noteRank(
+                group.rank(animal.getUUID()), group.journey().closesUp(animal.getUUID()), now);
         double arc = this.placeOnTrail(animal, trail);
         control.setSwimAllowed(HerdLeading.mayEnterWater(animal, trail, arc));
-        double ahead = arc + TravelOrder.LOOK_AHEAD + TravelOrder.ROOM_AHEAD;
+        double ahead = arc + TravelOrder.SLOT_ROOM_AHEAD;
         control.setInFile(TravelOrder.isSingleFile(trail, arc, ahead, animal.spacingWidth()));
         if (this.leaveWater(level, animal, group, control, arc, now)) {
             return;
@@ -230,8 +244,24 @@ final class TravelFollow implements FollowFormation.Follower {
         if (slot < trail.tailArc()) {
             this.walkWithNoSlot(level, animal, group, leader, control, slot, arc, now);
         } else if (!this.closeUp(level, animal, group, control, slot, arc, now)) {
-            this.walkToSlot(level, animal, group, leader, control, slot, arc, now);
+            // It can have changed slots with a mate in this tick.
+            double ownSlot = group.targetArcOf(animal.getUUID());
+            this.walkToSlot(level, animal, group, leader, control, ownSlot, arc, now);
         }
+    }
+
+    /**
+     * Notes the place in the travel order. Another place is another slot, also when a mate changed
+     * with this member. While the herd closes up a path leads to the slot itself, so one that is
+     * asked to the old slot is given up. On the way it leads to a place of the trail and stays.
+     *
+     * @param closesUp whether the member goes to its slot at the end of a journey
+     */
+    void noteRank(int newRank, boolean closesUp, long now) {
+        if (closesUp && newRank != this.rank) {
+            this.headway.restart(now);
+        }
+        this.rank = newRank;
     }
 
     /**
@@ -337,6 +367,10 @@ final class TravelFollow implements FollowFormation.Follower {
             this.closeHole(level, animal, group, control, slot, arc, now);
         }
         control.steerTo(target.x(), target.z(), target.speed());
+        if (group.rank(animal.getUUID()) != this.rank) {
+            // It changed places in this tick: a path now would go by the slot that it gave away.
+            return;
+        }
         // P13a: a paused journey (the leader rests) counts as a standing leader; the straggler wait
         // no longer stops the leader (a slow walk, ruling 3a).
         boolean leaderStands = group.journey().leaderStands();
@@ -557,26 +591,23 @@ final class TravelFollow implements FollowFormation.Follower {
         if (!group.journey().closesUp(animal.getUUID())) {
             return false;
         }
+        double ownSlot = slot;
         double away = group.blocksFromSlot(animal);
-        if (!TravelOrder.goesStraightToSlot(slot, arc, away)) {
+        if (!TravelOrder.goesStraightToSlot(ownSlot, arc, away)) {
             return false;
         }
-        if ((now + animal.getId()) % CHANGE_LOOK_TICKS == 0) {
-            // The ways of both together get shorter, so nobody has to cross the way of the other.
-            long settled = group.journey().settledTicks(now);
-            this.changeSlots(
-                    level,
-                    animal,
-                    group,
-                    away,
-                    (mate, mateAway, toMateSlot, mateToSlot) ->
-                            TravelOrder.shouldChangeSlots(away, mateAway, toMateSlot, mateToSlot)
-                                    && TravelOrder.mayChangeSlots(
-                                            away, mateAway, toMateSlot, mateToSlot, settled));
+        if ((now + animal.getId()) % CHANGE_LOOK_TICKS == 0
+                && this.changeSlotsAtTheEnd(level, animal, group, away, now)) {
+            // From this tick on it goes to its new slot.
+            ownSlot = group.targetArcOf(animal.getUUID());
+            away = group.blocksFromSlot(animal);
+            if (!TravelOrder.goesStraightToSlot(ownSlot, arc, away)) {
+                return false;
+            }
         }
         this.aimAt(Aim.SLOT_AT_THE_END, now);
         double lane = group.laneOffsetOf(animal.getUUID());
-        TravelOrder.Target place = TravelOrder.slot(group.trail(), slot, lane);
+        TravelOrder.Target place = TravelOrder.slot(group.trail(), ownSlot, lane);
         double speed = TravelOrder.followSpeed(away - JourneyPolicy.ARRIVED_BLOCKS);
         control.steerTo(place.x(), place.z(), speed);
         if (away <= FollowFormation.FALLBACK_CLOSE_ENOUGH) {
@@ -585,9 +616,33 @@ final class TravelFollow implements FollowFormation.Follower {
             this.headway.rest(control, Double.NaN, now);
         } else if (this.headway.wantsPath(
                 animal, control, -away, waitsOnPurpose(level, animal, group, control), now)) {
-            this.askPathOnTrail(level, animal, group, control, slot, now);
+            this.askPathOnTrail(level, animal, group, control, ownSlot, now);
         }
         return true;
+    }
+
+    /**
+     * Changes slots with a mate when the ways of both together get shorter, so nobody has to cross
+     * the way of the other.
+     *
+     * @return whether it has another slot now
+     */
+    private boolean changeSlotsAtTheEnd(
+            ServerLevel level, Dinosaur animal, DinoGroup group, double away, long now) {
+        long settled = group.journey().settledTicks(now);
+        this.changeSlots(
+                level,
+                animal,
+                group,
+                away,
+                (mate, mateAway, toMateSlot, mateToSlot) ->
+                        TravelOrder.shouldChangeSlots(away, mateAway, toMateSlot, mateToSlot)
+                                && TravelOrder.mayChangeSlots(
+                                        away, mateAway, toMateSlot, mateToSlot, settled));
+        int newRank = group.rank(animal.getUUID());
+        boolean isChanged = newRank != this.rank;
+        this.noteRank(newRank, true, now);
+        return isChanged;
     }
 
     /** {@link TravelOrder#waitsOnPurpose} for the mate to which the member yields in this tick. */

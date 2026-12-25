@@ -20,4 +20,12 @@ public final class DebugFlags {
 
     private DebugFlags() {
     }
+
+    /**
+     * Puts the server's switches back. The entry point of each loader calls it when a server has stopped, so
+     * in single player they do not go on in the next world.
+     */
+    public static void forgetServer() {
+        fixedTravelSpacing = false;
+    }
 }

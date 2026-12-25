@@ -193,6 +193,47 @@ class StuckLadderTest {
         assertFalse(StuckLadder.isStepSafe(air, box, 2.5, BlockFilter.VANILLA));
     }
 
+    /**
+     * The body stands beside a corner of the block with the cactus and goes on past that corner on
+     * a slant. It touches the block at neither end of the step. The same in the four directions.
+     */
+    @Test
+    void aSlantedStepDoesNotCutTheCornerOfABlockWithACactus() {
+        double slant = Math.sqrt(0.5);
+        Vec3 from = new Vec3(0, 0, 0.25);
+        Vec3 to = from.add(slant, 0, slant);
+        Vec3 cactus = new Vec3(1, 0, 0);
+        for (int turn = 0; turn < 4; turn++) {
+            BlockGetter blocks = new OneCactus(BlockPos.containing(HERE.add(cactus)));
+            Vec3 start = HERE.add(from);
+            Vec3 end = HERE.add(to);
+            AABB last = boxAt(end.x, 0, end.z);
+            assertTrue(StuckLadder.isStepSafe(blocks, last, 0, BlockFilter.VANILLA), "its end");
+            assertTrue(StuckLadder.cutsHazard(blocks, raptor(), start, end), "turn " + turn);
+            assertFalse(StuckLadder.cutsHazard(EmptyBlockGetter.INSTANCE, raptor(), start, end));
+            // The next step leads away from the cactus.
+            Vec3 next = end.add(end).subtract(start);
+            assertFalse(StuckLadder.cutsHazard(blocks, raptor(), end, next));
+            from = turned(from);
+            to = turned(to);
+            cactus = turned(cactus);
+        }
+        BlockGetter blocks = new OneCactus(BlockPos.ZERO);
+        assertFalse(
+                StuckLadder.cutsHazard(blocks, raptor(), HERE, HERE.add(slant, 0, slant)),
+                "it stands in the cactus and leaves it");
+    }
+
+    /** A quarter turn round the middle. */
+    private static Vec3 turned(Vec3 way) {
+        return new Vec3(-way.z, 0, way.x);
+    }
+
+    private static SnapRung.Body raptor() {
+        return new SnapRung.Body(
+                2 * HALF_WIDTH, HEIGHT, BlockFilter.VANILLA, box -> true, (level, pos) -> false);
+    }
+
     private static Ground lanesWith(@Nullable BlockPos cactus) {
         BlockGetter blocks = new OneCactus(cactus);
         return (from, x, z) ->

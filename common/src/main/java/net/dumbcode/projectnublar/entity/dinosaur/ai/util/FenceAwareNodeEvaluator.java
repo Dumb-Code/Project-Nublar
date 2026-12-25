@@ -183,6 +183,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private @Nullable BlockPos avoided;
     /** At how many nodes the search looked for neighbours. */
     private int visitedNodes;
+    /** Whether the last search came to a swim node, so that it had the limit of the path finder. */
+    private boolean cameToWater;
     /** How many nodes the next searches look at while they come to no swim node. */
     private int landNodes = Integer.MAX_VALUE;
     /** The places of the last search whose footprint holds an open door. */
@@ -301,6 +303,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.from = null;
         this.filter = BlockFilter.VANILLA;
         this.readAsAir = NO_BLOCK;
+        this.cameToWater = !this.swimNodes.isEmpty();
         this.swimNodes.clear();
         this.water.clear();
         super.done();
@@ -339,6 +342,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     /** Returns at how many nodes the last search looked for neighbours. */
     int visitedNodes() {
         return this.visitedNodes;
+    }
+
+    /** Returns whether the last search came to water in which the animal swims ({@link #setLandNodes}). */
+    boolean cameToWater() {
+        return this.cameToWater;
     }
 
     /** Sets the cell that the next searches go round when there is another way; null for none. */

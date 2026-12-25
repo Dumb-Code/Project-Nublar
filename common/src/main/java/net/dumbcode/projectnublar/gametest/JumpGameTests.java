@@ -186,6 +186,36 @@ public final class JumpGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Its walk ends while it is in the air, so it stands where the jump ends. Before, it took up
+     * the speed of the flight again and walked on.
+     */
+    public static void aJumpWhoseWalkHasEndedEndsInAStand(GameTestHelper helper) {
+        setLedge(helper, LINE_X, 2);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        Vec3[] landing = new Vec3[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, raptor, ON_LEDGE))
+                .thenWaitUntil(jumps::assertJumping)
+                .thenExecute(() -> raptor.getNavigation().stop())
+                .thenWaitUntil(() -> {
+                    jumps.assertNotJumping();
+                    landing[0] = place(helper, raptor);
+                    helper.assertTrue(landing[0].x > LINE_X, "it landed at " + landing[0]);
+                })
+                .thenExecuteFor(
+                        5,
+                        () -> {
+                            double blocks = place(helper, raptor).distanceTo(landing[0]);
+                            helper.assertTrue(
+                                    raptor.zza <= 0 && blocks < 0.02,
+                                    "it goes on for " + blocks + " blocks after its landing");
+                        })
+                .thenSucceed();
+    }
+
     public static void aGallimimusHatchlingDoesNotJumpATwoBlockRise(GameTestHelper helper) {
         setLedge(helper, LINE_X, 2);
         staysBefore(helper, 0, ON_LEDGE);
@@ -878,9 +908,9 @@ public final class JumpGameTests {
     }
 
     /**
-     * The leader walks to a place behind the fence, and the others follow it on their own. A roaming
-     * journey jumps only in open ground with no fence, and vanilla closes the arena with barriers. So
-     * the test says that this ground is open.
+     * The leader walks to a place behind the fence, and the others follow it on their own. A
+     * roaming journey jumps only in open ground with no fence, and vanilla closes the arena with
+     * barriers. So the test says that this ground is open.
      */
     private static void herdGoesOverTheFence(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {

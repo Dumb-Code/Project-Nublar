@@ -117,7 +117,7 @@ record DoorAim(Direction way, double doorCentre, double line) {
      * <p>It reads the doors again at each call, so a door that closes ends this at once. It reads
      * no block when no {@link DoorNode} is near. It goes on past the path nodes beside which the
      * body already is: vanilla asks the body to come within half its width of a node, and the line
-     * can lie farther from it.
+     * can lie farther from it. So the path can be at its end afterwards.
      *
      * @param level the blocks to read
      * @param path the path that the body walks on, not at its end

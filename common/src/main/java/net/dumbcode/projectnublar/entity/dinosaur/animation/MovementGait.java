@@ -13,7 +13,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
  *   <li>the gait reads an exponential average of the ground speed ({@link #SMOOTHING}), and one tick counts at most
  *       {@link #MAX_GROUND_SPEED};</li>
  *   <li>a gait lasts at least {@link #HOLD_TICKS} before the next change (the first change after a long stand is
- *       free);</li>
+ *       free). A stand ends sooner when the body speeds up for two ticks in a row: the legs go on from the pose that
+ *       shows, and do not slide until the hold ends;</li>
  *   <li>walk or run uses the {@link RunGait} hysteresis on the smoothed speed.</li>
  * </ul>
  * The leg cycle's target rate is the ground speed over the speed the clip was made for ({@link #authoredSpeed}:
@@ -222,7 +223,7 @@ public final class MovementGait {
      * @param run         the run clip, as in {@link #tick}
      */
     public void swimTick(double groundSpeed, double attribute, LegClip walk, LegClip run) {
-        advance(groundSpeed, attribute, walk, run, SWIMMING_SPEED);
+        advance(groundSpeed, attribute, walk, run, SWIMMING_SPEED, false);
     }
 
     /**
@@ -235,11 +236,19 @@ public final class MovementGait {
      */
     public void tick(double groundSpeed, double attribute, LegClip walk, LegClip run) {
         boolean speedsUp = groundSpeed >= STARTING_SPEED && groundSpeed > this.groundSpeed * SPEEDING_UP_FACTOR;
-        advance(groundSpeed, attribute, walk, run, speedsUp || this.spedUp ? 0D : MOVING_SPEED);
+        advance(groundSpeed, attribute, walk, run, speedsUp || this.spedUp ? 0D : MOVING_SPEED,
+                speedsUp && this.spedUp);
         this.spedUp = speedsUp;
     }
 
-    private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed) {
+    /**
+     * One client tick.
+     *
+     * @param movingSpeed the average ground speed from which on the body moves
+     * @param walksAgain  whether the body has begun to walk again, so that a stand does not wait for its hold
+     */
+    private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed,
+            boolean walksAgain) {
         double step = Math.min(groundSpeed, MAX_GROUND_SPEED);
         this.groundSpeed += SMOOTHING * (evened(step) - this.groundSpeed);
         this.brakingTicks = step < this.legSpeed * (1D - BRAKING_SHARE)
@@ -256,7 +265,8 @@ public final class MovementGait {
             this.heldTicks++;
         }
         Gait previous = this.gait;
-        if (wanted != this.gait && this.heldTicks >= HOLD_TICKS) {
+        boolean mayChange = this.heldTicks >= HOLD_TICKS || walksAgain && this.gait == Gait.IDLE;
+        if (wanted != this.gait && mayChange) {
             this.gait = wanted;
             this.heldTicks = 0;
         }

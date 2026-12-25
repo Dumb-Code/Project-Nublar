@@ -1,8 +1,11 @@
 package net.dumbcode.projectnublar.world;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectRBTreeMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectSortedMap;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -18,9 +21,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>A search can have more than one gate, such as the one of its herd and the one of its level.
  * {@link #admitAll} asks them together, and a place of each is spent only when every gate has one.
  *
- * <p>An asker that is refused waits in the line of the gate that had no place, and there it comes
- * before each later asker. A place in the line belongs to an asker that asks again: it is lost when
- * the last ask is more than {@value #SILENT_TICKS} ticks old.
+ * <p>An asker that is refused gets a number and waits in the line of the gate that had no place. It
+ * keeps its number for the lines of its other gates, and each line goes by the numbers. So two
+ * askers stand in the same order in each line, and none waits for one that waits for it. A place in
+ * the line belongs to an asker that asks again: it is lost when the last ask is more than {@value
+ * #SILENT_TICKS} ticks old.
  *
  * <p>Cost: an ask looks at no more askers than the gate has places in a tick, and each silent asker
  * leaves the line once. The server thread only.
@@ -32,10 +37,19 @@ public final class SearchAdmission {
     /** The gates of the levels. A gate holds nothing of its level, so a closed level goes. */
     private static final Map<ServerLevel, SearchAdmission> OF_LEVELS = new WeakHashMap<>();
 
+    /** The number of the next asker that is refused, for the gates of all levels. */
+    private static long nextNumber;
+
     private final int ticksBetweenGrants;
 
-    /** The askers that wait, the first one first. */
-    private final Map<UUID, Place> line = new LinkedHashMap<>();
+    /** The askers that wait. */
+    private final Map<UUID, Place> places = new HashMap<>();
+
+    /** The places that count in this tick, by their numbers: the first one first. */
+    private final Long2ObjectSortedMap<Place> line = new Long2ObjectRBTreeMap<>();
+
+    /** The places that count again in the next tick: another gate held their askers back. */
+    private final List<Place> heldBack = new ArrayList<>();
 
     /** The time from which each asker waits for its next grant; empty for a gate with no wait. */
     private final Map<UUID, Long> waitStarts = new HashMap<>();
@@ -46,12 +60,13 @@ public final class SearchAdmission {
 
     /** A place in the line. */
     private static final class Place {
+        private final UUID asker;
+        private final long number;
         private long lastAsk;
 
-        /** The last tick in which another gate held the asker back: then the place counts not. */
-        private long heldBackAt = Long.MIN_VALUE;
-
-        private Place(long gameTime) {
+        private Place(UUID asker, long number, long gameTime) {
+            this.asker = asker;
+            this.number = number;
             this.lastAsk = gameTime;
         }
 
@@ -88,7 +103,7 @@ public final class SearchAdmission {
     /**
      * Asks for one search. When each gate has a place for the asker, one place of each is spent,
      * and the search must run in this tick. Else no place is spent, and the asker waits in the line
-     * of the first gate that had none.
+     * of the first gate that had none, by the number of its first refusal.
      *
      * @param asker the id of the animal
      * @param gameTime the game time now
@@ -97,17 +112,18 @@ public final class SearchAdmission {
      */
     public static boolean admitAll(UUID asker, long gameTime, SearchAdmission... gates) {
         for (SearchAdmission gate : gates) {
+            gate.beginTick(gameTime);
             gate.noteAsk(asker, gameTime);
         }
         for (SearchAdmission gate : gates) {
             if (!gate.hasPlaceInTurn(asker, gameTime)) {
-                holdBack(asker, gameTime, gate, gates);
-                gate.waitInLine(asker, gameTime);
+                gate.waitInLine(asker, numberOf(asker, gates), gameTime);
+                holdBack(asker, gate, gates);
                 return false;
             }
         }
         for (SearchAdmission gate : gates) {
-            gate.line.remove(asker);
+            gate.leaveLine(asker);
             gate.spend(asker, gameTime);
         }
         return true;
@@ -122,6 +138,7 @@ public final class SearchAdmission {
      */
     public static boolean admitNoQueue(UUID asker, long gameTime, SearchAdmission... gates) {
         for (SearchAdmission gate : gates) {
+            gate.beginTick(gameTime);
             if (!gate.hasPlaceForNewcomer(asker, gameTime)) {
                 return false;
             }
@@ -138,7 +155,7 @@ public final class SearchAdmission {
      */
     public static void withdraw(UUID asker, SearchAdmission... gates) {
         for (SearchAdmission gate : gates) {
-            gate.line.remove(asker);
+            gate.leaveLine(asker);
         }
     }
 
@@ -147,7 +164,7 @@ public final class SearchAdmission {
      * the wait is over it has no place in the line.
      */
     public void restartWait(UUID asker, long gameTime) {
-        this.line.remove(asker);
+        this.leaveLine(asker);
         if (this.ticksBetweenGrants > 0) {
             this.waitStarts.put(Objects.requireNonNull(asker, "asker"), gameTime);
         }
@@ -155,37 +172,73 @@ public final class SearchAdmission {
 
     /** Drops an asker that is gone: its place in the line and the time of its last grant. */
     public void forget(UUID asker) {
-        this.line.remove(asker);
+        this.leaveLine(asker);
         this.waitStarts.remove(asker);
+    }
+
+    /**
+     * Begins a tick at the first ask in it: all places are free, and each one in the line counts.
+     */
+    private void beginTick(long gameTime) {
+        if (gameTime == this.tick) {
+            return;
+        }
+        this.tick = gameTime;
+        this.spent = 0;
+        for (Place place : this.heldBack) {
+            if (this.places.get(place.asker) == place) {
+                this.line.put(place.number, place);
+            }
+        }
+        this.heldBack.clear();
     }
 
     /** An asker keeps its places while it asks, also where another gate holds it back. */
     private void noteAsk(UUID asker, long gameTime) {
-        Place place = this.line.get(asker);
+        Place place = this.places.get(asker);
         if (place == null) {
             return;
         }
         if (place.isSilent(gameTime)) {
-            this.line.remove(asker);
+            this.leaveLine(asker);
         } else {
             place.lastAsk = gameTime;
         }
     }
 
+    private void leaveLine(UUID asker) {
+        Place place = this.places.remove(asker);
+        if (place != null) {
+            this.line.remove(place.number);
+        }
+    }
+
     /** Frees for this tick the places that an asker has in the lines of the other gates. */
-    private static void holdBack(
-            UUID asker, long gameTime, SearchAdmission refusing, SearchAdmission... gates) {
+    private static void holdBack(UUID asker, SearchAdmission refusing, SearchAdmission... gates) {
         for (SearchAdmission gate : gates) {
-            Place place = gate == refusing ? null : gate.line.get(asker);
-            if (place != null) {
-                place.heldBackAt = gameTime;
+            Place place = gate == refusing ? null : gate.places.get(asker);
+            if (place != null && gate.line.remove(place.number) != null) {
+                gate.heldBack.add(place);
             }
         }
     }
 
-    private void waitInLine(UUID asker, long gameTime) {
-        if (!this.waitsForNextGrant(asker, gameTime)) {
-            this.line.computeIfAbsent(asker, key -> new Place(gameTime));
+    /** The number that an asker has in the line of one of the gates, or a new one. */
+    private static long numberOf(UUID asker, SearchAdmission... gates) {
+        for (SearchAdmission gate : gates) {
+            Place place = gate.places.get(asker);
+            if (place != null) {
+                return place.number;
+            }
+        }
+        return nextNumber++;
+    }
+
+    private void waitInLine(UUID asker, long number, long gameTime) {
+        if (!this.waitsForNextGrant(asker, gameTime) && !this.places.containsKey(asker)) {
+            Place place = new Place(asker, number, gameTime);
+            this.places.put(asker, place);
+            this.line.put(number, place);
         }
     }
 
@@ -207,32 +260,26 @@ public final class SearchAdmission {
      * asker that is null, or not in the line, comes after all of them.
      */
     private boolean hasPlace(@Nullable UUID asker, long gameTime) {
-        int left = this.perTick - this.spentIn(gameTime);
-        Iterator<Map.Entry<UUID, Place>> waiting = this.line.entrySet().iterator();
+        Place own = asker == null ? null : this.places.get(asker);
+        int left = this.perTick - this.spent;
+        Iterator<Place> waiting = this.line.values().iterator();
         while (left > 0 && waiting.hasNext()) {
-            Map.Entry<UUID, Place> next = waiting.next();
-            Place place = next.getValue();
-            if (place.isSilent(gameTime)) {
-                waiting.remove();
-            } else if (next.getKey().equals(asker)) {
+            Place next = waiting.next();
+            if (own != null && next.number >= own.number) {
                 return true;
-            } else if (place.heldBackAt != gameTime) {
+            }
+            if (next.isSilent(gameTime)) {
+                waiting.remove();
+                this.places.remove(next.asker);
+            } else {
                 left--;
             }
         }
         return left > 0;
     }
 
-    private int spentIn(long gameTime) {
-        if (gameTime != this.tick) {
-            this.tick = gameTime;
-            this.spent = 0;
-        }
-        return this.spent;
-    }
-
     private void spend(UUID asker, long gameTime) {
-        this.spent = this.spentIn(gameTime) + 1;
+        this.spent++;
         if (this.ticksBetweenGrants > 0) {
             this.waitStarts.put(asker, gameTime);
         }

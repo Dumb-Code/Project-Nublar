@@ -117,6 +117,9 @@ public final class HerdTravelGameTests {
      */
     private static final double GAP_TOLERANCE = 3;
 
+    /** So long all bands walk at their distance: at a walk of 0.1 blocks per tick 10 blocks. */
+    private static final int BANDS_APART_TICKS = 100;
+
     private HerdTravelGameTests() {
         throw new AssertionError("no instances");
     }
@@ -235,6 +238,108 @@ public final class HerdTravelGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Two herds go the same way, 51 blocks apart, each on its first journey. A follower of the
+     * weaker one waits for a path to its trail when the herds merge. The path that it gets then
+     * leads to the trail of the herd that took it in.
+     */
+    public static void aFollowerThatWaitsForAPathWhenItsHerdMergesGetsOneToTheNewTrail(
+            GameTestHelper helper) {
+        StrongPair strong = new StrongPair(helper);
+        FarFollower[] weak = new FarFollower[1];
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, strong::start)
+                .thenWaitUntil(strong::assertHasLongTrail)
+                .thenExecute(() -> weak[0] = new FarFollower(helper))
+                .thenWaitUntil(() -> weak[0].assertAsksSoon())
+                .thenExecute(() -> weak[0].holdBackSearches())
+                .thenWaitUntil(() ->
+                        helper.assertTrue(weak[0].refusals() >= 3, "the follower does not ask yet"))
+                .thenExecute(() -> strong.takeIn(weak[0]))
+                .thenExecuteAfter(3, () -> weak[0].letSearchesGo())
+                .thenWaitUntil(() -> weak[0].assertWalksToTrail())
+                .thenExecute(() -> {
+                    Path path = weak[0].follower.getNavigation().getPath();
+                    double z = path.getTarget().getZ();
+                    helper.assertTrue(
+                            Math.abs(z - strong.trailZ()) < Math.abs(z - weak[0].trailZ()),
+                            "it walks to the trail of the herd that is no more");
+                    strong.end();
+                    weak[0].end();
+                })
+                .thenSucceed();
+    }
+
+    /** A herd of two that is stronger than each other one, on its way over the field. */
+    private static final class StrongPair {
+        /** The follower stands 31 blocks from it, too far to join this herd by itself. */
+        private static final int ROW = MIDDLE + 51;
+
+        private static final int START_X = 10;
+        private static final double AGGRESSION = 100;
+
+        /** With so long a trail the place of the follower lies ahead of it, in blocks. */
+        private static final double LONG_TRAIL = 20;
+
+        private final GameTestHelper helper;
+        private final Dinosaur leader;
+        private final Dinosaur mate;
+
+        StrongPair(GameTestHelper helper) {
+            this.helper = helper;
+            LandPathGameTests.setMorning(helper);
+            this.leader =
+                    HerdGameTests.hatch(
+                            helper, EntityInit.GALLIMIMUS.get(), at(START_X, ROW), AGGRESSION);
+            this.mate =
+                    HerdGameTests.hatch(
+                            helper, EntityInit.GALLIMIMUS.get(), at(START_X - 5, ROW), 0);
+            helper.onEachTick(() -> {
+                Travel.keepFresh(this.leader);
+                Travel.keepFresh(this.mate);
+            });
+        }
+
+        void start() {
+            this.lookForHerd(this.leader);
+            HerdScenes.assertOneHerd(this.helper, List.of(this.leader, this.mate));
+            JourneyScenes.openGround(this.leader);
+            this.helper.assertTrue(
+                    LeaderJourney.beginRoam(this.leader, this.helper.absoluteVec(at(100, ROW))),
+                    "the strong leader starts no journey");
+        }
+
+        private void lookForHerd(Dinosaur animal) {
+            ServerLevel level = this.helper.getLevel();
+            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
+        }
+
+        void assertHasLongTrail() {
+            double x = LandPathGameTests.relative(this.helper, this.leader).x;
+            this.helper.assertTrue(x > START_X + LONG_TRAIL, "the strong leader is at x " + x);
+        }
+
+        /** The leader of the other herd comes near, and its whole herd joins this one. */
+        void takeIn(FarFollower other) {
+            Dinosaur weakLeader = other.travel.leader();
+            weakLeader.setPos(this.mate.position().add(0, 0, -5));
+            this.lookForHerd(weakLeader);
+            this.helper.assertTrue(
+                    GroupManager.groupOf(other.follower) == GroupManager.groupOf(this.leader),
+                    "the herds did not merge");
+            this.helper.assertTrue(GroupManager.isLeader(this.leader), "the wrong one leads");
+        }
+
+        double trailZ() {
+            return this.helper.absoluteVec(at(0, ROW)).z;
+        }
+
+        void end() {
+            this.leader.discard();
+            this.mate.discard();
+        }
+    }
+
     /** A herd of four on the way over the field, and one of them 20 blocks beside the trail. */
     private static final class FarFollower {
         private static final int START_X = 24;
@@ -256,7 +361,7 @@ public final class HerdTravelGameTests {
 
         FarFollower(GameTestHelper helper) {
             this.helper = helper;
-            SearchCount.enable(true);
+            TestCleanup.countSearches(helper);
             this.travel =
                     new Travel(
                             helper,
@@ -391,7 +496,6 @@ public final class HerdTravelGameTests {
         }
 
         void end() {
-            SearchCount.enable(false);
             this.travel.end();
         }
     }
@@ -428,11 +532,19 @@ public final class HerdTravelGameTests {
         });
     }
 
-    /** Thirty-six animals: three wedges, one behind the other, with free ground between them. */
+    /**
+     * Thirty-six animals: three wedges, one behind the other, with free ground between them. They
+     * walk so, and they stand so at the end.
+     */
     public static void aHerdOfThirtySixWalksAsThreeBandsOnOneRoute(GameTestHelper helper) {
         Travel travel = thirtySix(helper);
         travel.startAfterStanding(at(108, MIDDLE));
+        int[] ticksApart = new int[1];
+        helper.onEachTick(() -> ticksApart[0] += travel.walksInOpenBands(3) ? 1 : 0);
         helper.succeedWhen(() -> {
+            helper.assertTrue(
+                    ticksApart[0] >= BANDS_APART_TICKS,
+                    "the bands walked apart for only " + ticksApart[0] + " ticks");
             travel.assertInFormation(
                     3,
                     () -> {
@@ -1101,6 +1213,22 @@ public final class HerdTravelGameTests {
             Dinosaur lead = this.leadOf(band);
             this.helper.assertTrue(lead != null, "there is no band " + band);
             return last - this.relative(lead).x;
+        }
+
+        /** Whether the leader walks and each later band is at its distance from the one ahead. */
+        boolean walksInOpenBands(int bands) {
+            if (!this.isUnderWay
+                    || this.herd().journeyPhase() != JourneyState.Phase.WALKING
+                    || this.herd().bandCount() != bands) {
+                return false;
+            }
+            for (int band = 1; band < bands; band++) {
+                double blocks = this.blocksToBandAhead(band);
+                if (Math.abs(blocks - OPEN_BAND_STEP) > GAP_TOLERANCE) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         void assertBandGap(int band, double least, double most) {

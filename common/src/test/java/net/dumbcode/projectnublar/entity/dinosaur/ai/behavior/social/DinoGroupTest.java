@@ -219,7 +219,6 @@ class DinoGroupTest {
         group.remove(b);
         assertNull(group.spotOf(b));
         assertEquals(List.of(c), group.travelOrder());
-        assertTrue(group.orderDirty());
     }
 
     @Test

@@ -168,11 +168,16 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /**
      * Whether a leader is outside of the pen of its herd on its own. The herd area stays in the pen then; it goes
-     * along with a leader that a player leads away.
+     * along with a leader that a player leads away. A pen can be measured for a smaller member that does not get up
+     * a bank on which the leader stands: with the middle of the herd area in its own ground the leader is at home.
      */
     static boolean isOutOfPen(Dinosaur leader) {
         RoomRecord pen = leader.isLeashed() ? null : RoomRecords.penOfHerd(leader);
-        return pen != null && !pen.holds(leader);
+        if (pen == null || pen.holds(leader)) {
+            return false;
+        }
+        RoomRecord own = RoomRecords.peek(leader);
+        return own == null || !RoomRecords.holdsMiddle(own, GroupManager.groupOf(leader));
     }
 
     /**
@@ -400,17 +405,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static @Nullable Vec3 farTarget(ServerLevel level, Dinosaur leader, DinoGroup group) {
         BodyFit fit = group.fit();
-        RandomSource random = leader.getRandom();
-        JourneyPolicy.StandHeight stand = (x, z) -> fit.surfaceStandY(level, leader, x, z);
-        for (int attempt = 0; attempt < JourneyPolicy.JOURNEY_ATTEMPTS; attempt++) {
-            HerdArea.Point target = HerdArea.sampleRing(leader.getX(), leader.getZ(), JourneyPolicy.JOURNEY_MIN,
-                    JourneyPolicy.JOURNEY_MAX, random.nextDouble(), random.nextDouble());
-            // The target is at least JOURNEY_MIN away, so this probes first-leg points only (never the target).
-            if (JourneyPolicy.chooseLeg(leader.getX(), leader.getY(), leader.getZ(), target.x(), target.z(), Double.NaN, stand) != null) {
-                return new Vec3(target.x(), Double.NaN, target.z());
-            }
-        }
-        return null;
+        HerdArea.Point target = JourneyPolicy.farTarget(leader.getX(), leader.getY(), leader.getZ(),
+                leader.getRandom()::nextDouble, (x, z) -> fit.surfaceStandY(level, leader, x, z));
+        return target == null ? null : new Vec3(target.x(), Double.NaN, target.z());
     }
 
     /**

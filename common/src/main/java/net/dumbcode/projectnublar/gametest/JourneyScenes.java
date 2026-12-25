@@ -81,6 +81,12 @@ final class JourneyScenes {
 
     /** A herd of adults that the test keeps awake and fed, but for the bars that it sets itself. */
     static final class Scene {
+        /**
+         * A herd that is so far from its start has set off, in blocks. The followers of a small
+         * herd stand up to 4 blocks from the middle at the start.
+         */
+        private static final double SET_OFF_BLOCKS = 12;
+
         /** The column of the arena in which a leader starts on the track. */
         static final int LEADER_X = 9;
 
@@ -301,6 +307,25 @@ final class JourneyScenes {
         void assertRoams() {
             String what = this.group().describe(this.leader().getUUID());
             this.helper.assertTrue(what.contains("journey ROAM"), "no roaming journey: " + what);
+        }
+
+        /** Fails until the leader of a roaming herd is on its way and a follower comes along. */
+        void assertSetsOff() {
+            this.assertRoams();
+            this.assertPhase(Phase.WALKING, Phase.WAITING);
+            double leader = this.blocksFromMiddle(this.leader());
+            double follower = 0;
+            for (Dinosaur animal : this.followers()) {
+                follower = Math.max(follower, this.blocksFromMiddle(animal));
+            }
+            this.helper.assertTrue(
+                    leader > SET_OFF_BLOCKS && follower > SET_OFF_BLOCKS / 2,
+                    "the leader is " + leader + " blocks from its start, a follower " + follower);
+        }
+
+        private double blocksFromMiddle(Dinosaur animal) {
+            Vec3 start = this.helper.absoluteVec(this.middle);
+            return animal.position().subtract(start).horizontalDistance();
         }
 
         double blocksFromSlot(Dinosaur member) {

@@ -192,6 +192,7 @@ public final class RoundTripCases {
                 synced(IN_CONTAINER + "swimming", Dinosaur.IS_SWIMMING_STATE, List.of(true), false),
                 hatchPosition(),
                 note("herd", UUIDUtil.CODEC, List.of(SOME_ID)),
+                note("herd_former", UUIDUtil.CODEC, List.of(SOME_ID)),
                 note("herd_social_factor", Codec.DOUBLE, List.of(1.25)),
                 note("herd_apart_since", Codec.LONG, List.of(5000L)),
                 note("herd_size", Codec.INT, List.of(12)),

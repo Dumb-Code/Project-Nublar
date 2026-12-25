@@ -176,7 +176,7 @@ public final class LeavesClientGameTest implements FabricClientGameTest {
         scene.discard(id);
         scene.context.waitTicks(SETTLE_TICKS);
         Set<BlockPos> gone = goneOnClient(scene, wood);
-        List<Vec3> drops = drops(scene);
+        List<Vec3> drops = dropsInWood(scene, RUN_ROW);
         lookDown(scene, RUN_ROW);
         scene.capture("f22_wood_lane");
         scene.note(
@@ -281,11 +281,21 @@ public final class LeavesClientGameTest implements FabricClientGameTest {
         return Integer.parseInt(count.substring(count.lastIndexOf(' ') + 1));
     }
 
-    private static List<Vec3> drops(AnimalScene scene) {
+    /** Returns the places of the items in a wood and up to 2 blocks round it. */
+    private static List<Vec3> dropsInWood(AnimalScene scene, int row) {
+        AABB wood =
+                new AABB(
+                                WOOD_FIRST,
+                                GROUND_Y,
+                                row - WOOD_HALF_WIDTH,
+                                WOOD_LAST + 1,
+                                WOOD_TOP + 1,
+                                row + WOOD_HALF_WIDTH + 1)
+                        .inflate(2);
         return scene.context.computeOnClient(client -> {
             List<Vec3> places = new ArrayList<>();
             for (var entity : client.level.entitiesForRendering()) {
-                if (entity instanceof ItemEntity) {
+                if (entity instanceof ItemEntity && wood.contains(entity.position())) {
                     places.add(entity.position());
                 }
             }

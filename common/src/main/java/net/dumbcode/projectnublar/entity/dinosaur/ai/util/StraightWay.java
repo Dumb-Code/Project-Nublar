@@ -39,10 +39,13 @@ import org.jetbrains.annotations.Nullable;
  *       free is dropped at once: the animal goes on to the nearest place that it left out. When the
  *       block is right before the body, it gives its path up. On a path in doubt ({@link
  *       FenceAwareNavigation#isInDoubt}) it does that at any place, also where no straight way is.
+ *       The game tells of no change to fire or lava, because they have no shape. So the animal
+ *       looks for them itself, and they put its path in doubt.
  * </ul>
  *
- * <p>Cost: each block column of a way is read once in {@value #COLUMN_TICKS} ticks, but for those
- * right before the body. It loads no chunk. The server thread only.
+ * <p>Cost: on one path each block column of a way is read once in {@value #COLUMN_TICKS} ticks, but
+ * for those right before the body. An animal with no straight way reads one block in each column
+ * right before it. It loads no chunk. The server thread only.
  */
 final class StraightWay {
     /** The longest way, in blocks and in places of the path (start value). */
@@ -129,8 +132,9 @@ final class StraightWay {
     }
 
     /**
-     * Begins with another path, or with none. After a path that was given up the animal walks for
-     * some ticks before it gives up the next one, however long it waited.
+     * Begins with another path, or with none. The animal reads the blocks anew: a new path can lead
+     * round one that changed. After a path that was given up it walks for some ticks before it
+     * gives up the next one, however long it waited.
      */
     void begin() {
         if (this.waitsForPath) {
@@ -138,6 +142,7 @@ final class StraightWay {
             this.nextPlanTime = this.level().getGameTime() + LOOK_TICKS;
         }
         this.forget();
+        this.columns.clear();
     }
 
     private void forget() {
@@ -160,13 +165,15 @@ final class StraightWay {
      */
     void check(Path path) {
         long now = this.level().getGameTime();
-        if (now >= this.nextPlanTime
-                && this.navigation.isInDoubt()
-                && this.isStoppedOn(path)) {
+        boolean isOnWay = path.getNextNodeIndex() == this.place;
+        if (!isOnWay && !this.navigation.isInDoubt() && this.isFireAhead(path)) {
+            this.navigation.recomputePath();
+        }
+        if (now >= this.nextPlanTime && this.navigation.isInDoubt() && this.isStoppedOn(path)) {
             this.planAgain(now);
             return;
         }
-        if (path.getNextNodeIndex() != this.place) {
+        if (!isOnWay) {
             return;
         }
         boolean isWholeDue = now >= this.nextCheckTime;
@@ -202,8 +209,7 @@ final class StraightWay {
         for (int i = path.getNextNodeIndex(); near > 0 && i < path.getNodeCount(); i++) {
             Vec3 place = path.getEntityPosAtNode(this.animal, i);
             Vec3 way = place.subtract(from);
-            if (Math.abs(place.y - this.feetY) > LOW_BLOCKS
-                    || path.getNode(i) instanceof JumpEdge.Landing) {
+            if (!this.isLevelWalkTo(path, i)) {
                 return false;
             }
             if (!this.isAtOpenDoor(path, i) && !isFree(body, way, 0, near, this::isPassable)) {
@@ -217,6 +223,63 @@ final class StraightWay {
             }
         }
         return false;
+    }
+
+    /** Whether the body comes to a place of the path with no jump and at the height of its feet. */
+    private boolean isLevelWalkTo(Path path, int index) {
+        return Math.abs(path.getNode(index).y - this.feetY) <= LOW_BLOCKS
+                && !(path.getNode(index) instanceof JumpEdge.Landing);
+    }
+
+    /**
+     * Whether fire or lava lies on the path, as far as the body goes before it can come to rest. No
+     * path leads through them, so they came there after the search. It looks as {@link
+     * #isStoppedOn} does, but at one row of blocks: that of the feet. A body in the fire goes on.
+     */
+    private boolean isFireAhead(Path path) {
+        if (this.animal.isInWater()) {
+            return false;
+        }
+        this.standHere();
+        double near = this.nearBlocks();
+        AABB start = this.animal.getBoundingBox();
+        AABB body = start;
+        Vec3 from = this.animal.position();
+        for (int i = path.getNextNodeIndex(); near > 0 && i < path.getNodeCount(); i++) {
+            if (!this.isLevelWalkTo(path, i)) {
+                return false;
+            }
+            Vec3 place = path.getEntityPosAtNode(this.animal, i);
+            Vec3 way = place.subtract(from);
+            if (!isFreeInUse(body, way, near, this::isFreeOfFire)) {
+                return this.isFreeOfFire(start);
+            }
+            near -= way.horizontalDistance();
+            body = body.move(way.x, 0, way.z);
+            from = place;
+        }
+        return false;
+    }
+
+    /** Whether no fire and no lava is in a box, in the row of the feet. */
+    private boolean isFreeOfFire(AABB box) {
+        // Dirt paths and soul sand are a little lower than a block.
+        int row = Mth.floor(this.feetY + LOW_BLOCKS);
+        int lastX = Mth.floor(box.maxX - TOUCH_BLOCKS);
+        int lastZ = Mth.floor(box.maxZ - TOUCH_BLOCKS);
+        for (int x = Mth.floor(box.minX + TOUCH_BLOCKS); x <= lastX; x++) {
+            for (int z = Mth.floor(box.minZ + TOUCH_BLOCKS); z <= lastZ; z++) {
+                if (this.isLoaded(x, z)
+                        && isFireOrLava(this.level().getBlockState(this.cell.set(x, row, z)))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isFireOrLava(BlockState state) {
+        return state.is(BlockTags.FIRE) || state.getFluidState().is(FluidTags.LAVA);
     }
 
     /** Whether a place of the path, or the one before it, lies in an open door: the body fits. */
@@ -268,7 +331,7 @@ final class StraightWay {
                     if (state.isAir()) {
                         continue;
                     }
-                    if (state.is(BlockTags.FIRE) || state.getFluidState().is(FluidTags.LAVA)) {
+                    if (isFireOrLava(state)) {
                         return false;
                     }
                     VoxelShape shape = BlockReads.shape(level, this.cell, state, this.filter);
@@ -282,9 +345,9 @@ final class StraightWay {
     }
 
     /**
-     * Asks for a new path, because the old one can lead through the block right before the body.
-     * A path that is only marked gets its new plan up to a second later, and a runner is in the
-     * lava by then. So the animal gives it up, every {@value #LOOK_TICKS} ticks at most.
+     * Asks for a new path, because the old one can lead through the block right before the body. A
+     * path that is only marked gets its new plan up to a second later, and a runner is in the lava
+     * by then. So the animal gives it up, every {@value #LOOK_TICKS} ticks at most.
      */
     private void planAgain(long now) {
         if (now < this.nextPlanTime) {

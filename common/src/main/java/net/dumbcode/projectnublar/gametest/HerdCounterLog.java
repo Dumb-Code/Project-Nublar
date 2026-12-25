@@ -115,20 +115,21 @@ final class HerdCounterLog implements HerdCounters.Sink, AutoCloseable {
      *
      * @param gameTime the game time of the tick that is over
      * @param phase the phase of that tick
+     * @return how many of the animals ticked in that tick
      */
-    void endTick(long gameTime, Phase phase) {
+    int endTick(long gameTime, Phase phase) {
         if (this.lastPhase != null && this.nanos >= 0) {
             this.sums.get(this.lastPhase).addHerdTime(this.nanos);
         }
-        this.sums
-                .get(phase)
-                .addTick(this.countTicked(), this.evaluations, this.bodyTests, this.oldestHeading);
+        int ticked = this.countTicked();
+        this.sums.get(phase).addTick(ticked, this.evaluations, this.bodyTests, this.oldestHeading);
         this.phaseOfTick.put(gameTime, phase);
         this.lastPhase = phase;
         this.evaluations = 0;
         this.bodyTests = 0L;
         this.oldestHeading = Sums.NONE;
         this.nanos = Sums.NONE;
+        return ticked;
     }
 
     /** The animals that ticked since the last call. */

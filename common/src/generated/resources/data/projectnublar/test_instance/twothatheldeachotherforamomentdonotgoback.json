@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twothatheldeachotherforamomentdonotgoback",
+  "function": "projectnublar:twothatheldeachotherforamomentdonotgoback",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

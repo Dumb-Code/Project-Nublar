@@ -41,6 +41,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownLingeringPotion;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -233,6 +234,52 @@ public final class BodyHitGameTests {
                             helper.assertValueEqual(clouds.size(), 1, "the clouds at its neck");
                             assertHasEffect(helper, animal, MobEffects.SPEED, "a cloud");
                             assertHasMovementBox(helper, animal);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Vanilla looks for bodies from 4 blocks below a potion, in sections of 16 blocks. The feet of
+     * this animal are near the top of a section, and its neck is in the next one.
+     */
+    public static void aSplashPotionReachesANeckWhoseFeetAreInALowerSection(GameTestHelper helper) {
+        reachesNeckOverSection(helper, Items.SPLASH_POTION, FLIGHT_TICKS);
+    }
+
+    /** The same with the cloud of a lingering potion. */
+    public static void aLingeringPotionReachesANeckWhoseFeetAreInALowerSection(
+            GameTestHelper helper) {
+        reachesNeckOverSection(helper, Items.LINGERING_POTION, CLOUD_TICKS);
+    }
+
+    private static void reachesNeckOverSection(
+            GameTestHelper helper, Item potionItem, int effectTicks) {
+        ServerLevel level = helper.getLevel();
+        ItemStack potion = PotionContents.createItemStack(potionItem, Potions.SWIFTNESS);
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.BRACHIOSAURUS.get(), 1);
+        // It has no AI, so it stays in the air.
+        int up = Math.floorMod(14 - animal.getBlockY(), 16);
+        Vec3 feet = animal.position().add(0, up, 0);
+        animal.setPos(feet);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            Projectile thrown =
+                                    potionItem == Items.SPLASH_POTION
+                                            ? new ThrownSplashPotion(level, 0, 0, 0, potion)
+                                            : new ThrownLingeringPotion(level, 0, 0, 0, potion);
+                            shootAtNeck(helper, animal, thrown);
+                        })
+                .thenExecuteAfter(
+                        effectTicks,
+                        () -> {
+                            // They are above the arena, which vanilla does not clear.
+                            level.getEntitiesOfClass(AreaEffectCloud.class, animal.bodyBoxInWorld())
+                                    .forEach(AreaEffectCloud::discard);
+                            assertHasEffect(helper, animal, MobEffects.SPEED, "a potion");
+                            assertHasMovementBox(helper, animal);
+                            helper.assertValueEqual(animal.position(), feet, "its place");
                         })
                 .thenSucceed();
     }

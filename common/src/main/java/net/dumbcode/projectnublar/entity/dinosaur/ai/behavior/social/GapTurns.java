@@ -73,7 +73,8 @@ final class GapTurns {
     /**
      * A herd that has got the turn waits until the last one of the other herd is past it. Its time
      * does not run meanwhile, but for so many ticks at most (start value): an animal that walks to
-     * and fro behind the gap must not hold the turn for good.
+     * and fro behind the gap must not hold the turn for good. It holds the next herd for so many
+     * ticks too, from when it came no farther out.
      */
     static final int WAY_OUT_TICKS = 300;
 
@@ -111,7 +112,10 @@ final class GapTurns {
     /** The place of a member on the trail is looked for this far on both sides of the gap. */
     private static final double PROJECT_WINDOW = 12;
 
-    /** A leader that came so much nearer to the gap gets on, in blocks. */
+    /**
+     * A leader that came so much nearer to the gap gets on, in blocks. So does an animal on its way
+     * out that came so much farther from it.
+     */
     private static final double NEARER_BLOCKS = 0.5;
 
     /**
@@ -120,6 +124,8 @@ final class GapTurns {
     private static final Map<ServerLevel, GapTurns> BY_LEVEL = new WeakHashMap<>();
 
     private final List<Gap> gaps = new ArrayList<>();
+
+    /** The gap of each block in which a body stands in one, as {@link BlockPos#asLong}. */
     private final Long2ObjectOpenHashMap<Gap> gapsByCell = new Long2ObjectOpenHashMap<>();
 
     /** The herds whose leader stands before a gap, or stood there and is on its way in. */
@@ -807,11 +813,42 @@ final class GapTurns {
             if (room < need) {
                 room += fit.sideRoom(level, leader, at.x, at.y, at.z, dir.z, -dir.x, need);
             }
+        } else if (RoomFills.isInOpenGate(level, leader, fit, at.x, at.y, at.z)) {
+            room = sideRoomInGate(level, leader, fit, at, -dir.z, dir.x, need);
+            if (room < need) {
+                room += sideRoomInGate(level, leader, fit, at, dir.z, -dir.x, need);
+            }
         }
         if (room >= need && this.gapAt(at.x, at.y, at.z) == null) {
             return null;
         }
         return new Place(at, dir.x, dir.z, width / 2 + 1);
+    }
+
+    /**
+     * The room beside a body in an open gate, as {@link BodyFit#sideRoom} measures it on the
+     * ground. A second open gate beside the first one is room too.
+     */
+    private static double sideRoomInGate(
+            ServerLevel level,
+            Dinosaur leader,
+            BodyFit fit,
+            Vec3 at,
+            double sideX,
+            double sideZ,
+            double need) {
+        double room = 0;
+        while (room < need) {
+            double next = room + BodyFit.SIDE_ROOM_STEP;
+            double x = at.x + sideX * next;
+            double z = at.z + sideZ * next;
+            if (!fit.canStand(level, leader, x, at.y, z, Footing.WADE)
+                    && !RoomFills.isInOpenGate(level, leader, fit, x, at.y, z)) {
+                break;
+            }
+            room = next;
+        }
+        return room;
     }
 
     // The gaps of a level.
@@ -835,12 +872,7 @@ final class GapTurns {
     /** The gap at a place, or null. One read of the map. */
     @Nullable
     Gap gapAt(double x, double y, double z) {
-        Gap gap = this.gapsByCell.get(cellKey(Mth.floor(x), Mth.floor(z)));
-        return gap != null && gap.isAtHeight(y) ? gap : null;
-    }
-
-    private static long cellKey(int x, int z) {
-        return (long) x << 32 | z & 0xFFFFFFFFL;
+        return this.gapsByCell.get(BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z)));
     }
 
     /** Returns the gap to which narrow places belong, a new one when none is near. */
@@ -873,19 +905,27 @@ final class GapTurns {
 
     private void addPlaces(Gap gap, List<Place> places) {
         for (Place place : places) {
-            if (this.gapAt(place.at().x, place.at().y, place.at().z) != gap) {
+            if (this.gapAt(place.at().x, place.at().y, place.at().z) == gap) {
+                continue;
+            }
+            if (!gap.hasPlaceIn(BlockPos.containing(place.at()))) {
                 gap.places.add(place);
                 gap.minY = Math.min(gap.minY, place.at().y);
                 gap.maxY = Math.max(gap.maxY, place.at().y);
-                this.addCells(gap, place);
             }
+            // Also for a place that it has: a wide gap beside it can have taken the cells.
+            this.addCells(gap, place);
         }
     }
 
-    /** Notes the cells from side to side of the way, for the length of one step of it. */
+    /**
+     * Notes the cells from side to side of the way, for the length of one step of it, and some rows
+     * over and under them. A gap on another floor has rows of its own.
+     */
     private void addCells(Gap gap, Place place) {
         int around = Mth.ceil(place.reach());
         int blockX = Mth.floor(place.at().x);
+        int row = Mth.floor(place.at().y);
         int blockZ = Mth.floor(place.at().z);
         for (int x = blockX - around; x <= blockX + around; x++) {
             for (int z = blockZ - around; z <= blockZ + around; z++) {
@@ -894,7 +934,9 @@ final class GapTurns {
                 double along = Math.abs(dx * place.dirX() + dz * place.dirZ());
                 double beside = Math.abs(dz * place.dirX() - dx * place.dirZ());
                 if (along <= HALF_STEP && beside <= place.reach()) {
-                    this.gapsByCell.put(cellKey(x, z), gap);
+                    for (int y = row - Gap.ROWS_OFF; y <= row + Gap.ROWS_OFF; y++) {
+                        this.gapsByCell.put(BlockPos.asLong(x, y, z), gap);
+                    }
                 }
             }
         }
@@ -912,14 +954,16 @@ final class GapTurns {
             this.gapsByCell.values().removeIf(gap -> !this.gaps.contains(gap));
             this.waits.values().removeIf(wait -> !this.gaps.contains(wait.gap()));
         }
+        // A herd that is gone never looks again.
+        this.waits.values().removeIf(wait -> now - wait.lookTick() > IDLE_TICKS);
         this.lanes.values().removeIf(kept -> now - kept.lookTick() > IDLE_TICKS);
         this.heldTicks.values().removeIf(tick -> now - tick > IDLE_TICKS);
     }
 
     /** One gap: its places, the herds that want to go through, and whose turn it is. */
     static final class Gap {
-        /** A body so far above or below the places of the gap is not in it, in blocks. */
-        private static final double HEIGHT = 2.5;
+        /** A body with its feet more rows above or below a place of the gap is not in it. */
+        private static final int ROWS_OFF = 2;
 
         private final List<Place> places = new ArrayList<>();
         private double minY = Double.POSITIVE_INFINITY;
@@ -936,8 +980,14 @@ final class GapTurns {
             return now - this.lastUse >= IDLE_TICKS;
         }
 
-        boolean isAtHeight(double y) {
-            return y > this.minY - HEIGHT && y < this.maxY + HEIGHT;
+        /** Whether one of the places lies in a block. */
+        private boolean hasPlaceIn(BlockPos block) {
+            for (Place place : this.places) {
+                if (block.equals(BlockPos.containing(place.at()))) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Whether one of the places is so near to one of this gap that they are one gap. */
@@ -1132,7 +1182,7 @@ final class GapTurns {
                     AABB.ofSize(middle, 2 * radius, 0, 2 * radius)
                             .setMinY(this.minY)
                             .setMaxY(this.maxY)
-                            .inflate(LONGEST_REACH, HEIGHT, LONGEST_REACH);
+                            .inflate(LONGEST_REACH, ROWS_OFF + 1, LONGEST_REACH);
             for (Dinosaur young :
                     level.getEntitiesOfClass(Dinosaur.class, box, Dinosaur::isYoung)) {
                 DinoGroup herd = HerdYoung.herdOf(young);
@@ -1212,6 +1262,9 @@ final class GapTurns {
         /** The last look in which each animal in the gap or behind it walked. */
         private final Object2LongOpenHashMap<UUID> walkTicks = new Object2LongOpenHashMap<>();
 
+        /** How far each animal has come out of the gap; again 0 for one that is in it. */
+        private final Map<UUID, WayOut> waysOut = new HashMap<>();
+
         /** How far the last one on its way out is from the gap; 0 in the gap. */
         private double leavingBlocks = Double.POSITIVE_INFINITY;
 
@@ -1285,19 +1338,34 @@ final class GapTurns {
          * Counts an animal on its way out. The next herd waits until it is past, also when it stops
          * for a moment: else that herd comes into its way, and none of them gets on any more. One
          * that stays there, asleep or held by a fence, holds nobody for longer than {@value
-         * #LEAVE_TICKS} ticks.
+         * #LEAVE_TICKS} ticks, and one that walks to and fro there for no longer than {@value
+         * #WAY_OUT_TICKS}.
          *
-         * @param blocks how far behind the gap it is
+         * @param blocks how far behind the gap it is; 0 in the gap
          */
         void countOut(UUID animal, double blocks, boolean isWalking, long now) {
             if (isWalking) {
                 this.walkTicks.put(animal, now);
             }
+            WayOut way = this.waysOut.get(animal);
+            if (way == null || blocks == 0 || blocks >= way.farthest() + NEARER_BLOCKS) {
+                way = new WayOut(blocks, now);
+                this.waysOut.put(animal, way);
+            }
             if (this.walkTicks.containsKey(animal)
-                    && now - this.walkTicks.getLong(animal) < LEAVE_TICKS) {
+                    && now - this.walkTicks.getLong(animal) < LEAVE_TICKS
+                    && now - way.tick() < WAY_OUT_TICKS) {
                 this.leavingBlocks = Math.min(this.leavingBlocks, blocks);
             }
         }
+
+        /**
+         * How far an animal has come out of the gap.
+         *
+         * @param farthest the blocks behind the gap at the last look that saw it get on
+         * @param tick that look
+         */
+        private record WayOut(double farthest, long tick) {}
 
         /** How far the last animal on its way out is from the gap; infinite when there is none. */
         double leavingBlocks() {
@@ -1440,7 +1508,8 @@ final class GapTurns {
      * with the heavier leader does, and of two equal ones the one with the lower entity id. A herd
      * keeps its turn until all of it is through. When it does not get on for {@value
      * #PATIENCE_TICKS} ticks, the turn goes to the herd that has waited longest, also when an
-     * animal of the first herd is still in the gap. It holds no entity and no level.
+     * animal of the first herd is still in the gap. So it does when the first herd is through and
+     * more than one waits. It holds no entity and no level.
      */
     static final class Turn {
         private @Nullable DinoGroup first;
@@ -1481,7 +1550,10 @@ final class GapTurns {
                 }
             }
             if (own == null) {
-                this.give(best, now, false);
+                // A heavier herd that came later does not go before those that wait already.
+                boolean isHandedOn = this.first != null && claims.size() > 1;
+                boolean isByWait = isHandedOn && !best.isInside();
+                this.give(isByWait ? next : best, now, isHandedOn);
                 return;
             }
             if (isNewWait || own.getsOn()) {

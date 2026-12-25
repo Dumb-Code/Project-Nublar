@@ -217,6 +217,33 @@ public final class BlockReads {
     }
 
     /**
+     * Returns whether a body that goes on into a box comes to a hazard that is new to it. A body
+     * that touches a hazard already may go on through more of them, because it must get out. But
+     * from water, a rail or the cell of a fence, which do it no harm, it does not go into what
+     * hurts it, such as fire. The boxes are as in {@link #touchesHazard(BlockGetter, AABB)}.
+     *
+     * @param level the blocks to read, all in loaded chunks
+     * @param body the box of the body now
+     * @param ahead the box where it goes
+     * @param filter what blocks are for the body
+     */
+    public static boolean entersHazard(
+            BlockGetter level, AABB body, AABB ahead, BlockFilter filter) {
+        return touchesHazard(level, ahead, filter)
+                && (!touchesHazard(level, body, filter)
+                        || (touchesBlock(level, ahead, BlockReads::isHarmful, filter)
+                                && !touchesBlock(level, body, BlockReads::isHarmful, filter)));
+    }
+
+    /** Whether a block hurts a body that touches it or stands on it. */
+    private static boolean isHarmful(BlockState state) {
+        return NodeEvaluator.isBurningBlock(state)
+                || state.is(Blocks.CACTUS)
+                || state.is(Blocks.SWEET_BERRY_BUSH)
+                || state.is(Blocks.POWDER_SNOW);
+    }
+
+    /**
      * Returns whether a body that may stand in water touches a hazard: as {@link #touchesHazard},
      * but water is none. A block with water in it, such as a waterlogged fence, still counts by its
      * own kind.
@@ -453,6 +480,34 @@ public final class BlockReads {
             BlockFilter filter) {
         CollisionContext body =
                 walker == null ? CollisionContext.empty() : CollisionContext.of(walker);
+        return isFreeFor(level, walker, box, readAsAir, opened, filter, body);
+    }
+
+    /**
+     * Returns whether a box is free for a body, as {@link #isFreeFor(CollisionGetter, Entity, AABB,
+     * Predicate, BlockFilter)}, for a reader that has the collision context of the body. One
+     * context serves all reads of a batch, while the body does not move.
+     *
+     * @param body the context of {@code walker}
+     */
+    static boolean isFreeFor(
+            CollisionGetter level,
+            @Nullable Entity walker,
+            AABB box,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter,
+            CollisionContext body) {
+        return isFreeFor(level, walker, box, readAsAir, NOTHING, filter, body);
+    }
+
+    private static boolean isFreeFor(
+            CollisionGetter level,
+            @Nullable Entity walker,
+            AABB box,
+            Predicate<BlockState> readAsAir,
+            Predicate<BlockState> opened,
+            BlockFilter filter,
+            CollisionContext body) {
         BlockCollisions<Boolean> hits =
                 new BlockCollisions<>(
                         level,

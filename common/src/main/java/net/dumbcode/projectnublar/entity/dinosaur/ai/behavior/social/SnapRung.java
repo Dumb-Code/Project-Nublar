@@ -1,5 +1,10 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
@@ -17,14 +22,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.function.BiPredicate;
-import java.util.function.Predicate;
 
 /**
  * The last rung of the {@link StuckLadder}: finds the spot onto which a stuck animal is set, the
@@ -44,6 +42,13 @@ final class SnapRung {
 
     /** An animal so near a spot stands on it already, and going there would not free it. */
     private static final double SAME_SPOT_BLOCKS = 0.1;
+
+    /**
+     * A spot is at most so far above the feet, also with a longer reach, in blocks. A step up is no
+     * way over a wall: the top of a high one would be a spot, and from there the animal would leave
+     * its pen.
+     */
+    private static final double MOST_UP_BLOCKS = 1.5;
 
     /** Half the side of the small box under the middle of the body that has to meet the block. */
     private static final double MIDDLE_BLOCKS = 0.05;
@@ -93,12 +98,19 @@ final class SnapRung {
         throw new AssertionError("no instances");
     }
 
-    /** Whether a box is free for an animal, with no hazard in it, and inside its home. */
+    /**
+     * Whether a box is free for an animal, with no other dinosaur and no hazard in it, and inside
+     * its home. For vanilla's test a dinosaur is no solid body, and two in one place stay there: a
+     * push needs a direction. A player near by is no hindrance.
+     */
     private static boolean mayStand(ServerLevel level, Dinosaur animal, AABB box) {
         BlockFilter filter = animal.blockFilter();
         Vec3 middle = box.getCenter();
         if (LabHatchling.blocksMove(animal, middle.x, middle.z)
-                || !BlockReads.isFreeFor(level, animal, box, ThinCover.readAsAir(animal), filter)) {
+                || !BlockReads.isFreeFor(level, animal, box, ThinCover.readAsAir(animal), filter)
+                || !level.getEntitiesOfClass(
+                                Dinosaur.class, box, other -> other != animal && other.isAlive())
+                        .isEmpty()) {
             return false;
         }
         // The box is free, so a fence can only stand beside it. That is no hazard: else a wide body
@@ -151,7 +163,8 @@ final class SnapRung {
      * @param level the blocks to read
      * @param body the body
      * @param feet where its feet are now
-     * @param reach how far away the middle of the top may be, across, and up or down. In blocks
+     * @param reach how far away the middle of the top may be, across, and up or down. In blocks. Up
+     *     it is at most {@value #MOST_UP_BLOCKS}
      */
     static @Nullable Vec3 find(CollisionGetter level, Body body, Vec3 feet, double reach) {
         for (Vec3 spot : tops(level, body.filter(), feet, reach)) {
@@ -185,6 +198,7 @@ final class SnapRung {
                     double top = topUnderMiddle(level, cell.set(bx, by, bz), filter);
                     Vec3 spot = new Vec3(x, top, z);
                     if (Math.abs(top - feet.y) <= reach + TOUCH
+                            && top - feet.y <= MOST_UP_BLOCKS + TOUCH
                             && spot.distanceTo(feet) > SAME_SPOT_BLOCKS) {
                         tops.add(spot);
                     }

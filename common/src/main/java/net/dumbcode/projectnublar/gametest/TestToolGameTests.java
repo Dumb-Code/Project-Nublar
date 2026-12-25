@@ -276,6 +276,7 @@ public final class TestToolGameTests {
         WalkVerdict verdict = WalkVerdict.of(helper, List.of(FENCE));
         verdict.watch(jumper);
         verdict.watch(faller);
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -321,7 +322,6 @@ public final class TestToolGameTests {
         ServerLevel level = helper.getLevel();
         ChunkLoadWatch watch = ChunkLoadWatch.arm(helper);
         ChunkPos[] ticketed = new ChunkPos[1];
-        int[] others = new int[1];
         ChunkPos[] far = new ChunkPos[1];
         helper.startSequence()
                 // Not the land beside the arena: what an earlier test left there can wait for its
@@ -340,12 +340,11 @@ public final class TestToolGameTests {
                     ticketed[0] = eastOf(far[0]);
                     helper.assertFalse(
                             isLoaded(level, ticketed[0]), "the chunk beside is loaded already");
-                    others[0] = watch.otherLoads();
                     level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, ticketed[0], 0);
                 })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                watch.otherLoads() > others[0],
+                                watch.otherLoads().contains(ticketed[0]),
                                 "the watch did not count the chunk that a ticket loads"))
                 .thenExecute(() ->
                         helper.assertFalse(

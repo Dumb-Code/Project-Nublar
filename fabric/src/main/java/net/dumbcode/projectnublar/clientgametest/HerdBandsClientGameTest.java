@@ -60,6 +60,9 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
 
     private static final int LOOK_TICKS = 100;
 
+    /** Two animals side by side are about 1.8 blocks apart, and three lanes about 3.6. */
+    private static final double LEAST_WEDGE_WIDTH = 2.5;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(HerdBandsClientGameTest.class)) {
@@ -75,7 +78,12 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
             int fov = context.computeOnClient(client -> client.options.fov().get());
             try (Restore _ = scene.narrowView()) {
                 scene.setView(fov, 0, true);
-                walk(new HerdScene(scene, GOAL_X));
+                HerdScene herd = new HerdScene(scene, GOAL_X);
+                try {
+                    walk(herd);
+                } finally {
+                    herd.endClientTicks();
+                }
             }
             scene.saveNotes("f22_bands_notes");
         }
@@ -91,6 +99,9 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
         herd.spawn(HERD - 2, HERD, 0);
         herd.formHerd();
         herd.lookDown();
+        // By the place in the list. The client thread writes and reads it.
+        boolean[] wasInGap = new boolean[HERD];
+        herd.onEachClientTick(animals -> noteInGap(animals, wasInGap));
         herd.startJourney(GOAL_X);
 
         int ticks = 0;
@@ -117,6 +128,8 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
             }
         }
         require(isTaken, "The herd did not come through the gap");
+        int throughGap = herd.scene.context.computeOnClient(_ -> count(wasInGap));
+        require(throughGap == HERD, "Only " + throughGap + " were seen between the walls");
 
         while (!standsInBands(herd)) {
             ticks = step(herd, ticks);
@@ -127,7 +140,26 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
         noteBands(herd);
         herd.capture("f22_bands_after");
         herd.scene.note(
-                "  the way took " + ticks + " ticks, the widest hole was " + widestHole + " blocks");
+                "  the way took "
+                        + ticks
+                        + " ticks, the widest hole was "
+                        + widestHole
+                        + " blocks");
+    }
+
+    private static void noteInGap(List<Drawn> animals, boolean[] wasInGap) {
+        for (int i = 0; i < wasInGap.length; i++) {
+            double x = animals.get(i).x();
+            wasInGap[i] |= x > WALL_FIRST && x < WALL_LAST + 1;
+        }
+    }
+
+    private static int count(boolean[] flags) {
+        int count = 0;
+        for (boolean flag : flags) {
+            count += flag ? 1 : 0;
+        }
+        return count;
     }
 
     private static int founderRoom(Dinosaur founder) {
@@ -183,7 +215,10 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
 
     private static boolean isWedge(List<Drawn> band) {
         int abreast = HerdScene.abreast(band, -Double.MAX_VALUE, Double.MAX_VALUE);
+        double north = band.stream().mapToDouble(Drawn::z).min().orElseThrow();
+        double south = band.stream().mapToDouble(Drawn::z).max().orElseThrow();
         return band.size() == BAND_SIZE
+                && south - north > LEAST_WEDGE_WIDTH
                 && band.get(0).x() - band.get(1).x() > 1
                 && abreast > 1
                 && abreast <= 3;

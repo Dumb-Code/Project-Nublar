@@ -695,10 +695,6 @@ public final class DinoGroup {
         this.order.compareAgain();
     }
 
-    /** Whether a member joined, left, loaded or unloaded since the last layout took the members in. */
-    boolean orderDirty() {
-        return this.order.isBehindRoster();
-    }
 
     /** Sets the travel order (followers nearest-first); the leader and non-members are skipped. */
     void setTravelOrder(List<UUID> followerOrder) {
@@ -713,7 +709,7 @@ public final class DinoGroup {
     /**
      * Gives each follower its slot of this tick, from the trail's head (the leader) back ({@link TravelOrder}). The
      * first call of a tick does the work, and who calls makes no difference. A member that joined or loaded has its
-     * slot after it. Nothing without a leader.
+     * slot after it, also when it came later in the tick than the last layout. Nothing without a leader.
      */
     void refreshLayout(ServerLevel level) {
         long now = level.getGameTime();
@@ -736,12 +732,18 @@ public final class DinoGroup {
         TravelOrder.Form form = TravelOrder.Form.BY_GROUND;
         if (this.journey.closesRanks()) {
             form = TravelOrder.Form.CLOSED;
-        } else if (this.journey.journeyKind() == JourneyPolicy.Kind.URGENT) {
+        } else if (this.journey.journeyKind() == JourneyPolicy.Kind.URGENT
+                // One band has no ranks to close up: the switch of the debug stick makes its rows tight.
+                && !(DebugFlags.fixedTravelSpacing && rule.bandsOf(size()) == 1)) {
             form = TravelOrder.Form.URGENT;
         } else if (DebugFlags.fixedTravelSpacing) {
             form = TravelOrder.Form.TIGHT_ROWS;
         }
-        this.order.refresh(now, rule, form, settling() ? new AtTheirSlots(loaded) : loaded);
+        // A leader on a lead counts as standing between two pulls, so only a long stand is the end of its way.
+        boolean isAtTheEnd = settling()
+                || dragStanding() && this.journey.settledTicks(now) >= JourneyPolicy.DRAG_SETTLE_TICKS;
+        double roomAhead = isAtTheEnd ? TravelOrder.SLOT_ROOM_AHEAD : TravelOrder.ROW_ROOM_WINDOW;
+        this.order.refresh(now, rule, form, roomAhead, settling() ? new AtTheirSlots(loaded) : loaded);
     }
 
     /**

@@ -682,6 +682,7 @@ public final class HerdGameTests {
         List<Dinosaur> animals = hatchTwenty(helper, FIELD_START.getX(), FIELD_START.getZ());
         int[][] close = new int[animals.size()][animals.size()];
         boolean[] travelled = new boolean[1];
+        ChunkLoadWatch.guard(helper);
         AfterArrival after = new AfterArrival("herdTravelsAlongTrail", animals, TRAVEL_TICKS);
         Trip trip = new Trip(FIELD_GOAL, TRAVEL_TICKS,
                 "the herd was not together at the goal " + TRAVEL_TICKS
@@ -725,6 +726,7 @@ public final class HerdGameTests {
         boolean[] pathing = new boolean[animals.size()];
         int[] idleTicks = new int[animals.size()];
         int[] pathStarts = new int[1]; // followers that started a path this tick
+        ChunkLoadWatch.guard(helper);
         AfterArrival after = new AfterArrival("herdCrossesForest", animals, FOREST_TRAVEL_TICKS);
         Trip trip = new Trip(GOAL, FOREST_TRAVEL_TICKS,
                 "the herd did not cross the forest to the goal within " + FOREST_TRAVEL_TICKS

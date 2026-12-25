@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -12,6 +13,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.StuckDetect
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -42,10 +44,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>After the second and the third rung the animal stands in another place, and its path began in
  * the old one. So it asks a new path to the same goal there too.
  *
- * <p>An animal that stands on purpose, takes a turn, waits behind a mate, swims, rides or is on a
- * lead is not stuck ({@link #doing}), and neither is one that has arrived or rests ({@link
- * #isAtRest}). The ladder has no goal of its own: each rung begins only while the animal wants to
- * get somewhere, and the new path goes to where it wants to go in that tick.
+ * <p>An animal that stands on purpose, takes a turn, waits behind a mate, swims, rides, has a rider
+ * or is on a lead is not stuck ({@link #doing}), and neither is one that has arrived or rests
+ * ({@link #isAtRest}). The ladder has no goal of its own: each rung begins only while the animal
+ * wants to get somewhere, and the new path goes to where it wants to go in that tick.
  *
  * <p>A part of {@link HerdMoveControl}, which keeps the order of the tick. The server thread only.
  *
@@ -281,9 +283,13 @@ final class StuckLadder {
         return verdict != TurnGate.Verdict.WALK;
     }
 
-    /** Whether something else has the animal: what it does on purpose, its seat or its lead. */
+    /**
+     * Whether something else has the animal: what it does on purpose, its seat, its rider or its
+     * lead.
+     */
     private boolean isBusy() {
         return this.dinosaur.isPassenger()
+                || this.dinosaur.isVehicle()
                 || this.dinosaur.isLeashed()
                 || this.dinosaur.isStandingOnPurpose();
     }
@@ -555,7 +561,8 @@ final class StuckLadder {
 
     /**
      * Returns the height of the feet one step farther on, or NaN when a run ends before that place:
-     * the body has no room or no ground there, it would touch a hazard, or a fence lies between.
+     * the body has no room or no ground there, it would touch a hazard there or on the way, or a
+     * fence lies between.
      */
     private double nextFeet(
             ServerLevel level, BodyFit fit, SnapRung.Body body, Vec3 from, double x, double z) {
@@ -564,10 +571,11 @@ final class StuckLadder {
             return Double.NaN;
         }
         AABB box = BodyFit.boxAt(this.dinosaur, x, z, feet, feet + this.dinosaur.getBbHeight());
+        Vec3 to = new Vec3(x, feet, z);
         boolean isSafe =
                 isStepSafe(level, box, from.y, this.dinosaur.blockFilter())
-                        && !SnapRung.crossesFence(
-                                level, body, from, new Vec3(x, feet, z), body.isFence());
+                        && !cutsHazard(level, body, from, to)
+                        && !SnapRung.crossesFence(level, body, from, to, body.isFence());
         return isSafe ? feet : Double.NaN;
     }
 
@@ -581,6 +589,33 @@ final class StuckLadder {
      */
     static boolean isStepSafe(BlockGetter level, AABB box, double feetY, BlockFilter filter) {
         return feetY - box.minY <= MAX_RUN_DROP && !BlockReads.touchesHazard(level, box, filter);
+    }
+
+    /**
+     * Whether a step of a run takes a body through a column with a hazard in it that the body does
+     * not touch before the step: on a slanted step it cuts the corner of a block that neither end
+     * of the step touches.
+     *
+     * @param from where the feet are before the step
+     * @param to where they are after it
+     */
+    static boolean cutsHazard(BlockGetter level, SnapRung.Body body, Vec3 from, Vec3 to) {
+        double feet = Math.max(from.y, to.y);
+        AABB before = body.boxAt(new Vec3(from.x, feet, from.z));
+        AABB after = body.boxAt(new Vec3(to.x, feet, to.z));
+        Vec3 way = new Vec3(to.x - from.x, 0, to.z - from.z);
+        AABB zone = before.minmax(after);
+        for (int bx = Mth.floor(zone.minX); bx <= Mth.floor(zone.maxX); bx++) {
+            for (int bz = Mth.floor(zone.minZ); bz <= Mth.floor(zone.maxZ); bz++) {
+                AABB column = new AABB(bx, zone.minY, bz, bx + 1, zone.maxY, bz + 1);
+                if (!column.intersects(before)
+                        && before.collidedAlongVector(way, List.of(column))
+                        && BlockReads.touchesHazard(level, column, body.filter())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

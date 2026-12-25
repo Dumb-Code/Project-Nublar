@@ -419,12 +419,15 @@ public final class ReverseMove implements BodyMove {
         return false;
     }
 
-    /** Reads one column from {@code cell} down to the ground, at most one block under the feet. */
+    /**
+     * Reads one column from {@code cell} down to the ground: as far under the feet as {@link
+     * BodyFit#fullSupport} looks for it, because the body goes down there.
+     */
     private static boolean isColumnDangerous(
             Dinosaur animal, BlockPos.MutableBlockPos cell, int feetY) {
         Level level = animal.level();
         BlockFilter filter = animal.blockFilter();
-        for (int y = cell.getY(); y >= feetY - 1; y--) {
+        for (int y = cell.getY(); y > feetY - BodyFit.NODE_GROUND_ROWS; y--) {
             BlockState state = level.getBlockState(cell.setY(y));
             if (state.isAir()) {
                 continue;

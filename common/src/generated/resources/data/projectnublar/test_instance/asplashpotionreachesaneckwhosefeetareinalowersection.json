@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asplashpotionreachesaneckwhosefeetareinalowersection",
+  "function": "projectnublar:asplashpotionreachesaneckwhosefeetareinalowersection",
+  "max_ticks": 30,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -362,7 +362,7 @@ public final class HerdScaleGameTests {
         private void run() {
             this.helper.setTime(MORNING);
             this.chunkLoads = ChunkLoadWatch.arm(this.helper);
-            this.helper.runBeforeTestEnd(this::stopCounting);
+            TestCleanup.atEnd(this.helper, this::stopCounting);
             this.helper.onEachTick(this::tickOrStop);
         }
 
@@ -397,7 +397,8 @@ public final class HerdScaleGameTests {
             }
             long since = this.ticks - this.startedAt;
             this.herds.forEach(herd -> herd.measure(since));
-            log.endTick(this.helper.getLevel().getGameTime(), this.phase());
+            int ticked = log.endTick(this.helper.getLevel().getGameTime(), this.phase());
+            this.assertNobodyIsLost(ticked);
             boolean grazed = true;
             for (HerdRun herd : this.herds) {
                 grazed &= herd.journeyEnd != NEVER && since - herd.journeyEnd >= GRAZE_TICKS;
@@ -407,6 +408,18 @@ public final class HerdScaleGameTests {
                     since >= this.journeyTicks && this.phase() != HerdCounterLog.Phase.GRAZING;
             if (grazed || late) {
                 this.finish(log);
+            }
+        }
+
+        /** Each number counts for the whole herd, so the run ends when it loses an animal. */
+        private void assertNobodyIsLost(int ticked) {
+            this.helper.assertTrue(
+                    ticked == this.animals.size(),
+                    "only " + ticked + " of " + this.animals.size() + " animals still tick");
+            for (HerdRun run : this.herds) {
+                this.helper.assertTrue(
+                        run.herd.size() == run.animals.size(),
+                        "a herd of " + run.animals.size() + " has " + run.herd.size() + " members");
             }
         }
 

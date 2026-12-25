@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,6 +32,11 @@ class GroupManagerTest {
         @Override
         public float dominance(UUID member) {
             return present.get(member);
+        }
+
+        @Override
+        public int groupSizeMax(UUID animal) {
+            return 10;
         }
     };
     private final GroupManager manager = new GroupManager();
@@ -177,6 +183,48 @@ class GroupManagerTest {
         assertEquals(2, from.size());
         assertEquals(2, into.size());
         assertIndexMatchesGroups(into, from);
+    }
+
+    /**
+     * One of two members of each herd is back after a restart. The herds merge, and both animals
+     * die before the two others load: these are still members of the one herd.
+     */
+    @Test
+    void aMergedHerdStaysForItsMembersThatWereNeverLoaded() {
+        GroupManager.SavedHerd weak = new GroupManager.SavedHerd(new UUID(1, 1), 1, 2, DinoGroup.UNSET);
+        GroupManager.SavedHerd strong = new GroupManager.SavedHerd(new UUID(1, 2), 1.5, 2, DinoGroup.UNSET);
+        UUID a = animal(1, 0.5F);
+        UUID b = animal(2, 0.9F);
+        this.manager.putBack(weak, a, this.roster, 1_000);
+        this.manager.putBack(strong, b, this.roster, 1_000);
+        DinoGroup into = this.manager.groupOf(b);
+        assertTrue(this.manager.tryMerge(this.manager.groupOf(a), into, this.roster));
+        this.manager.remove(a);
+        this.manager.remove(b);
+
+        UUID lateWeak = animal(3, 0.5F);
+        UUID lateStrong = animal(4, 0.9F);
+        this.manager.putBack(weak, lateWeak, this.roster, 2_000);
+        this.manager.putBack(strong, lateStrong, this.roster, 2_000);
+
+        assertSame(into, this.manager.groupOf(lateWeak));
+        assertSame(into, this.manager.groupOf(lateStrong));
+        assertEquals(strong.id(), into.id());
+        assertEquals(2, into.places(), "nobody waits for the two dead animals");
+    }
+
+    /** With nobody to wait for, the herd is gone with its last member. */
+    @Test
+    void aHerdWhoseLastMemberDiesIsGoneWhenNobodyIsMissing() {
+        GroupManager.SavedHerd saved = new GroupManager.SavedHerd(new UUID(1, 1), 1, 1, DinoGroup.UNSET);
+        UUID a = animal(1, 0.5F);
+        this.manager.putBack(saved, a, this.roster, 1_000);
+        DinoGroup before = this.manager.groupOf(a);
+        this.manager.remove(a);
+
+        this.manager.putBack(saved, a, this.roster, 2_000);
+
+        assertNotSame(before, this.manager.groupOf(a));
     }
 
     @Test

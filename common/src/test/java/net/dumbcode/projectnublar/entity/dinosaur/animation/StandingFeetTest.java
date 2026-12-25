@@ -26,6 +26,7 @@ import com.geckolib.cache.model.GeoQuad;
 import com.geckolib.cache.model.GeoVertex;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.definition.animation.ActorAnimations;
 import com.geckolib.loading.definition.geometry.Geometry;
 import com.geckolib.loading.math.MathParser;
@@ -422,9 +423,6 @@ class StandingFeetTest {
     @Test
     void noFootJumpsWhenTheRunBeginsInTheBlend() {
         for (Adult adult : ADULTS) {
-            if (!Rig.of(adult.species).clips.containsKey("run")) {
-                continue;
-            }
             for (int ticks : CUTS) {
                 for (boolean isFromDefault : new boolean[] {true, false}) {
                     Walk walk = startedWalk(adult, isFromDefault, ticks);
@@ -436,6 +434,17 @@ class StandingFeetTest {
                 }
             }
         }
+    }
+
+    /** The run clip that the game plays for a species: not each file calls it "run". */
+    private static String runOf(String species) {
+        for (int i = 0; i < AnimationChoice.RUN.size(); i++) {
+            String name = AnimationChoice.RUN.name(i);
+            if (Rig.of(species).clips.containsKey(name)) {
+                return name;
+            }
+        }
+        throw new IllegalArgumentException(species + " has no run clip");
     }
 
     /** A drink that begins inside the soft start. It bends the legs of all six species. */
@@ -910,7 +919,6 @@ class StandingFeetTest {
     /** One animal, tick by tick and frame by frame. */
     static final class Walk implements GeoAnimatable {
         private static final RawAnimation WALK = RawAnimation.begin().thenLoop("move.walk");
-        private static final RawAnimation RUN = RawAnimation.begin().thenLoop("run");
         private static final int FRAMES_PER_TICK = 2;
 
         /** The frames that this animal draws in a tick. */
@@ -947,6 +955,7 @@ class StandingFeetTest {
 
         private final Adult adult;
         private final Rig rig;
+        private final RawAnimation run;
         private final WalkLegs walkLegs;
         private final boolean keepsStance;
         private final Stance stance;
@@ -1001,6 +1010,7 @@ class StandingFeetTest {
         Walk(Adult adult, boolean keepsStance) {
             this.adult = adult;
             this.rig = Rig.of(adult.species);
+            this.run = RawAnimation.begin().thenLoop(runOf(adult.species));
             this.footSlides = new double[this.rig.feet.size()];
             this.footLifts = new double[this.rig.feet.size()];
             this.footDrags = new double[this.rig.feet.size()];
@@ -1287,7 +1297,7 @@ class StandingFeetTest {
                             ? this.stance.blendTicks()
                             : DinoAnimator.MOVEMENT_TRANSITION_TICKS);
             return DinoAnimator.playGait(
-                    test, this.runs ? RUN : WALK, this.clock.rate(), this.mainController);
+                    test, this.runs ? this.run : WALK, this.clock.rate(), this.mainController);
         }
 
         private PlayState main(AnimationTest<Walk> test) {
@@ -1380,6 +1390,12 @@ class StandingFeetTest {
     }
 
     private record FrameState(double time) implements GeoRenderState {
+        /** In the game GeckoLib gives each state its data. */
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return Map.of();
+        }
+
         @Override
         public float getPartialTick() {
             return (float) (this.time - Math.floor(this.time));

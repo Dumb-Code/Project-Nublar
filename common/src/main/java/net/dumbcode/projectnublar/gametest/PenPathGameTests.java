@@ -129,6 +129,51 @@ public final class PenPathGameTests {
         putOutAndAwait(helper, herd, herd.leader(), PEN_X + 13);
     }
 
+    /**
+     * A bank 2 blocks high stands in the pen. The leader is on it, and its half-grown mate cannot
+     * get up there. The ground of the mate is measured first, but the leader is not outside of the
+     * pen: it takes its herd along on a walk to food that lies out of the herd area.
+     */
+    public static void aLeaderOnABankThatItsMateCannotClimbIsInThePen(GameTestHelper helper) {
+        Pen pen = Pen.oak(helper, REACH);
+        BlockPos top = new BlockPos(MIDDLE + 7, FLOOR_Y + 2, MIDDLE);
+        BlockPos.betweenClosed(top.offset(-4, -2, -4), top.offset(3, -1, 4))
+                .forEach(place -> helper.setBlock(place, Blocks.STONE));
+        Herd herd = new Herd(helper, EntityInit.BRACHIOSAURUS.get(), 2, pen);
+        Dinosaur leader = herd.leader();
+        Dinosaur mate = herd.follower(0);
+        // Only the test asks for the ground until the leader has its behaviours again.
+        leader.setNoAi(true);
+        mate.removeFreeWill();
+        herd.putAt(mate, MIDDLE - 7, MIDDLE);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> mate.setGrowthFraction(0.6))
+                .thenWaitUntil(herd::join)
+                .thenWaitUntil(() -> RoomScenes.assertKnows(helper, mate, top, false))
+                .thenExecute(() -> leader.setNoAi(false))
+                .thenWaitUntil(() -> {
+                    double middle = middleOfArea(helper, herd);
+                    helper.assertTrue(Math.abs(middle - MIDDLE) < 2, "the area is at " + middle);
+                })
+                .thenExecute(() -> leader.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(top))))
+                .thenWaitUntil(() -> RoomScenes.assertKnows(helper, leader, top, true))
+                .thenExecute(() -> {
+                    herd.assertPhase(Phase.NONE);
+                    BlockPos food = helper.absolutePos(new BlockPos(MIDDLE + 44, FLOOR_Y, MIDDLE));
+                    WalkTarget walk = new WalkTarget(food, 1, 1);
+                    BrainUtil.setMemory(leader, MemoryModuleType.WALK_TARGET, walk);
+                })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            helper.assertTrue(
+                                    herd.phase() != Phase.NONE, "the leader walks off alone");
+                            herd.end();
+                        })
+                .thenSucceed();
+    }
+
     /** The fence is 3 blocks high, as when a player let the leader out through a gate. */
     public static void theHerdAreaMovesToALeaderThatHasNoWayHome(GameTestHelper helper) {
         Herd herd = herdInOpenLand(helper);

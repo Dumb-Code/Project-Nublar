@@ -10,6 +10,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
+import net.dumbcode.projectnublar.block.FencePower;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -34,6 +35,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -310,6 +312,30 @@ public final class ReplanGameTests {
                 .thenSucceed();
     }
 
+    /** It looks twice for a path to another place, and it stays on its way both times. */
+    public static void aSecondLookAtAnotherPlaceGivesNoPathToTheOldGoal(GameTestHelper helper) {
+        BlockPos other = new BlockPos(6, FLOOR_Y, 4);
+        Walker walker = new Walker(helper, EntityInit.VELOCIRAPTOR.get(), WEST);
+        begin(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walker.walkTo(EAST))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            for (int i = 0; i < 2; i++) {
+                                Path path = walker.look(other);
+                                helper.assertTrue(path != null, "no way to the other place");
+                                helper.assertValueEqual(
+                                        path.getTarget(),
+                                        helper.absolutePos(other),
+                                        "the goal of the path of look " + (i + 1));
+                            }
+                            walker.assertKeepsPath();
+                            end(walker);
+                        })
+                .thenSucceed();
+    }
+
     /**
      * The search for the new path to the old goal is refused, and in the same tick the animal wants
      * to go elsewhere. The new goal takes the place in the line, and the old one gets no search.
@@ -462,8 +488,8 @@ public final class ReplanGameTests {
                     power.assertIs(false);
                     off[0] = helper.getTick();
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(isJumping(walker.animal), "it does not jump"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(isJumping(walker.animal), "it does not jump"))
                 .thenExecute(() -> {
                     long ticks = helper.getTick() - off[0];
                     helper.assertTrue(ticks <= GAP_TICKS, "it jumped after " + ticks);
@@ -569,9 +595,9 @@ public final class ReplanGameTests {
     }
 
     /**
-     * Three posts in a row have energy, and the middle one runs empty and fills again. That
-     * happens all the time in a long fence. Then the first and the middle post run empty in one
-     * tick: only the run between them loses its power.
+     * Three posts in a row have energy, and the middle one runs empty and fills again. That happens
+     * all the time in a long fence. Then the first and the middle post run empty in one tick: only
+     * the run between them loses its power.
      */
     public static void aPostThatRunsEmptyBetweenFedPostsReportsNothing(GameTestHelper helper) {
         placeFence(helper, FIRST_POST, MIDDLE_WIRE, LAST_POST);
@@ -631,6 +657,28 @@ public final class ReplanGameTests {
                 .thenSucceed();
     }
 
+    /** An animal that touches the fence far from the cut gets no shock in that tick any more. */
+    public static void aCutWireTakesThePowerOfItsWholeRunInTheSameTick(GameTestHelper helper) {
+        placeFence(helper, FIRST_POST, LAST_POST);
+        Power power = new Power(helper, FIRST_POST, LAST_POST);
+        BlockPos farWire = FIRST_POST.south(2);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> power.set(300))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertTrue(hasPower(helper, farWire), "no power at all");
+                            breakFence(helper, MIDDLE_WIRE, 1);
+                            helper.assertBlockPresent(BlockInit.ELECTRIC_FENCE.get(), farWire);
+                            helper.assertFalse(hasPower(helper, farWire), "power after the cut");
+                        })
+                .thenSucceed();
+    }
+
+    private static boolean hasPower(GameTestHelper helper, BlockPos wire) {
+        return FencePower.isPowered(helper.getLevel(), helper.absolutePos(wire));
+    }
+
     /** The block of one wire goes, so the rest of its run has no power any more. */
     public static void aWireBlockTakenByACommandReportsItsRun(GameTestHelper helper) {
         placeFence(helper, FIRST_POST, LAST_POST);
@@ -660,8 +708,7 @@ public final class ReplanGameTests {
                         1,
                         () -> {
                             placeFence(helper, FIRST_POST, LAST_POST);
-                            helper.setBlock(
-                                    lone, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
+                            helper.setBlock(lone, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
                         })
                 .thenExecuteAfter(
                         1,
@@ -702,9 +749,7 @@ public final class ReplanGameTests {
                         })
                 .thenExecuteAfter(
                         2,
-                        () ->
-                                helper.assertValueEqual(
-                                        heard.calls, 0, "the reports after a load"))
+                        () -> helper.assertValueEqual(heard.calls, 0, "the reports after a load"))
                 .thenSucceed();
     }
 
@@ -867,6 +912,39 @@ public final class ReplanGameTests {
                 .thenSucceed();
     }
 
+    /** The second member waits for its search, and then its land unloads. */
+    public static void anAnimalThatUnloadsWhileItsSearchWaitsHoldsNoPlaceOfItsHerd(
+            GameTestHelper helper) {
+        List<Walker> herd =
+                List.of(
+                        new Walker(helper, EntityInit.BRACHIOSAURUS.get(), floor(8, 12)),
+                        new Walker(helper, EntityInit.BRACHIOSAURUS.get(), floor(24, 12)));
+        begin(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> formHerd(helper, herd))
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    herd.get(0).tryAsk(floor(8, 6)) != null, "no first path");
+                            Dinosaur late = herd.get(1).animal;
+                            helper.assertTrue(
+                                    herd.get(1).tryAsk(floor(24, 6)) == null
+                                            && SearchControl.isRefused(late),
+                                    "the herd let two searches run in one tick");
+                            late.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    herd.get(0).tryAsk(floor(8, 5)) != null,
+                                    "it waits behind an animal that is not there");
+                            end(herd.get(0));
+                        })
+                .thenSucceed();
+    }
+
     /**
      * The one narrow place of a wall has an oak fence to jump over, and a longer way leads through
      * an opening. The test pushes the animal back in its jump, and other animals take all searches
@@ -960,8 +1038,7 @@ public final class ReplanGameTests {
     /** The stream is 2 blocks wide, so a part of the animal is always over a bank. */
     public static void aPathInDoubtLeadsATyrannosaurusAcrossAStreamWithNoStop(
             GameTestHelper helper) {
-        WaterPathGameTests.fillWater(
-                helper, FENCE_X, FENCE_X + 1, FIRST_ROW, LAST_ROW, 1);
+        WaterPathGameTests.fillWater(helper, FENCE_X, FENCE_X + 1, FIRST_ROW, LAST_ROW, 1);
         Walker walker = new Walker(helper, EntityInit.TYRANNOSAURUS_REX.get(), floor(5, 12));
         walksInDoubt(helper, walker, floor(19, 12), floor(9, 17));
     }
@@ -1166,14 +1243,13 @@ public final class ReplanGameTests {
 
     // The scene.
 
-    /** Watches for chunk loads and counts the searches from now on. */
+    /** Watches for chunk loads and counts the searches until the test is over. */
     private static void begin(GameTestHelper helper) {
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
     }
 
     private static void end(Walker... walkers) {
-        SearchCount.enable(false);
         for (Walker walker : walkers) {
             walker.animal.discard();
         }
@@ -1346,7 +1422,7 @@ public final class ReplanGameTests {
         Heard(GameTestHelper helper) {
             this.helper = helper;
             OPEN.add(this);
-            helper.runBeforeTestEnd(() -> OPEN.remove(this));
+            TestCleanup.atEnd(helper, () -> OPEN.remove(this));
         }
 
         private void note(ServerLevel level, Collection<BlockPos> told) {

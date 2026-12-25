@@ -57,9 +57,10 @@ final class HoldRing {
 
     private long heldTick;
 
-    /** Where the animal has stood since {@link #stillSince}; null before the first tick. */
+    /** Where the animal stands; null before the first tick. */
     private @Nullable Vec3 stillAt;
 
+    /** Since when it has stood there and been held. */
     private long stillSince;
 
     /** How often the animal was the one to go back, with room behind it or without. */
@@ -74,7 +75,7 @@ final class HoldRing {
      * What the question along the holders reads of one animal.
      *
      * @param holder who holds the animal, or held it a moment ago; null for nobody
-     * @param isStill whether it has not moved for {@value #STILL_TICKS} ticks
+     * @param isStill whether it has been held and has not moved for {@value #STILL_TICKS} ticks
      * @param isInOperation whether a {@link MoveOperation} has its body: it walks back or jumps
      * @param isOnLead whether it is on a lead, so it does not go back by itself
      * @param tries how often it was the one to go back
@@ -102,6 +103,10 @@ final class HoldRing {
     void tick(ServerLevel level, @Nullable UUID holderNow) {
         long now = level.getGameTime();
         if (holderNow != null) {
+            if (this.holder == null || now - this.heldTick > PAUSE_TICKS) {
+                // It stood of its own will up to now.
+                this.stillSince = now;
+            }
             this.holder = holderNow;
             this.heldTick = now;
         }
@@ -110,7 +115,7 @@ final class HoldRing {
             this.stillAt = place;
             this.stillSince = now;
         }
-        if ((now + this.dinosaur.getId()) % LOOK_TICKS == 0) {
+        if (holderNow != null && (now + this.dinosaur.getId()) % LOOK_TICKS == 0) {
             this.look(level, now);
         }
     }

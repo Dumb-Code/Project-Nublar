@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord.Result;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRules.Fill;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRules.Targets;
@@ -161,6 +162,22 @@ class RoomRulesTest {
         assertFalse(fill.isTouchedBy(new BlockPos(6, GROUND, 2), height), "behind the wall");
     }
 
+    /** A block of stone on the bottom of a pool makes a ford of one of its columns. */
+    @Test
+    void aBlockOnTheBottomOfAPoolTouchesTheGround() {
+        Land land = Land.pen(11, 11);
+        for (int z = 2; z <= 8; z++) {
+            for (int x = 2; x <= 8; x++) {
+                land.waters.put(Land.key(x, z), Water.DEEP);
+            }
+        }
+        Fill fill = land.measure(1);
+        assertFalse(fill.boundary().contains(BlockPos.asLong(5, GROUND, 5)));
+        double height = 2.39;
+        assertTrue(fill.isTouchedBy(new BlockPos(5, GROUND - 2, 5), height), "a ford");
+        assertFalse(fill.isTouchedBy(new BlockPos(5, GROUND - 5, 5), height), "far below");
+    }
+
     // The places.
 
     /** A Triceratops of 1.45 blocks stands with its middle on a corner of four blocks. */
@@ -274,6 +291,49 @@ class RoomRulesTest {
         assertTrue(fill.isBeside(10, GROUND, 5, 0), "a body that leans on the fence");
         assertFalse(fill.isBeside(11, GROUND, 5, 0), "a body behind the fence");
         assertFalse(fill.isBeside(5, GROUND + 2, 5, 1), "a body two blocks over the ground");
+    }
+
+    /** A fence stands in column 10. A Velociraptor of 0.67 blocks leans on it from both sides. */
+    @Test
+    void aSmallBodyThatLeansOnAFenceIsOnlyInTheGroundOnItsOwnSide() {
+        Land land = Land.pen(20, 20);
+        land.fence(10, 0, 19);
+        RoomRecord record = recordOf(land.measure(1));
+        assertTrue(record.holds(10.04, GROUND, 5.5), "from inside");
+        assertFalse(record.holds(10.96, GROUND, 5.5), "from outside");
+
+        Fill inside = new Fill(1, 1, DROP);
+        assertTrue(inside.begin(land, 10.04, GROUND, 5.5));
+        assertEquals(BlockPos.asLong(9, GROUND, 5), inside.firstCell());
+        Fill outside = new Fill(1, 1, DROP);
+        assertTrue(outside.begin(land, 10.96, GROUND, 5.5));
+        assertEquals(BlockPos.asLong(11, GROUND, 5), outside.firstCell());
+    }
+
+    /**
+     * An oak fence stands in the columns 0 of both axes. A Triceratops leans on it in the corner
+     * with its middle at 1.4, and its first cell without a fence is the one at 2 and 2.
+     */
+    @Test
+    void aWideBodyInTheCornerOfAFenceIsInItsGround() {
+        Land land = Land.pen(12, 12);
+        land.fence(0, 0, 11);
+        land.fence(1, 0, 11);
+        for (int x = 2; x < 12; x++) {
+            land.fence(x, 0, 1);
+        }
+        Fill fill = new Fill(2, 1, DROP);
+        assertTrue(fill.begin(land, 1.4, GROUND, 1.4), "it finds no ground");
+        fill.advance(land, WHOLE);
+        assertEquals(100, fill.cells());
+        assertTrue(recordOf(fill).holds(1.4, GROUND, 1.4), "it is outside of its pen");
+        assertFalse(recordOf(fill).holds(-0.4, GROUND, -0.4), "a body behind the corner");
+    }
+
+    private static RoomRecord recordOf(Fill fill) {
+        RoomRecord record = new RoomRecord(new DinoGroup(6), 0);
+        record.take(fill, BlockFilter.VANILLA, 2, 0);
+        return record;
     }
 
     private enum Water {

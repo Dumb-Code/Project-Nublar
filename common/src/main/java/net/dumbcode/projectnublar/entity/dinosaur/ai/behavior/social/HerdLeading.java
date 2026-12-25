@@ -85,6 +85,7 @@ public final class HerdLeading {
         // A leader change ended the journey (any member's tick logs it).
         logEnd(group);
         if (!group.isLeader(dinosaur.getUUID())) {
+            replaceFrozenLeader(level, dinosaur, group);
             // Not in a fight: then no rule of the herd holds an animal.
             if (HerdSpacing.applies(dinosaur) && GapTurns.holdsWalk(level, dinosaur)) {
                 dinosaur.getMoveControl().setWait();
@@ -121,6 +122,42 @@ public final class HerdLeading {
         logEnd(group);
         // After the timing: the debug particles (lead's toggle) must not count as herd AI cost.
         HerdDebugVisuals.tick(level, dinosaur, group, now);
+    }
+
+    /**
+     * Land can be loaded and not tick: its animals stand still there, and members nearer to a player go on. A leader
+     * there would never end its journey. So the strongest member that ticks takes the lead from it, and the journey
+     * ends, as when the leader is not loaded. The old leader stays a member. Any member that ticks looks.
+     */
+    private static void replaceFrozenLeader(ServerLevel level, Dinosaur member, DinoGroup group) {
+        long now = level.getGameTime();
+        if (!group.journeyActive() || !isDue(member, now, SLOW_LOOK_TICKS)) {
+            return;
+        }
+        Dinosaur leader = GroupManager.leaderOf(group, level);
+        if (leader != null && !ticks(level, leader) && group.journey().leaderStaysFrozen(now)) {
+            group.leader(new TickingMembers(level));
+        }
+    }
+
+    private static boolean ticks(ServerLevel level, Dinosaur animal) {
+        return level.isPositionEntityTicking(animal.blockPosition());
+    }
+
+    /** The members that can lead a herd on: the land where they are ticks. */
+    private record TickingMembers(ServerLevel level) implements DinoGroup.Roster {
+
+        @Override
+        public boolean isPresent(UUID member) {
+            Dinosaur animal = GroupManager.resolve(this.level, member);
+            return animal != null && ticks(this.level, animal);
+        }
+
+        @Override
+        public float dominance(UUID member) {
+            Dinosaur animal = GroupManager.resolve(this.level, member);
+            return animal == null ? 0F : Dominance.of(animal);
+        }
     }
 
     /**
@@ -299,9 +336,9 @@ public final class HerdLeading {
         return GapTurns.isHeld(animal);
     }
 
-    /** Whether a look that comes once per so many ticks is due now; the leaders of a level look in different ticks. */
-    private static boolean isDue(Dinosaur leader, long now, int ticks) {
-        return (now + leader.getId()) % ticks == 0;
+    /** Whether a look that comes once per so many ticks is due now; the animals of a level look in different ticks. */
+    private static boolean isDue(Dinosaur animal, long now, int ticks) {
+        return (now + animal.getId()) % ticks == 0;
     }
 
     /** One tick of an urgent journey: it ends within 3 blocks of the target or with the walk of the need. */
@@ -400,12 +437,16 @@ public final class HerdLeading {
     /**
      * The arrival of a roaming journey. With water behind the leader the herd gathers first, and the journey ends at the
      * place of that wait. When the herd has no room on land yet, the leader walks on to make it ({@link #makeRoom}).
+     * A leader that swims gets out of the water first ({@link #leaveWater}).
      */
     private static void arriveOnLand(Dinosaur leader, DinoGroup group, JourneyPolicy.End reason, long now) {
-        if (group.journey().hasWaterBehind()) {
+        boolean isInWater = group.journey().isInCrossing() && !wades(leader);
+        if (isInWater || group.journey().hasWaterBehind()) {
             group.journey().endAfterWater(reason);
             group.journey().forgetPathEnd();
-            dropWalk(leader);
+            if (!isInWater) {
+                dropWalk(leader);
+            }
         } else {
             arrive(leader, group, reason, now);
         }
@@ -417,6 +458,10 @@ public final class HerdLeading {
      * land is too short for that, it tries half the way again and again, and waits at the far end.
      */
     private static void makeRoom(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
+        if (group.journey().isInCrossing()) {
+            leaveWater(leader, group, now);
+            return;
+        }
         LeaderJourney.LegSearch legs = leader.legSearch();
         if (!legs.isOpen()) {
             legs.dropEndedWalk(leader);
@@ -436,6 +481,21 @@ public final class HerdLeading {
         double next = Double.isNaN(tried) ? blocksOfLegInland(leader, group) : tried / 2D;
         if (!openLegInland(leader, group, next)) {
             waitForHerd(leader, group, now);
+        }
+    }
+
+    /**
+     * One tick of a leader that is at the end of its way and still in the water. It goes on along its leg. When that
+     * is over it has no leg to ask for, so it looks for the nearest bank by itself ({@link #swimsWithHerd}). One that
+     * finds none ends the journey in the water, and so does one whose leg ends where it can stand in the water.
+     */
+    private static void leaveWater(Dinosaur leader, DinoGroup group, long now) {
+        leader.legSearch().dropEndedWalk(leader);
+        boolean isLost = leader.getMoveControl() instanceof HerdMoveControl control
+                && control.swimTicks() > LOST_SWIMMER_TICKS;
+        if (isLost || walkEnded(leader) && wades(leader)) {
+            JourneyPolicy.End reason = group.journey().endAfterWater();
+            arrive(leader, group, reason == null ? JourneyPolicy.End.NO_LEG : reason, now);
         }
     }
 
@@ -647,12 +707,13 @@ public final class HerdLeading {
     /**
      * A15: every 20 ticks the leader of a pack looks whether it still misses what its home area lacked. When it has
      * all of it in reach, the journey ends there. This look reads its memories only; the whole check with the search
-     * for a carcass comes with each new leg ({@link #roam}).
+     * for a carcass comes with each new leg ({@link #roam}, {@link #comesOnLand}).
      */
     private static boolean endsPackJourney(Dinosaur leader, DinoGroup group, long now) {
         JourneyPolicy.Missing missing = group.journey().missing();
-        // A pack does not end its journey in a river: it looks again on the other side.
-        if (!missing.isAny() || !isDue(leader, now, SLOW_LOOK_TICKS) || group.journey().phase() == JourneyState.Phase.GATHERING || swims(leader)
+        // A pack does not end its journey in a river: it looks again on the other side, once the landing is noted.
+        if (!missing.isAny() || !isDue(leader, now, SLOW_LOOK_TICKS) || group.journey().phase() == JourneyState.Phase.GATHERING
+                || swims(leader) || group.journey().isInCrossing()
                 || missing.isStillMissing(leader.hasWaterInReach(), leader.remembersFood())) {
             return false;
         }
@@ -709,13 +770,8 @@ public final class HerdLeading {
         double arc = group.trail().headArc();
         if (leader.waterMode() == WaterMotion.Mode.SWIM) {
             journey.leaderSwims(arc, placeAhead(group.trail(), leader.getX(), leader.getZ()));
-        } else if (leader.onGround() && !leader.isInWater() && journey.leaderIsOnLand(arc)
-                && leader.legSearch().mayLeadIntoWater()) {
-            // The rest of a leg that may swim can lead into the next water, before the herd is out of this one. So can
-            // a search that began while the leader climbed out, before it stood on land.
-            dropWalk(leader);
-            journey.forgetPathEnd();
-            leader.legSearch().openDry();
+        } else if (leader.onGround() && !leader.isInWater() && journey.leaderIsOnLand(arc)) {
+            comesOnLand(leader, journey);
         }
         if (!isDue(leader, now, LOOK_TICKS) || !journey.hasWaterBehind() || journey.journeyPaused()
                 || blocksToWalkInland(leader, group) > 0D) {
@@ -723,6 +779,22 @@ public final class HerdLeading {
         }
         waitForHerd(leader, group, now);
         return true;
+    }
+
+    /** The leader stands on land again after a swim. */
+    private static void comesOnLand(Dinosaur leader, JourneyState journey) {
+        JourneyPolicy.Missing missing = journey.missing();
+        if (missing.isAny() && !missing.isStillMissing(leader.hasWaterInReach(), leader.hasFoodInReach())) {
+            // A15: a new leg begins here, so a pack makes the whole check, with its look for a carcass.
+            journey.endAfterWater(JourneyPolicy.End.FOUND_WHAT_WAS_MISSING);
+        }
+        if (leader.legSearch().mayLeadIntoWater()) {
+            // The rest of a leg that may swim can lead into the next water, before the herd is out of this one. So can
+            // a search that began while the leader climbed out, before it stood on land.
+            dropWalk(leader);
+            journey.forgetPathEnd();
+            leader.legSearch().openDry();
+        }
     }
 
     /** The place of the leader on the trail, past its last point: that one is up to a block behind the leader. */
@@ -733,6 +805,11 @@ public final class HerdLeading {
 
     private static boolean swims(Dinosaur animal) {
         return animal.waterMode() == WaterMotion.Mode.SWIM;
+    }
+
+    /** Whether an animal stands in water that is not deep. */
+    private static boolean wades(Dinosaur animal) {
+        return animal.isInWater() && !swims(animal);
     }
 
     private static void waitForHerd(Dinosaur leader, DinoGroup group, long now) {

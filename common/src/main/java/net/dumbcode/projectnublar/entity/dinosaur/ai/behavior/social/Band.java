@@ -62,6 +62,9 @@ final class Band {
     /** How open the band is: 0 closed up, 1 open. NaN before its first layout. */
     private double openness = Double.NaN;
 
+    /** The tick in which that was settled last. */
+    private long settledTick = DinoGroup.UNSET;
+
     /** The last known place of its lead animal on the trail; NaN with none. */
     private double leadArc = Double.NaN;
 
@@ -138,13 +141,18 @@ final class Band {
     }
 
     /**
-     * Settles how open the band is in this tick. It closes and opens by and by, so no slot jumps.
+     * Settles how open the band is, once per tick. It closes and opens by and by, so no slot jumps.
      *
+     * @param now the game time
      * @param most how open the ground and the trip let it be, 0 to 1
      * @param hasSetOff whether its place is on the trail; before that it takes its form at once,
      *     because nobody walks yet
      */
-    void settleOpenness(double most, boolean hasSetOff) {
+    void settleOpenness(long now, double most, boolean hasSetOff) {
+        if (now == this.settledTick) {
+            return;
+        }
+        this.settledTick = now;
         if (Double.isNaN(this.openness) || !hasSetOff) {
             this.openness = most;
         } else if (most < this.openness) {

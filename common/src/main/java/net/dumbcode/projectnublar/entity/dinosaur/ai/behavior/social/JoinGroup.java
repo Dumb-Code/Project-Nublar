@@ -21,8 +21,9 @@ import java.util.UUID;
  * <ul>
  *   <li>A groupless animal joins the nearest group of its species that has room. If there is none, it
  *       starts a group with the nearest groupless animal of its species. One that has just grown past half
- *       first tries the group of the adult that it followed. How many fit is asked anew at each join and each
- *       merge, so a changed species file counts for the groups that exist.</li>
+ *       first tries the group of the adult that it followed, and until then nobody starts one with it. How
+ *       many fit is asked anew at each join and each merge, so a changed species file counts for the groups
+ *       that exist.</li>
  *   <li>A leader merges its group into a nearby group of its species if that group's leader outranks it
  *       and all its members fit. Only the lower-ranked leader acts, so two groups never swap back and forth.</li>
  *   <li>Followers do nothing here.</li>
@@ -114,7 +115,7 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         for (Dinosaur other : nearby) {
             DinoGroup group = manager.groupOf(other.getUUID());
             if (group == null) {
-                if (partner == null) {
+                if (partner == null && !HerdYoung.goesToHerdOfAdult(other)) {
                     partner = other;
                 }
             } else if (tried.add(group) && !group.reserve().isGathering(now)

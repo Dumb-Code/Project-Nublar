@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * What one measure found of the ground that a herd, or an animal with no herd, can reach (F2.2). In
  * game it is the pen in which the herd lives, or the open land round it.
  *
- * <p>There is one per herd, body size and part of the ground, and one per animal with no herd
+ * <p>There is one per herd, body size, step and part of the ground, and one per animal with no herd
  * ({@link RoomRecords}). It holds the cells in which the body can be; a cell is the block in which
  * the middle of the body stands. When a block in it changes it is {@link #stale} until the next
  * measure, and then the same object holds the new cells. It is not saved. The server thread only.
@@ -75,7 +75,8 @@ public final class RoomRecord {
      * Makes a record that has no measure yet.
      *
      * @param owner the {@link DinoGroup} or, for an animal with no herd, its {@link UUID}
-     * @param bodyKey the size of the bodies that read it ({@link RoomRules#bodyKey})
+     * @param bodyKey the size and the step of the bodies that read it ({@link
+     *     RoomRules#bodyKey(double, double, double)})
      */
     RoomRecord(Object owner, int bodyKey) {
         this.owner = Objects.requireNonNull(owner, "owner");
@@ -163,21 +164,12 @@ public final class RoomRecord {
     /** Whether an animal is in this ground, also while it leans on a fence, jumps or falls. */
     boolean holds(Dinosaur animal) {
         return this.forced != null
-                || this.isBeside(animal.getX(), feetOf(animal), animal.getZ(), ROWS_OFF);
+                || this.area.holdsBody(animal.getX(), feetOf(animal), animal.getZ(), ROWS_OFF);
     }
 
     /** Whether the middle of a body at a place is in this ground, or a little beside it. */
     boolean holds(double x, double feetY, double z) {
-        return this.isBeside(x, feetY, z, 1);
-    }
-
-    private boolean isBeside(double x, double feetY, double z, int rows) {
-        int columns = this.area.columns();
-        return this.area.isBeside(
-                RoomRules.cellOf(x, columns),
-                RoomRules.rowOf(feetY),
-                RoomRules.cellOf(z, columns),
-                rows);
+        return this.area.holdsBody(x, feetY, z, 1);
     }
 
     /** The height of the feet of an animal, or of the surface for one that swims. */

@@ -38,6 +38,13 @@ public final class HerdCorridorClientGameTest implements FabricClientGameTest {
     private static final double WEDGE_BLOCKS = 2.5;
 
     private static final double END_BLOCKS = 1;
+
+    /** In the tick in which the journey ends, a follower is at most this far from its slot. */
+    private static final double OVER_BLOCKS = 1.5;
+
+    /** A leader stops up to 3 blocks before its goal. */
+    private static final double AT_GOAL_BLOCKS = 6;
+
     private static final int MOST_OVERLAP_TICKS = 20;
 
     /** The camera follows the herd in steps of so many blocks. */
@@ -65,8 +72,11 @@ public final class HerdCorridorClientGameTest implements FabricClientGameTest {
                         .adjustSettings(ClientGameTestScreenshots::configureWorld)
                         .create()) {
             AnimalScene scene = new AnimalScene(context, world);
+            HerdScene herd = new HerdScene(scene, GOAL_X);
             try (Restore _ = scene.narrowView()) {
-                walkThrough(new HerdScene(scene, GOAL_X));
+                walkThrough(herd);
+            } finally {
+                herd.endClientTicks();
             }
             scene.note(
                     "  the deepest overlap of two bodies was %.2f blocks".formatted(this.deepest));
@@ -126,10 +136,21 @@ public final class HerdCorridorClientGameTest implements FabricClientGameTest {
         }
         herd.capture("f22_corridor_after");
 
-        // The end.
+        // The end: the herd closes up, and then its journey is over.
         while (!isClosedUp(herd)) {
             ticks = step(herd, ticks);
         }
+        while (phase(herd) != JourneyState.Phase.NONE) {
+            ticks = step(herd, ticks);
+        }
+        double late = herd.farthestFromSlot();
+        require(
+                late <= OVER_BLOCKS,
+                "At the end of the journey a follower is " + late + " blocks from its slot");
+        double leaderX = herd.drawn().getFirst().x();
+        require(
+                Math.abs(leaderX - GOAL_X) < AT_GOAL_BLOCKS,
+                "The journey ended before its goal, with the leader at x " + leaderX);
         herd.capture("f22_corridor_end");
         herd.scene.note(
                 "  the way took %d ticks, %d were in the corridor at once".formatted(ticks, most));
@@ -186,10 +207,13 @@ public final class HerdCorridorClientGameTest implements FabricClientGameTest {
                 && animals.stream().skip(1).allMatch(animal -> animal.x() < front);
     }
 
-    /** The journey is over, and each follower is at its slot. */
+    private static JourneyState.Phase phase(HerdScene herd) {
+        return herd.onHerdServer(animals -> HerdScene.herdOf(animals).journeyPhase());
+    }
+
+    /** The leader is at the end of its way, and each follower is at its slot. */
     private static boolean isClosedUp(HerdScene herd) {
-        JourneyState.Phase phase =
-                herd.onHerdServer(animals -> HerdScene.herdOf(animals).journeyPhase());
+        JourneyState.Phase phase = phase(herd);
         require(phase != JourneyState.Phase.NONE, "The herd grazes and did not close up");
         return phase == JourneyState.Phase.SETTLING && herd.farthestFromSlot() <= END_BLOCKS;
     }

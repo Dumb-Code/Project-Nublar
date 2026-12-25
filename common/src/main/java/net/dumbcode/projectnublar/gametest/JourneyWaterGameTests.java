@@ -26,7 +26,6 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JourneyState.Phase;
@@ -101,7 +100,7 @@ public final class JourneyWaterGameTests {
                 new BlockPos(79, FLOOR_Y - 3, 55), new BlockPos(81, FLOOR_Y - 1, 57), Blocks.STONE);
         ChunkLoadWatch.guard(helper);
         herd.watch(animal -> assertDoesNotSwim(helper, animal));
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenWaitUntil(herd::join)
                 .thenExecute(() -> {
@@ -121,7 +120,6 @@ public final class JourneyWaterGameTests {
                     List<Outcome> outcomes = searchesOf(herd.leader());
                     helper.assertValueEqual(
                             outcomes, List.of(Outcome.PARTIAL, Outcome.FOUND), "its searches");
-                    SearchCount.enable(false);
                 })
                 .thenWaitUntil(() -> {
                     double x = place(helper, herd.leader()).x;
@@ -137,7 +135,7 @@ public final class JourneyWaterGameTests {
         Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 2);
         Crowd crowd = new Crowd(helper, 5);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         double[] start = new double[2];
         helper.startSequence()
                 .thenWaitUntil(herd::join)
@@ -160,7 +158,6 @@ public final class JourneyWaterGameTests {
                             Math.abs(goal.x - start[0] - 24) < 1.5
                                     && Math.abs(goal.z - start[1]) < 2,
                             "its leg is no more the one straight ahead: " + goal);
-                    SearchCount.enable(false);
                     herd.end();
                 })
                 .thenSucceed();
@@ -181,7 +178,7 @@ public final class JourneyWaterGameTests {
         Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 2);
         Crowd crowd = new Crowd(helper, REFUSED_TICKS);
         ChunkLoadWatch.guard(helper);
-        SearchCount.enable(true);
+        TestCleanup.countSearches(helper);
         helper.startSequence()
                 .thenWaitUntil(herd::join)
                 .thenExecute(herd::roamEast)
@@ -201,10 +198,7 @@ public final class JourneyWaterGameTests {
                     herd.assertPhase(Phase.WALKING, Phase.WAITING);
                     assertIsEastOf(helper, herd.leader(), 40);
                 })
-                .thenExecute(() -> {
-                    SearchCount.enable(false);
-                    herd.end();
-                })
+                .thenExecute(herd::end)
                 .thenSucceed();
     }
 
@@ -313,6 +307,43 @@ public final class JourneyWaterGameTests {
                                 away <= 1 + ONE_TICK_BLOCKS,
                                 "a member stands " + away + " blocks from its slot");
                     }
+                    river.end(herd.animals());
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The target is the first dry block behind the river, so the leader is 3 blocks from it while
+     * it still swims. Its journey does not end there: it gets out and makes room, and the herd
+     * comes across before it closes up.
+     */
+    public static void aLeaderWhoseGoalIsTheFarBankDoesNotArriveInTheRiver(GameTestHelper helper) {
+        Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 3);
+        SwimLake river = SwimLake.pit(helper, RIVER_FIRST, RIVER_LAST, FIRST_ROW, LAST_ROW, 3);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(herd::join)
+                .thenExecute(() -> {
+                    herd.roamTo(new Vec3(RIVER_LAST + 1.5, Double.NaN, MIDDLE_ROW + 0.5));
+                    herd.always(() ->
+                            helper.assertFalse(
+                                    herd.phase() == Phase.SETTLING
+                                            && place(helper, herd.leader()).x < RIVER_LAST + 1,
+                                    "the journey ended in the river"));
+                })
+                .thenWaitUntil(() -> herd.assertPhase(Phase.GATHERING))
+                .thenExecute(() -> {
+                    double inland = place(helper, herd.leader()).x - (RIVER_LAST + 1);
+                    helper.assertTrue(
+                            inland >= 2 * GALLIMIMUS_LENGTH - 1.5,
+                            "the leader waits " + inland + " blocks from the river");
+                })
+                .thenWaitUntil(() -> herd.assertPhase(Phase.SETTLING))
+                .thenExecute(
+                        () -> herd.followers().forEach(animal -> assertIsAcross(helper, animal)))
+                .thenWaitUntil(() -> herd.assertPhase(Phase.NONE))
+                .thenExecute(() -> {
+                    assertEnd(helper, herd, "ROAM journey ended ARRIVED", true);
                     river.end(herd.animals());
                 })
                 .thenSucceed();
@@ -605,6 +636,57 @@ public final class JourneyWaterGameTests {
                             "the leader waited " + inland + " blocks from the river");
                     pack.followers().forEach(animal -> assertIsAcross(helper, animal));
                 })
+                .thenWaitUntil(() -> pack.assertPhase(Phase.NONE))
+                .thenExecute(() -> {
+                    assertEnd(helper, pack, "FOUND_WHAT_WAS_MISSING", true);
+                    helper.getLevel()
+                            .getEntitiesOfClass(CarcassEntity.class, helper.getBounds())
+                            .forEach(CarcassEntity::discard);
+                    river.end(pack.animals());
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The pack lacks food. While its leader swims, a carcass comes to lie on the near bank, 18
+     * blocks from the place where the leader gets out. It is out of reach again where the leader
+     * waits for the others, so only a look right at the landing finds it. No walk is cut short.
+     */
+    public static void aPackLeaderLooksForACarcassWhereItComesOutOfARiver(GameTestHelper helper) {
+        Scene pack = Scene.onTrack(helper, EntityInit.VELOCIRAPTOR.get(), 3);
+        SwimLake river = SwimLake.pit(helper, RIVER_FIRST, RIVER_LAST, FIRST_ROW, LAST_ROW, 3);
+        helper.setTime(JourneyGameTests.RAPTORS_WAKE);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(pack::join)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(pack.leader().hasWaterInReach(), "it sees no river yet"))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                LeaderJourney.beginRoamForMissing(
+                                        pack.leader(), helper.absoluteVec(BEHIND_THE_RIVER)),
+                                "the pack lacks nothing"))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(pack.leader().waterMode() == Mode.SWIM, "it does not swim");
+                    assertIsEastOf(helper, pack.leader(), RIVER_FIRST + 2);
+                })
+                .thenExecute(() -> {
+                    Dinosaur dead =
+                            BabyGameTests.still(
+                                    helper,
+                                    EntityInit.TRICERATOPS.get(),
+                                    1,
+                                    new Vec3(12.5, FLOOR_Y, 6.5));
+                    CarcassEntity.spawnFrom(dead);
+                    dead.discard();
+                })
+                .thenWaitUntil(() -> pack.assertPhase(Phase.GATHERING))
+                .thenExecute(() ->
+                        helper.assertFalse(
+                                pack.leader().hasFoodInReach(), "the carcass is still in reach"))
+                .thenWaitUntil(() -> pack.assertPhase(Phase.SETTLING))
+                .thenExecute(
+                        () -> pack.followers().forEach(animal -> assertIsAcross(helper, animal)))
                 .thenWaitUntil(() -> pack.assertPhase(Phase.NONE))
                 .thenExecute(() -> {
                     assertEnd(helper, pack, "FOUND_WHAT_WAS_MISSING", true);

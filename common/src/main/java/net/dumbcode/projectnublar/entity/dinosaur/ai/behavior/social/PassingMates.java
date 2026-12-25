@@ -2,9 +2,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies.Body;
-import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.pathfinder.Path;

@@ -464,6 +464,7 @@ public final class WaterPathGameTests {
         LivingEntity prey = spawnPrey(helper, goal);
         LivingEntity otherPrey = spawnPrey(helper, goal);
         int[] ticks = new int[1];
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenIdle(LandPathGameTests.STAND_TICKS)
                 .thenExecuteFor(
@@ -538,6 +539,7 @@ public final class WaterPathGameTests {
         List<LoggingRaptor> herd = List.of(first, second);
         herd.forEach(member -> member.setNoAi(false));
         formHerd(helper, herd);
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -588,6 +590,7 @@ public final class WaterPathGameTests {
         raptor.setOnGround(true);
         ServerLevel level = helper.getLevel();
         MoveToWalkTarget<Dinosaur> walk = new MoveToWalkTarget<>();
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecute(() -> {
                     walkToDrink(helper, raptor, water, walk);

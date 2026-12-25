@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourn
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -20,6 +21,8 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -79,6 +82,22 @@ public final class GapGameTests {
     interface Opening {
         /** A gap with nothing in it. */
         Opening EMPTY = (helper, gap) -> List.of();
+
+        /** Open oak gates from end to end. No body touches one, so there is no solid box. */
+        Opening OPEN_GATES =
+                (helper, gap) -> {
+                    BlockState gate =
+                            Blocks.OAK_FENCE_GATE
+                                    .defaultBlockState()
+                                    .setValue(FenceGateBlock.FACING, Direction.EAST)
+                                    .setValue(FenceGateBlock.OPEN, true);
+                    for (int x = (int) gap.minX; x < gap.maxX; x++) {
+                        for (int z = (int) gap.minZ; z < gap.maxZ; z++) {
+                            helper.setBlock(new BlockPos(x, FLOOR_Y, z), gate);
+                        }
+                    }
+                    return List.of();
+                };
 
         /**
          * Builds what stands in the gap.
@@ -282,6 +301,33 @@ public final class GapGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * As {@link #aTriceratopsHerdGoesBeforeAGallimimusHerd}, but open gates stand in the gap.
+     * Nobody grazes in a gate, and it is a gap for the herds all the same.
+     */
+    public static void aHerdWaitsBeforeOpenGatesForAHeavierOne(GameTestHelper helper) {
+        Scene scene = new Scene(helper, Opening.OPEN_GATES);
+        Herd light = scene.herd(EntityInit.GALLIMIMUS.get(), 2, false, 5.5);
+        Herd heavy = scene.herd(EntityInit.TRICERATOPS.get(), 2, true, 5.2);
+        helper.onEachTick(scene::assertNeverBothInTheGap);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, light::start)
+                .thenExecuteAfter(LONGER_CALL_TICKS, heavy::start)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                HerdLeading.waitsAtGap(light.animals.getFirst()),
+                                "the light leader does not wait: " + scene.places()))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                heavy.through.contains(heavy.animals.getFirst()),
+                                "the heavy leader is not through: " + scene.places()))
+                .thenExecute(() -> {
+                    helper.assertTrue(light.countThrough() == 0, "a light one came through first");
+                    scene.end();
+                })
+                .thenSucceed();
+    }
+
     // Who does not wait.
 
     /**
@@ -371,8 +417,7 @@ public final class GapGameTests {
                         heldTicks,
                         () -> {
                             walker.snapTo(
-                                    helper.absoluteVec(
-                                            new Vec3(WALL_X - 10, FLOOR_Y, MIDDLE_Z)));
+                                    helper.absoluteVec(new Vec3(WALL_X - 10, FLOOR_Y, MIDDLE_Z)));
                             Herd.hold(walker, false);
                             walkToNeed(helper, walker, need);
                             walks[0] = true;

@@ -444,9 +444,9 @@ final class BodyGuard {
      * block in the place to which it goes, not by a corner beside its way ({@link #isWayFree}). A
      * swimmer on a path has no guard: at a bank its box touches the ground on which it climbs out,
      * and a mate that stands on the ledge would keep it in the water. Bodies in water push each
-     * other apart, also on a fallback path ({@link PassingMates}). The horizontal velocity is cut too: with friction alone
-     * a body coasts on 1.2 times its last move (0.24 blocks at the catch-up speed), a good part of
-     * the 0.6 the probe looked ahead.
+     * other apart, also on a fallback path ({@link PassingMates}). The horizontal velocity is cut
+     * too: with friction alone a body coasts on 1.2 times its last move (0.24 blocks at the
+     * catch-up speed), a good part of the 0.6 the probe looked ahead.
      *
      * @param onPath a vanilla path is in progress (the leader's walks, need walks, fallback paths)
      * @param facesNextNode the yaw is within {@link #GUARD_PATH_TRUST_DEGREES} of the wanted

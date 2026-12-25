@@ -140,13 +140,14 @@ class DinosaurFieldsTest {
                             "Companion.link",
                             "projectnublar.companion",
                             "projectnublar.companion_apart_since"),
-                    // The compound itself, here by the eight keys that no field holds.
+                    // The compound itself, here by the nine keys that no field holds.
                     saved(
                             "NublarSaveContainer.data",
                             "projectnublar.death_game_time",
                             "projectnublar.hatch_pos",
                             "projectnublar.herd",
                             "projectnublar.herd_apart_since",
+                            "projectnublar.herd_former",
                             "projectnublar.herd_reserved_since",
                             "projectnublar.herd_size",
                             "projectnublar.herd_social_factor",
@@ -336,6 +337,7 @@ class DinosaurFieldsTest {
                     notSaved("Companion.owner", "the constructor sets it"),
                     notSaved("Companion.companion", "the saved id finds it again"),
                     notSaved("Companion.nextPickTime", PICK),
+                    notSaved("Companion.swept", PICK),
                     notSaved("Companion.nextEntry", PICK),
                     notSaved("Companion.best", PICK),
                     notSaved("Companion.side", SIDE),

@@ -29,8 +29,7 @@ final class FileWait {
             this.progress.reset(arc, now);
         }
         this.lastLook = now;
-        boolean isOverNow =
-                this.progress.update(arc, isHeld, now, ContextSteering.MAX_WAIT_TICKS);
+        boolean isOverNow = this.progress.update(arc, isHeld, now, ContextSteering.MAX_WAIT_TICKS);
         // The monitor notes this tick when it got on, or when a new wait began.
         this.isOver = isOverNow || this.isOver && this.progress.lastProgressTick() != now;
         if (!this.isOver || !mayAsk) {

@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:araptorpackwithnopreynocarcassandnofeederfoodinreachstartsajourneythoughnoanimalishungry",
   "function": "projectnublar:araptorpackwithnopreynocarcassandnofeederfoodinreachstartsajourneythoughnoanimalishungry",
-  "max_ticks": 600,
+  "max_ticks": 1000,
   "sky_access": true,
   "structure": "projectnublar:herd_field"
 }

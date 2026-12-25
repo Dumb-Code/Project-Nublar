@@ -60,6 +60,8 @@ class CompanionTest {
         assertTrue(Companion.isAtRestPlace(new Vec3(9.4, 64, -3.95), place), "near, next block");
         assertFalse(Companion.isAtRestPlace(new Vec3(9.2, 64, -3.95), place), "0.85 blocks away");
         assertFalse(Companion.isAtRestPlace(new Vec3(11.05, 64, -3.95), place), "one block east");
+        assertTrue(Companion.isAtRestPlace(new Vec3(10.05, 65, -3.95), place), "on a step");
+        assertFalse(Companion.isAtRestPlace(new Vec3(10.05, 67, -3.95), place), "a floor above");
     }
 
     @Test
@@ -84,6 +86,7 @@ class CompanionTest {
         assertNull(apart.after(false, 500_000, APART_TICKS), "after days in unloaded land");
 
         assertEquals(together, apart.after(true, 33_999, APART_TICKS), "together again");
+        assertNull(apart.after(true, 34_000, APART_TICKS), "near again after one day");
         assertEquals(
                 new Link(COMPANION, 40_000),
                 together.after(false, 40_000, APART_TICKS),

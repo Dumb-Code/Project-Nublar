@@ -563,7 +563,7 @@ public final class JourneyGameTests {
         helper.startSequence()
                 .thenWaitUntil(pack::join)
                 .thenExecute(() -> LeaderJourney.makeJourneyDue(pack.leader()))
-                .thenWaitUntil(pack::assertRoams)
+                .thenWaitUntil(pack::assertSetsOff)
                 .thenExecute(() -> {
                     prey.discard();
                     pack.end();
@@ -581,7 +581,7 @@ public final class JourneyGameTests {
         helper.startSequence()
                 .thenWaitUntil(pack::join)
                 .thenExecute(() -> LeaderJourney.makeJourneyDue(pack.leader()))
-                .thenWaitUntil(pack::assertRoams)
+                .thenWaitUntil(pack::assertSetsOff)
                 .thenExecute(() -> pool.end(pack.animals()))
                 .thenSucceed();
     }
@@ -603,7 +603,7 @@ public final class JourneyGameTests {
                     Meal.placeFeeder(helper, feeder, Items.WHEAT);
                 })
                 .thenExecuteAfter(40, () -> LeaderJourney.makeJourneyDue(pack.leader()))
-                .thenWaitUntil(pack::assertRoams)
+                .thenWaitUntil(pack::assertSetsOff)
                 .thenExecute(() -> pool.end(pack.animals()))
                 .thenSucceed();
     }
@@ -719,7 +719,7 @@ public final class JourneyGameTests {
                                         pack.leader(), MemoryModuleTypeInit.HUNTING.get()),
                                 "the leader does not want to hunt"))
                 .thenExecute(() -> LeaderJourney.makeJourneyDue(pack.leader()))
-                .thenWaitUntil(pack::assertRoams)
+                .thenWaitUntil(pack::assertSetsOff)
                 .thenExecute(() -> pool.end(pack.animals()))
                 .thenSucceed();
     }

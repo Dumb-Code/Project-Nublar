@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import java.util.List;
+import java.util.Random;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -55,17 +56,26 @@ class JourneyPolicyTest {
         // Lead, playtest fix P11: the P9 band (78-157) doubled.
         assertEquals(2D * 78D, JourneyPolicy.JOURNEY_MIN, 1.0E-9D);
         assertEquals(2D * 157D, JourneyPolicy.JOURNEY_MAX, 1.0E-9D);
-        assertFalse(JourneyPolicy.isJourneyDistance(155.9D));
-        assertTrue(JourneyPolicy.isJourneyDistance(156D));
-        assertTrue(JourneyPolicy.isJourneyDistance(314D));
-        assertFalse(JourneyPolicy.isJourneyDistance(314.1D));
         // A journey always leaves the herd area: 156 is more than 2R (54.9 for 20 Gallimimus at sqrt(6)).
         assertTrue(JourneyPolicy.JOURNEY_MIN > 2D * HerdArea.radius(20, 4.2D, 1.2D, HerdArea.HERD_AREA_SCALE));
-        // LeaderJourney samples its targets in this band (HerdArea.sampleRing).
-        for (double unit = 0.01D; unit < 1D; unit += 0.07D) {
-            HerdArea.Point point = HerdArea.sampleRing(10D, -5D, JourneyPolicy.JOURNEY_MIN, JourneyPolicy.JOURNEY_MAX, unit, unit);
-            assertTrue(JourneyPolicy.isJourneyDistance(Math.hypot(point.x() - 10D, point.z() + 5D)), "outside the band: " + point);
+    }
+
+    @Test
+    void theTargetThatALeaderPicksInOpenGroundIs156To314BlocksAway() {
+        Random random = new Random(1L);
+        double nearest = Double.MAX_VALUE;
+        double farthest = 0D;
+        for (int i = 0; i < 1000; i++) {
+            HerdArea.Point target = JourneyPolicy.farTarget(10D, 64D, -5D, random::nextDouble, (x, z) -> 64D);
+            assertNotNull(target);
+            double blocks = Math.hypot(target.x() - 10D, target.z() + 5D);
+            nearest = Math.min(nearest, blocks);
+            farthest = Math.max(farthest, blocks);
         }
+        assertTrue(nearest >= 156D && nearest < 160D, "the nearest is " + nearest);
+        assertTrue(farthest <= 314D && farthest > 310D, "the farthest is " + farthest);
+        assertNull(JourneyPolicy.farTarget(10D, 64D, -5D, random::nextDouble, (x, z) -> Double.NaN),
+                "with no ground for a first leg");
     }
 
     @Test

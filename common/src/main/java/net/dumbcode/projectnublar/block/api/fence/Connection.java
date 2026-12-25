@@ -213,7 +213,8 @@ public class Connection {
     /**
      * Reports each block of this wire's run to {@link FenceReports}, because the wire or its power
      * changed: a wire has power only when its whole run is complete, so one cut takes the power from all
-     * of it. Does nothing on a client.
+     * of it. The loaded blocks of the run forget their power, which they keep for a tick. Does nothing on
+     * a client.
      *
      * @param level the level of the wire, or null before its block has one
      */
@@ -221,6 +222,9 @@ public class Connection {
         if (level instanceof ServerLevel server) {
             for (BlockPos pos : LineUtils.getBlocksInbetween(this.from, this.to, this.offset)) {
                 FenceReports.report(server, pos);
+                if (server.isLoaded(pos) && server.getBlockEntity(pos) instanceof BlockEntityElectricFenceBase fence) {
+                    fence.invalidatePowerCache();
+                }
             }
         }
     }

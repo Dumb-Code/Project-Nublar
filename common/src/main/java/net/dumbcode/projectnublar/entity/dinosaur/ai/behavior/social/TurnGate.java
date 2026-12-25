@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * How one animal, in a herd or alone, takes the turn to the point that it walks to.
@@ -155,13 +156,8 @@ final class TurnGate {
 
     private long mateTick = DinoGroup.UNSET;
 
-    /** The last answer of {@link TurnRoom}, and for what it holds. */
-    private boolean hasRoom;
-
-    private long roomTick = DinoGroup.UNSET;
-    private double roomX;
-    private double roomZ;
-    private float roomYaw;
+    /** The last answer of {@link TurnRoom}; null before the first. */
+    private @Nullable RoomAnswer roomAnswer;
 
     TurnGate(Dinosaur dinosaur, HerdMoveControl control) {
         this.dinosaur = dinosaur;
@@ -208,6 +204,20 @@ final class TurnGate {
         return dx * dx + dz * dz <= AT_POINT_SQR;
     }
 
+    /** Returns the yaw of a way, in degrees. */
+    static float yawTo(double dx, double dz) {
+        return (float) Math.toDegrees(Mth.atan2(dz, dx)) - 90F;
+    }
+
+    /**
+     * Whether the body faces a yaw better than the yaw of the animal does: the look of a standing
+     * animal turned it. A runner starts from its body then, and does not first swing it back.
+     */
+    private boolean isBodyNearer(float wantedYaw) {
+        return degreesLeft(this.dinosaur.yBodyRot, wantedYaw)
+                < degreesLeft(this.dinosaur.getYRot(), wantedYaw);
+    }
+
     /**
      * Decides how the animal takes the turn to its point in this tick. With {@link Verdict#REVERSE}
      * the reverse has started, and it has the tick.
@@ -239,10 +249,11 @@ final class TurnGate {
         boolean isTight = !this.isInWater() && (this.isHardTurn || this.control.tightGround());
         boolean isRoomAsked = isTight || isDangerAhead;
         TurnCircle circle = this.dinosaur.turnCircle();
-        if (!this.control.swims() && (isRoomAsked || !circle.isRunning())) {
+        float wantedYaw = yawTo(dx, dz);
+        if (!this.control.swims()
+                && (isRoomAsked || !circle.isRunning() || this.isBodyNearer(wantedYaw))) {
             this.dinosaur.turnFromBody();
         }
-        float wantedYaw = (float) Math.toDegrees(Mth.atan2(dz, dx)) - 90F;
         double left = degreesLeft(this.dinosaur.getYRot(), wantedYaw);
         if (left <= HerdMoveControl.TURN_DEGREES) {
             this.isBackBlocked = false;
@@ -283,7 +294,7 @@ final class TurnGate {
         if (this.control.swims()) {
             return walkingTurnShare(left);
         }
-        float yawToGoal = (float) Math.toDegrees(Mth.atan2(goal.z, goal.x)) - 90F;
+        float yawToGoal = yawTo(goal.x, goal.z);
         double limit =
                 BendBrake.speedForTurn(
                         circle,
@@ -494,26 +505,46 @@ final class TurnGate {
     /** Whether the trunk is free through the turn. Reads the blocks only when the answer is old. */
     private boolean askRoom(ServerLevel level, float wantedYaw) {
         long now = level.getGameTime();
-        boolean isKnown =
-                this.roomTick != DinoGroup.UNSET
-                        && now - this.roomTick < ROOM_TICKS
-                        && this.isWithin(this.roomX, this.roomZ, ROOM_MOVE_SQR)
-                        && degreesLeft(this.roomYaw, wantedYaw) <= HerdMoveControl.TURN_DEGREES;
-        if (!isKnown) {
-            this.roomTick = now;
-            this.roomX = this.dinosaur.getX();
-            this.roomZ = this.dinosaur.getZ();
-            this.roomYaw = wantedYaw;
-            this.hasRoom =
+        Vec3 feet = this.dinosaur.position();
+        float yaw = this.dinosaur.getYRot();
+        if (this.roomAnswer == null || !this.roomAnswer.holdsFor(now, feet, yaw, wantedYaw)) {
+            boolean hasRoom =
                     TurnRoom.hasRoom(
                             level,
                             this.dinosaur.blockFilter(),
                             this.dinosaur.bodySpine(),
                             BodyMass.sizeRatio(this.dinosaur),
-                            this.dinosaur.position(),
-                            this.dinosaur.getYRot(),
+                            feet,
+                            yaw,
                             wantedYaw);
+            this.roomAnswer = new RoomAnswer(now, feet, yaw, wantedYaw, hasRoom);
         }
-        return this.hasRoom;
+        return this.roomAnswer.hasRoom();
+    }
+
+    /**
+     * An answer of {@link TurnRoom}, and for what it holds.
+     *
+     * @param tick the game time of the answer
+     * @param feet the place of the animal
+     * @param yaw the yaw at the start of the turn, in degrees
+     * @param wantedYaw the yaw at its end, in degrees
+     * @param hasRoom the answer
+     */
+    record RoomAnswer(long tick, Vec3 feet, float yaw, float wantedYaw, boolean hasRoom) {
+        /**
+         * Returns whether the answer holds for a turn: soon after, near the place and to almost the
+         * same yaw. A turn to the other side goes through other blocks, also when it ends there.
+         */
+        boolean holdsFor(long now, Vec3 feetNow, float yawNow, float yawWanted) {
+            return now - this.tick < ROOM_TICKS
+                    && this.feet.distanceToSqr(feetNow) < ROOM_MOVE_SQR
+                    && degreesLeft(this.wantedYaw, yawWanted) <= HerdMoveControl.TURN_DEGREES
+                    && isToTheLeft(this.yaw, this.wantedYaw) == isToTheLeft(yawNow, yawWanted);
+        }
+
+        private static boolean isToTheLeft(float from, float to) {
+            return Mth.wrapDegrees(to - from) < 0;
+        }
     }
 }

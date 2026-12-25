@@ -109,6 +109,13 @@ public final class SpeciesValidation {
     private static final double MAX_REACH_BLOCKS = 32;
     /** How far the centre of a trunk box lies from the origin at most, and its largest side. */
     private static final double MAX_TRUNK_BLOCKS = 16;
+
+    /**
+     * The lowest and the highest edge of a trunk box from the feet. Each block row between them is
+     * read when the animal turns.
+     */
+    private static final double MIN_TRUNK_HEIGHT = -16;
+    private static final double MAX_TRUNK_HEIGHT = 32;
     private static final String TRUNK_SIDE_RULE = "above 0 and at most " + MAX_TRUNK_BLOCKS;
     /** The least tracking range, in chunks: with 0, no player gets the animal. */
     private static final int MIN_TRACKING_RANGE_CHUNKS = 1;
@@ -256,7 +263,8 @@ public final class SpeciesValidation {
      * {@code body.adult_mass_kg} 0.1 to 200,000, {@code body.acceleration_ticks} 1 to 200,
      * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; the four reaches and
      * the half width of {@code body.spine} 0 to 32, and in each of its trunk boxes {@code ahead}
-     * -16 to 16, {@code side} above 0 and at most 16, and {@code bottom} below {@code top};
+     * -16 to 16, {@code side} above 0 and at most 16, {@code bottom} and {@code top} -16 to 32,
+     * and {@code bottom} below {@code top};
      * {@code group.band_limit} and {@code group.band_size} at least 2, and the size at most the
      * limit; {@code group.band_gap_blocks} 0 to 24; {@code group.pitch_open_blocks} and
      * {@code group.pitch_tight_blocks} above 0 and at most 32; both turn rates 2 to
@@ -706,6 +714,8 @@ public final class SpeciesValidation {
             String field = path + "trunk[" + i + "].";
             breaks.within(field + "ahead", box.ahead(), -MAX_TRUNK_BLOCKS, MAX_TRUNK_BLOCKS);
             breaks.aboveZeroAtMost(field + "side", box.side(), MAX_TRUNK_BLOCKS, TRUNK_SIDE_RULE);
+            breaks.within(field + "bottom", box.bottom(), MIN_TRUNK_HEIGHT, MAX_TRUNK_HEIGHT);
+            breaks.within(field + "top", box.top(), MIN_TRUNK_HEIGHT, MAX_TRUNK_HEIGHT);
             breaks.below(field + "bottom", box.bottom(), field + "top", box.top());
         }
     }

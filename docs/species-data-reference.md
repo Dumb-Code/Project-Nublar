@@ -136,7 +136,7 @@ The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `f
 | `trunk` | `spine` | list of objects | Required. Exactly two boxes, each a square seen from above: the front one, then the rear one |
 | `ahead` | `trunk` | number | Required. −16 to 16. The centre of the box ahead of the origin; a negative value lies behind it |
 | `side` | `trunk` | number | Required. Above 0, at most 16. The side of the square |
-| `bottom`, `top` | `trunk` | number | Required. The bottom and the top of the box, up from the feet. `bottom` is below `top` |
+| `bottom`, `top` | `trunk` | number | Required. −16 to 32. The bottom and the top of the box, up from the feet. `bottom` is below `top` |
 
 ## Leaves
 

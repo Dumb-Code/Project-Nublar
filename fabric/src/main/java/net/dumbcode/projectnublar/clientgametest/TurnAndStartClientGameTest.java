@@ -19,7 +19,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -267,10 +266,8 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
         /** How far the body turned in the last tick, in degrees. */
         private float change;
 
+        /** How far the body faces from its start, in degrees. A turn to and fro adds nothing. */
         private float turned;
-
-        /** Fabric keeps a listener for the whole run. After the end it does nothing. */
-        private boolean isEnded;
 
         private double cycles;
 
@@ -280,12 +277,11 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
             this.cycleSeconds = scene.onClient(id, animal -> cycleSeconds(animal.getType()));
             this.legs =
                     scene.onClient(id, animal -> LegFrames.start(Minecraft.getInstance(), animal));
-            scene.context.runOnClient(_ -> ClientTickEvents.END_CLIENT_TICK.register(this::tick));
+            scene.context.runOnClient(_ -> ClientTickWatch.set(this::tick));
         }
 
         private void tick(Minecraft client) {
-            if (this.isEnded
-                    || client.level == null
+            if (client.level == null
                     || !(client.level.getEntity(this.id) instanceof Dinosaur animal)) {
                 return;
             }
@@ -295,11 +291,11 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
             this.legs.tick();
             this.ticks++;
             this.change = Mth.degreesDifference(animal.yBodyRotO, animal.yBodyRot);
-            this.turned += Math.abs(this.change);
             if (Math.abs(this.change) < TURNING_DEGREES) {
                 this.restingTicks++;
             } else {
                 this.restingTicks = 0;
+                this.turned += this.change;
                 this.turningTicks.add(this.ticks);
             }
         }
@@ -317,18 +313,19 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
         }
 
         float turned() {
-            return this.scene.context.computeOnClient(_ -> this.turned);
+            return this.scene.context.computeOnClient(_ -> Math.abs(this.turned));
         }
 
         /** Whether the body has turned far and has its new direction. */
         boolean isOver() {
-            return this.scene.context.computeOnClient(
-                    _ -> this.turned >= LEAST_TURN_DEGREES && this.restingTicks >= STANDING_TICKS);
+            return this.scene.context.computeOnClient(_ ->
+                    Math.abs(this.turned) >= LEAST_TURN_DEGREES
+                            && this.restingTicks >= STANDING_TICKS);
         }
 
         void end() {
             this.scene.context.runOnClient(_ -> {
-                this.isEnded = true;
+                ClientTickWatch.set(null);
                 List<LegFrames.Frame> frames = this.legs.stop();
                 for (int i = 1; i < frames.size(); i++) {
                     if (this.turningTicks.contains(frames.get(i - 1).tick())) {
@@ -387,21 +384,17 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
         private final LegFrames legs;
         private List<LegFrames.Frame> frames = List.of();
 
-        /** Fabric keeps a listener for the whole run. After the end it does nothing. */
-        private boolean isOver;
-
         Walk(AnimalScene scene, UUID id, double cycleSeconds) {
             this.scene = scene;
             this.id = id;
             this.cycleSeconds = cycleSeconds;
             this.legs =
                     scene.onClient(id, animal -> LegFrames.start(Minecraft.getInstance(), animal));
-            scene.context.runOnClient(_ -> ClientTickEvents.END_CLIENT_TICK.register(this::tick));
+            scene.context.runOnClient(_ -> ClientTickWatch.set(this::tick));
         }
 
         private void tick(Minecraft client) {
-            if (!this.isOver
-                    && client.level != null
+            if (client.level != null
                     && client.level.getEntity(this.id) instanceof Dinosaur animal) {
                 this.steps.add(Math.hypot(animal.getX() - animal.xo, animal.getZ() - animal.zo));
                 this.legs.tick();
@@ -421,7 +414,7 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
 
         void end() {
             this.scene.context.runOnClient(_ -> {
-                this.isOver = true;
+                ClientTickWatch.set(null);
                 this.frames = this.legs.stop();
             });
         }

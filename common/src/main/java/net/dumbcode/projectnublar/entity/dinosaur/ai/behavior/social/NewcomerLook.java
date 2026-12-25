@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing.Trunk;
@@ -22,16 +23,18 @@ import org.jetbrains.annotations.Nullable;
  * The looks that one animal still has to give to the newcomers of its herd (D732). When an animal
  * joins, each member near it that is awake and sees it looks at it once, a member that lies awake
  * too. When two herds become one, each member of the herd that takes the other looks at the nearest
- * newcomer that it sees.
+ * newcomer that it sees. An animal can join from farther away than a member looks. When no member
+ * looks at a join, each one waits for its nearest newcomer and looks when that one has come near.
  *
  * <p>The looks of a herd begin one after another, spread by the entity id. No member walks for a
  * look. A member that stands in open ground turns its body to the newcomer ({@link #turnTo}). The
  * game does not draw a head turn yet (F2.11), so a look of any other member cannot be seen.
  *
- * <p>One per animal, and it is not saved. It holds an animal for {@link #WAIT_TICKS} at most. Cost:
- * one test per call while no newcomer waits. A join runs once through the members and the newcomers
- * and asks the sight of at most {@code attention.newcomer_scan_max} newcomers for each member; it
- * searches no entities. Server thread only.
+ * <p>One per animal, and it is not saved. It holds an animal for {@link #COMING_TICKS} at most.
+ * Cost: one test per call while no newcomer waits, and one distance for each newcomer on its way in
+ * {@link #SPREAD_TICKS} ticks. A join runs once through the members and the newcomers and asks the
+ * sight of at most {@code attention.newcomer_scan_max} newcomers for each member; it searches no
+ * entities. Server thread only.
  */
 public final class NewcomerLook {
     /** How long an animal looks at one newcomer, in ticks. */
@@ -45,6 +48,9 @@ public final class NewcomerLook {
 
     /** A newcomer waits so long for a look, in ticks: the time of a full queue. */
     static final int WAIT_TICKS = 200;
+
+    /** A member waits so long for a newcomer that is still on its way, in ticks (start value). */
+    static final int COMING_TICKS = 1_200;
 
     /**
      * A turn leaves this much more than the least gap to a mate, in blocks: the mate can turn
@@ -77,6 +83,10 @@ public final class NewcomerLook {
             return;
         }
         int scanMax = TravelKeys.newcomerScanMax();
+        if (scanMax == 0) {
+            return;
+        }
+        boolean isSeen = false;
         double radius = TravelKeys.newcomerRadius();
         long gameTime = newcomers.getFirst().level().getGameTime();
         for (UUID id : residents) {
@@ -86,6 +96,24 @@ public final class NewcomerLook {
                 Dinosaur seen = firstSeen(near, scanMax, newcomer -> sees(resident, newcomer));
                 if (seen != null) {
                     resident.newcomerLook().queue(seen, gameTime);
+                    isSeen = true;
+                }
+            }
+        }
+        if (!isSeen) {
+            waitForThem(manager, newcomers, residents, gameTime);
+        }
+    }
+
+    /** Lets each member that is awake look at its nearest newcomer when that one has come near. */
+    private static void waitForThem(
+            GroupManager manager, List<Dinosaur> newcomers, List<UUID> residents, long gameTime) {
+        for (UUID id : residents) {
+            Dinosaur resident = manager.animal(id);
+            if (resident != null && !isAsleep(resident)) {
+                List<Dinosaur> all = nearestFirst(resident, newcomers, Double.POSITIVE_INFINITY);
+                if (!all.isEmpty()) {
+                    resident.newcomerLook().looks.expect(all.getFirst(), gameTime);
                 }
             }
         }
@@ -154,8 +182,9 @@ public final class NewcomerLook {
     /**
      * Turns an animal that stands a step to the newcomer at which it looks, with stepping legs. It
      * keeps its body in tight ground, where a turned body would back on a slant into the wall of
-     * the lane ({@link TurnGate}), while it has something else to do, and when the turn would bring
-     * its trunk too near to another animal: one of the two would then walk aside.
+     * the lane ({@link TurnGate}), while it has something else to do, when the turn would bring its
+     * trunk into a block, such as a wall at its side, and when it would bring it too near to
+     * another animal: one of the two would then walk aside.
      *
      * @return whether the body turns to the newcomer; {@code false} when it stays as it is
      */
@@ -187,7 +216,10 @@ public final class NewcomerLook {
                 && !BrainUtil.hasMemory(animal, MemoryModuleType.ATTACK_TARGET);
     }
 
-    /** Whether the trunk keeps its least gap to all others after one tick of a turn to a yaw. */
+    /**
+     * Whether the trunk keeps its least gap to all others, and goes into no block, after one tick
+     * of a turn to a yaw.
+     */
     private static boolean hasRoomForStep(Dinosaur animal, float yaw) {
         if (!(animal.level() instanceof ServerLevel level)) {
             return false;
@@ -204,7 +236,15 @@ public final class NewcomerLook {
                         self.z(),
                         nearBlocks(self),
                         other -> isFree[0] &= keepsGap(turned, self, other));
-        return isFree[0];
+        return isFree[0]
+                && TurnRoom.hasRoom(
+                        level,
+                        animal.blockFilter(),
+                        animal.bodySpine(),
+                        BodyMass.sizeRatio(animal),
+                        animal.position(),
+                        animal.getYRot(),
+                        (float) (animal.getYRot() + step));
     }
 
     /** How near the middle of another animal must be for the two trunks to come too near. */
@@ -244,12 +284,12 @@ public final class NewcomerLook {
         if (!mayLook(owner)) {
             return null;
         }
-        return this.looks.current(
-                gameTime,
-                owner.getId(),
+        Predicate<Dinosaur> isInView =
                 newcomer ->
                         isWithin(owner, newcomer, TravelKeys.newcomerRadius())
-                                && sees(owner, newcomer));
+                                && sees(owner, newcomer);
+        this.looks.welcome(gameTime, owner.getId(), isInView);
+        return this.looks.current(gameTime, owner.getId(), isInView);
     }
 
     private static boolean isGone(Dinosaur newcomer) {
@@ -262,18 +302,22 @@ public final class NewcomerLook {
      * @param <T> the newcomers
      */
     static final class Looks<T> {
-        private record Waiting<T>(T newcomer, long joinedAt) {
-            private boolean isLate(long gameTime) {
-                return gameTime - this.joinedAt >= WAIT_TICKS;
+        private record Waiting<T>(T newcomer, long since) {
+            private boolean isLate(long gameTime, int mostTicks) {
+                return gameTime - this.since >= mostTicks;
             }
         }
 
         private final List<Waiting<T>> waiting = new ArrayList<>(0);
+
+        /** The newcomers that are not near yet. */
+        private final List<Waiting<T>> coming = new ArrayList<>(0);
+
         private @Nullable T looked;
         private long lookEnd;
 
         boolean isEmpty() {
-            return this.looked == null && this.waiting.isEmpty();
+            return this.looked == null && this.waiting.isEmpty() && this.coming.isEmpty();
         }
 
         /** Puts a newcomer last, unless it is there already or the queue is full. */
@@ -286,12 +330,44 @@ public final class NewcomerLook {
             }
         }
 
+        /** Notes a newcomer that is not near yet, unless it is noted or too many are. */
+        void expect(T newcomer, long gameTime) {
+            if (this.coming.size() < QUEUE_MAX
+                    && this.coming.stream().noneMatch(w -> w.newcomer().equals(newcomer))) {
+                this.coming.add(new Waiting<>(newcomer, gameTime));
+            }
+        }
+
+        /**
+         * Puts the first newcomer that has come near into the queue, for a look at once. It looks
+         * for one in one of {@link #SPREAD_TICKS} ticks, by the id of the animal: that spreads the
+         * looks too.
+         *
+         * @param ownerId the entity id of the animal that looks
+         * @param isInView whether a newcomer is near and in sight now
+         */
+        void welcome(long gameTime, int ownerId, Predicate<? super T> isInView) {
+            if (this.coming.isEmpty() || Math.floorMod(gameTime + ownerId, SPREAD_TICKS) != 0) {
+                return;
+            }
+            for (int i = 0; i < this.coming.size(); i++) {
+                T newcomer = this.coming.get(i).newcomer();
+                if (isInView.test(newcomer)) {
+                    this.coming.remove(i);
+                    this.add(newcomer, gameTime - SPREAD_TICKS);
+                    return;
+                }
+            }
+        }
+
         /** Ends a look whose time is over, and forgets each newcomer that is late or gone. */
         void drop(long gameTime, Predicate<? super T> isGone) {
             if (this.looked != null && (gameTime >= this.lookEnd || isGone.test(this.looked))) {
                 this.looked = null;
             }
-            this.waiting.removeIf(w -> w.isLate(gameTime) || isGone.test(w.newcomer()));
+            this.waiting.removeIf(w -> w.isLate(gameTime, WAIT_TICKS) || isGone.test(w.newcomer()));
+            this.coming.removeIf(
+                    w -> w.isLate(gameTime, COMING_TICKS) || isGone.test(w.newcomer()));
         }
 
         /**
@@ -305,7 +381,7 @@ public final class NewcomerLook {
             int delay = Math.floorMod(ownerId, SPREAD_TICKS);
             while (this.looked == null
                     && !this.waiting.isEmpty()
-                    && gameTime - this.waiting.getFirst().joinedAt() >= delay) {
+                    && gameTime - this.waiting.getFirst().since() >= delay) {
                 T next = this.waiting.removeFirst().newcomer();
                 if (isInView.test(next)) {
                     this.looked = next;

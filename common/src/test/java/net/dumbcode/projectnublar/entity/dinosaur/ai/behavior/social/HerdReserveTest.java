@@ -146,4 +146,44 @@ class HerdReserveTest {
         assertEquals(5, this.reserve.places());
         assertEquals(START + 500, this.reserve.since());
     }
+
+    /** All members of the other herd are back. The place that waits here has no more time by it. */
+    @Test
+    void aHerdInWhichNoPlaceWaitsGivesNoMoreTime() {
+        this.reserve.memberIsBack(1, 3, NONE, START);
+        HerdReserve complete = new HerdReserve();
+        complete.open(START + 71_000);
+        complete.memberIsBack(1, 2, NONE, START + 71_000);
+        complete.memberIsBack(2, 2, NONE, START + 71_000);
+
+        this.reserve.takeOver(complete);
+
+        assertEquals(2, this.reserve.places());
+        this.reserve.endWhenOver(START + 72_000);
+        assertEquals(0, this.reserve.places());
+    }
+
+    /** And the other way round: the time is that of the places that wait. */
+    @Test
+    void aHerdInWhichNoPlaceWaitsTakesTheTimeOfTheOther() {
+        HerdReserve complete = new HerdReserve();
+        complete.open(START + 71_000);
+        complete.memberIsBack(1, 1, NONE, START + 71_000);
+        this.reserve.memberIsBack(1, 3, NONE, START);
+
+        complete.takeOver(this.reserve);
+
+        assertEquals(START, complete.since());
+    }
+
+    @Test
+    void aPlaceThatIsReleasedIsNotReservedAgainByTheSameNumber() {
+        this.reserve.memberIsBack(1, 5, NONE, START);
+        this.reserve.release(3);
+        assertEquals(1, this.reserve.places());
+        this.reserve.memberIsBack(2, 5, NONE, START);
+        assertEquals(0, this.reserve.places());
+        this.reserve.release(1);
+        assertEquals(0, this.reserve.places());
+    }
 }

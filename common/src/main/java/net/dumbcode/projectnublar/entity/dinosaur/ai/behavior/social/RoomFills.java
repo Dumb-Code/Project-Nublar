@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -38,6 +39,10 @@ final class RoomFills {
     private final Deque<Job> waiting = new ArrayDeque<>();
 
     private @Nullable Job running;
+
+    /** What the measures may still count in this tick. */
+    private int left;
+
     private int cellsOfLastTick;
 
     /** No measure begins before this game time ({@link #rulesChanged}). */
@@ -55,6 +60,9 @@ final class RoomFills {
         private final @Nullable UUID asker;
 
         private final long notBefore;
+
+        /** Whether the animal was in the air when the turn of this measure came. */
+        private boolean isHeld;
 
         // While it runs.
 
@@ -90,10 +98,13 @@ final class RoomFills {
 
     /**
      * Queues the first measure of the ground of an animal, once for its owner and body size. A
-     * measure that waits for a record is no answer: that one is of another part of the ground.
+     * measure that waits for a record is no answer: that one is of another part of the ground. Nor
+     * is one that waits for an animal in the air, which can hang there where the land does not
+     * tick.
      */
     void askFirst(Dinosaur animal, Object owner, int bodyKey) {
-        if (this.hasJob(owner, bodyKey, job -> job.asker != null)) {
+        boolean canMeasure = canMeasure(animal);
+        if (this.hasJob(owner, bodyKey, job -> job.asker != null && !(job.isHeld && canMeasure))) {
             return;
         }
         RoomRecord record = new RoomRecord(owner, bodyKey);
@@ -153,12 +164,14 @@ final class RoomFills {
 
     void tick(ServerLevel level) {
         int budget = TravelKeys.roomFillCellsPerTick();
-        int left = budget;
-        while (left >= RoomRules.FULL_TEST_CELLS
-                && (this.running != null || this.beginNext(level))) {
-            left -= this.goOn(level, this.running, left);
+        // A budget below the cost of a begin still lets one begin per tick.
+        int beginCells = Math.min(budget, RoomRules.START_CELLS);
+        this.left = budget;
+        while (this.left >= RoomRules.FULL_TEST_CELLS
+                && (this.running != null || this.beginNext(level, beginCells))) {
+            this.left -= this.goOn(level, this.running, this.left);
         }
-        this.cellsOfLastTick = budget - left;
+        this.cellsOfLastTick = budget - this.left;
     }
 
     /** Measures the ground of an animal at once, for a test. */
@@ -173,26 +186,35 @@ final class RoomFills {
         return record;
     }
 
-    private boolean beginNext(ServerLevel level) {
+    /**
+     * Begins the next measure that finds a place to begin at. The others are dropped, and each of
+     * them counts too: many animals can stand where none has a place.
+     *
+     * @param beginCells what must be left of this tick for one begin
+     */
+    private boolean beginNext(ServerLevel level, int beginCells) {
         long now = level.getGameTime();
         if (now < this.heldUntil) {
             return false;
         }
         List<RoomRecord> without = new ArrayList<>();
         for (Iterator<Job> jobs = this.waiting.iterator();
-                jobs.hasNext() && this.running == null; ) {
+                jobs.hasNext() && this.running == null && this.left >= beginCells; ) {
             Job job = jobs.next();
             if (job.notBefore > now) {
                 continue;
             }
             Dinosaur body = this.bodyOf(level, job);
-            if (body != null && !body.onGround() && !body.isInWater()) {
+            if (body != null && !canMeasure(body)) {
                 // It jumps or falls: its place says nothing now.
+                job.isHeld = true;
                 continue;
             }
             jobs.remove();
             boolean isKnown = job.asker != null && body != null && this.records.find(body) != null;
-            if (body != null && !isKnown && this.begin(level, job, body)) {
+            boolean canBegin = body != null && !isKnown;
+            this.left -= canBegin ? RoomRules.START_CELLS : 0;
+            if (canBegin && this.begin(level, job, body)) {
                 this.running = job;
             } else {
                 job.record.isQueued = false;
@@ -259,6 +281,11 @@ final class RoomFills {
         }
     }
 
+    /** Whether an animal stands on the ground or in water, and not in the air. */
+    static boolean canMeasure(Dinosaur animal) {
+        return animal.onGround() || animal.isInWater();
+    }
+
     /** The animal that measures: the one that asked, or one that stands in the old cells. */
     private @Nullable Dinosaur bodyOf(ServerLevel level, Job job) {
         if (job.asker != null) {
@@ -315,12 +342,42 @@ final class RoomFills {
     }
 
     /**
+     * Whether open gates are the only thing that keeps a body from standing at a place. An open
+     * gate is a way, as it is for the path search. The stand test of the herd calls it a hazard,
+     * because nobody shall graze in it.
+     */
+    static boolean isInOpenGate(
+            ServerLevel level, Dinosaur body, BodyFit fit, double x, double feet, double z) {
+        BlockFilter filter = body.blockFilter();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        AABB box = BodyFit.boxAt(body, x, z, feet, feet + 1);
+        int row = RoomRules.rowOf(feet);
+        boolean hasGate = false;
+        for (int bx = Mth.floor(box.minX); bx <= Mth.floor(box.maxX); bx++) {
+            for (int bz = Mth.floor(box.minZ); bz <= Mth.floor(box.maxZ); bz++) {
+                BlockState state = level.getBlockState(pos.set(bx, row, bz));
+                boolean isGate =
+                        state.getBlock() instanceof FenceGateBlock
+                                && state.getValue(FenceGateBlock.OPEN);
+                if (!isGate && BlockReads.isHazard(state)
+                        || !isFullGround(level, pos.set(bx, row - 1, bz), filter)) {
+                    return false;
+                }
+                hasGate |= isGate;
+            }
+        }
+        return hasGate && fit.isFreeAt(level, body, x, feet, z);
+    }
+
+    private static boolean isFullGround(ServerLevel level, BlockPos pos, BlockFilter filter) {
+        BlockState state = level.getBlockState(pos);
+        return BlockReads.isFullBlock(level, pos, state, filter) && !BlockReads.isHazard(state);
+    }
+
+    /**
      * The blocks of a level for the body of one animal. A cell with a full block under each column
      * and nothing in them, as most of a pen is, is seen by a few block reads. All others go through
      * the stand test of the herd ({@link BodyFit#standY}).
-     *
-     * <p>An open gate is a way, as it is for the path search. The stand test of the herd calls it a
-     * hazard, because nobody shall graze in it.
      */
     private static final class BodyGround implements RoomRules.Ground {
         /** The search for the floor under a swimmer goes down in steps of so many blocks. */
@@ -397,7 +454,7 @@ final class RoomFills {
                     stand = this.standFrom(x, feet - down, z);
                 }
             }
-            return Double.isNaN(stand) && this.isInOpenGate(x, feet, z) ? feet : stand;
+            return Double.isNaN(stand) && this.isInGate(x, feet, z) ? feet : stand;
         }
 
         private double standFrom(int x, double feet, int z) {
@@ -435,18 +492,12 @@ final class RoomFills {
             if (known >= 0) {
                 return known == 1;
             }
-            boolean isFree = this.isFullGround(x, row - 1, z);
+            boolean isFree = isFullGround(this.level, this.pos.set(x, row - 1, z), this.filter);
             for (int y = row; isFree && y < row + this.rows; y++) {
                 isFree = this.isEmpty(x, y, z);
             }
             this.freeColumns.put(place, isFree ? (byte) 1 : 0);
             return isFree;
-        }
-
-        private boolean isFullGround(int x, int y, int z) {
-            BlockState state = this.level.getBlockState(this.pos.set(x, y, z));
-            return BlockReads.isFullBlock(this.level, this.pos, state, this.filter)
-                    && !BlockReads.isHazard(state);
         }
 
         private boolean isEmpty(int x, int y, int z) {
@@ -478,32 +529,14 @@ final class RoomFills {
             return false;
         }
 
-        /** Whether open gates are the only thing that keeps the body from standing here. */
-        private boolean isInOpenGate(int x, double feet, int z) {
-            int row = RoomRules.rowOf(feet);
-            int firstX = RoomRules.firstColumn(x, this.columns);
-            int firstZ = RoomRules.firstColumn(z, this.columns);
-            boolean hasGate = false;
-            for (int bx = firstX; bx < firstX + this.columns; bx++) {
-                for (int bz = firstZ; bz < firstZ + this.columns; bz++) {
-                    BlockState state = this.level.getBlockState(this.pos.set(bx, row, bz));
-                    boolean isGate =
-                            state.getBlock() instanceof FenceGateBlock
-                                    && state.getValue(FenceGateBlock.OPEN);
-                    if (!isGate && BlockReads.isHazard(state)
-                            || !this.isFullGround(bx, row - 1, bz)) {
-                        return false;
-                    }
-                    hasGate |= isGate;
-                }
-            }
-            return hasGate
-                    && this.fit.isFreeAt(
-                            this.level,
-                            this.body,
-                            RoomRules.middleOf(x, this.columns),
-                            feet,
-                            RoomRules.middleOf(z, this.columns));
+        private boolean isInGate(int x, double feet, int z) {
+            return isInOpenGate(
+                    this.level,
+                    this.body,
+                    this.fit,
+                    RoomRules.middleOf(x, this.columns),
+                    feet,
+                    RoomRules.middleOf(z, this.columns));
         }
 
         @Override

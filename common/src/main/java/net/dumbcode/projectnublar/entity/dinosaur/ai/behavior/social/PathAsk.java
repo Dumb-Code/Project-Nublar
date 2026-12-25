@@ -84,7 +84,7 @@ final class PathAsk {
         if (next == State.TAKEN && !(isPathTo(found, goal) && navigation.moveTo(found, speed))) {
             next = State.FAILED;
         }
-        this.settle(next, control);
+        this.settle(next, control, goal);
         if (next == State.TAKEN) {
             this.walk = new WalkTarget(goal, speed, closeEnough);
             BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
@@ -101,9 +101,9 @@ final class PathAsk {
     }
 
     /**
-     * Whether a path leads to the goal. A navigation gives the path in use back for the goal of its
-     * last search, also when the animal does not walk to that goal. Vanilla moves a goal up or down
-     * to the ground, never to the side.
+     * Whether a path leads to the goal. Vanilla's navigation gives the path in use back for the
+     * goal of its last search, also when the animal does not walk to that goal. Vanilla moves a
+     * goal up or down to the ground, never to the side.
      */
     private static boolean isPathTo(@Nullable Path path, BlockPos goal) {
         return path != null
@@ -125,6 +125,17 @@ final class PathAsk {
             case FAILED -> State.FAILED;
             case PATH -> reaches || !mustReach ? State.TAKEN : State.FAILED;
         };
+    }
+
+    /**
+     * Notes how the ask stands after its search. A pending ask that fails now leaves its line: when
+     * the land of the goal is not loaded any more no search runs, and nothing else takes it out.
+     */
+    void settle(State next, @Nullable SearchControl control, BlockPos goal) {
+        if (next == State.FAILED && this.waiting != null) {
+            this.waiting.withdrawRequestTo(goal);
+        }
+        this.settle(next, control);
     }
 
     /** Notes how the ask stands, and whose request waits while it is pending. */

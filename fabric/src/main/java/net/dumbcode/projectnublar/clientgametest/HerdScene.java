@@ -21,7 +21,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourn
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -258,18 +257,23 @@ final class HerdScene {
     }
 
     /**
-     * Calls a check at the end of each tick of the client, also while a picture is taken. Fabric
-     * keeps a listener for the whole run, so it ends itself when the herd is gone.
+     * Calls a check at the end of each tick of the client, also while a picture is taken, until
+     * {@link #endClientTicks}.
      */
     void onEachClientTick(Consumer<List<Drawn>> check) {
         this.scene.context.runOnClient(_ ->
-                ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                ClientTickWatch.set(client -> {
                     if (client.level != null
                             && this.ids.stream()
                                     .allMatch(id -> client.level.getEntity(id) != null)) {
                         check.accept(drawnIn(client));
                     }
                 }));
+    }
+
+    /** Ends the check of {@link #onEachClientTick}. */
+    void endClientTicks() {
+        this.scene.context.runOnClient(_ -> ClientTickWatch.set(null));
     }
 
     /** Requires that the animals between two places of the way walk one behind the other. */

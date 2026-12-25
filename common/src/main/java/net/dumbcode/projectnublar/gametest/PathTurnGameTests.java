@@ -161,6 +161,7 @@ public final class PathTurnGameTests {
                         LandPathGameTests.MIDDLE_ROW,
                         LandPathGameTests.FLOOR_Y,
                         LandPathGameTests.MIDDLE_ROW);
+        ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
         for (Direction way : Direction.Plane.HORIZONTAL) {
             Direction side = way.getClockWise();
@@ -194,6 +195,7 @@ public final class PathTurnGameTests {
                         LandPathGameTests.MIDDLE_ROW,
                         LandPathGameTests.FLOOR_Y,
                         LandPathGameTests.MIDDLE_ROW);
+        ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
         for (Direction way : Direction.Plane.HORIZONTAL) {
             Direction side = way.getClockWise();
@@ -235,6 +237,7 @@ public final class PathTurnGameTests {
         Vec3 place = helper.absoluteVec(new Vec3(x, goal.getY() + 1, row + 0.5));
         animal.snapTo(place.x, place.y, place.z, Direction.NORTH.toYRot(), 0F);
         animal.setYBodyRot(Direction.NORTH.toYRot());
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -283,6 +286,7 @@ public final class PathTurnGameTests {
                 .forEach(pos -> helper.setBlock(pos, Blocks.STONE));
         BlockPos ledge = new BlockPos(row + 1, LandPathGameTests.FLOOR_Y + 1, row);
         double halfPace = 0.5;
+        ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
         for (EntityType<? extends Dinosaur> type : allSpecies()) {
             int width = Mth.ceil(type.getWidth());

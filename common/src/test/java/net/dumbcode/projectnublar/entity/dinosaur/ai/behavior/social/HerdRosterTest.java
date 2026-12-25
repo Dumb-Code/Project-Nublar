@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -25,6 +27,17 @@ class HerdRosterTest {
     private static final UUID B = new UUID(0L, 2L);
     private static final UUID C = new UUID(0L, 3L);
     private static final UUID D = new UUID(0L, 4L);
+
+    /** What the test that runs now does with a join. A listener of the game itself never leaves. */
+    private static GroupManager.@Nullable JoinListener listener;
+
+    static {
+        GroupManager.onJoin((herds, entrants, residents) -> {
+            if (listener != null) {
+                listener.joined(herds, entrants, residents);
+            }
+        });
+    }
 
     private final Set<UUID> present = new HashSet<>();
     private final Map<UUID, Integer> speciesMax = new HashMap<>();
@@ -47,6 +60,11 @@ class HerdRosterTest {
                     return speciesMax.get(animal);
                 }
             };
+
+    @AfterEach
+    void stopListening() {
+        listener = null;
+    }
 
     private HerdRoster rosterOf(UUID... members) {
         HerdRoster herd = new HerdRoster(UUID.randomUUID(), 10, 1, previous -> {});
@@ -161,12 +179,12 @@ class HerdRosterTest {
     void aNewGroupAJoinAndAMergeGiveOneEventEachAndARefusedJoinGivesNone() {
         List<List<Set<UUID>>> events = new ArrayList<>();
         // The listeners are one list for all levels, so this one hears its own manager only.
-        GroupManager.onJoin(
+        listener =
                 (herds, entrants, residents) -> {
                     if (herds == this.manager) {
                         events.add(List.of(Set.copyOf(entrants), Set.copyOf(residents)));
                     }
-                });
+                };
         setSpeciesMax(3);
         this.manager.createLive(A, B, 1, this.roster);
         DinoGroup herd = this.manager.groupOf(A);
@@ -261,12 +279,12 @@ class HerdRosterTest {
     @Test
     void aMemberThatComesBackAndAPartThatSplitsOffAreNoNewcomers() {
         List<UUID> newcomers = new ArrayList<>();
-        GroupManager.onJoin(
+        listener =
                 (herds, entrants, residents) -> {
                     if (herds == this.manager) {
                         newcomers.addAll(entrants);
                     }
-                });
+                };
         setSpeciesMax(4);
         UUID id = new UUID(7L, 7L);
         for (UUID animal : List.of(A, B, C)) {

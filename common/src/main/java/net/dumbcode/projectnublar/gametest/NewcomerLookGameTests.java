@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TurnIntent;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
@@ -16,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.behavior.PositionTracker;
@@ -31,8 +34,9 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  * projectnublar:<name>}, where the name is the method name in lower case.
  *
  * <p>They read the point that the look control wants and the yaw of the body: the game draws no
- * head turn yet. All animals are Gallimimus. In a test that puts the members at fixed places the
- * leader has no AI: the herd then has no herd area, so each follower stands where it is.
+ * head turn yet. All animals are Gallimimus, but for one test with Triceratops. In a test that puts
+ * the members at fixed places the leader has no AI: the herd then has no herd area, so each
+ * follower stands where it is.
  */
 public final class NewcomerLookGameTests {
     /** The looks that the members owe each other from the start of their herd are over by then. */
@@ -65,6 +69,9 @@ public final class NewcomerLookGameTests {
 
     /** A standing animal moves less than this in a look, in blocks. */
     private static final double STANDS_BLOCKS = 0.1;
+
+    /** A trunk may lie so deep in a wall: its boxes are measured to a hundredth. In blocks. */
+    private static final double IN_WALL_BLOCKS = 0.06;
 
     /** The scale of a herd area in play: 8.2 blocks round the leader for a herd of two. */
     private static final double PLAY_AREA_SCALE = Math.sqrt(6);
@@ -250,6 +257,40 @@ public final class NewcomerLookGameTests {
                     looks[0].assertTurnedToIt();
                     looks[0].assertStood();
                     looks[1].assertDidNotLook("stands 29 blocks away");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The newcomer joins from 30 blocks away over the corner of the box in which it looks for a
+     * herd, so nobody looks at it then. The member looks when it has come to 20 blocks.
+     */
+    public static void aMemberLooksAtANewcomerThatJoinedFromTooFarAwayWhenItHasComeNear(
+            GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur leader = leaderAt(helper, 64.5, 67.5);
+        Dinosaur member = memberAt(helper, 58.5, 67.5);
+        formHerd(helper, leader, List.of(leader, member));
+        ChunkLoadWatch.guard(helper);
+        Look[] look = new Look[1];
+        helper.startSequence()
+                .thenIdle(SETTLED_TICKS)
+                .thenExecute(() -> {
+                    look[0] = joinAt(helper, member, leader, 37.5, 45.5);
+                    double blocks = member.distanceTo(look[0].newcomer);
+                    helper.assertTrue(blocks > 28, "it joined from " + blocks + " blocks away");
+                })
+                .thenExecuteFor(LAST_START_TICKS + 1, () -> look[0].tick())
+                .thenExecute(() -> {
+                    look[0].assertDidNotLook("stands 30 blocks away");
+                    Dinosaur newcomer = look[0].newcomer;
+                    newcomer.setPos(helper.absoluteVec(BabyGameTests.at(58.5, 47.5)));
+                    look[0] = new Look(helper, member, newcomer);
+                })
+                .thenExecuteFor(LOOKS_OVER_TICKS, () -> look[0].tick())
+                .thenExecute(() -> {
+                    look[0].assertLookedOnce();
+                    look[0].assertTurnedToIt();
                 })
                 .thenSucceed();
     }
@@ -450,6 +491,54 @@ public final class NewcomerLookGameTests {
                     look[0].assertKeptItsBody();
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A Triceratops stands along a wall, its middle one block from it, with open ground at its
+     * other side. When it turned right to the newcomer there, its rear would go into the wall.
+     */
+    public static void aMemberAlongAWallTurnsOnlyAsFarAsTheWallAllows(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        for (BlockPos pos : BlockPos.betweenClosed(9, 1, 4, 9, 4, 20)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur leader = BabyGameTests.still(helper, type, 1, BabyGameTests.at(19.5, 20.5));
+        Dinosaur member =
+                BabyGameTests.still(helper, type, MEMBER_SIZE, BabyGameTests.at(11, 12.5));
+        formHerd(helper, leader, List.of(leader, member));
+        ChunkLoadWatch.guard(helper);
+        double wall = member.getX() - 1;
+        Look[] look = new Look[1];
+        helper.startSequence()
+                .thenIdle(SETTLED_TICKS)
+                .thenExecute(() -> {
+                    member.setNoAi(false);
+                    Dinosaur newcomer =
+                            BabyGameTests.still(
+                                    helper, type, NEWCOMER_SIZE, BabyGameTests.at(21, 12.5));
+                    look[0] = new Look(helper, member, newcomer);
+                    joinHerd(helper, newcomer, leader);
+                })
+                .thenExecuteFor(
+                        LOOKS_OVER_TICKS,
+                        () -> {
+                            look[0].tick();
+                            double inWall = wall - westEdgeOfRear(member);
+                            helper.assertTrue(
+                                    inWall <= IN_WALL_BLOCKS,
+                                    "its rear is " + inWall + " blocks in the wall");
+                        })
+                .thenExecute(() -> look[0].assertLookedOnce())
+                .thenSucceed();
+    }
+
+    /** The west edge of the rear box of the trunk, by the yaw of the drawn body. */
+    private static double westEdgeOfRear(Dinosaur animal) {
+        BodySpine.TrunkBox rear = animal.bodySpine().rear();
+        double yaw = Math.toRadians(animal.yBodyRot);
+        double middle = animal.getX() - Math.sin(yaw) * rear.ahead() * BodyMass.sizeRatio(animal);
+        return middle - rear.side() * BodyMass.sizeRatio(animal) / 2;
     }
 
     /**

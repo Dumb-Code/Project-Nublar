@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LeaderTrailTest {
@@ -121,19 +120,40 @@ class LeaderTrailTest {
         trail.record(2.1D, 65D, 0D);
         trail.record(3.2D, 64D, 0D, LeaderTrail.Mark.SWIM, 0D);
         trail.record(4.2D, 64D, 0D);
-        assertSame(LeaderTrail.Mark.NONE, trail.markAt(1D));
-        assertSame(LeaderTrail.Mark.JUMP, trail.markAt(1.5D), "on the way to the point behind the jump");
-        assertSame(LeaderTrail.Mark.JUMP, trail.markAt(2.1D));
-        assertEquals(1.5D, trail.jumpRiseAt(2D), EPSILON);
-        assertSame(LeaderTrail.Mark.SWIM, trail.markAt(3D));
-        assertSame(LeaderTrail.Mark.NONE, trail.markAt(4D));
+        assertEquals(0D, trail.highestJump(1D, 1D), EPSILON);
+        assertEquals(1.5D, trail.highestJump(1.5D, 1.5D), EPSILON, "on the way to the point behind the jump");
+        assertEquals(1.5D, trail.highestJump(2.1D, 2.1D), EPSILON);
+        assertFalse(trail.hasSwim(2.1D, 2.1D));
+        assertTrue(trail.hasSwim(3D, 3D));
+        assertFalse(trail.hasSwim(4D, 4D));
         assertEquals(1.5D, trail.highestJump(0D, 4.2D), EPSILON);
         assertEquals(0D, trail.highestJump(2.5D, 4.2D), EPSILON);
         assertTrue(trail.hasSwim(0D, 4.2D));
         assertFalse(trail.hasSwim(0D, 2.1D));
         trail.clear();
         trail.record(0D, 64D, 0D);
-        assertSame(LeaderTrail.Mark.NONE, trail.markAt(0D), "a new journey knows nothing of the old one");
+        assertEquals(0D, trail.highestJump(0D, 0D), EPSILON, "a new journey knows nothing of the old one");
+        assertFalse(trail.hasSwim(0D, 0D), "a new journey knows nothing of the old one");
+    }
+
+    /** The herd gets no slot on the way between, and a search along the trail stays short. */
+    @Test
+    void aLeaderThatIsPutFarAwayBeginsItsTrailAnewThere() {
+        LeaderTrail trail = new LeaderTrail();
+        for (int x = 0; x <= 20; x++) {
+            trail.setRoom(trail.record(x, 64D, 0D), 0.6F, 0.6F);
+        }
+        trail.record(1_000_020D, 70D, 0D, LeaderTrail.Mark.SWIM, 0D);
+        assertEquals(1, trail.size());
+        assertTrue(trail.headArc() > 20D && trail.headArc() < 22D, "the arc goes on: " + trail.headArc());
+        assertEquals(1_000_020D, trail.pointAt(trail.headArc() - 5D).x(), EPSILON, "no slot on the way there");
+        assertTrue(trail.hasSwim(trail.headArc(), trail.headArc()), "it was put into water");
+        trail.record(1_000_021D, 70D, 0D);
+        assertEquals(1D, trail.headArc() - trail.tailArc(), EPSILON);
+        // A step to the side before a gap, a jump or a stream is no such move.
+        trail.record(1_000_033D, 70D, 0D);
+        assertEquals(3, trail.size());
+        assertEquals(13D, trail.headArc() - trail.tailArc(), EPSILON);
     }
 
     /** The leader steps up at 3.4, and the edge of the bank lies up to 1.5 blocks ahead of it. */
@@ -152,7 +172,6 @@ class LeaderTrailTest {
         assertEquals(0D, trail.highestStep(5.1D, 8D), EPSILON, "on the bank");
         assertEquals(0D, trail.highestStep(0D, 3D), EPSILON, "the way there");
         assertEquals(0D, trail.highestJump(0D, 8D), EPSILON, "a step is no jump");
-        assertSame(LeaderTrail.Mark.NONE, trail.markAt(4D));
         trail.holdColumn(200D);
         assertEquals(2D, trail.highestStep(4.8D, 8D), EPSILON, "in a larger ring");
         trail.clear();

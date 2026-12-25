@@ -128,6 +128,11 @@ final class ModelClips {
                 : new ModelClips(model, species, files, file);
     }
 
+    /** Whether the loaded file has a clip of this name; false while none is loaded. */
+    boolean hasClip(String name) {
+        return this.file != null && this.file.getAnimation(name) != null;
+    }
+
     private static RawAnimation heldLieDown() {
         return RawAnimation.begin().thenPlayAndHold(AnimationChoice.SIT.name(0));
     }

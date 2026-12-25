@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * How an animal gathers speed and slows down (D525): a Gallimimus is at its pace almost at once, a
@@ -117,9 +118,10 @@ final class SpeedStep {
 
     /**
      * Returns the speed modifier of this tick: the wanted one, lowered by the stamina ({@link
-     * RunGait#allowedPace}), one step nearer. A swimmer gets the wanted one: the ground speed does
-     * not hold in water, and its sprint has a ramp and a stamina rule of its own ({@code
-     * SwimEffort}). Call it once per tick, before vanilla moves the body.
+     * RunGait#allowedPace}) but not below the slowest walk of the animal, one step nearer. A
+     * swimmer gets the wanted one: the ground speed does not hold in water, and its sprint has a
+     * ramp and a stamina rule of its own ({@code SwimEffort}). Call it once per tick, before
+     * vanilla moves the body.
      *
      * @param animal the animal
      * @param wantedModifier the wanted speed modifier; 0 to stop, also when the goal is gone
@@ -129,7 +131,7 @@ final class SpeedStep {
         boolean hasGoal = wantedModifier > 0;
         double besidePrey = hasGoal ? 0 : speedBesidePrey(animal);
         double pace = hasGoal ? wantedModifier : GroundSpeed.modifierFor(besidePrey, attribute);
-        double allowed = this.allowedPace(animal, pace);
+        double allowed = this.allowedPace(animal, pace, attribute);
         if (animal.waterMode() == Mode.SWIM) {
             this.followBody(animal);
             return wantedModifier;
@@ -152,14 +154,25 @@ final class SpeedStep {
      * walked away.
      */
     private static double speedBesidePrey(Dinosaur animal) {
-        LivingEntity prey = animal.getTarget();
-        if (prey == null
-                || animal.getNavigation().isInProgress()
-                || !animal.isWithinBiteReach(prey, BESIDE_PREY_BLOCKS)) {
+        LivingEntity prey = preyBeside(animal);
+        if (prey == null) {
             return 0;
         }
         Vec3 way = prey.position().subtract(animal.position());
         return speedBeside(way, prey.getKnownSpeed(), heading(animal), animal.runBlocksPerTick());
+    }
+
+    /**
+     * Returns the attack target of a hunter with no path that is in the reach of its bite, or a
+     * little beyond it; {@code null} for none.
+     */
+    static @Nullable LivingEntity preyBeside(Dinosaur animal) {
+        LivingEntity prey = animal.getTarget();
+        return prey != null
+                        && !animal.getNavigation().isInProgress()
+                        && animal.isWithinBiteReach(prey, BESIDE_PREY_BLOCKS)
+                ? prey
+                : null;
     }
 
     /**
@@ -178,12 +191,14 @@ final class SpeedStep {
         return runsAhead ? Math.min(along, run) : 0;
     }
 
-    private double allowedPace(Dinosaur animal, double wantedModifier) {
+    private double allowedPace(Dinosaur animal, double wantedModifier, double attribute) {
         double stamina =
                 DinoNeedsUtils.getCurrentStamina(animal) / DinoNeedsUtils.getMaxStamina(animal);
         this.runsInChase =
                 RunGait.runsInChase(this.runsInChase, animal.getTarget() != null, stamina);
-        return RunGait.allowedPace(wantedModifier, stamina, this.runsInChase);
+        double allowed = RunGait.allowedPace(wantedModifier, stamina, this.runsInChase);
+        // The slowest walk of a slow animal has a high modifier, and it is no run.
+        return Math.max(allowed, Math.min(wantedModifier, GroundSpeed.minWalkModifier(attribute)));
     }
 
     /**
@@ -224,8 +239,9 @@ final class SpeedStep {
     /**
      * Whether a body with no goal may take one more step along its heading. The step and the glide
      * after it must end on ground, inside the home of a lone lab hatchling, and in no hazard that
-     * the body does not touch yet. So the roll-out ends in time: the glide alone, the 1.2 times of
-     * its last move that friction leaves, was part of the test one tick before.
+     * is new to the body ({@link BlockReads#entersHazard}). So the roll-out ends in time: the glide
+     * alone, the 1.2 times of its last move that friction leaves, was part of the test one tick
+     * before.
      *
      * @param speed the ground speed of this tick
      */
@@ -237,8 +253,7 @@ final class SpeedStep {
         AABB body = animal.getBoundingBox();
         AABB ahead = body.move(way);
         return BlockReads.fullSupport(level, ahead, filter)
-                && (!BlockReads.touchesHazard(level, ahead, filter)
-                        || BlockReads.touchesHazard(level, body, filter))
+                && !BlockReads.entersHazard(level, body, ahead, filter)
                 && !LabHatchling.blocksMove(animal, animal.getX() + way.x, animal.getZ() + way.z);
     }
 }

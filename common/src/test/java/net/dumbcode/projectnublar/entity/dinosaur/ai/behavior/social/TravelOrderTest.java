@@ -153,6 +153,22 @@ class TravelOrderTest {
         assertEquals(34D, TravelOrder.fallbackArc(trail, 26D, 50D, 0.80D, FREE), 1.0E-9D, "from inside the gap");
     }
 
+    /** One path reaches about 43 blocks. One to the exit would end on the way, in the lane of the mates. */
+    @Test
+    void noFallbackPathGoesToTheExitOfACorridorThatIsLongerThanAPath() {
+        LeaderTrail trail = new LeaderTrail();
+        trail.holdColumn(200D);
+        for (int x = 0; x <= 200; x++) {
+            float room = x >= 20 && x <= 160 ? 0.6F : 5.5F;
+            trail.setRoom(trail.record(x, 64D, 0D), room, room);
+        }
+        assertEquals(18D, TravelOrder.fallbackArc(trail, 10D, 179D, 0.80D, FREE), 1.0E-9D, "before it");
+        assertEquals(Double.NaN, TravelOrder.fallbackArc(trail, 18D, 179D, 0.80D, FREE), "at its mouth");
+        assertEquals(Double.NaN, TravelOrder.fallbackArc(trail, 60D, 179D, 0.80D, FREE), "inside it");
+        assertEquals(163D, TravelOrder.fallbackArc(trail, 140D, 179D, 0.80D, FREE), 1.0E-9D, "near the exit");
+        assertEquals(Double.NaN, TravelOrder.arcAtTheEnd(trail, 60D, 175D, 0.80D, arc -> false, FREE), "its slot");
+    }
+
     @Test
     void theGoalOfAFallbackPathLiesNotPastTheLastArc() {
         LeaderTrail trail = trailWithAGap();

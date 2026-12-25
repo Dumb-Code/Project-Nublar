@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.LeafShapes;
@@ -10,6 +11,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
@@ -26,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>the edge of the home of a lab hatchling, and the climb out of the water that a path starts;</li>
  *   <li>the intent: a path, else crowd relief ({@link CrowdRelief}), else steering ({@link HerdSteering}); each
  *       gives a point and a wanted speed;</li>
- *   <li>the turn to that point ({@link TurnGate}): slower, on the spot, or backward out of a lane;</li>
+ *   <li>the turn to that point ({@link TurnGate}): slower, on the spot, or backward out of a lane. A hunter with no
+ *       point turns to the prey beside it;</li>
  *   <li>the brake before a bend, and the step to the speed of this tick ({@link SpeedStep});</li>
  *   <li>vanilla turns the body and sets the forward input;</li>
  *   <li>the guard ({@link BodyGuard}), which can only lower the speed;</li>
@@ -135,6 +138,8 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private final TurnGate turnGate;
     /** How the animal gathers speed and slows down. */
     private final SpeedStep speedStep = new SpeedStep();
+    /** Something else moved or stopped the body in the last tick ({@link #holdInput}). */
+    private boolean isInputHeld;
     /** The stand and fit tests of this animal while it has no herd ({@link BodyFit#of}). */
     private final BodyFit ownFit = new BodyFit();
     private long lastProgressTick;
@@ -689,6 +694,11 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
 
     /** Steps 3 to 8 of the tick: the intent, the turn, the speed, vanilla's move, the guard, the stuck look. */
     private void walk(ServerLevel level) {
+        if (this.isInputHeld) {
+            // The end of an operation can stop the body after its last move, as the landing of a jump does.
+            this.speedStep.followBody(this.dinosaur);
+            this.isInputHeld = false;
+        }
         this.herdSteering.startTick();
         // The walk of a stuck animal out of the place that holds it wins over all others.
         boolean isLedOut = this.stuckLadder.leadsWalk();
@@ -777,6 +787,9 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private TurnGate.Verdict takeTurn(ServerLevel level) {
         if (this.operation != Operation.MOVE_TO) {
             this.turnGate.pause(level.getGameTime());
+            if (this.operation == Operation.WAIT) {
+                turnToPreyBeside();
+            }
             return TurnGate.Verdict.WALK;
         }
         double dx = this.wantedX - this.mob.getX();
@@ -803,6 +816,27 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
                 this.speedModifier * factor, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
         this.speedModifier = Math.min(this.speedModifier, Math.min(slower, this.bendModifier));
         return verdict;
+    }
+
+    /**
+     * Turns a hunter to the prey beside it, for which it has no path ({@link SpeedStep#preyBeside}). Its look turns
+     * only the body: it would run after its prey along the old yaw, and its body would swing back. The turn begins from
+     * the body and keeps the turning circle.
+     */
+    private void turnToPreyBeside() {
+        if (swims() || DinoBodyRotationControl.isDown(this.dinosaur)) {
+            return;
+        }
+        LivingEntity prey = SpeedStep.preyBeside(this.dinosaur);
+        if (prey == null) {
+            return;
+        }
+        double dx = prey.getX() - this.mob.getX();
+        double dz = prey.getZ() - this.mob.getZ();
+        if (!TurnGate.isAtPoint(dx, dz)) {
+            this.dinosaur.turnFromBody();
+            this.mob.setYRot(TurnGate.yawTo(dx, dz));
+        }
     }
 
     /**
@@ -914,5 +948,6 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.setWait();
         this.mob.setZza(0.0F);
         this.speedStep.followBody(this.dinosaur);
+        this.isInputHeld = true;
     }
 }

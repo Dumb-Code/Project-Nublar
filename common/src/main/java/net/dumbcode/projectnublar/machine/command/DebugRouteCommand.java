@@ -21,8 +21,8 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * {@code /projectnublar debug route pin <x y z>}, {@code again} and {@code clear} (F2.2): asks a
  * way for one dinosaur, and asks for it again, so an operator sees whether a change in the world
- * changed the route. The animal is the one of {@code debug preset}, but up to {@value
- * #REACH_BLOCKS} blocks away.
+ * changed the route. The animal is the one at which the operator looks, up to {@value
+ * #REACH_BLOCKS} blocks away. One that he watches ({@link DebugWatches}) does not count.
  *
  * <p>An ask only looks ({@link SearchControl#inspect}): the animal walks on as before. It takes one
  * place of the path budget of the level. The pins are in {@link RoutePins}. Only the operator who
@@ -79,9 +79,7 @@ public final class DebugRouteCommand {
     /** The failure of {@code again} and {@code clear} with no pin; its argument is the name. */
     public static final String NO_PIN_KEY = KEYS + "no_pin";
 
-    /**
-     * The failure when the operator watches no dinosaur and sees none; its argument is the reach.
-     */
+    /** The failure when the operator looks at no dinosaur; its argument is the reach. */
     public static final String NO_ANIMAL_KEY = KEYS + "no_animal";
 
     private static final int REACH_BLOCKS = 32;
@@ -137,6 +135,10 @@ public final class DebugRouteCommand {
         if (place == null) {
             throw NO_PIN.create(animal.getDisplayName());
         }
+        if (!animal.level().hasChunkAt(place)) {
+            // No search runs there, so there is no route to compare with the last one.
+            throw BlockPosArgument.ERROR_NOT_LOADED.create();
+        }
         return ask(source, animal, place);
     }
 
@@ -152,8 +154,7 @@ public final class DebugRouteCommand {
     }
 
     private static Dinosaur animalOf(ServerPlayer operator) throws CommandSyntaxException {
-        Dinosaur animal =
-                PresetCommand.watchedOrInSight(operator, operator.pick(REACH_BLOCKS, 1, false));
+        Dinosaur animal = PresetCommand.inSight(operator, operator.pick(REACH_BLOCKS, 1, false));
         if (animal == null) {
             throw NO_ANIMAL.create();
         }

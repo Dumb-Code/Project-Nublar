@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.DoubleSupplier;
 
 /**
  * The leader's timing and rules (spec "Leader", lead decisions 2 and 3). Pure: {@link LeaderJourney} and
@@ -320,10 +321,6 @@ final class JourneyPolicy {
         return Math.abs(y - fromY) <= JOURNEY_MAX_HEIGHT_DIFF;
     }
 
-    static boolean isJourneyDistance(double distance) {
-        return distance >= JOURNEY_MIN && distance <= JOURNEY_MAX;
-    }
-
     /** The ground height where the leader's clearance box stands at (x, z), or NaN if the point is not usable. */
     @FunctionalInterface
     interface StandHeight {
@@ -422,6 +419,26 @@ final class JourneyPolicy {
             double y = stand.at(point.x(), point.z());
             if (!Double.isNaN(y) && withinJourneyHeight(y, fromY)) {
                 return new Leg(point.x(), y, point.z(), last && (turn == 0 || heading == 0), attempt);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Picks where a roaming journey in open ground goes: a random place {@link #JOURNEY_MIN} to {@link #JOURNEY_MAX}
+     * blocks away whose first leg is usable. It is a heading and a distance only: nothing is read there.
+     *
+     * @param random gives numbers from 0 to 1
+     * @param stand  the leader's ground height at a point, as for {@link #chooseLeg}; only the points of the first leg
+     * @return {@code null} when none of {@link #JOURNEY_ATTEMPTS} places has such a leg
+     */
+    static HerdArea.@Nullable Point farTarget(double fromX, double fromY, double fromZ, DoubleSupplier random, StandHeight stand) {
+        for (int attempt = 0; attempt < JOURNEY_ATTEMPTS; attempt++) {
+            HerdArea.Point target = HerdArea.sampleRing(fromX, fromZ, JOURNEY_MIN, JOURNEY_MAX,
+                    random.getAsDouble(), random.getAsDouble());
+            // The target is at least JOURNEY_MIN away, so this probes first-leg points only (never the target).
+            if (chooseLeg(fromX, fromY, fromZ, target.x(), target.z(), Double.NaN, stand) != null) {
+                return target;
             }
         }
         return null;

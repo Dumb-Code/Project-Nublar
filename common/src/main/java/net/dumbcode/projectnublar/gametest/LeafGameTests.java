@@ -358,12 +358,12 @@ public final class LeafGameTests {
      */
     public static void withTheRuleOnAndOffACowAndAZombieGetTheSamePathNodesAndBothArrive(
             GameTestHelper helper) {
+        WorldStateTestEnvironment.require(helper);
         HerdGameTests.removeLeftoverDinosaurs(helper);
         buildFenceCorner(helper);
         buildDoorWall(helper);
         ChunkLoadWatch.guard(helper);
         LeafShapes.count(true);
-        helper.runBeforeTestEnd(LeafGameTests::endSwitches);
         TwoVanillaWalks on = new TwoVanillaWalks(helper);
         TwoVanillaWalks off = new TwoVanillaWalks(helper);
 

@@ -14,6 +14,7 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * How a follower moves (spec: redesign). It only picks one of three ways by the state of the herd, and each way
@@ -67,6 +68,8 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private @Nullable Follower current;
     /** {@link DinoGroup#journeys()} when this instance last noticed a change, so a whole journey missed while not running still counts as one. */
     private int lastJourneys = -1;
+    /** The herd of that number: each herd counts its own journeys, so after a merge the number can be the same. */
+    private @Nullable UUID lastHerd;
 
     public FollowFormation() {
         noTimeout();
@@ -155,14 +158,16 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         long now = level.getGameTime();
         Follower wanted = wayOf(entity, group);
-        if (wanted != this.current || group.journeys() != this.lastJourneys) {
+        if (wanted != this.current || group.journeys() != this.lastJourneys || !group.id().equals(this.lastHerd)) {
             // Also when the way is the same again: a whole journey went by while this member was not running (a long
-            // need action), so it enters GRAZE with the stagger like the others did.
+            // need action), so it enters GRAZE with the stagger like the others did. Or it is in another herd now, and
+            // what it asked for leads to the trail or the area of the old one.
             if (this.current != null) {
                 this.current.headway().giveUpAsk();
             }
             this.current = wanted;
             this.lastJourneys = group.journeys();
+            this.lastHerd = group.id();
             control.setSwimAllowed(false);
             control.setInFile(false);
             wanted.headway().restart(now);
@@ -199,13 +204,22 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     static final class Headway {
 
         private final ProgressMonitor progress = new ProgressMonitor();
-        private final PathAsk path = new PathAsk();
+        private final PathAsk path;
         /** The goal of the pending ask; null while none is pending. */
         private @Nullable BlockPos goal;
         /** The progress of the animal when it began to ask. */
         private double askedAt;
         /** After an ask that found no path, no other one before this tick: the animal must fail once more first. */
         private long nextAskTick = DinoGroup.UNSET;
+
+        Headway() {
+            this(new PathAsk());
+        }
+
+        /** Makes one that asks with this ask, for unit tests. */
+        Headway(PathAsk path) {
+            this.path = path;
+        }
 
         /** The target changed: what was measured against the old one must not count, and nothing is asked for it. */
         void restart(long now) {

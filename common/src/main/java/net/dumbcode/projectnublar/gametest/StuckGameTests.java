@@ -28,6 +28,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -393,6 +394,34 @@ public final class StuckGameTests {
                 .thenSucceed();
     }
 
+    /** Nor does one that carries somebody. Without its rider it is stuck in time. */
+    public static void anAnimalWithARiderIsNotStuck(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        Held held = triceratopsAtAWall(helper);
+        // An armour stand steers nothing, so the animal walks as it wants.
+        ArmorStand rider = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(8, FLOOR_Y, MIDDLE));
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    rider.startRiding(held.animal, true, false);
+                    held.wantToEast(10);
+                })
+                .thenExecuteFor(
+                        150,
+                        () -> {
+                            helper.assertTrue(held.animal.isVehicle(), "it has no rider");
+                            held.assertRung(StuckRung.NONE, "it has a rider");
+                        })
+                .thenExecute(() -> {
+                    rider.discard();
+                    held.wantToEast(10);
+                })
+                .thenWaitUntil(() -> held.assertRung(StuckRung.NEW_PATH, "it has no rider now"))
+                .thenExecute(held::assertStuckInTime)
+                .thenSucceed();
+    }
+
     // The second rung.
 
     /** One lane has a cactus on its fourth block. 4 animals, one after the other. */
@@ -619,6 +648,44 @@ public final class StuckGameTests {
                             "it walked only " + verdict.walkedBlocks(held.animal));
                     held.assertRung(StuckRung.NONE, "it is free");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * The hole of the test before, with one low side. A Triceratops stands there, so the snap does
+     * not set the Dilophosaurus into it. When it is gone, the next snap does.
+     */
+    public static void aSnapSetsNoAnimalIntoAnotherOne(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        fill(helper, MIDDLE - 1, MIDDLE + 1, MIDDLE - 1, MIDDLE + 1, Blocks.STONE);
+        fill(helper, MIDDLE, MIDDLE, MIDDLE, MIDDLE, Blocks.AIR);
+        for (int z = MIDDLE - 1; z <= MIDDLE + 1; z++) {
+            helper.setBlock(new BlockPos(MIDDLE + 1, FLOOR_Y + 1, z), Blocks.SMOOTH_STONE_SLAB);
+            helper.setBlock(new BlockPos(MIDDLE + 1, FLOOR_Y + 2, z), Blocks.AIR);
+        }
+        BlockPos lowSide = new BlockPos(MIDDLE + 1, FLOOR_Y + 2, MIDDLE);
+        Dinosaur other = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), lowSide, 1);
+        other.setPos(other.position().subtract(0, 0.5, 0));
+        Held held = new Held(helper, EntityInit.DILOPHOSAURUS.get());
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    held.wantTo(new Vec3(20.5, FLOOR_Y, MIDDLE + 0.5));
+                    held.walksByPaths();
+                })
+                .thenWaitUntil(() -> held.assertRung(StuckRung.SNAP, "it is not at the last rung"))
+                .thenExecuteFor(
+                        5,
+                        () ->
+                                helper.assertTrue(
+                                        held.relative().y < FLOOR_Y + 1,
+                                        "it stands in the other one, at " + held.relative()))
+                .thenExecute(other::discard)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                held.relative().y > FLOOR_Y + 1.4,
+                                "it is still in the hole, at " + held.relative()))
                 .thenSucceed();
     }
 

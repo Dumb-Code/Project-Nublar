@@ -340,7 +340,8 @@ public final class LevelBodies {
      * get {@code travel} blocks closer.
      */
     private double touchRadius(Body self, double travel) {
-        return trunkReach(self) + this.longestTrunk + HerdSpacing.GAP + travel;
+        double gap = HerdSpacing.GAP + HerdSpacing.OTHER_HERD_MARGIN;
+        return trunkReach(self) + this.longestTrunk + gap + travel;
     }
 
     // The six questions, and the look at a turn.
@@ -512,10 +513,11 @@ public final class LevelBodies {
      * counts only when it leads to a way on which that body stands: it gives the animal nothing. A
      * turn to a free way counts never, also when the trunk swings past somebody: without it an
      * animal between others could not leave. Between two herds a turn counts also when the way is
-     * free, but the body would be too near on it from the start, or the trunk would swing through
-     * the other one. It is held before it begins. A turn that takes the body away from an animal of
-     * another herd to which it is too near is held only before it swings through one: it would stop
-     * too near to it.
+     * free, but the body would be too near on it from the start, or the trunk would come too near
+     * to the other one on the way there. It is held before it begins. A trunk that is too near to
+     * an animal of another herd already may swing past that one, but not through it. A turn that
+     * takes the body away from such an animal is held only before it swings through one: it would
+     * stop too near to it.
      *
      * @param yaw the way that this body faces after the turn of this tick, in degrees
      * @param dirX the unit direction of the way to which it turns
@@ -547,12 +549,17 @@ public final class LevelBodies {
             double now = own.gapTo(trunk);
             double after = turned.gapTo(trunk);
             boolean isOtherHerd = other.herd() != self.herd();
-            leavesOne |= isOtherHerd && now < HerdSpacing.leastGap(self, other) && after > now;
+            double least = HerdSpacing.leastGap(self, other);
+            leavesOne |= isOtherHerd && now < least && after > now;
             boolean swingsThrough = isOtherHerd && HerdSpacing.turnCrowds(own, onTheWay, trunk, 0);
             anySwingsThrough |= swingsThrough;
             if (distanceSqr >= nearestSqr) {
                 continue;
             }
+            boolean sweepsTooNear =
+                    isOtherHerd
+                            && now >= least
+                            && HerdSpacing.turnCrowds(own, onTheWay, trunk, least);
             double gap = HerdSpacing.gapToKeep(self, other);
             boolean endsTooNear =
                     isOtherHerd && onTheWay.gapTo(trunk) < gap && onTheWay.gapTo(trunk) < now;
@@ -561,7 +568,7 @@ public final class LevelBodies {
                             && after < now
                             && HerdSpacing.stepCrowds(
                                     onTheWay, dirX * blocks, dirZ * blocks, trunk, gap);
-            if (endsTooNear || swingsIn || swingsThrough) {
+            if (endsTooNear || swingsIn || swingsThrough || sweepsTooNear) {
                 nearest = other;
                 nearestSqr = distanceSqr;
             }

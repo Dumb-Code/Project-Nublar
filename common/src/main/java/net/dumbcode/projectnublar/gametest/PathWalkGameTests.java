@@ -22,8 +22,11 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -631,6 +634,131 @@ public final class PathWalkGameTests {
     }
 
     /**
+     * Between two walls a Gallimimus has no room to spare, so it takes no straight way. The game
+     * tells nobody of a fire, because it has no shape.
+     */
+    public static void aFireInALaneStopsAnAnimalThatTakesNoStraightWay(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        int lastX = 20;
+        for (int row : new int[] {ROW - 1, ROW + 1}) {
+            WaterPathGameTests.fill(helper, 3, lastX, FLOOR_Y, FLOOR_Y + 2, row, row, Blocks.STONE);
+        }
+        Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), List.of());
+        walk.place(new Vec3(4.5, FLOOR_Y, ROW + 0.5), EAST);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walk.walkTo(new BlockPos(lastX, FLOOR_Y, ROW)))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(walk.relative().x > 8, "it is not on its way"))
+                .thenExecute(() -> {
+                    int fireX = Mth.ceil(walk.nose() + walk.restBlocks()) + 1;
+                    helper.setBlock(new BlockPos(fireX, FLOOR_Y - 1, ROW), Blocks.NETHERRACK);
+                    helper.setBlock(new BlockPos(fireX, FLOOR_Y, ROW), Blocks.FIRE);
+                    walk.check =
+                            () ->
+                                    helper.assertTrue(
+                                            walk.nose() <= fireX + TOLERANCE,
+                                            "its nose is at "
+                                                    + walk.nose()
+                                                    + ", in the fire at "
+                                                    + fireX);
+                })
+                .thenIdle(80)
+                .thenSucceed();
+    }
+
+    /**
+     * A Tyrannosaurus runs over rails and loses its goal right before a fire. It rolls out no
+     * farther than its glide takes it: a rail does it no harm, so it does not run on to get away.
+     */
+    public static void aRunnerOnRailsThatLosesItsGoalDoesNotRollIntoAFire(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        Walk walk = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), List.of());
+        walk.place(new Vec3(3, FLOOR_Y, ROW + 0.5), EAST);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walk.runTo(new BlockPos(20, FLOOR_Y, ROW)))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                walk.relative().x > 8
+                                        && walk.fireBehindGlide() - walk.glideEnd() < 0.4,
+                                "it is not on its way"))
+                .thenExecute(() -> {
+                    walk.assertRuns();
+                    int fireX = walk.fireBehindGlide();
+                    int y = FLOOR_Y;
+                    WaterPathGameTests.fill(
+                            helper,
+                            fireX,
+                            fireX,
+                            y - 1,
+                            y - 1,
+                            ROW - 3,
+                            ROW + 3,
+                            Blocks.NETHERRACK);
+                    WaterPathGameTests.fill(
+                            helper, fireX, fireX, y, y, ROW - 3, ROW + 3, Blocks.FIRE);
+                    WaterPathGameTests.fill(
+                            helper, fireX - 6, fireX - 1, y, y, ROW - 3, ROW + 3, Blocks.RAIL);
+                    walk.animal.getNavigation().stop();
+                    walk.check =
+                            () ->
+                                    helper.assertTrue(
+                                            walk.nose() <= fireX + TOLERANCE,
+                                            "its nose is at "
+                                                    + walk.nose()
+                                                    + ", in the fire at "
+                                                    + fireX);
+                })
+                .thenIdle(40)
+                .thenSucceed();
+    }
+
+    /**
+     * An animal knows the open ground before it from its last look. Then a rock comes there, and it
+     * gets a path round it. Its first aim on the new path leads past the rock too.
+     */
+    public static void theFirstAimOnANewPathLeadsPastABlockThatJustCame(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), List.of());
+        walk.place(new Vec3(5.5, FLOOR_Y, ROW + 0.5), EAST);
+        BlockPos goal = new BlockPos(20, FLOOR_Y, ROW);
+        AABB rock = new AABB(WALL_X, FLOOR_Y, ROW - 1, WALL_X + 1, FLOOR_Y + WALL_BLOCKS, ROW + 2);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walk.walkTo(goal))
+                .thenExecuteAfter(
+                        4,
+                        () -> {
+                            helper.assertTrue(
+                                    walk.wanted().x > WALL_X + 1, "it takes no straight way");
+                            WaterPathGameTests.fill(
+                                    helper,
+                                    WALL_X,
+                                    WALL_X,
+                                    FLOOR_Y,
+                                    FLOOR_Y + WALL_BLOCKS - 1,
+                                    ROW - 1,
+                                    ROW + 1,
+                                    Blocks.STONE);
+                            walk.walkTo(goal);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            double half = walk.animal.getBbWidth() / 2 - TOLERANCE;
+                            Vec3 up = new Vec3(0, 0.5, 0);
+                            Vec3 from = walk.relative().add(up);
+                            Vec3 to = walk.wanted().add(up);
+                            helper.assertTrue(
+                                    rock.inflate(half, 0, half).clip(from, to).isEmpty(),
+                                    "its way from " + from + " to " + to + " leads into the rock");
+                        })
+                .thenWaitUntil(() -> walk.assertArrived(19))
+                .thenSucceed();
+    }
+
+    /**
      * Lets a Velociraptor run to the east, and sets a hazard as near before it as it can still
      * stop. It planned its path shortly before, as a hunter does. From then on it may not burn.
      *
@@ -926,6 +1054,69 @@ public final class PathWalkGameTests {
     }
 
     /**
+     * The path of an animal ends in one half of an open double gate. On the way through the middle
+     * of both it goes past that place half a block beside it. Its walk ends there.
+     */
+    public static void aWalkThatEndsInAnOpenDoubleGateEndsThere(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        placeGate(helper, 2, true);
+        endsInThePassage(helper, EntityInit.GALLIMIMUS.get());
+    }
+
+    /** As with the gate, but the search itself marks the doors. */
+    public static void aWalkThatEndsInAnOpenDoubleDoorEndsThere(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        placeWall(helper, ROW, 2);
+        placeOpenDoor(helper, ROW, DoorHingeSide.LEFT);
+        placeOpenDoor(helper, ROW + 1, DoorHingeSide.RIGHT);
+        endsInThePassage(helper, EntityInit.VELOCIRAPTOR.get());
+    }
+
+    /** One animal for each half of the passage; each comes along the middle of both. */
+    private static void endsInThePassage(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type) {
+        GameTestSequence sequence = helper.startSequence();
+        for (int row = ROW; row <= ROW + 1; row++) {
+            BlockPos goal = new BlockPos(WALL_X, FLOOR_Y, row);
+            Walk[] walk = new Walk[1];
+            sequence.thenExecute(
+                            () -> {
+                                walk[0] = new Walk(helper, type, List.of());
+                                walk[0].place(new Vec3(4.5, FLOOR_Y, DOUBLE_GATE_Z), EAST);
+                            })
+                    .thenExecuteAfter(STAND_TICKS, () -> walk[0].walkTo(goal))
+                    .thenWaitUntil(() -> walk[0].assertArrived(WALL_X - 0.5))
+                    .thenExecuteAfter(
+                            STAND_TICKS,
+                            () -> {
+                                double x = walk[0].relative().x;
+                                helper.assertTrue(x < WALL_X + 1.5, "it went on to x " + x);
+                                walk[0].end();
+                            });
+        }
+        ChunkLoadWatch.guard(helper);
+        sequence.thenSucceed();
+    }
+
+    /** Sets both halves of an open door in the wall, with its panel beside the way through. */
+    private static void placeOpenDoor(GameTestHelper helper, int row, DoorHingeSide hinge) {
+        BlockState lower =
+                Blocks.OAK_DOOR
+                        .defaultBlockState()
+                        .setValue(DoorBlock.FACING, Direction.EAST)
+                        .setValue(DoorBlock.HINGE, hinge)
+                        .setValue(DoorBlock.OPEN, true);
+        BlockPos place = helper.absolutePos(new BlockPos(WALL_X, FLOOR_Y, row));
+        int flags = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
+        helper.getLevel().setBlock(place, lower, flags);
+        helper.getLevel()
+                .setBlock(
+                        place.above(),
+                        lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER),
+                        flags);
+    }
+
+    /**
      * The search gives no way through a closed gate. Then an open one closes 2 blocks ahead. In the
      * first tick no block update tells of it, so vanilla plans no new path, and the animal must see
      * it itself: it aims at the row of its path again. Then the update comes, as in play, and the
@@ -1160,6 +1351,17 @@ public final class PathWalkGameTests {
         /** The way that it needs to come to rest when it brakes in the next tick, in blocks. */
         double restBlocks() {
             return BendBrake.rollBlocks(this.animal) + BendBrake.speedOf(this.animal);
+        }
+
+        /** How far to the east its body glides when nothing pushes it any more. */
+        double glideEnd() {
+            // Friction leaves 1.2 times the last move.
+            return this.nose() + 1.21 * BendBrake.speedOf(this.animal);
+        }
+
+        /** The first column that its glide does not touch, with a little to spare. */
+        int fireBehindGlide() {
+            return Mth.ceil(this.glideEnd() + 0.02);
         }
 
         void assertRuns() {

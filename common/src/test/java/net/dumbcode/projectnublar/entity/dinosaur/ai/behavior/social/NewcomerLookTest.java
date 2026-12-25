@@ -115,6 +115,37 @@ class NewcomerLookTest {
         assertNull(lookAt(JOINED + 40, AT_ONCE));
     }
 
+    /** It is looked for in the ticks whose number and the id of the owner make a round 20. */
+    @Test
+    void aNewcomerOnItsWayGetsItsLookWhenItHasComeNear() {
+        this.looks.expect("newcomer", JOINED);
+        this.looks.expect("newcomer", JOINED);
+        this.looks.welcome(JOINED, AT_ONCE, newcomer -> false);
+        assertNull(lookAt(JOINED, AT_ONCE), "it is far away");
+
+        this.looks.welcome(JOINED + 599, AT_ONCE, newcomer -> true);
+        assertNull(lookAt(JOINED + 599, AT_ONCE), "no tick of this owner");
+        this.looks.welcome(JOINED + 600, AT_ONCE, newcomer -> true);
+        assertEquals("newcomer", lookAt(JOINED + 600, AT_ONCE));
+
+        this.looks.welcome(JOINED + 640, AT_ONCE, newcomer -> true);
+        assertNull(lookAt(JOINED + 640, AT_ONCE), "one look");
+        assertTrue(this.looks.isEmpty());
+    }
+
+    @Test
+    void aNewcomerThatDoesNotComeInAMinuteIsForgotten() {
+        this.looks.expect("late", JOINED);
+        this.looks.drop(JOINED + 1_199, newcomer -> false);
+        assertFalse(this.looks.isEmpty());
+        this.looks.drop(JOINED + 1_200, newcomer -> false);
+        assertTrue(this.looks.isEmpty());
+
+        this.looks.expect("gone", JOINED);
+        this.looks.drop(JOINED + 1, "gone"::equals);
+        assertTrue(this.looks.isEmpty());
+    }
+
     @Test
     void aNewcomerThatIsGoneGetsNoLook() {
         this.looks.add("gone", JOINED);

@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -136,7 +137,8 @@ final class BodyBreaks {
 
     /**
      * The unit of one leaf block, in the order of vanilla's {@code Level.destroyBlock}. The leaf
-     * stays when the land round it is gone meanwhile, and it can be gone itself.
+     * stays when the land round it is gone meanwhile, or when the game rule {@code mob_griefing} is
+     * off now, and it can be gone itself.
      */
     private void breakLeaf(
             ServerLevel level,
@@ -144,7 +146,7 @@ final class BodyBreaks {
             BlockFilter filter,
             Move touch,
             LevelWork.Drops drops) {
-        if (!isLandLoaded(level, pos)) {
+        if (!level.getGameRules().get(GameRules.MOB_GRIEFING) || !isLandLoaded(level, pos)) {
             return;
         }
         BlockState state = level.getBlockState(pos);

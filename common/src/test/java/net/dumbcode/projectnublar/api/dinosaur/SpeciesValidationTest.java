@@ -540,6 +540,10 @@ class SpeciesValidationTest {
         // The top of this box is 3.82.
         assertOneBreak(withRearBox("bottom", 3.82), "body.spine.trunk[1].bottom", "3.82");
         assertOneBreak(withRearBox("bottom", 4), "body.spine.trunk[1].bottom", "4.0");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRearBox("bottom", -16)));
+        assertOneBreak(withRearBox("bottom", -16.5), "body.spine.trunk[1].bottom", "-16.5");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRearBox("top", 32)));
+        assertOneBreak(withRearBox("top", 32.5), "body.spine.trunk[1].top", "32.5");
     }
 
     @Test

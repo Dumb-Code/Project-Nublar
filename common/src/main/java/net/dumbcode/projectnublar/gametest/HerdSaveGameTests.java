@@ -66,6 +66,7 @@ public final class HerdSaveGameTests {
     private static final List<String> HERD_KEYS =
             List.of(
                     "herd",
+                    "herd_former",
                     "herd_social_factor",
                     "herd_apart_since",
                     "herd_size",
@@ -96,11 +97,14 @@ public final class HerdSaveGameTests {
                             herd.subList(2, 4).forEach(member -> member.moveBy(APART_BLOCKS));
                             stop(helper, group, herd);
                         })
-                .thenExecuteAfter(1, () -> {
-                    helper.assertTrue(
-                            herd.stream().noneMatch(Member::isInWorld), "an animal did not unload");
-                    herd.forEach(Member::load);
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    herd.stream().noneMatch(Member::isInWorld),
+                                    "an animal did not unload");
+                            herd.forEach(Member::load);
+                        })
                 .thenExecuteAfter(
                         LOADED_TICKS,
                         () -> {
@@ -119,14 +123,7 @@ public final class HerdSaveGameTests {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 5);
         List<Member> herd =
-                spawn(
-                        helper,
-                        1,
-                        floor(4, 4),
-                        floor(4, 8),
-                        floor(8, 4),
-                        floor(8, 8),
-                        floor(12, 4));
+                spawn(helper, 1, floor(4, 4), floor(4, 8), floor(8, 4), floor(8, 8), floor(12, 4));
         List<Member> newcomer = spawn(helper, WEAK, floor(12, 8));
         UUID[] before = new UUID[1];
         helper.startSequence()
@@ -268,7 +265,9 @@ public final class HerdSaveGameTests {
                 .thenSucceed();
     }
 
-    /** The limit is 3, and one of the herd loads. When one of the herd is dead, there is a place. */
+    /**
+     * The limit is 3, and one of the herd loads. When one of the herd is dead, there is a place.
+     */
     public static void aNewcomerThatAFullHerdRefusedIsRefusedAfterARestartToo(
             GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
@@ -338,16 +337,17 @@ public final class HerdSaveGameTests {
                             first.load();
                             helper.assertTrue(first.herd() == null, "it has ticked");
                             lookForHerd(helper, loner.getFirst());
-                            helper.assertTrue(
-                                    loner.getFirst().herd() == null, "a herd of the two");
+                            helper.assertTrue(loner.getFirst().herd() == null, "a herd of the two");
                             helper.assertTrue(
                                     first.herd() != null && first.herd().id().equals(before[0]),
                                     "it is not in its saved herd");
                         })
-                .thenExecuteAfter(LOADED_TICKS, () -> {
-                    herd.get(1).load();
-                    herd.get(2).load();
-                })
+                .thenExecuteAfter(
+                        LOADED_TICKS,
+                        () -> {
+                            herd.get(1).load();
+                            herd.get(2).load();
+                        })
                 .thenExecuteAfter(
                         GATHER_TICKS,
                         () -> {
@@ -374,7 +374,8 @@ public final class HerdSaveGameTests {
                             helper.assertTrue(
                                     damaged.saved.contains("projectnublar"), "no container");
                             for (String key : HERD_KEYS) {
-                                damaged.saved.getCompoundOrEmpty("projectnublar")
+                                damaged.saved
+                                        .getCompoundOrEmpty("projectnublar")
                                         .putString(key, "no value");
                             }
                         })
@@ -387,10 +388,12 @@ public final class HerdSaveGameTests {
                             assertIsAndSaves(helper, pair.getFirst(), herd);
                         })
                 // It goes through a look at the herd with a stamp that is no number.
-                .thenExecuteAfter(LOOK_TICKS + 1, () -> {
-                    assertOneHerd(helper, pair);
-                    end(pair);
-                })
+                .thenExecuteAfter(
+                        LOOK_TICKS + 1,
+                        () -> {
+                            assertOneHerd(helper, pair);
+                            end(pair);
+                        })
                 .thenSucceed();
     }
 
@@ -408,10 +411,12 @@ public final class HerdSaveGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> assertOneHerd(helper, herd))
                 .thenExecute(() -> stop(helper, herd.getFirst().herd(), herd))
-                .thenExecuteAfter(1, () -> {
-                    herd.get(0).load();
-                    herd.get(1).load();
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            herd.get(0).load();
+                            herd.get(1).load();
+                        })
                 // The last one comes back to two that are there.
                 .thenExecuteAfter(5, () -> herd.get(2).load())
                 .thenExecuteAfter(LOADED_TICKS, () -> assertOneHerd(helper, herd))
@@ -518,6 +523,76 @@ public final class HerdSaveGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The herd is full with 3. After a restart the last one loads and goes to the Nether in one
+     * tick, before it is back in the herd. Nobody waits for it from then on.
+     */
+    public static void anAnimalThatChangesDimensionBeforeItsFirstTickKeepsNoPlaceInItsHerd(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 3);
+        List<Member> herd = spawn(helper, 1, floor(4, 4), floor(4, 8), floor(8, 4));
+        Member newcomer = spawn(helper, WEAK, floor(8, 8)).getFirst();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> stop(helper, formHerd(helper, herd), herd))
+                .thenExecuteAfter(1, () -> herd.subList(0, 2).forEach(Member::load))
+                .thenExecuteAfter(
+                        LOADED_TICKS + GATHER_TICKS,
+                        () -> {
+                            DinoGroup group = assertOneHerd(helper, herd.subList(0, 2));
+                            lookForHerd(helper, newcomer);
+                            helper.assertTrue(newcomer.herd() == null, "a place before it");
+                            Member traveller = herd.getLast();
+                            traveller.load();
+                            helper.assertTrue(traveller.herd() == null, "it has ticked");
+                            traveller.goTo(Level.NETHER);
+                            lookForHerd(helper, newcomer);
+                            helper.assertTrue(newcomer.herd() == group, "its place is taken");
+                            end(herd);
+                            newcomer.animal.discard();
+                        })
+                .thenSucceed();
+    }
+
+    /** The limit is 3. An operator puts the data of a member into a spawn egg and uses it. */
+    public static void anAnimalFromASpawnEggWithTheDataOfAMemberIsNotInItsHerd(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 3);
+        List<Member> herd = spawn(helper, 1, floor(4, 4), floor(4, 8), floor(8, 4));
+        Member[] copy = new Member[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            formHerd(helper, herd);
+                            CompoundTag data = GrowthGameTests.save(helper, herd.getLast().animal);
+                            helper.assertTrue(
+                                    data.getCompoundOrEmpty("projectnublar").contains("herd"),
+                                    "the data holds no herd");
+                            copy[0] =
+                                    new Member(
+                                            helper,
+                                            GrowthGameTests.useSpawnEgg(
+                                                    helper,
+                                                    EntityInit.GALLIMIMUS.get(),
+                                                    data,
+                                                    floor(8, 8)));
+                        })
+                .thenExecuteAfter(
+                        LOADED_TICKS,
+                        () -> {
+                            helper.assertTrue(copy[0].herd() == null, "it is a member");
+                            helper.assertTrue(copy[0].savedHerd() == null, "it saves the herd");
+                            assertOneHerd(helper, herd);
+                            end(herd);
+                            copy[0].animal.discard();
+                        })
+                .thenSucceed();
+    }
+
     // The part that stays apart.
 
     /** The head unloads. The two of the tail have a leader then, and keep their stamps. */
@@ -529,12 +604,11 @@ public final class HerdSaveGameTests {
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, herd::formAndPart)
                 .thenWaitUntil(herd::assertTailIsApart)
-                .thenExecute(
-                        () -> {
-                            since[0] = helper.getLevel().getGameTime();
-                            herd.assertTailSince(since[0]);
-                            herd.head.forEach(Member::unload);
-                        })
+                .thenExecute(() -> {
+                    since[0] = helper.getLevel().getGameTime();
+                    herd.assertTailSince(since[0]);
+                    herd.head.forEach(Member::unload);
+                })
                 .thenExecuteAfter(
                         LOOK_TICKS + 1,
                         () -> {
@@ -546,13 +620,14 @@ public final class HerdSaveGameTests {
                             helper.assertValueEqual(herd.group.size(), 5, "the members");
                             herd.setTailSince(since[0] - THREE_DAYS);
                         })
-                .thenWaitUntil(() -> helper.assertTrue(
-                        herd.tail.getFirst().herd() != herd.group, "the tail is no herd yet"))
-                .thenExecute(
-                        () -> {
-                            own[0] = herd.assertTailIsAHerd();
-                            herd.head.forEach(Member::load);
-                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                herd.tail.getFirst().herd() != herd.group,
+                                "the tail is no herd yet"))
+                .thenExecute(() -> {
+                    own[0] = herd.assertTailIsAHerd();
+                    herd.head.forEach(Member::load);
+                })
                 .thenExecuteAfter(
                         LOADED_TICKS,
                         () -> {
@@ -575,11 +650,10 @@ public final class HerdSaveGameTests {
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, herd::formAndPart)
                 .thenWaitUntil(herd::assertTailIsApart)
-                .thenExecute(
-                        () -> {
-                            since[0] = helper.getLevel().getGameTime();
-                            herd.head.forEach(Member::unload);
-                        })
+                .thenExecute(() -> {
+                    since[0] = helper.getLevel().getGameTime();
+                    herd.head.forEach(Member::unload);
+                })
                 .thenExecuteAfter(
                         LOOK_TICKS + 1,
                         () -> {
@@ -677,36 +751,33 @@ public final class HerdSaveGameTests {
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, herd::formAndPart)
                 .thenWaitUntil(herd::assertTailIsApart)
-                .thenExecute(
-                        () -> {
-                            look[0] = helper.getLevel().getGameTime();
-                            herd.assertTailSince(look[0]);
-                            herd.setTailSince(look[0] + LOOK_TICKS - THREE_DAYS + 1);
-                            stop(helper, herd.group, herd.all);
-                        })
+                .thenExecute(() -> {
+                    look[0] = helper.getLevel().getGameTime();
+                    herd.assertTailSince(look[0]);
+                    herd.setTailSince(look[0] + LOOK_TICKS - THREE_DAYS + 1);
+                    stop(helper, herd.group, herd.all);
+                })
                 .thenExecuteAfter(1, () -> herd.all.forEach(Member::load))
                 .thenWaitUntil(() -> assertTime(helper, look[0] + LOOK_TICKS))
-                .thenExecute(
-                        () -> {
-                            helper.assertValueEqual(
-                                    assertOneHerd(helper, herd.all).id(),
-                                    herd.group.id(),
-                                    "the id of the herd after 71,999 ticks");
-                            herd.assertTailSince(look[0] + LOOK_TICKS - THREE_DAYS + 1);
-                            herd.setTailSince(look[0] + 2 * LOOK_TICKS - THREE_DAYS);
-                            stop(helper, herd.head.getFirst().herd(), herd.all);
-                        })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            assertOneHerd(helper, herd.all).id(),
+                            herd.group.id(),
+                            "the id of the herd after 71,999 ticks");
+                    herd.assertTailSince(look[0] + LOOK_TICKS - THREE_DAYS + 1);
+                    herd.setTailSince(look[0] + 2 * LOOK_TICKS - THREE_DAYS);
+                    stop(helper, herd.head.getFirst().herd(), herd.all);
+                })
                 .thenExecuteAfter(1, () -> herd.all.forEach(Member::load))
                 .thenWaitUntil(() -> assertTime(helper, look[0] + 2 * LOOK_TICKS))
-                .thenExecute(
-                        () -> {
-                            herd.assertTailIsAHerd();
-                            helper.assertValueEqual(
-                                    assertOneHerd(helper, herd.head).id(),
-                                    herd.group.id(),
-                                    "the id of the old herd");
-                            herd.end();
-                        })
+                .thenExecute(() -> {
+                    herd.assertTailIsAHerd();
+                    helper.assertValueEqual(
+                            assertOneHerd(helper, herd.head).id(),
+                            herd.group.id(),
+                            "the id of the old herd");
+                    herd.end();
+                })
                 .thenSucceed();
     }
 
@@ -716,21 +787,21 @@ public final class HerdSaveGameTests {
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, herd::formAndPart)
                 .thenWaitUntil(herd::assertTailIsApart)
-                .thenExecute(() -> herd.setTailSince(
-                        helper.getLevel().getGameTime() - THREE_DAYS))
-                .thenWaitUntil(() -> helper.assertTrue(
-                        herd.tail.getFirst().herd() != herd.group, "the tail is no herd yet"))
-                .thenExecute(
-                        () -> {
-                            herd.assertTailIsAHerd();
-                            herd.tail.forEach(member -> member.moveBy(-APART_BLOCKS));
-                            herd.all.forEach(member -> lookForHerd(helper, member));
-                            helper.assertTrue(
-                                    assertOneHerd(helper, herd.all) == herd.group,
-                                    "the herd of the weaker leader took the other one");
-                            assertNoStamp(helper, herd.all);
-                            stop(helper, herd.group, herd.all);
-                        })
+                .thenExecute(() -> herd.setTailSince(helper.getLevel().getGameTime() - THREE_DAYS))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                herd.tail.getFirst().herd() != herd.group,
+                                "the tail is no herd yet"))
+                .thenExecute(() -> {
+                    herd.assertTailIsAHerd();
+                    herd.tail.forEach(member -> member.moveBy(-APART_BLOCKS));
+                    herd.all.forEach(member -> lookForHerd(helper, member));
+                    helper.assertTrue(
+                            assertOneHerd(helper, herd.all) == herd.group,
+                            "the herd of the weaker leader took the other one");
+                    assertNoStamp(helper, herd.all);
+                    stop(helper, herd.group, herd.all);
+                })
                 .thenExecuteAfter(1, () -> herd.all.forEach(Member::load))
                 .thenExecuteAfter(
                         LOADED_TICKS,
@@ -740,6 +811,103 @@ public final class HerdSaveGameTests {
                                     herd.group.id(),
                                     "the id of the herd");
                             herd.end();
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The limit is 5. The head of 3 was saved while the tail of 2 was still in its herd, and the
+     * tail became a herd of its own before the restart. The two places that wait in the herd of the
+     * head are those of the tail, so there is room for it.
+     */
+    public static void aTailThatSplitOffWhileTheHeadWasUnloadedJoinsTheHeadAfterARestart(
+            GameTestHelper helper) {
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 5);
+        SplitHerd herd = new SplitHerd(helper);
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, herd::formAndPart)
+                .thenWaitUntil(herd::assertTailIsApart)
+                .thenExecute(() -> {
+                    herd.head.forEach(Member::unload);
+                    herd.setTailSince(helper.getLevel().getGameTime() - THREE_DAYS);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                herd.tail.getFirst().herd() != herd.group,
+                                "the tail is no herd yet"))
+                .thenExecute(() -> {
+                    stop(helper, assertOneHerd(helper, herd.tail), herd.tail);
+                    GroupManager.dropRecord(herd.group, helper.getLevel());
+                })
+                .thenExecuteAfter(1, () -> herd.all.forEach(Member::load))
+                .thenExecuteAfter(
+                        LOADED_TICKS + GATHER_TICKS,
+                        () -> {
+                            assertOneHerd(helper, herd.head);
+                            assertOneHerd(helper, herd.tail);
+                            herd.tail.forEach(member -> member.moveBy(-APART_BLOCKS));
+                            herd.all.forEach(member -> lookForHerd(helper, member));
+                            helper.assertValueEqual(
+                                    assertOneHerd(helper, herd.all).id(),
+                                    herd.group.id(),
+                                    "the id of the herd");
+                            herd.end();
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The limit is 8. Herds of 6 and 2 became one while one of the 6 was not loaded. After the
+     * restart that one is a herd of its own, and it joins the others. Then no place waits for
+     * anybody: with a limit of 9 one newcomer has room.
+     */
+    public static void aMemberThatMissedAMergeJoinsTheMergedHerdAfterARestart(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 8);
+        List<Member> strong = spawn(helper, 1, floor(46, 4), floor(46, 8));
+        List<Member> weak =
+                spawn(
+                        helper,
+                        WEAK,
+                        floor(4, 4),
+                        floor(4, 8),
+                        floor(4, 12),
+                        floor(8, 4),
+                        floor(8, 8),
+                        floor(8, 12));
+        Member late = weak.getLast();
+        List<Member> merged = new ArrayList<>(strong);
+        merged.addAll(weak.subList(0, 5));
+        List<Member> all = new ArrayList<>(merged);
+        all.add(late);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            DinoGroup into = formHerd(helper, strong);
+                            formHerd(helper, weak);
+                            late.unload();
+                            mergeInto(helper, weak.subList(0, 5), into);
+                            stop(helper, into, merged);
+                        })
+                .thenExecuteAfter(1, () -> all.forEach(Member::load))
+                .thenExecuteAfter(
+                        LOADED_TICKS + GATHER_TICKS,
+                        () -> {
+                            DinoGroup herd = assertOneHerd(helper, merged);
+                            assertOneHerd(helper, List.of(late));
+                            late.moveBy(APART_BLOCKS);
+                            lookForHerd(helper, late);
+                            helper.assertTrue(
+                                    assertOneHerd(helper, all) == herd, "it is another herd");
+
+                            HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 9);
+                            Member newcomer = spawn(helper, WEAK, floor(46, 12)).getFirst();
+                            lookForHerd(helper, newcomer);
+                            helper.assertTrue(newcomer.herd() == herd, "a place still waits");
+                            end(all);
+                            newcomer.animal.discard();
                         })
                 .thenSucceed();
     }
@@ -810,11 +978,13 @@ public final class HerdSaveGameTests {
             this.animal = (Dinosaur) arrived;
         }
 
-        @Nullable DinoGroup herd() {
+        @Nullable
+        DinoGroup herd() {
             return GroupManager.groupOf(this.animal);
         }
 
-        @Nullable UUID savedHerd() {
+        @Nullable
+        UUID savedHerd() {
             return this.animal.saveContainer().get("herd", UUIDUtil.CODEC).orElse(null);
         }
 
@@ -824,7 +994,8 @@ public final class HerdSaveGameTests {
                     : this.saved.getCompoundOrEmpty("projectnublar").getIntOr("herd_size", 0);
         }
 
-        @Nullable Long apartSince() {
+        @Nullable
+        Long apartSince() {
             return this.animal.saveContainer().get("herd_apart_since", Codec.LONG).orElse(null);
         }
 
