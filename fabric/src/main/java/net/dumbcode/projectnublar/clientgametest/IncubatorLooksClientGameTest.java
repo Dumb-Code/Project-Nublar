@@ -205,9 +205,10 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
     /** P27: the eggs and the screen from both sides of the renderer's view distance, and far. */
     private static void distances(EggPrinterScene scene) {
         show(scene, Bed.THREE, MachineDye.NONE, FULL, BASE_TICKS / 2);
+        // The wait of this look wants a square of chunks, which only a short view distance gets.
+        scene.look(CLOSED, EggPrinterScene.FRONT);
         try (Restore _ = renderDistance(scene);
                 Restore _ = scene.frames.freeze()) {
-            scene.look(CLOSED, EggPrinterScene.FRONT);
             List<Vec3> near =
                     scene.context.computeOnClient(
                             client -> Pictures.submittedItemCorners(client, MASTER));
@@ -217,7 +218,8 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
                                 client -> (double) client.player.getEyeHeight());
                 Vec3 middle = CLOSED.getCenter();
                 scene.input.stand(middle.add(0, -eyes, -blocks), middle);
-                scene.settleChunks();
+                scene.context.waitTicks(2);
+                FramePerformance.awaitChunks(scene.context, scene.world, CHUNK_TICKS);
                 scene.context.runOnClient(client -> requireFar(client, blocks, near));
                 scene.picture("f114_p27_far_" + blocks);
             }
@@ -226,11 +228,16 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
 
     private static Restore renderDistance(EggPrinterScene scene) {
         int before = scene.context.computeOnClient(client -> client.options.renderDistance().get());
-        scene.context.runOnClient(client -> client.options.renderDistance().set(RENDER_CHUNKS));
-        // The ticks of a test run fast, so many new chunks need more of them than usual.
-        scene.world.getConnection().waitForChunksRender(CHUNK_TICKS);
-        return () ->
-                scene.context.runOnClient(client -> client.options.renderDistance().set(before));
+        setRenderDistance(scene, RENDER_CHUNKS);
+        FramePerformance.awaitChunks(scene.context, scene.world, CHUNK_TICKS);
+        return () -> setRenderDistance(scene, before);
+    }
+
+    private static void setRenderDistance(EggPrinterScene scene, int chunks) {
+        scene.context.runOnClient(client -> {
+            client.options.renderDistance().set(chunks);
+            client.options.broadcastOptions();
+        });
     }
 
     private static void requireFar(Minecraft client, int blocks, List<Vec3> near) {
