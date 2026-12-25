@@ -64,6 +64,11 @@ test {
             rootProject.file('neoforge/src/main/resources/projectnublar.neoforge.mixins.json'))
             .withPropertyName('skinHooks')
             .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ConfigMigrationTest reads the call that moves an owner's settings on NeoForge.
+    inputs.files(rootProject.file(
+            'neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftServerMixin.java'))
+            .withPropertyName('settingsHook')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     // ArchitectureTest's frozen violations: the ones in the code when a rule was added, which do not
     // fail. A new one fails. A normal run removes the entries the code no longer has; commit the
     // smaller store. -PrefreezeArchitecture rewrites the store from the current code and so accepts
