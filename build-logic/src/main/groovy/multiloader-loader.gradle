@@ -68,6 +68,11 @@ tasks.named('jar', Jar) {
     }
     exclude 'assets/*/textures/entity/*/*/dilophosaurus_frill_open.png'
     exclude 'assets/*/textures/entity/*/*/base_layer.png'
+    // Copies that nothing reads: female layers in the male's folder, and the feeder's old textures.
+    ['body-darkness', 'brown', 'peach', 'tail-darkness', 'tail-stripes'].each {
+        exclude "assets/*/textures/entity/gallimimus/male/${it}.png"
+    }
+    exclude 'assets/*/textures/block/feeder_one_full.png', 'assets/*/textures/block/feeder_one_empty.png'
 
     // Lines that name a test file.
     filesMatching(['fabric.mod.json', '*.mixins.json', 'data/**/tags/**/*.json', 'assets/*/lang/*.json']) {
@@ -77,5 +82,22 @@ tasks.named('jar', Jar) {
     }
     filesMatching('**/*.json') {
         filter(JsonWithoutSpace)
+    }
+}
+
+// The last step of the jar, after the loader's plugin put its nested jars in: write it small, stop
+// if a picture would change or the jar is above its limit, and show its size in the build log.
+def maxBytes = (project.property("max_jar_mb_${project.name}") as BigDecimal) * 1_000_000
+gradle.projectsEvaluated {
+    tasks.named('jar', Jar) {
+        inputs.property('maxBytes', maxBytes)
+        doLast {
+            def file = archiveFile.get().asFile
+            logger.lifecycle(SmallJar.rewrite(file.toPath()))
+            if (file.length() > maxBytes) {
+                throw new GradleException("${file.name} is above max_jar_mb_${project.name} in gradle.properties:"
+                        + " find what grew in the line above and take the waste out")
+            }
+        }
     }
 }
