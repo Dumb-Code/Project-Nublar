@@ -99,10 +99,15 @@ final class AnimalScene {
 
     /** Hides the HUD and narrows the view until the restore. */
     Restore narrowView() {
+        return hiddenHudView(NARROW_FOV_DEGREES);
+    }
+
+    /** Hides the HUD and sets the view angle until the restore. */
+    Restore hiddenHudView(int fovDegrees) {
         int fov = this.context.computeOnClient(client -> client.options.fov().get());
         double effects =
                 this.context.computeOnClient(client -> client.options.fovEffectScale().get());
-        setView(NARROW_FOV_DEGREES, 0, true);
+        setView(fovDegrees, 0, true);
         return () -> setView(fov, effects, false);
     }
 

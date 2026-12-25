@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.clientgametest.DrawnPoses.Frame;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
@@ -129,21 +130,26 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
                 .adjustSettings(ClientGameTestScreenshots::configureWorld)
                 .create()) {
             AnimalScene scene = new AnimalScene(context, world);
-            scene.setView(VIEW_FOV, 0, true);
-            scene.look(new AABB(START.x, GROUND_Y, START.z, START.x + LANE_BLOCKS,
-                    GROUND_Y + LANE_HEIGHT, START.z), AnimalScene.FROM_NORTH);
-            for (int attack = 0; attack < ATTACKS; attack++) {
-                attackOutOfARun(scene, attack);
-            }
-            blendTheGaits(scene);
-            turnInView(scene);
-            if (FabricLoader.getInstance().isModLoaded(ENTITY_CULLING)) {
-                turnUnseen(scene);
-            } else {
-                Constants.LOG.info("No Entity Culling: the turn while the player looks away"
-                        + " did not run");
+            try (Restore _ = scene.hiddenHudView(VIEW_FOV)) {
+                playMoves(scene);
             }
             scene.saveNotes("f114_velociraptor_notes");
+        }
+    }
+
+    private static void playMoves(AnimalScene scene) {
+        scene.look(new AABB(START.x, GROUND_Y, START.z, START.x + LANE_BLOCKS,
+                GROUND_Y + LANE_HEIGHT, START.z), AnimalScene.FROM_NORTH);
+        for (int attack = 0; attack < ATTACKS; attack++) {
+            attackOutOfARun(scene, attack);
+        }
+        blendTheGaits(scene);
+        turnInView(scene);
+        if (FabricLoader.getInstance().isModLoaded(ENTITY_CULLING)) {
+            turnUnseen(scene);
+        } else {
+            Constants.LOG.info("No Entity Culling: the turn while the player looks away"
+                    + " did not run");
         }
     }
 
