@@ -37,6 +37,7 @@ class ModelClipsTest {
     private static final Identifier RAPTOR = Constants.modLoc("velociraptor");
     private static final Identifier BIG_MODEL = Constants.modLoc("tyrannosaurus_rex_male");
     private static final Identifier SORNA_RAPTOR = Constants.modLoc("velociraptor_sorna");
+    private static final Identifier DILOPHOSAURUS = Constants.modLoc("dilophosaurus");
     private static final Identifier SORNA_BRACHIOSAURUS = Constants.modLoc("brachiosaurus_sorna");
     private static final RawAnimation MAIN_IDLE = idleNamed("misc.idle");
 
@@ -68,6 +69,20 @@ class ModelClipsTest {
                             "headshake",
                             "shakebody",
                             "scratch",
+                            "sneeze",
+                            "yawn",
+                            "sniffair_2"),
+                    SORNA_RAPTOR,
+                    Set.of(
+                            "sniffair",
+                            "sniffground",
+                            "lookleft",
+                            "lookright",
+                            "lookaround",
+                            "shakehead",
+                            "headshake",
+                            "shakebody",
+                            "scratch",
                             "sneeze"),
                     BIG_MODEL,
                     Set.of(
@@ -80,7 +95,8 @@ class ModelClipsTest {
                             "shakebody",
                             "scratch",
                             "scratch_2",
-                            "sneeze"));
+                            "sneeze",
+                            "yawn"));
 
     private static final double DELTA = 1.0E-6;
     private static final float SCALE = 0.6F;
@@ -300,8 +316,7 @@ class ModelClipsTest {
 
         assertEquals(6 / 16.0, stands / (double) picks, 0.015);
         Set<RawAnimation> expected =
-                IDLES.get(RAPTOR).stream()
-                        .filter(name -> !name.equals("misc.idle"))
+                IDLES.get(SORNA_RAPTOR).stream()
                         .map(ModelClipsTest::idleNamed)
                         .collect(Collectors.toSet());
         expected.add(ModelClips.STAND_STILL);
@@ -351,16 +366,16 @@ class ModelClipsTest {
     /** After the lie-down the same clip goes on, without a new start. */
     @Test
     void aModelWithNoRestClipKeepsItsLieDownClipForTheRest() {
-        for (Identifier model : List.of(SORNA_RAPTOR, SORNA_BRACHIOSAURUS)) {
-            ModelClips sorna = clipsOfFile(model);
-            RawAnimation down = sorna.lieDown();
+        for (Identifier model : List.of(SORNA_RAPTOR, SORNA_BRACHIOSAURUS, DILOPHOSAURUS)) {
+            ModelClips clips = clipsOfFile(model);
+            RawAnimation down = clips.lieDown();
             assertNotNull(down, model + " does not lie down");
-            assertTrue(sorna.play(down));
+            assertTrue(clips.play(down));
 
-            RawAnimation rest = sorna.rest(true);
+            RawAnimation rest = clips.rest(true);
 
             assertSame(down, rest, model + " plays another clip for the rest");
-            assertFalse(sorna.play(rest), model + " lies down a second time");
+            assertFalse(clips.play(rest), model + " lies down a second time");
         }
     }
 
@@ -411,7 +426,6 @@ class ModelClipsTest {
         for (String name :
                 List.of(
                         "brachiosaurus",
-                        "dilophosaurus",
                         "gallimimus",
                         "triceratops",
                         "tyrannosaurus_rex",
@@ -431,7 +445,7 @@ class ModelClipsTest {
         assertSame(MAIN_IDLE, clipsOfFile(SORNA_BRACHIOSAURUS).mainIdle(0, this.random), "its own");
     }
 
-    /** The two lists above are those of the two files. */
+    /** The lists above are those of the files. */
     @Test
     void theIdlesOfThisTestAreThoseOfTheFiles() {
         IDLES.forEach((model, idles) -> {

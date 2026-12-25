@@ -16,7 +16,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.Test;
@@ -42,6 +46,8 @@ class DinosaurAnimationFilesTest {
     private static final String MALE_SUFFIX = "_male.animation.json";
     private static final String SUFFIX = ".animation.json";
     private static final double SAME_HEIGHT = 1.0E-6;
+    private static final Set<String> IDLE_CLIPS = IntStream.range(0, AnimationChoice.IDLE.size())
+            .mapToObj(AnimationChoice.IDLE::name).collect(Collectors.toUnmodifiableSet());
 
     @Test
     void everyClipLoadsInGeckoLib5() throws IOException {
@@ -69,8 +75,9 @@ class DinosaurAnimationFilesTest {
     }
 
     /**
-     * A male animation file ({@code <species>_male}) has the clips of its species file with the same lengths: the
-     * server reads the lengths, and the client the list of clips, from the species file for both genders.
+     * A male animation file ({@code <species>_male}) has the clips of its species file, with the same lengths: a male
+     * and a female take the same time to eat, rest or die. The clips of a standing animal may differ, because the
+     * client times each one from the file of the model that it draws.
      */
     @Test
     void maleFilesHaveTheSpeciesClipsAndLengths() throws IOException {
@@ -88,6 +95,9 @@ class DinosaurAnimationFilesTest {
                 continue;
             }
             for (String clip : species.keySet()) {
+                if (IDLE_CLIPS.contains(clip)) {
+                    continue;
+                }
                 JsonElement maleLength = male.getAsJsonObject(clip).get("animation_length");
                 JsonElement speciesLength = species.getAsJsonObject(clip).get("animation_length");
                 if (!Objects.equals(maleLength, speciesLength)) {

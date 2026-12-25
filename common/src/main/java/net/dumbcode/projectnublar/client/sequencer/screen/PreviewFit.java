@@ -58,7 +58,7 @@ public final class PreviewFit {
                     Constants.modLoc("tyrannosaurus_rex_male"), idle(6.745F, 4.195F),
                     Constants.modLoc("velociraptor"), idle(5.192F, 3.585F),
                     Constants.modLoc("velociraptor_sorna"), idle(5.184F, 3.535F),
-                    Constants.modLoc("dilophosaurus"), idle(4.952F, 3.623F),
+                    Constants.modLoc("dilophosaurus"), idle(4.954F, 3.658F),
                     Constants.modLoc("gallimimus"), idle(2.952F, 3.348F),
                     Constants.modLoc("triceratops"), idle(3.018F, 2.292F),
                     Constants.modLoc("brachiosaurus"), idle(4.744F, 7.765F),

@@ -184,7 +184,12 @@
 					"name": "neck4",
 					"parent": "neck3",
 					"pivot": [0, 54.22086, -47.27197],
-					"rotation": [44.62, 0, 0],
+					"rotation": [44.62, 0, 0]
+				},
+				{
+					"name": "neck4_cube",
+					"parent": "neck4",
+					"pivot": [0, 48.92086, -47.77197],
 					"cubes": [
 						{
 							"origin": [-4.38, 43.62086, -56.27197],

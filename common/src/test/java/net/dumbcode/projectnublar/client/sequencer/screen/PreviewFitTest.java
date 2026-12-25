@@ -99,10 +99,10 @@ class PreviewFitTest {
 
     /** Its bounds have room for a raised snout, far over the crests of the main idle. */
     private static final Shown DILOPHOSAURUS =
-            new Shown("dilophosaurus", 9.830F, 4.248F, 0.84F, 4.952, 3.623, 4.248);
+            new Shown("dilophosaurus", 9.830F, 4.248F, 0.84F, 4.954, 3.658, 4.248);
 
     private static final Shown FEMALE_DILOPHOSAURUS =
-            new Shown("dilophosaurus", 9.830F, 4.248F, 0.924F, 4.952, 3.623, 4.248);
+            new Shown("dilophosaurus", 9.830F, 4.248F, 0.924F, 4.954, 3.658, 4.248);
 
     private static final Shown GALLIMIMUS =
             new Shown("gallimimus", 5.900F, 3.301F, 1, 2.952, 3.348, 3.348);
