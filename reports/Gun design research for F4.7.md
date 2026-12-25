@@ -335,13 +335,41 @@
 
 ---
 
+## What the gun models already contain
+
+Read from the twelve model files in the asset repo (`Dumb-Code/ProjectNublar-Assets`, `assets/weapons`) on 2026-12-25. The research above was written before anyone opened them.
+
+| Gun | Parts in the file |
+| --- | --- |
+| M134 minigun | Separate barrels group, hand grip, shield, mounted rod, holo sight, laser sight |
+| DAN-Inject JM | Three barrels (single short, single long, double), short scope, long scope |
+| SPAS-12 | Foldable and non-foldable stock, holo sight, vertical grip, laser sight, extended magazine |
+| M16A2 | ACOG, silencer, side laser, iron sight, grenade launcher |
+| DRD Paratus | Tan and black skins, iron sights, holo sight, vertical grip, laser sight, silencer, bipods, long scope |
+| UTS-15 | Holo sight, ACOG, side laser, flashlight, extended barrel |
+| ACU taser rifle | Holo sight, vertical grip, laser sight, cartridge, needles |
+| AT4 | Iron sights, night-vision scope, laser sight, rocket with tail fins |
+| Marlin 1895SBL | Holo sight, long scope, ammo holder |
+| Grizzly Big Boar | Long scope, canisters |
+| Lindstradt (old folder only) | Holo sight |
+| Electric rod | One piece |
+
+- **Attachments are in the art.** Ten of twelve guns carry sights, grips, lasers, silencers, bipods, extended magazines or barrels. The M16A2 has a grenade launcher. The gun system must show and hide these parts for each gun item. What each part does to the stats is not written anywhere we could read.
+- **The M134 has two versions:** hand carried (hand grip) and mounted (mounted rod with shield). Both ship (lead, 2026-12-25).
+- **No clips.** None of the twelve files has an animation.
+- **Few moving parts.** Only the M134 barrels are a separate group. No file has a separate bolt, pump, lever or magazine group, so fire and reload clips need those parts split by the artist first.
+- **Not in the asset repo:** the CODA net gun, the SIG SG 552 and the 25mm flare gun.
+- **Not read:** the Guns List and the original design document. They are in neither repo.
+
+---
+
 ## The roster: fifteen guns, fifteen jobs
 
 "Real" values are sourced. **All game values are PROPOSED.** No reload time was sourced for any of these guns. Rates use whole ticks, so 600 rpm is one shot every 2 ticks. The DAN-Inject is already decided for F4.5 (D852) [R3]. No gun code exists yet.
 
 | Gun | Role | Bullet model | Magazine | Fire rate: real → game | Reload | What sets it apart |
 | --- | --- | --- | --- | --- | --- | --- |
-| **DAN-Inject JM** (F4.5, D852) | Keeper's sleep tool | Entity dart with drop | 1 | Real range 1 to 40 m [[63](https://www.test.alcyon.acsone.eu/en/p/daninject-injection-rifle-model-jm-standard-r-10012092)] → 1 shot | 4 s | No damage; dose by mass; quiet |
+| **DAN-Inject JM** (F4.5, D852) | Keeper's sleep tool | Entity dart with drop | 1 | Real range 1 to 40 m [[63](https://www.test.alcyon.acsone.eu/en/p/daninject-injection-rifle-model-jm-standard-r-10012092)] → 1 shot | 4 s | Dose by mass; quiet. Model has three barrels and two scopes |
 | **Lindstradt air rifle** (fictional) | Expedition sleep rifle | Virtual, 50 blocks | 1 | Bolt action [[64~](https://jurassicpark.fandom.com/wiki/Lindstradt_Air_Gun)] → 1 shot | 3 s | Double dose, longer range, rarer |
 | **CODA net gun** | Holds small animals | Entity net, 8 to 12 blocks | 1 | Similar real net guns: 3 to 10 m [[65](https://www.nixalite.com/SiteContent/Documents/PDFs/NetZooka%20UltraNet%2003-25-19.pdf)] → 1 shot | 5 s | Physical hold; big ones tear free |
 | **InGen ACU taser rifle** (fictional) | Ranged stun | Instant ray with arc, 16 blocks | 4 charges | Wireless in the film [[66~](https://www.imfdb.org/wiki/Jurassic_World)] → 1 a second | 3 s | Stops a raptor's jump; also a stun in PvP |
@@ -354,7 +382,7 @@
 | **Marlin 1895SBL** | Heavy lever rifle | Ray, then virtual | 6 | 6+1 [[73](https://marlinfirearms.com/s/model_70478/)] → 100 rpm | 0.7 s a round | Staggers medium dinosaurs; top up in a fight |
 | **LAR Grizzly Big Boar** | Anti-giant rifle | Virtual, 128 blocks | 1 | Single shot, 13.8 kg [[74](https://en.wikipedia.org/wiki/Grizzly_Big_Boar)] → 1 shot | 4 s | Strong against any hide; very slow to carry |
 | **DRD Paratus** | Marksman rifle | Ray, then virtual | 20 | Semi-auto, 20 rounds [[75](https://www.shootingillustrated.com/articles/2012/8/14/drd-tactical-announces-paratus-rifle-line)] → 200 rpm | 3 s | Scoped; comes apart, so it could take less space |
-| **M134 minigun** | Stationary fire hose | Rays, one message a tick | 500 belt | 2,000 to 6,000 rpm [[76](https://en.wikipedia.org/wiki/M134_Minigun)] → 2,400 | 10 s belt | Spin-up, heat, cannot run; weak on thick hide |
+| **M134 minigun** | Fire hose, hand carried or on its mount | Rays, one message a tick | 500 belt | 2,000 to 6,000 rpm [[76](https://en.wikipedia.org/wiki/M134_Minigun)] → 2,400 | 10 s belt | Two versions in the model: hand grip, or mounted rod with shield. Spin-up, heat; weak on thick hide |
 | **AT4** | One-shot siege | Entity rocket | 1, then thrown away | 290 m/s, single use [[31](https://en.wikipedia.org/wiki/AT4)] → 1 shot | None | Huge blast, danger behind you, 10-block arming |
 
 We found no confirmed Jurassic screen use for the AT4 or the M16A2, so this report claims none.
@@ -396,32 +424,47 @@ The two vehicle views are single runs. At night, guns have about 0.1 ms to spend
 
 ---
 
-## Decisions for the lead
+## Decisions
 
-| # | Question | Options | Recommended |
-| --- | --- | --- | --- |
-| 1 | Which kinds ship? | A) sleep and stun only; B) all three kinds plus the flare | **B.** Lethal has a server switch |
-| 2 | Which models come first? | A) all 14 at once; B) five, then waves; C) non-lethal only | **B.** First: ACU taser rifle, electric rod, SPAS-12, M16A2, Marlin (they cover charge, contact, pellets, burst and lever, and their files are in the asset repo). Net gun, SG 552 and flare gun as soon as their files arrive. Then Lindstradt, UTS-15, Paratus, Big Boar. Last: M134, AT4 |
-| 3 | What are lethal guns for in the park? | A) normal control; B) last resort with a cost; C) match only | **B.** The animal is lost and the herd that saw it fears you |
-| 4 | How long should a PvP kill take? | A) 0.2 to 0.3 s; B) 0.5 to 0.8 s; C) 1.2 s or more | **B** as default; A and C as presets |
-| 5 | How do bullets treat armour? | A) vanilla armour only; B) 25 % ignores it; C) no armour in matches | **B.** With A, diamond armour takes 29 SG 552 hits, not 16 |
-| 6 | Instant hits or travelling bullets? | A) all instant; B) mixed by gun; C) all entities | **B.** C costs the most |
-| 7 | Reload style | A) simple timer; B) A plus timed bonus as a match option; C) jams and wear | **B** |
-| 8 | HUD style | A) small HUD; B) counter on the gun model; C) both | **A.** B needs new art |
-| 9 | How do darts work? (settle in F4.5 first) | A) flat sleep after one dart; B) meter by mass that drains; C) B plus overdose damage | **B.** C would break "a dart does no damage" (D794) |
-| 10 | Do nets and stuns work on giants? | A) yes, shorter; B) no, only anger | **B.** In *Jurassic World* the Indominus shakes a net off [[78~](https://www.jurassic-pedia.com/coda-all-purpose-net-gun-sf/)] |
-| 11 | How much match tooling now? | A) none; B) presets, switches, loadouts, events; C) B plus a match block and screens | **B** now. C as its own package later |
-| 12 | Lag compensation | A) none; B) players only; C) players and dinosaurs | **C, in a light form:** rewind players fully; for a dinosaur, only shift its parts by where its body stood. No mod found does this, so prototype it first |
-| 13 | M134 | A) on foot; B) mounted only; C) on foot, but nearly still | **C** first; a mount needs a model |
-| 14 | Do guns break blocks and fences? | A) yes; B) no; C) server switch, off | **C** |
-| 15 | Ammo items | A) one for each kind (3); B) seven shared items; C) one for each calibre | **B** |
+### Answered by the lead (2026-12-25)
 
-**Answer 1, 2, 4 and 11 first.** They set the size of F4.7. The others can use the recommended value and change in playtests.
+| Topic | Answer |
+| --- | --- |
+| Gun kinds (D08) | All three kinds plus the flare gun. Lethal has a server switch |
+| Models | All 14 at once |
+| PvP kill time | 0.5 to 0.8 s default for automatics |
+| Match tooling | None for now |
+| Bullet model | Mixed by gun: server rays for bullets; dart, net, flare and rocket travel as entities |
+| Reload | Timer, plus an optional timed-press bonus that a server can switch on |
+| HUD | Both: the small HUD and an ammo counter on the gun model |
+| Darts | Mass meter that drains, plus overdose |
+| Nets and stuns on giants | They work, for a shorter time |
+| Lag compensation | Players and dinosaurs, light form |
+| M134 | Hand carried and mounted, both (the model has both) |
+| Block damage | Yes, guns break blocks and fences |
+| Ammo items | Seven shared items |
+
+What these answers change:
+
+- **Overdose** changes the F4.5 rule that a dart does no damage (D794).
+- **The ammo counter on the model** needs new art for each gun that gets one. The models have holo and reticle textures, but no ammo display.
+- **Breakable fences** mean that stray gunfire can open a paddock.
+- **All 14 at once** means F4.7 waits for every export, every sound and every clip. Three models are not in the asset repo yet.
+
+### Not lead decisions
+
+- **Armour:** a tuning value. Start value (PROPOSED): 25 % of bullet damage ignores armour, so that diamond armour does not nearly double the hits to kill.
+- **Lethal guns in the park:** they are ordinary guns. No extra rule.
+
+### Still open
+
+- **Attachments:** what each sight, grip, laser, silencer, bipod, extended magazine and barrel does, and how a player fits one. The Guns List may already say.
 
 ---
 
 ## What we could not verify
 
+- **Guns List and design document.** Neither was read. They are in neither repo and not in the shared Drive. They may fix what the attachments do and how each gun works.
 - **Speed.** No benchmark exists for any Minecraft gun mod: not for ray cost, bullets, tracers or particles. Every budget above is a guess until measured.
 - **Feel numbers.** No developer source gives times for flash, kick, shake or hit markers. The GDC talks (Bungie, Doom, Titanfall, Halo) were not watched, only their listings and write-ups.
 - **Thin sources.** Titanfall 1 and 2 weapon data, HUD details for most games, Halo reload times, Destiny magazines, and the older Borderlands, Battlefield and GTA games.
