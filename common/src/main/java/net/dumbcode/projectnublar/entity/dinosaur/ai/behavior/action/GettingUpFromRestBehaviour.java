@@ -8,11 +8,18 @@ import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 import java.util.Set;
+import java.util.function.ToIntFunction;
 
+/** Gets an animal up from its rest: its rising state lasts for a number of ticks, and then it stands. */
 public class GettingUpFromRestBehaviour <E extends Dinosaur> extends DelayedBehaviour<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1).hasMemory(MemoryModuleTypeInit.GETTING_UP.get());
 
-    public GettingUpFromRestBehaviour(int delayTicks) {
+    /**
+     * Creates the behaviour.
+     *
+     * @param delayTicks gives the ticks in which an animal gets up, asked at each start
+     */
+    public GettingUpFromRestBehaviour(ToIntFunction<E> delayTicks) {
         super(delayTicks);
     }
 

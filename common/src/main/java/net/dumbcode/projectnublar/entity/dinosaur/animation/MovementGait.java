@@ -171,7 +171,7 @@ public final class MovementGait {
     private double animationSpeed = 1D;
 
     /**
-     * The strides of the species with the registry id {@code speciesId}. Measured from the species' model and clip
+     * The strides of the species, or of the model of its own, with the id {@code speciesId}. Measured from the species' model and clip
      * files, not seen in game (Task 15 round 2, R3): the foot contact point followed through one cycle of GeckoLib
      * 5.5.6's own evaluation of the clip at render scale 1; the stride is the mean of two estimates, the planted foot's
      * backward speed times the cycle (D1) and twice the foot's front-to-back range (D3). The comments give the clip
@@ -181,6 +181,8 @@ public final class MovementGait {
         return switch (speciesId) {
             // move.walk 26.6 ticks: 2.90 / 3.57; run 15 ticks: 5.28 / 6.32
             case "velociraptor" -> new Strides(3.2D, 5.8D);
+            // move.walk 26.6 ticks: 2.90 / 3.53; run 15 ticks: 5.34 / 6.36
+            case "velociraptor_sorna" -> new Strides(3.2D, 5.8D);
             // move.walk 33.4 ticks: 4.28 / 5.28; run 25 ticks: 8.47 / 7.86 (the male: 3.99 / 4.85 and 8.96 / 8.03)
             case "tyrannosaurus_rex" -> new Strides(4.7D, 8.3D);
             // move.walk 37.5 ticks: 2.40 / 2.96; run 15.8 ticks: 6.71 / 5.21
@@ -191,6 +193,8 @@ public final class MovementGait {
             case "triceratops" -> new Strides(1.9D, 2.7D);
             // move.walk 80.8 ticks: 1.89 / 2.77; run 55.8 ticks: 2.27 / 3.25
             case "brachiosaurus" -> new Strides(2.3D, 2.8D);
+            // move.walk 80.8 ticks: 2.02 / 2.72; run 55.8 ticks: 2.22 / 3.12
+            case "brachiosaurus_sorna" -> new Strides(2.4D, 2.8D);
             default -> Strides.NOT_MEASURED;
         };
     }

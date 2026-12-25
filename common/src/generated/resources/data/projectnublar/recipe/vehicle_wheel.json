@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:slime_block",
+    "#c:ingots/iron"
+  ],
+  "result": {
+    "count": 4,
+    "id": "projectnublar:vehicle_wheel"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_anemptyjeepthatrollsintoaportalgoesthroughandstandsthere",
+  "function": "projectnublar:vehicle_anemptyjeepthatrollsintoaportalgoesthroughandstandsthere",
+  "max_ticks": 2400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

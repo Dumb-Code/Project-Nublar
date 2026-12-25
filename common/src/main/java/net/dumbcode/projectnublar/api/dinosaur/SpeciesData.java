@@ -7,14 +7,12 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.ExtraCodecs;
@@ -52,6 +50,12 @@ import net.minecraft.util.StringRepresentable;
  *                    with the block's own values. Not a file key: a decode gives
  *                    {@link BodyProfile#FALLBACK}, and {@code SpeciesReloadListener} puts the
  *                    resolved profile in ({@link #withBodyProfile})
+ * @param eyeshine    the {@code eyeshine} block: the eyes of the species shine in the dark; empty
+ *                    for a file with no block, whose eyes stay dark
+ * @param skins       the skin sets of the species with their size and movement values, made from
+ *                    the blocks above. Not a file key: every constructor but the canonical one,
+ *                    and every method that changes a block, makes them again. {@link SkinSets}
+ *                    reads them
  */
 public record SpeciesData(
         Identifier entityType,
@@ -68,7 +72,9 @@ public record SpeciesData(
         CarriedOver carriedOver,
         Optional<Body> body,
         Mouth mouth,
-        BodyProfile bodyProfile) {
+        BodyProfile bodyProfile,
+        Optional<Eyeshine> eyeshine,
+        SkinSets.Resolved skins) {
     private static final String STATS_KEY = "stats";
     private static final String GROUP_KEY = "group";
     private static final String BREEDING_KEY = "breeding";
@@ -81,6 +87,7 @@ public record SpeciesData(
     private static final String CARRIED_OVER_KEY = "carried_over";
     private static final String BODY_KEY = "body";
     private static final String MOUTH_KEY = "mouth";
+    private static final String EYESHINE_KEY = "eyeshine";
     private static final String ENTITY_TYPE_KEY = "entity_type";
     private static final String CLADE_KEY = "clade";
 
@@ -119,7 +126,9 @@ public record SpeciesData(
                     placed(BODY_KEY, Body.CODEC).optionalFieldOf(BODY_KEY)
                             .forGetter(SpeciesData::body),
                     placed(MOUTH_KEY, Mouth.CODEC).optionalFieldOf(MOUTH_KEY, Mouth.NONE)
-                            .forGetter(SpeciesData::mouth)
+                            .forGetter(SpeciesData::mouth),
+                    placed(EYESHINE_KEY, Eyeshine.CODEC).optionalFieldOf(EYESHINE_KEY)
+                            .forGetter(SpeciesData::eyeshine)
             ).apply(instance, SpeciesData::fromFile));
 
     /** A whole species file. */
@@ -142,7 +151,8 @@ public record SpeciesData(
             Map.entry(LOOK_KEY, Look.MAP_CODEC),
             Map.entry(CARRIED_OVER_KEY, CarriedOver.MAP_CODEC),
             Map.entry(BODY_KEY, Body.MAP_CODEC),
-            Map.entry(MOUTH_KEY, Mouth.MAP_CODEC));
+            Map.entry(MOUTH_KEY, Mouth.MAP_CODEC),
+            Map.entry(EYESHINE_KEY, Eyeshine.MAP_CODEC));
 
     /**
      * Each record nested in a block, by its path {@code <block>.<key>}, with the codec of its keys:
@@ -162,6 +172,14 @@ public record SpeciesData(
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants", Variant.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".variants.model", SkinModel.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".variants.overrides", SkinProfile.Overrides.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".variants.overrides." + GROWTH_KEY,
+                    SkinProfile.GrowthValues.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".variants.overrides." + MOVEMENT_KEY,
+                    SkinProfile.MovementValues.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".variants.overrides." + BODY_KEY,
+                    SkinProfile.BodyValues.MAP_CODEC),
             Map.entry(LOOK_KEY + ".palettes", Palette.Layer.MAP_CODEC),
             Map.entry(LOOK_KEY + ".palettes.palettes", Palette.MAP_CODEC),
             Map.entry(LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC),
@@ -229,6 +247,31 @@ public record SpeciesData(
         Objects.requireNonNull(body, "body");
         Objects.requireNonNull(mouth, "mouth");
         Objects.requireNonNull(bodyProfile, "bodyProfile");
+        Objects.requireNonNull(eyeshine, "eyeshine");
+        Objects.requireNonNull(skins, "skins");
+    }
+
+    /**
+     * A record with the skin sets that its {@code look}, {@code growth}, {@code movement} and body
+     * values give.
+     */
+    public SpeciesData(Identifier entityType, Optional<String> clade, Stats stats, Group group,
+                       Breeding breeding, Growth growth, Behaviour behaviour, Diet diet,
+                       Fossil fossil, Movement movement, Look look, CarriedOver carriedOver,
+                       Optional<Body> body, Mouth mouth, BodyProfile bodyProfile,
+                       Optional<Eyeshine> eyeshine) {
+        this(entityType, clade, stats, group, breeding, growth, behaviour, diet, fossil, movement,
+                look, carriedOver, body, mouth, bodyProfile, eyeshine,
+                SkinSets.resolved(growth, movement, bodyProfile, look.variants()));
+    }
+
+    /** A record with no eyeshine, and with the skin sets that its own blocks give. */
+    public SpeciesData(Identifier entityType, Optional<String> clade, Stats stats, Group group,
+                       Breeding breeding, Growth growth, Behaviour behaviour, Diet diet,
+                       Fossil fossil, Movement movement, Look look, CarriedOver carriedOver,
+                       Optional<Body> body, Mouth mouth, BodyProfile bodyProfile) {
+        this(entityType, clade, stats, group, breeding, growth, behaviour, diet, fossil, movement,
+                look, carriedOver, body, mouth, bodyProfile, Optional.empty());
     }
 
     /** The record of a species file's own keys, before the weight class of its body is known. */
@@ -236,9 +279,10 @@ public record SpeciesData(
                                         Group group, Breeding breeding, Growth growth,
                                         Behaviour behaviour, Diet diet, Fossil fossil,
                                         Movement movement, Look look, CarriedOver carriedOver,
-                                        Optional<Body> body, Mouth mouth) {
+                                        Optional<Body> body, Mouth mouth,
+                                        Optional<Eyeshine> eyeshine) {
         return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
-                fossil, movement, look, carriedOver, body, mouth, BodyProfile.FALLBACK);
+                fossil, movement, look, carriedOver, body, mouth, BodyProfile.FALLBACK, eyeshine);
     }
 
     /**
@@ -248,7 +292,17 @@ public record SpeciesData(
      */
     public SpeciesData withBodyProfile(BodyProfile profile) {
         return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
-                fossil, movement, look, carriedOver, body, mouth, profile);
+                fossil, movement, look, carriedOver, body, mouth, profile, eyeshine);
+    }
+
+    /**
+     * Returns the record with {@code newLook} as its {@code look} block; every other block stays.
+     *
+     * @param newLook the look of the species
+     */
+    public SpeciesData withLook(Look newLook) {
+        return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
+                fossil, movement, newLook, carriedOver, body, mouth, bodyProfile, eyeshine);
     }
 
     /**
@@ -257,11 +311,7 @@ public record SpeciesData(
      */
     public SpeciesData withoutRepeatedPalettes() {
         Look single = this.look.withoutRepeats();
-        if (single == this.look) {
-            return this;
-        }
-        return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
-                fossil, movement, single, carriedOver, body, mouth, bodyProfile);
+        return single == this.look ? this : withLook(single);
     }
 
     /**
@@ -897,7 +947,7 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code look} block, optional: the egg model, the colour variants, the natural colour
+     * The {@code look} block, optional: the egg model, the skin sets, the natural colour
      * palettes, the spread of the colours that they roll, the layers whose colours belong together
      * ({@link ColourUnits} reads these two lists), and the named variants.
      *
@@ -1006,43 +1056,111 @@ public record SpeciesData(
             return new Look(eggModel, eggTint, variants, single, colourRange, colourFamilies,
                     colourLinks, namedVariants);
         }
+
+        /**
+         * Returns the block with {@code newNamedVariants} as its named variants.
+         *
+         * @param newNamedVariants the {@code named_variants} entries, in file order
+         */
+        public Look withNamedVariants(List<NamedVariant> newNamedVariants) {
+            return new Look(eggModel, eggTint, variants, palettes, colourRange, colourFamilies,
+                    colourLinks, newNamedVariants);
+        }
+
+        /**
+         * Returns the block with {@code newVariants} as its skin sets.
+         *
+         * @param newVariants the {@code variants} entries, in file order
+         */
+        public Look withVariants(List<Variant> newVariants) {
+            return new Look(eggModel, eggTint, newVariants, palettes, colourRange, colourFamilies,
+                    colourLinks, namedVariants);
+        }
     }
 
     /**
-     * One colour variant of the species. Each text has at most {@link VariantLayer#MAX_ID_LENGTH}
-     * characters, and the id at least 1: the empty id is the own set.
+     * One skin set of the species: an entry of {@code look.variants}. {@link SkinSets} makes the
+     * set that the game uses from it. Each text has at most {@link VariantLayer#MAX_ID_LENGTH}
+     * characters, and the id and the texture folder at least 1: the empty id is the base set.
+     * {@link SpeciesValidation#variantBreaks} has the rules that the codec does not check.
      *
-     * @param id         {@code id}: the variant's name
-     * @param biomeGroup {@code biome_group}: the biome group the variant belongs to
-     * @param textureSet {@code texture_set}: the textures the variant draws with
+     * @param id          {@code id}: the name of the set
+     * @param textureSet  {@code texture_set}: the texture folder of the set
+     * @param biomeGroups {@code biome_groups}: the names of the biome groups whose fossils give the
+     *                    set; empty when the key is absent. The older key {@code biome_group} holds
+     *                    one name, which counts as one more entry of the list
+     * @param model       {@code model}: the model of the set; empty when it draws on the model of
+     *                    the species
+     * @param maleColourStrength {@code male_colour_strength}: how strong the colours of a male are,
+     *                    0.1 to 1; {@link SkinSet#FULL_COLOUR_STRENGTH} when the key is absent
+     * @param overrides   {@code overrides}: the size, movement and body values that the set has for
+     *                    itself; {@link SkinProfile.Overrides#NONE} when the key is absent
      */
-    public record Variant(String id, String biomeGroup, String textureSet) {
+    public record Variant(String id, String textureSet, List<String> biomeGroups,
+                          Optional<SkinModel> model, double maleColourStrength,
+                          SkinProfile.Overrides overrides) {
+        private static final Codec<String> BIOME_GROUP =
+                Codec.sizeLimitedString(VariantLayer.MAX_ID_LENGTH);
+
         /** The keys of one {@code variants} entry, for {@link SpeciesData#NESTED_CODECS}. */
         static final MapCodec<Variant> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         VariantLayer.ID.fieldOf("id").forGetter(Variant::id),
-                        Codec.sizeLimitedString(VariantLayer.MAX_ID_LENGTH).fieldOf("biome_group")
-                                .forGetter(Variant::biomeGroup),
-                        Codec.sizeLimitedString(VariantLayer.MAX_ID_LENGTH).fieldOf("texture_set")
-                                .forGetter(Variant::textureSet)
-                ).apply(instance, Variant::new));
+                        VariantLayer.ID.fieldOf("texture_set").forGetter(Variant::textureSet),
+                        BIOME_GROUP.listOf().optionalFieldOf("biome_groups", List.of())
+                                .forGetter(Variant::biomeGroups),
+                        // The older key is read only: every record writes the list.
+                        BIOME_GROUP.optionalFieldOf("biome_group")
+                                .forGetter(_ -> Optional.empty()),
+                        SkinModel.CODEC.optionalFieldOf("model").forGetter(Variant::model),
+                        Codec.DOUBLE.optionalFieldOf("male_colour_strength",
+                                        SkinSet.FULL_COLOUR_STRENGTH)
+                                .forGetter(Variant::maleColourStrength),
+                        SkinProfile.Overrides.CODEC
+                                .optionalFieldOf("overrides", SkinProfile.Overrides.NONE)
+                                .forGetter(Variant::overrides)
+                ).apply(instance, Variant::fromFile));
 
         /** One entry of the {@code variants} list. */
         public static final Codec<Variant> CODEC = MAP_CODEC.codec();
 
-        /** The synced form: the three texts; one that is too long fails the decode. */
-        public static final StreamCodec<ByteBuf, Variant> STREAM_CODEC =
-                StreamCodec.composite(
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::id,
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::biomeGroup,
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::textureSet,
-                        Variant::new);
-
-        /** Checks every component. */
+        /** Checks every component and copies the biome groups. */
         public Variant {
             Objects.requireNonNull(id, "id");
-            Objects.requireNonNull(biomeGroup, "biomeGroup");
             Objects.requireNonNull(textureSet, "textureSet");
+            biomeGroups = List.copyOf(Objects.requireNonNull(biomeGroups, "biomeGroups"));
+            Objects.requireNonNull(model, "model");
+            Objects.requireNonNull(overrides, "overrides");
+        }
+
+        /**
+         * A set with no model and no value of its own.
+         *
+         * @param id         the name of the set
+         * @param biomeGroup the one biome group of the set; empty for none
+         * @param textureSet the texture folder of the set
+         */
+        public Variant(String id, String biomeGroup, String textureSet) {
+            this(id, textureSet, biomeGroup.isEmpty() ? List.of() : List.of(biomeGroup),
+                    Optional.empty(), SkinSet.FULL_COLOUR_STRENGTH, SkinProfile.Overrides.NONE);
+        }
+
+        private static Variant fromFile(String id, String textureSet, List<String> biomeGroups,
+                                        Optional<String> biomeGroup, Optional<SkinModel> model,
+                                        double maleColourStrength,
+                                        SkinProfile.Overrides overrides) {
+            List<String> groups = Stream.concat(biomeGroups.stream(), biomeGroup.stream()).toList();
+            return new Variant(id, textureSet, groups, model, maleColourStrength, overrides);
+        }
+
+        /**
+         * Returns the entry with {@code newOverrides} as the values of its own.
+         *
+         * @param newOverrides the size, movement and body values of the set
+         */
+        public Variant withOverrides(SkinProfile.Overrides newOverrides) {
+            return new Variant(id, textureSet, biomeGroups, model, maleColourStrength,
+                    newOverrides);
         }
     }
 
@@ -1372,5 +1490,30 @@ public record SpeciesData(
 
         /** The {@code spit_opening} object. */
         public static final Codec<SpitOpening> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The {@code eyeshine} block, optional: the eyes of the species shine in the dark, as those of
+     * a spider do (D812).
+     *
+     * @param colour {@code colour}: the colour of the iris in the dark, as 0xRRGGBB
+     * @param pupil  {@code pupil}: how bright the pupil is, 0 to 1 of that colour;
+     *               {@link #DEFAULT_PUPIL} when the key is absent
+     */
+    public record Eyeshine(int colour, double pupil) {
+        /** The pupil of a file that names none. */
+        public static final double DEFAULT_PUPIL = 0.55;
+
+        /** The keys of the {@code eyeshine} block. */
+        public static final MapCodec<Eyeshine> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        ExtraCodecs.STRING_RGB_COLOR.xmap(ARGB::transparent, ARGB::opaque)
+                                .fieldOf("colour").forGetter(Eyeshine::colour),
+                        Codec.DOUBLE.optionalFieldOf("pupil", DEFAULT_PUPIL)
+                                .forGetter(Eyeshine::pupil)
+                ).apply(instance, Eyeshine::new));
+
+        /** The {@code eyeshine} block as a JSON object. */
+        public static final Codec<Eyeshine> CODEC = MAP_CODEC.codec();
     }
 }

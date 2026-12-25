@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asetwithitsownrunspeedrunsatit",
+  "function": "projectnublar:asetwithitsownrunspeedrunsatit",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

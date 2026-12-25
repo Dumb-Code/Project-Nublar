@@ -53,7 +53,8 @@ class EggHatchTest {
         RandomSource random = RandomSource.create(7 ^ 6);
         assertTrue(random.nextDouble() < species.breeding().labHatchSuccess());
         assertTrue(first.hatched());
-        assertEquals(CloneRoll.roll(egg, species, EggOrigin.LAB, random), first.rolled());
+        HatchInput input = HatchInput.of(EggHatch.babyId(id), EggOrigin.LAB);
+        assertEquals(CloneRoll.roll(egg, species, input, random), first.rolled());
     }
 
     @Test

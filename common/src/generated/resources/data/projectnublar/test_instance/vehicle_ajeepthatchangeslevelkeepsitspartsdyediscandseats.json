@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_ajeepthatchangeslevelkeepsitspartsdyediscandseats",
+  "function": "projectnublar:vehicle_ajeepthatchangeslevelkeepsitspartsdyediscandseats",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

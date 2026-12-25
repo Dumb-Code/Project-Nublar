@@ -1,0 +1,10 @@
+{
+  "model": "geckolib/models/entity/tyrannosaurus_rex_male.geo.json",
+  "eyes": "textures/entity/tyrannosaurus_rex/male/eyes.png",
+  "pattern": "frosting",
+  "seed": 21,
+  "seeds": 177,
+  "coverage": 0.325,
+  "blocks": 33376,
+  "grid": "tyrannosaurus_rex_male-frosting-21.png"
+}

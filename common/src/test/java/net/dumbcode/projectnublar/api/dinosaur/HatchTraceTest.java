@@ -13,6 +13,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace.ColourSource;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -55,26 +56,46 @@ class HatchTraceTest {
             CloneVariation roll = hatch.rolled().variation();
             assertTrue(line.contains("sizeFactor=" + roll.sizeFactor()));
             assertTrue(line.contains("gender=" + hatch.rolled().gender()));
-            assertTrue(line.contains("morph=" + roll.morph()));
             assertTrue(line.contains("riskBehaviour=" + roll.riskBehaviour()));
         }
     }
 
     @Test
     void aLayerSetOnTheDriveIsFromDriveAndAnUnsetOneIsRolled() {
-        SpeciesData species = SpeciesDataCodecTest.full();
-        VariantLayer body = VariantLayer.ownSet("body");
-        VariantLayer outline = VariantLayer.ownSet("outline");
-        DinoData egg = genome().withLayerColours(Map.of(body, LayerColour.of(0x806040)));
+        VariantLayer base = VariantLayer.ownSet("base");
+        VariantLayer back = VariantLayer.ownSet("back");
+        SpeciesData species = withBaseAndBack(base, back);
+        DinoData egg = genome().withLayerColours(Map.of(base, LayerColour.of(0x806040)));
         EggHatch.Result hatch = EggHatch.roll(egg, species, FIRST, EggOrigin.LAB);
         assertTrue(hatch.hatched());
-        assertTrue(hatch.rolled().variation().layerColours().containsKey(outline));
+        assertTrue(hatch.rolled().variation().layerColours().containsKey(back));
         HatchTrace trace =
                 HatchTrace.from(species.entityType(), FIRST, egg, hatch.babyId(), hatch.rolled());
         assertEquals(
-                Map.of(body, ColourSource.FROM_DRIVE, outline, ColourSource.ROLLED),
-                trace.colours());
+                Map.of(base, ColourSource.FROM_DRIVE, back, ColourSource.ROLLED), trace.colours());
         assertThrows(UnsupportedOperationException.class, () -> trace.colours().clear());
+    }
+
+    /** A Tyrannosaurus whose back takes its colour from its base. */
+    private static SpeciesData withBaseAndBack(VariantLayer base, VariantLayer back) {
+        Palette palette =
+                new Palette(
+                        new InclusiveRange<>(20, 40),
+                        new InclusiveRange<>(20, 30),
+                        new InclusiveRange<>(26, 34),
+                        7);
+        return SpeciesDataCodecTest.full()
+                .withLook(
+                        new SpeciesData.Look(
+                                Optional.empty(),
+                                List.of(),
+                                List.of(
+                                        new Palette.Layer(base, List.of(palette), Optional.empty()),
+                                        new Palette.Layer(
+                                                back,
+                                                List.of(),
+                                                Optional.of(
+                                                        new Palette.Offset("base", -10, 0, -8))))));
     }
 
     @Test
@@ -86,7 +107,6 @@ class HatchTraceTest {
                 new CloneVariation(
                         Map.of(Genes.byName("speed"), 1.03),
                         0.97,
-                        Morph.NONE,
                         Optional.of(Gender.MALE),
                         RiskBehaviour.LONER,
                         Map.of(Genes.byName("strength"), -2.5),
@@ -110,12 +130,109 @@ class HatchTraceTest {
                         + " egg=00000000-0000-0000-0000-000000000001"
                         + " baby=d9e44f0e-fb79-31f3-8162-373ffbc277c0"
                         + " variation={speed=1.03} randomGenePercents={strength=-2.5}"
-                        + " sizeFactor=0.97 gender=MALE morph=NONE"
+                        + " sizeFactor=0.97 gender=MALE"
                         + " colours={plain/body=#012ABC saturation=80 opacity=90 tint=70"
                         + " FROM_DRIVE,"
                         + " sorna/body=#503020 saturation=100 opacity=100 tint=100 ROLLED}"
-                        + " riskBehaviour=LONER",
+                        + " riskBehaviour=LONER"
+                        + " skinSet=<own>"
+                        + " pigmentCopies={dark=normal/normal, yellow=normal/normal,"
+                        + " red=normal/normal, cells=normal/normal}"
+                        + " shown=[] strength=0.0 patches=none patchSeed=0"
+                        + " vitiligo=none chimera=none",
                 trace.line());
+    }
+
+    /**
+     * An animal of the Sorna set that shows two conditions, carries a third one, and has patches,
+     * vitiligo and a second half: the trace names each. The vitiligo has not spread at the hatch.
+     */
+    @Test
+    void theTraceNamesTheCopiesTheLookAndTheSkinSet() {
+        PigmentGenes genes =
+                PigmentGenes.NORMAL
+                        .with(
+                                PigmentGene.DARK,
+                                PigmentCondition.ALBINO,
+                                PigmentCondition.MELANISTIC)
+                        .with(
+                                PigmentGene.RED,
+                                PigmentCondition.NORMAL,
+                                PigmentCondition.ERYTHRISTIC)
+                        .with(
+                                PigmentGene.CELLS,
+                                PigmentCondition.PIEBALD,
+                                PigmentCondition.PIEBALD);
+        String look =
+                "pigmentCopies={dark=albino/melanistic, yellow=normal/normal,"
+                        + " red=normal/erythristic, cells=piebald/piebald}"
+                        + " shown=[albino, piebald] strength=0.75 patches=mottled patchSeed=42"
+                        + " vitiligo={pattern=face_first, step=%d/16}"
+                        + " chimera={split=slanted, shown=[xanthic], eye=right #00FF7F}";
+        DinoData baby = lookOf("sorna", genes, twoHalves());
+        HatchTrace trace =
+                HatchTrace.from(
+                        SpeciesDataCodecTest.full().entityType(),
+                        FIRST,
+                        genome(),
+                        EggHatch.babyId(FIRST),
+                        baby);
+        String line = trace.line();
+        String end = " riskBehaviour=NONE skinSet=sorna " + look.formatted(0);
+        assertTrue(line.endsWith(end), line);
+        // The Debug Stick asks later in the life of the animal, with the set that it wears.
+        assertEquals("skinSet=<own> " + look.formatted(5), HatchTrace.lookText("", baby, 5));
+        assertTrue(
+                HatchTrace.lookText("a\r\nb", baby, 5).startsWith("skinSet=a\\r\\nb "),
+                "a saved id cannot break the line");
+    }
+
+    private static PigmentLook twoHalves() {
+        PigmentLook.HalfLook main =
+                new PigmentLook.HalfLook(
+                        0.75,
+                        42,
+                        Optional.of(new PigmentLook.Piebald(PiebaldPattern.MOTTLED, 9, 0.5)),
+                        0);
+        PigmentLook.Chimera second =
+                new PigmentLook.Chimera(
+                        Map.of(),
+                        PigmentGenes.NORMAL.with(
+                                PigmentGene.YELLOW,
+                                PigmentCondition.XANTHIC,
+                                PigmentCondition.XANTHIC),
+                        PigmentLook.HalfLook.NONE,
+                        ChimeraSplit.SLANTED,
+                        30,
+                        0x00FF7F,
+                        EyeSide.RIGHT);
+        return new PigmentLook(
+                main,
+                Optional.of(
+                        new PigmentLook.Vitiligo(
+                                VitiligoPattern.FACE_FIRST, 100, 3, 0.4, 1_600, 1)),
+                Optional.of(second));
+    }
+
+    /** A genome that wears a skin set and has these pigment genes and this rolled look. */
+    private static DinoData lookOf(String set, PigmentGenes genes, PigmentLook look) {
+        Phenotype skin = new Phenotype(Optional.of(set), Optional.empty(), Optional.empty());
+        CloneVariation variation =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Optional.of(Gender.MALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(),
+                        Optional.empty(),
+                        false,
+                        false,
+                        look);
+        return genome().withPigment(genes)
+                .withVariation(variation)
+                .withLookChoices(
+                        new LookChoices(skin, Optional.empty(), Optional.empty(), List.of()));
     }
 
     private static DinoData genome() {

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aclonekeepsitscopiesanditslookoversaveandload",
+  "function": "projectnublar:aclonekeepsitscopiesanditslookoversaveandload",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

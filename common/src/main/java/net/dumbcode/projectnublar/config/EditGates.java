@@ -19,11 +19,11 @@ import java.util.List;
  * @param startingEditSlots the edit slots that a new drive has
  * @param specialSlotThresholds the base DNA percent that opens each of the three special slots
  * @param variationPercent how far in percent each stat of a clone can differ, up or down
- * @param morphChance the chance, 0 to 1, that a clone hatches albino or melanistic
  * @param sliderRangeAtEditThreshold how far in percent a gene slider moves at the edit threshold
  * @param sliderRangeAtFull how far in percent a gene slider moves at 100 % DNA
  * @param previewCensorBelow the base DNA percent below which the preview shows a black animal
- * @param hornListThreshold the Triceratops DNA percent that opens the horn set and colour lists
+ * @param hornListThreshold the Triceratops DNA percent that opens the horn set, horn colour and
+ *     yellow tips lists
  * @param randomGeneRange the most percent, up or down, that a random-gene donor gives each gene
  * @param rabbitAlbinoChance the albino chance, 0 to 1, that rabbit DNA adds at a share of {@code
  *     donorMaxShare} or more; a lower share adds less (D579)
@@ -41,7 +41,6 @@ public record EditGates(
         int startingEditSlots,
         List<Integer> specialSlotThresholds,
         double variationPercent,
-        double morphChance,
         int sliderRangeAtEditThreshold,
         int sliderRangeAtFull,
         int previewCensorBelow,
@@ -71,7 +70,6 @@ public record EditGates(
                     2,
                     List.of(50, 75, 100),
                     8.0,
-                    0.05,
                     10,
                     30,
                     30,
@@ -135,7 +133,6 @@ public record EditGates(
             int startingEditSlots,
             List<Integer> specialSlotThresholds,
             double variationPercent,
-            double morphChance,
             int sliderRangeAtEditThreshold,
             int sliderRangeAtFull,
             int previewCensorBelow,
@@ -154,7 +151,6 @@ public record EditGates(
                 startingEditSlots,
                 specialSlotThresholds,
                 variationPercent,
-                morphChance,
                 sliderRangeAtEditThreshold,
                 sliderRangeAtFull,
                 previewCensorBelow,

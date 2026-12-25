@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -68,6 +69,8 @@ public class ModRecipeProvider extends RecipeProvider {
         this.addEggPrinterRows();
         this.addIncubatorParts();
         this.addIncubatorUpgrades();
+        this.addVehicleParts();
+        this.addTruckParts();
     }
 
     /** Cooks each raw meat as vanilla cooks beef: in a furnace, in a smoker and on a campfire. */
@@ -502,6 +505,70 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('O', Tags.Items.INGOTS_GOLD)
                 .define('W', ItemTags.WOOL)
                 .define('X', Tags.Items.CHESTS_WOODEN)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+    }
+
+    /** The Wrench, the wheels and seats of every vehicle, and the Jeep body. */
+    private void addVehicleParts() {
+        this.shaped(RecipeCategory.MISC, VehicleInit.WRENCH.get())
+                .pattern(" I ")
+                .pattern(" CI")
+                .pattern("I  ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        // One craft gives the four wheels of a Jeep.
+        this.shapeless(RecipeCategory.MISC, VehicleInit.WHEEL.get(), 4)
+                .requires(Items.SLIME_BLOCK)
+                .requires(Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_slime_block", this.has(Items.SLIME_BLOCK))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, VehicleInit.SEATS.get())
+                .pattern("H H")
+                .pattern("HHH")
+                .define('H', Items.LEATHER)
+                .unlockedBy("has_leather", this.has(Items.LEATHER))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, VehicleInit.JEEP_BODY.get())
+                .pattern("IQI")
+                .pattern("ITI")
+                .pattern("I I")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
+                .define('T', Items.IRON_TRAPDOOR)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+    }
+
+    /** The truck's chassis, cab and deck. The three grids are start values (D1154). */
+    private void addTruckParts() {
+        this.shaped(RecipeCategory.MISC, VehicleInit.TRUCK_CHASSIS.get())
+                .pattern("IBI")
+                .pattern("TBT")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('B', Tags.Items.STORAGE_BLOCKS_IRON)
+                .define('T', Items.IRON_TRAPDOOR)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, VehicleInit.TRUCK_CAB.get())
+                .pattern("III")
+                .pattern("IQI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, VehicleInit.TRUCK_DECK.get())
+                .pattern("III")
+                .pattern(" J ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('J', Items.CHEST)
                 .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
                 .save(this.output);
     }

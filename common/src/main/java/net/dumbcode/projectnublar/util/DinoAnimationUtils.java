@@ -24,8 +24,7 @@ import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.TURNING_RIGHT_
 
 /**
  * Synched animation flags for dinosaurs. Animation name
- * strings are frozen resource contracts (including the {@code dino_secondary_Controller} typo
- * registered in {@code Dinosaur}).
+ * strings are frozen resource contracts.
  *
  * <p>The animation state flags themselves ({@code IS_EATING_STATE} and the others) are defined in
  * {@link Dinosaur}, which keeps every dinosaur synced value in one fixed order.

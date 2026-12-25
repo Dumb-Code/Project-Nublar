@@ -95,7 +95,6 @@ class DinosaurFieldsTest {
                     // The fields of the animal.
                     saved("Dinosaur.diedCooked", "projectnublar.died_cooked"),
                     saved("Dinosaur.hiddenColours", "hidden_colours"),
-                    saved("Dinosaur.headBonePos", "headx", "heady", "headz"),
                     saved("Dinosaur.cachedDayTime", "day_count"),
                     saved("Dinosaur.hungerSchedule", "hunger_times"),
                     saved("Dinosaur.thirstSchedule", "thirst_times"),
@@ -163,9 +162,6 @@ class DinosaurFieldsTest {
                             "the server sets it in the first second after a load, from the herd that"
                                     + " the animal saved and is in again"),
                     notSaved(
-                            "Dinosaur.DINOSAUR_HEAD_POS",
-                            "a client writes it for itself when it draws the animal"),
-                    notSaved(
                             "Dinosaur.ONE_SHOT", "a one-shot clip that a load cuts does not go on"),
                     notSaved("Dinosaur.HERD_TRAVELS", NEXT_TICK),
                     notSaved("Dinosaur.IS_EATING_STATE", BEHAVIOUR_FLAG),
@@ -216,7 +212,8 @@ class DinosaurFieldsTest {
                             "Dinosaur.reverseEdge",
                             "a client's listeners; the first data of the animal sets its value"),
                     notSaved("Dinosaur.cullingMemory", CLIENT_ONLY),
-                    notSaved("Dinosaur.recolourCache", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(
                             "Dinosaur.effectStamp",
@@ -248,6 +245,10 @@ class DinosaurFieldsTest {
                     notSaved(
                             "Dinosaur.speciesDataGeneration",
                             "the number of the data load that the cached record is from"),
+                    notSaved(
+                            "Dinosaur.skin",
+                            "the cached skin set: the load finds it again from the id in the genome"
+                                    + " and the species file"),
                     notSaved(
                             "Dinosaur.huntTarget",
                             "a hunt ends at a load; a hungry hunter picks its prey again"),
@@ -323,8 +324,12 @@ class DinosaurFieldsTest {
                             "GrowthPass.State.massRuleLoads",
                             "a count of this run of the server; the load writes it"),
                     notSaved("GrowthPass.State.adultHeight", "computed from the species and genes"),
-                    notSaved("GrowthPass.State.adultHeightSpecies", "what adultHeight is from"),
+                    notSaved("GrowthPass.State.adultHeightProfile", "what adultHeight is from"),
                     notSaved("GrowthPass.State.adultHeightFactors", "what adultHeight is from"),
+                    notSaved(
+                            "GrowthPass.State.vitiligoWatch",
+                            "it remembers its last answer, which follows from the id and the age:"
+                                    + " the first pass after a load gets the same one"),
                     notSaved("GrowthPass.State.placeTests", TEST_COUNT),
                     notSaved("GrowthPass.State.placeSearches", TEST_COUNT),
                     // The companion of a young.

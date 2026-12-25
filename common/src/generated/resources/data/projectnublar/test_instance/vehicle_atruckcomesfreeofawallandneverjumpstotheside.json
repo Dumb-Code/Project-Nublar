@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_atruckcomesfreeofawallandneverjumpstotheside",
+  "function": "projectnublar:vehicle_atruckcomesfreeofawallandneverjumpstotheside",
+  "max_ticks": 20,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

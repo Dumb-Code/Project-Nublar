@@ -18,7 +18,6 @@ import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -389,9 +388,8 @@ public final class ApplyColourGameTests {
                 .thenExecute(() -> {
                     ItemStack printed = printer.removeItem(EggPrinterMachine.SLOT_EGG_OUTPUT, 1);
                     Dinosaur baby = hatch(helper, incubated(helper, printed, both));
-                    // A morph, which is rare, rolls no layer and keeps both.
-                    boolean isMorph = baby.getDinoData().variation().morph() != Morph.NONE;
-                    assertHatchlingHolds(helper, baby, isMorph ? both : Map.of(BASE, BROWN.rgb()));
+                    // The hatch rolled a colour for the belly, so nothing hides there any more.
+                    assertHatchlingHolds(helper, baby, Map.of(BASE, BROWN.rgb()));
                     // Clears this drive's waiting hatches from the shared ledger.
                     HatchLedger.of(helper.getLevel()).collect(driveIn(sequencer));
                 })
@@ -687,7 +685,12 @@ public final class ApplyColourGameTests {
             Function<EntityType<?>, SpeciesData> species,
             int number) {
         int menuId = player.containerMenu.containerId;
-        new SaveColourPresetPacket(menuId, colours, sequencer.viewVersion(), number)
+        new SaveColourPresetPacket(
+                        menuId,
+                        sequencer.getDinoData().getBaseDino(),
+                        colours,
+                        sequencer.viewVersion(),
+                        number)
                 .handle(player, species);
     }
 

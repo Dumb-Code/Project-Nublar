@@ -55,7 +55,7 @@ final class PresetSave {
         }
         int number = ++this.requests;
         this.waiting = new Waiting(number);
-        return ColourRules.presetPacket(containerId, shown, EditView.version(), number);
+        return ColourRules.presetPacket(containerId, base, shown, EditView.version(), number);
     }
 
     /**

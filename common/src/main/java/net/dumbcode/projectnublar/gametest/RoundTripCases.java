@@ -40,7 +40,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
@@ -172,7 +171,6 @@ public final class RoundTripCases {
                         false,
                         Dinosaur::setWaterTired,
                         Dinosaur::isWaterTired),
-                headPosition(),
                 id("mate_uuid", Dinosaur.DINO_MATE),
                 id("family_uuid", Dinosaur.DINO_FAMILY_UUID),
                 birthStamp(),
@@ -345,20 +343,6 @@ public final class RoundTripCases {
     /** The player who placed the egg. With no key nobody gets the advancement. */
     private static Case<Optional<UUID>> raisedBy() {
         return note("raised_by", UUIDUtil.CODEC, List.of(SOME_ID));
-    }
-
-    /** One position in three keys; a load takes it only with all three. */
-    private static Case<Optional<Vec3>> headPosition() {
-        return new Case<>(
-                List.of("headx", "heady", "headz"),
-                List.of(
-                        Optional.of(new Vec3(-17.25, 64.5, -3.75)),
-                        Optional.of(Vec3.ZERO),
-                        Optional.of(new Vec3(12.5, 70.25, 8.125))),
-                animal -> Optional.empty(),
-                (animal, value) -> animal.headBonePos = value.orElse(null),
-                animal -> Optional.ofNullable(animal.headBonePos),
-                EntityInit.VELOCIRAPTOR);
     }
 
     // The kinds of cases.

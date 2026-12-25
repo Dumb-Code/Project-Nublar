@@ -7,6 +7,7 @@ import static net.dumbcode.projectnublar.gametest.GrowthGameTests.TOLERANCE;
 import static net.dumbcode.projectnublar.gametest.GrowthGameTests.VELOCIRAPTOR_HEALTH;
 import static net.dumbcode.projectnublar.gametest.GrowthGameTests.assertNear;
 
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -20,9 +21,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * GameTests of what a new {@code growth} block of a species file does to a living animal (F2.1): it
- * keeps its growth fraction when the growth days change, and its body when the base height changes.
- * Run a test with {@code /test run projectnublar:<name>}, where the name is the method name in
- * lower case.
+ * keeps its growth fraction and its days as an adult when the growth days change, and its body when
+ * the base height changes. Run a test with {@code /test run projectnublar:<name>}, where the name
+ * is the method name in lower case.
  *
  * <p>The Velociraptor grows for 29 days, and for 58 days in the changed record. Each test replaces
  * the species records, so it has an environment of its own.
@@ -41,6 +42,7 @@ public final class GrowthReloadGameTests {
     /** 17 passes of 0.06 blocks take a Triceratops from 0.96 to 1.98 blocks; and some room. */
     private static final int HELD_GROWTH_TICKS = 160;
 
+    private static final String BIRTH_STAMP_KEY = "birth_stamp";
     private static final String GROWTH_TICKS_KEY = "growth_ticks";
     private static final String BASE_HEIGHT_KEY = "base_height";
 
@@ -164,6 +166,61 @@ public final class GrowthReloadGameTests {
                             helper.assertValueEqual(frozenAge(animal), -1L, "no frozen age");
                         }))
                 .thenSucceed();
+    }
+
+    /**
+     * An animal that has been an adult for 4 days and 100 ticks has been one for as long after its
+     * growth time gets longer and shorter, and with growth off: the frozen age moves with the
+     * growth time. So its window for vitiligo does not start again.
+     */
+    public static void aFullyGrownAnimalKeepsItsAdultDaysWhenItsGrowthTimeChanges(
+            GameTestHelper helper) {
+        long adultTicks = 4L * GrowthCurve.TICKS_PER_DAY + 100;
+        RecordChange record = velociraptorRecord(helper);
+        // The teardown of this test's environment puts the value back.
+        GrowthGameTests.growthSwitch().set(true);
+        Dinosaur adult = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        adult.shiftBirthStamp(adultTicks);
+        helper.assertValueEqual(adultTicks(helper, adult), adultTicks, "the time as an adult");
+
+        record.step(
+                        () -> {
+                            for (int days : new int[] {LONGER_DAYS, 10, DAYS}) {
+                                record.setGrowthDays(days);
+                                adult.shiftBirthStamp(0);
+                                String when = "with " + days + " growth days";
+                                helper.assertValueEqual(
+                                        adultTicks(helper, adult), adultTicks, when);
+                                checkAdult(helper, adult, when);
+                            }
+                            GrowthGameTests.growthSwitch().set(false);
+                            adult.shiftBirthStamp(0);
+                            helper.assertValueEqual(
+                                    frozenAge(adult), TICKS + adultTicks, "the frozen age");
+                            record.setGrowthDays(LONGER_DAYS);
+                        })
+                .run();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthCurve.PASS_TICKS,
+                        record.lastStep(() -> {
+                            helper.assertValueEqual(
+                                    frozenAge(adult),
+                                    LONGER_TICKS + adultTicks,
+                                    "the frozen age one pass later");
+                            helper.assertValueEqual(
+                                    adultTicks(helper, adult), adultTicks, "with growth off");
+                        }))
+                .thenSucceed();
+    }
+
+    /** How long an animal has been an adult, by its save and the growing time of the world. */
+    private static long adultTicks(GameTestHelper helper, Dinosaur animal) {
+        CompoundTag growth =
+                GrowthGameTests.save(helper, animal).getCompoundOrEmpty(NublarSaveContainer.KEY);
+        return GrowthClock.growingTime(helper.getLevel())
+                - growth.getLongOr(BIRTH_STAMP_KEY, 0)
+                - growth.getLongOr(GROWTH_TICKS_KEY, 0);
     }
 
     private static long frozenAge(Dinosaur animal) {

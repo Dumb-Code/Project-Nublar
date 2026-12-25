@@ -5,17 +5,17 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * How the colour of a dinosaur's layer draws (D587, D920): one function packs it for the renderer,
- * and one does the shader's maths on the CPU. Each texel takes the colour's hue, and its saturation
- * and lightness move by the colour's minus the layer's median, so the texture keeps its own light
- * and dark detail. The saturation is clamped to 0 to 1; the lightness has a soft shoulder at black
- * and at white ({@link #movedLightness}), and a black or white colour draws a little inside the
- * range ({@link #MIN_TARGET}), so a layer keeps its pattern in every colour. The tint strength then
- * mixes the painted texel with that result, and the opacity is the alpha of the layer over the
- * layers below.
+ * How the colour of a dinosaur's layer draws (D587, D920): one function packs it for the key of the
+ * baked skin, and one recolours a texel when the skin is baked. Each texel takes the colour's hue,
+ * and its saturation and lightness move by the colour's minus the layer's median, so the texture
+ * keeps its own light and dark detail. The saturation is clamped to 0 to 1; the lightness has a
+ * soft shoulder at black and at white ({@link #movedLightness}), and a black or white colour draws
+ * a little inside the range ({@link #MIN_TARGET}), so a layer keeps its pattern in every colour.
+ * The tint strength then mixes the painted texel with that result, and the opacity is the alpha of
+ * the layer over the layers below.
  *
- * <p>The renderer gives the shader {@code projectnublar:core/dino_recolour} the colour as the
- * vertex colour, in the form that {@link #pack} makes:
+ * <p>A packed colour is one number, in the form that {@link #pack} makes. Two animals whose colours
+ * round to the same numbers share one skin:
  *
  * <ul>
  *   <li>alpha: the tint strength in the high four bits and the opacity in the low four, each in
@@ -26,8 +26,8 @@ import org.jetbrains.annotations.Nullable;
  *       highest 19 lightness bytes are a scale to black and to white in place of a shift.
  * </ul>
  *
- * <p>Green and blue stay at 254 or less, so no packed value is {@link #NONE}. {@link #apply} and
- * {@code dino_recolour.fsh} are the same maths: change both together. The unit tests pin this one.
+ * <p>Green and blue stay at 254 or less, so no packed value is {@link #NONE}. The unit tests pin
+ * the maths of {@link #apply}: a change of it changes the colours of every saved dinosaur.
  *
  * <p>Pure functions of their arguments; no state.
  */
@@ -92,7 +92,7 @@ public final class LayerTint {
     }
 
     /**
-     * Packs a layer's colour for the shader. The shifts are those that move the layer's median to
+     * Packs a layer's colour for the bake. The shifts are those that move the layer's median to
      * {@link LayerColour#saturatedRgb}, so a texel of the median draws the colour's lightness, but
      * from {@link #MIN_TARGET} to {@link #MAX_TARGET}: black draws the median at 4 %, about {@code
      * #0A0A0A}, and white at 96 %. The hue is the one of the colour before its saturation: they are
@@ -103,7 +103,7 @@ public final class LayerTint {
      *     not known: each texel then keeps its own lightness, and its saturation moves only by what
      *     {@link LayerColour#saturationPercent} takes from the colour
      * @param basePass true for the layer {@code base}, which is always solid: nothing is under it
-     * @return the packed vertex colour; {@link #NONE} only for {@link LayerColour#UNSET}
+     * @return the packed colour; {@link #NONE} only for {@link LayerColour#UNSET}
      */
     public static int pack(LayerColour colour, Palette.@Nullable Median median, boolean basePass) {
         if (colour.isUnset()) {
@@ -131,9 +131,10 @@ public final class LayerTint {
     }
 
     /**
-     * Draws one texel as the shader does: the packed hue, the texel's saturation moved by its shift
-     * and clamped to 0 to 1, and its lightness moved by its byte ({@link #movedLightness}); the
-     * painted texel mixed with that by the tint strength; and the texel's alpha times the opacity.
+     * Recolours one texel as the bake does: the packed hue, the texel's saturation moved by its
+     * shift and clamped to 0 to 1, and its lightness moved by its byte ({@link #movedLightness});
+     * the painted texel mixed with that by the tint strength; and the texel's alpha times the
+     * opacity.
      *
      * @param texelArgb the painted texel
      * @param packed a value of {@link #pack}, not {@link #NONE}
@@ -165,10 +166,11 @@ public final class LayerTint {
     }
 
     /**
-     * Returns the colour that a layer shows, as one colour: what the shader makes of the layer's
-     * painted colour ({@link Palette.Layer#paintedRgb}). It has the shader's steps of the hue, the
-     * shifts and the tint strength. The opacity is not part of it: it is how much of the layers
-     * below shows through. Every test of how alike two layers look measures this colour (D924).
+     * Returns the colour that a layer shows, as one colour: what {@link #apply} makes of the
+     * layer's painted colour ({@link Palette.Layer#paintedRgb}). It has the steps of the packed
+     * hue, the shifts and the tint strength. The opacity is not part of it: it is how much of the
+     * layers below shows through. Every test of how alike two layers look measures this colour
+     * (D924).
      *
      * @param colour the rolled or player colour; {@link LayerColour#UNSET} gives the painted colour
      * @param layer the palette entry of the layer
@@ -185,7 +187,7 @@ public final class LayerTint {
     }
 
     /**
-     * Returns a percent in the steps of the shader's alpha byte: the nearest fifteenth.
+     * Returns a percent in the steps of the packed alpha byte: the nearest fifteenth.
      *
      * @param percent the percent, 0 to 100
      * @return 0 to 15

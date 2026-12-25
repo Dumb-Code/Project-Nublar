@@ -103,14 +103,15 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
     /**
      * Returns the hidden colours after an edit. Each layer whose colour the edit changed hides its
      * old colour when it hides none yet. A hidden colour equal to the new one becomes none. Another
-     * base species has other layers, so it starts with none.
+     * base species has other layers, so it starts with none, and so does the first edit on another
+     * drive: the colours before it belong to the first drive ({@link EditRules#ownEdits}).
      *
      * @param before the stored genome before the edit
      * @param after the genome that the server stores
      * @return the new hidden colours; these do not change
      */
     public HiddenColours afterEdit(DinoData before, DinoData after) {
-        if (before.getBaseDino() != after.getBaseDino()) {
+        if (before.getBaseDino() != after.getBaseDino() || namesAnotherDrive(before, after)) {
             return NONE;
         }
         Map<VariantLayer, LayerColour> shown = after.layerColours();
@@ -129,6 +130,13 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
             }
         }
         return new HiddenColours(hidden);
+    }
+
+    /** Whether both genomes name a drive and not the same one. */
+    private static boolean namesAnotherDrive(DinoData before, DinoData after) {
+        return before.sourceDrive().isPresent()
+                && after.sourceDrive().isPresent()
+                && !before.sourceDrive().equals(after.sourceDrive());
     }
 
     /**

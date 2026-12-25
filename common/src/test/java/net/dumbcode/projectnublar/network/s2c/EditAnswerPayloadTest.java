@@ -6,11 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.Genes;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -96,6 +105,59 @@ class EditAnswerPayloadTest {
             assertEquals(view, EditViewPayload.STREAM_CODEC.decode(buf));
             assertFalse(buf.isReadable());
         }
+    }
+
+    /** The view of a drive with three dinosaurs holds the views of two of them. */
+    @Test
+    void theViewRoundTripsWithTheViewsOfOtherDinosaurs() {
+        VariantLayer body = VariantLayer.ownSet("base");
+        VariantLayer belly = VariantLayer.ownSet("belly");
+        NamedVariant blue =
+                new NamedVariant(
+                        "blue", VariantLayer.OWN_SET, Map.of(Genes.byName("agility"), 10.0));
+        EditViewPayload mule =
+                new EditViewPayload(
+                        MENU_ID,
+                        3,
+                        HiddenColours.NONE,
+                        Optional.of(new EditViewPayload.ClosePair(body, belly)),
+                        Map.of(belly, body),
+                        List.of(blue));
+        EditViewPayload view =
+                new EditViewPayload(MENU_ID, 3)
+                        .withOthers(
+                                Map.of(
+                                        EntityTypes.MULE,
+                                        mule,
+                                        EntityTypes.HORSE,
+                                        new EditViewPayload(MENU_ID, 3)));
+        RegistryFriendlyByteBuf buf = bufferWithRegistries();
+
+        EditViewPayload.STREAM_CODEC.encode(buf, view);
+
+        EditViewPayload decoded = EditViewPayload.STREAM_CODEC.decode(buf);
+        assertEquals(view, decoded);
+        assertEquals(mule, decoded.others().get(EntityTypes.MULE));
+        assertFalse(buf.isReadable());
+    }
+
+    /** The bytes end after the count: only a count that is checked first gives this exception. */
+    @Test
+    void aViewWithTooManyOtherDinosaursFailsTheDecode() {
+        RegistryFriendlyByteBuf none = bufferWithRegistries();
+        EditViewPayload.STREAM_CODEC.encode(none, new EditViewPayload(MENU_ID, 3));
+        RegistryFriendlyByteBuf buf = bufferWithRegistries();
+        // All but the count of the others, which is one byte.
+        buf.writeBytes(none, none.readableBytes() - 1);
+        buf.writeVarInt(EditViewPayload.MAX_OTHERS + 1);
+
+        assertThrows(DecoderException.class, () -> EditViewPayload.STREAM_CODEC.decode(buf));
+    }
+
+    private static RegistryFriendlyByteBuf bufferWithRegistries() {
+        return RegistryFriendlyByteBuf.decorator(
+                        RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+                .apply(new FriendlyByteBuf(Unpooled.buffer()));
     }
 
     private static void assertRoundTrip(EditAnswerPayload answer) {

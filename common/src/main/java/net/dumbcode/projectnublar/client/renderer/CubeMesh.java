@@ -1,0 +1,237 @@
+package net.dumbcode.projectnublar.client.renderer;
+
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.util.ARGB;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/**
+ * The cubes of one bone as plain numbers, in the space of the bone. It draws the same vertices as
+ * {@link CuboidGeoBone#render}, in the same order, at a fraction of the cost: GeckoLib turns each
+ * cube in every frame and makes an object for each vertex, and a herd has more than a hundred
+ * thousand of them.
+ *
+ * <p>The pivot and the rotation of a cube never change, so they are in the numbers. The six faces
+ * of a cube share its eight corners, so each corner goes through the matrix of the bone once.
+ *
+ * <p>Render thread only.
+ */
+final class CubeMesh {
+    private static final int CORNERS = 4;
+    private static final int AXES = 3;
+
+    // The axes in which a cube has no thickness, as bits.
+    private static final int FLAT_X = 1;
+    private static final int FLAT_Y = 2;
+    private static final int FLAT_Z = 4;
+
+    /** The points of the bone that is drawn now, in the space of the pose. */
+    private static float[] turned = new float[0];
+
+    /** The corners of the cubes: x, y, z. */
+    private final float[] points;
+
+    /** For each vertex the place of its point in {@link #points}. */
+    private final int[] corners;
+
+    /** For each vertex its u and v. */
+    private final float[] uvs;
+
+    /** For each face its normal: x, y, z. */
+    private final float[] normals;
+
+    /** For each face the axes in which its cube is flat. */
+    private final byte[] flatAxes;
+
+    private CubeMesh(Builder builder) {
+        this.points = toFloats(builder.points);
+        this.corners = builder.corners.stream().mapToInt(Integer::intValue).toArray();
+        this.uvs = toFloats(builder.uvs);
+        this.normals = toFloats(builder.normals);
+        this.flatAxes = new byte[builder.flatAxes.size()];
+        for (int i = 0; i < this.flatAxes.length; i++) {
+            this.flatAxes[i] = builder.flatAxes.get(i);
+        }
+    }
+
+    /**
+     * Makes the mesh of a bone.
+     *
+     * @param bone the bone; its children are not in the mesh
+     */
+    static CubeMesh of(CuboidGeoBone bone) {
+        Builder builder = new Builder();
+        for (GeoCube cube : bone.cubes) {
+            builder.add(cube);
+        }
+        return new CubeMesh(builder);
+    }
+
+    /**
+     * Writes the vertices of the cubes.
+     *
+     * @param pose the pose of the bone
+     * @param buffer takes the vertices
+     * @param light the packed light
+     * @param overlay the packed overlay
+     * @param colour the ARGB colour of each vertex
+     */
+    void write(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int colour) {
+        float[] at = turn(pose.pose());
+        Matrix3f turn = pose.normal();
+        long block = 0;
+        int abgr = 0;
+        if (EntityVertices.canWrite(buffer, this.corners.length)) {
+            block = EntityVertices.begin((BufferBuilder) buffer, this.corners.length);
+            abgr = ARGB.toABGR(colour);
+        }
+        int vertex = 0;
+        for (int face = 0; face < this.flatAxes.length; face++) {
+            float x = this.normals[face * AXES];
+            float y = this.normals[face * AXES + 1];
+            float z = this.normals[face * AXES + 2];
+            float normalX = turn.m00() * x + turn.m10() * y + turn.m20() * z;
+            float normalY = turn.m01() * x + turn.m11() * y + turn.m21() * z;
+            float normalZ = turn.m02() * x + turn.m12() * y + turn.m22() * z;
+            // GeckoLib's RenderUtil.fixInvertedFlatCube.
+            int flat = this.flatAxes[face];
+            if (flat != 0) {
+                normalX = (flat & FLAT_X) == 0 ? normalX : Math.abs(normalX);
+                normalY = (flat & FLAT_Y) == 0 ? normalY : Math.abs(normalY);
+                normalZ = (flat & FLAT_Z) == 0 ? normalZ : Math.abs(normalZ);
+            }
+
+            int end = vertex + CORNERS;
+            if (block != 0) {
+                int normal = EntityVertices.packNormal(normalX, normalY, normalZ);
+                for (; vertex < end; vertex++) {
+                    int point = this.corners[vertex];
+                    EntityVertices.put(
+                            block + (long) vertex * EntityVertices.BYTES,
+                            at[point],
+                            at[point + 1],
+                            at[point + 2],
+                            abgr,
+                            this.uvs[vertex * 2],
+                            this.uvs[vertex * 2 + 1],
+                            overlay,
+                            light,
+                            normal);
+                }
+                continue;
+            }
+            for (; vertex < end; vertex++) {
+                int point = this.corners[vertex];
+                buffer.addVertex(
+                        at[point],
+                        at[point + 1],
+                        at[point + 2],
+                        colour,
+                        this.uvs[vertex * 2],
+                        this.uvs[vertex * 2 + 1],
+                        overlay,
+                        light,
+                        normalX,
+                        normalY,
+                        normalZ);
+            }
+        }
+    }
+
+    private float[] turn(Matrix4f pose) {
+        float[] from = this.points;
+        if (turned.length < from.length) {
+            turned = new float[from.length];
+        }
+        float[] to = turned;
+        // Read once: the compiler cannot know that the writes leave the matrix alone.
+        float m00 = pose.m00();
+        float m01 = pose.m01();
+        float m02 = pose.m02();
+        float m10 = pose.m10();
+        float m11 = pose.m11();
+        float m12 = pose.m12();
+        float m20 = pose.m20();
+        float m21 = pose.m21();
+        float m22 = pose.m22();
+        float m30 = pose.m30();
+        float m31 = pose.m31();
+        float m32 = pose.m32();
+        for (int i = 0; i < from.length; i += AXES) {
+            float x = from[i];
+            float y = from[i + 1];
+            float z = from[i + 2];
+            to[i] = m00 * x + m10 * y + m20 * z + m30;
+            to[i + 1] = m01 * x + m11 * y + m21 * z + m31;
+            to[i + 2] = m02 * x + m12 * y + m22 * z + m32;
+        }
+        return to;
+    }
+
+    private static float[] toFloats(List<Float> numbers) {
+        float[] floats = new float[numbers.size()];
+        for (int i = 0; i < floats.length; i++) {
+            floats[i] = numbers.get(i);
+        }
+        return floats;
+    }
+
+    /** Collects the numbers of the cubes of one bone. */
+    private static final class Builder {
+        private final List<Float> points = new ArrayList<>();
+        private final List<Integer> corners = new ArrayList<>();
+        private final List<Float> uvs = new ArrayList<>();
+        private final List<Float> normals = new ArrayList<>();
+        private final List<Byte> flatAxes = new ArrayList<>();
+
+        private void add(GeoCube cube) {
+            PoseStack place = new PoseStack();
+            cube.translateToPivotPoint(place);
+            cube.rotate(place);
+            cube.translateAwayFromPivotPoint(place);
+            int flat =
+                    (cube.size().x == 0 ? FLAT_X : 0)
+                            | (cube.size().y == 0 ? FLAT_Y : 0)
+                            | (cube.size().z == 0 ? FLAT_Z : 0);
+            List<Vector3f> known = new ArrayList<>();
+            int first = this.points.size();
+            for (GeoQuad quad : cube.quads()) {
+                // GeckoLib leaves out a face that has no texture.
+                if (quad == null) {
+                    continue;
+                }
+                addNumbers(this.normals, place.last().normal().transform(quad.normalVec()));
+                this.flatAxes.add((byte) flat);
+                for (GeoVertex vertex : quad.vertices()) {
+                    var corner = new Vector3f(vertex.posX(), vertex.posY(), vertex.posZ());
+                    int index = known.indexOf(corner);
+                    if (index < 0) {
+                        index = known.size();
+                        known.add(corner);
+                        addNumbers(
+                                this.points,
+                                place.last().pose().transformPosition(new Vector3f(corner)));
+                    }
+                    this.corners.add(first + index * AXES);
+                    this.uvs.add(vertex.texU());
+                    this.uvs.add(vertex.texV());
+                }
+            }
+        }
+
+        private static void addNumbers(List<Float> numbers, Vector3f vector) {
+            numbers.add(vector.x);
+            numbers.add(vector.y);
+            numbers.add(vector.z);
+        }
+    }
+}

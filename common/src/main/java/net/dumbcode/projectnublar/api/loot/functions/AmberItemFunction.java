@@ -3,11 +3,13 @@ package net.dumbcode.projectnublar.api.loot.functions;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,7 +21,10 @@ import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunct
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
-/** Copies the mined amber ore's origin to the amber loot entry. */
+/**
+ * Copies the mined amber ore's origin to the amber loot entry. Amber from a biome that favours a
+ * pigment condition remembers the biome ({@link PigmentBiomes#storedAt}).
+ */
 public final class AmberItemFunction extends LootItemConditionalFunction {
     public static final MapCodec<AmberItemFunction> MAP_CODEC =
             RecordCodecBuilder.mapCodec(i -> commonFields(i).apply(i, AmberItemFunction::new));
@@ -37,7 +42,7 @@ public final class AmberItemFunction extends LootItemConditionalFunction {
 
     @Override
     public Set<ContextKey<?>> getReferencedContextParams() {
-        return Set.of(LootContextParams.BLOCK_STATE);
+        return Set.of(LootContextParams.BLOCK_STATE, LootContextParams.ORIGIN);
     }
 
     @Override
@@ -50,9 +55,11 @@ public final class AmberItemFunction extends LootItemConditionalFunction {
                     "Skipping amber origin for {} (missing depth_band or biome_group)", block));
             return stack;
         }
+        var group = state.getValue(AmberOreBlock.BIOME_GROUP);
+        var biome = PigmentBiomes.storedAt(context.getLevel(),
+                context.getOptionalParameter(LootContextParams.ORIGIN), group);
         stack.set(DataComponentInit.AMBER_ORIGIN.get(), new AmberOrigin(
-                state.getValue(AmberOreBlock.DEPTH_BAND),
-                state.getValue(AmberOreBlock.BIOME_GROUP)));
+                state.getValue(AmberOreBlock.DEPTH_BAND), group, Optional.ofNullable(biome)));
         return stack;
     }
 

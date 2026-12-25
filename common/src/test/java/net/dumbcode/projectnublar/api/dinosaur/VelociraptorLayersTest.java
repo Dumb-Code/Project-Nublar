@@ -34,7 +34,8 @@ class VelociraptorLayersTest {
                             "claws",
                             "mouth",
                             "nostrils",
-                            "eyes"),
+                            "eyes",
+                            "eyelids"),
                     Gender.FEMALE,
                     Set.of(
                             "belly",
@@ -45,7 +46,8 @@ class VelociraptorLayersTest {
                             "claws",
                             "mouth",
                             "nostrils",
-                            "eyes"));
+                            "eyes",
+                            "eyelids"));
 
     /** The width and height of the model's UV map, which its faces count in. */
     private static final int UV_SIZE = 256;
@@ -81,12 +83,18 @@ class VelociraptorLayersTest {
         }
     }
 
-    /** No texel is in two layers, so the order of the layers never hides one of them. */
+    /**
+     * No texel is in two layers, so the order of the layers never hides one of them. The eyelids
+     * are the exception: they draw over the eyes, and only while the animal rests.
+     */
     @Test
     void noTexelIsInTwoLayers() throws IOException {
         for (Gender sex : Gender.values()) {
             String[] owners = new String[TEXTURE_SIZE * TEXTURE_SIZE];
             for (SpeciesLayers.Layer layer : layersOverTheBase(sex)) {
+                if (layer.name().equals("eyelids")) {
+                    continue;
+                }
                 int[] argb = texels(sex, layer);
                 for (int i = 0; i < argb.length; i++) {
                     if (ARGB.alpha(argb[i]) == 0) {

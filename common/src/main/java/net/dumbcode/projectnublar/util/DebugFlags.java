@@ -6,7 +6,10 @@ package net.dumbcode.projectnublar.util;
  */
 public final class DebugFlags {
 
-    /** When true, {@code DinosaurRenderer} skips the colour-layer passes, to measure what they cost. */
+    /**
+     * When true, every dinosaur draws the base layer file of its skin set alone, with no colour, to measure what
+     * its finished skin costs. Client side.
+     */
     public static volatile boolean skipDinoColourLayers = false;
 
     /**

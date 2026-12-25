@@ -6,11 +6,22 @@ import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DonorTint;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
+import net.dumbcode.projectnublar.api.dinosaur.PatchRanges;
+import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
@@ -19,15 +30,32 @@ import org.jetbrains.annotations.Nullable;
  * The animal of the Edit tab's preview ({@link EditPreview}, F1.5 Task 17), and when it changes:
  * the model, the drive and the censor value of the last show, the base dinosaur and its animal, and
  * the animal's scale and size at the last fit. The preview shows again for a new model, drive or
- * censor value, gets a new animal for a new base, and fits again for a new scale, also one that a
- * new gene table gives the same genome. Hiding frees the animal, so the next show makes it again.
- * Allocates nothing while nothing changes. Client thread only.
+ * censor value and gets a new animal for a new base. It fits again for a new scale, also one that a
+ * new gene table gives the same genome, and for a look or a sex with another model, so a skin set
+ * that is taller stands taller beside the player. Hiding frees the animal, so the next show makes
+ * it again. Allocates nothing while nothing changes. Client thread only.
  *
  * @param <A> the animal: a dinosaur in the game, a stand-in in tests
  */
 final class PreviewSubject<A> {
     /** No censor value shown yet: every real value, 0 to 100, differs from it. */
     private static final int NO_CENSOR_VALUE = -1;
+
+    /** How strong the preview shows a picked condition: the middle of what a clone can roll. */
+    private static final double CONDITION_STRENGTH = 0.8;
+
+    /** Any number: it only keeps the patches at one place while the player edits. */
+    private static final long PATCH_SEED = 1;
+
+    /**
+     * What the preview shows of a picked condition in place of the roll of a hatch: the same for
+     * each pick. A condition reads only its own part, so the patches are there for piebald alone.
+     */
+    private static final PigmentLook CONDITION_LOOK =
+            new PigmentLook(
+                    new HalfLook(CONDITION_STRENGTH, PATCH_SEED, Optional.of(previewPatches()), 1),
+                    Optional.empty(),
+                    Optional.empty());
 
     private final Animals<A> animals;
     private @Nullable Object model;
@@ -36,6 +64,13 @@ final class PreviewSubject<A> {
     private @Nullable EntityType<?> base;
     private @Nullable A animal;
     private float scale = Float.NaN;
+
+    /** The bounds of the animal's model at the last fit, at scale 1. */
+    private @Nullable EntityDimensions bounds;
+
+    /** The model that the animal drew at the last fit; null for an animal that is no dinosaur. */
+    private @Nullable Identifier drawnModel;
+
     private EntityDimensions size = EntityDimensions.fixed(1, 1);
 
     /**
@@ -45,6 +80,16 @@ final class PreviewSubject<A> {
      */
     PreviewSubject(Animals<A> animals) {
         this.animals = Objects.requireNonNull(animals, "animals");
+    }
+
+    /** The first pattern, at the middle of the ranges that a clone rolls in. */
+    private static Piebald previewPatches() {
+        PiebaldPattern pattern = PiebaldPattern.values()[0];
+        PatchRanges ranges = pattern.ranges();
+        return new Piebald(
+                pattern,
+                (ranges.minSeeds() + ranges.maxSeeds()) / 2,
+                (ranges.minCoverage() + ranges.maxCoverage()) / 2);
     }
 
     /**
@@ -101,10 +146,11 @@ final class PreviewSubject<A> {
      * Returns the genome that the preview's animal shows for a candidate: the one of {@link
      * #shownGenome(DinoData)}, in a copy that holds the tints of its donors ({@link
      * DonorTint#preview}, D878) as rolled layer colours. So each layer with no colour of the
-     * player's shows its donors at once, and the player's colours lie over the tints. Below 100 %
-     * DNA the copy has the variant of the Variant row ({@link VariantPicks#shownVariant}), which
-     * the biome decides. The candidate does not change, so the genome that the page sends holds no
-     * rolled value and no such variant.
+     * player's shows its donors at once, and the player's colours lie over the tints. The copy has
+     * the variant that the clone gets, which the biome can decide, and the layer picks of the
+     * candidate. For a pigment pick it has both copies of the condition, so the animal shows it.
+     * The candidate does not change, so the genome that the page sends holds no rolled value, no
+     * such variant and no copy.
      *
      * @param candidate the candidate genome
      * @param sources what the page knows besides the candidate
@@ -112,7 +158,7 @@ final class PreviewSubject<A> {
      */
     static DinoData shownGenome(DinoData candidate, EditModel.Sources sources) {
         DinoData looked = withShownVariant(candidate, sources);
-        DinoData shown = shownGenome(looked);
+        DinoData shown = withPickedCondition(shownGenome(looked));
         Map<VariantLayer, LayerColour> tints =
                 DonorTint.preview(
                         looked,
@@ -126,12 +172,33 @@ final class PreviewSubject<A> {
         return withRolled(shown, shown.variation().gender().orElse(null), tints);
     }
 
-    /** The candidate, or a copy with the variant of the Variant row when that is another one. */
+    /**
+     * The genome, or a copy that shows its pigment pick: both copies of the condition, as the clone
+     * gets them ({@code PigmentRoll}), and the fixed look of the preview.
+     */
+    private static DinoData withPickedCondition(DinoData genome) {
+        PigmentCondition picked = genome.lookChoices().phenotype().pigment().orElse(null);
+        if (picked == null) {
+            return genome;
+        }
+        CloneVariation rolled = genome.variation();
+        return withRolled(
+                genome.withPigment(genome.pigment().with(picked.gene(), picked, picked)),
+                rolled.sizeFactor(),
+                rolled.gender().orElse(null),
+                rolled.layerColours(),
+                CONDITION_LOOK);
+    }
+
+    /**
+     * The candidate, or a copy with the variant that the biome of the drive's DNA gives: the rule
+     * by which the server prints the egg ({@link NamedVariants#withBiomeVariant}). It changes the
+     * variant only, so the preview keeps the layers that the player picked.
+     */
     private static DinoData withShownVariant(DinoData candidate, EditModel.Sources sources) {
-        String variant = VariantPicks.shownVariant(candidate, sources);
-        return variant.equals(candidate.lookChoices().phenotype().modelVariant())
-                ? candidate
-                : ChoiceList.phenotype(candidate, VariantPicks.whole(variant));
+        EditContext context =
+                new EditContext(sources.drive(), sources.table(), sources.gates(), sources.base());
+        return NamedVariants.withBiomeVariant(candidate, context);
     }
 
     /**
@@ -165,25 +232,63 @@ final class PreviewSubject<A> {
         return withRolled(genome, gender, genome.variation().layerColours());
     }
 
+    /**
+     * Returns a genome from before the hatch with the size that an average clone of its sex gets:
+     * the size roll of the hatch at its middle. A species whose two sexes have one size keeps the
+     * genome as it is. It is not held to the height range of the species, which a client does not
+     * know.
+     *
+     * @param genome the genome, whose {@link DinoData#gender()} is the sex to show
+     * @param species what the server sent of the species, or null for none
+     * @return the genome, or a copy with the size factor of the sex
+     */
+    static DinoData withAverageSize(DinoData genome, @Nullable SpeciesProjection species) {
+        double sizeFactor = species == null ? 1 : species.sizeWeightOf(genome.gender());
+        if (sizeFactor == 1) {
+            return genome;
+        }
+        CloneVariation rolled = genome.variation();
+        return withRolled(
+                genome,
+                sizeFactor,
+                rolled.gender().orElse(null),
+                rolled.layerColours(),
+                rolled.pigmentLook());
+    }
+
     /** A copy of a genome with another rolled gender, null for none, and other rolled colours. */
     private static DinoData withRolled(
             DinoData genome, @Nullable Gender gender, Map<VariantLayer, LayerColour> colours) {
         CloneVariation rolled = genome.variation();
+        return withRolled(genome, rolled.sizeFactor(), gender, colours, rolled.pigmentLook());
+    }
+
+    private static DinoData withRolled(
+            DinoData genome,
+            double sizeFactor,
+            @Nullable Gender gender,
+            Map<VariantLayer, LayerColour> colours,
+            PigmentLook pigmentLook) {
+        CloneVariation rolled = genome.variation();
         return genome.withVariation(
                 new CloneVariation(
                         rolled.statFactors(),
-                        rolled.sizeFactor(),
-                        rolled.morph(),
+                        sizeFactor,
                         Optional.ofNullable(gender),
                         rolled.riskBehaviour(),
                         rolled.randomGenePercents(),
-                        colours));
+                        colours,
+                        rolled.horns(),
+                        rolled.yellowTips(),
+                        rolled.coloursEdited(),
+                        pigmentLook));
     }
 
     /**
-     * Follows the gene table for the animal, and returns true when its scale differs from the one
-     * of the last fit, with the new size in {@link #size}: a new genome, or a new gene table (a
-     * {@code /reload}) with the same genome, which no tick of the preview's animal follows.
+     * Follows the gene table for the animal, and returns true when its scale or its model differs
+     * from that of the last fit, with the new size in {@link #size}: a new genome, or a new gene
+     * table (a {@code /reload}) with the same genome, which no tick of the preview's animal
+     * follows.
      */
     boolean followsGeneTable() {
         A shown = this.animal;
@@ -191,10 +296,17 @@ final class PreviewSubject<A> {
             return false;
         }
         float now = this.animals.followGeneTable(shown);
-        if (Float.compare(now, this.scale) == 0) {
+        EntityDimensions bounds = this.animals.bounds(shown);
+        // Two models with equal bounds can reach another way in their idle (PreviewFit).
+        Identifier drawn = shown instanceof Dinosaur dinosaur ? dinosaur.drawnModel() : null;
+        if (Float.compare(now, this.scale) == 0
+                && bounds.equals(this.bounds)
+                && Objects.equals(drawn, this.drawnModel)) {
             return false;
         }
         this.scale = now;
+        this.bounds = bounds;
+        this.drawnModel = drawn;
         this.size = this.animals.size(shown, now);
         return true;
     }
@@ -240,7 +352,19 @@ final class PreviewSubject<A> {
         /** Rebuilds the animal's gene factors when the gene table changed; returns its scale. */
         float followGeneTable(A animal);
 
-        /** Returns the animal's turning circle and height in blocks at a scale. */
+        /**
+         * Returns the turning circle and the height of the animal's model in blocks, at scale 1.
+         * Called in each frame, so it makes no object.
+         */
+        EntityDimensions bounds(A animal);
+
+        /**
+         * Returns the turning circle and the height that the animal needs in blocks. Called when
+         * its scale or its model changed.
+         *
+         * @param animal the animal
+         * @param scale its scale, from {@link #followGeneTable}
+         */
         EntityDimensions size(A animal, float scale);
 
         /** Gives the animal a genome to show. */

@@ -4,6 +4,7 @@ import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
 import java.util.List;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
+import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
@@ -30,6 +32,9 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.vehicle.VehicleClientInit;
+import net.dumbcode.projectnublar.client.vehicle.VehicleHud;
+import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -45,6 +50,7 @@ import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -56,12 +62,18 @@ import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegis
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -74,8 +86,9 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
  * Architectury at client startup, alongside the entity and block entity renderers.
  *
  * <p>It also registers screens, colour layers, gene widgets, block tints, item model properties,
- * HUD and key bindings, recipe and payload receivers, and the disconnect hook that clears
- * server data, the growth clock and cached dye colours.
+ * HUD and key bindings, recipe and payload receivers, the reload listener of the dinosaur skins,
+ * and the disconnect hook that clears server data, the growth clock, cached dye colours and the
+ * dinosaur skins.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -95,7 +108,9 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     public void onInitializeClient() {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
+        VehicleClientInit.registerRenderers();
         ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
+        VehicleClientInit.registerParticles(ProjectNublarClientFabric::registerSpriteParticle);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
@@ -108,7 +123,12 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial);
         NublarPayloads.setEditListeners(EditView::answer, EditView::accept);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
+        ResourceLoader.get(PackType.CLIENT_RESOURCES)
+                .registerReloadListener(SkinReload.ID, SkinReload.listener());
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(
+                (client, level) -> SkinReload.levelLeft());
         MachineClientHooks.register();
+        VehicleClientInit.init();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         // Forge Config API Port hands this screen to Mod Menu when a player has that mod.
@@ -137,12 +157,23 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 client -> MenuScreens.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
+                VehicleHud.LAYER_ID, VehicleHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);
         // The controls screen lists only registered categories; the record that vanilla registers
         // equals MachineKeys.CATEGORY, which the key holds.
         KeyMapping.Category.register(MachineKeys.CATEGORY.id());
         KeyMappingHelper.registerKeyMapping(MachineKeys.TOGGLE_STATUS_DISPLAY);
         ClientTickEvents.END_CLIENT_TICK.register(client -> MachineKeys.clientTick());
+        KeyMapping.Category.register(VehicleKeys.CATEGORY.id());
+        VehicleKeys.ALL.forEach(KeyMappingHelper::registerKeyMapping);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> VehicleClientInit.clientTick());
+    }
+
+    /** Registers one particle that draws sprites, through Architectury at client startup. */
+    private static <T extends ParticleOptions> void registerSpriteParticle(
+            ParticleType<T> type, Function<SpriteSet, ParticleProvider<T>> provider) {
+        ParticleProviderRegistry.register(type, sprites -> provider.apply(sprites));
     }
 
     /**
@@ -159,7 +190,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
      * species projection, the animal cards, the gene data and the growth clock's skipped ticks, so
      * the next world loads with its own values.
-     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
+     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}) and the dinosaur
+     * skins ({@link SkinReload#serverLeft}). Fabric API can call it on a network thread.
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
@@ -169,6 +201,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         GeneTable.clearSynced();
         GrowthClock.clearSynced();
         MachineDyeCache.client().clear();
+        SkinReload.serverLeft();
     }
 
     /**

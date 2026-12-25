@@ -242,7 +242,7 @@ public final class TurnAndStartClientGameTest implements FabricClientGameTest {
     }
 
     private static double cycleSeconds(EntityType<?> type) {
-        int ticks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.WALK);
+        int ticks = DinoAnimationLengths.lengthTicks(EntityType.getKey(type), AnimationChoice.WALK);
         require(ticks > 0, "No walk clip for " + type);
         return ticks / 20.0;
     }

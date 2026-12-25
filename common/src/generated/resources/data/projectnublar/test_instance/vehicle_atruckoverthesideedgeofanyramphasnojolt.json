@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_atruckoverthesideedgeofanyramphasnojolt",
+  "function": "projectnublar:vehicle_atruckoverthesideedgeofanyramphasnojolt",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

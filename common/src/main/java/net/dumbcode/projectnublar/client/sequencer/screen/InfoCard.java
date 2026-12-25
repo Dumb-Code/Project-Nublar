@@ -8,6 +8,8 @@ import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
@@ -32,11 +34,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The info card of the Sequence tab for one row of the species list: the turning animal ({@link
- * CardModel}) with its name in a chip, its time period and diet ("Cretaceous · Carnivore"), and the
- * eggs of the species that hatched and failed on this drive. The places, colours and the 3 px slide
- * of a new animal are those of {@code drawSeq} in the approved mock-up {@code
- * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}. The two stats share the row of the mock-up's
- * three: the skins have no rule yet (lead decision L2).
+ * CardModel}) with its name in a chip, its time period and diet ("Cretaceous · Carnivore"), the
+ * eggs of the species that hatched and failed on this drive, and how many of its skin sets hatched
+ * from it. The places, colours and the 3 px slide of a new animal are those of {@code drawSeq} in
+ * the approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}.
  *
  * <p>In the narrow frame ({@code drawSeqN}) the card fills the width: the texts are right of a
  * larger animal, and the link back to the list has the room above it ({@link BackLink}). The whole
@@ -85,6 +86,15 @@ final class InfoCard {
     private static final int STAT_VALUE_Y = 85;
     private static final int STAT_LABEL_Y = 94;
     private static final int STAT_DIVIDER_HEIGHT = 16;
+
+    /** The middle of the first stat from the left of the texts, and the step to the next one. */
+    private static final int STAT_MIDDLE_X = 21;
+
+    private static final int STAT_PITCH = 43;
+
+    /** The line between two stats, left of the middle of the second one. */
+    private static final int STAT_DIVIDER_STEP = 22;
+
     private static final int HINT_Y = 51;
 
     /** The texts of the narrow frame, right of the animal. */
@@ -231,16 +241,43 @@ final class InfoCard {
     }
 
     /**
-     * Returns the stats row of a species on a drive: the eggs that hatched and the eggs that
-     * failed.
+     * Returns the stats row of a species on a drive: the eggs that hatched, the eggs that failed,
+     * and the skin sets of the species of which one clone or more hatched.
      *
      * @param drive the drive's data
      * @param species the species
+     * @param sets the skin sets of the species; none for a vanilla animal
      */
-    static List<Stat> stats(DriveData drive, EntityType<?> species) {
+    static List<Stat> stats(DriveData drive, EntityType<?> species, List<SkinSet> sets) {
+        int hatchedSets = 0;
+        for (SkinSet set : sets) {
+            if (drive.hatched(species, set.id()) > 0) {
+                hatchedSets++;
+            }
+        }
         return List.of(
                 stat("hatched", drive.hatched(species), TEXT_COLOUR),
-                stat("failed", drive.failed(species), FAILED_COLOUR));
+                stat("failed", drive.failed(species), FAILED_COLOUR),
+                stat("variants", hatchedSets, TEXT_COLOUR));
+    }
+
+    /**
+     * Returns the middle of a stat of the wide frame, from the left of the texts.
+     *
+     * @param column the place of the stat in the row, 0 for the first one
+     */
+    static int statMiddle(int column) {
+        return STAT_MIDDLE_X + column * STAT_PITCH;
+    }
+
+    /**
+     * Returns the place of the line between a stat of the wide frame and the one before it, from
+     * the left of the texts.
+     *
+     * @param column the place of the stat in the row, 1 for the second one
+     */
+    static int statDivider(int column) {
+        return statMiddle(column) - STAT_DIVIDER_STEP;
     }
 
     private static Stat stat(String key, int count, int colour) {
@@ -470,7 +507,8 @@ final class InfoCard {
         fitName(shown.name(), CardModel.sexesLookDifferent(species), font);
         AnimalCard animalCard = AnimalCard.of(shown.species());
         this.facts = facts(species, animalCard);
-        this.stats = stats(shownDrive, shown.species());
+        List<SkinSet> sets = species == null ? List.of() : SkinSets.of(species.skins());
+        this.stats = stats(shownDrive, shown.species(), sets);
         if (this.places == Places.WIDE) {
             this.factsLine = FittedText.of(this.facts, TEXT_WIDTH, font, false);
             return;
@@ -604,13 +642,15 @@ final class InfoCard {
         this.model.extract(graphics, this.modelBox.left(), this.modelBox.top(), slid, artAlpha);
     }
 
-    /** Draws the two lines of the wide frame, which do not slide with the texts. */
+    /** Draws the lines of the wide frame, which do not slide with the texts. */
     private void extractLines(GuiGraphicsExtractor graphics, int line) {
         int textX = this.x + TEXT_X;
         graphics.fill(textX, this.y + DIVIDER_Y, textX + TEXT_WIDTH, this.y + DIVIDER_Y + 1, line);
-        int middle = textX + TEXT_WIDTH / 2;
         int statTop = this.y + STAT_VALUE_Y;
-        graphics.fill(middle, statTop, middle + 1, statTop + STAT_DIVIDER_HEIGHT, line);
+        for (int column = 1; column < this.stats.size(); column++) {
+            int lineX = textX + statDivider(column);
+            graphics.fill(lineX, statTop, lineX + 1, statTop + STAT_DIVIDER_HEIGHT, line);
+        }
     }
 
     /**
@@ -746,14 +786,12 @@ final class InfoCard {
                 this.y + FACTS_Y,
                 this.dimColour,
                 true);
-        int column = TEXT_WIDTH / this.stats.size();
-        int middle = this.x + TEXT_X + column / 2;
         for (int i = 0; i < this.stats.size(); i++) {
             Stat stat = this.stats.get(i);
+            int middle = this.x + TEXT_X + statMiddle(i);
             graphics.centeredText(font, stat.value(), middle, this.y + STAT_VALUE_Y, stat.colour());
             graphics.centeredText(
                     font, stat.label(), middle, this.y + STAT_LABEL_Y, this.dimColour);
-            middle += column;
         }
     }
 

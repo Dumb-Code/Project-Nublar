@@ -1,9 +1,11 @@
 package net.dumbcode.projectnublar.data;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
@@ -27,11 +29,16 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClassSheet;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.ColourConfig;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -76,6 +83,13 @@ import org.jetbrains.annotations.Nullable;
  * file that is not valid JSON and leaves it out of the map it hands to {@link #apply}; the
  * listener lists the folder again to find it ({@link #withUnreadableFiles}), so the log has
  * vanilla's line and one line from this listener.
+ *
+ * <p>A skin set, an entry of {@code look.variants}, never breaks its file ({@link SkinSetEntries}).
+ * The listener reads each entry alone. A broken entry gives no skin set, and the named variants
+ * that wear it go with it; an entry with broken {@code overrides} gives a set with the values of
+ * its species. The log gets one error line for each. A biome group that two entries name belongs
+ * to the first one, with one warning. Only a list of 1 to {@link SpeciesData.Look#MAX_VARIANTS}
+ * entries is read in this way: any other {@code variants} value breaks the file.
  *
  * <p>Each record gets its body values here ({@link SpeciesData#bodyProfile()}): the values of its
  * weight class, each replaced by the species' own one ({@link BodyProfile#of}). A file with no
@@ -359,9 +373,11 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * @param builtInFiles the built-in file of a file id, empty when there is none
      * @param entityLookup the entity type of an id, empty when none is registered
      * @param colours      the {@code colors} values of the shade check
-     * @param errorLog     receives one line per broken file
+     * @param errorLog     receives one line per broken file, per broken skin set and per skin set
+     *                     with broken overrides
      * @param warningLog   receives one line per colour layer of a loaded file that lists a palette
-     *                     more than one time
+     *                     more than one time, and one per skin set that names a biome group of an
+     *                     earlier one
      * @param bodySheets   the weight classes, and the logs of a loaded file with no {@code body}
      *                     block
      * @param references   receives the bad references of each file that decodes
@@ -378,8 +394,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             ReferenceReport.SpeciesCheck references) {
         List<Identifier> fileIds = new ArrayList<>(files.keySet());
         Collections.sort(fileIds);
-        Records records = new Records(builtInFiles, entityLookup, colours, warningLog, bodySheets,
-                references);
+        Records records = new Records(builtInFiles, entityLookup, colours, errorLog, warningLog,
+                bodySheets, references);
         Map<Identifier, List<String>> brokenFiles = new LinkedHashMap<>();
         for (Identifier fileId : fileIds) {
             List<String> problems = records.load(fileId, files.get(fileId), Origin.DATA_PACKS);
@@ -415,16 +431,17 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * Returns the record of one file, or null when the decode fails, and adds each unknown key,
      * the decode error and each rule break to {@code problems}, but no unknown skin of a named
      * variant: that is a bad reference. A decode error leaves the file out even when the codec
-     * offers a partial record.
+     * offers a partial record. The entries of {@code look.variants} go to {@code skinSets}, and the
+     * record has the good ones, without their overrides.
      */
     @Nullable
     private static SpeciesData decode(JsonElement json, ColourGates colours,
-                                      List<String> problems) {
+                                      SkinSetEntries skinSets, List<String> problems) {
         if (!json.isJsonObject()) {
             problems.add("the file is not a JSON object");
             return null;
         }
-        JsonObject root = json.getAsJsonObject();
+        JsonObject root = skinSets.takeOutOf(json.getAsJsonObject());
         for (String key : SpeciesValidation.unknownKeys(root)) {
             problems.add("unknown key " + key);
         }
@@ -435,7 +452,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         }
         SpeciesData data = result.getOrThrow();
         problems.addAll(SpeciesValidation.valueBreaks(data, colours));
-        return data;
+        return skinSets.putInto(data);
     }
 
     /** Returns the registered entity type of {@code data}, or null after a line to problems. */
@@ -520,11 +537,277 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         }
     }
 
+    /**
+     * The skin sets of one species file, the entries of {@code look.variants}: each is read alone,
+     * so a mistake in one costs only that set. Not thread-safe; one per file.
+     */
+    private static final class SkinSetEntries {
+        private static final String LOOK_KEY = "look";
+        private static final String VARIANTS_KEY = "variants";
+        private static final String NAMED_VARIANTS_KEY = "named_variants";
+        private static final String OVERRIDES_KEY = "overrides";
+
+        private final Identifier fileId;
+        private final Consumer<String> errorLog;
+        private final Consumer<String> warningLog;
+        /** The good entries, in file order. */
+        private final List<GoodEntry> good = new ArrayList<>();
+        private final Set<String> goodIds = new HashSet<>();
+        /** The places in the list of named variants whose entry left with its skin set. */
+        private final Set<Integer> emptyPlaces = new HashSet<>();
+
+        SkinSetEntries(Identifier fileId, Consumer<String> errorLog,
+                       Consumer<String> warningLog) {
+            this.fileId = fileId;
+            this.errorLog = errorLog;
+            this.warningLog = warningLog;
+        }
+
+        /**
+         * Reads the skin sets of a species file, with one error line per broken one. Returns the
+         * file without its {@code look.variants} list; {@code root} stays as it is. A named variant
+         * that wears a broken set leaves an empty place ({@link #emptyPlace}), which
+         * {@link #finish} takes out. A file with no list of skin sets, an empty one or one that is
+         * too long comes back as it is.
+         */
+        JsonObject takeOutOf(JsonObject root) {
+            if (!(root.get(LOOK_KEY) instanceof JsonObject look)
+                    || !(look.get(VARIANTS_KEY) instanceof JsonArray entries)
+                    || entries.isEmpty()
+                    || entries.size() > SpeciesData.Look.MAX_VARIANTS) {
+                return root;
+            }
+            List<BrokenEntry> broken = new ArrayList<>();
+            for (int i = 0; i < entries.size(); i++) {
+                read(pathOf(i), entries.get(i), broken);
+            }
+
+            JsonObject otherLook = shallowCopy(look);
+            otherLook.remove(VARIANTS_KEY);
+            JsonArray otherNamed = new JsonArray();
+            if (look.get(NAMED_VARIANTS_KEY) instanceof JsonArray named) {
+                named.forEach(otherNamed::add);
+                otherLook.add(NAMED_VARIANTS_KEY, otherNamed);
+            }
+            for (BrokenEntry entry : broken) {
+                errorLog.accept(lineOf(entry, takeWearers(entry.id(), otherNamed)));
+            }
+            JsonObject others = shallowCopy(root);
+            others.add(LOOK_KEY, otherLook);
+            return others;
+        }
+
+        /** Adds the entry to the good ones, or to {@code broken} with every problem of it. */
+        private void read(String path, JsonElement json, List<BrokenEntry> broken) {
+            if (!(json instanceof JsonObject whole)) {
+                broken.add(new BrokenEntry(path, "", List.of("the entry is not a JSON object")));
+                return;
+            }
+            JsonObject entry = shallowCopy(whole);
+            JsonElement overrides = entry.remove(OVERRIDES_KEY);
+            List<String> problems = new ArrayList<>();
+            for (String key : SpeciesValidation.unknownKeys(path, entry)) {
+                problems.add("unknown key " + key);
+            }
+            DataResult<SpeciesData.Variant> result =
+                    SpeciesData.Variant.CODEC.parse(JsonOps.INSTANCE, entry);
+            result.error().ifPresent(error -> problems.add(error.message()));
+            result.result().ifPresent(variant -> {
+                problems.addAll(SpeciesValidation.variantBreaks(path, variant));
+                if (goodIds.contains(variant.id())) {
+                    problems.add("an earlier entry has the id " + variant.id());
+                }
+            });
+            if (problems.isEmpty()) {
+                SpeciesData.Variant variant = result.getOrThrow();
+                goodIds.add(variant.id());
+                good.add(new GoodEntry(path, variant, overrides));
+            } else {
+                broken.add(new BrokenEntry(path, textOf(entry, "id"), problems));
+            }
+        }
+
+        /**
+         * Puts an empty place in {@code named} for each named variant that wears the broken set
+         * {@code id}, and returns the ids of these variants. An id that a good entry also has is
+         * still a skin of the species.
+         */
+        private List<String> takeWearers(String id, JsonArray named) {
+            List<String> wearers = new ArrayList<>();
+            if (id.isEmpty() || goodIds.contains(id)) {
+                return wearers;
+            }
+            for (int i = 0; i < named.size(); i++) {
+                if (named.get(i) instanceof JsonObject entry
+                        && textOf(entry, "skin").equals(id)) {
+                    wearers.add(textOf(entry, "id"));
+                    named.set(i, emptyPlace(named));
+                    emptyPlaces.add(i);
+                }
+            }
+            return wearers;
+        }
+
+        /**
+         * A named variant that breaks no rule, with an id that no entry of {@code named} has. It
+         * holds the place of one that left, so that a message about a later entry names the index
+         * that the entry has in the file.
+         */
+        private static JsonObject emptyPlace(JsonArray named) {
+            Set<String> taken = new HashSet<>();
+            for (JsonElement entry : named) {
+                if (entry instanceof JsonObject variant) {
+                    taken.add(textOf(variant, "id"));
+                }
+            }
+            int number = 0;
+            while (taken.contains("left_out_" + number)) {
+                number++;
+            }
+            JsonObject genes = new JsonObject();
+            genes.addProperty(NamedVariant.GENES.getFirst(), 0);
+            JsonObject place = new JsonObject();
+            place.addProperty("id", "left_out_" + number);
+            place.add("genes", genes);
+            return place;
+        }
+
+        private String lineOf(BrokenEntry entry, List<String> wearers) {
+            String line = "Species file " + fileId + ": skin set " + entry.path()
+                    + (entry.id().isEmpty() ? "" : " (" + entry.id() + ")") + " left out: "
+                    + String.join("; ", entry.problems());
+            return wearers.isEmpty()
+                    ? line
+                    : line + "; its named variants left out: " + String.join(", ", wearers);
+        }
+
+        /** Returns {@code data} with the good entries as its skin sets, without their overrides. */
+        SpeciesData putInto(SpeciesData data) {
+            return good.isEmpty() ? data : withVariants(data, GoodEntry::variant);
+        }
+
+        /**
+         * Returns {@code data}, a record that loads, as the game uses it: with the overrides of its
+         * skin sets, and without the empty places of its named variants. Overrides with a mistake
+         * stay out, with one error line. A set that names a biome group of an earlier one gets one
+         * warning.
+         */
+        SpeciesData finish(SpeciesData data) {
+            SpeciesData named = emptyPlaces.isEmpty() ? data : withoutEmptyPlaces(data);
+            if (good.isEmpty()) {
+                return named;
+            }
+            SpeciesData whole = withVariants(named,
+                    entry -> entry.variant().withOverrides(overridesOf(entry, data)));
+            warnOfTakenGroups(SkinSets.of(whole));
+            return whole;
+        }
+
+        private SpeciesData withoutEmptyPlaces(SpeciesData data) {
+            List<NamedVariant> named = data.look().namedVariants();
+            List<NamedVariant> left = new ArrayList<>(named.size());
+            for (int i = 0; i < named.size(); i++) {
+                if (!emptyPlaces.contains(i)) {
+                    left.add(named.get(i));
+                }
+            }
+            return data.withLook(data.look().withNamedVariants(left));
+        }
+
+        private SpeciesData withVariants(SpeciesData data,
+                                         Function<GoodEntry, SpeciesData.Variant> variantOf) {
+            return data.withLook(data.look().withVariants(good.stream().map(variantOf).toList()));
+        }
+
+        /** The overrides of a set; none after an error line when they break a rule. */
+        private SkinProfile.Overrides overridesOf(GoodEntry entry, SpeciesData species) {
+            JsonElement json = entry.overrides();
+            if (json == null || json.isJsonNull()) {
+                return SkinProfile.Overrides.NONE;
+            }
+            List<String> problems = new ArrayList<>();
+            if (json instanceof JsonObject keys) {
+                String path = entry.path() + "." + OVERRIDES_KEY;
+                for (String key : SpeciesValidation.unknownKeys(path, keys)) {
+                    problems.add("unknown key " + key);
+                }
+            }
+            DataResult<SkinProfile.Overrides> result =
+                    SkinProfile.Overrides.CODEC.parse(JsonOps.INSTANCE, json);
+            result.error().ifPresent(error -> problems.add(error.message()));
+            result.result().ifPresent(overrides ->
+                    problems.addAll(SpeciesValidation.overrideBreaks(species, overrides)));
+            if (problems.isEmpty()) {
+                return result.getOrThrow();
+            }
+            errorLog.accept("Species file " + fileId + ": skin set " + entry.path() + " ("
+                    + entry.variant().id() + ") gets the values of the species, because its"
+                    + " overrides are broken: " + String.join("; ", problems));
+            return SkinProfile.Overrides.NONE;
+        }
+
+        /** @param sets the skin sets of the file, the base set first and then the good entries */
+        private void warnOfTakenGroups(List<SkinSet> sets) {
+            for (int i = 0; i < good.size(); i++) {
+                GoodEntry entry = good.get(i);
+                List<String> has = sets.get(i + 1).biomeGroups().stream()
+                        .map(BiomeGroup::getSerializedName).toList();
+                List<String> taken = entry.variant().biomeGroups().stream()
+                        .filter(group -> !has.contains(group)).distinct().toList();
+                if (!taken.isEmpty()) {
+                    warningLog.accept("Species file " + fileId + ": skin set " + entry.path()
+                            + " (" + entry.variant().id() + ") does not get the biome group(s) "
+                            + String.join(", ", taken) + ": an earlier skin set has them");
+                }
+            }
+        }
+
+        private static String pathOf(int index) {
+            return LOOK_KEY + "." + VARIANTS_KEY + "[" + index + "]";
+        }
+
+        /** The text of a key; empty when the object has no such key or its value is no text. */
+        private static String textOf(JsonObject object, String key) {
+            return object.get(key) instanceof JsonPrimitive value && value.isString()
+                    ? value.getAsString()
+                    : "";
+        }
+
+        /** A new object with the same values: a caller changes its keys, never a value. */
+        private static JsonObject shallowCopy(JsonObject object) {
+            JsonObject copy = new JsonObject();
+            object.entrySet().forEach(entry -> copy.add(entry.getKey(), entry.getValue()));
+            return copy;
+        }
+
+        /**
+         * An entry that gives a skin set.
+         *
+         * @param path      its path in the file
+         * @param variant   the entry without its overrides
+         * @param overrides its {@code overrides} value, not read yet; null when the key is absent
+         */
+        private record GoodEntry(String path, SpeciesData.Variant variant,
+                                 @Nullable JsonElement overrides) {
+        }
+
+        /**
+         * An entry that gives no skin set.
+         *
+         * @param path     its path in the file
+         * @param id       its id; empty when it has none
+         * @param problems what is wrong with it, at least one line
+         */
+        private record BrokenEntry(String path, String id, List<String> problems) {
+        }
+    }
+
     /** The records of one {@link #decodeAll} call and the file each came from. Not thread-safe. */
     private static final class Records {
         private final Function<Identifier, Optional<JsonElement>> builtInFiles;
         private final Function<Identifier, Optional<EntityType<?>>> entityLookup;
         private final ColourGates colours;
+        private final Consumer<String> errorLog;
         private final Consumer<String> warningLog;
         private final BodySheets bodySheets;
         private final ReferenceReport.SpeciesCheck references;
@@ -533,11 +816,12 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
 
         Records(Function<Identifier, Optional<JsonElement>> builtInFiles,
                 Function<Identifier, Optional<EntityType<?>>> entityLookup, ColourGates colours,
-                Consumer<String> warningLog, BodySheets bodySheets,
+                Consumer<String> errorLog, Consumer<String> warningLog, BodySheets bodySheets,
                 ReferenceReport.SpeciesCheck references) {
             this.builtInFiles = builtInFiles;
             this.entityLookup = entityLookup;
             this.colours = colours;
+            this.errorLog = errorLog;
             this.warningLog = warningLog;
             this.bodySheets = bodySheets;
             this.references = references;
@@ -549,7 +833,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
          */
         List<String> load(Identifier fileId, JsonElement json, Origin origin) {
             List<String> problems = new ArrayList<>();
-            SpeciesData data = decode(json, colours, problems);
+            SkinSetEntries skinSets = new SkinSetEntries(fileId, errorLog, warningLog);
+            SpeciesData data = decode(json, colours, skinSets, problems);
             EntityType<?> type = data == null ? null : lookUp(data, entityLookup, problems);
             Optional<BodyProfile> own = data == null
                     ? Optional.empty()
@@ -568,7 +853,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
                             + " already loaded from species file " + firstFile);
                 } else {
                     BodyProfile body = own.orElseGet(() -> bodyOfTheMod(fileId, data));
-                    byType.put(type, withoutRepeatedPalettes(fileId, data, warningLog)
+                    SpeciesData whole = skinSets.finish(data);
+                    byType.put(type, withoutRepeatedPalettes(fileId, whole, warningLog)
                             .withBodyProfile(body));
                 }
             }

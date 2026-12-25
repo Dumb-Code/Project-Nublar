@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.ChimeraSplit;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.ColourDistance;
@@ -19,15 +20,26 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
+import net.dumbcode.projectnublar.api.dinosaur.EyeSide;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
+import net.dumbcode.projectnublar.api.dinosaur.HatchInput;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoPattern;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -39,9 +51,9 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -63,6 +75,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code twoeggsofonegenomehatchanimalswithdifferentvalues}
  *   <li>{@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance}
  *   <li>{@code thedebugsticknamestheriskbehaviour}
+ *   <li>{@code thedebugsticknamestheskinsetthecopiesandthelook}
  *   <li>{@code aneggitemcarriesnorolledvalue}
  *   <li>{@code abredyoungrollsitsownvalues}
  *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
@@ -72,12 +85,14 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code abredyoungneverrunsthefamilydraw}
  *   <li>{@code abredyoungkeepstwocloseinheritedcolours}
  *   <li>{@code ananimalsavedbeforeloadswithitscolours}
+ *   <li>{@code ahatchedtriceratopskeepsitshornsoversaveandload}
+ *   <li>{@code colourseditedsurvivessaveandload}
  * </ul>
  *
  * {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance} sets one risk number of the
- * server file for its run and puts it back at the end. {@code abredyoungneverrunsthefamilydraw}
- * does the same with the Velociraptor's species record, so it runs only on the GameTest server
- * ({@link SpeciesRecordSwap}).
+ * server file for its run and puts it back at the end. {@code abredyoungneverrunsthefamilydraw} and
+ * {@code thedebugsticknamestheskinsetthecopiesandthelook} do the same with the Velociraptor's
+ * species record, so they run only on the GameTest server ({@link SpeciesRecordSwap}).
  */
 public final class GenomeHatchGameTests {
     /** The risky eggs of the risk behaviour test: each must hatch with a risk behaviour. */
@@ -108,11 +123,17 @@ public final class GenomeHatchGameTests {
     /** The clones of the shade test. */
     private static final int SHADE_CLONES = 100;
 
-    /** The eggs that the shade test tries: most hatch, and few with a morph, which has no roll. */
+    /** The eggs that the shade test tries: most of them hatch. */
     private static final int MAX_SHADE_EGGS = 1000;
+
+    /** The baby of the clones that this class rolls with no egg. */
+    private static final UUID BABY = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
 
     /** The young of the family test. */
     private static final int FAMILY_YOUNG = 50;
+
+    /** The second skin set of the Velociraptor in the Debug Stick's look test. */
+    private static final String LOOK_SET = "debug_set";
 
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
@@ -212,6 +233,100 @@ public final class GenomeHatchGameTests {
     }
 
     /**
+     * The Debug Stick's info dump names the skin set that an animal wears, its pigment copies and
+     * its pigment look. The vitiligo of the animal started 500 ticks ago and takes 1600 ticks, so
+     * it is at step 5 of 16. An animal with nothing rolled has the base set and normal copies.
+     */
+    public static void theDebugStickNamesTheSkinSetTheCopiesAndTheLook(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        SpeciesData record = loaded.get(type);
+        SpeciesData.Variant set = new SpeciesData.Variant(LOOK_SET, "badlands", LOOK_SET);
+        SpeciesData twoSets = record.withLook(record.look().withVariants(List.of(set)));
+        try {
+            SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type, twoSets));
+            Dinosaur animal = GenomeGameTests.hatch(helper, type, genome -> {});
+            animal.setDinoData(
+                    withPigmentLook(
+                            animal.getDinoData(), GrowthClock.now(helper.getLevel()) - 500));
+            helper.assertValueEqual(
+                    DebugStick.lookLine(animal),
+                    "Look: skinSet=debug_set pigmentCopies={dark=albino/albino,"
+                            + " yellow=normal/normal, red=normal/erythristic,"
+                            + " cells=piebald/piebald} shown=[albino, piebald] strength=0.75"
+                            + " patches=mottled patchSeed=42"
+                            + " vitiligo={pattern=face_first, step=5/16}"
+                            + " chimera={split=slanted, shown=[xanthic], eye=right #00FF7F}",
+                    "the line of an animal with every pigment value");
+
+            Dinosaur plain = GenomeGameTests.hatch(helper, type, genome -> {});
+            helper.assertValueEqual(
+                    DebugStick.lookLine(plain),
+                    "Look: skinSet=<own> pigmentCopies={dark=normal/normal,"
+                            + " yellow=normal/normal, red=normal/normal, cells=normal/normal}"
+                            + " shown=[] strength=0.0 patches=none patchSeed=0"
+                            + " vitiligo=none chimera=none",
+                    "the line of an animal with nothing rolled");
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+        helper.succeed();
+    }
+
+    /** A genome of the test's skin set with a value for each part of the Debug Stick's line. */
+    private static DinoData withPigmentLook(DinoData genome, long vitiligoStart) {
+        PigmentLook.HalfLook main =
+                new PigmentLook.HalfLook(
+                        0.75,
+                        42,
+                        Optional.of(new PigmentLook.Piebald(PiebaldPattern.MOTTLED, 9, 0.5)),
+                        0);
+        PigmentLook.Vitiligo vitiligo =
+                new PigmentLook.Vitiligo(
+                        VitiligoPattern.FACE_FIRST, vitiligoStart, 3, 0.4, 1_600, 1);
+        PigmentLook.Chimera second =
+                new PigmentLook.Chimera(
+                        Map.of(),
+                        showing(PigmentGenes.NORMAL, PigmentGene.YELLOW, PigmentCondition.XANTHIC),
+                        PigmentLook.HalfLook.NONE,
+                        ChimeraSplit.SLANTED,
+                        30,
+                        0x00FF7F,
+                        EyeSide.RIGHT);
+        PigmentGenes albino =
+                showing(PigmentGenes.NORMAL, PigmentGene.DARK, PigmentCondition.ALBINO);
+        PigmentGenes genes =
+                showing(albino, PigmentGene.CELLS, PigmentCondition.PIEBALD)
+                        .with(
+                                PigmentGene.RED,
+                                PigmentCondition.NORMAL,
+                                PigmentCondition.ERYTHRISTIC);
+        CloneVariation variation =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Optional.of(Gender.FEMALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(),
+                        Optional.empty(),
+                        false,
+                        false,
+                        new PigmentLook(main, Optional.of(vitiligo), Optional.of(second)));
+        Phenotype skin = new Phenotype(Optional.of(LOOK_SET), Optional.empty(), Optional.empty());
+        return genome.withPigment(genes)
+                .withVariation(variation)
+                .withLookChoices(
+                        new LookChoices(skin, Optional.empty(), Optional.empty(), List.of()));
+    }
+
+    private static PigmentGenes showing(
+            PigmentGenes genes, PigmentGene gene, PigmentCondition condition) {
+        return genes.with(gene, condition, condition);
+    }
+
+    /**
      * An egg carries no rolled value: the incubated egg's genome has none before its hatch and
      * after it, and only the hatched animal has its values.
      */
@@ -252,7 +367,6 @@ public final class GenomeHatchGameTests {
                 new CloneVariation(
                         Map.of(GeneInit.SPEED.get(), MOTHERS_SPEED_FACTOR),
                         1,
-                        Morph.NONE,
                         Optional.of(Gender.FEMALE),
                         RiskBehaviour.LONER,
                         Map.of(),
@@ -383,7 +497,7 @@ public final class GenomeHatchGameTests {
         for (int i = 0; i < MAX_SHADE_EGGS && clones < SHADE_CLONES; i++) {
             UUID id = UUID.nameUUIDFromBytes(("shade-egg-" + i).getBytes(StandardCharsets.UTF_8));
             EggHatch.Result baby = EggHatch.roll(egg, species, id, EggOrigin.LAB);
-            if (!baby.hatched() || baby.rolled().variation().morph() != Morph.NONE) {
+            if (!baby.hatched()) {
                 continue;
             }
             clones++;
@@ -399,7 +513,8 @@ public final class GenomeHatchGameTests {
     /**
      * A test record of the Velociraptor has a family whose chance is 1: a lab egg always gives the
      * belly a colour near the base's. 50 young that two animals breed never do. Each has the values
-     * that a roll of its seed gives for the same record with a family chance of 0.
+     * that a breeding of the same pair from its seed gives for the same record with a family chance
+     * of 0.
      */
     public static void aBredYoungNeverRunsTheFamilyDraw(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
@@ -419,10 +534,20 @@ public final class GenomeHatchGameTests {
             int matches = 0;
             for (int i = 0; i < FAMILY_YOUNG; i++) {
                 long seed = HashCommon.mix((long) i);
-                CloneVariation plain = labRoll(genome, never, random, seed);
-                if (!labRoll(genome, always, random, seed).equals(plain)) {
+                if (!labRoll(genome, always, random, seed)
+                        .layerColours()
+                        .equals(labRoll(genome, never, random, seed).layerColours())) {
                     matches++;
                 }
+                random.setSeed(seed);
+                CloneVariation plain =
+                        CloneRoll.bredYoung(
+                                        mother.getDinoData(),
+                                        father.getDinoData(),
+                                        never,
+                                        BABY,
+                                        random)
+                                .variation();
                 random.setSeed(seed);
                 Dinosaur young = breed(helper, type, mother, father);
                 helper.assertValueEqual(
@@ -455,7 +580,7 @@ public final class GenomeHatchGameTests {
         helper.assertValueEqual(
                 young.getDinoData().layerColours(), close, "the colours that the young inherited");
         helper.assertTrue(
-                !cloneWithNoMorph(helper, mother).layerColours().equals(close),
+                !labClone(mother).layerColours().equals(close),
                 "a lab egg kept two layers of one shade");
         helper.succeed();
     }
@@ -472,7 +597,6 @@ public final class GenomeHatchGameTests {
                 new CloneVariation(
                         Map.of(),
                         1,
-                        Morph.NONE,
                         Optional.of(Gender.MALE),
                         RiskBehaviour.NONE,
                         Map.of(),
@@ -502,6 +626,95 @@ public final class GenomeHatchGameTests {
                 .thenSucceed();
     }
 
+    // The rolled look
+
+    /**
+     * A Triceratops with no horn pick hatches with the horns of its UUID, and its save holds them.
+     * The save is loaded as an animal with another UUID, which alone would give another horn set
+     * and another horn colour: it still has the horns that it hatched with.
+     */
+    public static void aHatchedTriceratopsKeepsItsHornsOverSaveAndLoad(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur hatched =
+                EggTestSupport.hatchEgg(helper, eggsOf(DefaultBase.cleanGenome(type), 1));
+        CloneVariation.RolledHorns horns = HornLook.roll(hatched.getUUID());
+        helper.assertValueEqual(
+                hatched.getDinoData().variation().horns(),
+                Optional.of(horns),
+                "the horns that the hatch saved");
+        int set = HornLook.SETS.indexOf(horns.set()) + 1;
+        int colour = HornLook.COLOURS.indexOf(horns.colour());
+        helper.assertValueEqual(hatched.hornSet(), set, "the horn set of the hatchling");
+        helper.assertValueEqual(hatched.hornColour(), colour, "the horn colour of the hatchling");
+
+        Dinosaur loaded = reloadedAs(helper, type, hatched, idWithOtherHorns(horns));
+
+        helper.assertValueEqual(loaded.hornSet(), set, "the horn set after the load");
+        helper.assertValueEqual(loaded.hornColour(), colour, "the horn colour after the load");
+        helper.succeed();
+    }
+
+    /**
+     * A clone of an egg that a player coloured says so, also after a save and a load. A clone of an
+     * egg with no colour of a player does not, and neither does a young of the coloured clone,
+     * which inherits the colours.
+     */
+    public static void coloursEditedSurvivesSaveAndLoad(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Map<VariantLayer, LayerColour> picked = Map.of(BASE, BROWN);
+        DinoData clean = DefaultBase.cleanGenome(type);
+        DinoData coloured =
+                clean.withLayerColours(picked).withGenderChoice(GenderChoice.FEMALE, true);
+        Dinosaur edited = EggTestSupport.hatchEgg(helper, eggsOf(coloured, 1));
+        DinoData editedGenome = edited.getDinoData();
+        helper.assertTrue(editedGenome.coloursEdited(), "the hatch forgot the player's colour");
+        edited = reloadedAs(helper, type, edited, UUID.randomUUID());
+        helper.assertTrue(
+                edited.getDinoData().coloursEdited(), "the load forgot the player's colour");
+        edited.discard();
+
+        Dinosaur plain = EggTestSupport.hatchEgg(helper, eggsOf(clean, 1));
+        plain = reloadedAs(helper, type, plain, UUID.randomUUID());
+        helper.assertTrue(!plain.getDinoData().coloursEdited(), "a clone with natural colours");
+        plain.discard();
+
+        Dinosaur mother = parent(helper, type, Gender.FEMALE, picked);
+        mother.setDinoData(editedGenome);
+        Dinosaur father = parent(helper, type, Gender.MALE, Map.of());
+        mother.createDinosaurFamily(father);
+        Dinosaur young = breed(helper, type, mother, father);
+        young = reloadedAs(helper, type, young, UUID.randomUUID());
+        helper.assertValueEqual(
+                young.getDinoData().layerColours(), picked, "the colours of the young");
+        helper.assertTrue(
+                !young.getDinoData().coloursEdited(), "the young counts as coloured by a player");
+        helper.succeed();
+    }
+
+    /** Saves an animal, takes it out of the level and loads its save as an animal with this id. */
+    static Dinosaur reloadedAs(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, Dinosaur animal, UUID id) {
+        CompoundTag saved = DinosaurSaveGameTests.save(helper, animal);
+        // The level refuses a second entity with a UUID that it knows.
+        saved.store(Entity.TAG_UUID, UUIDUtil.CODEC, id);
+        animal.discard();
+        Dinosaur loaded =
+                HerdGameTests.loadDinosaur(helper, type, saved, GenomeGameTests.ANIMAL_POS);
+        helper.assertValueEqual(loaded.getUUID(), id, "the id of the loaded animal");
+        return loaded;
+    }
+
+    /** An id that gives a Triceratops with no saved horns another set and another colour. */
+    private static UUID idWithOtherHorns(CloneVariation.RolledHorns horns) {
+        for (int i = 0; ; i++) {
+            UUID id = UUID.nameUUIDFromBytes(("other-horns-" + i).getBytes(StandardCharsets.UTF_8));
+            CloneVariation.RolledHorns other = HornLook.roll(id);
+            if (!other.set().equals(horns.set()) && !other.colour().equals(horns.colour())) {
+                return id;
+            }
+        }
+    }
+
     /** The smallest difference of two colour layers of an animal, as the renderer draws them. */
     private static double smallestDifference(SpeciesData species, DinoData animal) {
         List<Integer> drawn = new ArrayList<>();
@@ -521,7 +734,7 @@ public final class GenomeHatchGameTests {
     }
 
     /** An adult with a rolled gender and the player's colours, as one half of a breeding pair. */
-    private static Dinosaur parent(
+    static Dinosaur parent(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             Gender gender,
@@ -535,7 +748,7 @@ public final class GenomeHatchGameTests {
     }
 
     /** Breeds a pair one time and returns the young. */
-    private static Dinosaur breed(
+    static Dinosaur breed(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             Dinosaur mother,
@@ -552,25 +765,21 @@ public final class GenomeHatchGameTests {
     private static CloneVariation labRoll(
             DinoData genome, SpeciesData species, RandomSource random, long seed) {
         random.setSeed(seed);
-        return CloneRoll.roll(genome, species, EggOrigin.LAB, random).variation();
+        return CloneRoll.roll(genome, species, labEgg(), random).variation();
     }
 
-    /** The first lab clone of an animal's genome with no morph: a morph parts no colours. */
-    private static DinoData cloneWithNoMorph(GameTestHelper helper, Dinosaur mother) {
-        DinoData genome = mother.getDinoData().toBredYoung();
-        for (long seed = 0; seed < MAX_SHADE_EGGS; seed++) {
-            DinoData clone =
-                    CloneRoll.roll(
-                            genome,
-                            mother.getSpeciesData(),
-                            EggOrigin.LAB,
-                            RandomSource.create(HashCommon.mix(seed)));
-            if (clone.variation().morph() == Morph.NONE) {
-                return clone;
-            }
-        }
-        throw helper.assertionException(
-                Component.literal("each of " + MAX_SHADE_EGGS + " clones has a morph"));
+    /** A lab clone of the genome that an animal's young takes over. */
+    private static DinoData labClone(Dinosaur mother) {
+        return CloneRoll.roll(
+                mother.getDinoData().toBredYoung(),
+                mother.getSpeciesData(),
+                labEgg(),
+                RandomSource.create(1));
+    }
+
+    /** The hatch of a lab egg; the id counts for the horns of a Triceratops only. */
+    private static HatchInput labEgg() {
+        return HatchInput.of(BABY, EggOrigin.LAB);
     }
 
     /**
@@ -667,7 +876,7 @@ public final class GenomeHatchGameTests {
     /** A rolled value with the given gender and risk behaviour, and no other change. */
     private static CloneVariation rolled(Gender gender, RiskBehaviour riskBehaviour) {
         return new CloneVariation(
-                Map.of(), 1, Morph.NONE, Optional.of(gender), riskBehaviour, Map.of(), Map.of());
+                Map.of(), 1, Optional.of(gender), riskBehaviour, Map.of(), Map.of());
     }
 
     /** A Velociraptor genome at 100 %, as the Sequencer makes it. */

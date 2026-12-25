@@ -2,8 +2,31 @@
     "required": true,
     "package": "net.dumbcode.projectnublar.mixin",
     "compatibilityLevel": "JAVA_25",
-    "mixins": ["EntityTypeTrackingMixin", "ItemEntityMixin", "LeavesBlockMixin", "ServerLevelBlockChangeMixin"],
-    "client": ["ClientLanguageMixin", "ClientPacketListenerMixin", "HudMixin"],
+    "mixins": [
+        "EntityTypeTrackingMixin",
+        "ItemEntityMixin",
+        "LeavesBlockMixin",
+        "ServerLevelBlockChangeMixin",
+        "VehicleDismountMixin",
+        "VehicleItemPickupMixin",
+        "VehicleMovePacketMixin",
+        "VehicleStabMixin"
+    ],
+    "client": [
+        "AbstractClientPlayerMixin",
+        "AvatarRendererMixin",
+        "CameraMixin",
+        "ClientLanguageMixin",
+        "ClientPacketListenerMixin",
+        "HudMixin",
+        "HumanoidModelMixin",
+        "InventoryScreenMixin",
+        "ItemInHandRendererMixin",
+        "LivingEntityRendererMixin",
+        "MinecraftMixin",
+        "SectionCompileCountMixin",
+        "VehicleLightPacketMixin"
+    ],
     "injectors": {
         "defaultRequire": 1
     }

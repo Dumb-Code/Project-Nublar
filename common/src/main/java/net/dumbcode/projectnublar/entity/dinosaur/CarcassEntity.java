@@ -6,9 +6,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.CarcassRules;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -60,7 +65,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Only {@link #takeShare} changes the pool: no blow, arrow, fire or blast does. A carcass that
  * burns gives cooked meat from then on. The ages come from the game time, so nothing counts per
- * tick and nothing is sent while the carcass lies there.
+ * tick and nothing is sent while the carcass lies there. The vitiligo of the animal spreads no
+ * more: the carcass keeps the step of the death.
  *
  * <p>Game-thread only. The server owns the values; a client reads the synced ones to draw it.
  */
@@ -134,6 +140,9 @@ public final class CarcassEntity extends Entity {
     /** Client: the animal that the renderer draws ({@link #displayAnimal}). */
     private @Nullable Dinosaur displayAnimal;
 
+    /** Client: the model that {@link #displayAnimal} drew when the renderer laid it down. */
+    private @Nullable Identifier displayModel;
+
     private final RemainsRoller remainsRoller;
 
     /**
@@ -189,7 +198,7 @@ public final class CarcassEntity extends Entity {
         float pool = CarcassRules.startPool(dead.getSpeciesData().stats().hunger(), fraction);
         this.entityData.set(SPECIES, EntityType.getKey(dead.getType()).toString());
         // The stored genome must never change in place (DataSerializerInit).
-        this.entityData.set(GENOME, dead.getDinoData().copy());
+        this.entityData.set(GENOME, VitiligoWatch.genomeOfBody(dead));
         this.entityData.set(ANIMAL_ID, Optional.of(dead.getUUID()));
         this.entityData.set(GROWTH_FRACTION, (float) fraction);
         this.entityData.set(SIZE_RATIO, (float) BodyMass.sizeRatio(dead));
@@ -497,60 +506,111 @@ public final class CarcassEntity extends Entity {
     }
 
     /**
-     * Returns what a tint step multiplies the colour of each pass with no layer colour by.
+     * Client: returns the genome that this carcass shows at a tint step: the whole genome of the
+     * dead animal, with darker colours. Allocates: the renderer calls it once per step.
      *
      * @param step the tint step, 0 to 3
-     * @return the brightness, 1 for a fresh carcass
-     */
-    public static float brightness(int step) {
-        return CarcassRules.brightness(step);
-    }
-
-    /**
-     * Client: returns the genome of the animal with the layer colours of a tint step. The recolour
-     * reads a layer's colour as a hue and two shifts, which a factor on the vertex colour would
-     * break, so the darker colour goes in where the shifts are made. Allocates: the renderer calls
-     * it once per step.
-     *
-     * @param step the tint step, 0 to 3
-     * @return the genome to draw, a new one from step 1
      */
     public DinoData displayGenome(int step) {
-        DinoData genome = this.entityData.get(GENOME);
-        if (step == 0 || this.species == null || genome.modelColours().isEmpty()) {
-            return genome;
-        }
-        SpeciesProjection projection = Dinosaur.speciesProjection(this.species);
-        String variant = genome.lookChoices().phenotype().modelVariant();
-        Map<VariantLayer, LayerColour> colours = new HashMap<>();
-        for (Map.Entry<String, LayerColour> entry : genome.modelColours().entrySet()) {
-            VariantLayer painted = VariantLayer.ownSet(entry.getKey());
-            int paintedRgb =
-                    projection == null
-                            ? LayerColour.MAX_RGB
-                            : projection.paintedOf(painted, genome.gender());
-            colours.put(
-                    new VariantLayer(variant, entry.getKey()),
-                    CarcassRules.tinted(entry.getValue(), paintedRgb, step));
-        }
-        return genome.withLayerColours(colours);
+        SpeciesProjection projection =
+                this.species == null ? null : Dinosaur.speciesProjection(this.species);
+        return displayGenome(this.entityData.get(GENOME), projection, step);
     }
 
     /**
-     * Client: returns the animal that the renderer draws for this carcass; null before the first.
+     * Returns the genome that the carcass of an animal shows at a tint step. Each saved colour, of
+     * the player and of the hatch, gets darker and duller, and stays with its own skin set. The
+     * skin set, the layer picks and all other values are those of the animal.
+     *
+     * <p>The recolour reads a saved colour as a hue and two shifts, which a factor on the finished
+     * texel would break, so the darker colour goes in where the shifts are made. The skin darkens
+     * the layers with no saved colour, and every layer of an animal of {@link #darkensInSkin}.
+     *
+     * @param genome the genome of the dead animal; it does not change
+     * @param projection what the server sent of its species, or null before that
+     * @param step the tint step, 0 to 3
+     * @return the genome to draw: {@code genome} itself when no colour of it changes
+     */
+    public static DinoData displayGenome(
+            DinoData genome, @Nullable SpeciesProjection projection, int step) {
+        CloneVariation rolled = genome.variation();
+        boolean hasColours = !genome.layerColours().isEmpty() || !rolled.layerColours().isEmpty();
+        if (step == 0 || !hasColours || darkensInSkin(genome)) {
+            return genome;
+        }
+        Gender sex = genome.gender();
+        // The colours of the player and of the hatch stay apart: one map could get too large.
+        CloneVariation darkened =
+                new CloneVariation(
+                        rolled.statFactors(),
+                        rolled.sizeFactor(),
+                        rolled.gender(),
+                        rolled.riskBehaviour(),
+                        rolled.randomGenePercents(),
+                        tinted(rolled.layerColours(), projection, sex, step),
+                        rolled.horns(),
+                        rolled.yellowTips(),
+                        rolled.coloursEdited(),
+                        rolled.pigmentLook());
+        return genome.withLayerColours(tinted(genome.layerColours(), projection, sex, step))
+                .withVariation(darkened);
+    }
+
+    /**
+     * Returns whether the baked skin of a carcass darkens every layer of an animal, and {@link
+     * #displayGenome} none: the animal shows a pigment condition, or it has vitiligo or is a
+     * chimera. The change of its colours starts from the saved ones, so they get darker after it.
+     *
+     * @param genome the genome of the animal
+     */
+    public static boolean darkensInSkin(DinoData genome) {
+        PigmentLook look = genome.variation().pigmentLook();
+        return !genome.pigment().shown().isEmpty()
+                || look.vitiligo().isPresent()
+                || look.chimera().isPresent();
+    }
+
+    /** Returns the colours of a tint step, each under its own skin set and layer. */
+    private static Map<VariantLayer, LayerColour> tinted(
+            Map<VariantLayer, LayerColour> colours,
+            @Nullable SpeciesProjection projection,
+            Gender sex,
+            int step) {
+        List<SkinSet> sets = projection == null ? List.of() : SkinSets.of(projection.skins());
+        Map<VariantLayer, LayerColour> tinted = new HashMap<>();
+        for (Map.Entry<VariantLayer, LayerColour> entry : colours.entrySet()) {
+            int paintedRgb = LayerColour.MAX_RGB;
+            if (projection != null) {
+                VariantLayer saved = entry.getKey();
+                // A layer of a set that is gone draws the file of the base set.
+                String set = SkinSets.resolve(sets, saved.variant()).id();
+                paintedRgb = projection.paintedOf(new VariantLayer(set, saved.layer()), sex);
+            }
+            tinted.put(entry.getKey(), CarcassRules.tinted(entry.getValue(), paintedRgb, step));
+        }
+        return tinted;
+    }
+
+    /**
+     * Client: returns the animal that the renderer draws for this carcass. Null before the first,
+     * and when the animal now draws another model than the one that it lay down with, as after a
+     * reload of the data packs: the time of the animal stands still, so its death clip would start
+     * from the new file and never end, and the dead animal would stand. No allocation.
      */
     public @Nullable Dinosaur displayAnimal() {
-        return this.displayAnimal;
+        Dinosaur animal = this.displayAnimal;
+        return animal != null && animal.drawnModel().equals(this.displayModel) ? animal : null;
     }
 
     /**
      * Client: keeps the animal that the renderer made for this carcass. The carcass keeps it, so
      * that it goes with the carcass and with the level.
      *
-     * @param animal the display animal, which is in no world
+     * @param animal the display animal, which is in no world and lies in the last frame of its clip
      */
     public void setDisplayAnimal(Dinosaur animal) {
         this.displayAnimal = animal;
+        this.displayModel = animal.drawnModel();
     }
 
     // The save.

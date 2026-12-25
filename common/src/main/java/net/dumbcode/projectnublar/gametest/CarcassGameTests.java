@@ -6,11 +6,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
@@ -723,6 +734,92 @@ public final class CarcassGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A piebald Velociraptor that carries albino, of a skin set that is not the base set, with a
+     * belly of the base set. Its carcass has each of these values after a save and a load, and the
+     * colours of a piebald carcass stay as they are for the skin to darken.
+     */
+    public static void aCarcassKeepsThePigmentGenesAndTheSkinSetOverSaveAndLoad(
+            GameTestHelper helper) {
+        PigmentGenes genes =
+                PigmentGenes.NORMAL
+                        .with(PigmentGene.CELLS, PigmentCondition.PIEBALD, PigmentCondition.PIEBALD)
+                        .with(PigmentGene.DARK, PigmentCondition.NORMAL, PigmentCondition.ALBINO);
+        PigmentLook look =
+                new PigmentLook(
+                        new PigmentLook.HalfLook(
+                                0.75,
+                                1234,
+                                Optional.of(
+                                        new PigmentLook.Piebald(PiebaldPattern.SPLASHES, 9, 0.4)),
+                                0),
+                        Optional.empty(),
+                        Optional.empty());
+        LayerPicks picks =
+                new LayerPicks(
+                        Map.of("base", "sorna"),
+                        List.of(new VariantLayer("sorna", "back"), VariantLayer.ownSet("belly")));
+        Map<VariantLayer, LayerColour> colours =
+                Map.of(new VariantLayer("sorna", "back"), LayerColour.of(0xC86432));
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        DinoData genome =
+                DefaultBase.cleanGenome(type)
+                        .withPigment(genes)
+                        .withLookChoices(sornaLook(picks))
+                        .withVariation(rolledMale(colours, look));
+        Dinosaur animal =
+                GrowthGameTests.place(
+                        helper,
+                        GrowthGameTests.create(helper, type),
+                        GrowthGameTests.MIDDLE,
+                        genome,
+                        1);
+        CarcassEntity.spawnFrom(animal);
+        animal.discard();
+        CarcassEntity carcass = onlyCarcass(helper);
+        CompoundTag saved = save(helper, carcass);
+        carcass.discard();
+
+        CarcassEntity loaded = load(helper, saved);
+
+        for (int step = 0; step < 4; step++) {
+            DinoData shown = loaded.displayGenome(step);
+            String when = " at step " + step;
+            helper.assertValueEqual(shown.pigment(), genes, "the pigment genes" + when);
+            helper.assertValueEqual(
+                    shown.variation().pigmentLook(), look, "the strength and the patches" + when);
+            Phenotype phenotype = shown.lookChoices().phenotype();
+            helper.assertValueEqual(phenotype.modelVariant(), "sorna", "the skin set" + when);
+            helper.assertValueEqual(
+                    phenotype.layers().orElseThrow(), picks, "the layer picks" + when);
+            helper.assertValueEqual(
+                    shown.variation().layerColours(), colours, "the rolled colours" + when);
+            helper.assertValueEqual(shown.gender(), Gender.MALE, "the sex" + when);
+        }
+        succeed(helper);
+    }
+
+    private static LookChoices sornaLook(LayerPicks picks) {
+        Phenotype phenotype =
+                new Phenotype(Optional.of("sorna"), Optional.empty(), Optional.of(picks));
+        return new LookChoices(phenotype, Optional.empty(), Optional.empty(), List.of());
+    }
+
+    private static CloneVariation rolledMale(
+            Map<VariantLayer, LayerColour> colours, PigmentLook look) {
+        return new CloneVariation(
+                Map.of(),
+                1,
+                Optional.of(Gender.MALE),
+                RiskBehaviour.NONE,
+                Map.of(),
+                colours,
+                Optional.empty(),
+                false,
+                false,
+                look);
+    }
+
     /** 0xC86432 times 0.7 is 0x8C4623, and step 2 keeps 0.6 of the saturation. */
     public static void aDarkenedCarcassHasDarkerLayerColours(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
@@ -919,6 +1016,14 @@ public final class CarcassGameTests {
         // A new carcass of its own, so that the old one's removal cannot get in its way.
         tag.remove("UUID");
         return tag;
+    }
+
+    /** Saves the one carcass of the arena, takes it out of the level and loads it again. */
+    static CarcassEntity reload(GameTestHelper helper) {
+        CarcassEntity carcass = onlyCarcass(helper);
+        CompoundTag saved = save(helper, carcass);
+        carcass.discard();
+        return load(helper, saved);
     }
 
     private static CarcassEntity load(GameTestHelper helper, CompoundTag saved) {

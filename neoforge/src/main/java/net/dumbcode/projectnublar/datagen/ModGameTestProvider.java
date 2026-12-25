@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
+import net.dumbcode.projectnublar.gametest.vehicle.SlowVehiclesEnvironment;
+import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
@@ -40,10 +42,11 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Generates the vanilla GameTest data of the mod: one test instance per test function of
- * {@link GameTestInit}, {@link GeneTestInit} and {@link PowerTestInit}
+ * {@link GameTestInit}, {@link GeneTestInit}, {@link PowerTestInit} and {@link VehicleTestInit}
  * ({@code data/projectnublar/test_instance/<id>.json}) and the mod's test environments
  * ({@code data/projectnublar/test_environment/<name>.json}).
  *
@@ -70,6 +73,9 @@ import java.util.stream.Collectors;
  * ({@link #SERVER_CONFIG_ENVIRONMENTS}). A test whose herd is larger than its species file allows
  * swaps the species record, and its environment puts the record back
  * ({@link #SPECIES_RECORD_ENVIRONMENTS}, {@link #SCALE_SCENE_ENVIRONMENTS}).
+ *
+ * <p>The vehicle tests have a list of their own ({@link #VEHICLE_TESTS}). Those that drive have one
+ * environment each, and those whose run must fit the arena get the slow top speeds.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -240,6 +246,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("ahungrypackwithnopreystartsaroamingjourneywhenoneisdue"),
                     environment("apackattheedgeoftheloadedlandstartsnojourneyforwhatitcannotknow"),
                     environment("apackthatfindsacarcassbehindarivergatherstherebeforeitsjourneyends"),
+                    environment("timeaddmovestheclockbyitsticksandsendsonepacket"),
+                    environment("vehicle_thelightsgoonatnightwithadriverandoffwithnone"),
+                    environment("vehicle_thekeyholdsthelightsoffuntilthedrivergetsout"),
+                    environment("vehicle_nolightblockeverexistsontheserver"),
+                    environment("vehicle_asavedvehiclekeepsitslightsandthehandontheswitch"),
+                    environment("vehicle_anewdriverinthesametickgetslightsthatworkbythemselves"),
                     environment("arestendsexactlyatthemaximumofthestamina"),
                     environment("acarcasshastheageandthetimeofthedeath"),
                     environment("adeadanimalkeepsitsageuntilitlivesagain"),
@@ -248,6 +260,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("abackwardtimesetaddsnothing"),
                     environment("thenetherreadstheoverworldclock"),
                     environment("anightssleepgrowsababyvelociraptor"),
+                    environment("theclientcomputesthesamestepastheserver"),
                     environment("adinosaurthatdrinkseachdaylivespastdaythree"),
                     environment("ahatchlingeatsanddrinksatonceafterthehatch"),
                     environment("aspeedgeneofthirtypercentmovesthirtypercentfaster"),
@@ -516,6 +529,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("withmobgriefingoffthepathgoesoverthelilypads"),
                     environment("withmobgriefingoffnothingbreaksandalogstayssolid"));
 
+    /**
+     * The environment of the vehicle test that needs PvP off. Vanilla sets the game rule when its
+     * batch starts and puts it back at its end.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> NO_PVP =
+            environment(VehicleTestInit.id("withPvpOffNoJeepHurtsOrThrowsAPlayer"));
+
     /** The environment of the tests that only need {@code growth.enabled} off. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH_OFF =
             environment("growth_off");
@@ -547,6 +567,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     Map.entry(environment("growsonfromitwhengrowthgoesonagain"),
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles"),
+                            new ServerConfigTestEnvironment("growth.enabled", "false")),
+                    Map.entry(environment("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges"),
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("withaminimumgrowthofzeroanewborncarcassleavesbones"),
                             new ServerConfigTestEnvironment("body.remains_min_growth", "0")),
@@ -732,6 +754,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             optionalHerdTest("herdtravelsalongtrail", HerdScenes.FIELD, 3200),
             herdTest("herdcrossesforest", HerdGameTests.FOREST, 4000),
             new TestEntry("scalefollowsgrowthstage", HerdGameTests.ARENA, 100, SCALE_SWITCH, true),
+            speciesTest("thedebugsticknamestheskinsetthecopiesandthelook"),
             // Under an open sky: the adult Brachiosaurus is higher than vanilla's barrier roof.
             new TestEntry("summoneddinosaurtakesspeciesstats", HerdGameTests.ARENA, SPECIES_TEST_TICKS,
                     environment("summoneddinosaurtakesspeciesstats"), true, true),
@@ -749,6 +772,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("needtimesandcountssurvivesaveandload"),
             fossilTest("everybiomegroupholdsabiome", 20),
             fossilTest("vanillabiomesresolvetothespecgroups", 20),
+            fossilTest("thefivepigmenttagsholdtheirvanillabiomes", 20),
+            fossilTest("aminedlushcavesfossilandamberremembertheirbiomeandamovedoredoesnot", 20),
             fossilTest("amberoredropsamberwithitsorigin", 20),
             fossilTest("ambertooltiphidesthespecies", 20),
             fossilTest("everyspecieshasablockforitspiecesonly", 20),
@@ -1575,6 +1600,22 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("abredyoungneverrunsthefamilydraw"),
             speciesTest("abredyoungkeepstwocloseinheritedcolours"),
             speciesTest("ananimalsavedbeforeloadswithitscolours"),
+            // The rolled horns and the mark of an edited colour in the save (F2.4).
+            speciesTest("ahatchedtriceratopskeepsitshornsoversaveandload"),
+            speciesTest("colourseditedsurvivessaveandload"),
+            // The pigment genes and the look of a bred young (F2.4). The second one prints two eggs
+            // and hatches one; the third one replaces a species record.
+            speciesTest("aclonekeepsitscopiesanditslookoversaveandload"),
+            configuredMachineTest("beginwritesthepullofthedriveintotheegg", 200),
+            speciesTest("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth"),
+            // Vitiligo and chimeras (F2.4). The client test skips a night. The carcass test waits
+            // for a death clip and 300 ticks more.
+            growthTest("anadultwithastartedvitiligokeepsitoversaveandload", 40),
+            growthTest("anadultthatmissedtodaydoesnotrollagainaftersaveandload", 40),
+            speciesTest("achimerakeepsitssecondhalfanditseyeoversaveandload"),
+            clockTest("theclientcomputesthesamestepastheserver", 40),
+            growthTest("acarcasskeepsthevitiligostepofthedeath", 800),
+            growthTest("aheldanimalcountsitsadultdaysbyitsage", 20),
             // Placed eggs run alone. A blocked or refused hatch retries after 100 ticks.
             speciesTest("usinganeggonatopfaceplacesoneeggandtakesoneitem"),
             speciesTest("aneggwithnogenomeisnotplacedandstaysinthehand"),
@@ -1662,6 +1703,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // GeneTestInit. The reload test replaces the species records, so it runs alone.
             machineTest("awishofanoldversionisrefusedandgetstheview", 20),
             machineTest("astalerefusalsyncsthegenomeandtheretryisstored", 20),
+            machineTest("awishofanotherdriveisrefusedalsoonthenewview", 20),
             machineTest("apresetofanoldversionisrefused", 20),
             machineTest("twoeditsinarowbothpass", 20),
             machineTest("otherdrivedataraisetheversion", 60),
@@ -1900,6 +1942,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("therowthepreviewandthetubehaveonevariant", 200),
             machineTest("adriveswapdropsthepickatsynthesis", 100),
             machineTest("anuntouchedsequencerprintsthebiomevariant", 100),
+            // The skin set of the fossil biome (F2.4), registered by GeneTestInit. Up to four runs.
+            machineTest("avelociraptorfromdesertfossilsisnublarandonefrombadlandsfossilsissorna", 300),
+            machineTest("agallimimusmostlyfrombadlandsshowsthesecondsetandwithequaldnathebaseset", 200),
+            machineTest("overtwentymalesornacloneseachistheplainsornasetwithnolayerpicks", 100),
             machineTest("thepartsgooninanyorderafterthebase", 400),
             machineTest("apartwithnobaseisnotplaced", 400),
             machineTest("anunfinishedprinteropensnoscreenandtakesnothingfromahopper", 400),
@@ -1965,6 +2011,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("anidleprinterislitbyitsownbasedraw", 40),
             machineTest("afullhopperunderawaitingeggsendsnosync", 200),
             machineTest("arefusedbegintakesnobase", 100),
+            // The edits belong to the drive that they were made on, registered by GeneTestInit. Two
+            // runs, then three.
+            machineTest("theeditsstaywiththeirdriveatbegin", 200),
+            machineTest("adrivewithoutthebaseprintsitsowndinosaur", 200),
+            machineTest("arollonanotherdriveisforacleananimal", 20),
+            machineTest("apresetonanotherdriveisunderitsowndinosaur", 20),
+            machineTest("arollisforthedinosaurthatthepageshows", 20),
+            machineTest("apresetisunderthedinosaurthatthepageshows", 20),
+            machineTest("onitsowndrivethestoreddinosaurdecides", 20),
             machineTest("adriveat99percentdropsthekeptpickandstoresthehealthedit", 20),
             // The named-variant log line and the debug preset command (F1.5b Task 26). Both
             // change the species records, so each runs alone.
@@ -2061,6 +2116,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
             ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimehalves", 40),
             ownGrowthTest("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges", 40),
             ownGrowthTest("asavewiththeoldgrowthtimeloadswiththesamefraction", 40),
             ownGrowthTest("anoldsavewithnogrowthtimetakesthetimeoftoday", 40),
             ownGrowthTest("anewbaseheightchangestheratioofananimalwhoseheightstays", 40),
@@ -2261,6 +2317,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ahungrytriceratopsignoresit", 140),
             dryGrowthTest("acarcasssurvivessaveandload", 200),
             growthTest("adarkenedcarcasshasdarkerlayercolours", 20),
+            growthTest("acarcasskeepsthepigmentgenesandtheskinsetoversaveandload", 20),
             growthTest("nobloworblastusesupacarcass", 60),
             dryGrowthTest("aburningcarcasslosesnomeat", 140),
             growthTest("akilledcarcassgoeswithnodrops", 20),
@@ -3144,7 +3201,670 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             ownGrowthTest("aherdthatwalkstotheedgeofthelandloadsnochunk", 4000),
             ownGrowthTest("aherdthatgrazesattheedgeofthelandpicksnospotthatdoesnottick", 1500),
             ownGrowthTest("ahunterattheedgeofthelandloadsnochunk", 400),
-            trackTest("avelociraptorwithagroupmatestillhunts", 900));
+            trackTest("avelociraptorwithagroupmatestillhunts", 900),
+            // The size, movement and clips of a skin set (F2.4).
+            ownGrowthTest("asetwithelevententhsoftheheightiselevententhsastallwithscalemodeonandoff", 20),
+            ownGrowthTest("ananimalwithadroppedidhasthespeciesprofileandkeepsitsid", 100),
+            ownGrowthTest("afemaledilophosaurusistenpercenttallerthanamale", 20),
+            ownGrowthTest("amaletyrannosaurusisastallasitsspecies", 20),
+            ownGrowthTest("asetwithitsownmodelneedstheroomofthatmodel", 20),
+            trackTest("asetwithitsownrunspeedrunsatit", 300),
+            ownGrowthTest("asetwithitsownturnrateturnsatitonbothsides", 20),
+            ownGrowthTest("aoneshotontheserverlastsaslongastheclipofthemodel", 100),
+            ownGrowthTest("eachbetasetislistedwithitsrowsforbothsexes", 20),
+            ownGrowthTest("asornavelociraptorhasitsownmodelfiles", 20),
+            ownGrowthTest("anotherbaseheightleavesbothraptorsintheirhitbox", 40),
+            ownGrowthTest("ananimalgetsupforaslongastheclipofitsmodel", 400),
+            ownGrowthTest("themalesornasethasthequillrowandthefemalehasnot", 20),
+            ownGrowthTest("eachoftheeightmaleraptorlookspassesthelayercheck", 20),
+            configuredMachineTest("apigmentpickandatippickhatchaspickedandsurvivesaveandload", 200),
+            ownGrowthTest("asetwithitsownmodelplaysonlytheclipsofitsfile", 120));
+
+    /** The shared environment of the vehicle tests that drive nowhere and change no config. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =
+            environment("vehicles");
+
+    /** What the name of each environment with slow vehicles starts with; the test id follows. */
+    private static final String SLOW_VEHICLES = "slow_";
+
+    /**
+     * The tests of the vehicles (F4.3). To add one, write one line here with the method name as it
+     * stands in the code, and one line in {@link VehicleTestInit}: {@link #vehicleTest} for a test
+     * that drives nowhere, {@link #drivingTest} for one that drives, {@link #slowDrivingTest} for
+     * one that needs {@link SlowVehiclesEnvironment}. The three make the id, with its prefix.
+     */
+    private static final List<TestEntry> VEHICLE_TESTS = List.of(
+            // The types, the sections, the save and the rig (Task 4).
+            vehicleTest("aSummonedJeepHasEightSectionsAndATruckFourteenEachIndexOnce", 100),
+            vehicleTest("theSectionsGoWhenTheVehicleIsRemoved", 20),
+            drivingTest("aTruckAcrossTwoChunksLosesAndGetsBackItsSectionsThroughAnUnloadAndAReload",
+                    HerdGameTests.ARENA, 1200),
+            drivingTest("theTailGoesTooWhenOnlyTheChunkOfTheVehicleUnloads",
+                    HerdGameTests.ARENA, 1200),
+            drivingTest("aPlayerWhoComesAfterADriveGetsEachSectionAtItsPlaceNow",
+                    HerdGameTests.ARENA, 400),
+            vehicleTest("aTeleportTakesTheSectionsAlongInTheSameTick", 20),
+            drivingTest("theRigFailsWhenTheServerDropsEveryMove", HerdGameTests.ARENA, 100),
+            vehicleTest("aHalfBuiltTruckKeepsItsSectionsToo", 100),
+            vehicleTest("aVehicleKeepsPartsPartOrderVariationAndDyeThroughASave", 20),
+            vehicleTest("aVehicleWithABrokenSaveLoadsWithStartValues", 20),
+            vehicleTest("aVehicleNeverLeavesWithItsOnlyRider", 20),
+            vehicleTest("aRiderWithNoSeatGetsHisSavedSeatElseTheFirstFreeOne", 20),
+            vehicleTest("aCowDoesNotBoardAndDoesNotShoveAVehicle", 100),
+            vehicleTest("aTruckKilledByCommandDropsEachStackOnce", 20),
+            vehicleTest("fireCactusAndAnArrowDoNotHarmAVehicle", 100),
+            vehicleTest("anArrowFliesThroughAVehicleAndItsSections", 100),
+            vehicleTest("aBlockCannotBePlacedInsideTheCabOrTheTailButAboveTheOpenDeck", 20),
+            vehicleTest("aWarmedHandlingCacheFollowsTheSlowEnvironmentAndIsBackAfterIt", 20),
+            vehicleTest("aReloadOfTheConfigReachesTheKeptValuesOfBothVehicles", 20),
+            drivingTest("theRigsConnectedDriverGetsAMoveAccepted", HerdGameTests.ARENA, 100),
+            drivingTest("aConnectedDriverPressesThePlateThatHeDrivesOver",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aPlayerNearAVehicleGetsItWithItsSections", HerdGameTests.ARENA, 400),
+            drivingTest("anActionOfASpectatorOrOfAPlayerOutsideDoesNothing",
+                    HerdGameTests.ARENA, 100),
+            // Building and taking back (Task 5).
+            vehicleTest("aJeepIsBuiltFromBodyFourWheelsAndSeats", 20),
+            vehicleTest("aPlacedJeepBodyStandsAheadOfThePlayerWithItsNoseAway", 20),
+            vehicleTest("aPlacedTruckChassisStandsAheadOfThePlayerAndHeIsInNoSection", 20),
+            vehicleTest("aClickOnASlabSetsTheHeightAndTheGameEventStaysAtTheClick", 20),
+            vehicleTest("aTruckIsBuiltFromChassisSixWheelsCabDeckAndSeatsWithWheelsCabAndDeckInAnyOrder",
+                    20),
+            vehicleTest("truckSeatsBeforeTheCabDoNothingAndNameTheCab", 20),
+            vehicleTest("aCabOnAJeepDoesNothing", 20),
+            vehicleTest("aFifthWheelOnAJeepDoesNothingAndStaysInTheHand", 20),
+            vehicleTest("seatsBeforeTheWheelsDoNothing", 20),
+            vehicleTest("aBodyDoesNotPlaceWhereAWallStandsAtTheTruckTail", 20),
+            vehicleTest("aCabDoesNotGoOnUnderALowBeam", 20),
+            vehicleTest("aRearWheelClickedThroughASectionGoesOnAtTheRear", 20),
+            vehicleTest("aPlaceBesideTheClickedSectionPutsNoWheelOn", 20),
+            vehicleTest("aHalfBuiltJeepTakesNoDyeAndNoRider", 20),
+            vehicleTest("threeWrenchClicksGoThroughTheVariationsAndBack", 20),
+            vehicleTest("theVariationStaysAfterAReload", 20),
+            vehicleTest("aSoftTopDoesNotCloseUnderACeilingOfTwoBlocks", 20),
+            vehicleTest("theWrenchChangesNothingOnATruck", 20),
+            vehicleTest("wheelsFittedInTheOrderFourOneThreeTwoComeOffInTheOrderTwoThreeOneFourAlsoAfterAReload",
+                    20),
+            vehicleTest("theCabComesOffOnlyAfterTheSeatsAndTheGoodsDropBeforeTheDeck", 20),
+            vehicleTest("theWrenchTakesTheBodyOffLastWithItsNameAndTheVehicleIsGone", 20),
+            vehicleTest("theWrenchTakesNothingOffAVehicleWithARiderAndSaysSo", 20),
+            vehicleTest("theWrenchGivesThePartAlsoWithEntityDropsOff", 20),
+            vehicleTest("aDiscDropsOnceWithTheFirstPartThatComesOff", 20),
+            vehicleTest("fiveHitsBreakAParkedJeepIntoItsSixPartsEachOnce", 200),
+            vehicleTest("aFifthHitThreeSecondsLateDoesNotBreakIt", 200),
+            vehicleTest("oneSwingThroughTwoSectionsCountsOnce", 100),
+            vehicleTest("hitsOfTwoPlayersCountTogether", 100),
+            vehicleTest("aCreativeHitDropsTheGoodsAndTheDiscOfATruckAndNoPart", 20),
+            vehicleTest("aTruckDropsItsGoodsBeforeItsParts", 100),
+            vehicleTest("fiveHitsGiveTheGoodsAlwaysAndThePartsOnlyWithEntityDropsOn", 100),
+            vehicleTest("killDropsTheGoodsAndNoPartWithEntityDropsOnAndOff", 20),
+            vehicleTest("aVehicleWithARiderDoesNotBreak", 200),
+            vehicleTest("aRollingJeepWithNobodyInItIsNotTakenApart", 20),
+            vehicleTest("aFallingOrSlidingJeepWithNobodyInItIsNotTakenApart", 200),
+            vehicleTest("noExplosionArrowOrMobBreaksAVehicle", 20),
+            vehicleTest("redDyeColoursTheBodyAndCostsOneDye", 20),
+            vehicleTest("theSameDyeAgainCostsNothing", 20),
+            vehicleTest("aBodyDyeAndAStripeDyeHoldTogetherThroughAReload", 20),
+            vehicleTest("aDyeColoursTheCamouflageOfATruckAlsoWithSneak", 20),
+            vehicleTest("aWetSpongeClearsTheColourAndStaysWet", 20),
+            vehicleTest("aPlayerWhoMayNotBuildCannotDyeAVehicle", 20),
+            vehicleTest("aPlayerWithAStickInHisHandBoards", 20),
+            // The mover (Task 6).
+            vehicleTest("aWallAtTheNoseTheMiddleAndTheTailStopsTheTruckStraightAndAtASlant", 20),
+            vehicleTest("aPostAtOneCornerStopsATruckAtFortyFiveDegrees", 20),
+            vehicleTest("anEndRodUnderTheMiddleStopsATruckAtFortyFiveDegrees", 20),
+            vehicleTest("aLowBeamOverTheMiddleStopsTheCabAndLetsTheDeckPass", 20),
+            vehicleTest("theJeepStopsWithItsTailAtAWallAndNotInIt", 20),
+            vehicleTest("aLedgeUnderOnlyTheFrontLiftsTheWholeVehicle", 20),
+            vehicleTest("aCeilingOneBlockAboveTheJeepStopsItsStepUp", 20),
+            vehicleTest("aLowCeilingOverOnlyTheRearStopsTheStepUp", 20),
+            vehicleTest("aTwoBlockWallIsNotClimbed", 20),
+            vehicleTest("aTurnIntoAWallIsNotTaken", 20),
+            vehicleTest("aBodyFitsBesideAWallAndNotInIt", 20),
+            vehicleTest("aTruckWithOnlyItsEndsOnBlocksStands", 20),
+            vehicleTest("aJeepThatComesDownOnAPillarUnderItsMiddleStandsOnIt", 20),
+            vehicleTest("aTruckAndAJeepDriveFromAPathThroughALowDoor", 20),
+            vehicleTest("aVehicleWaitsBeforeAPlaceThatIsNotLoaded", 20),
+            vehicleTest("twoVehiclesThatMeetAtASlantStayApartAndCanDriveAway", 20),
+            vehicleTest("aJeepWithNoRoomToTurnShiftsByAFifthOfABlockAndIntoNoWall", 20),
+            // The server's guard (Task 6).
+            drivingTest("anHonestJeepAtTopSpeedIsNeverSetBack", HerdGameTests.TRACK, 100),
+            drivingTest("anHonestBoostedJeepWithFourLatePacketsInOneTickIsNeverSetBack",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("anHonestDriftAndItsReleaseOnTheTruckAreNeverSetBack",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("anHonestJeepUpALedgeDownALedgeAndOffAThreeBlockCliffIsNeverSetBack",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("withARoadSpeedFactorOfOnePointTwoAnHonestJeepIsNeverSetBack",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aMoveOfTwentyBlocksAfterStandingStillIsSetBack",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("drivingAboveTheGuardSpeedIsSetBackWithinTwentyTicks",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aRefusedPacketGivesNoAllowanceBack", HerdGameTests.TRACK, 100),
+            drivingTest("aTurnBeyondTheTurnAllowanceIsSetBack", HerdGameTests.ARENA, 100),
+            drivingTest("aPoseWithItsTailATenthOfABlockInAWallIsSetBack",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aMoveThroughAWallIsSetBackAlthoughBothEndsAreFree",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aPoseInsideAnotherVehicleIsSetBack", HerdGameTests.ARENA, 100),
+            drivingTest("aJeepThatABlockWasPutIntoDrivesOutOfIt", HerdGameTests.ARENA, 100),
+            drivingTest("aClimbInTheAirNeverPassesSevenAndAHalfBlocksAboveTheLastStandingPlace",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("hoveringIsSetBackOnceTheCeilingHasFallenBelowIt",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aFalseOnGroundInThePacketChangesNothing", HerdGameTests.ARENA, 100),
+            drivingTest("aPassengersMovePacketChangesNothing", HerdGameTests.ARENA, 100),
+            drivingTest("theFirstPacketsAfterASeatChangeChangeNothing", HerdGameTests.ARENA, 100),
+            drivingTest("anInfiniteYawNeverReachesTheGuard", HerdGameTests.ARENA, 100),
+            drivingTest("anInfinitePlaceIsRefused", HerdGameTests.ARENA, 100),
+            drivingTest("aValidMoveAfterARefusedOneIsCommitted", HerdGameTests.TRACK, 100),
+            drivingTest("aRefusalSendsTheServersPlaceAndYawToTheDriver",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("twoConnectedJeepsThatDriveAtEachOtherInOneTickEndApart",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("anHonestJeepWithTenLatePacketsInOneTickIsNeverSetBack",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("anHonestJeepOverTheSideOfARaisedRoadIsNeverSetBackAndDoesNotShake",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aJeepThatSinksInWaterIsNeverSetBack", HerdGameTests.ARENA, 100),
+            drivingTest("aDriverWhoLeavesTheWheelAfterABurstLeavesNoCarAboveTheGuardSpeed",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aChangeOfSeatsGivesNoNewAllowance", HerdGameTests.TRACK, 100),
+            drivingTest("theWayThatAJeepRollsWithNobodyAtTheWheelIsPaid",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aTeleportIsNoWayThatAJeepPays", HerdGameTests.TRACK, 100),
+            drivingTest("afterTwentyMovesInOneTickTheRestIsLeftUnread", HerdGameTests.TRACK, 100),
+            drivingTest("aDriverWhoWasSilentForASecondLeavesAJeepThatStays",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aMoveOverTheWorldBorderIsSetBack", HerdGameTests.TRACK, 100),
+            drivingTest("aDriverWhoSendsFewMovesFliesNoLongerThanAnother",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aJeepWhoseDriverGoesSilentInTheAirComesDown", HerdGameTests.ARENA, 200),
+            drivingTest("afterARefusalInTheAirAJeepComesDownAndDoesNotGlide",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("changesOfSeatsInTheAirHoldNoJeepUp", HerdGameTests.ARENA, 200),
+            drivingTest("aBoatIsStillMovedByVanilla", HerdGameTests.ARENA, 100),
+            drivingTest("aLowerTopSpeedInTheConfigSetsNoDrivingJeepBack", HerdGameTests.TRACK, 100),
+            drivingTest("onTheBottomOfFastDeepWaterTheGuardTakesMoreWayThanOnTheRoad",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aTruckThatTurnsThroughAPostInOneMoveIsSetBack", HerdGameTests.ARENA, 100),
+            drivingTest("tenLateMovesInOneTickPressThePlateOnTheWay", HerdGameTests.TRACK, 100),
+            drivingTest("tenLateMovesInOneTickEnterThePortalOnTheWay", HerdGameTests.TRACK, 100),
+            drivingTest("aNewDriverOfARollingJeepKeepsItsSpeedAndHitsNobodyBehindIt",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aFalseFlightPoseOfAStandingTruckPutsNoRiderIntoTheRoad",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aFallOverTheSideStaysOneWhenTheDriverLeavesTheWheel",
+                    HerdGameTests.ARENA, 100),
+            // Driving, the seats and the state that others see (Task 18).
+            drivingTest("aJeepWithNoGasDoesNotTurnOnTheSpot", HerdGameTests.ARENA, 100),
+            slowDrivingTest("aJeepReachesItsTopSpeedAndKeepsItInAFullTurn",
+                    HerdGameTests.TRACK, 300),
+            slowDrivingTest("brakingStopsTheJeepAndThenItReverses", HerdGameTests.TRACK, 200),
+            slowDrivingTest("afterAChangedTopSpeedAndAReloadTheJeepReachesTheNewSpeed",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("aJeepClimbsAOneBlockLedgeAndNotATwoBlockWall",
+                    HerdGameTests.TRACK, 100),
+            slowDrivingTest("theTruckPassesAFiveBlockOpening", HerdGameTests.TRACK, 100),
+            slowDrivingTest("aJeepSlidesAlongAWallAndKeepsSpeed", HerdGameTests.TRACK, 100),
+            slowDrivingTest("aJeepDrivenOffALedgeFallsAndLands", HerdGameTests.TRACK, 100),
+            drivingTest("aParkedJeepFallsWhenItsGroundIsDugAway", HerdGameTests.ARENA, 100),
+            slowDrivingTest("aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("aDriftThatHitsABlockHeadOnEndsWithNoBoost", HerdGameTests.TRACK, 100),
+            slowDrivingTest("aJeepThirtyTicksBehindAnotherIsFasterThanTopSpeedAndTwentyNineTicksIsNot",
+                    HerdGameTests.TRACK, 100),
+            slowDrivingTest("fortyOneTicksAfterItPullsOutTheSlipstreamIsGone",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("aJeepSixBlocksBehindATruckAndATruckBehindAJeepGetTheSlipstream",
+                    HerdGameTests.TRACK, 100),
+            slowDrivingTest("aLeaderOnABridgeAboveGivesNoSlipstream", HerdGameTests.TRACK, 100),
+            slowDrivingTest("aJeepStopsAtALiveFenceIsNotThrownBackAndStaysWhole",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("aJeepDoesNotClimbTheWiresOfASixWireFence", HerdGameTests.TRACK, 100),
+            vehicleTest("fourPlayersSitOnFourSeatsAndTheFifthStaysOutside", 20),
+            drivingTest("theSeatKeyGoesRoundAllFourSeats", HerdGameTests.ARENA, 100),
+            vehicleTest("aJeepSavedWithARiderOnSeatTwoSeatsHimRearLeft", 20),
+            vehicleTest("theTruckSeatsTwo", 20),
+            vehicleTest("twoRidersWhoAskForOneSeatAtOnceGetOneSeat", 20),
+            drivingTest("aPassengerInAJeepWithNoDriverMovesBehindTheWheel",
+                    HerdGameTests.ARENA, 100),
+            vehicleTest("withAllSeatsTakenNothingChanges", 20),
+            vehicleTest("theOldDriverStaysUntilTheNewOneIsIn", 20),
+            drivingTest("ridersLookStraightBackAlsoInATurnAndSitForward",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aDriverWhoGetsOutDoesNotTripAWireFarBehindHim",
+                    HerdGameTests.ARENA, 200),
+            slowDrivingTest("anEmptyJeepRollsOnAndStopsAfterTheDriverGetsOut",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("aPassengerWhoMovesBehindTheWheelAtSpeedKeepsTheSpeed",
+                    HerdGameTests.TRACK, 100),
+            slowDrivingTest("aMockDrivenJeepPublishesGasDriftChargeAndBurnoutBits",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("theDriversStateReachesAnObserverAsBitsAndRoll", HerdGameTests.ARENA, 400),
+            drivingTest("aStatePacketOfAPassengerOrFromOutsideChangesNothing",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aRollOfNinetyDegreesIsClamped", HerdGameTests.ARENA, 100),
+            drivingTest("nineStatePacketsInOneTickEndWithTheLastOne", HerdGameTests.ARENA, 400),
+            drivingTest("aBadLandingInTheStateReachesAnObserverAsItsEvent",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("nineLandingsInOneTickReachAnObserverAsTheFirstOne",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("gettingInAndOutMovesTheDoorOfTheSeatsSide", HerdGameTests.ARENA, 400),
+            vehicleTest("eachRearRiderOfAJeepGetsOutOnHisOwnSide", 20),
+            drivingTest("theStateDoesNotChangeTheLightsBit", HerdGameTests.ARENA, 100),
+            drivingTest("aConnectedDriverWhoGetsOutAtSpeedLeavesAJeepThatRollsOnTheSameWay",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("aParkedJeepSendsNoNublarPayloadAndNoChangedPlaceInAHundredTicks",
+                    HerdGameTests.ARENA, 600),
+            // How far down the sections reach (Task 18).
+            vehicleTest("aLookAtARearWheelPlaceOfATruckPutsTheWheelThere", 20),
+            vehicleTest("aLookAtAMiddleWheelPlaceOfATruckPutsTheWheelThere", 20),
+            vehicleTest("aLookAtAWheelPlaceOfAJeepPutsTheWheelThere", 20),
+            vehicleTest("theSectionsReachTheGroundWhileAWheelIsMissing", 20),
+            vehicleTest("aChickenHasRoomUnderAFinishedTruckAndNotWithAWheelMissing", 20),
+            // Getting out, leaving the game, closed roof, falls and the parked car's dot (Task 9).
+            drivingTest("theDriverGetsOutLeftAndThePassengerRightAlsoAtFullSpeed",
+                    HerdGameTests.TRACK, 200),
+            vehicleTest("atEachYawARiderStandsClearOfTheTruck", 20),
+            vehicleTest("betweenTwoWallsARiderGetsOutBehindTheTail", 20),
+            drivingTest("aPlayerWhoLeavesAloneLeavesOneJeepInTheSavedChunkAndNoVehicleInHisSavedPlayerData",
+                    HerdGameTests.ARENA, 1200),
+            vehicleTest("oneOfTwoRidersLeavesAndTheJeepKeepsTheOther", 20),
+            vehicleTest("twoRidersWhoLeaveInOneTickBothComeBackToTheirSeats", 100),
+            vehicleTest("aPlayerWhoComesBackSitsInHisSeat", 100),
+            vehicleTest("aJeepThatLoadsLaterSeatsHimWithinFortyTicksAndNotAfterThat", 200),
+            vehicleTest("withHisSeatTakenHeStaysBesideTheJeep", 100),
+            vehicleTest("aPlayerWhomACrashSavedInHisSeatSitsThereAgainOrStandsBesideTheTruck", 20),
+            vehicleTest("aPlayerWhoLeavesOnTheRoofStandsOnTheGround", 100),
+            slowDrivingTest("aConnectedDriverWhoLeavesTheGameAtSpeedLeavesAJeepThatStopsAtOnceAndSeatsHimAgain",
+                    HerdGameTests.TRACK, 300),
+            drivingTest("aDriverWhoDiesAtSpeedLeavesAJeepThatRollsOnAtOnceAndComesToRest",
+                    HerdGameTests.TRACK, 300),
+            vehicleTest("aTyrannosaurusHurtsTheDriverOfBothOpenJeeps", 20),
+            vehicleTest("aTyrannosaurusDoesNotHurtTheDriverUnderTheSoftTopOrInTheTruck", 20),
+            vehicleTest("aZombieWithASpearDoesNotHurtARiderUnderTheSoftTop", 20),
+            vehicleTest("aRiderIsPunchedFromTheNextSeatAndNotFromOutsideTheSoftTop", 20),
+            drivingTest("aShotArrowFliesThroughTheCabAndHurtsTheRider", HerdGameTests.ARENA, 100),
+            drivingTest("aSeatedDriverAndPassengerShootATargetOutside", HerdGameTests.ARENA, 100),
+            drivingTest("aRealCreeperExplosionHurtsARiderUnderTheSoftTop",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aFallOfNineBlocksHurtsNobodyAndOneOfTwentyGivesHalf",
+                    HerdGameTests.ARENA, 200),
+            vehicleTest("theCameraModifierGoesWhenHeGetsOutDiesOrLogsInAgainAndAnotherModifierStays",
+                    100),
+            vehicleTest("gettingOutSendsOneWaypointToThatPlayerOnly", 100),
+            vehicleTest("gettingInRemovesTheWaypoint", 100),
+            vehicleTest("theDotComesBackWithItsOwnerAndGoesWithAPartOrTheJeep", 100),
+            vehicleTest("aPassengerKeepsHisSavedSeatWhenFifteenDriversHaveLeftTheGame", 20),
+            vehicleTest("aSpearDoesNotThrowARiderOutThroughAClosedRoof", 20),
+            vehicleTest("inAPortalEachRiderGetsOutBesideTheJeep", 20),
+            drivingTest("theDotGoesAtOnceWhenItsOwnerGoesToAnotherLevel",
+                    HerdGameTests.ARENA, 100),
+            // Players on the deck and on a roof, the goods and the items (Task 9).
+            slowDrivingTest("twoConnectedPlayersStayOnTheDeckOfAMovingTruckAndAreNotCountedAsFlying",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("deckRidersWhoSeeTheTruckLateAreNotSetBackWhenItClimbs",
+                    HerdGameTests.TRACK, 200),
+            slowDrivingTest("aPlayerRidesOnTheSoftTopOfAMovingJeep", HerdGameTests.TRACK, 200),
+            slowDrivingTest("aLowGateStopsADeckRiderAndTheTruckDrivesOn", HerdGameTests.TRACK, 200),
+            drivingTest("aTiltOfThirtyFiveDegreesThrowsADeckRiderOff", HerdGameTests.ARENA, 100),
+            drivingTest("whoFallsBehindADrivingTruckIsNotOnItsDeck", HerdGameTests.TRACK, 100),
+            vehicleTest("twentySevenStacksAreThereAfterAReload", 20),
+            vehicleTest("aSneakClickAlongTheTruckOpensItsGoodsOnce", 100),
+            vehicleTest("bothCabSeatsOpenTheGoods", 20),
+            vehicleTest("aJeepIsNoCustomInventoryScreen", 20),
+            vehicleTest("aHopperUnderTheCabTakesTheGoods", 100),
+            vehicleTest("theDriverPicksUpAnItemAtTheSeatAndNoneAtTheExactNoseOrTailAtZeroAndAtFortyFiveDegrees",
+                    100),
+            // Solid cars, bumps and animals that push (Task 8).
+            vehicleTest("aPlayerCannotWalkThroughAParkedJeep", 20),
+            vehicleTest("aPlayerWalksOverTheHoodAndStandsOnTheTruckDeck", 20),
+            vehicleTest("aChickenWalksUnderTheTruckDeck", 20),
+            vehicleTest("aChickenUnderTheDeckWalksOutWhenTheTruckLosesAWheel", 20),
+            vehicleTest("aPlayerWhoPlacesAChassisWalksOutOfIt", 20),
+            drivingTest("aJeepWithARiderOfFullResistanceStillTurnsAndDrives",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("twoJeepsThatMeetStopAndStayApart", HerdGameTests.TRACK, 200),
+            drivingTest("twoConnectedDriversWhoMeetStopWithNoSetBack", HerdGameTests.TRACK, 200),
+            drivingTest("twoConnectedDriversWhoMeetAtASlantDoNotDriveIntoEachOther",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aDrivenJeepPushesAParkedOneSlowlyAndAWallStopsBoth",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("anAdultTriceratopsPushesAParkedJeepAndNotTheTruck",
+                    HerdGameTests.TRACK, 500),
+            drivingTest("anAdultBrachiosaurusPushesBoth", HerdGameTests.TRACK, 600),
+            drivingTest("anAdultTyrannosaurusPushesTheTruckSlower", HerdGameTests.TRACK, 500),
+            drivingTest("aCowThatWalksAgainstAParkedJeepShovesItALittle", HerdGameTests.TRACK, 400),
+            vehicleTest("aHeavyAnimalPushesWithItsHeadAndACowOnlyWithItsBody", 100),
+            // Hits and pushes of a moving vehicle (Task 8).
+            drivingTest("anAdultTriceratopsStopsAJeepAndAFastJeepHurtsItOnce",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aSlowJeepPushesACowAsideWithNoDamage", HerdGameTests.TRACK, 200),
+            drivingTest("aPlayerInTheWayOfASlowJeepIsPushedAlongAndAside",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aFastJeepHurtsACowOncePerContact", HerdGameTests.TRACK, 200),
+            drivingTest("fourLatePacketsAcrossACowHitItOnce", HerdGameTests.TRACK, 200),
+            drivingTest("aCowOnTheWayOfARefusedMoveIsNotHit", HerdGameTests.TRACK, 200),
+            drivingTest("aTargetWithResistancePointSixFiveMovesAboutAThirdAsFar",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aCowRunOverByADriverGivesExperienceAndHisKill", HerdGameTests.TRACK, 200),
+            drivingTest("aCowHitAtASetReverseSpeedAboveTheThresholdTakesOneHit",
+                    HerdGameTests.TRACK, 200),
+            vehicleTest("aJeepThatFallsOntoACowAtNoRoadSpeedDoesNotHurtIt", 100),
+            drivingTest("aRollingJeepWithNobodyInItGivesNoKill", HerdGameTests.TRACK, 200),
+            drivingTest("aCowThatSurvivesAFastHitPanics", HerdGameTests.TRACK, 200),
+            drivingTest("aCowThatASlowJeepPushesDoesNotPanic", HerdGameTests.TRACK, 200),
+            drivingTest("aCowOnTheDeckIsNotHitByItsOwnTruck", HerdGameTests.TRACK, 200),
+            vehicleTest("aChangedKnockbackResistanceOfATrackedAnimalReachesTheClient", 100),
+            // Through a portal (Task 20).
+            drivingTest("aJeepThatChangesLevelKeepsItsPartsDyeDiscAndSeats",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aTruckThatChangesLevelKeepsItsGoodsAndDropsNothing",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("afterTheTripThereIsOneVehicleWithItsSections",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("theExitPlaceIsFreeForTheWholeTruckBesideAWall",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aJeepComesOutWithGroundUnderEachWheel",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aJeepDoesNotComeOutInLava",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("withNoFreePlaceTheJeepStaysWithItsRiders",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aJeepParkedAtAnUnloadedExitIsNotDrivenInto",
+                    HerdGameTests.ARENA, 1200),
+            drivingTest("theDriversClientDrivesOnAfterTheTrip",
+                    HerdGameTests.ARENA, 1200),
+            drivingTest("aTripInsideOneLevelStopsTheCarAndKeepsTheRider",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aCommandToAnotherLevelTakesItsOwnPlaceAndKeepsTheSeats",
+                    HerdGameTests.ARENA, 1200),
+            drivingTest("aPortalInFrontOfTheNoseDoesNothingUntilTheSeatsReachIt",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aJeepThatGoesThroughAndBackIsHomeWithBothRiders",
+                    HerdGameTests.ARENA, 2400),
+            drivingTest("anEmptyJeepThatRollsIntoAPortalGoesThroughAndStandsThere",
+                    HerdGameTests.ARENA, 2400),
+            drivingTest("aJeepComesOutInShallowWaterAndNotOverALake",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aJeepComesOutWithRoomForTheHeadOnEachSeat",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aTruckComesOutTurnedWhereOnlyATurnedPlaceIsFree",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aJeepDoesNotComeOutOnTheRoofOfTheNether",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("twoJeepsThatGoInOneTickComeOutSideBySide",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aRiderWhoIsLeftBehindHasHisOwnViewAndNoSeat",
+                    HerdGameTests.ARENA, 200),
+            vehicleTest("aTeleportThatFailsLeavesTheSeatsWorking", 20),
+            drivingTest("aCopyBehindThePortalStopsTheTripWithNoText",
+                    HerdGameTests.ARENA, 1200),
+            drivingTest("aVehicleThatTheNewLevelRefusesLeavesNoBody",
+                    HerdGameTests.ARENA, 1200),
+            // Kinds of ground, water, leaves, ramps, falls and landings (Task 10).
+            slowDrivingTest("sandIsSlowerThanStone", HerdGameTests.TRACK, 100),
+            slowDrivingTest("iceKeepsTheSpeedAndTurnsWide", HerdGameTests.TRACK, 100),
+            slowDrivingTest("shallowWaterHalvesTheSpeed", HerdGameTests.TRACK, 100),
+            drivingTest("theKindOfGroundIsThatOfTheBlockUnderTheRearPoint",
+                    HerdGameTests.ARENA, 20),
+            drivingTest("onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts",
+                    HerdGameTests.ARENA, 20),
+            drivingTest("inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank",
+                    HerdGameTests.FOREST, 800),
+            drivingTest("aConnectedJeepAtSpeedBreaksNaturalLeavesAndVinesAndStopsAtTheLog",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("leavesCostAConnectedJeepSomeSpeed", HerdGameTests.TRACK, 200),
+            drivingTest("aConnectedJeepLeavesPlayerPlacedLeaves", HerdGameTests.TRACK, 200),
+            drivingTest("aConnectedJeepBreaksNothingWhereItsDriverMayNotBuild",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aBreakThatAnotherModCancelsKeepsTheLeaf", HerdGameTests.TRACK, 100),
+            drivingTest("aSlowConnectedJeepBreaksNoLeaf", HerdGameTests.TRACK, 200),
+            drivingTest("aConnectedJeepBreaksNoLeavesBehindAWallOfLogs", HerdGameTests.TRACK, 200),
+            drivingTest("leavesBehindAWallDoNotSlowAConnectedJeep", HerdGameTests.TRACK, 200),
+            drivingTest("atFullTopSpeedOverATwoBlockRampTheJeepIsInTheAirForTenTicksOrMore",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("overTheTopOfAHillItDoesNotJump", HerdGameTests.TRACK, 200),
+            drivingTest("atFullTopSpeedDownASlopeOfOneInTwoItIsNeverInTheAirAndCanDrift",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aOneBlockStepDownAtTopSpeedIsNoFlight", HerdGameTests.TRACK, 200),
+            drivingTest("overACliffOfThreeBlocksItIsInTheAir", HerdGameTests.TRACK, 200),
+            drivingTest("noKeySpinsOrRollsTheVehicleInTheAir", HerdGameTests.TRACK, 200),
+            drivingTest("aNoseFirstLandingHalvesTheSpeedAndHurtsNobody", HerdGameTests.TRACK, 200),
+            drivingTest("aJeepAndATruckThatLeaveARampOverTheSideStandOnTheirWheelsAndStopWhenTheDriverBrakes",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("theFootBrakeWorksFromTheFirstTickAfterALandingBesideTheRamp",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aConnectedHonestJeepOverTheRampAndBackToTheGroundIsNeverSetBack",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aConnectedHonestJeepUpAndDownAOneInTwoSlopeIsNeverSetBack",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("anObserverOfAConnectedJumpGetsTheAirBitThePitchDownUpAndBackToZeroAndTheLandingEvent",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aBadLandingOfAMockDrivenJeepSendsTheBadLandingEvent",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aJeepWithAClaimedSpeedRollsOnWithNoMoreThanItsTopSpeed",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aTruckComesFreeOfAWallAndNeverJumpsToTheSide", HerdGameTests.TRACK, 20),
+            // Over the side edge of a ramp (Task 10).
+            drivingTest("aJeepOverTheSideEdgeOfAnyRampHasNoJolt", HerdGameTests.TRACK, 400),
+            drivingTest("aTruckOverTheSideEdgeOfAnyRampHasNoJolt", HerdGameTests.TRACK, 400),
+            drivingTest("aVehicleParkedHalfOverTheEdgeIsStillAndDrivesOffToBothSides",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("aConnectedHonestJeepOverTheSideOfARampIsNeverSetBack",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("aConnectedHonestTruckOverTheSideOfARampIsNeverSetBack",
+                    HerdGameTests.TRACK, 400),
+            // Round 1 of Task 8: contacts, pushes and hits.
+            drivingTest("aPlayerBehindTheCabStaysOnTheDeckWhenTheTruckReversesInATurn",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aDriverWhoseMovesComeLatePushesWithNoStopUntilHeBrakes",
+                    HerdGameTests.TRACK, 200),
+            vehicleTest("aParkedJeepHalfABlockAheadIsNotPushed", 60),
+            drivingTest("aPushedJeepTakesACowAlongAndDoesNotRunItOver", HerdGameTests.TRACK, 300),
+            vehicleTest("aHeavyAnimalDoesNotPushAParkedJeepThroughAFence", 100),
+            drivingTest("aFastJeepAtASlantHitsOnlyWhoIsNearItsVisibleSide",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aFastJeepHurtsAPlayerOnceAndThrowsHim", HerdGameTests.TRACK, 200),
+            drivingTest("withPvpOffNoJeepHurtsOrThrowsAPlayer", HerdGameTests.TRACK, 200),
+            drivingTest("aCreativePlayerIsNotThrownAndAFlyingOneIsNotEvenPushed",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("withNoDamageInTheConfigAJeepThrowsOnlyWhomItMayHurt",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aPassengerWhoGetsOutIsNotHitByTheTailOfTheTruck", HerdGameTests.TRACK, 200),
+            // Where a vehicle stands for somebody who sees it (Task 9).
+            drivingTest("aWatcherHasTheExactPlaceAndYawOfATruckThatHasRolledOut",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aWatcherHasTheExactPlaceAndYawOfAJeepThatItsDriverHasParked",
+                    HerdGameTests.TRACK, 200),
+            vehicleTest("aNewWatcherOfAParkedTruckGetsItsExactYawOnceAndThenNothing", 100),
+
+            // The four colours and a dye from the seat (Task 22A).
+            vehicleTest("aRiderWhoUsesADyeFromHisSeatColoursTheSeatsOfAJeepAndOfATruck", 20),
+            vehicleTest("aRidersDyeCostsOneDyeAndTheSameDyeAgainCostsNothing", 20),
+            vehicleTest("aRiderWhoUsesBreadFromHisSeatStillEatsIt", 100),
+            vehicleTest("aRidersWetSpongeClearsOnlyTheSeats", 20),
+            vehicleTest("aRidersWetSpongeOnTheRoadClearsTheSeatsAndIsNotPlaced", 20),
+            vehicleTest("aRidersDyeOnTheRoadColoursTheSeatsAndHisDrySpongeIsPlaced", 20),
+            vehicleTest("aRiderWithAWetSpongeStillPullsALever", 20),
+            vehicleTest("aRiderWhoMayNotBuildCannotDyeTheSeats", 20),
+            vehicleTest("aBodyDyeAfterANumberColourKeepsTheNumberColour", 20),
+            vehicleTest("fourColoursHoldTogetherThroughAReload", 20),
+            vehicleTest("aSaveWithTwoColoursLoadsWithNoNumberAndNoSeatColour", 20),
+            vehicleTest("theSeatsPartComesOffAndGoesOnAgainWithItsColour", 20),
+
+            // A dye click from outside (Task 22B).
+            vehicleTest("aDyeAimedAtTheTwentyOneColoursOnlyTheNumber", 20),
+            vehicleTest("aDyeAimedAtTheHoodNumberFromAboveColoursOnlyTheNumber", 20),
+            vehicleTest("aDyeOnTheDoorStillColoursTheBody", 20),
+            vehicleTest("aDyeOnTheRightSideNeverColoursTheNumberThroughTheCar", 20),
+            vehicleTest("sneakAndADyeOnTheNumberStillColoursTheStripes", 20),
+            vehicleTest("onAStepTheNumberIsFoundOnTheTiltedBody", 20),
+            vehicleTest("aDyeAimedOverTheDoorAtABackrestColoursOnlyTheSeats", 20),
+            vehicleTest("aDyeAtASoftTopJeepFromOutsideNeverColoursTheSeats", 20),
+            vehicleTest("aDyeOnATruckFromOutsideColoursItsCamouflageWhereverItIsAimed", 20),
+            vehicleTest("aWetSpongeAimedAtTheNumberClearsOnlyTheNumber", 20),
+            vehicleTest("aClickBeforeTheTurnReachesTheServerColoursWhatIsClicked", 20),
+            vehicleTest("aDyeOrASpongeAtTheTopOfABackrestIsForTheSeats", 20),
+            vehicleTest("theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock", 20),
+
+            // The horn and the crashes (Task 12). A listener on foot stands on the server's player
+            // list, so no other test runs beside them.
+            drivingTest("theHornPlaysOnceForTwoPressesInsideTenTicks", HerdGameTests.ARENA, 100),
+            drivingTest("aChangedClientThatPressesInEachTickSoundsFourHornsInFortyTicks",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aSculkSensorHearsTheHorn", HerdGameTests.ARENA, 200),
+            drivingTest("aCrashAtTopSpeedIsLouderThanASlowBumpAndNoneIsAboveOne",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aScrapeOfFortyTicksGivesAtLeastTwoCrashSoundsAndNoTwoLessThanTenTicksApart",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("hardBrakingAloneGivesNoCrashSound", HerdGameTests.TRACK, 100),
+            drivingTest("aDeadStopInTheOpenGivesNoCrashSound", HerdGameTests.TRACK, 100),
+            drivingTest("aJeepThatHitsAParkedOneGivesOneCrashSound", HerdGameTests.TRACK, 100),
+            drivingTest("aHitOnACarThatDrivesAwayIsHeard", HerdGameTests.TRACK, 100),
+            drivingTest("aJeepThatFollowsCloselyAndBrakesGivesNoCrashSound",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("theThudOfABlowOnTheRoofComesTenTicksAfterACrash",
+                    HerdGameTests.TRACK, 100),
+
+            // Riders on a slope (Task 11).
+            drivingTest("ridersOnASlopeSitInTheJeepAndNotAboveIt", HerdGameTests.TRACK, 200),
+            drivingTest("upASlopeTheDriverRisesEvenlyWithNoHopAtASlab", HerdGameTests.TRACK, 200),
+
+            // Fix round 1 of Task 9: getting out, leaving in a jump, and the deck on slopes.
+            vehicleTest("atEachYawARiderStandsClearOfTheJeep", 20),
+            drivingTest("onABridgeTheDriverGetsOutOnTheSideWithGround", HerdGameTests.FOREST, 60),
+            vehicleTest("theDriverDoesNotGetOutIntoLava", 60),
+            vehicleTest("theDriverDoesNotGetOutThroughARowOfBars", 60),
+            vehicleTest("aPlayerWhoLeavesInAJumpOnTheRoofStandsOnTheGround", 60),
+            drivingTest("aDeckRiderStaysOnTheDeckUpAndDownARampAndOverAKerb",
+                    HerdGameTests.ARENA, 60),
+            drivingTest("aDeckRiderStaysOnTheTailEdgeAtFullSpeed", HerdGameTests.ARENA, 60),
+            drivingTest("aDeckRiderIsNotHurtByTheWayDownOfTheTruck", HerdGameTests.ARENA, 100),
+            vehicleTest("aWatcherGetsThePlaceOfADeckRiderAndThatHeHasLeftIt", 60),
+            vehicleTest("ofManyPlacesInOneTickOnlyTheLastGoesOn", 60),
+            vehicleTest("aFalsePlaceOnTheDeckIsDropped", 60),
+            drivingTest("aPlaceInsideTheDeckOfADrivingTruckIsDropped", HerdGameTests.TRACK, 100),
+            // The lights (Task 14).
+            drivingTest("theLightsGoOnAtNightWithADriverAndOffWithNone", HerdGameTests.ARENA, 200),
+            drivingTest("theKeyHoldsTheLightsOffUntilTheDriverGetsOut", HerdGameTests.ARENA, 200),
+            drivingTest("brakingSetsTheBrakeBit", HerdGameTests.ARENA, 100),
+            drivingTest("noLightBlockEverExistsOnTheServer", HerdGameTests.ARENA, 100),
+            drivingTest("aSavedVehicleKeepsItsLightsAndTheHandOnTheSwitch",
+                    HerdGameTests.ARENA, 200),
+            drivingTest("aNewDriverInTheSameTickGetsLightsThatWorkByThemselves",
+                    HerdGameTests.ARENA, 200),
+
+            // Leaves, lily pads, water and cars with no wheel on the ground (Task 10, round 1).
+            drivingTest("aConnectedTruckAtSixBlocksPerSecondOnGrassGetsThroughThirtyBlocksOfLeaves",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("aConnectedJeepBreaksThirtyTwoLeavesInATickAndTheyDropWhatLeavesDrop",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aConnectedJeepSinksThroughLilyPadsAndBreaksThoseThatItGoesThrough",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("aConnectedJeepSinksThroughLilyPadsThatItsDriverMayNotBreak",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("waterBreaksTheFallOfBothKindsOfDrivers", HerdGameTests.ARENA, 400),
+            drivingTest("aChangeOfSeatsInAFallDoesNotSaveTheDriver", HerdGameTests.ARENA, 400),
+            drivingTest(
+                    "aJeepOverATrenchStaysThereAndDrivesOutWithTheGas", HerdGameTests.TRACK, 400),
+            drivingTest("aSlowCarKeepsToItsLineOnABridgeWithGaps", HerdGameTests.TRACK, 400),
+            drivingTest("aJeepDrivesOnToTheDeckOfATruckAndParksThere", HerdGameTests.TRACK, 400),
+            drivingTest(
+                    "aDriverWhoGetsOutInASlideLeavesACarThatComesToRest", HerdGameTests.TRACK, 400),
+            drivingTest(
+                    "aCarThatRollsBackAtADiagonalSideSlidesOffAndDoesNotShake",
+                    HerdGameTests.TRACK,
+                    100),
+            drivingTest("aCarWaitsWhereTheWorldIsNotLoaded", HerdGameTests.TRACK, 100),
+            drivingTest("nobodyCanStopACarThatHasNoWheelOnTheGround", HerdGameTests.TRACK, 100),
+            drivingTest("aParkedJeepOnAPillarUnderItsBellySlidesOffIt", HerdGameTests.TRACK, 400),
+            drivingTest("aConnectedTruckThatBrakesWithItsLastAxleOverTheEdgeIsDownInFortyTicks",
+                    HerdGameTests.TRACK, 400),
+
+            // The winch, the car radio and the soft top key (Task 16).
+            vehicleTest("theWinchHooksTheNearestLogAheadAndNotOneBehind", 100),
+            vehicleTest("noAnchorBeyondSixteenBlocks", 100),
+            vehicleTest("theHookDoesNotGoThroughAWall", 100),
+            vehicleTest("theTruckHasNoWinch", 100),
+            vehicleTest("onlyTheDriverCanHook", 100),
+            vehicleTest("theCableLetsGoWhenTheLogIsBroken", 100),
+            vehicleTest("aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved", 100),
+            drivingTest("theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas", HerdGameTests.ARENA, 100),
+            drivingTest("theWinchPullsAJeepToALogAndStopsBeforeIt", HerdGameTests.ARENA, 300),
+            drivingTest("theWinchPullsAJeepOutOfATwoBlockHoleToAPost", HerdGameTests.ARENA, 400),
+            drivingTest("theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aConnectedHonestWinchLiftIsNeverSetBackAndARiseWithNoWinchIs",
+                    HerdGameTests.ARENA, 600),
+            drivingTest("anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("anHonestDriverWhoLetsTheGasGoInTheLiftIsNotSetBack",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aChangedClientOnACableNeitherFliesNorHoversAway",
+                    HerdGameTests.ARENA, 300),
+            vehicleTest("aDiscGoesInAndASecondDiscOfTheSameKindStartsTheSongAgain", 100),
+            vehicleTest("atTheEndOfTheSongTheRadioBitGoesOffAndTheDiscStays", 100),
+            vehicleTest("aPlayerWhoStartsToTrackDuringTheSongGetsTheBitOn", 100),
+            vehicleTest("aPlayerWhoStartsToTrackAfterTheEndGetsTheBitOff", 100),
+            vehicleTest("sneakAndAnEmptyHandTakeTheDiscOutBeforeTheGoodsOpen", 100),
+            vehicleTest("aBrokenJeepDropsItsDisc", 100),
+            vehicleTest("afterAReloadTheDiscIsInAndTheRadioIsOff", 100),
+            drivingTest("aPortalInsideOneLevelStopsTheMusicAndLetsTheHookGo",
+                    HerdGameTests.ARENA, 100),
+            vehicleTest("theRoofKeyClosesAnOpenJeepAndOpensItToTheOpenFormAgain", 100),
+            vehicleTest("theRoofStaysOpenUnderALowCeiling", 100),
+            vehicleTest("theRoofKeyDoesNothingOnATruck", 100),
+            vehicleTest("aClosedSoftTopStopsABite", 100),
+            drivingTest("aCableThatIsTooLongLetsGo",
+                    HerdGameTests.TRACK, 100),
+            vehicleTest("aNewDriverInTheSameTickDoesNotKeepTheHook", 100),
+            vehicleTest("aPassengerWithTheRoofKeyDoesNotKeepTheWinchFromTheDriver", 100),
+            drivingTest("aTrunkInTheThirdRowBehindTheEdgeBringsTheJeepOut",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aFenceAtTheEdgeIsPassedOverForATreeBehindIt",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes",
+                    HerdGameTests.ARENA, 600),
+            drivingTest("aJeepOnItsCableDoesNotRiseOverAVehicleAtTheEdge",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("anHonestDriverWhoseGameStandsStillThenIsNotSetBack",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aFastJeepWithALooseCableDoesNotCountAsHanging",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aJeepThatIsOutDoesNotClimbTheTreeToItsHook",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aLogOnAPillarIsNoBankToClimb",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aJeepThatHasPassedItsStumpDrivesOn",
+                    HerdGameTests.ARENA, 400),
+            vehicleTest("theOldFormOfTheRoofStaysAfterAReload", 100));
+
+    /** Every test of the mod. */
+    private static final List<TestEntry> ALL_TESTS =
+            Stream.concat(TESTS.stream(), VEHICLE_TESTS.stream()).toList();
+
+    /** A vehicle test in the herd arena that shares its environment, under an open sky. */
+    private static TestEntry vehicleTest(String methodName, int maxTicks) {
+        return new TestEntry(VehicleTestInit.id(methodName), HerdGameTests.ARENA, maxTicks,
+                VEHICLES, true, true);
+    }
+
+    /** A vehicle test in an environment of its own, named after the test, under an open sky. */
+    private static TestEntry drivingTest(String methodName, String template, int maxTicks) {
+        String id = VehicleTestInit.id(methodName);
+        return new TestEntry(id, template, maxTicks, environment(id), true, true);
+    }
+
+    /** A {@link #drivingTest} whose vehicles are slow enough for the template. */
+    private static TestEntry slowDrivingTest(String methodName, String template, int maxTicks) {
+        String id = VehicleTestInit.id(methodName);
+        return new TestEntry(id, template, maxTicks, environment(SLOW_VEHICLES + id), true, true);
+    }
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
@@ -3241,11 +3961,14 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
      * {@link #CONFIG_SWITCH_ENVIRONMENTS}, which get their switch environment
      * ({@code projectnublar:common_config_switch}), the {@link #CLOCK_ENVIRONMENTS}, which get
      * the growth clock environment ({@code projectnublar:growth_clock}), {@link #PEACEFUL}, which
-     * gets vanilla's {@code minecraft:difficulty} and the growth clock environment, and the
-     * {@link #NO_GRIEFING_ENVIRONMENTS}, which get vanilla's {@code minecraft:game_rules}.
+     * gets vanilla's {@code minecraft:difficulty} and the growth clock environment, the
+     * {@link #NO_GRIEFING_ENVIRONMENTS} and {@link #NO_PVP}, which get vanilla's
+     * {@code minecraft:game_rules}, and
+     * those of each {@link #slowDrivingTest}, which get the slow vehicles
+     * ({@code projectnublar:slow_vehicles}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
-        TESTS.stream()
+        ALL_TESTS.stream()
                 .map(TestEntry::environment)
                 .filter(key -> key.identifier().getNamespace().equals(Constants.MODID))
                 .distinct()
@@ -3272,6 +3995,9 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
         }
         if (CLOCK_ENVIRONMENTS.contains(key)) {
             return new GrowthClockTestEnvironment();
+        }
+        if (key.identifier().getPath().startsWith(SLOW_VEHICLES + VehicleTestInit.ID_PREFIX)) {
+            return new SlowVehiclesEnvironment();
         }
         if (PEACEFUL.equals(key)) {
             return new TestEnvironmentDefinition.AllOf(
@@ -3301,6 +4027,11 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
                     new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4"),
                     new GrowthClockTestEnvironment());
         }
+        if (NO_PVP.equals(key)) {
+            GameRuleMap rules = GameRuleMap.of();
+            rules.set(GameRules.PVP, false);
+            return new TestEnvironmentDefinition.SetGameRules(rules);
+        }
         CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
         if (config != null) {
             return config;
@@ -3320,14 +4051,15 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
      * Registers one function test instance per entry.
      *
      * @throws IllegalStateException if the entries and the functions of {@link GameTestInit},
-     *                               {@link GeneTestInit} and {@link PowerTestInit} differ, so a
-     *                               test added in one place only stops the data run
+     *                               {@link GeneTestInit}, {@link PowerTestInit} and {@link
+     *                               VehicleTestInit} differ, so a test added in one place only
+     *                               stops the data run
      */
     private static void instances(BootstrapContext<GameTestInstance> context) {
         checkEveryFunctionHasAnEntry();
         HolderGetter<TestEnvironmentDefinition<?>> environments =
                 context.lookup(Registries.TEST_ENVIRONMENT);
-        for (TestEntry test : TESTS) {
+        for (TestEntry test : ALL_TESTS) {
             ResourceKey<Consumer<GameTestHelper>> function =
                     ResourceKey.create(Registries.TEST_FUNCTION, Constants.modLoc(test.id()));
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
@@ -3355,12 +4087,21 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
         for (RegistrySupplier<Consumer<GameTestHelper>> function : PowerTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
-        Set<String> entries = TESTS.stream()
+        for (RegistrySupplier<Consumer<GameTestHelper>> function : VehicleTestInit.TEST_FUNCTIONS) {
+            String id = function.getId().getPath();
+            if (!id.startsWith(VehicleTestInit.ID_PREFIX)) {
+                throw new IllegalStateException("The vehicle test " + id
+                        + " does not start with " + VehicleTestInit.ID_PREFIX);
+            }
+            functions.add(id);
+        }
+        Set<String> entries = ALL_TESTS.stream()
                 .map(TestEntry::id)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (!functions.equals(entries)) {
-            throw new IllegalStateException("GameTestInit, GeneTestInit and PowerTestInit register "
-                    + functions + " but ModGameTestProvider lists " + entries);
+            throw new IllegalStateException("GameTestInit, GeneTestInit, PowerTestInit and "
+                    + "VehicleTestInit register " + functions + " but ModGameTestProvider lists "
+                    + entries);
         }
     }
 

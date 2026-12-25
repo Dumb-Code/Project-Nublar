@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 public class VelociraptorEntity extends CarnivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code VelociraptorRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 0.6F;
+    public static final float ADULT_SCALE_OFFSET = 0.6F;
     /**
      * Corrected adult body box width, in blocks: the box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 193. The size that a player hits.
@@ -26,7 +26,7 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
     private static final float MOVEMENT_BOX_HEIGHT = 1.53F;
     /** {@link #adultBodyBox()}: built once, as herd code reads it in each tick. */
     private static final EntityDimensions BODY_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
-    /** {@link #correctedBaseBox()}: built once, as each change of size reads it. */
+    /** {@link #correctedBaseBox()}: built once, as each change of size and the render path read it. */
     private static final EntityDimensions MOVEMENT_BOX =
             movementBox(MOVEMENT_BOX_WIDTH, MOVEMENT_BOX_HEIGHT, BODY_BOX);
     /**
@@ -46,7 +46,7 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, BOX_HEIGHT);
     }
 
     /**
@@ -65,6 +65,6 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 }

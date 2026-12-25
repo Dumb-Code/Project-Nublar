@@ -6,14 +6,16 @@ import java.util.function.Predicate;
 /**
  * Which animation each action state plays (fix P10). Pure: names only, no GeckoLib or Minecraft.
  * <p>
- * Species name their animations differently, so each state has an ordered list of candidate names. A state
- * plays the first candidate the species' animation file has, or (for variants: attack, eat, drink, idle) a
- * random one of the candidates it has. A state whose species has no candidate plays its {@link #resolve fallback}:
- * run falls back to walk; eat, drink and get up fall back to the idle choice, so the model does not freeze in its
- * base pose. Dead has no fallback: a corpse plays nothing rather than idles (controller ruling). A get-up fallback,
- * and every idle while the herd travels or the animal floats, plays the main idle only ({@link #mainIdleOnly}, P13b).
- * {@code DinoAnimationAvailability} answers "does the species have this name" and caches the
- * result per species and state; {@code DinoAnimator} plays the result.
+ * Animation files name their animations differently, so each state has an ordered list of candidate names. A state
+ * plays the first candidate that the file of the animal's model has, or (for variants: attack, eat, drink, idle) a
+ * random one of the candidates it has. A state with no candidate in the file plays its {@link #resolve fallback}:
+ * run falls back to walk; rest to the lie-down clip, held on its last frame; eat, drink and get up fall back to the
+ * idle choice, so the model does not freeze in its base pose. Dead has no fallback: a corpse plays nothing rather than
+ * idles (controller ruling). A get-up fallback, and every idle while the herd travels or the animal floats, plays the
+ * main idle only ({@link #mainIdleOnly}, P13b). A model with no main idle stands still in its place
+ * ({@link #pickIdle}): no other idle ever replaces it.
+ * {@code DinoAnimationAvailability} answers "does the file of this model have this name" and caches the
+ * result per model file and state; {@code DinoAnimator} plays the result.
  */
 public enum AnimationChoice {
     WALK(Loop.LOOP, "move.walk"),
@@ -31,8 +33,9 @@ public enum AnimationChoice {
     /** One-shot: a threat came close. */
     STARTLED(Loop.HOLD, "startled"),
     /**
-     * Standing idle. The first name is the main idle, picked most ({@link #MAIN_IDLE_WEIGHT}) so the variants stay
-     * occasional; the model's always-on sway ({@code IdleSway}) shows the breathing motion in every idle (P12a).
+     * Standing idle. The first name is the main idle ({@link #MAIN_IDLE}), picked most ({@link #MAIN_IDLE_WEIGHT}) so
+     * the variants stay occasional; the model's always-on sway ({@code IdleSway}) shows the breathing motion in every
+     * idle (P12a). Picked with {@link #pickIdle}, not with {@link #pick}.
      */
     IDLE(Loop.FILE, "misc.idle", "idle2", "sniffair", "sniffground", "lookleft", "lookright", "lookaround",
             "shakehead", "headshake", "head_shake", "shakebody", "scratch",
@@ -62,6 +65,8 @@ public enum AnimationChoice {
     public static final int LENGTH_UNKNOWN = 0;
     /** Animation file lengths are in seconds; the game counts ticks. */
     public static final int TICKS_PER_SECOND = 20;
+    /** A length this close above a whole tick is that tick: GeckoLib reads 1.2 seconds as 1.20000005. */
+    private static final double TICK_ROUNDING = 1.0E-3;
     /** Flinch length when the file cannot be read: the Gallimimus flinch, 1.21 s. */
     public static final int FLINCH_FALLBACK_TICKS = 25;
     /**
@@ -70,6 +75,8 @@ public enum AnimationChoice {
      * starts about every 16 s and plays about a quarter of the idle time, against about every 5 s and 80 % before.
      */
     public static final int MAIN_IDLE_WEIGHT = 6;
+    /** The candidate index of the main idle ({@code misc.idle}) of {@link #IDLE}. */
+    public static final int MAIN_IDLE = 0;
     /** Weight of every other idle in the idle pick. */
     public static final int IDLE_VARIANT_WEIGHT = 1;
     /** An idle pick changes after at most this many ticks plus up to {@link #IDLE_SPREAD_TICKS} (4-8 s). */
@@ -121,7 +128,7 @@ public enum AnimationChoice {
         if (this != IDLE) {
             return 1;
         }
-        return index == 0 ? MAIN_IDLE_WEIGHT : IDLE_VARIANT_WEIGHT;
+        return index == MAIN_IDLE ? MAIN_IDLE_WEIGHT : IDLE_VARIANT_WEIGHT;
     }
 
     /**
@@ -149,9 +156,33 @@ public enum AnimationChoice {
         return available[available.length - 1];
     }
 
+    /** Whether a file with these candidates of {@link #IDLE} has the main idle. */
+    public static boolean hasMainIdle(int[] availableIdles) {
+        return availableIdles.length > 0 && availableIdles[0] == MAIN_IDLE;
+    }
+
     /**
-     * The state to play: {@code choice} when the species has one of its candidates, otherwise its fallback
-     * (run: walk; eat, drink, get up: idle), or {@code null} (the controller stops; dead included).
+     * A weighted random pick of the standing idle. The main idle always takes part, with its weight: when the file
+     * lacks it, the animal stands still for that pick, and the other idles come as often as with one.
+     *
+     * @param availableIdles the candidate indices of {@link #IDLE} from {@link #availableIndices}
+     * @param roll           a random number in [0, 1)
+     * @return {@link #MAIN_IDLE}, also when the file does not have it ({@link #hasMainIdle}), or another index from
+     *         {@code availableIdles}
+     */
+    public static int pickIdle(int[] availableIdles, double roll) {
+        if (hasMainIdle(availableIdles)) {
+            return IDLE.pick(availableIdles, roll);
+        }
+        int variants = availableIdles.length * IDLE_VARIANT_WEIGHT;
+        double pastTheMainIdle = roll * (MAIN_IDLE_WEIGHT + variants) - MAIN_IDLE_WEIGHT;
+        return pastTheMainIdle < 0D ? MAIN_IDLE : IDLE.pick(availableIdles, pastTheMainIdle / variants);
+    }
+
+    /**
+     * The state to play: {@code choice} when the file has one of its candidates, otherwise its fallback
+     * (run: walk; rest: the lie-down clip; eat, drink, get up: idle), or {@code null} (the controller stops; dead
+     * included).
      */
     public static AnimationChoice resolve(AnimationChoice choice, boolean anyAvailable) {
         if (anyAvailable) {
@@ -159,6 +190,7 @@ public enum AnimationChoice {
         }
         return switch (choice) {
             case RUN -> WALK;
+            case REST -> SIT;
             case EAT, DRINK, GET_UP -> IDLE;
             default -> null;
         };
@@ -194,8 +226,13 @@ public enum AnimationChoice {
         return seconds == null ? LENGTH_NOT_DEFINED : ticks(seconds);
     }
 
-    private static int ticks(double seconds) {
-        return seconds > 0D ? (int) Math.ceil(seconds * TICKS_PER_SECOND) : LENGTH_UNKNOWN;
+    /**
+     * The length in ticks (rounded up) of a clip, or {@link #LENGTH_UNKNOWN} for one with no length: NaN, or
+     * {@code Double.MAX_VALUE}, which GeckoLib gives a clip that has neither a length nor a keyframe.
+     */
+    static int ticks(double seconds) {
+        boolean isKnown = seconds > 0D && seconds < Double.MAX_VALUE;
+        return isKnown ? (int) Math.ceil(seconds * TICKS_PER_SECOND - TICK_ROUNDING) : LENGTH_UNKNOWN;
     }
 
     /**
@@ -248,8 +285,8 @@ public enum AnimationChoice {
     }
 
     /**
-     * Whether an idle plays only the main idle (the first idle candidate the species has, {@code misc.idle}) with
-     * the always-on sway, and no variants (P13b): while the animal's herd travels, the journey's pauses included
+     * Whether an idle plays only the main idle ({@link #MAIN_IDLE}, {@code misc.idle}; a model without it stands
+     * still) with the always-on sway, and no variants (P13b): while the animal's herd travels, the journey's pauses included
      * (ruling 3b), and for a get-up that falls back to the idle because the species has no get-up animation
      * (ruling 3c: the Gallimimus). A look left or right then does not start each time the herd stops or an animal
      * gets up. Also while the animal floats in deep water: the variants are made for land, and one that sniffs the

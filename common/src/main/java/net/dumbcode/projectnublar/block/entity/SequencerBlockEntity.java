@@ -333,7 +333,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Sets the Edit tab's data; the server sends it to the clients that see the Sequencer. The old
      * colour of a layer that gets another one can become its hidden colour, and another base
-     * species starts with no hidden colour ({@link HiddenColours#afterEdit}).
+     * species or another drive starts with no hidden colour ({@link HiddenColours#afterEdit}).
      *
      * @param dinoData the new data; the block entity keeps this object
      */
@@ -346,8 +346,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Returns the hidden colours of the Edit data's layers (D927), for the view of the player at
-     * the screen and for the next synthesis run. In the save and in no update tag: none on the
-     * client.
+     * the screen and for the next synthesis run. They belong to the drive of the Edit data ({@link
+     * EditRules#isOfAnotherDrive}). In the save and in no update tag: none on the client.
      */
     public HiddenColours hiddenColours() {
         return this.addedSave.colours();
@@ -383,7 +383,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * gets one first, as at a screen opening ({@link #nameDrive}), so the copy can name it: the
      * screen's check passes a drive that went in after the screen opened. A named variant that the
      * drive no longer allows leaves the wish before the check, so the other edits are stored ({@link
-     * NamedVariants#withoutLostPick}). An empty slot is refused here ({@link EditVerdict#NO_DRIVE}),
+     * NamedVariants#withoutLostPick}). The stored genome counts only for the drive that it was
+     * edited on ({@link EditRules#ownEdits}): the first edit on another drive is stored alone, and
+     * the edits of the first drive are gone from then on. A wish that names another drive than the
+     * one in the slot was made from the edits of that drive, before a swap: it is refused ({@link
+     * EditVerdict#STALE_VIEW}). An empty slot is refused here ({@link EditVerdict#NO_DRIVE}),
      * because the check cannot tell it from a blank drive. A refused wish changes nothing, and the
      * genome goes to the clients again, so the screen that sent the wish takes the stored genome
      * back. The server thread only.
@@ -403,7 +407,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         }
         EditContext context = EditContext.of(drive, base);
         wish = NamedVariants.withoutLostPick(wish, this.dinoData, context);
-        EditVerdict verdict = EditRules.check(wish, context, this.dinoData);
+        EditVerdict verdict =
+                EditRules.isOfAnotherDrive(wish, drive)
+                        ? EditVerdict.STALE_VIEW
+                        : EditRules.check(wish, context, this.dinoData);
         if (verdict == EditVerdict.OK) {
             setDinoData(EditRules.storedGenome(wish, context, this.dinoData));
         } else {
@@ -414,26 +421,30 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Saves a colour preset of a player at the screen on the drive in the slot, under the base
-     * species of the Edit data (F1.5 Task 11, D584), when {@link ColourPresets#check} passes; with
-     * no drive in the slot it refuses with {@link EditVerdict#NO_DRIVE}. Two colours of one shade
-     * are saved apart ({@link ApplyColours#resolvedPreset}). The genome does not change, and a
-     * refused preset changes nothing. The server thread only.
+     * species of the Edit data that the drive has ({@link #editsInSlot}, D584), when {@link
+     * ColourPresets#check} passes; with no drive in the slot it refuses with {@link
+     * EditVerdict#NO_DRIVE}. Two colours of one shade are saved apart ({@link
+     * ApplyColours#resolvedPreset}). The genome does not change, and a refused preset changes
+     * nothing. The server thread only.
      *
      * @param colours the layer colours of the preset; not kept
-     * @param base the facts of the Edit data's base species
+     * @param shown the dinosaur that the player's Edit tab shows, which {@link #checkShown} allows
+     * @param base the facts of the base species of {@link #editsInSlot} for that dinosaur
      * @return {@link EditVerdict#OK}, or the reason of the refusal
      */
-    public EditVerdict saveColourPreset(Map<VariantLayer, LayerColour> colours, BaseSpecies base) {
+    public EditVerdict saveColourPreset(
+            Map<VariantLayer, LayerColour> colours, EntityType<?> shown, BaseSpecies base) {
         DriveData drive = driveInSlot();
         if (drive == null) {
             return EditVerdict.NO_DRIVE;
         }
         EditContext context = EditContext.of(drive, base);
         EditVerdict verdict = ColourPresets.check(colours, context);
+        DinoData edits = editsInSlot(shown);
         if (verdict == EditVerdict.OK
                 && rewriteDrive(drive, drive.withColourPreset(
-                        this.dinoData.getBaseDino(),
-                        ApplyColours.resolvedPreset(colours, this.dinoData, context)))) {
+                        edits.getBaseDino(),
+                        ApplyColours.resolvedPreset(colours, edits, context)))) {
             setChanged();
         }
         return verdict;
@@ -480,8 +491,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Gives the run the genome that the Edit tab shows for the drive in the slot (D931, {@link
-     * EditRules#genomeToPrint}): the Edit data when this drive allows them, else their form for the
-     * Edit tab, else a clean genome of their base. The Edit data themselves stay. Edit data with no
+     * EditRules#genomeToPrint}): the Edit data when they were made on this drive and it allows
+     * them, else their form for the Edit tab, else a clean genome of their base; for edits of
+     * another drive always a clean one, of that drive's own dinosaur when it cannot make their
+     * base ({@link DefaultBase#forEdits}). The Edit data themselves stay. Edit data with no
      * dinosaur base take the drive's default base first. A late Begin never stops a run.
      *
      * @param picked the dinosaur of the Sequence tab's selection, which Edit data with no dinosaur
@@ -499,7 +512,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         if (this.synthesizing || !this.synthesis.canBegin(picked) || !takeDinosaurBase(picked)) {
             return false;
         }
-        beginRun(base);
+        beginRun(dinosaurBase(picked), base);
         switchSynthesis(true);
         return true;
     }
@@ -507,8 +520,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Gives the run the genome and the hidden colours that Begin chooses ({@link
      * SequencerEditState#runStart}). For a dinosaur base a drive with no id gets one first.
+     *
+     * @param type the base that the run prints ({@link #dinosaurBase})
+     * @param base the facts of that base; null for a GameTest run that prints the Edit data
      */
-    private void beginRun(@Nullable BaseSpecies base) {
+    private void beginRun(@Nullable EntityType<?> type, @Nullable BaseSpecies base) {
         EditContext context = null;
         // When the stored base was missing, takeDinosaurBase just checked a clean genome.
         if (base != null && base.dinosaur()) {
@@ -518,7 +534,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             DriveData drive = DriveData.fromStack(getItem(SequencerMachine.SLOT_STORAGE));
             context = EditContext.of(drive, base);
         }
-        var start = SequencerEditState.runStart(this.dinoData, hiddenColours(), context);
+        var start = SequencerEditState.runStart(
+                this.dinoData, type, hiddenColours(), context, this.level.registryAccess());
         this.synthesis.begin(start.genome());
         this.addedSave = this.addedSave.withRun(start.hidden());
     }
@@ -590,22 +607,23 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Returns true when the Edit data has a dinosaur base for synthesis. Edit data with none, such
      * as that of a Sequencer that no edit has touched (its save gives it the Pig, P131), takes the
      * drive's default base first ({@link DefaultBase#of}): the server checks and stores a clean
-     * genome of it as it does an edit ({@link #applyEdit}), so the synthesized embryo has the base that
-     * the Edit tab shows: the picked dinosaur when the drive holds it at the clone threshold, else
-     * the drive's first dinosaur by id at the threshold. Edit data with a dinosaur base stays, so
-     * a late pick never replaces a genome that a player's edit stored ({@code BasePickPayload}).
-     * With no drive, no dinosaur DNA, or no dinosaur at the threshold ({@link
-     * DefaultBase#missing}), the Edit data stays and this returns false. A clean genome has no
-     * look, variant or colour pick, the only picks that read the species record, so the facts come
-     * from the ids and tags alone ({@code BaseSpecies.of} with no projection): this package names
-     * no class of the data package (no package cycle).
+     * genome of it as it does an edit ({@link #applyEdit}), so the synthesized embryo has the base
+     * that the Edit tab shows: the picked dinosaur when the drive holds it at the clone threshold,
+     * else the drive's first dinosaur by id at the threshold. Edit data with a dinosaur base stays,
+     * so a late pick never replaces a genome that a player's edit stored ({@code BasePickPayload}).
+     * Edits of another drive stay too, also when Begin prints this drive's own dinosaur. With no
+     * drive, no dinosaur DNA, or no dinosaur at the threshold ({@link DefaultBase#missing}), the
+     * Edit data stays and this returns false. A clean genome has no look, variant or colour pick,
+     * the only picks that read the species record, so the facts come from the ids and tags alone
+     * ({@code BaseSpecies.of} with no projection): this package names no class of the data package
+     * (no package cycle).
      *
      * @param picked the dinosaur that the client picks, or null for none
      * @return true when the Edit data has a dinosaur base now
      */
     public boolean takeDinosaurBase(@Nullable EntityType<?> picked) {
         EntityType<?> base = dinosaurBase(picked);
-        if (base == null || base == this.dinoData.getBaseDino()) {
+        if (base == null || DefaultBase.isDinosaur(this.dinoData.getBaseDino())) {
             return base != null;
         }
         BaseSpecies facts = BaseSpecies.of(base, (SpeciesProjection) null);
@@ -613,8 +631,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns the dinosaur base of the Edit data, else the one that {@link #takeDinosaurBase}
-     * takes for this pick. Writes nothing, so Begin can read the facts of the base before its
+     * Returns the dinosaur base that Begin prints: the one of the Edit data, else the drive's own
+     * one for this pick ({@link DefaultBase#forEdits}), which {@link #takeDinosaurBase} takes for
+     * Edit data with none. Writes nothing, so Begin can read the facts of the base before its
      * checks.
      *
      * @param picked the dinosaur that the client picks, or null for none
@@ -622,17 +641,54 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      */
     public @Nullable EntityType<?> dinosaurBase(@Nullable EntityType<?> picked) {
         EntityType<?> stored = this.dinoData.getBaseDino();
-        if (DefaultBase.isDinosaur(stored)) {
-            return stored;
-        }
+        boolean hasBase = DefaultBase.isDinosaur(stored);
         DriveData drive = driveInSlot();
         EditGates gates = NublarConfig.editing().gates();
         if (drive == null
-                || DefaultBase.missing(drive, DefaultBase::isDinosaur, gates)
-                        != DefaultBase.Missing.NONE) {
-            return null;
+                || !hasBase
+                        && DefaultBase.missing(drive, DefaultBase::isDinosaur, gates)
+                                != DefaultBase.Missing.NONE) {
+            return hasBase ? stored : null;
         }
-        return DefaultBase.of(drive, DefaultBase::isDinosaur, gates, picked);
+        return DefaultBase.forEdits(
+                this.dinoData, drive, DefaultBase::isDinosaur, gates, picked);
+    }
+
+    /**
+     * Returns the Edit data that the drive in the slot has ({@link EditRules#ownEdits}), for the
+     * server's answers to the Edit tab: the stored ones, or a clean genome while they are of
+     * another drive. Its base is the one of {@link #dinosaurBase} for the dinosaur that the
+     * player's Edit tab shows.
+     *
+     * @param shown the dinosaur that a request of the Edit tab names, or null for an answer to no
+     *     request, as the server does not know the row that a player selects on the Sequence tab
+     * @return the genome; it can be the stored one, so the caller must not change it
+     */
+    public DinoData editsInSlot(@Nullable EntityType<?> shown) {
+        DriveData drive = driveInSlot();
+        return drive == null
+                ? this.dinoData
+                : EditRules.ownEdits(this.dinoData, drive, dinosaurBase(shown));
+    }
+
+    /**
+     * Returns whether this Sequencer takes a request of the Edit tab that names the dinosaur which
+     * the tab shows ({@link DefaultBase#checkShown}). With no drive in the slot it takes each one,
+     * and the answer to the request says what is missing.
+     *
+     * @param shown the dinosaur that the request names
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public EditVerdict checkShown(EntityType<?> shown) {
+        DriveData drive = driveInSlot();
+        return drive == null
+                ? EditVerdict.OK
+                : DefaultBase.checkShown(
+                        this.dinoData,
+                        drive,
+                        DefaultBase::isDinosaur,
+                        NublarConfig.editing().gates(),
+                        shown);
     }
 
     /**
@@ -754,14 +810,16 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * any more ({@link EditRules#withoutLostSure}): a slot change can bring a drive with less DNA
      * or fewer edit slots. It never sets the flag: only the player's click does (D906). The gender
      * choice stays. With no drive in the slot nothing changes, so a drive taken out leaves the
-     * genome as it was. The caller marks the change.
+     * genome as it was; nor with another drive than the one of the edits, so the first drive has
+     * its sure pick when it is back ({@link EditRules#isOfAnotherDrive}). The caller marks the
+     * change.
      *
      * @return true when the Edit data changed
      */
     private boolean dropLostSure() {
         DinoData genome = this.dinoData;
         DriveData drive = genome.genderSure() ? driveInSlot() : null;
-        if (drive == null) {
+        if (drive == null || EditRules.isOfAnotherDrive(genome, drive)) {
             return false;
         }
         DinoData kept = EditRules.withoutLostSure(genome, drive, NublarConfig.editing().gates());
@@ -776,7 +834,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Gives the drive in the slot an id when it has none (F1.5 Task 9). Opening the screen,
      * applying an edit or pressing Begin can give it an id. A pipe or hopper transfer alone
-     * leaves the stack unchanged. The caller marks the change.
+     * leaves the stack unchanged, so a new drive that goes in and out again still stacks with
+     * other new ones. The caller marks the change.
      *
      * @return true when the drive changed
      */

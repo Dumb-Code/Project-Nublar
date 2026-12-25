@@ -26,6 +26,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,8 +69,8 @@ class EditRulesCheckTest {
     private static final VariantLayer SPOTS = VariantLayer.ownSet("spots");
 
     /**
-     * A one-set species: Base and Belly for both sexes, stripes for males, spots for females, and
-     * the detail layer eyes for both sexes.
+     * A species with the base set alone: Base and Belly for both sexes, stripes for males, spots
+     * for females, and the detail layer eyes for both sexes.
      */
     private static final BaseSpecies ONE_SET =
             new BaseSpecies(
@@ -83,19 +84,25 @@ class EditRulesCheckTest {
                             new BaseSpecies.ColourLayer(STRIPES, Gender.MALE),
                             new BaseSpecies.ColourLayer(SPOTS, Gender.FEMALE)),
                     BaseSpecies.LookLists.NONE,
-                    eyesOf(VariantLayer.OWN_SET));
+                    eyesOf(VariantLayer.OWN_SET),
+                    Map.of(),
+                    List.of(),
+                    LookRowsTest.setsOf(),
+                    EditRulesCheckTest::rowsOf);
 
     /**
-     * The fixture species of D811 with two variants: sorna has stripes, nublar has spots, and both
-     * have the detail layer eyes.
+     * The fixture species of D811 with the base set and two more, all on one model: sorna has
+     * stripes, nublar has spots, and each has the detail layer eyes.
      */
     private static final BaseSpecies TWO_SETS =
             new BaseSpecies(
                     true,
                     false,
                     false,
-                    List.of(SORNA, NUBLAR),
+                    List.of(VariantLayer.OWN_SET, SORNA, NUBLAR),
                     List.of(
+                            new BaseSpecies.ColourLayer(BASE, null),
+                            new BaseSpecies.ColourLayer(BELLY, null),
                             new BaseSpecies.ColourLayer(new VariantLayer(SORNA, "base"), null),
                             new BaseSpecies.ColourLayer(new VariantLayer(SORNA, "belly"), null),
                             new BaseSpecies.ColourLayer(
@@ -105,7 +112,13 @@ class EditRulesCheckTest {
                             new BaseSpecies.ColourLayer(
                                     new VariantLayer(NUBLAR, "spots"), Gender.FEMALE)),
                     BaseSpecies.LookLists.NONE,
-                    eyesOf(SORNA, NUBLAR));
+                    eyesOf(VariantLayer.OWN_SET, SORNA, NUBLAR),
+                    Map.of(),
+                    List.of(),
+                    LookRowsTest.setsOf(
+                            new SpeciesData.Variant(SORNA, "forest", SORNA),
+                            new SpeciesData.Variant(NUBLAR, "plains", NUBLAR)),
+                    EditRulesCheckTest::rowsOf);
 
     /**
      * {@link #ONE_SET} with a horn set, a horn colour and three special genes to pick: test data,
@@ -119,7 +132,10 @@ class EditRulesCheckTest {
                     ONE_SET.variants(),
                     ONE_SET.colourLayers(),
                     new BaseSpecies.LookLists(
-                            List.of("set_2"), List.of("grey"), List.of("glow", "venom", "spikes")));
+                            List.of("set_2"),
+                            List.of("grey"),
+                            HornLook.TIPS,
+                            List.of("glow", "venom", "spikes")));
 
     // The cat of the test table: three colours of its base coat and one of its stripes.
     private static final int CAT_FIRST = 0x111111;
@@ -475,11 +491,14 @@ class EditRulesCheckTest {
                 new CloneVariation(
                         Map.of(),
                         1.05,
-                        Morph.NONE,
                         Optional.empty(),
                         RiskBehaviour.NONE,
                         Map.of(),
-                        Map.of());
+                        Map.of(),
+                        Optional.empty(),
+                        false,
+                        false,
+                        PigmentLook.NONE);
 
         assertEquals(EditVerdict.ROLLED_VALUE, check(mix(100).withVariation(rolled), 100));
         assertEquals(EditVerdict.OK, check(mix(100).withVariation(CloneVariation.EMPTY), 100));
@@ -919,8 +938,10 @@ class EditRulesCheckTest {
     void layerPicksBeforeEveryVariantHatchedAreRefused() {
         Phenotype picks = layerPicks(Map.of(), List.of(new VariantLayer(SORNA, "belly")));
         DriveData onlySorna = drive(100).withHatch(base, SORNA).withHatch(base, SORNA);
+        DriveData noBaseSet = drive(100).withHatch(base, SORNA).withHatch(base, NUBLAR);
 
         assertEquals(EditVerdict.PHENOTYPE_NOT_HATCHED, check(male(picks), onlySorna, TWO_SETS));
+        assertEquals(EditVerdict.PHENOTYPE_NOT_HATCHED, check(male(picks), noBaseSet, TWO_SETS));
         assertEquals(EditVerdict.OK, check(male(picks), bothHatched(), TWO_SETS));
     }
 
@@ -943,6 +964,34 @@ class EditRulesCheckTest {
         assertEquals(
                 EditVerdict.OK,
                 checkMaleOrder(List.of(stripes, new VariantLayer(NUBLAR, "belly"))));
+    }
+
+    /**
+     * An animal has one belly, whatever its set calls it: the one of the male JW Gallimimus is
+     * white. Each of the two bellies alone passes on the model of both sets.
+     */
+    @Test
+    void anOrderWithTwoBelliesIsRefusedAlsoWhenTheirNamesDiffer() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("gallimimus");
+        DriveData hatched = drive(100).withHatch(base).withHatch(base, "jw");
+        VariantLayer white = new VariantLayer("jw", "white");
+        VariantLayer green = VariantLayer.ownSet("green");
+        EditVerdict refused = EditVerdict.PHENOTYPE_LAYER_INVALID;
+        for (String worn : List.of(VariantLayer.OWN_SET, "jw")) {
+            for (VariantLayer belly : List.of(BELLY, white)) {
+                Phenotype oneBelly = orderOn(worn, green, belly);
+                assertEquals(EditVerdict.OK, check(male(oneBelly), hatched, facts), worn + belly);
+            }
+            assertEquals(
+                    refused, check(male(orderOn(worn, BELLY, green, white)), hatched, facts), worn);
+            assertEquals(refused, check(male(orderOn(worn, white, BELLY)), hatched, facts), worn);
+        }
+    }
+
+    /** The look of an animal that wears a set, with these layers from the bottom to the top. */
+    private static Phenotype orderOn(String wornSet, VariantLayer... order) {
+        LayerPicks picks = new LayerPicks(Map.of(), List.of(order));
+        return new Phenotype(Optional.of(wornSet), Optional.empty(), Optional.of(picks));
     }
 
     /**
@@ -971,15 +1020,22 @@ class EditRulesCheckTest {
                         TWO_SETS));
     }
 
-    /** The own set is a variant only of a species that lists no variant (D811). */
+    /** The base set is one of the sets of each species, also of one whose file lists others. */
     @Test
-    void theOwnSetIsAFixedLayerVariantOnlyOfASpeciesThatListsNoVariant() {
-        Phenotype ownEyes = layerPicks(Map.of("eyes", VariantLayer.OWN_SET), List.of());
+    void theBaseSetIsAFixedLayerVariantOfEverySpecies() {
+        Phenotype baseSetEyes =
+                layerPicks(
+                        Map.of("eyes", VariantLayer.OWN_SET, "base", VariantLayer.OWN_SET),
+                        List.of());
 
+        assertEquals(EditVerdict.OK, check(male(baseSetEyes), bothHatched(), TWO_SETS));
+        assertEquals(EditVerdict.OK, check(male(baseSetEyes), drive(100).withHatch(base), ONE_SET));
         assertEquals(
-                EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
-                check(male(ownEyes), bothHatched(), TWO_SETS));
-        assertEquals(EditVerdict.OK, check(male(ownEyes), drive(100).withHatch(base), ONE_SET));
+                EditVerdict.OK,
+                check(
+                        mix(100).withLookChoices(look(variantPick(VariantLayer.OWN_SET))),
+                        drive(100),
+                        TWO_SETS));
     }
 
     /**
@@ -1053,6 +1109,34 @@ class EditRulesCheckTest {
         BaseSpecies.DetailLayer femaleHorn =
                 new BaseSpecies.DetailLayer(VariantLayer.ownSet("horn1"), Gender.FEMALE);
         assertTrue(triceratops.detailLayers().contains(femaleHorn));
+    }
+
+    /**
+     * An animal draws the detail layers of the set that it wears, so a colour for any other one is
+     * refused: a JPTG Dilophosaurus has no white frills, and a JP male no green ones. A colour of a
+     * set that lacks the layer for the sex is refused too.
+     */
+    @Test
+    void aDetailLayerThatTheWornSetDoesNotHaveIsRefused() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("dilophosaurus");
+        DriveData hatched = drive(100).withHatch(base).withHatch(base, "jptg");
+        EditVerdict refused = EditVerdict.PHENOTYPE_LAYER_INVALID;
+
+        assertEquals(refused, check(female(detailOf("jptg", "frillswhite", "")), hatched, facts));
+        assertEquals(refused, check(male(detailOf("", "frillsgreen", "jptg")), hatched, facts));
+        assertEquals(refused, check(male(detailOf("jptg", "frillsgreen", "")), hatched, facts));
+
+        assertEquals(
+                EditVerdict.OK, check(female(detailOf("", "frillswhite", "")), hatched, facts));
+        assertEquals(
+                EditVerdict.OK, check(female(detailOf("jptg", "frillsgreen", "")), hatched, facts));
+        assertEquals(EditVerdict.OK, check(male(detailOf("", "eyes", "jptg")), hatched, facts));
+    }
+
+    /** The look of an animal that wears a set, with one detail layer in the colour of a set. */
+    private static Phenotype detailOf(String wornSet, String layer, String colourOf) {
+        LayerPicks picks = new LayerPicks(Map.of(layer, colourOf), List.of());
+        return new Phenotype(Optional.of(wornSet), Optional.empty(), Optional.of(picks));
     }
 
     /**
@@ -1663,9 +1747,9 @@ class EditRulesCheckTest {
         return drive.withHatch(base).withHatch(base).withHatch(base);
     }
 
-    /** A 100 % drive that has hatched both variants of {@link #TWO_SETS}. */
+    /** A 100 % drive that has hatched the base set and both variants of {@link #TWO_SETS}. */
     private static DriveData bothHatched() {
-        return drive(100).withHatch(base, SORNA).withHatch(base, NUBLAR);
+        return drive(100).withHatch(base).withHatch(base, SORNA).withHatch(base, NUBLAR);
     }
 
     private static DriveData withFishColours(DriveData drive) {
@@ -1709,7 +1793,8 @@ class EditRulesCheckTest {
                 species.detailLayers(),
                 species.colourUnits(),
                 List.of(named),
-                species.variantData());
+                species.sets(),
+                species.rows());
     }
 
     /** A copy of the wish with a named variant pick, as the screen sends it. */
@@ -1765,6 +1850,19 @@ class EditRulesCheckTest {
         return eyes;
     }
 
+    /** The rows of the fixture species: stripes for a male and spots for a female, as a set has. */
+    private static List<SpeciesLayers.Layer> rowsOf(
+            SkinSet set, @Nullable Identifier model, Gender sex) {
+        List<String> names = new ArrayList<>(List.of("base", "belly", "eyes"));
+        if (sex == Gender.MALE && !set.id().equals(NUBLAR)) {
+            names.add("stripes");
+        }
+        if (sex == Gender.FEMALE && !set.id().equals(SORNA)) {
+            names.add("spots");
+        }
+        return names.stream().map(LookRowsTest::row).toList();
+    }
+
     /**
      * {@link #ONE_SET}'s colour layers with the detail layers of a species of the mod, from the
      * layer table, as both {@link BaseSpecies#of} methods fill them.
@@ -1802,7 +1900,6 @@ class EditRulesCheckTest {
                 d.startingEditSlots(),
                 specialSlots,
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
@@ -1826,7 +1923,6 @@ class EditRulesCheckTest {
                 d.startingEditSlots(),
                 d.specialSlotThresholds(),
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),

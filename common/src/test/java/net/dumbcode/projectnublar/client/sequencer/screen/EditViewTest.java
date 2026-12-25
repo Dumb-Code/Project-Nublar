@@ -70,6 +70,23 @@ class EditViewTest {
         assertNull(EditView.current(), "a late view of the closed screen was taken");
     }
 
+    /** A dialog lies over the screen and goes again: the server sends no second view for it. */
+    @Test
+    void aScreenThatComesBackToItsOpenMenuHasTheLastView() {
+        EditView.open(MENU, this.answered::add);
+        EditView.accept(new EditViewPayload(MENU, 5));
+        EditView.show();
+
+        EditView.leave(true);
+        EditView.accept(new EditViewPayload(MENU, 6));
+        EditView.open(MENU, this.answered::add);
+        EditView.show();
+
+        assertEquals(6, EditView.version());
+        EditView.leave(false);
+        assertEquals(EditView.NO_VERSION, EditView.version());
+    }
+
     /**
      * A view counts only once the page has shown it: the drive slot that came before the view is
      * then in the page's model, so an edit or a save made before that sends the older version.

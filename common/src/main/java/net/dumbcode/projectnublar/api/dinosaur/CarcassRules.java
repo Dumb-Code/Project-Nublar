@@ -107,8 +107,18 @@ public final class CarcassRules {
     }
 
     /**
+     * Returns how much of its saturation a colour of the carcass keeps at a tint step.
+     *
+     * @param step the tint step, 0 to 3
+     * @return 1, 0.8, 0.6 or 0.4
+     */
+    public static float saturation(int step) {
+        return 1 - SATURATION_LOSS * step;
+    }
+
+    /**
      * Returns the colour of a recoloured layer at a tint step: the colour that the layer shows,
-     * darker by {@link #brightness} and with 1, 0.8, 0.6 or 0.4 of its saturation.
+     * darker by {@link #brightness} and duller by {@link #saturation}.
      *
      * <p>From step 1 the result has the full tint strength: the paint that a weaker one lets
      * through is mixed into the colour here, because {@link LayerTint} would draw it at its full
@@ -126,7 +136,7 @@ public final class CarcassRules {
         }
         int shown = ARGB.opaque(colour.argb(paintedRgb));
         int darker = ARGB.scaleRGB(shown, brightness(step)) & LayerColour.MAX_RGB;
-        int saturationPercent = Math.round(LayerColour.MAX_PERCENT * (1 - SATURATION_LOSS * step));
+        int saturationPercent = Math.round(LayerColour.MAX_PERCENT * saturation(step));
         return new LayerColour(
                 darker, saturationPercent, colour.opacityPercent(), LayerColour.MAX_PERCENT);
     }

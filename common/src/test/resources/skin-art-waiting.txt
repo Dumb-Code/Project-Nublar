@@ -1,0 +1,2 @@
+# Layers of a skin set whose picture is still to come. SkinAssetTest skips them, and it fails for a line whose
+# picture is in. A line: the path from textures/entity/ on, a space, the row of the Art list.

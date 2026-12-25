@@ -4,7 +4,7 @@ Run from the worktree root: python -I tools/palettes/draft_palettes.py .  (add -
 
 What it does:
 - Reads each species' layer lists per sex from the layer table that the renderer and the server share
-  (api/dinosaur/SpeciesLayers.java, the own set; F1.5b Task 14). A layer with colour index -1 is a detail layer
+  (api/dinosaur/SpeciesLayers.java, the base set; F1.5b Task 14). A layer with colour index -1 is a detail layer
   and gets no palette. "base" (the base pass colour) is a colour layer of every species. It stops when a species
   file has no lists in the table, so it never runs on nothing.
 - For each colour layer of each sex whose texture exists, it measures the HSL of the texels that draw:
@@ -31,7 +31,8 @@ What it does:
 - Palettes of one layer with equal ranges join into the first, with the sum of their weights: the roll is the
   same, and no file repeats a palette (F1.5b Task 17).
 - Each layer is drafted from its own texture only, and each sex gets its own entries ("sex": "male" /
-  "female", D587). It writes look.palettes and look._basis only, and keeps every other key of the file.
+  "female", D587). It writes look._basis and the entries of the base set in look.palettes only, and keeps the
+  rest of the file. The palettes of the other skin sets come from tools/skins/set_palettes.py.
 - Each entry also gets "median": the median saturation and lightness (percent, one decimal) of the
   same texels, without rounding each texel. The in-game recolour
   (F1.5 Task 8c, D587) moves each texel by the rolled colour minus this median.
@@ -93,14 +94,15 @@ BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer 
 # One row of SpeciesLayers.java: both("name", index), male(...) or female(...), with an optional third argument,
 # the layer it is drawn below. A name, an index or a below may be a constant of the file (BELLY, FIXED).
 TABLE_ROW = re.compile(r'\b(both|male|female)\(\s*("[^"]*"|-?\w+)\s*,\s*("[^"]*"|-?\w+)\s*(?:,\s*("[^"]*"|\w+)\s*)?\)')
-# A species key of the table's Map.of: its id path, alone on its line.
-TABLE_KEY = re.compile(r'^\s*"(\w+)",\s*$', re.M)
+# The key of the base set of a species in the table's Map.of, alone on its line.
+TABLE_KEY = re.compile(r'^\s*baseSetOf\("(\w+)"\),\s*$', re.M)
 
 
 def table_lists():
-    """{species: {sex: [(name, colour index, below or None)]}}: the own set of SpeciesLayers.java in list order.
+    """{species: {sex: [(name, colour index, below or None)]}}: the base set of SpeciesLayers.java in list order.
 
-    A row of one sex is in the list of that sex only, and withTriceratopsHorns(...) adds the twelve horn rows.
+    A row of one sex is in the list of that sex only, and withTriceratopsHorns(...) adds the twelve horn rows and
+    the four rows of yellow tips.
     Stops when a species file in SPECIES has no lists in the table."""
     source = LAYERS_JAVA.read_text(encoding="utf-8")
     constants = dict(re.findall(r'static final String (\w+) = "([^"]*)";', source))
@@ -113,8 +115,8 @@ def table_lists():
         return [(sex, value(name), int(value(index)), value(below) if below else None)
                 for sex, name, index, below in TABLE_ROW.findall(text)]
 
-    horns = rows(source[source.index("TRICERATOPS_HORNS ="):source.index("OWN_SET_ROWS =")])
-    block = source[source.index("OWN_SET_ROWS ="):source.index("OWN_SET_LISTS =")]
+    horns = rows(source[source.index("TRICERATOPS_HORNS ="):source.index(" ROWS =")])
+    block = source[source.index(" ROWS ="):source.index(" ROWS_OF_SETS =")]
     keys = list(TABLE_KEY.finditer(block))
     lists = {}
     for i, key in enumerate(keys):
@@ -190,6 +192,12 @@ def face_rects(cube):
             (u + d, v, w, d), (u + d + w, v, w, d)]
 
 
+def layer_file(species, sex, layer):
+    """The texture of a layer of the base set: in the folder of the sex, or in shared when both sexes draw one file."""
+    own = TEXTURES / species / sex / f"{layer}.png"
+    return own if own.exists() else TEXTURES / species / "shared" / f"{layer}.png"
+
+
 def uv_mask(species, sex, shape):
     """True for each texel of a (height, width) layer texture that a face of the sex's model uses: the male
     T. rex geo for the male, the other gender's crest hidden as DinosaurRenderer hides it."""
@@ -218,10 +226,11 @@ def rgba(path):
 
 def texels(path, species, sex, above=()):
     """The 0-1 RGB of the texels that draw: alpha >= MIN_ALPHA and on a face of the model. A texel that a layer of
-    above (names of layers in the same folder) repeats, opaque and in the same colour, is left out."""
+    above (names of layers of the same skin) repeats, opaque and in the same colour, is left out."""
     image = rgba(path)
     own = uv_mask(species, sex, image.shape[:2])
-    for layer in (rgba(path.with_name(f"{name}.png")) for name in above if path.with_name(f"{name}.png").exists()):
+    files = [layer_file(species, sex, name) for name in above]
+    for layer in (rgba(file) for file in files if file.exists()):
         own &= ~((layer[..., 3] == 255) & (layer[..., :3] == image[..., :3]).all(-1))
     image = image[own].astype(float) / 255
     return image[image[:, 3] >= MIN_ALPHA][:, :3]
@@ -355,7 +364,7 @@ def main():
         entries = []
         for sex in SEXES:
             for layer in sexes.get(sex, []):
-                path = TEXTURES / species / sex / f"{layer}.png"
+                path = layer_file(species, sex, layer)
                 if not path.exists():
                     continue
                 above = [name for name, _, _ in table[species][sex] if name != "base"] if layer == "base" else ()
@@ -375,35 +384,34 @@ def main():
     print("\n".join(report))
 
 
-def look_text(look, entries, nl):
-    """The look block as text: its other keys one per line in their order, then one line per palette, so the rest
-    of the file keeps its own layout."""
-    keys = {key: value for key, value in look.items() if key != "palettes"}
-    keys["_basis"] = BASIS
-    head = [f"    {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}," for key, value in keys.items()]
-    lines = []
-    for i, entry in enumerate(entries):
-        start = (f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}",'
-                 f' "median": {json.dumps(entry["median"])}, "palettes": [')
-        body = [f"        {json.dumps(p)}" for p in entry["palettes"]]
-        lines.append(start + nl + ("," + nl).join(body) + nl + "      ]}" + ("," if i < len(entries) - 1 else ""))
-    return (f'  "look": {{{nl}' + nl.join(head) + f'{nl}    "palettes": [{nl}'
-            + nl.join(lines) + f"{nl}    ]{nl}  }}")
+def entry_lines(entry, nl):
+    """One entry of look.palettes as text: a line per palette."""
+    start = (f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}",'
+             f' "median": {json.dumps(entry["median"])}, "palettes": [')
+    return start + nl + ("," + nl).join(f"        {json.dumps(p)}" for p in entry["palettes"]) + nl + "      ]}"
 
 
 def write_palettes(species_file, entries):
-    """Writes look._basis and look.palettes, and keeps the other keys of the look block (colour_range, the egg).
-    The look block is the file's last key; a file without one gets it."""
+    """Writes look._basis and the entries of the base set in look.palettes. Every other line of the file stays: the
+    other keys, and the entries that this script does not draft (another skin set, a layer for another model)."""
     text = species_file.read_bytes().decode("utf-8")
     nl = "\r\n" if "\r\n" in text else "\n"
-    look = json.loads(text).get("look", {})
-    marker = f',{nl}  "look": {{'
-    if marker in text:
-        text = text[:text.index(marker)] + nl + "}" + nl
-    if "look" in json.loads(text):
-        raise SystemExit(f"{species_file}: has a look block that this script cannot replace")
-    body = text.rstrip()[:-1].rstrip()
-    species_file.write_bytes((body + "," + nl + look_text(look, entries, nl) + nl + "}" + nl).encode("utf-8"))
+    head = f'    "palettes": [{nl}'
+    if f'  "look": {{{nl}' not in text or head not in text:
+        raise SystemExit(f"{species_file}: has no look.palettes that this script can replace")
+    start = text.index(head, text.index(f'  "look": {{{nl}')) + len(head)
+    end = text.index(f"{nl}    ]", start)
+    drafted = {(entry["layer"], entry["sex"]) for entry in entries}
+    kept = []
+    for lines in text[start:end].split(f"      ]}},{nl}"):
+        lines = lines if lines.endswith("      ]}") else lines + "      ]}"
+        entry = json.loads(lines)
+        if entry.get("variant") or (entry["layer"], entry.get("sex")) not in drafted:
+            kept.append(lines)
+    body = ("," + nl).join([entry_lines(entry, nl) for entry in entries] + kept)
+    text = text[:start] + body + text[end:]
+    old = json.dumps(json.loads(text)["look"]["_basis"], ensure_ascii=False)
+    species_file.write_bytes(text.replace(old, json.dumps(BASIS, ensure_ascii=False), 1).encode("utf-8"))
 
 
 if __name__ == "__main__":

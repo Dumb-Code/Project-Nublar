@@ -6,6 +6,8 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
@@ -27,6 +29,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdDebugVisuals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
@@ -96,9 +99,12 @@ public class ModLangProvider extends LanguageProvider {
             Map.entry("conduit", "cable"),
             Map.entry("dna", "DNA"),
             Map.entry("fe", "FE"),
+            Map.entry("fov", "FOV"),
             Map.entry("mb", "mB"),
             Map.entry("my", "(million years)"),
+            Map.entry("recentre", "recenter"),
             Map.entry("ssd", "SSD"),
+            Map.entry("tyre", "tire"),
             Map.entry("x", "X"),
             Map.entry("xp", "XP"),
             Map.entry("y", "Y"));
@@ -150,6 +156,13 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
+        for (PigmentCondition condition : PigmentCondition.values()) {
+            if (condition != PigmentCondition.NORMAL) {
+                String name = condition.getSerializedName();
+                add("pigment_condition." + Constants.MODID + "." + name, StringUtils.capitalize(name));
+            }
+        }
+        add("tooltip.projectnublar.group_and_biome", "%1$s: %2$s");
         addConfigNames();
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
@@ -308,6 +321,7 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "card.facts", "%s · %s");
         add(sequencerGui + "card.hatched", "Hatched");
         add(sequencerGui + "card.failed", "Failed");
+        add(sequencerGui + "card.variants", "Variants");
         add(sequencerGui + "helix.seconds", "%ss (%s%%)");
         add(sequencerGui + "helix.minutes", "%sm %ss (%s%%)");
         String synthesisGui = sequencerGui + "synthesis.";
@@ -370,9 +384,95 @@ public class ModLangProvider extends LanguageProvider {
         ).forEach(this::itemLang);
         addMachineFramework();
         addDebugTools();
+        addCarriedPigment();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
         addSyringe();
+        addVehicles();
+        addVehicleKeys();
+        addVehicleSubtitles();
+    }
+
+    /**
+     * The vehicles, their items and tab, the messages of building and boarding, and the death
+     * messages of a vehicle's hit.
+     */
+    private void addVehicles() {
+        add("itemGroup.projectnublar.vehicles", "Project Nublar: Vehicles");
+        addEntityType(VehicleInit.JEEP, "Jeep");
+        addEntityType(VehicleInit.TRUCK, "FMTV Truck");
+        addEntityType(VehicleInit.SECTION, "Vehicle Section");
+        addItem(VehicleInit.WHEEL, "Vehicle Wheel");
+        addItem(VehicleInit.SEATS, "Vehicle Seats");
+        addItem(VehicleInit.JEEP_BODY, "Jeep Body");
+        addItem(VehicleInit.TRUCK_CHASSIS, "FMTV Truck Chassis");
+        addItem(VehicleInit.TRUCK_CAB, "FMTV Truck Cab");
+        addItem(VehicleInit.TRUCK_DECK, "FMTV Truck Deck");
+        addItem(VehicleInit.WRENCH, "Wrench");
+
+        add("message.projectnublar.vehicle.no_room", "Not enough room for the vehicle");
+        add("message.projectnublar.vehicle.part_first", "Add the %s first");
+        add("message.projectnublar.vehicle.no_place", "There is no free place for this part");
+        add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
+
+        // The second name is the driver, or the vehicle when it rolls with no driver.
+        String runOver = "%1$s was run over by %2$s";
+        add("death.attack.projectnublar.vehicle_hit", runOver);
+        // Vanilla asks for this one when the driver holds an item with a name of its own.
+        add("death.attack.projectnublar.vehicle_hit.item", runOver);
+        add("death.attack.projectnublar.vehicle_hit.player",
+                "%1$s was run over by a vehicle while fighting %2$s");
+    }
+
+    /** The heading and the eleven keys of the vehicles in the Controls screen. */
+    private void addVehicleKeys() {
+        add("key.category.projectnublar.vehicles", "Project Nublar: Vehicles");
+        String key = "key.projectnublar.vehicle.";
+        add(key + "gas", "Gas");
+        add(key + "brake", "Brake and Reverse");
+        add(key + "left", "Steer Left");
+        add(key + "right", "Steer Right");
+        add(key + "handbrake", "Handbrake");
+        add(key + "horn", "Horn");
+        add(key + "seat", "Change Seat");
+        add(key + "look_back", "Look Back");
+        add(key + "lights", "Lights");
+        add(key + "winch", "Winch");
+        add(key + "roof", "Soft Top");
+        // The last line of the key list of a parked vehicle, beside vanilla's own sneak key.
+        add("gui.projectnublar.vehicle.get_out", "Get Out");
+    }
+
+    /** One subtitle for each of the 27 vehicle sounds. */
+    private void addVehicleSubtitles() {
+        String subtitle = "subtitles.projectnublar.vehicle.";
+        add(subtitle + "jeep_engine.idle", "Jeep idles");
+        add(subtitle + "jeep_engine.driving", "Jeep drives");
+        add(subtitle + "truck_engine.idle", "Truck idles");
+        add(subtitle + "truck_engine.driving", "Truck drives");
+        add(subtitle + "jeep_starts_and_stops.start", "Jeep starts");
+        add(subtitle + "jeep_starts_and_stops.stop", "Jeep stops");
+        add(subtitle + "truck_starts_and_stops.start", "Truck starts");
+        add(subtitle + "truck_starts_and_stops.stop", "Truck stops");
+        add(subtitle + "jeep_horn.play", "Jeep honks");
+        add(subtitle + "truck_horn.play", "Truck honks");
+        add(subtitle + "jeep_door.open", "Jeep door opens");
+        add(subtitle + "jeep_door.close", "Jeep door closes");
+        add(subtitle + "truck_door.open", "Truck door opens");
+        add(subtitle + "truck_door.close", "Truck door closes");
+        add(subtitle + "crash.slow_bump", "Vehicle bumps");
+        add(subtitle + "crash.hard_crash", "Vehicle crashes");
+        add(subtitle + "drift_on_road.drift", "Tires squeal");
+        add(subtitle + "drift_and_drive_on_dirt.dirt", "Tires crunch");
+        add(subtitle + "boost.play", "Vehicle boosts");
+        add(subtitle + "slipstream.wind", "Wind rushes past");
+        add(subtitle + "landing.play", "Vehicle lands");
+        add(subtitle + "building_the_car.body", "Vehicle part fitted");
+        add(subtitle + "building_the_car.wheel", "Wheel fitted");
+        add(subtitle + "building_the_car.seat", "Seats fitted");
+        add(subtitle + "winch.winch", "Winch pulls");
+        add(subtitle + "drift_charge.small", "Drift charges");
+        add(subtitle + "drift_charge.full", "Drift fully charged");
     }
 
     private void addSyringe() {
@@ -619,6 +719,34 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /** The line that names the pigment conditions that an animal carries. */
+    private void addCarriedPigment() {
+        add(PigmentGenes.CARRIES_KEY, "Carries: %s");
+        for (PigmentCondition condition : PigmentCondition.values()) {
+            add(PigmentGenes.carriedNameKey(condition), carriedName(condition));
+        }
+    }
+
+    private static String carriedName(PigmentCondition condition) {
+        return switch (condition) {
+            case NORMAL -> "nothing";
+            case ALBINO -> "albinism";
+            case AMELANISTIC -> "amelanism";
+            case INO -> "ino";
+            case HYPOMELANISTIC -> "hypomelanism";
+            case ISABELLINE -> "isabellinism";
+            case MELANISTIC -> "melanism";
+            case AXANTHIC -> "axanthism";
+            case XANTHIC -> "xanthism";
+            case CYAN -> "cyanism";
+            case ANERYTHRISTIC -> "anerythrism";
+            case ERYTHRISTIC -> "erythrism";
+            case LEUCISTIC -> "leucism";
+            case PIEBALD -> "piebaldism";
+            case ABUNDANT -> "abundism";
+        };
     }
 
     /** The status line of the Debug Stick and the answers of the {@code debug} commands. */
@@ -955,6 +1083,7 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "phenotype", "Phenotype");
         add(advanced + "horn_set", "Horn set");
         add(advanced + "horn_colour", "Horn color");
+        add(advanced + "yellow_tips", "Yellow tips");
         add(advanced + "special_gene", "Special gene");
         add(advanced + "edits", "Edits");
         add(advanced + "from", "From");
@@ -970,6 +1099,9 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "make_sure", "Make sure (1 slot)");
         add(advanced + "back", "‹ Phenotype");
         add(advanced + "variant", "Variant");
+        add(advanced + "pigment", "Pigment");
+        add(advanced + "pigment.none", "None");
+        add(advanced + "pigment.hatch", "Hatch an animal that shows a condition");
         add(advanced + "layers", "Layers");
         add(advanced + "details", "Detail color");
         add(advanced + "choices", "Choices");
@@ -986,12 +1118,16 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "id.head", "Head");
         add(advanced + "id.blue", "Blue");
         add(advanced + "id.horn1", "Horn set 1");
+        add(advanced + "id.jw", "JW");
+        add(advanced + "id.jptg", "JPTG");
         add(advanced + "id.horn2", "Horn set 2");
         add(advanced + "id.horn3", "Horn set 3");
         add(advanced + "id.horn4", "Horn set 4");
         add(advanced + "id.brown", "Brown");
         add(advanced + "id.grey", "Gray");
         add(advanced + "id.black", "Black");
+        add(advanced + "id.on", "On");
+        add(advanced + "id.off", "Off");
         String colour = "gui." + Constants.MODID + ".sequencer.edit.colour.";
         add(colour + "title", "Color");
         add(colour + "layers", "Layers");

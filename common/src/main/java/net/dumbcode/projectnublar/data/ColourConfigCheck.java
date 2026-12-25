@@ -151,13 +151,15 @@ public final class ColourConfigCheck {
         return builtInFiles
                 .apply(fileId)
                 .flatMap(json -> SpeciesData.CODEC.parse(JsonOps.INSTANCE, json).result())
-                .map(data -> hasSolutions(data.look().withoutRepeats(), configured))
+                .map(data ->
+                        hasSolutions(data.entityType(), data.look().withoutRepeats(), configured))
                 .orElse(true);
     }
 
-    private static boolean hasSolutions(SpeciesData.Look look, ColourGates configured) {
+    private static boolean hasSolutions(
+            Identifier species, SpeciesData.Look look, ColourGates configured) {
         for (Gender sex : Gender.values()) {
-            if (!ColourSolve.hasSolution(look, sex, configured)) {
+            if (!ColourSolve.hasSolution(species, look, sex, configured)) {
                 return false;
             }
         }

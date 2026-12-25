@@ -16,7 +16,6 @@ import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -1022,7 +1021,6 @@ public final class GenomeGameTests {
                 new CloneVariation(
                         Map.of(GeneInit.SOCIAL.get(), HIGHEST_ROLL),
                         1,
-                        Morph.NONE,
                         Optional.empty(),
                         RiskBehaviour.NONE,
                         Map.of(),

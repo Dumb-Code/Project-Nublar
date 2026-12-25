@@ -274,7 +274,6 @@ final class StillAnimalScene {
                         new CloneVariation(
                                 none.statFactors(),
                                 factor,
-                                none.morph(),
                                 none.gender(),
                                 none.riskBehaviour(),
                                 none.randomGenePercents(),

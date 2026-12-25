@@ -181,7 +181,7 @@ class ReferenceReportTest {
                                 + " projectnublar:no_set (must be a loaded fossil set)",
                         "projectnublar:velociraptor/blue: 1 bad references:"
                                 + " projectnublar:species/velociraptor.json"
-                                + " look.named_variants[0].skin sorna"
+                                + " look.named_variants[0].skin no_skin"
                                 + " (must be an id of look.variants)"),
                 report());
     }
@@ -341,12 +341,12 @@ class ReferenceReportTest {
         String line = fallbacks.getFirst();
         assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
         assertTrue(line.endsWith("; its species uses the mod's built-in file"), line);
-        for (String part : List.of("weight_class", "huge", "skin", "sorna")) {
+        for (String part : List.of("weight_class", "huge", "skin", "no_skin")) {
             assertFalse(line.contains(part), line);
         }
         String report = String.join("\n", report());
         assertEquals(2, report.split("huge", -1).length, report);
-        assertEquals(2, report.split("sorna", -1).length, report);
+        assertEquals(2, report.split("no_skin", -1).length, report);
     }
 
     /** Runs one species load with the shipped fossil sets and weight classes. */
@@ -447,7 +447,7 @@ class ReferenceReportTest {
                 .add(
                         "named_variants",
                         JsonParser.parseString(
-                                "[{\"id\": \"blue\", \"skin\": \"sorna\","
+                                "[{\"id\": \"blue\", \"skin\": \"no_skin\","
                                         + " \"genes\": {\"agility\": 10}}]"));
         return file;
     }

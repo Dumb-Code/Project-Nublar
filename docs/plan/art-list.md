@@ -105,12 +105,12 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 25 | 22 | 3 | 5 | 32 | 2 | 1 |
-| Velociraptor | 40 | 0 | 31 | 19 | 35 | 1 | 1 |
-| Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 1 |
-| Triceratops | 35 | 4 | 33 | 6 | 28 | 2 | 0 |
-| Brachiosaurus | 25 | 3 | 26 | 2 | 34 | 7 | 0 |
-| Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
+| Tyrannosaurus | 27 | 22 | 1 | 5 | 32 | 2 | 1 |
+| Velociraptor | 42 | 0 | 29 | 19 | 35 | 1 | 1 |
+| Dilophosaurus | 36 | 1 | 19 | 5 | 73 | 3 | 1 |
+| Triceratops | 37 | 4 | 31 | 6 | 28 | 2 | 0 |
+| Brachiosaurus | 27 | 3 | 24 | 2 | 34 | 7 | 0 |
+| Gallimimus | 29 | 1 | 21 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 39 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 12 | 2 | 0 | 16 | 0 | 0 |
@@ -126,15 +126,15 @@ Status words:
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
-| Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
+| Vehicles | 0 | 21 | 1 | 3 | 21 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **144** | **170** | **70** | **423** | **31** | **3** |
+| **Total (without guns)** | **261** | **165** | **156** | **67** | **417** | **31** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1088 (guns not included).
-- **Work left:** 807 rows (423 to make, 70 to export or convert, 170 to import, 144 to check in game), plus 31 shared files for the artist to confirm.
-- **Done:** 250.
-- **Not counted:** 3 rows that wait on the lead, 56 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Counted rows:** 1097 (guns not included).
+- **Work left:** 805 rows (417 to make, 67 to export or convert, 156 to import, 165 to check in game), plus 31 shared files for the artist to confirm.
+- **Done:** 261.
+- **Not counted:** 3 rows that wait on the lead, 56 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -207,10 +207,9 @@ Milestone: Dinosaurs.
   - Missing: Contact call; Nest call; Mating call; Hatchling sounds; Drink; Sleep (snore or slow breath); Footsteps (heavy); Yawn; Sneeze; Snort; Walk breath; Run breath; Attack breath; Idle growl; Walk growl; Eat growl.
   - Placeholder: Roar (10 files); Growl (10 files); Attack snarl (3 files); Bite hit (3 files); Breath (5 files); Hurt (3 files); Death (3 files).
 
-**To import (3)**
+**To import (1)**
 
 - Sounds (1): Eat (flesh rip, crunch).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (29)**
 
@@ -352,8 +351,8 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop from a dead animal | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
+| Raw meat | Drop from a dead animal | Done | F2.1 | MOD/textures/item/meat/tyrannosaurus_rex_raw.png, from REPO sprites/meat/tyrannosaurus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/tyrannosaurus_rex_cooked.png, from REPO sprites/meat/tyrannosaurus/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/ (T. rex file) |
 
 **Changed since last review:** Sleep is in Beta, so both genders need eyelids. Each species needs its own limp clip, below 30 % health. Startled is wanted for every species. JW-look, Big Eatie and Little Eatie sets are not in Beta.
@@ -376,13 +375,12 @@ Milestone: Dinosaurs.
 - Sounds (6): Footsteps; Yawn; Sneeze; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
-**To import (31)**
+**To import (29)**
 
 - Skins, Sorna set (JP3) (17):
   - Female: base, belly, stripes, eye sockets, small details, eyes, eyelids.
   - Male: base, belly, red, stripe, eye sockets, quills, claws, mouth, eyes, eyelids.
 - Sounds (12): Call (2 files); Screech (4 files) and hiss; Growl; Attack snarl and bite (4 files); Pounce charge (3 files); Laugh (2 files); Hurt (2 files); Death (4 files); Exhale and snort (4 files); Snore; Drink (2 files); Eat (flesh rip, crunch).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (20)**
 
@@ -594,8 +592,8 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/velociraptor_raw.png, from REPO sprites/meat/velociraptor/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/velociraptor_cooked.png, from REPO sprites/meat/velociraptor/ |
 
 **Changed since last review:** The Nublar model has the artist's new clips of 2026-12-17, with a flinch, a second attack and a ground sniff. The Sorna set uses its own JP3 model and clip list. Crest and quill variants are in Beta. The threat screech needs its own clip and sounds. Raptors leap with `pounce`. Named raptors and JW-look set are not in Beta.
 
@@ -614,12 +612,11 @@ Milestone: Dinosaurs.
 - Sounds (11): Bite; Spit launch and spit hit; Drink; Sleep breath; Footsteps; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Effects (2): Spit projectile blob; Spit splash on hit.
 
-**To import (21)**
+**To import (19)**
 
 - Skins, JPTG set (JP3/Sorna group) (11): JPTG: base, back, belly, pattern, white outline, frill, frill pattern, mouth, teeth, eyes, claws.
 - Sounds (7): Call (13 files); Hoot (10 files); Roar (3 files); Grunt; Hurt (2 files); Death (2 files); Eat (flesh rip, crunch).
 - Effects (1): Spit particle.
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (9)**
 
@@ -834,9 +831,9 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/dilophosaurus.png, from REPO sprites/dna_icons/dilophosaurus_dna_icon.png. The tube shows it |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/dilophosaurus_raw.png, from REPO sprites/meat/dilophosaurus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/dilophosaurus_cooked.png, from REPO sprites/meat/dilophosaurus/ |
 
 ---
 
@@ -852,11 +849,10 @@ Milestone: Dinosaurs.
 - Animations (14): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
 - Sounds (10): Eat (plant chew); Drink; Sleep breath; Footsteps (heavy); Nest call; Mating call; Yawn; Sneeze; Hatchling sounds; Hurt 1 (placeholder).
 
-**To import (33)**
+**To import (31)**
 
 - Skins, Sorna set (JP3) and horns (24): Female: base, belly, mid-tone, dark green, purple, feet, toes, mouth, snout, eye sockets, nostrils, eyes, eyelids; Male: base, belly, mid-tone, dark green, feet, white, osteoderms, mouth, nostrils, eyelids; Horn colour variants (28 layers).
 - Sounds (7): Call (3) and social (4); Small roar (2) and domination display (2); Growl (7), hiss, snort, exhale; Charge wind-up; Attack and bite; Hurt 2; Death (3 files).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (12)**
 
@@ -1029,8 +1025,8 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/triceratops_raw.png, from REPO sprites/meat/triceratops/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/triceratops_cooked.png, from REPO sprites/meat/triceratops/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
 
 ---
@@ -1047,12 +1043,11 @@ Milestone: Dinosaurs.
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
 - Sounds (10): Eat (leaf rip, chew); Footsteps and stomp; Tail whip; Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 
-**To import (26)**
+**To import (24)**
 
 - Skins, JP and JP3 sets (11): JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes; JP3 male: base, red, stripes.
 - Skins, JW set (6): JW male: base, belly, back, blue, eyes, nostrils.
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (12)**
 
@@ -1225,9 +1220,9 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/brachiosaurus.png, the Nublar icon of REPO sprites/dna_icons (the lead's pick). The tube shows it |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/brachiosaurus_raw.png, from REPO sprites/meat/brachiosaurus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/brachiosaurus_cooked.png, from REPO sprites/meat/brachiosaurus/ |
 
 ---
 
@@ -1244,11 +1239,10 @@ Milestone: Dinosaurs.
 - Sounds (9): Eat (peck); Footsteps (light); Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
-**To import (23)**
+**To import (21)**
 
 - Skins, JW set (13): Female: base, darker colour, belly, stripes, claws, eyelids; Male: base, lighter colour, head light, body spots, white, leg spots, eyelids.
 - Sounds (8): Broadcast (3), bellow (5), chirp (2); Screech (4); Growl (4); Bite; Burp (3); Hurt (3); Death (3); Drink (2).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (16)**
 
@@ -1401,8 +1395,8 @@ None is in the mod. REPO folder: dinosaurs/gallimimus/sounds/ (30 files).
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/gallimimus_raw.png, from REPO sprites/meat/gallimimus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/gallimimus_cooked.png, from REPO sprites/meat/gallimimus/ |
 
 ---
 
@@ -2752,34 +2746,40 @@ Milestone: World and vehicles.
 
 #### Assembly order
 
-1. Body (sets the vehicle).
-2. 4 wheels, one by one. The FMTV truck takes 6.
+1. Body (sets the vehicle). For the FMTV truck this is the chassis.
+2. 4 wheels, one by one. The FMTV truck takes 6, and its cab and deck.
 3. Seats.
 4. For the Explorer only: Tour Computer.
 
-- Wheels and seats serve every vehicle. There is no chassis part and no engine part.
-- The body and each wheel show on the model. The Explorer seats show the `Salon` group, and the truck seats show the `Salone` group. The Jeep seats and the Tour Computer have no model part.
-- Asset basis: the REPO "without wheels" models and the Explorer `Wheels.bbmodel`. A developer splits each wheel into a group of its own. The truck model has a group for each wheel and each door. No new art.
+- Wheels and seats serve every vehicle. The FMTV truck comes in three body pieces: chassis, cab and deck (D1176). There is no engine part.
+- The body and each wheel show on the model. The Explorer seats show the `Salon` group, and the truck seats show the `Salone` group. The Jeep seats get a group from the developer split. The Tour Computer has no model part.
+- Asset basis: the REPO models with wheels and the Explorer `Wheels.bbmodel`. A developer splits each wheel into a group of its own. The truck model has a group for each wheel and each door. No new art.
 
 #### Not in Beta
 
 - Vehicle damage, wrecks and repair. They wait for a later release (D206, Unassigned backlog).
 
-**To make (27)**
+**To make (21)**
 
 - Models (2): Tour track piece; Tour stop marker.
-- Skins (3): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Jeep and Explorer.
-- Sounds (10): Engine idle; Engine drive loop; Horn; Door open and close; Crash hit; Tour stop chime; Tyre skid; Boost burst; Slipstream wind; Landing thud.
-- Effects (3): Tyre smoke; Exhaust puff on a boost; Slipstream wind lines.
-- Sprites (9): Wheel item; Seats item; Jeep body item; Explorer body item; FMTV truck body item; Tour Computer item; Tour track item; Stop marker item; Wrench item.
+- Skins (3): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Explorer.
+- Sounds (1): Tour stop chime.
+- Effects (4): Tyre mark: Explorer; Tyre marks: Jeep and FMTV truck (placeholder in the mod); Exhaust backfire on a boost (placeholder in the mod); Slipstream wind lines (placeholder in the mod).
+- Sprites (11): Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wheel item (placeholder in the mod); Seats item (placeholder in the mod); Jeep body item (placeholder in the mod); FMTV truck chassis item (placeholder in the mod); FMTV truck cab item (placeholder in the mod); FMTV truck deck item (placeholder in the mod); Wrench item (placeholder in the mod).
 
-**To import (3)**
+**To check in game (21)**
 
-- Skins (3): Jeep textures (3); Ford Explorer textures (4); FMTV truck texture.
+- Models (3): Wheel groups, one per wheel (both vehicles); Jeep Wrangler (3 variations, wheels as separate groups); FMTV truck.
+- Skins (4): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
+- Sounds (14): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep and FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow and hard; Tyre skid; Wheels on dirt; Boost burst; Slipstream wind; Landing thud; Building: body, wheel, seats; Winch motor; Drift charge, small and full.
 
-**To fix (6)**
+**To import (1)**
 
-- Models (6): Jeep Wrangler (3 variations, wheels as separate groups) (export); Ford Explorer (4 variations, doors, seats, steering wheel, wheels) (export); Ford Explorer wheels (export); Jeep without wheels, 3 variations (export); Ford Explorer without wheels, 4 variations (export); FMTV truck (export).
+- Skins (1): Ford Explorer textures (4).
+
+**To fix (3)**
+
+- Models (3): Ford Explorer (4 variations, doors, seats, steering wheel, wheels) (export); Ford Explorer wheels (export); Ford Explorer without wheels (4 variations) (export).
 
 ### Models
 
@@ -2787,13 +2787,13 @@ Milestone: World and vehicles.
 | --- | --- | --- | --- | --- |
 | Tour track piece | Player lays the track: a visible road-marker block | Missing | F4.4 | None |
 | Tour stop marker | Player sets stops. Crafted from a tour track and a redstone lamp | Missing | F4.4 | None |
-| Wheel groups, one per wheel (both vehicles) | Each wheel shows when the player places it | Done | F4.3 | Developer bone split of the existing wheel cubes, no art change. REPO Explorer `wheels` groups plus `Wheels.bbmodel`, Jeep wheel groups |
-| Jeep Wrangler (3 variations, wheels as separate groups) | Player vehicle. All 3 ship: roll bar, soft top, open. A Wrench cycles them | Needs export | F4.3 | REPO vehicles/wrangler_jeep/…/Jurassic Wrangles JY (1..3 Variation).bbmodel |
+| Wheel groups, one per wheel (both vehicles) | Each wheel shows when the player places it | To check in game | F4.3 | In the exported models: one bone per wheel, with its own pivot |
+| Jeep Wrangler (3 variations, wheels as separate groups) | Player vehicle. All 3 ship: roll bar, soft top, open. A Wrench cycles them | To check in game | F4.3 | MOD/geckolib/models/entity/vehicle/jeep_roll_bar, jeep_soft_top, jeep_open.geo.json. A Blockbench export of a copy; the artist's files are as they were |
 | Ford Explorer (4 variations, doors, seats, steering wheel, wheels) | Tour car. All 4 ship. A Wrench cycles them | Needs export | F4.4 | REPO vehicles/explorer_ford_XLT/…/Ford Explorer 1933 JP (1v..4v).bbmodel |
 | Ford Explorer wheels | Tour car wheels. Each of the 4 wheels shows when the player places it | Needs export | F4.4 | REPO vehicles/explorer_ford_XLT/…/Wheels.bbmodel |
-| Jeep without wheels (3 variations) | Assembly stage: the Jeep before its wheels show | Needs export | F4.3 | REPO vehicles/wrangler_jeep/Wrangles Jeep's (Without wheels)/…/Jurassic Wrangles JY (1..3 Variation).bbmodel |
+| Jeep without wheels (3 variations) | Not used: the file with wheels hides the wheels that are not on | No art needed | F4.3 | REPO vehicles/wrangler_jeep/Wrangles Jeep's (Without wheels)/…/Jurassic Wrangles JY (1..3 Variation).bbmodel |
 | Ford Explorer without wheels (4 variations) | Assembly stage: the Explorer before its wheels show | Needs export | F4.4 | REPO vehicles/explorer_ford_XLT/Ford Explorer (Without wheels)/…/Ford Explorer 1933 JP (1v..4v).bbmodel |
-| FMTV truck | Player vehicle, one variation. It tows the longest flatbed (F4.6) | Needs export | F4.3 | REPO vehicles/truck_fmtv_camoflauge_cargo |
+| FMTV truck | Player vehicle, one variation. It tows the longest flatbed (F4.6) | To check in game | F4.3 | MOD/geckolib/models/entity/vehicle/truck_fmtv.geo.json. Its bones split it into chassis, cab and deck (D1176) |
 | Gyrosphere, monorail, aircraft, boats, helicopters, closed truck with trailer | Not selected for Beta | Not in Beta | F4.3 | REPO vehicles/ |
 
 ### Skins and textures
@@ -2802,10 +2802,12 @@ Milestone: World and vehicles.
 | --- | --- | --- | --- | --- |
 | Track piece and stop marker textures | Track look | Missing | F4.4 | None |
 | Stop marker lamp: lit and unlit | The lamp lights while an Explorer stands at the stop | Missing | F4.4 | None. A vanilla redstone lamp look can serve. The artist decides |
-| Dye tint mask: Jeep and Explorer | Dye tints the colours of a vehicle | Missing | F4.3 | None. Ask: which parts take the tint (question 20) |
-| Jeep textures (3) | Jeep look | Ready to import | F4.3 | One PNG in each REPO variation folder |
+| Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage) | Dye colours a vehicle | To check in game | F4.3 | MOD/textures/entity/vehicle/*_dye_body.png, *_dye_stripes.png. Crops of the artist's textures (D330, D1165, D1168) |
+| Dye tint mask: Explorer | Dye colours the Explorer | Missing | F4.4 | None. Ask: which parts take the tint (question 20) |
+| Lamp masks: Jeep and FMTV truck | Headlights, tail lamps and reverse lamps glow | To check in game | F4.3 | MOD/textures/entity/vehicle/*_lamps_*.png. Crops (D330, D1167). The truck has no white rear lens, so no reverse mask |
+| Jeep textures (3) | Jeep look | To check in game | F4.3 | MOD/textures/entity/vehicle/jeep_*.png |
 | Ford Explorer textures (4) | Tour car look | Ready to import | F4.4 | One PNG in each REPO variation folder |
-| FMTV truck texture | Truck look | Ready to import | F4.3 | REPO vehicles/truck_fmtv_camoflauge_cargo |
+| FMTV truck texture | Truck look | To check in game | F4.3 | MOD/textures/entity/vehicle/truck_fmtv.png |
 
 ### Animations
 
@@ -2816,46 +2818,55 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Jeep wheel spin and steering | Driving | No art needed | F4.3 | Code drives the wheel groups |
 | Ford Explorer wheel spin and steering | Driving | No art needed | F4.4 | Code drives the wheel groups |
 | Ford Explorer doors open and close | Get in and out | No art needed | F4.4 | Code swings the door groups |
-| Drift slide, air tilt, trick spin and roll (both vehicles) | Arcade handling | No art needed | F4.3 | Code turns the whole model |
+| Drift slide, air tilt, body on springs, wipers, steering wheel | Handling and looks | No art needed | F4.3 | Code turns the model and its groups |
 
 ### Sounds
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Engine idle | Vehicle on | Missing | F4.3 | None |
-| Engine drive loop | Driving | Missing | F4.3 | None |
-| Horn | Player horn | Missing | F4.3 | None |
-| Door open and close | Get in and out | Missing | F4.3 | None |
-| Crash hit | Collision | Missing | F4.3 | None |
+| Engine idle, Jeep and FMTV truck | Vehicle on | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Engine drive loop, Jeep and FMTV truck | Driving | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Engine start and stop, Jeep and FMTV truck | The driver gets in or out | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Horn, Jeep and FMTV truck | Player horn | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Door open and close, Jeep and FMTV truck | Get in and out | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Crash, slow and hard | Collision | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Tour stop chime | Plays at each tour stop, with "Stop 2 of 4" and the stop name | Missing | F4.4 | None |
-| Tyre skid | Loops during a drift | Missing | F4.3 | None |
-| Boost burst | A drift, slipstream or trick boost fires | Missing | F4.3 | None |
-| Slipstream wind | Loops while a vehicle rides a slipstream | Missing | F4.3 | None |
-| Landing thud | A vehicle lands after time in the air | Missing | F4.3 | None |
+| Tyre skid | Drift on a road | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Wheels on dirt | Drift and drive on dirt and sand | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Boost burst | A boost fires | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Slipstream wind | Loops while a vehicle rides a slipstream | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Landing thud | A vehicle lands after time in the air | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Building: body, wheel, seats | A part goes on | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Winch motor | The winch pulls | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Drift charge, small and full | The boost is ready | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 
 ### Effects
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Tyre smoke | Drift. It grows thicker as the boost charges | Missing | F4.3 | None. A vanilla particle can serve, or the agent makes the sprite (D330) |
-| Exhaust puff on a boost | A boost fires | Missing | F4.3 | None. A vanilla particle can serve, or the agent makes the sprite (D330) |
-| Slipstream wind lines | A vehicle rides a slipstream | Missing | F4.3 | None. A vanilla particle can serve, or the agent makes the sprite (D330) |
+| Tyre smoke | Drift. It grows thicker as the boost charges | No art needed | F4.3 | The mod's dust puff in the colour of the ground |
+| Tyre marks: Jeep and FMTV truck | Drift and hard braking. They fade in 10 seconds | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/particle/tyre_mark_jeep.png, tyre_mark_truck.png. Made from the tread pixels of the models (D330, D1173) |
+| Tyre mark: Explorer | Drift and hard braking | Missing | F4.4 | Agent makes it (D330). Made, in the same folder |
+| Exhaust backfire on a boost | A boost fires | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/entity/vehicle/backfire.png. 4 frames of 16 × 16 as on the driving page, no vanilla flame (D330, D1165) |
+| Slipstream wind lines | A vehicle rides a slipstream | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/particle/vehicle_wind_line.png (D330) |
 
 ### Sprites
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Wheel item | Assembly part of every vehicle, placed one by one. 4 per Jeep or Explorer, 6 per FMTV truck | Missing | F4.3 | None |
-| Seats item | Assembly part of every vehicle | Missing | F4.3 | None |
-| Jeep body item | The body that makes the vehicle a Jeep | Missing | F4.3 | None |
+| Wheel item | Assembly part of every vehicle, placed one by one. 4 per Jeep or Explorer, 6 per FMTV truck | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/vehicle_wheel.png |
+| Seats item | Assembly part of every vehicle | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/vehicle_seats.png. Its seats show on the Jeep, too |
+| Jeep body item | The body that makes the vehicle a Jeep | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/jeep_body.png |
 | Explorer body item | The body that makes the vehicle a Ford Explorer | Missing | F4.4 | None |
-| FMTV truck body item | The body that makes the vehicle an FMTV truck | Missing | F4.3 | None |
+| FMTV truck chassis item | The body that makes the vehicle an FMTV truck: frame, axles, engine, tanks | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/truck_chassis.png (D1176) |
+| FMTV truck cab item | Assembly part of the FMTV truck | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/truck_cab.png (D1176) |
+| FMTV truck deck item | Assembly part of the FMTV truck: the cargo deck | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/truck_deck.png (D1176) |
 | Tour Computer item | Last assembly part of the Explorer | Missing | F4.4 | None |
 | Tour track item | Lay track. 16 per craft | Missing | F4.4 | None |
 | Stop marker item | Set stops | Missing | F4.4 | None |
-| Wrench item | A Wrench moves a vehicle to its next variation | Missing | F4.3 | None |
+| Wrench item | A Wrench moves a vehicle to its next variation | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/wrench.png |
 
-**Changed since last review:** Vehicles are assembled from parts. No Jeep or Explorer item. All variations ship, cycled by a Wrench. Dye tints vehicles. Stop marker lamp lights at the stop. No vehicle damage in Beta. Arcade handling adds 4 sounds and 3 effects.
+**Changed since last review:** The Jeep, the truck, their textures, masks and sounds are in the mod and wait for the check in game. The 7 item sprites and the 3 effect rows are agent-made placeholders: a human artist replaces them (lead, 2026-12-23). The truck is built from three body pieces. The tyre smoke needs no art.
 
 ---
 
@@ -2941,6 +2952,7 @@ The things that Release 1 adds (backlog R01 to R08). Each row of the first table
 | Paleobotanist villager skin | Trades plants | Not in Beta | R01 | Missing |
 | Compsognathus, Microceratus, Parasaurolophus, Mosasaurus, Pteranodon (D484): model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures (no egg for the Mosasaurus, D538) | Five new species | Not in Beta | R02, R07, R08 | REPO (check per species) |
 | Gestation tank (D538): empty tank and tank with a Mosasaurus embryo: models, clips, textures, glow, sounds, GUI | Grows the Mosasaurus, which has no egg | Not in Beta | R07 | REPO machines/gestation_tank/: both models, their textures and glow, and the clips exist. Missing: sounds, GUI. Look on all 16 dyes: docs/mockups/2026-12-08-dyes-gestation-tank.png and docs/mockups/2026-12-08-dyes-gestation-tank-glass.png (D539) |
+| Raw and cooked meat of the five species: 10 item sprites | Drops from a dead animal | Not in Beta | R02, R07, R08 | REPO sprites/meat/: all 10 exist, 16 × 16, ready to import (folders `compsagnathus`, `microceratus`, `mosasaurus`, `parasaurolophus`, `pteranadon`). Not the older files in `_old/` |
 | Fossil item sprites and ore overlays for the five species (the Pteranodon's with R08) | Fossils to find | Not in Beta | R02, R07, R08 | Missing |
 | Fish Feeder: model, hatch clip, textures, sounds, GUI | Feeds the Mosasaurus | Not in Beta | R06 | REPO machines/feeders/Fish Feeder/: model, 2 textures and the clips `Idle` and `Idle(Without fishes)` exist. Missing: hatch clip, sounds, GUI |
 

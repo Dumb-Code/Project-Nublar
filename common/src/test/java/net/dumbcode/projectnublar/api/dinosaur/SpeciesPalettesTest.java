@@ -22,25 +22,29 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
  * The natural colour palettes of the six shipped species files (F1.5 Task 8b, D572, D587), read
- * through the codec. Each colour layer of each sex has its own palettes, and every range lies
- * inside the 10th to 90th percentile spread of the layer's own texture plus a small margin, as
- * {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1 and up and
- * on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one hue, the
- * mean of its texels by chroma, and rolls that stay close to its median saturation.
+ * through the codec. Each colour layer of each skin set and sex has its own palettes, and every
+ * range lies inside the 10th to 90th percentile spread of the layer's own texture plus a small
+ * margin, as {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1
+ * and up and on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one
+ * hue, the mean of its texels by chroma, and rolls that stay close to its median saturation.
  */
 class SpeciesPalettesTest {
     private static final List<String> SPECIES =
@@ -142,24 +146,66 @@ class SpeciesPalettesTest {
 
     private static final int MAX_PERCENT = 100;
 
-    /** What each layer measured: the textures stay the same, and several tests ask for them. */
+    /** What each file measured: the textures stay the same, and several tests ask for them. */
     private static final Map<String, Spread> measured = new HashMap<>();
+
+    /** The skin sets of each species, from its file. */
+    private static final Map<String, List<SkinSet>> skinSets = new HashMap<>();
 
     /**
      * The colour window lists a layer by its palettes ({@link EditRules#colourLayers}), so each
-     * colour layer of the layer table has an entry for each sex that draws it, and no other layer
-     * has one.
+     * colour layer that a set draws on its own model has an entry for each sex that draws it, and
+     * no other layer has one. A layer with a file for another model only has a test of its own.
      */
     @Test
     void everyColourLayerOfTheTableHasPalettes() throws IOException {
         for (String species : SPECIES) {
-            for (Gender sex : Gender.values()) {
-                assertEquals(
-                        colourLayers(species, sex),
-                        layersWithPalettes(species, sex),
-                        species + " " + sex);
+            for (SkinSet set : sets(species)) {
+                for (Gender sex : Gender.values()) {
+                    Set<String> own = layersWithPalettes(species, set.id(), sex);
+                    own.removeAll(fittedOnly(species, set, sex));
+                    assertEquals(
+                            colourLayers(species, set.id(), sex),
+                            own,
+                            species + " " + set.id() + " " + sex);
+                }
             }
         }
+    }
+
+    /**
+     * A young can draw the layers that were painted again for the model of another set, so each has
+     * a colour in the file of its own set. The crest is the one layer that is only there.
+     */
+    @Test
+    void everyFittedRowHasItsPaletteEntry() throws IOException {
+        Map<String, Set<String>> fittedOnly = new TreeMap<>();
+        int fitted = 0;
+        for (String species : SPECIES) {
+            for (SkinSet set : sets(species)) {
+                for (Gender sex : Gender.values()) {
+                    Set<String> entries = layersWithPalettes(species, set.id(), sex);
+                    for (SpeciesLayers.Layer row : fittedRows(species, set, sex)) {
+                        String where = species + " " + set.id() + " " + sex + " " + row.name();
+                        assertTrue(entries.contains(row.name()), where + " has no palettes");
+                        fitted++;
+                    }
+                    Set<String> only = fittedOnly(species, set, sex);
+                    if (!only.isEmpty()) {
+                        fittedOnly.put(species + "/" + set.id() + "/" + sex, only);
+                    }
+                }
+            }
+        }
+        // Velociraptor: 7 and 7 of the base set, 6 and 8 of Sorna. Brachiosaurus: 3, 4, 4 and 4.
+        assertEquals(43, fitted);
+        assertEquals(
+                Map.of(
+                        "velociraptor//FEMALE", Set.of("crest"),
+                        "velociraptor//MALE", Set.of("crest"),
+                        "velociraptor/sorna/FEMALE", Set.of("crest"),
+                        "velociraptor/sorna/MALE", Set.of("crest")),
+                fittedOnly);
     }
 
     /**
@@ -168,7 +214,8 @@ class SpeciesPalettesTest {
      */
     @Test
     void theMaleBrachiosaurusBlueIsAColourLayer() throws IOException {
-        assertTrue(colourLayers("brachiosaurus", Gender.MALE).contains("blue"), "the layer table");
+        assertTrue(
+                colourLayers("brachiosaurus", "", Gender.MALE).contains("blue"), "the layer table");
         assertFalse(
                 layer(look("brachiosaurus"), Gender.MALE, "blue").palettes().isEmpty(),
                 "the species file");
@@ -186,9 +233,12 @@ class SpeciesPalettesTest {
                         Gender.FEMALE, Set.of("base", "belly", "back", "stripes", "head", "feet"));
         for (Gender sex : Gender.values()) {
             Set<String> layers = expected.get(sex);
-            assertEquals(layers, colourLayers("velociraptor", sex), sex + " in the layer table");
             assertEquals(
-                    layers, layersWithPalettes("velociraptor", sex), sex + " in the species file");
+                    layers, colourLayers("velociraptor", "", sex), sex + " in the layer table");
+            // The crest has an entry for the model of another set, which these raptors never draw.
+            Set<String> entries = layersWithPalettes("velociraptor", "", sex);
+            assertTrue(entries.remove("crest"), sex + " has no crest");
+            assertEquals(layers, entries, sex + " in the species file");
         }
     }
 
@@ -565,7 +615,7 @@ class SpeciesPalettesTest {
             for (Gender sex : Gender.values()) {
                 JsonArray rolls = new JsonArray();
                 for (int i = 0; i < SHEET_ROLLS; i++) {
-                    rolls.add(sheetRoll(data, sex, seeds.nextLong()));
+                    rolls.add(sheetRoll(species, data, sex, seeds.nextLong()));
                 }
                 bySex.add(sex.name().toLowerCase(Locale.ROOT), rolls);
             }
@@ -579,13 +629,16 @@ class SpeciesPalettesTest {
     /**
      * One roll of the sheet: each layer's HSL and the weight of its palette. The weight comes from
      * a second run of the roll's draws on a random of the same seed, layer by layer as {@link
-     * CloneRoll} draws them; the test fails if that run draws another colour.
+     * CloneRoll} draws them; the test fails if that run draws another colour. The sheet draws the
+     * base set, so it gets the layers of that set only.
      */
-    private static JsonObject sheetRoll(SpeciesData data, Gender sex, long seed) {
+    private static JsonObject sheetRoll(String species, SpeciesData data, Gender sex, long seed) {
         Map<VariantLayer, LayerColour> rolled =
                 CloneRoll.rollNatural(data, sex, RandomSource.create(seed));
         RandomSource replay = RandomSource.create(seed);
+        Set<String> onTheSheet = colourLayers(species, SkinSets.BASE, sex);
         JsonObject roll = new JsonObject();
+        int replayed = 0;
         for (Palette.Layer layer : data.look().palettes()) {
             if (!layer.isFor(sex) || layer.palettes().isEmpty()) {
                 continue;
@@ -596,10 +649,13 @@ class SpeciesPalettesTest {
             JsonArray value = hslArray(colour);
             // Two joined common palettes are still the common tier of the sheet.
             value.add(Math.min(picked.weight(), COMMON_WEIGHT));
-            roll.add(layer.key().layer(), value);
+            replayed++;
+            if (layer.key().variant().isEmpty() && onTheSheet.contains(layer.key().layer())) {
+                roll.add(layer.key().layer(), value);
+            }
         }
         assertFalse(roll.isEmpty(), sex + " rolled no colour");
-        assertEquals(rolled.size(), roll.size(), "layers rolled against layers replayed");
+        assertEquals(rolled.size(), replayed, "layers rolled against layers replayed");
         return roll;
     }
 
@@ -660,6 +716,7 @@ class SpeciesPalettesTest {
                 + " "
                 + layer.sex().map(Gender::name).orElse("both")
                 + " "
+                + (layer.key().variant().isEmpty() ? "" : layer.key().variant() + "/")
                 + layer.key().layer();
     }
 
@@ -687,29 +744,101 @@ class SpeciesPalettesTest {
 
     /** The layer's spread, measured as the draft script does. */
     private static Spread measure(String species, Palette.Layer layer) throws IOException {
-        String name = name(species, layer);
-        Spread known = measured.get(name);
+        Gender sex = layer.sex().orElseThrow();
+        SkinSet set = SkinSets.resolve(sets(species), layer.key().variant());
+        assertEquals(layer.key().variant(), set.id(), name(species, layer) + " is of no set");
+        Identifier model = modelOf(set);
+        if (fittedOnly(species, set, sex).contains(layer.key().layer())) {
+            List<@Nullable Identifier> others = otherModels(species, set);
+            assertEquals(1, others.size(), name(species, layer) + " has a file for two models");
+            model = others.getFirst();
+        }
+        String file = LayerTextures.fileOf(species, set, model, sex, layer.key().layer());
+        // Two sexes can share a file and still have models, or layers over the base, of their own.
+        String key = file + " " + sex;
+        Spread known = measured.get(key);
         if (known == null) {
-            known = spreadOf(ownTexels(species, layer.sex().orElseThrow(), layer.key().layer()));
-            measured.put(name, known);
+            known = spreadOf(ownTexels(species, set, model, sex, layer.key().layer()));
+            measured.put(key, known);
         }
         return known;
+    }
+
+    private static List<SkinSet> sets(String species) throws IOException {
+        List<SkinSet> known = skinSets.get(species);
+        if (known == null) {
+            known =
+                    SkinSets.of(
+                            SpeciesData.CODEC.parse(JsonOps.INSTANCE, file(species)).getOrThrow());
+            skinSets.put(species, known);
+        }
+        return known;
+    }
+
+    /** The model of a set; null for the model of the species. */
+    private static @Nullable Identifier modelOf(SkinSet set) {
+        return set.model().map(SkinModel::files).orElse(null);
+    }
+
+    /** The models of the other sets of the species. A null entry is the model of the species. */
+    private static List<@Nullable Identifier> otherModels(String species, SkinSet set)
+            throws IOException {
+        List<@Nullable Identifier> models = new ArrayList<>();
+        for (SkinSet other : sets(species)) {
+            Identifier model = modelOf(other);
+            if (!Objects.equals(model, modelOf(set)) && !models.contains(model)) {
+                models.add(model);
+            }
+        }
+        return models;
+    }
+
+    private static List<SpeciesLayers.Layer> fitted(
+            String species, SkinSet set, @Nullable Identifier model, Gender sex) {
+        return SpeciesLayers.fitted(Constants.modLoc(species), set, model, sex);
+    }
+
+    /** The rows of a set that have a file for the model of another set. */
+    private static List<SpeciesLayers.Layer> fittedRows(String species, SkinSet set, Gender sex)
+            throws IOException {
+        List<SpeciesLayers.Layer> rows = new ArrayList<>();
+        for (Identifier model : otherModels(species, set)) {
+            rows.addAll(fitted(species, set, model, sex));
+        }
+        return rows;
+    }
+
+    /** The layers that a set has for the model of another set, and not for its own. */
+    private static Set<String> fittedOnly(String species, SkinSet set, Gender sex)
+            throws IOException {
+        Set<String> names = new TreeSet<>();
+        fittedRows(species, set, sex).forEach(row -> names.add(row.name()));
+        names.removeAll(colourLayers(species, set.id(), sex));
+        return names;
     }
 
     /**
      * The texels of a layer that draw, as {@code texels} of the script gives them: alpha 0.1 and up
      * and on a face of the sex's model. A texel of the base that another layer repeats, solid and
      * in the same colour, is that layer's paint and left out: {@code base.png} of the Velociraptor
-     * is the whole painted animal, and its layers are cut from it (F1.5b Task 17).
+     * is the whole painted animal, and its layers are cut from it (F1.5b Task 17). For a skin set
+     * beside the base set, {@code tools/skins/set_palettes.py} drafted the palettes: it leaves out
+     * the paint of the colour layers only.
      */
-    private static int[] ownTexels(String species, Gender sex, String layer) throws IOException {
-        LayerTextures.Texture texture = LayerTextures.read(species, sex, layer);
+    private static int[] ownTexels(
+            String species, SkinSet set, @Nullable Identifier model, Gender sex, String layer)
+            throws IOException {
+        LayerTextures.Texture texture =
+                LayerTextures.read(LayerTextures.fileOf(species, set, model, sex, layer));
         int[] argb = texture.argb();
-        boolean[] own = LayerTextures.onModel(species, sex, texture.width(), texture.height());
+        boolean[] own =
+                LayerTextures.onModel(species, model, sex, texture.width(), texture.height());
         if (layer.equals(BaseSpecies.BASE_LAYER)) {
-            for (SpeciesLayers.Layer other : table(species, sex)) {
-                if (!other.name().equals(layer)) {
-                    int[] above = LayerTextures.read(species, sex, other.name()).argb();
+            for (SpeciesLayers.Layer other : table(species, set.id(), sex)) {
+                boolean isLeftOut = set.id().isEmpty() || other.kind() != SpeciesLayers.Kind.DETAIL;
+                if (!other.name().equals(layer) && isLeftOut) {
+                    String file = LayerTextures.fileOf(species, set, model, sex, other.name());
+                    int[] above = LayerTextures.read(file).argb();
                     for (int i = 0; i < argb.length; i++) {
                         boolean isRepeated =
                                 ARGB.alpha(above[i]) == SOLID
@@ -774,11 +903,11 @@ class SpeciesPalettesTest {
 
     /**
      * The colour layers of a species for one sex, from the layer table ({@link SpeciesLayers}):
-     * {@code base} and every layer of the own set that is not a detail layer.
+     * {@code base} and every layer of the skin set that is not a detail layer.
      */
-    private static Set<String> colourLayers(String species, Gender sex) {
+    private static Set<String> colourLayers(String species, String set, Gender sex) {
         Set<String> colour = new TreeSet<>(Set.of(BaseSpecies.BASE_LAYER));
-        for (SpeciesLayers.Layer layer : table(species, sex)) {
+        for (SpeciesLayers.Layer layer : table(species, set, sex)) {
             if (layer.kind() != SpeciesLayers.Kind.DETAIL) {
                 colour.add(layer.name());
             }
@@ -786,19 +915,22 @@ class SpeciesPalettesTest {
         return colour;
     }
 
-    /** The layers of a species for one sex that its file gives palettes. */
-    private static Set<String> layersWithPalettes(String species, Gender sex) throws IOException {
+    /** The layers of a skin set for one sex that the species file gives palettes. */
+    private static Set<String> layersWithPalettes(String species, String set, Gender sex)
+            throws IOException {
         Set<String> names = new TreeSet<>();
         for (Palette.Layer layer : palettes(species)) {
-            if (layer.isFor(sex) && !layer.palettes().isEmpty()) {
+            if (layer.key().variant().equals(set)
+                    && layer.isFor(sex)
+                    && !layer.palettes().isEmpty()) {
                 names.add(layer.key().layer());
             }
         }
         return names;
     }
 
-    private static List<SpeciesLayers.Layer> table(String species, Gender sex) {
-        return SpeciesLayers.of(Constants.modLoc(species), VariantLayer.OWN_SET, sex);
+    private static List<SpeciesLayers.Layer> table(String species, String set, Gender sex) {
+        return SpeciesLayers.of(Constants.modLoc(species), set, sex);
     }
 
     /** The first hue after the widest empty arc of the wheel: no part of the layer crosses it. */

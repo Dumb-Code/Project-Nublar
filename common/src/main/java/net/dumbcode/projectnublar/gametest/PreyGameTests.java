@@ -83,6 +83,9 @@ public final class PreyGameTests {
 
     private static final BlockPos EAST_POS = new BlockPos(20, FLOOR_Y, 12);
 
+    /** A little more than the 35 blocks that a hunter sees. */
+    private static final double HUNTER_SIGHT = 40;
+
     /** Hungry (below 75 of 100), and far from starving. */
     private static final float HUNGRY = 50F;
 
@@ -113,12 +116,27 @@ public final class PreyGameTests {
     }
 
     /**
+     * On the GameTest server, removes the dinosaurs and every other animal that an earlier test
+     * left within the sight of a hunter: a cow on the pillar of a neighbour test is prey too. Each
+     * test here has an environment of its own, so no other test runs now. Removes nothing on any
+     * other server, as {@link HerdGameTests#removeLeftoverDinosaurs}.
+     */
+    private static void removeLeftovers(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        if (LeftoverDinosaurCleanup.allowedOn(helper.getLevel().getServer().getClass())) {
+            helper.getLevel()
+                    .getEntitiesOfClass(Mob.class, helper.getBounds().inflate(HUNTER_SIGHT))
+                    .forEach(Mob::discard);
+        }
+    }
+
+    /**
      * The Velociraptor is the easier prey, so before the prey lists the hunter took it first. It
      * avoids the clade of the Velociraptor, so it takes the Triceratops.
      */
     public static void aHungryTyrannosaurusHuntsATriceratopsAndNotAVelociraptor(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Dinosaur triceratops =
                 GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), PREY_POS, 1);
         Dinosaur raptor =
@@ -142,7 +160,7 @@ public final class PreyGameTests {
     /** The same hunter leaves the Velociraptor alone while it is only hungry. */
     public static void aStarvingTyrannosaurusHuntsAVelociraptor(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS, 1);
         Dinosaur hunter = loadHunter(helper, HUNGRY);
         helper.startSequence()
@@ -158,7 +176,7 @@ public final class PreyGameTests {
      */
     public static void aHungryTyrannosaurusDoesNotHuntATyrannosaurus(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Dinosaur other =
                 GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
         Dinosaur hunter = loadHunter(helper, HUNGRY);
@@ -185,7 +203,7 @@ public final class PreyGameTests {
             GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
         TestPack pack = new TestPack(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Mob pig = spawnPrey(helper, EntityTypes.PIG, PREY_POS);
         Dinosaur[] hunter = new Dinosaur[1];
         Mob[] cow = new Mob[1];
@@ -217,7 +235,7 @@ public final class PreyGameTests {
      * hunts a Tyrannosaurus only when it starves.
      */
     public static void twoAdultTyrannosaurusStillFightOverTheirPlace(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Dinosaur rival =
                 GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
         Dinosaur host = spawnHunter(helper, HUNTER_POS);
@@ -249,7 +267,7 @@ public final class PreyGameTests {
             aTestPackCladeKeepsAHungryTyrannosaurusOffAPigAndAnAbsentModEntryLoadsWithNoError(
                     GameTestHelper helper) {
         TestPack pack = new TestPack(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Mob cow = spawnPrey(helper, EntityTypes.COW, PREY_POS);
         Mob pig = spawnPrey(helper, EntityTypes.PIG, NEARER_PREY_POS);
         Dinosaur hunter = spawnHunter(helper, HUNTER_POS);
@@ -286,7 +304,7 @@ public final class PreyGameTests {
      */
     public static void aPigInTwoCladeTagsHasNoCladeAndLogsOneWarning(GameTestHelper helper) {
         TestPack pack = new TestPack(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Mob pig = spawnPrey(helper, EntityTypes.PIG, PREY_POS);
         Dinosaur hunter = spawnHunter(helper, HUNTER_POS);
         helper.startSequence()
@@ -322,7 +340,7 @@ public final class PreyGameTests {
     public static void aPigThatEntersAnAvoidedCladeDuringAHuntIsDroppedWithin20Ticks(
             GameTestHelper helper) {
         TestPack pack = new TestPack(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Mob pig = spawnPrey(helper, EntityTypes.PIG, EAST_POS);
         Dinosaur hunter = spawnHunter(helper, WEST_POS);
         helper.startSequence()
@@ -350,7 +368,7 @@ public final class PreyGameTests {
 
     /** Neither has a clade, so the prey lists say nothing about them. */
     public static void aHungryTyrannosaurusStillHuntsACowAndASurvivalPlayer(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Mob cow = spawnPrey(helper, EntityTypes.COW, PREY_POS);
         Dinosaur hunter = spawnHunter(helper, HUNTER_POS);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -459,7 +477,7 @@ public final class PreyGameTests {
      */
     public static void aHunterWithNoWayToItsPreyGivesUpTenSecondsAfterItsFirstPath(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         NoWayHunt hunt = new NoWayHunt(helper, PREY_POS);
         helper.startSequence()
                 .thenWaitUntil(() -> TargetGameTests.assertDayGoesOn(helper))
@@ -481,7 +499,7 @@ public final class PreyGameTests {
      * tick counts until the end of the ten seconds: a hunter that gave up could take the cow again.
      */
     public static void aHunterThatGetsAWayToItsPreyInTimeHuntsOn(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         NoWayHunt hunt = new NoWayHunt(helper, HUNTER_POS);
         helper.startSequence()
                 .thenWaitUntil(() -> TargetGameTests.assertDayGoesOn(helper))
@@ -499,7 +517,7 @@ public final class PreyGameTests {
     /** It rests with food in its stomach, and then its hunger bar is empty. */
     public static void aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Dinosaur animal = loadAnimal(helper, EntityInit.TRICERATOPS.get(), HUNGRY, HUNTER_POS);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -520,7 +538,7 @@ public final class PreyGameTests {
 
     /** The empty bar ends a hunt only. */
     public static void theFightOfTwoTyrannosaurusDoesNotEndAtAnEmptyBar(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        removeLeftovers(helper);
         Dinosaur host = spawnHunter(helper, WEST_POS);
         Dinosaur rival = spawnHunter(helper, EAST_POS);
         helper.startSequence()
@@ -564,6 +582,7 @@ public final class PreyGameTests {
 
     /** A Tyrannosaurus with an open feeder at the east end of the arena, not hungry yet. */
     private static Meal startNearOpenFeeder(GameTestHelper helper, Item food) {
+        removeLeftovers(helper);
         LandPathGameTests.setMorning(helper);
         Meal.placeFeeder(helper, EAST_POS, food);
         Meal meal = new Meal(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
@@ -693,7 +712,7 @@ public final class PreyGameTests {
 
         Chase(GameTestHelper helper, float hunger) {
             HerdGameTests.requireClockChangeAllowed(helper);
-            HerdGameTests.removeLeftoverDinosaurs(helper);
+            removeLeftovers(helper);
             this.helper = helper;
             this.hunter = loadAnimal(helper, EntityInit.VELOCIRAPTOR.get(), hunger, START_POS);
             this.cow = spawnPrey(helper, EntityTypes.COW, START_POS);

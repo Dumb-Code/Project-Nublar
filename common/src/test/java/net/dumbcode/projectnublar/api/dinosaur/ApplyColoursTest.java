@@ -52,6 +52,7 @@ class ApplyColoursTest {
     private static final VariantLayer CREST = VariantLayer.ownSet("crest");
     private static final VariantLayer TIP = VariantLayer.ownSet("tip");
     private static final VariantLayer RIM = VariantLayer.ownSet("rim");
+    private static final VariantLayer SORNA_BELLY = new VariantLayer("sorna", "belly");
 
     /** The colour of the base in most tests: a brown in the middle of the lightness range. */
     private static final LayerColour BROWN = hsl(20, 40, 40);
@@ -455,6 +456,89 @@ class ApplyColoursTest {
                         Map.of(BASE, nudged),
                         Map.of(BASE, nudged, BACK, GREEN.withSwatch(TURTLE_RGB)),
                         PLAIN));
+    }
+
+    // Looks of two skin sets
+
+    /** The player gives the Sorna belly of a Nublar animal nearly the colour of its base. */
+    @Test
+    void anEditOfAMixedLookPartsTheLayersOfTwoSets() {
+        BaseSpecies species = twoSets();
+        DinoData stored = withSornaBelly(Map.of(BASE, BROWN));
+        LayerColour close = shadeBesideBrown(0.5, 2);
+        DinoData wish = withSornaBelly(Map.of(BASE, BROWN, SORNA_BELLY, close));
+        EditContext context = context(freeDrive(), species);
+
+        Map<VariantLayer, LayerColour> colours = resolved(wish, stored, context).layerColours();
+
+        assertEquals(BROWN, colours.get(BASE));
+        assertNotEquals(close, colours.get(SORNA_BELLY));
+        assertApart(BROWN, colours.get(SORNA_BELLY));
+        assertEquals(
+                Optional.of(Map.entry(BASE, SORNA_BELLY)),
+                ApplyColours.firstClosePair(wish, species, MIN_DIFFERENCE));
+        // The belly of its own set is off, so its colour is not on the animal.
+        DinoData own = withSornaBelly(Map.of(BASE, BROWN, BELLY, close));
+        assertEquals(own.layerColours(), resolved(own, stored, context).layerColours());
+        assertEquals(Optional.empty(), ApplyColours.firstClosePair(own, species, MIN_DIFFERENCE));
+    }
+
+    /** The belly follows the base, also when the two are of two sets. */
+    @Test
+    void aFollowerOfAnotherSetIsNotEditedAlone() {
+        BaseSpecies species = twoSets(new ColourLink("base", "belly"));
+        DinoData stored = withSornaBelly(Map.of(BASE, BROWN, SORNA_BELLY, hsl(30, 40, 43)));
+        DinoData wish = withSornaBelly(Map.of(BASE, BROWN, SORNA_BELLY, GREEN));
+
+        assertEquals(
+                Optional.of(BASE),
+                ApplyColours.leadOfFollowerEditedAlone(
+                        wish, stored, context(freeDrive(), species)));
+        assertEquals(Map.of(SORNA_BELLY, BASE), ApplyColours.leadOfFollower(stored, species));
+    }
+
+    /** The colour of a raptor's fitted crest is on no whole raptor, so it moves no other layer. */
+    @Test
+    void theCrestOfAnotherModelPlaysNoPartInAWholeAnimal() {
+        BaseSpecies species = twoSets();
+        DinoData wish = genome(Map.of(BASE, BROWN, CREST, BROWN));
+
+        assertEquals(
+                wish.layerColours(),
+                resolved(wish, genome(Map.of()), context(freeDrive(), species)).layerColours());
+        assertEquals(Optional.empty(), ApplyColours.firstClosePair(wish, species, MIN_DIFFERENCE));
+    }
+
+    /** The colours of a Nublar animal with the belly of Sorna in place of its own. */
+    private static DinoData withSornaBelly(Map<VariantLayer, LayerColour> colours) {
+        Phenotype look =
+                new Phenotype(
+                        Optional.of(""),
+                        Optional.empty(),
+                        Optional.of(new LayerPicks(Map.of("base", ""), List.of(SORNA_BELLY))));
+        return genome(colours)
+                .withLookChoices(
+                        new LookChoices(look, Optional.empty(), Optional.empty(), List.of()));
+    }
+
+    /** The raptor of {@link LookRowsTest}: its base, belly and crest, and the belly of Sorna. */
+    private static BaseSpecies twoSets(ColourLink... links) {
+        BaseSpecies facts =
+                species(
+                        List.of(layer(BASE), layer(BELLY), layer(CREST), layer(SORNA_BELLY)),
+                        links);
+        return new BaseSpecies(
+                true,
+                false,
+                false,
+                List.of("", "sorna"),
+                facts.colourLayers(),
+                BaseSpecies.LookLists.NONE,
+                List.of(),
+                facts.colourUnits(),
+                List.of(),
+                LookRowsTest.setsOf(LookRowsTest.SORNA),
+                LookRowsTest.RAPTOR_ROWS);
     }
 
     // The preset and the view

@@ -1,0 +1,69 @@
+{
+  "species": "brachiosaurus", "set": "sorna", "colour_range": 1.0,
+  "palettes": [
+    {"layer": "base", "sex": "female", "median": {"saturation": 21.2, "lightness": 39.6}, "palettes": [
+      {"hue": [66, 67], "saturation": [20, 22], "lightness": [39, 40], "weight": 40},
+      {"hue": [67, 68], "saturation": [20, 22], "lightness": [39, 40], "weight": 40},
+      {"hue": [64, 70], "saturation": [19, 23], "lightness": [37, 38], "weight": 8},
+      {"hue": [64, 70], "saturation": [19, 23], "lightness": [41, 42], "weight": 8},
+      {"hue": [60, 73], "saturation": [16, 26], "lightness": [34, 36], "weight": 3},
+      {"hue": [60, 73], "saturation": [16, 26], "lightness": [43, 45], "weight": 1}
+    ]},
+    {"layer": "red", "sex": "female", "median": {"saturation": 46.8, "lightness": 27.3}, "palettes": [
+      {"hue": [9, 10], "saturation": [45, 48], "lightness": [27, 29], "weight": 40},
+      {"hue": [10, 19], "saturation": [45, 48], "lightness": [27, 29], "weight": 40},
+      {"hue": [6, 36], "saturation": [41, 50], "lightness": [25, 26], "weight": 8},
+      {"hue": [6, 36], "saturation": [41, 50], "lightness": [30, 32], "weight": 8},
+      {"hue": [2, 67], "saturation": [34, 53], "lightness": [22, 24], "weight": 3},
+      {"hue": [2, 67], "saturation": [34, 53], "lightness": [33, 37], "weight": 1}
+    ]},
+    {"layer": "belly", "sex": "female", "median": {"saturation": 22.2, "lightness": 52.9}, "palettes": [
+      {"hue": [51, 52], "saturation": [21, 23], "lightness": [50, 54], "weight": 40},
+      {"hue": [52, 54], "saturation": [21, 23], "lightness": [50, 54], "weight": 40},
+      {"hue": [49, 57], "saturation": [20, 25], "lightness": [45, 49], "weight": 8},
+      {"hue": [49, 57], "saturation": [20, 25], "lightness": [55, 56], "weight": 8},
+      {"hue": [46, 62], "saturation": [17, 29], "lightness": [35, 44], "weight": 3},
+      {"hue": [46, 62], "saturation": [17, 29], "lightness": [57, 59], "weight": 1}
+    ]},
+    {"layer": "stripes", "sex": "female", "median": {"saturation": 37.9, "lightness": 25.9}, "palettes": [
+      {"hue": [60, 61], "saturation": [37, 39], "lightness": [25, 27], "weight": 40},
+      {"hue": [61, 62], "saturation": [37, 39], "lightness": [25, 27], "weight": 40},
+      {"hue": [58, 64], "saturation": [36, 40], "lightness": [24, 24], "weight": 8},
+      {"hue": [58, 64], "saturation": [36, 40], "lightness": [28, 28], "weight": 8},
+      {"hue": [55, 67], "saturation": [34, 42], "lightness": [22, 23], "weight": 3},
+      {"hue": [55, 67], "saturation": [34, 42], "lightness": [29, 30], "weight": 1}
+    ]},
+    {"layer": "base", "sex": "male", "median": {"saturation": 21.2, "lightness": 39.6}, "palettes": [
+      {"hue": [66, 67], "saturation": [20, 22], "lightness": [39, 40], "weight": 40},
+      {"hue": [67, 68], "saturation": [20, 22], "lightness": [39, 40], "weight": 40},
+      {"hue": [64, 70], "saturation": [19, 23], "lightness": [37, 38], "weight": 8},
+      {"hue": [64, 70], "saturation": [19, 23], "lightness": [41, 42], "weight": 8},
+      {"hue": [60, 73], "saturation": [16, 26], "lightness": [34, 36], "weight": 3},
+      {"hue": [60, 73], "saturation": [16, 26], "lightness": [43, 45], "weight": 1}
+    ]},
+    {"layer": "red", "sex": "male", "median": {"saturation": 46.8, "lightness": 27.3}, "palettes": [
+      {"hue": [8, 9], "saturation": [45, 48], "lightness": [26, 29], "weight": 40},
+      {"hue": [9, 12], "saturation": [45, 48], "lightness": [26, 29], "weight": 40},
+      {"hue": [6, 18], "saturation": [41, 50], "lightness": [24, 25], "weight": 8},
+      {"hue": [6, 18], "saturation": [41, 50], "lightness": [30, 32], "weight": 8},
+      {"hue": [2, 28], "saturation": [34, 54], "lightness": [21, 23], "weight": 3},
+      {"hue": [2, 28], "saturation": [34, 54], "lightness": [33, 38], "weight": 1}
+    ]},
+    {"layer": "belly", "sex": "male", "median": {"saturation": 22.2, "lightness": 52.9}, "palettes": [
+      {"hue": [51, 52], "saturation": [21, 23], "lightness": [50, 54], "weight": 40},
+      {"hue": [52, 54], "saturation": [21, 23], "lightness": [50, 54], "weight": 40},
+      {"hue": [49, 57], "saturation": [20, 25], "lightness": [45, 49], "weight": 8},
+      {"hue": [49, 57], "saturation": [20, 25], "lightness": [55, 56], "weight": 8},
+      {"hue": [46, 62], "saturation": [17, 29], "lightness": [35, 44], "weight": 3},
+      {"hue": [46, 62], "saturation": [17, 29], "lightness": [57, 59], "weight": 1}
+    ]},
+    {"layer": "stripes", "sex": "male", "median": {"saturation": 37.3, "lightness": 26.3}, "palettes": [
+      {"hue": [60, 61], "saturation": [37, 38], "lightness": [26, 27], "weight": 40},
+      {"hue": [61, 62], "saturation": [37, 38], "lightness": [26, 27], "weight": 40},
+      {"hue": [58, 64], "saturation": [35, 40], "lightness": [24, 25], "weight": 8},
+      {"hue": [58, 64], "saturation": [35, 40], "lightness": [28, 28], "weight": 8},
+      {"hue": [55, 67], "saturation": [32, 43], "lightness": [21, 23], "weight": 3},
+      {"hue": [55, 67], "saturation": [32, 43], "lightness": [29, 31], "weight": 1}
+    ]}
+  ]
+}

@@ -15,11 +15,11 @@ import net.minecraft.util.InclusiveRange;
 import org.junit.jupiter.api.Test;
 
 /**
- * The colour maths of a dinosaur's layer (D587, D920): the packed vertex colour, and {@link
- * LayerTint#apply}, the CPU form of the shader {@code dino_recolour.fsh}. A texel takes the
- * colour's hue, its saturation and lightness move by the packed shifts, the lightness with a soft
- * shoulder at black and white, the tint strength mixes it with the painted texel, and the opacity
- * scales its alpha.
+ * The colour maths of a dinosaur's layer (D587, D920): the packed colour, and {@link
+ * LayerTint#apply}, which the bake of a skin runs for each texel. A texel takes the colour's hue,
+ * its saturation and lightness move by the packed shifts, the lightness with a soft shoulder at
+ * black and white, the tint strength mixes it with the painted texel, and the opacity scales its
+ * alpha.
  */
 class LayerTintTest {
     private static final int ZERO_SHIFT = 127;
@@ -110,7 +110,7 @@ class LayerTintTest {
         assertEquals(15, LayerTint.sixteenth(100));
     }
 
-    /** The alpha byte of the shader: the tint strength in its high half, the opacity in its low. */
+    /** The packed alpha byte: the tint strength in its high half, the opacity in its low. */
     @Test
     void theAlphaByteHoldsTheTintStrengthOverTheOpacity() {
         int layer = LayerTint.pack(new LayerColour(GREEN, 100, 20, 60), null, false);
@@ -477,7 +477,7 @@ class LayerTintTest {
                     List.of(),
                     Optional.of(new Palette.Offset("base", 60, 0, -10)));
 
-    /** At each tint strength: the shader's steps, and the opacity plays no part. */
+    /** At each tint strength: the packed steps, and the opacity plays no part. */
     @Test
     void drawnIsApplyOfThePaintedTexel() {
         int texel = ARGB.opaque(BROWN_LAYER.paintedRgb(null));
@@ -514,7 +514,7 @@ class LayerTintTest {
         assertThrows(IllegalArgumentException.class, () -> LayerTint.drawn(blue, OUTLINE, null));
     }
 
-    /** 50 % is 8 of the shader's 15 steps, so the drawn tint is at 8/15, not at a half. */
+    /** 50 % is 8 of the 15 packed steps, so the drawn tint is at 8/15, not at a half. */
     @Test
     void aTintOfFiftyPercentUsesEightFifteenthsInBoth() {
         int painted = LayerTint.drawn(new LayerColour(BLUE, 100, 100, 0), BROWN_LAYER, null);

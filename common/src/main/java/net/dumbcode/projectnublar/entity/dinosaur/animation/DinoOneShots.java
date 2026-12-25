@@ -101,7 +101,7 @@ public final class DinoOneShots {
 
     /** Starts {@code action} for its animation length. @return the length in ticks, or 0 when it did not start */
     private int start(OneShotAction action) {
-        int ticks = action.lengthTicks(DinoAnimationLengths.lengthTicks(this.dinosaur.getType(), action.choice()));
+        int ticks = action.lengthTicks(DinoAnimationLengths.lengthTicks(this.dinosaur.drawnModel(), action.choice()));
         if (!this.state.start(action, ticks)) {
             return 0;
         }

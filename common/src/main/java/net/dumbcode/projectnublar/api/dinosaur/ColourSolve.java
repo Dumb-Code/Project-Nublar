@@ -2,20 +2,25 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.ColourUnits.Unit;
 import net.dumbcode.projectnublar.api.dinosaur.ShadeNudge.Window;
 import net.dumbcode.projectnublar.config.ColourGates;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
 
 /**
  * The load check of a species' palettes (D436): whether each colour layer of an animal can have a
- * shade of its own from its palettes alone. It takes the units of the own set in roll order ({@link
- * ColourUnits#of}) and gives each one the first colour of its palettes that is far enough from the
- * units before it. A unit is tested whole, with its link follower and its offset layers.
+ * shade of its own from its palettes alone. It takes the units of a whole animal of the base set in
+ * roll order ({@link ColourUnits}) and gives each one the first colour of its palettes that is far
+ * enough from the units before it. A unit is tested whole, with its link follower and its offset
+ * layers. A layer that such an animal never draws, such as its crest for the model of another set,
+ * plays no part.
  *
  * <p>It tries a grid of each palette, not every colour, and it never goes back to an earlier unit.
  * So it can refuse palettes that have a solution, but a file that passes has one.
@@ -39,22 +44,26 @@ public final class ColourSolve {
     }
 
     /**
-     * Returns whether each colour layer of the own set has a shade of its own ({@link
+     * Returns whether each colour layer of the base set has a shade of its own ({@link
      * #unsolvedLayer}).
      *
+     * @param species the species' entity type id, for its rows in the layer table
      * @param look the species' look; it breaks no other rule of {@link SpeciesValidation}
      * @param sex the sex to check
      * @param gates the least distance, and the window of a link follower
      * @return true when every layer has one, and for a species with no palettes
      * @throws NullPointerException if an argument is null
      */
-    public static boolean hasSolution(SpeciesData.Look look, Gender sex, ColourGates gates) {
-        return unsolvedLayer(look, sex, gates).isEmpty();
+    public static boolean hasSolution(
+            Identifier species, SpeciesData.Look look, Gender sex, ColourGates gates) {
+        return unsolvedLayer(species, look, sex, gates).isEmpty();
     }
 
     /**
      * Returns the first layer that finds no shade of its own.
      *
+     * @param species the species' entity type id, for its rows in the layer table; for a species
+     *     that the table does not hold, every layer of the file counts
      * @param look the species' look; it breaks no other rule of {@link SpeciesValidation}
      * @param sex the sex to check
      * @param gates the least distance, and the window of a link follower
@@ -63,16 +72,33 @@ public final class ColourSolve {
      * @throws NullPointerException if an argument is null
      */
     public static Optional<VariantLayer> unsolvedLayer(
-            SpeciesData.Look look, Gender sex, ColourGates gates) {
+            Identifier species, SpeciesData.Look look, Gender sex, ColourGates gates) {
         Objects.requireNonNull(gates, "gates");
         List<Integer> placed = new ArrayList<>();
-        for (Unit unit : ColourUnits.of(look, VariantLayer.OWN_SET, sex)) {
+        for (Unit unit : unitsOfBaseSet(species, look, sex)) {
             Optional<VariantLayer> unsolved = place(unit, placed, gates);
             if (unsolved.isPresent()) {
                 return unsolved;
             }
         }
         return Optional.empty();
+    }
+
+    /** The units of the base set's own rows; of every layer of its file for a species with none. */
+    private static List<Unit> unitsOfBaseSet(
+            Identifier species, SpeciesData.Look look, Gender sex) {
+        List<SpeciesLayers.Layer> rows = SpeciesLayers.of(species, VariantLayer.OWN_SET, sex);
+        if (rows.isEmpty()) {
+            return ColourUnits.of(look, VariantLayer.OWN_SET, sex);
+        }
+        Set<VariantLayer> drawn = new HashSet<>();
+        drawn.add(VariantLayer.ownSet(BaseSpecies.BASE_LAYER));
+        for (SpeciesLayers.Layer row : rows) {
+            if (row.kind() != SpeciesLayers.Kind.DETAIL) {
+                drawn.add(VariantLayer.ownSet(row.name()));
+            }
+        }
+        return ColourUnits.of(look, drawn, sex);
     }
 
     /**

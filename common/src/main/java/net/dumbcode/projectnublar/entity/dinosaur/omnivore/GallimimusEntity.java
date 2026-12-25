@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 public class GallimimusEntity extends HerbivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code GallimimusRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 1F;
+    public static final float ADULT_SCALE_OFFSET = 1F;
     /**
      * Adult body box width, in blocks: the size that a player hits, and the width for the distances in a herd.
      */
@@ -23,9 +23,11 @@ public class GallimimusEntity extends HerbivoreDinosaur {
     private static final float MOVEMENT_BOX_HEIGHT = 2.39F;
     /** {@link #adultBodyBox()}: built once, as herd code reads it in each tick. */
     private static final EntityDimensions BODY_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
-    /** {@link #correctedBaseBox()}: built once, as each change of size reads it. */
+    /** {@link #correctedBaseBox()}: built once, as each change of size and the render path read it. */
     private static final EntityDimensions MOVEMENT_BOX =
             movementBox(MOVEMENT_BOX_WIDTH, MOVEMENT_BOX_HEIGHT, BODY_BOX);
+    /** The height of an adult of the size of {@link #BOX_HEIGHT}, in blocks: its head is above the box. */
+    private static final float ADULT_HEIGHT = 3.3F;
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code gallimimus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -43,7 +45,7 @@ public class GallimimusEntity extends HerbivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, ADULT_HEIGHT);
     }
 
     /**
@@ -62,6 +64,6 @@ public class GallimimusEntity extends HerbivoreDinosaur {
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 }

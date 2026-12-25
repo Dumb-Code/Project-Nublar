@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:apigmentpickandatippickhatchaspickedandsurvivesaveandload",
+  "function": "projectnublar:apigmentpickandatippickhatchaspickedandsurvivesaveandload",
+  "max_ticks": 200,
+  "structure": "projectnublar:herd_arena"
+}

@@ -12,7 +12,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
-import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
@@ -23,16 +22,20 @@ import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
+import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
-import net.dumbcode.projectnublar.client.CommonClientClass;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
@@ -156,15 +159,10 @@ import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.animation.AnimationController;
-import com.geckolib.animation.object.PlayState;
-import com.geckolib.animation.state.AnimationTest;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
@@ -180,9 +178,6 @@ import java.util.*;
  * <p><b>Frozen invariants:</b> every {@link EntityDataAccessor} of a dinosaur is declared in this
  * class, in the order given by the comment above {@link #DINO_DATA}; every NBT tag name is a save
  * contract; all numeric constants are behavioral contracts.
- *
- * <p>Note: {@link #getLayers()} calls into the client-only {@code CommonClientClass}
- * (pre-existing client/server mixing).
  */
 public abstract class Dinosaur extends TamableAnimal implements FossilRevived, GeoEntity, SmartBrainOwner<Dinosaur>,GeoAnimatable{
 
@@ -207,6 +202,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final double FEMALE_GENE_VALUE = 1.0;
     /** The ticks from the death to the carcass of a species with no death clip: vanilla's death time. */
     private static final int DEATH_TICKS_WITHOUT_CLIP = 20;
+    /** The ticks in which an animal gets up when its model has no clip for it, or one with no length. */
+    private static final int GET_UP_TICKS_WITHOUT_CLIP = 69;
     /**
      * What a death takes longer than its clip, in ticks. The clip starts after its blend. A client is up to 3 ticks
      * behind: it hears of the death late, starts the clip on the next frame, and loses the last tick to the carcass.
@@ -272,7 +269,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static EntityDataAccessor<Boolean> SHOULD_TICK_STAMINA = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /** Mirror of {@link GroupManager#isLeader} for the client, which has no group data. Server writes it once a second. */
     public static final EntityDataAccessor<Boolean> GROUP_LEADER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
-    public static final EntityDataAccessor<Vector3fc> DINOSAUR_HEAD_POS = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.VECTOR3);
     /** The one-shot action the server plays ({@link OneShotAction#id}); one channel for call, sentry and startled (fix P10). */
     public static final EntityDataAccessor<Byte> ONE_SHOT = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
@@ -434,6 +430,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private @Nullable SpeciesData speciesData;
     private int speciesDataGeneration;
+    /** The skin set of this animal, for {@link #skinSet()}. */
+    private final SkinState skin = new SkinState();
     /** The new saved keys of this animal, in one compound of its save (F2.1). */
     private final NublarSaveContainer saveContainer = new NublarSaveContainer();
     /** Server: what the growth keeps between two passes ({@link GrowthPass}). */
@@ -476,6 +474,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private int healthKeepers;
     /** Client: the last good culling box ({@link #cullingMemory}), made when the animal first draws. Not saved. */
     private @Nullable CullingMemory cullingMemory;
+    /** Client: the skin that this animal draws ({@link #drawnSkin}), made when the animal first draws. Not saved. */
+    private @Nullable DrawnSkin drawnSkin;
+    /** Client: {@link #handScale()} of the last frame as an object ({@link #drawnHandScale}). Not saved. */
+    private Float drawnHandScale = 1.0F;
     /**
      * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
      * from {@code apply}, on a client from the synced genome. Gene readers take it from here
@@ -545,11 +547,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Local to this hatch. A loaded baby has no opening to finish. */
     private long eggClimbEnd;
     /**
-     * Client: the vertex colours of each layer ({@link #layerVertexColours}), made the first time
-     * the animal draws. Not saved.
-     */
-    private @Nullable RecolourCache recolourCache;
-    /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
      * data, and fills the bars it did not give ({@link #fillNeedBars}). The exception is an
@@ -568,7 +565,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private int loadedDaysWithoutFood = NO_COUNT;
     private int loadedDaysWithoutWater = NO_COUNT;
     public  DinosaurPart head;
-    public @Nullable Vec3 headBonePos;
     private int staminaDrainTick;
     private int lastEatTime;
     private int daysSincelastAte;
@@ -608,23 +604,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // Walk or run from the real ground speed (fix P10; GeckoLib's generic walk controller only walks).
         // Blends instead of snaps between animations (fix P12a), and from rest after a stop (RestartableAnimationController).
         // The main controller restarts an animation that plays again (DinoAnimator.set).
-        // The empty sound handlers: some clips (Brachiosaurus move.walk, run, eatingtall2) have sound keyframes for
-        // sounds the mod never registered. No footstep sound plays, the same as 1.20.1; without a handler GeckoLib 5
-        // logs a warning at every start of such a clip.
-        controllers.add(new RestartableAnimationController<>("movement", DinoAnimator.MOVEMENT_TRANSITION_TICKS,
-                this.animator::movement)
-                .setSoundKeyframeHandler(event -> {}));
-        controllers.add(new RestartableAnimationController<>("dino_controller", DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)
-                .setSoundKeyframeHandler(event -> {}));
-        controllers.add(new AnimationController<>("dino_secondary_Controller", 0, this::animationPredicateAmbient));
+        // Some clips (Brachiosaurus move.walk, run, eatingtall2) have sound keyframes for sounds the mod never
+        // registered: no footstep sound plays, the same as 1.20.1, and the log names each once (reportKeyframes).
+        controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("movement",
+                DinoAnimator.MOVEMENT_TRANSITION_TICKS, this.animator::movement)));
+        controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("dino_controller",
+                DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)));
         // Last: they add the turn pose and the stance to what the others play.
         controllers.add(this.animator.newTurnPoseController());
         controllers.add(this.animator.newStanceController());
     }
-    private PlayState animationPredicateAmbient(AnimationTest<Dinosaur> test) {
 
-    return PlayState.STOP;
-
+    /**
+     * Client: starts the clips of this animal again when it draws another model than in its last frame, or when a
+     * resource reload loaded the files of the model again, so that no clip of the old file plays on. The renderer
+     * calls it for each frame, and the owner of a preview animal may too. It must come before GeckoLib takes the state
+     * of the clips. No allocation.
+     */
+    public void restartClipsIfModelChanged() {
+        this.animator.restartChangedClips();
     }
 
     // DEATH
@@ -663,8 +661,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * the death clip, which is the pose of the carcass, or vanilla's 20 with no clip.
      */
     private int deathTicks() {
-        int clipTicks = DinoAnimationLengths.lengthTicks(this.getType(), AnimationChoice.DEAD);
+        int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.DEAD);
         return clipTicks > 0 ? clipTicks + DEATH_CLIP_LEAD_TICKS : DEATH_TICKS_WITHOUT_CLIP;
+    }
+
+    /** The ticks in which this animal gets up: the length of the clip that its model has for it, or a fixed time. */
+    int getUpTicks() {
+        int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.GET_UP);
+        return clipTicks > 0 ? clipTicks : GET_UP_TICKS_WITHOUT_CLIP;
     }
 
     /** Returns this animal's brain. SmartBrainLib builds it for this animal, so it runs behaviours for a dinosaur. */
@@ -711,11 +715,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 NublarConfig.species().deathXpCap());
     }
 
-    /** The colour layers drawn for this animal. Depends on gender, because a species may register a separate male set. */
-    public List<DinoLayer> getLayers() {
-        return CommonClientClass.getDinoLayers(this.getType(), isMale());
-    };
-
     /**
      * Whether the body moved at running speed on its last tick: the run animation's threshold ({@link RunGait},
      * without its hysteresis). Fix P10: this replaces the old running flag, which a chase set and nothing cleared.
@@ -730,11 +729,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * How long the flinch state lasts: a positive species value, else the species' flinch animation length
-     * (fix P10; the Gallimimus passes 0, which showed its flinch for one tick).
+     * How long the flinch state lasts: a positive species value, else the length of the flinch clip of the animal's
+     * model (fix P10; the Gallimimus passes 0, which showed its flinch for one tick).
      */
     private int flinchTicks() {
-        return AnimationChoice.flinchTicks(this.flinchAnimLength, DinoAnimationLengths.lengthTicks(this.getType(), AnimationChoice.FLINCH));
+        return AnimationChoice.flinchTicks(this.flinchAnimLength,
+                DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.FLINCH));
     }
 
     /** The one-shot action (call, sentry, startled) the server plays now, from the synced {@link #ONE_SHOT}. */
@@ -765,10 +765,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SIZE
     /**
-     * The species' adult scale at {@code SIZE} gene 0 (moved here from the species renderers). Public, as
-     * {@link #correctedBaseBox()} is, so that the scale GameTest checks sizes against the species values.
+     * The adult scale at {@code SIZE} gene 0 of the model that this animal draws: at it the model has the height that
+     * the hitbox of the species is made for. A species class hands the measured value of its own model to
+     * {@link #scaleOffsetOfDrawnModel}. Public, as {@link #correctedBaseBox()} is, so that the scale GameTest checks
+     * sizes against the species values.
      */
     public abstract float adultScaleOffset();
+
+    /**
+     * Returns the render offset of the model that this animal draws. It comes from numbers of the species class, as
+     * the hitbox does, and not from the {@code base_height_blocks} of the species file: another value there changes
+     * the size ratio of a new size and no box, so a model that followed it would leave its hitbox.
+     *
+     * @param speciesOffset the offset of the species' own model, for an animal whose skin set has no model of its own
+     * @param adultHeight the height of an adult that the numbers of the species class are for, in blocks
+     */
+    protected final float scaleOffsetOfDrawnModel(float speciesOffset, float adultHeight) {
+        SkinState.OwnModel own = this.modelOfSkinSet();
+        return own == null ? speciesOffset : own.scaleOffset(adultHeight);
+    }
 
     /**
      * The movement box of an adult of the species' base height, in both size modes: the torso and the legs, with
@@ -892,34 +907,65 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Client: the drawn model's bind-pose size at render scale 1, in blocks, for the renderer's view culling (not a
      * hitbox): the width is twice the largest horizontal distance of any vertex from the model origin, the height is
-     * the model's top. Measured from the species' {@code .geo.json}. Each species returns one constant, because the
-     * renderer reads this for every dinosaur every frame.
+     * the model's top. Measured from the species' {@code .geo.json}. Each species hands one constant to
+     * {@link #boundsOfDrawnModel}, because the renderer reads this for every dinosaur every frame.
      */
     public abstract EntityDimensions modelBounds();
 
     /**
-     * Returns the top of the standing model at render scale 1, in blocks, for the room that the body needs
-     * ({@link BodyRoom}). The top of {@link #modelBounds()}, unless a species keeps more room there for its culling.
+     * Returns the bounds of the model that this animal draws: the same object on every call.
+     *
+     * @param speciesBounds the bounds of the species' own model, for an animal whose skin set has no model of its own
      */
-    protected float standingTop() {
-        return this.modelBounds().height();
+    protected final EntityDimensions boundsOfDrawnModel(EntityDimensions speciesBounds) {
+        SkinState.OwnModel own = this.modelOfSkinSet();
+        return own == null ? speciesBounds : own.bounds();
     }
 
     /**
-     * Returns the drawn size of this animal against its model: the species' render offset
+     * Returns the top of the standing model at render scale 1, in blocks, for the room that the body needs
+     * ({@link BodyRoom}). For the species' own model, the top of {@link #modelBounds()}; a species that keeps more room
+     * there for its culling hands its own value to {@link #topOfDrawnModel}.
+     */
+    protected float standingTop() {
+        return this.topOfDrawnModel(this.modelBounds().height());
+    }
+
+    /**
+     * Returns the top of the standing model that this animal draws: the measured height of the model of its skin set.
+     *
+     * @param speciesTop the top of the species' own model, for an animal whose skin set has no model of its own
+     */
+    protected final float topOfDrawnModel(float speciesTop) {
+        SkinState.OwnModel own = this.modelOfSkinSet();
+        return own == null ? speciesTop : own.height();
+    }
+
+    /**
+     * Returns the drawn size of this animal against its model: the render offset of the model
      * ({@link #adultScaleOffset()}) times the size ratio in use ({@link #SIZE_RATIO}), in both size modes. An animal
-     * with no size yet, such as the one of the Edit preview, is an adult: the offset times its size factor
-     * ({@link #geneFactors()}). Both sides may call it every frame.
+     * with no size yet, such as the one of the Edit preview, is an adult of its skin set
+     * ({@link #ratioBeforeFirstSize}). Both sides may call it every frame.
      */
     public float scaleFactor() {
         double ratio = BodyMass.sizeRatio(this);
-        return scaleFactor(this.adultScaleOffset(),
-                Double.isNaN(ratio) ? this.geneFactors.factor(GeneInit.SIZE.get()) : ratio);
+        return scaleFactor(this.adultScaleOffset(), Double.isNaN(ratio) ? this.ratioBeforeFirstSize() : ratio);
     }
 
     /** The drawn size against the model: the render offset times the size ratio. */
     static float scaleFactor(float adultOffset, double sizeRatio) {
         return (float) (adultOffset * sizeRatio);
+    }
+
+    /** The size ratio of an adult with this animal's size factor ({@link #geneFactors()}) and skin set. */
+    private double ratioBeforeFirstSize() {
+        double setHeight = this.skinSet().numbers().adultHeightBlocks();
+        return ratioBeforeFirstSize(this.geneFactors.factor(GeneInit.SIZE.get()), setHeight, this.skin.baseHeight());
+    }
+
+    /** The size ratio of an adult: its size factor times the height of its set against the species' base height. */
+    static double ratioBeforeFirstSize(double sizeFactor, double setHeight, double baseHeight) {
+        return sizeFactor * (setHeight / baseHeight);
     }
 
     /**
@@ -928,10 +974,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * the rest ({@link MassRules#restFactor}). With it false the attribute is 1 and this is {@link #scaleFactor()}.
      */
     public float handScale() {
-        if (!this.entityData.get(SCALE_MODE) || Double.isNaN(BodyMass.sizeRatio(this))) {
+        double ratio = BodyMass.sizeRatio(this);
+        if (!this.entityData.get(SCALE_MODE) || Double.isNaN(ratio)) {
             return this.scaleFactor();
         }
-        return this.adultScaleOffset() * this.restScale();
+        return handScale(this.adultScaleOffset(), ratio);
+    }
+
+    /** Client: returns {@link #handScale()} as an object for the renderer: the same one until the scale changes. */
+    public Float drawnHandScale() {
+        float scale = this.handScale();
+        if (this.drawnHandScale != scale) {
+            this.drawnHandScale = scale;
+        }
+        return this.drawnHandScale;
+    }
+
+    /** The scale by hand with {@link #SCALE_MODE} true: the render offset times what the attribute does not hold. */
+    static float handScale(float adultOffset, double sizeRatio) {
+        return adultOffset * (float) MassRules.restFactor(sizeRatio);
     }
 
     /** The part of the size ratio that the {@code SCALE} attribute does not hold; 1 with no size yet. */
@@ -1003,14 +1064,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Client: returns how far the renderer darkens this animal, 0 for a living animal. The animal that a carcass draws
-     * has the carcass's step.
+     * Client: returns how dark the skin of this animal is baked, 0 for a living animal. The animal that a carcass
+     * draws has the carcass's step.
      */
     public int displayTintStep() {
         return this.displayTintStep;
     }
 
-    /** Client: sets how far the renderer darkens this animal; the renderer of a carcass calls it. */
+    /** Client: sets how dark the skin of this animal is baked; the renderer of a carcass calls it. */
     public void setDisplayTintStep(int step) {
         this.displayTintStep = step;
     }
@@ -1021,6 +1082,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.cullingMemory = new CullingMemory();
         }
         return this.cullingMemory;
+    }
+
+    /** Client: returns what this animal remembers of its drawing, for the renderer: the same object on every call. */
+    public DrawnSkin drawnSkin() {
+        if (this.drawnSkin == null) {
+            this.drawnSkin = new DrawnSkin();
+        }
+        return this.drawnSkin;
     }
 
     /**
@@ -1152,6 +1221,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     protected void afterGrowthPass() {
         LabHatchling.tick(this);
         RaisedToAdult.tick(this);
+        VitiligoWatch.tick(this);
+    }
+
+    /**
+     * Server: returns the factor on the chance that this animal gets vitiligo on the present day. No dinosaur has
+     * stress yet, so the factor is 1. The growth pass of an adult asks it every {@link GrowthCurve#PASS_TICKS} ticks.
+     */
+    protected double vitiligoStressFactor() {
+        return 1.0D;
     }
 
     /**
@@ -1812,6 +1890,79 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
+     * Returns the skin set that this animal wears: the Variant pick of its genome among the sets of its species. An
+     * animal with no pick has the base set, and so has one whose set is gone; its genome keeps the id. Both sides: the
+     * server reads the species record, a client what the server sent of it. Before the first species sync a client has
+     * the base set of {@link SpeciesData#FALLBACK}. No allocation while the species data and the pick stay the same, so
+     * tick and render code may call it.
+     */
+    public SkinSet skinSet() {
+        return this.level().isClientSide()
+                ? this.skin.onClient(speciesProjection(this.getType()), this.skinSetId())
+                : this.skin.onServer(this.getSpeciesData(), this.skinSetId());
+    }
+
+    /**
+     * Returns the size, movement and body values of this animal: those of its species, each replaced by the one that
+     * its skin set names (D795). Rules that a skin set can change read them here, not from {@link #getSpeciesData()}.
+     * No allocation. Server only, as {@link #getSpeciesData()} is.
+     */
+    public SkinProfile skinProfile() {
+        return SkinSets.profile(this.getSpeciesData(), this.skinSetId());
+    }
+
+    /**
+     * Returns whether this animal shows a condition of its pigment genes, such as an albino, on its body or on the
+     * second half of a chimera. The colour of the condition is in its skin, and so are its closed eyelids. Both
+     * sides, with no allocation.
+     */
+    public boolean showsPigmentCondition() {
+        return VitiligoRoll.showsCondition(this.getDinoData());
+    }
+
+    /** The id of the skin set in the genome; the species may not have it. */
+    private String skinSetId() {
+        return this.getDinoData().lookChoices().phenotype().modelVariant();
+    }
+
+    /**
+     * The model of the skin set; null when the set draws on the model of the species. A client that lacks a file of the
+     * set draws the base set in its place ({@link BrokenSkinSets}), so it has null then too: the size, the space and
+     * the clips are always those of the model that is drawn.
+     */
+    private SkinState.@Nullable OwnModel modelOfSkinSet() {
+        String set = this.skinSet().id();
+        SkinState.OwnModel own = this.skin.ownModel();
+        boolean isBroken = own != null && this.level().isClientSide()
+                && BrokenSkinSets.has(EntityType.getKey(this.getType()), this.getDinoData().gender(), set);
+        return isBroken ? null : own;
+    }
+
+    /**
+     * Returns the name of the model file and of the animation file that this animal draws, such as
+     * {@code projectnublar:velociraptor}: the model of its skin set, else the one of its species
+     * ({@link #speciesModel()}), as on a client that lacks a file of the set. Whoever asks for a clip or for the
+     * length of a clip asks by this name. Both sides, with no allocation.
+     */
+    public Identifier drawnModel() {
+        SkinState.OwnModel own = this.modelOfSkinSet();
+        return own == null ? this.speciesModel() : own.files();
+    }
+
+    /**
+     * Returns the name of the model files that this animal has with the base set of its species. An animal whose skin
+     * set is broken draws this model. Both sides, with no allocation.
+     */
+    public Identifier modelOfSpecies() {
+        return this.speciesModel();
+    }
+
+    /** Returns the name of the species' own model files, which is the species id unless the sexes have two models. */
+    protected Identifier speciesModel() {
+        return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+    }
+
+    /**
      * Returns the diet that this animal's species record names ({@code diet.diet}), from the
      * diets of the last data pack load. Null when no diet file has that id, such as the fallback
      * record's {@code projectnublar:none}. Then the animal eats nothing: {@link #isFood},
@@ -1838,8 +1989,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(DINO_DATA, new DinoData());
         builder.define(DINO_FAMILY_UUID, Optional.empty());
         builder.define(DINO_MATE, Optional.empty());
-
-        builder.define(DINOSAUR_HEAD_POS, new Vector3f());
 
         builder.define(BABY_DATA_ID, false);
         builder.define(JUVENILE_DATA_ID, false);
@@ -1930,12 +2079,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         GroupManager.saveHerdSize(this);
         this.saveContainer.write(output);
 
-        if(headBonePos != null){
-            output.putDouble("headx",headBonePos.x);
-            output.putDouble("heady",headBonePos.y);
-            output.putDouble("headz",headBonePos.z);
-        }
-
         // UUIDUtil.CODEC is the int-array form that 1.20.1's putUUID wrote.
         this.entityData.get(DINO_MATE).ifPresent(uuid -> output.store("mate_uuid", UUIDUtil.CODEC, uuid));
         this.entityData.get(DINO_FAMILY_UUID).ifPresent(uuid -> output.store("family_uuid", UUIDUtil.CODEC, uuid));
@@ -1983,13 +2126,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.needs.setSize(input.getFloatOr("dino_size", 0F));
         this.needs.setIntelligence(input.getFloatOr("dino_intelligence", 0F));
         this.needs.setImmunity(input.getFloatOr("dino_immunity", 0F));
-
-        Optional<Double> headX = input.read("headx", Codec.DOUBLE);
-        Optional<Double> headY = input.read("heady", Codec.DOUBLE);
-        Optional<Double> headZ = input.read("headz", Codec.DOUBLE);
-        if(headX.isPresent() && headY.isPresent() && headZ.isPresent()){
-           headBonePos = new Vec3(headX.get(),headY.get(),headZ.get());
-        }
 
         this.entityData.set(DINO_MATE, input.read("mate_uuid", UUIDUtil.CODEC));
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));
@@ -2066,14 +2202,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             }
         }
         return DataResult.success(times);
-    }
-
-    public void setHeadPositon(Vec3 worldPos){
-      Vector3f pos = worldPos.toVector3f();
-      this.entityData.set(DINOSAUR_HEAD_POS, pos);
-    }
-    public @Nullable Vec3 getHeadBonePos(){
-        return new Vec3(this.entityData.get(DINOSAUR_HEAD_POS));
     }
 
     @Override
@@ -2646,31 +2774,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Returns the most that this animal turns in one tick, in degrees: its species' rate between the hatchling's and
-     * the adult's by its growth, changed by its agility gene ({@link MassRules#maxTurn}, D757 and D965). The yaw, the
-     * drawn body ({@link DinoBodyRotationControl}) and the herd's steering use it, so the direction that the steering
-     * plans is one that the body can turn to. Both sides: a client takes the two rates from the synced species
-     * projection, and turns at the default rate with none. Computed at each call, with no allocation.
+     * Returns the most that this animal turns in one tick, in degrees: the rate of its skin set between the
+     * hatchling's and the adult's by its growth, changed by its agility gene ({@link MassRules#maxTurn}, D757 and
+     * D965). The yaw, the drawn body ({@link DinoBodyRotationControl}) and the herd's steering use it, so the direction
+     * that the steering plans is one that the body can turn to. Both sides have the same two rates
+     * ({@link #skinSet()}); a client turns at the default rate before the first species sync. Computed at each call,
+     * with no allocation.
      *
      * @return the top turn, in degrees per tick, 2 to 30
      */
     public double maxTurnDegrees() {
-        double adultRate = SpeciesData.Movement.DEFAULT_TURN_RATE;
-        double hatchlingRate = SpeciesData.Movement.DEFAULT_TURN_RATE;
-        if (this.level().isClientSide()) {
-            SpeciesProjection projection = speciesProjection(this.getType());
-            if (projection != null) {
-                adultRate = projection.turnRateDegPerTick();
-                hatchlingRate = projection.hatchlingTurnRateDegPerTick();
-            }
-        } else {
-            SpeciesData.Movement movement = this.getSpeciesData().movement();
-            adultRate = movement.turnRateDegPerTick();
-            hatchlingRate = movement.hatchlingTurnRateDegPerTick();
-        }
+        SkinNumbers numbers = this.skinSet().numbers();
         double agilityPercent = GenomeEffects.percentOf(this.geneFactors.factor(GeneInit.AGILITY.get()));
-        return MassRules.maxTurn(adultRate, hatchlingRate, this.getGrowthFraction(), agilityPercent,
-                NublarConfig.species().agilityTurnRateSpread());
+        return MassRules.maxTurn(numbers.turnRateDegrees(), numbers.hatchlingTurnRateDegrees(),
+                this.getGrowthFraction(), agilityPercent, NublarConfig.species().agilityTurnRateSpread());
     }
 
     /** Eased body yaw (playtest 4 fix P12b): {@link DinoBodyRotationControl}. */
@@ -2714,13 +2831,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Returns the speed modifier with which this animal runs at its attack target: its species' run speed against its
-     * walk speed ({@link MassRules#runModifier}), or 1.5 for a species with no run speed. It works on the animal's own
-     * movement attribute, so an animal that still grows and one with a speed gene run at their own share. It is the
-     * server's only: a client has no species records of a dedicated server.
+     * Returns the speed modifier with which this animal runs at its attack target: the run speed of its skin set
+     * against its walk speed ({@link MassRules#runModifier}), or 1.5 for a species with no run speed. It works on the
+     * animal's own movement attribute, so an animal that still grows and one with a speed gene run at their own share.
+     * It is the server's only: a client has no species records of a dedicated server.
      */
     public float runModifier() {
-        SpeciesData.Movement movement = this.getSpeciesData().movement();
+        SpeciesData.Movement movement = this.skinProfile().movement();
         // A species file has both speeds or none. Tested first, so that no default is boxed in each tick.
         if (movement.walkSpeed().isEmpty() || movement.runSpeed().isEmpty()) {
             return DEFAULT_RUN_MODIFIER;
@@ -2868,7 +2985,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                     DinoAnimationUtils.setAnimationState(dinosaur, "sit", false);
                                     DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
                                 }),
-                        new GettingUpFromRestBehaviour<>(69)
+                        new GettingUpFromRestBehaviour<Dinosaur>(Dinosaur::getUpTicks)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
@@ -2990,14 +3107,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
-    /** Counts down the flinch animation and clears the flag when it has played out. */
-    private void tickFlinchAnimation() {
-        if(this.entityData.get(IS_FLINCHING_STATE)){
-            flinchAnimTicks++;
-            if(flinchAnimTicks > this.flinchTicks()){
-                this.entityData.set(IS_FLINCHING_STATE, false);
-                flinchAnimTicks = 0;
-            }
+    /**
+     * Counts down the flinch animation and clears the flag when it has played out. A flinch that ends
+     * without this count, on a client that saw only its last part, leaves nothing for the next one.
+     */
+    void tickFlinchAnimation() {
+        if (!this.isFlinching()) {
+            this.flinchAnimTicks = 0;
+            return;
+        }
+        this.flinchAnimTicks++;
+        if (this.flinchAnimTicks > this.flinchTicks()) {
+            this.entityData.set(IS_FLINCHING_STATE, false);
+            this.flinchAnimTicks = 0;
         }
     }
 
@@ -3301,18 +3423,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Gets the gender, {@code "male"} or {@code "female"}, by {@link DinoData#gender()}: the rolled
-     * gender, else the old gene value 2.0 for male; with neither it is female.
+     * Returns whether the animal is male, by {@link DinoData#gender()}: the rolled gender, else the
+     * old gene value 2.0 for male; with neither it is female.
      *
      * <p>TODO(BUG): gender encoding is inconsistent across the codebase: the breeding initiator
      * checks {@link #getDinoGender()} {@code == 1.0F} and mother selection checks {@code == 1}
      * (the breeding lines are F2.5's).
      */
-    public String getStringDinoGender() {
-        return isMale() ? "male" : "female";
-    }
-
-    /** Same rule as {@link #getStringDinoGender()}: true when {@link DinoData#gender()} is male. */
     public boolean isMale() {
         return this.getDinoData().gender() == Gender.MALE;
     }
@@ -3393,20 +3510,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public void spawnChildFromBreeding(ServerLevel level, Animal mate) {
         @Nullable Dinosaur dinosaur = (Dinosaur) this.getBreedOffspring(level, mate);
         Dinosaur mother;
-        // TODO(BUG): part of the inconsistent gender encoding (see getStringDinoGender).
+        // TODO(BUG): part of the inconsistent gender encoding (see isMale).
         if(this.getDinoGender() == 1){
             mother = this;
         } else mother = (Dinosaur) mate;
 
         if(mate instanceof Dinosaur) {
             if (dinosaur != null) {
-                // The baby gets its own copy: synced data must not be changed in place (P121).
-                // The mother's rolled values and gender are hers: the baby rolls its own, as at a
-                // hatch (decision 16), so it is male or female at even odds.
-                DinoData babyData = mother.getDinoData().toBredYoung();
-                dinosaur.prepareHatchling(
-                        CloneRoll.roll(babyData, dinosaur.getSpeciesData(), EggOrigin.NEST,
-                                level.getRandom()));
+                Dinosaur father = (Dinosaur) (mother == this ? mate : this);
+                // The baby gets a genome of its own: synced data must not be changed in place (P121).
+                // The rolled values and the gender of the parents are theirs: the baby rolls its own.
+                dinosaur.prepareHatchling(CloneRoll.bredYoung(mother.getDinoData(), father.getDinoData(),
+                        dinosaur.getSpeciesData(), dinosaur.getUUID(), level.getRandom()));
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
                 dinosaur.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
                 this.finalizeSpawnChildFromBreeding(level, mate, dinosaur);
@@ -3563,6 +3678,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.diedCooked = this.diesCooked(source);
             if (!this.level().isClientSide()) {
                 GrowthPass.stopAge(this);
+                VitiligoWatch.stop(this);
                 this.saveContainer.put(DEATH_GAME_TIME_KEY, Codec.LONG, this.level().getGameTime());
             }
         }
@@ -3733,37 +3849,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Client: the vertex colours of the base pass at index 0 and of each of {@code layers} at its
-     * index plus 1 (F1.5 Task 8c, D587). Made again only when the colours, the sex, the species
-     * projection or the layer list changes, so the renderer may call it every frame.
-     *
-     * @param layers this animal's layers, {@link #getLayers()}
-     * @return the vertex colours
-     */
-    public LayerVertexColours layerVertexColours(List<DinoLayer> layers) {
-        if (this.recolourCache == null) {
-            this.recolourCache = new RecolourCache();
-        }
-        return this.recolourCache.colours(getDinoData(), SpeciesRegistry.projection(getType()),
-                layers);
-    }
-
-    /**
-     * Returns the horn set that this animal shows, 1 to 4: the pick of its genome, else the one of
-     * its UUID ({@link HornLook#set}). Only the Triceratops has horn art. Allocates nothing, so the
-     * renderer may call it every frame.
+     * Returns the horn set that this animal shows, 1 to 4: the pick of its genome, else the one
+     * that its hatch saved, else the one of its UUID ({@link HornLook#set}). Only the Triceratops
+     * has horn art. Allocates nothing, so the renderer may call it every frame.
      */
     public int hornSet() {
-        return HornLook.set(this.getDinoData().lookChoices(), this.getUUID());
+        return HornLook.set(this.getDinoData(), this.getUUID());
     }
 
     /**
-     * Returns the horn colour that this animal shows, a place in {@link HornLook#COLOURS}: the pick
-     * of its genome, else the one of its UUID ({@link HornLook#colour}). Allocates nothing, as
-     * {@link #hornSet()}.
+     * Returns the horn colour that this animal shows, a place in {@link HornLook#COLOURS}, found as
+     * {@link #hornSet()} finds the set ({@link HornLook#colour}). Allocates nothing.
      */
     public int hornColour() {
-        return HornLook.colour(this.getDinoData().lookChoices(), this.getUUID());
+        return HornLook.colour(this.getDinoData(), this.getUUID());
     }
 
     public @Nullable SoundEvent getRoarSound(){

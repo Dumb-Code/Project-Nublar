@@ -18,8 +18,10 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EntityTypes;
@@ -40,6 +42,7 @@ final class SequencerPlayer {
     static final int TAB_Y = 10;
     static final GuiPoint AWAY = new GuiPoint(2, 2);
     private static final int BEGIN_TIMEOUT_TICKS = 100;
+    private static final int COVERED_TICKS = 20;
     private static final Identifier SLOT_DIALOG = Constants.modLoc("machine/slot_dialog");
 
     final PlayerInput input;
@@ -102,6 +105,30 @@ final class SequencerPlayer {
                 PlayerInput.faceCentre(master, Direction.NORTH),
                 hit -> hit.getBlockPos().closerThan(master, 4));
         this.input.context.waitForScreen(SequencerScreen.class);
+        this.input.parkMouse();
+    }
+
+    /**
+     * Lays another screen over the open Sequencer for a second and goes back to it, as a dialog of
+     * the server does. The menu stays open, and the server sends nothing again.
+     */
+    void coverAndReturn() {
+        var context = this.input.context;
+        SequencerScreen sequencer =
+                context.computeOnClient(client -> {
+                    SequencerScreen open = screen(client);
+                    client.gui.setScreen(new Cover());
+                    return open;
+                });
+        context.waitForScreen(Cover.class);
+        context.waitTicks(COVERED_TICKS);
+        context.runOnClient(client -> {
+            require(
+                    client.player.containerMenu == sequencer.getMenu(),
+                    "The other screen closed the menu of the Sequencer");
+            client.gui.setScreen(sequencer);
+        });
+        context.waitForScreen(SequencerScreen.class);
         this.input.parkMouse();
     }
 
@@ -206,5 +233,17 @@ final class SequencerPlayer {
     static SequencerScreen screen(Minecraft client) {
         require(client.gui.screen() instanceof SequencerScreen, "Expected the Sequencer screen");
         return (SequencerScreen) client.gui.screen();
+    }
+
+    /** An empty screen that does not stop the game. */
+    private static final class Cover extends Screen {
+        private Cover() {
+            super(Component.empty());
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
     }
 }

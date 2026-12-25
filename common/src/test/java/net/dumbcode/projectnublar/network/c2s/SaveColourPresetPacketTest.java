@@ -12,8 +12,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -38,6 +41,7 @@ class SaveColourPresetPacketTest {
         SaveColourPresetPacket packet =
                 new SaveColourPresetPacket(
                         MENU_ID,
+                        EntityTypes.HORSE,
                         Map.of(
                                 VariantLayer.ownSet("base"),
                                 new LayerColour(0x6B4F2A, 90, 100, 70),
@@ -72,7 +76,9 @@ class SaveColourPresetPacketTest {
         }
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new SaveColourPresetPacket(MENU_ID, colours, VIEW_VERSION, REQUEST));
+                () ->
+                        new SaveColourPresetPacket(
+                                MENU_ID, EntityTypes.HORSE, colours, VIEW_VERSION, REQUEST));
     }
 
     /** A layer that comes twice fails the decode, as it fails the load of a save (D811). */
@@ -80,6 +86,7 @@ class SaveColourPresetPacketTest {
     void aLayerTwiceFailsToDecode() {
         RegistryFriendlyByteBuf buf = newBuffer();
         buf.writeVarInt(MENU_ID);
+        EntityType.STREAM_CODEC.encode(buf, EntityTypes.HORSE);
         buf.writeVarInt(2);
         for (int colour : new int[] {0x336633, 0x663333}) {
             buf.writeUtf("sorna");
@@ -94,12 +101,13 @@ class SaveColourPresetPacketTest {
     }
 
     /**
-     * The wire format written by hand: the menu id, the count, the colours, then the view version
-     * and the request number.
+     * The wire format written by hand: the menu id, the shown dinosaur, the count, the colours,
+     * then the view version and the request number.
      */
     private static RegistryFriendlyByteBuf wireBytes(int count) {
         RegistryFriendlyByteBuf buf = newBuffer();
         buf.writeVarInt(MENU_ID);
+        EntityType.STREAM_CODEC.encode(buf, EntityTypes.HORSE);
         buf.writeVarInt(count);
         for (int i = 0; i < count; i++) {
             buf.writeUtf("");
@@ -115,7 +123,8 @@ class SaveColourPresetPacketTest {
     }
 
     private static RegistryFriendlyByteBuf newBuffer() {
-        return RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY)
+        return RegistryFriendlyByteBuf.decorator(
+                        RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
                 .apply(new FriendlyByteBuf(Unpooled.buffer()));
     }
 }

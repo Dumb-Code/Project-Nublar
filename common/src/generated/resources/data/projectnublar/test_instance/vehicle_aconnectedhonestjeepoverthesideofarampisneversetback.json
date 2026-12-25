@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aconnectedhonestjeepoverthesideofarampisneversetback",
+  "function": "projectnublar:vehicle_aconnectedhonestjeepoverthesideofarampisneversetback",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

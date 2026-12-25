@@ -402,12 +402,23 @@ class SpeciesValidationTest {
     void twoLayersOfOneShadeNameTheSpeciesTheSexAndTheLayer() {
         SpeciesData data = withPalettes("""
                 [{"layer": "base", "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]},
-                 {"layer": "crest", "sex": "male",
+                 {"layer": "feet", "sex": "male",
                   "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]}]""");
 
-        assertOneBreak(data, "look.palettes", "crest");
+        assertOneBreak(data, "look.palettes", "feet");
         String message = SpeciesValidation.ruleBreaks(data).getFirst();
         assertTrue(message.contains("male projectnublar:tyrannosaurus_rex"), message);
+    }
+
+    /** The layer table has no crest of a Tyrannosaurus, so none is drawn and none can be alike. */
+    @Test
+    void aLayerThatNoWholeAnimalDrawsIsInNoShadeCheck() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "base", "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]},
+                 {"layer": "crest",
+                  "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]}]""");
+
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
     }
 
     @Test
@@ -647,6 +658,29 @@ class SpeciesValidationTest {
                 message.startsWith("field=growth.young_size_ratios.hatchling value=8.0 ")),
                 breaks.toString());
         assertEquals(List.of(), SpeciesValidation.ruleBreaks(withYoungSizes(1, 1)));
+    }
+
+    /** The base height is 4 blocks, and an adult is 0.01 to 15 blocks high. */
+    @Test
+    void aSizeWeightThatMakesNoAdultOfAKnownSizeFails() {
+        assertOneBreak(withSizeWeights(1, 0), "growth.gender_size_weights.female", "0.0");
+        assertOneBreak(withSizeWeights(-1, 1.1), "growth.gender_size_weights.male", "-1.0");
+        assertOneBreak(withSizeWeights(1, 1_000), "growth.gender_size_weights.female", "1000.0");
+        assertOneBreak(withSizeWeights(3.76, 1), "growth.gender_size_weights.male", "3.76");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withSizeWeights(3.75, 0.0025)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withSizeWeights(1, 1.1)));
+    }
+
+    private static SpeciesData withSizeWeights(double male, double female) {
+        return edited(json -> {
+            JsonObject growth = json.getAsJsonObject("growth");
+            growth.addProperty("base_height_blocks", 4);
+            growth.remove("height_range_min");
+            growth.remove("height_range_max");
+            JsonObject weights = growth.getAsJsonObject("gender_size_weights");
+            weights.addProperty("male", male);
+            weights.addProperty("female", female);
+        });
     }
 
     @Test

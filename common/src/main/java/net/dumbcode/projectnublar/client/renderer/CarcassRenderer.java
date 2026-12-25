@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
@@ -19,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Draws a carcass as the animal that it was (F2.1): one client-only dinosaur per carcass, in no
  * world, with the genome and the size of the dead one. The renderer of its species draws it, so a
- * carcass has the skin, the horns and the layers of the animal with no code of its own.
+ * carcass has the skin, the horns and the layers of the animal with no code of its own. Its skin is
+ * baked once for each of its four tint steps, never per frame.
  *
  * <p>The display animal has no health, so it plays its {@code dead} clip, and that clip has run to
  * its end before the first drawn frame ({@link #layDown}). Its time then stands still: it lies in
@@ -63,6 +65,20 @@ public final class CarcassRenderer extends EntityRenderer<CarcassEntity, Carcass
         return DinosaurRenderer.cullingBox(animal, carcass, vanilla);
     }
 
+    /** As a living animal: a body that reaches into a wall is as bright as its brightest part. */
+    @Override
+    protected int getSkyLightLevel(CarcassEntity carcass, BlockPos pos) {
+        return TallLight.skyLight(carcass);
+    }
+
+    @Override
+    protected int getBlockLightLevel(CarcassEntity carcass, BlockPos pos) {
+        // Vanilla draws a burning body at full block light.
+        return carcass.isOnFire()
+                ? super.getBlockLightLevel(carcass, pos)
+                : TallLight.blockLight(carcass);
+    }
+
     @Override
     public void extractRenderState(CarcassEntity carcass, State state, float partialTick) {
         super.extractRenderState(carcass, state, partialTick);
@@ -92,7 +108,10 @@ public final class CarcassRenderer extends EntityRenderer<CarcassEntity, Carcass
         }
     }
 
-    /** Returns the display animal of a carcass, made the first time; null for no known species. */
+    /**
+     * Returns the display animal of a carcass, made the first time and again for another model;
+     * null for no known species.
+     */
     private @Nullable Dinosaur getOrMakeAnimal(CarcassEntity carcass) {
         Dinosaur animal = carcass.displayAnimal();
         if (animal == null) {

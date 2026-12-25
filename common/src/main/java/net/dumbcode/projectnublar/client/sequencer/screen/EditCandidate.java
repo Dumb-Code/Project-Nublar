@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -17,8 +16,8 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -50,24 +49,27 @@ import org.jetbrains.annotations.Nullable;
  * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
  * syncs it after a refusal ({@code SequencerBlockEntity#applyEdit}), so a refused candidate goes
  * back to the server's value. The candidate starts from the genome that synthesis would print
- * ({@link EditRules#genomeToPrint}), in the page's form and with no look of a closed Phenotype
- * gene. A genome that the check refuses only for colours that the drive locks stays as it is, and
- * the player's next change drops those colours. A genome that the check refuses also in the page's
- * form, such as one of a larger drive, is no start for an edit: no single step would lead out of
- * it. The candidate then starts from a clean genome of its base, when the check passes that one. A
- * genome whose base is no dinosaur, such as that of a Sequencer that no edit has touched, which its
- * save and sync give the entity registry's default base, the pig ({@code DinoData.CODEC}, P131),
- * starts from a clean genome of the default base ({@code DefaultBase}): the dinosaur that the
- * Sequence tab selects, else the drive's first one, or no base when the drive has no dinosaur DNA.
- * The page never shows a base that is not a dinosaur, and when it shows, it sends that start, so
- * the server holds the base that the page shows ({@link #claimBase}). Not thread-safe: the client
- * thread only.
+ * ({@link EditRules#genomeToPrint}), in the page's form and with no look but the player's own. The
+ * edits belong to the drive that they were made on ({@link EditRules#ownEdits}): with another drive
+ * in the slot the candidate starts from a clean genome of the base, also when that drive allows the
+ * edits, and the first drive put back gives them back. When the other drive cannot make that base,
+ * the genome is of the drive's own dinosaur ({@code DefaultBase#forEdits}). A genome that the check
+ * refuses only for colours that the drive locks stays as it is, and the player's next change drops
+ * those colours. A genome that the check refuses also in the page's form, such as one of a larger
+ * drive, is no start for an edit: no single step would lead out of it. The candidate then starts
+ * from a clean genome of its base, when the check passes that one. A genome whose base is no
+ * dinosaur, such as that of a Sequencer that no edit has touched, which its save and sync give the
+ * entity registry's default base, the pig ({@code DinoData.CODEC}, P131), starts from a clean
+ * genome of the default base ({@code DefaultBase}): the dinosaur that the Sequence tab selects,
+ * else the drive's first one, or no base when the drive has no dinosaur DNA. The page never shows a
+ * base that is not a dinosaur, and when it shows, it sends that start, so the server holds the base
+ * that the page shows ({@link #claimBase}). Not thread-safe: the client thread only.
  */
 final class EditCandidate {
     private final Function<DinoData, EditModel> modelOf;
     private final Send send;
     private final Consumer<EditVerdict> refused;
-    private final Supplier<@Nullable EntityType<?>> firstBase;
+    private final BaseRule bases;
     private final Consumer<EntityType<?>> claim;
 
     /** The Sequencer's genome that the candidate last followed, by identity; null before any. */
@@ -76,9 +78,7 @@ final class EditCandidate {
     /** The view that {@link #followView} last took, by identity; null before any. */
     private @Nullable EditViewPayload view;
 
-    /** The variants and the named variants of that view ({@link #followView}). */
-    private List<SpeciesData.Variant> viewVariants = List.of();
-
+    /** The named variants of that view ({@link #followView}). */
     private List<NamedVariant> viewNamedVariants = List.of();
 
     /** The candidate that {@link #followed} gives with no change ({@link #startFrom}). */
@@ -126,6 +126,9 @@ final class EditCandidate {
     /** True while the start is of a Sequencer's genome with no dinosaur base. */
     private boolean withoutBase;
 
+    /** True while the start has the drive's own dinosaur and not the base of the genome. */
+    private boolean ofTheDrive;
+
     /** True while the Edit page shows: only then does a start with no base go to the server. */
     private boolean shown;
 
@@ -143,8 +146,7 @@ final class EditCandidate {
      *     the view that the edit began on, and returns the number of the send
      * @param refused takes the reason when the server's check refuses a released candidate, which
      *     then goes back
-     * @param firstBase gives the base of a start whose genome has no dinosaur base ({@link
-     *     AnimalPicker#firstBase}), or null when the drive has no dinosaur DNA
+     * @param bases gives the base of a start ({@link AnimalPicker#baseOf})
      * @param claim sends the base of such a start to the server in the base pick packet, which
      *     stores it only while the Sequencer's genome has no dinosaur base ({@link #claimBase})
      * @throws NullPointerException if an argument is null
@@ -153,12 +155,12 @@ final class EditCandidate {
             Function<DinoData, EditModel> modelOf,
             Send send,
             Consumer<EditVerdict> refused,
-            Supplier<@Nullable EntityType<?>> firstBase,
+            BaseRule bases,
             Consumer<EntityType<?>> claim) {
         this.modelOf = Objects.requireNonNull(modelOf, "modelOf");
         this.send = Objects.requireNonNull(send, "send");
         this.refused = Objects.requireNonNull(refused, "refused");
-        this.firstBase = Objects.requireNonNull(firstBase, "firstBase");
+        this.bases = Objects.requireNonNull(bases, "bases");
         this.claim = Objects.requireNonNull(claim, "claim");
     }
 
@@ -239,10 +241,12 @@ final class EditCandidate {
      * Starts the candidate and its model from the genome that Begin makes of the Sequencer's genome
      * on the drive in the slot ({@link EditRules#genomeToPrint}), in the page's form ({@link
      * EditForm}). So the page shows what synthesis prints. With no drive or too little DNA for the
-     * base that is the genome that the server holds. While the Phenotype gene is closed the start
-     * holds no look of it ({@link #withoutClosedLook}). A genome whose base is no dinosaur becomes
-     * a clean genome of the default base ({@link #startWithoutBase}), which goes to the server
-     * while the page shows ({@link #claimBase}).
+     * base that is the genome that the server holds. The start holds no look but the player's own
+     * ({@link #withPickedLook}). A genome whose base is no dinosaur becomes a clean genome of the
+     * drive's own dinosaur ({@link BaseRule}), or a genome with no base when the drive has no
+     * dinosaur DNA; it goes to the server while the page shows ({@link #claimBase}). Edits of
+     * another drive whose base this one cannot make start in the same way, but nothing goes to the
+     * server: they stay there for their own drive.
      */
     private void startFrom(DinoData server, EditGates gates) {
         this.restartGates = null;
@@ -251,11 +255,14 @@ final class EditCandidate {
         this.applied = null;
         EditModel start = this.modelOf.apply(EditForm.of(server, gates));
         this.withoutBase = !start.sources().base().dinosaur();
-        if (this.withoutBase) {
-            start = this.modelOf.apply(startWithoutBase());
+        EntityType<?> base = this.bases.of(server, true);
+        this.ofTheDrive = this.withoutBase || base != server.getBaseDino();
+        if (this.ofTheDrive) {
+            // A clean genome of the drive's own dinosaur (D840).
+            start = this.modelOf.apply(base != null ? EditModel.cleanGenome(base) : new DinoData());
         } else {
-            DinoData shownForm =
-                    withoutClosedLook(start, EditForm.of(start.genomeToPrint(server), gates));
+            DinoData printed = EditForm.of(start.genomeToPrint(server), gates);
+            DinoData shownForm = withPickedLook(start, server, printed);
             if (!shownForm.equals(start.candidate())) {
                 start = this.modelOf.apply(shownForm);
             }
@@ -276,27 +283,23 @@ final class EditCandidate {
     }
 
     /**
-     * Returns the genome with no pick of the Phenotype gene while the drive keeps that gene closed.
-     * Below 100 % DNA synthesis prints the variant of the biome, but the check refuses each wish
-     * that holds one. So the row and the preview show that variant ({@link
-     * VariantPicks#shownVariant}), and the candidate never holds it.
+     * Returns the genome that synthesis prints with no look but the player's own: none while the
+     * drive keeps the Phenotype gene closed. With no pick synthesis prints the skin set of the
+     * biome, and the row and the preview show it ({@link VariantPicks#shownVariant}), but the
+     * candidate never holds it. Below 100 % DNA the check refuses each wish that holds a look, and
+     * at 100 % the next edit of a gene would store that set as a pick, so a drive from another
+     * biome could not change it any more.
      *
      * @param start a model of the same base and drive
-     * @param genome the genome; not changed
+     * @param server the Sequencer's genome
+     * @param printed the genome that synthesis prints of it; not changed
      */
-    private static DinoData withoutClosedLook(EditModel start, DinoData genome) {
-        return start.isLookOpen(LookChoice.PHENOTYPE)
-                ? genome
-                : ChoiceList.phenotype(genome, Phenotype.NONE);
-    }
-
-    /**
-     * Returns the start of a Sequencer's genome with no dinosaur base: a clean genome of the
-     * default base (D840), or a genome with no base when the drive has no dinosaur DNA.
-     */
-    private DinoData startWithoutBase() {
-        EntityType<?> first = this.firstBase.get();
-        return first != null ? EditModel.cleanGenome(first) : new DinoData();
+    private static DinoData withPickedLook(EditModel start, DinoData server, DinoData printed) {
+        Phenotype look =
+                start.isLookOpen(LookChoice.PHENOTYPE)
+                        ? NamedVariants.pickedLook(server, start.context())
+                        : Phenotype.NONE;
+        return ChoiceList.phenotype(printed, look);
     }
 
     /**
@@ -320,19 +323,16 @@ final class EditCandidate {
     }
 
     /**
-     * Tells the candidate that the Edit page shows. A start of a Sequencer's genome with no
-     * dinosaur base starts again, so its base is the dinosaur that the Sequence tab selects now,
-     * and goes to the server ({@link #claimBase}).
+     * Tells the candidate that the Edit page shows. A start with the drive's own dinosaur starts
+     * again, so its base is the dinosaur that the Sequence tab selects now. For a Sequencer's
+     * genome with no dinosaur base it goes to the server ({@link #claimBase}).
      *
      * @param gates the editing values
      */
     void pageShown(EditGates gates) {
         this.shown = true;
         DinoData server = this.followed;
-        if (this.withoutBase
-                && server != null
-                && this.heldControl == null
-                && this.awaited == null) {
+        if (this.ofTheDrive && server != null && this.heldControl == null && this.awaited == null) {
             startFrom(server, gates);
         }
     }
@@ -527,10 +527,35 @@ final class EditCandidate {
      * Returns the Sequencer's genome that a pick is checked against: the candidate last sent, or
      * let go to be sent, while its answer is awaited, else the genome last synced; null before the
      * first sync. A named variant that the server will keep is tested with its stored genes ({@link
-     * VariantPicks#blockedReason}).
+     * VariantPicks#blockedReason}). A genome of another drive than the one in the slot counts as a
+     * clean one ({@link EditRules#ownEdits}).
      */
     @Nullable
     DinoData storedGenome() {
+        DinoData stored = heldByServer();
+        return stored == null ? null : EditRules.ownEdits(stored, model().sources().drive());
+    }
+
+    /**
+     * Returns the dinosaur that Begin makes, as the player's pages show it: the server refuses a
+     * Begin for another one. It is the base that the drive in the slot gives ({@link BaseRule}) for
+     * the genome that the server will hold, so a Begin just after the player's own pick of a base
+     * names that base.
+     *
+     * @return the base, or null before the first sync and when neither the genome nor the drive has
+     *     one
+     */
+    @Nullable
+    EntityType<?> baseOfBegin() {
+        DinoData stored = heldByServer();
+        return stored == null ? null : this.bases.of(stored, true);
+    }
+
+    /**
+     * The candidate last sent, or let go to be sent, while its answer is awaited, else the genome
+     * last synced; null before the first sync.
+     */
+    private @Nullable DinoData heldByServer() {
         return this.waiting != null || this.awaited != null ? expected() : this.followed;
     }
 
@@ -564,9 +589,10 @@ final class EditCandidate {
     /**
      * Builds the model again, after the drive in the slot or the gene table changed. While no
      * control holds the candidate and no send waits, the candidate starts again from the
-     * Sequencer's genome ({@link #startFrom}), so a drive swapped for one that allows less never
-     * holds the page in a genome that no edit can leave, and a drive swapped back gives the genome
-     * back. While a control holds it, the start is checked again when the hold ends.
+     * Sequencer's genome ({@link #startFrom}): another drive gives a clean genome of the base, and
+     * the drive of the edits gives them back. So also a drive that allows less than the edits never
+     * holds the page in a genome that no edit can leave. While a control holds it, the start is
+     * checked again when the hold ends.
      *
      * @param gates the editing values
      */
@@ -583,11 +609,12 @@ final class EditCandidate {
     }
 
     /**
-     * Takes the server's view: one of another version, or with other variants or named variants,
-     * builds the model again ({@link #rebuild}). The check and the Variant row read the variants,
-     * and a new version can come from a reload of the rules alone, whose new editing values the
-     * model must take before the page sends that version. Any other view changes nothing. The page
-     * calls it in each tick, and a view that it took already is one reference compare.
+     * Takes the server's view: one of another version, or with other named variants, builds the
+     * model again ({@link #rebuild}). The check and the Variant row read the named variants, and a
+     * new version comes from each reload of the rules or of the species, whose new editing values
+     * and skin sets the model must take before the page sends that version. Any other view changes
+     * nothing. The page calls it in each tick, and a view that it took already is one reference
+     * compare.
      *
      * @param next the last view of the open menu, or null before the server sent one
      * @param gates the editing values
@@ -598,21 +625,18 @@ final class EditCandidate {
         }
         boolean sameVersion = versionOf(next) == versionOf(this.view);
         this.view = next;
-        List<SpeciesData.Variant> variants = variantsOf(next);
         List<NamedVariant> namedVariants = namedVariantsOf(next);
-        if (sameVersion
-                && variants.equals(this.viewVariants)
-                && namedVariants.equals(this.viewNamedVariants)) {
+        if (sameVersion && namedVariants.equals(this.viewNamedVariants)) {
             return;
         }
-        this.viewVariants = variants;
         this.viewNamedVariants = namedVariants;
         rebuild(gates);
     }
 
     /**
-     * Returns the facts of a base species with the variants and the named variants of a view, the
-     * page's one way to build them ({@code EditPage.baseSpecies}): none of either with no view.
+     * Returns the facts of a base species with the skin sets of its projection and the named
+     * variants of a view, the page's one way to build them ({@code EditPage.baseSpecies}): the base
+     * set alone with no projection, and no named variant with no view.
      *
      * @param base the base, or null when none is picked
      * @param projection the server's projection of the base, or null for none
@@ -625,11 +649,7 @@ final class EditCandidate {
             @Nullable SpeciesProjection projection,
             @Nullable EditViewPayload view,
             SpeciesFacts facts) {
-        return facts.of(base, projection, variantsOf(view), namedVariantsOf(view));
-    }
-
-    private static List<SpeciesData.Variant> variantsOf(@Nullable EditViewPayload view) {
-        return view == null ? List.of() : view.variants();
+        return facts.of(base, projection, namedVariantsOf(view));
     }
 
     private static List<NamedVariant> namedVariantsOf(@Nullable EditViewPayload view) {
@@ -641,16 +661,41 @@ final class EditCandidate {
     }
 
     /**
-     * Returns the last view when its species is the base of a genome, else null. A view is of the
-     * Sequencer's genome, so it says nothing of another base that the player picks or looks at.
+     * Returns what the last view says of the base of a model, or null for nothing. A view is of the
+     * Sequencer's genome, so it says nothing of another base that the player picks or looks at. For
+     * edits of another drive it is of the base that the server gives a clean genome with no pick
+     * ({@code SequencerBlockEntity#editsInSlot}), and it holds a view of each other dinosaur that
+     * the Sequence tab can pick there ({@link EditViewPayload#others}).
      *
-     * @param genome a genome of the page
+     * @param shown a model of the page
      */
     @Nullable
-    EditViewPayload viewOf(DinoData genome) {
+    EditViewPayload viewOf(EditModel shown) {
+        return viewOf(shown.candidate(), shown.sources().drive());
+    }
+
+    /**
+     * Returns what the last view says of the base of a genome ({@link #viewOf(EditModel)}), for a
+     * genome that has no model yet.
+     *
+     * @param genome a genome of the page
+     * @param drive the drive in the slot
+     */
+    @Nullable
+    EditViewPayload viewOf(DinoData genome, DriveData drive) {
         DinoData server = this.followed;
-        boolean sameBase = server != null && server.getBaseDino() == genome.getBaseDino();
-        return sameBase ? EditView.current() : null;
+        EditViewPayload last = EditView.current();
+        if (server == null || last == null) {
+            return null;
+        }
+        boolean ofAnother =
+                !drive.equals(DriveData.EMPTY) && EditRules.isOfAnotherDrive(server, drive);
+        EntityType<?> species = ofAnother ? this.bases.of(server, false) : server.getBaseDino();
+        EntityType<?> base = genome.getBaseDino();
+        if (species == base) {
+            return last;
+        }
+        return base == null ? null : last.others().get(base);
     }
 
     private void buildModel() {
@@ -747,6 +792,24 @@ final class EditCandidate {
         }
     }
 
+    /**
+     * Gives the base dinosaur that the Sequencer's genome has on the drive in the slot, by the rule
+     * that the server has too ({@link AnimalPicker#baseOf}).
+     */
+    @FunctionalInterface
+    interface BaseRule {
+        /**
+         * Returns the base of a start.
+         *
+         * @param stored the Sequencer's genome as the client has it
+         * @param picks true to count the dinosaur that the Sequence tab selects, false for the base
+         *     that the server gives without it
+         * @return the base, or null when the genome has none and the drive has no dinosaur DNA
+         */
+        @Nullable
+        EntityType<?> of(DinoData stored, boolean picks);
+    }
+
     /** Builds the facts of a base species: {@code BaseSpecies.of}, or a unit test's stand-in. */
     @FunctionalInterface
     interface SpeciesFacts {
@@ -755,14 +818,12 @@ final class EditCandidate {
          *
          * @param base the base, or null when none is picked
          * @param projection the server's projection of the base, or null for none
-         * @param variants the variants of the base's view; empty for only the own set
          * @param namedVariants the named variants of the base's view
          * @return the facts
          */
         BaseSpecies of(
                 @Nullable EntityType<?> base,
                 @Nullable SpeciesProjection projection,
-                List<SpeciesData.Variant> variants,
                 List<NamedVariant> namedVariants);
     }
 }

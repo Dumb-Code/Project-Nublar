@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** The loader-specific services that common code calls through {@code Services.PLATFORM}. */
 public interface IPlatformHelper {
@@ -169,6 +170,25 @@ public interface IPlatformHelper {
      * @return true for the blend, false for the nearest face
      */
     boolean blendsSlopedFaceShade();
+
+    /**
+     * Asks the other mods whether a player may break a block that he does not break by hand, such
+     * as leaves in the way of his car: a mod that protects a claimed piece of land refuses it. The
+     * caller breaks the block itself, and only when this answers true. It does not ask vanilla's
+     * own spawn protection.
+     *
+     * <p>NeoForge posts {@code BreakBlockEvent} through {@code CommonHooks.fireBlockBreak}, which
+     * also refuses when the player's game mode or the item in his main hand cannot break the block.
+     * Fabric calls {@code PlayerBlockBreakEvents.BEFORE}, and {@code CANCELED} after a refusal.
+     *
+     * @param level  the level of the block
+     * @param player the player who causes the break
+     * @param pos    the position of the block
+     * @param state  the block, which still stands there
+     * @return true when the break may go on
+     */
+    boolean firePlayerBlockBreak(
+            ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state);
 
     /**
      * Makes the client menu of a {@link #createPositionedMenuType} menu type.

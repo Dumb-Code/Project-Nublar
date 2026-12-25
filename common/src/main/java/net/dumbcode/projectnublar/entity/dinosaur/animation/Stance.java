@@ -83,6 +83,13 @@ final class Stance {
         return starts ? this.nextWalk : 0;
     }
 
+    /** The animal has its legs in the default pose from now on, or in the walk that plays. */
+    void forget() {
+        this.phase = Double.NaN;
+        this.isStarting = false;
+        this.nextWalk = this.legs == null ? 0 : this.legs.startPhase();
+    }
+
     /** Returns the length of the blend into a leg clip that starts from a stand, in ticks. */
     int blendTicks() {
         return this.blendTicks;

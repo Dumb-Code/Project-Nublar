@@ -1,0 +1,10 @@
+{
+  "model": "geckolib/models/entity/tyrannosaurus_rex_male.geo.json",
+  "eyes": "textures/entity/tyrannosaurus_rex/male/eyes.png",
+  "pattern": "face_first",
+  "seed": 21,
+  "seeds": 8,
+  "coverage": 0.165,
+  "blocks": 33376,
+  "grid": "tyrannosaurus_rex_male-face_first-21.png"
+}

@@ -30,9 +30,9 @@ import net.minecraft.util.Mth;
  *       the server reads only the donor swatch of a colour ({@link LayerColour#picked}).
  * </ul>
  *
- * <p>The units are those of the variant that the genome draws and of the sex that it picks; for
- * Random, of both sexes, each tested on its own, because no animal has the layers of both. A client
- * has no units, so there every rule passes and the server decides.
+ * <p>The units are those of the layers that the genome draws, each of its own skin set, for the sex
+ * that it picks; for Random, for both sexes, each tested on its own, because no animal has the
+ * layers of both. A client has no units, so there every rule passes and the server decides.
  *
  * <p>Pure functions of their arguments, but for the log line of {@link ShadeNudge}; the public ones
  * read the colour values of the server file ({@link ColourGates}) one time per call.
@@ -97,7 +97,7 @@ public final class ApplyColours {
      * Returns the lead of each link follower that the animal of a genome can have: the layers that
      * the player cannot edit alone.
      *
-     * @param genome the stored genome: its gender choice and the variant that it draws
+     * @param genome the stored genome: its gender choice and the layers that it draws
      * @param base the facts of its base species
      * @return the lead by its follower; a new map
      */
@@ -197,8 +197,8 @@ public final class ApplyColours {
     /**
      * Returns the colours of a new preset with no two of them too close: the ones that an Apply of
      * the preset would store on a genome with no colour yet. A preset can colour layers of both
-     * sexes, whatever the sex of the genome: each sex is tested on its own. The layers are those of
-     * the variant that the animal draws, as for an edit ({@link NamedVariants#withBiomeVariant}).
+     * sexes, whatever the sex of the genome: each sex is tested on its own. The layers are those
+     * that the animal draws, as for an edit ({@link NamedVariants#withBiomeVariant}).
      *
      * @param colours the colours of a preset that passed {@link ColourPresets#check}
      * @param genome the genome on the Sequencer
@@ -272,7 +272,7 @@ public final class ApplyColours {
         return changed;
     }
 
-    /** The units of the variant that a genome draws, for each sex that its animal can have. */
+    /** The units of the layers that a genome draws, for each sex that its animal can have. */
     private static List<List<Unit>> unitsOfSexes(DinoData genome, BaseSpecies base) {
         Set<Gender> sexes =
                 switch (genome.genderChoice()) {
@@ -285,13 +285,19 @@ public final class ApplyColours {
 
     private static List<List<Unit>> unitsOfSexes(
             DinoData genome, Set<Gender> sexes, BaseSpecies base) {
-        String variant = genome.lookChoices().phenotype().modelVariant();
+        Phenotype phenotype = genome.lookChoices().phenotype();
         List<List<Unit>> units = new ArrayList<>(sexes.size());
         for (Gender sex : sexes) {
+            List<Unit> ofEverySet = base.colourUnits().getOrDefault(sex, List.of());
             units.add(
-                    base.colourUnits().getOrDefault(sex, List.of()).stream()
-                            .filter(unit -> unit.lead().key().variant().equals(variant))
-                            .toList());
+                    ofEverySet.isEmpty()
+                            ? List.of()
+                            : ColourUnits.ofAnimal(
+                                    ofEverySet.getFirst().look(),
+                                    base.sets(),
+                                    base.rows(),
+                                    phenotype,
+                                    sex));
         }
         return units;
     }

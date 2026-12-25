@@ -28,6 +28,10 @@ import org.jetbrains.annotations.Nullable;
 final class GeneGrid extends AbstractWidget {
     static final String KEY = "gui." + Constants.MODID + ".sequencer.edit.advanced.";
     static final Identifier HOVER = Constants.modLoc("sequencer/edit/gene_bar_hover");
+
+    /** The DNA percent that opens the Phenotype gene ({@link EditRules#isOpen}). */
+    static final int PHENOTYPE_DNA = 100;
+
     private static final Identifier LOCKED = Constants.modLoc("sequencer/edit/gene_bar");
     private static final Identifier OPEN = Constants.modLoc("sequencer/edit/gene_bar_open");
     private static final Identifier SELECTED = Constants.modLoc("sequencer/edit/gene_bar_selected");
@@ -106,10 +110,12 @@ final class GeneGrid extends AbstractWidget {
         return bar.gene() != null ? fullName(bar.gene()) : name(bar);
     }
 
+    /**
+     * Returns true when a bar opens its control, by the rules of the server's check alone: a gene
+     * by the model's open genes, a look list by {@link EditRules#isOpen}. The horn lists open at a
+     * DNA share of their own, which can be below the edit threshold.
+     */
     static boolean editable(Bar bar, EditModel model) {
-        if (!EditRules.canEdit(model.baseDnaPercent(), model.sources().gates())) {
-            return false;
-        }
         return bar.gene() != null
                 ? model.isGeneOpen(bar.gene()) && !model.namedVariantGenes().containsKey(bar.gene())
                 : bar.look() != null && model.isLookOpen(bar.look());
@@ -122,6 +128,11 @@ final class GeneGrid extends AbstractWidget {
         if (setBy != null) {
             return setBy;
         }
+        if (bar.look() == LookChoice.HORN_SET
+                || bar.look() == LookChoice.HORN_COLOUR
+                || bar.look() == LookChoice.YELLOW_TIPS) {
+            return needs(name(bar), gates.hornListThreshold());
+        }
         if (!EditRules.canEdit(model.baseDnaPercent(), gates)) {
             return needs(name(bar), gates.editThreshold());
         }
@@ -131,10 +142,7 @@ final class GeneGrid extends AbstractWidget {
             return needs(name(bar), gates.attackDefenseThreshold());
         }
         if (bar.look() == LookChoice.PHENOTYPE) {
-            return needs(name(bar), 100);
-        }
-        if (bar.look() == LookChoice.HORN_SET || bar.look() == LookChoice.HORN_COLOUR) {
-            return needs(name(bar), gates.hornListThreshold());
+            return needs(name(bar), PHENOTYPE_DNA);
         }
         if (gene != null && model.gainsNothing(gene)) {
             return Component.translatable(KEY + "no_jump", name(bar));
@@ -142,7 +150,8 @@ final class GeneGrid extends AbstractWidget {
         return Component.translatable(KEY + "locked", name(bar));
     }
 
-    private static Component needs(Component name, int percent) {
+    /** Returns the text of a control that opens at more DNA, "Horn set · needs 75% DNA". */
+    static Component needs(Component name, int percent) {
         return Component.translatable(KEY + "needs", name, percent);
     }
 

@@ -31,6 +31,9 @@ final class DrawnAnimal extends SubmitNodeStorage {
     private static final int CORNERS = 4;
     private static final int AXES = 3;
 
+    /** The sky light is this many bits above the block light in a packed light. */
+    private static final int LIGHT_BITS = 16;
+
     private final List<Pass> passes = new ArrayList<>();
     private final List<Float> shadowRadii = new ArrayList<>();
 
@@ -158,6 +161,40 @@ final class DrawnAnimal extends SubmitNodeStorage {
         return this.passes.stream().map(Pass::type).toList();
     }
 
+    /** Returns the number of vertices of all passes. */
+    int vertices() {
+        int numbers = 0;
+        for (Pass pass : this.passes) {
+            numbers += pass.places.size();
+        }
+        return numbers / AXES;
+    }
+
+    /** Returns the number of vertices of one pass, counted from 0 in the order of drawing. */
+    int vertices(int pass) {
+        return this.passes.get(pass).places.size() / AXES;
+    }
+
+    /**
+     * Returns the corners of one pass in the order of drawing, relative to the entity's place.
+     *
+     * @param pass the pass, counted from 0 in the order of drawing
+     */
+    List<Vec3> corners(int pass) {
+        FloatArrayList places = this.passes.get(pass).places;
+        List<Vec3> corners = new ArrayList<>(places.size() / AXES);
+        for (int i = 0; i < places.size(); i += AXES) {
+            corners.add(
+                    new Vec3(places.getFloat(i), places.getFloat(i + 1), places.getFloat(i + 2)));
+        }
+        return corners;
+    }
+
+    /** Returns the packed light of the vertices of one pass, counted from 0. */
+    Set<Integer> lights(int pass) {
+        return Collections.unmodifiableSet(this.passes.get(pass).lights);
+    }
+
     /** Returns the vertex colours of each pass, as ARGB, in the order of drawing. */
     List<Set<Integer>> colours() {
         return this.passes.stream().map(pass -> Collections.unmodifiableSet(pass.colours)).toList();
@@ -217,6 +254,7 @@ final class DrawnAnimal extends SubmitNodeStorage {
         private final FloatArrayList places = new FloatArrayList();
         private final Set<Integer> colours = new TreeSet<>();
         private final Set<Integer> overlayRows = new TreeSet<>();
+        private final Set<Integer> lights = new TreeSet<>();
 
         Pass(RenderType type) {
             this.type = type;
@@ -248,6 +286,12 @@ final class DrawnAnimal extends SubmitNodeStorage {
         @Override
         public VertexConsumer setUv1(int u, int v) {
             this.overlayRows.add(v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            this.lights.add(v << LIGHT_BITS | u);
             return this;
         }
     }

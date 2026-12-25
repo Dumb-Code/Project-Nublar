@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:slow_vehicle_thetruckpassesafiveblockopening",
+  "function": "projectnublar:vehicle_thetruckpassesafiveblockopening",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

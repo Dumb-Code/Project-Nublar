@@ -18,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.BeforeAll;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 /** {@link DNAData#CODEC} must save and load what 1.20.1's {@code saveToNBT}/{@code loadFromNBT} did (ruling P127). */
 class DNADataCodecTest {
+    private static final Identifier LUSH_CAVES = Identifier.withDefaultNamespace("lush_caves");
 
     @BeforeAll
     static void bootstrap() {
@@ -94,14 +96,17 @@ class DNADataCodecTest {
     void theNewFieldsRoundTrip() {
         DNAData data = full();
         data.setBiomeGroup(BiomeGroup.RIVER);
+        data.setBiome(LUSH_CAVES);
         data.setSource(DnaSource.AMBER);
         data.setState(DnaState.UNIDENTIFIED);
         CompoundTag tag = encode(data);
         assertEquals("river", tag.getStringOr("biomeGroup", ""));
+        assertEquals("minecraft:lush_caves", tag.getStringOr("biome", ""));
         assertEquals("amber", tag.getStringOr("source", ""));
         assertEquals("unidentified", tag.getStringOr("state", ""));
         DNAData decoded = parse(tag);
         assertEquals(BiomeGroup.RIVER, decoded.getBiomeGroup());
+        assertEquals(LUSH_CAVES, decoded.getBiome());
         assertEquals(DnaSource.AMBER, decoded.getSource());
         assertEquals(DnaState.UNIDENTIFIED, decoded.getState());
         assertEquals(data, decoded.copy());
@@ -120,6 +125,7 @@ class DNADataCodecTest {
         assertEquals(0.345, sample.getDnaPercentage(), 1e-9);
         assertNull(sample.getFossilPiece());
         assertNull(sample.getBiomeGroup());
+        assertNull(sample.getBiome());
         assertNull(sample.getSource());
         assertEquals(DnaState.IDENTIFIED, sample.getState());
     }
@@ -158,6 +164,7 @@ class DNADataCodecTest {
         DNAData first = new DNAData();
         first.setEntityType(EntityTypes.COW);
         first.setBiomeGroup(BiomeGroup.RIVER);
+        first.setBiome(LUSH_CAVES);
         first.setSource(DnaSource.AMBER);
         first.setState(DnaState.UNIDENTIFIED);
         DNAData second = new DNAData();
@@ -165,6 +172,7 @@ class DNADataCodecTest {
         second.setSource(DnaSource.SYRINGE);
         DNAData combined = DNAData.combineDNA(first, second);
         assertEquals(BiomeGroup.RIVER, combined.getBiomeGroup());
+        assertEquals(LUSH_CAVES, combined.getBiome());
         assertEquals(DnaSource.AMBER, combined.getSource());
         assertEquals(DnaState.UNIDENTIFIED, combined.getState());
     }
@@ -215,6 +223,9 @@ class DNADataCodecTest {
         assertNotEquals(full(), changed);
         changed = full();
         changed.setBiomeGroup(BiomeGroup.CAVES);
+        assertNotEquals(full(), changed);
+        changed = full();
+        changed.setBiome(LUSH_CAVES);
         assertNotEquals(full(), changed);
         changed = full();
         changed.setSource(DnaSource.FOSSIL);

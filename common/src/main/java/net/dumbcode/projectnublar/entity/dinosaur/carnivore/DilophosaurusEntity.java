@@ -11,7 +11,7 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
      * adult height (D11, {@code docs/plan/feature-specs.md}, "Size"). The rest-pose model is 57.4 units tall.
      * It was 0.5 on 1.20.1.
      */
-    private static final float ADULT_SCALE_OFFSET = 0.84F;
+    public static final float ADULT_SCALE_OFFSET = 0.84F;
     /**
      * Corrected adult body box width, in blocks: the box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 194: 0.56 at render scale 0.5, brought to scale 0.84. The size that a player hits.
@@ -31,7 +31,7 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
     private static final float MOVEMENT_BOX_HEIGHT = 2.43F;
     /** {@link #adultBodyBox()}: built once, as herd code reads it in each tick. */
     private static final EntityDimensions BODY_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
-    /** {@link #correctedBaseBox()}: built once, as each change of size reads it. */
+    /** {@link #correctedBaseBox()}: built once, as each change of size and the render path read it. */
     private static final EntityDimensions MOVEMENT_BOX =
             movementBox(MOVEMENT_BOX_WIDTH, MOVEMENT_BOX_HEIGHT, BODY_BOX);
     /**
@@ -57,7 +57,7 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, BOX_HEIGHT);
     }
 
     /**
@@ -76,11 +76,11 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 
     @Override
     protected float standingTop() {
-        return STANDING_TOP;
+        return this.topOfDrawnModel(STANDING_TOP);
     }
 }

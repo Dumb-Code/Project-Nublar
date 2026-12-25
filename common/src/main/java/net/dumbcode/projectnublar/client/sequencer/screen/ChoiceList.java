@@ -15,15 +15,15 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
-import net.dumbcode.projectnublar.client.CommonClientClass;
-import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.minecraft.client.gui.Font;
@@ -43,10 +43,23 @@ import org.jetbrains.annotations.Nullable;
 final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     private static final String KEY = GeneGrid.KEY;
     private static final String BASE = BaseSpecies.BASE_LAYER;
+
+    /** The name of the Belly row, whatever the shown set calls its belly. */
     private static final String BELLY = "belly";
+
     private static final Identifier ON = Constants.modLoc("sequencer/edit/tick_box_on");
     private static final Identifier OFF = Constants.modLoc("sequencer/edit/tick_box_off");
-    private static final Component NO_SLOT = Component.translatable(KEY + "full");
+    static final Component NO_SLOT = Component.translatable(KEY + "full");
+
+    /** The widest tag of a Phenotype row. */
+    private static final int TAG_ROOM = 38;
+
+    /**
+     * The widest tag of the Pigment row, and of a Belly row with no belly: what the name leaves
+     * free, so "None" has its marks.
+     */
+    private static final int PIGMENT_TAG_ROOM = 42;
+
     private final Consumer<DinoData> change;
     private EditModel model;
     private LookChoice choice;
@@ -69,6 +82,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     static boolean hasEntries(LookChoice choice, EditModel model) {
         return !entries(choice, model).isEmpty()
                 && (choice != LookChoice.PHENOTYPE
+                        || !PigmentPicks.entries(model).isEmpty()
                         || !model.sources().base().colourLayers().isEmpty()
                         || !model.sources().base().namedVariants().isEmpty()
                         || !model.sources()
@@ -87,6 +101,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                     switch (choice) {
                         case HORN_SET -> look.hornSet().filter(id::equals).isPresent();
                         case HORN_COLOUR -> look.hornColour().filter(id::equals).isPresent();
+                        case YELLOW_TIPS ->
+                                look.yellowTips()
+                                        .map(HornLook::tipsEntry)
+                                        .filter(id::equals)
+                                        .isPresent();
                         case SPECIAL_GENE -> look.specialGenes().contains(id);
                         case PHENOTYPE ->
                                 throw new IllegalArgumentException("Use the Phenotype editor");
@@ -144,23 +163,24 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
 
     static DinoData pick(EditModel model, LookChoice choice, String id) {
         DinoData genome = model.candidate();
-        if (!model.isLookOpen(choice)
-                || !EditRules.canEdit(model.baseDnaPercent(), model.sources().gates())) {
+        if (!model.isLookOpen(choice)) {
             return genome;
         }
         LookChoices old = genome.lookChoices();
         Optional<String> set = old.hornSet();
         Optional<String> colour = old.hornColour();
+        Optional<String> tips = old.yellowTips().map(HornLook::tipsEntry);
         List<String> specials = new ArrayList<>(old.specialGenes());
         switch (choice) {
             case PHENOTYPE -> {
                 if (!model.sources().base().hasVariant(id)) {
                     return genome;
                 }
-                return phenotype(genome, VariantPicks.whole(id));
+                return withPicked(model, VariantPicks.whole(old.phenotype(), id));
             }
             case HORN_SET -> set = togglePick(set, id);
             case HORN_COLOUR -> colour = togglePick(colour, id);
+            case YELLOW_TIPS -> tips = togglePick(tips, id);
             case SPECIAL_GENE -> {
                 if (!specials.remove(id)) {
                     int limit =
@@ -172,8 +192,19 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 }
             }
         }
+        LookChoices picked =
+                new LookChoices(
+                        old.phenotype(), set, colour, tips.map(HornLook::isYellow), specials);
         DinoData next =
-                genome.withLookChoices(new LookChoices(old.phenotype(), set, colour, specials));
+                EditRules.withoutLockedColours(genome.withLookChoices(picked), model.context());
+        return withFreeSlot(model, next);
+    }
+
+    /**
+     * The genome after a pick; the candidate as it is when the pick needs a slot and none is free.
+     */
+    static DinoData withFreeSlot(EditModel model, DinoData next) {
+        DinoData genome = model.candidate();
         return next.editCount() > genome.editCount() && model.editSlotsFree() == 0 ? genome : next;
     }
 
@@ -182,9 +213,21 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     static DinoData phenotype(DinoData genome, Phenotype next) {
-        LookChoices old = genome.lookChoices();
-        return genome.withLookChoices(
-                new LookChoices(next, old.hornSet(), old.hornColour(), old.specialGenes()));
+        return genome.withLookChoices(genome.lookChoices().withPhenotype(next));
+    }
+
+    /**
+     * Returns the candidate with a look that the player picks in the Phenotype list. Another look
+     * can move the donor swatches to other layers ({@link EditRules#donorSwatchLayers}). So while
+     * the drive locks colours of the player's own, a swatch colour that has no place in the new
+     * look goes, as with a donor that leaves the mix. Else the server would refuse the click.
+     *
+     * @param model the page's model
+     * @param next the picked look
+     * @return a new genome
+     */
+    static DinoData withPicked(EditModel model, Phenotype next) {
+        return EditRules.withoutLockedColours(phenotype(model.candidate(), next), model.context());
     }
 
     static boolean layersOpen(EditModel model) {
@@ -195,24 +238,17 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                         .isEmpty();
     }
 
+    /** The layers with a file for the model that the preview shows, the base of each set too. */
     private static List<VariantLayer> available(EditModel model) {
-        BaseSpecies species = model.sources().base();
-        GenderChoice gender = model.candidate().genderChoice();
-        var keys = new LinkedHashSet<VariantLayer>();
-        for (String variant : species.variants()) {
-            for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
-                VariantLayer key = layer.key();
-                if (variant.equals(key.variant())
-                        && !BASE.equals(key.layer())
-                        && species.isColourLayer(key, gender)) {
-                    keys.add(key);
-                }
-            }
-        }
-        return List.copyOf(keys);
+        DinoData genome = model.candidate();
+        String modelSet = VariantPicks.shownVariant(genome, model.sources());
+        return model.sources().base().availableLayers(modelSet, genome.genderChoice());
     }
 
-    /** Belly starts below the patterns. An explicit order contains only the switched-on rows. */
+    /**
+     * Returns the belly and pattern layers that are on, from the bottom to the top: the layer
+     * picks, else those of the shown variant as the artist stacked them.
+     */
     static List<VariantLayer> order(EditModel model) {
         DinoData genome = model.candidate();
         Phenotype look = genome.lookChoices().phenotype();
@@ -220,42 +256,49 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             return look.layers().orElseThrow().order();
         }
         String variant = VariantPicks.shownVariant(genome, model.sources());
-        List<VariantLayer> result = new ArrayList<>();
-        for (VariantLayer key : available(model)) {
-            if (key.variant().equals(variant)) {
-                if (BELLY.equals(key.layer())) {
-                    result.addFirst(key);
-                } else {
-                    result.add(key);
-                }
-            }
-        }
-        return List.copyOf(result);
+        return model.sources().base().wholeSetLayers(variant, genome.genderChoice());
     }
 
     private static DinoData withOrder(EditModel model, List<VariantLayer> order) {
+        Phenotype old = model.candidate().lookChoices().phenotype();
+        Map<String, String> fixed = old.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
+        return withLayers(model, new LayerPicks(fixed, order));
+    }
+
+    /**
+     * Returns the candidate with these layer picks. They fit only the model of the shown variant,
+     * so that variant is a pick from now on, also when the biome gave it.
+     */
+    private static DinoData withLayers(EditModel model, LayerPicks layers) {
         DinoData genome = model.candidate();
         Phenotype old = genome.lookChoices().phenotype();
-        Map<String, String> fixed = old.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
-        return withLayers(genome, new LayerPicks(fixed, order));
+        return withPicked(
+                model,
+                new Phenotype(
+                        Optional.of(VariantPicks.shownVariant(genome, model.sources())),
+                        old.namedVariant(),
+                        Optional.of(layers),
+                        old.namedVariantGenes(),
+                        old.pigment()));
     }
 
-    private static DinoData withLayers(DinoData genome, LayerPicks layers) {
-        return phenotype(genome, genome.lookChoices().phenotype().withLayers(layers));
-    }
-
+    /**
+     * Returns the candidate with a pattern layer turned on or off. A layer that is turned on takes
+     * the place of one with the same name, such as the crest of another variant.
+     */
     static DinoData toggle(EditModel model, VariantLayer key) {
-        if (!layersOpen(model) || !available(model).contains(key) || BELLY.equals(key.layer())) {
+        if (!layersOpen(model)
+                || !available(model).contains(key)
+                || BASE.equals(key.layer())
+                || LookRows.isBelly(model.sources().base(), key)) {
             return model.candidate();
         }
-        List<VariantLayer> next = new ArrayList<>(order(model));
+        List<VariantLayer> order = order(model);
+        List<VariantLayer> next = new ArrayList<>(order);
         if (!next.remove(key)) {
-            if (next.size() == LayerPicks.MAX_ORDER) {
-                return model.candidate();
-            }
-            next.add(key);
+            next = LookRows.withPick(order, key);
         }
-        return withOrder(model, next);
+        return next.size() > LayerPicks.MAX_ORDER ? model.candidate() : withOrder(model, next);
     }
 
     static DinoData move(EditModel model, VariantLayer key, int destination) {
@@ -271,29 +314,98 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         return withOrder(model, next);
     }
 
+    /** Returns the belly of an order, or null when it has none. */
+    private static @Nullable VariantLayer bellyOf(List<VariantLayer> order, EditModel model) {
+        for (VariantLayer layer : order) {
+            if (LookRows.isBelly(model.sources().base(), layer)) {
+                return layer;
+            }
+        }
+        return null;
+    }
+
+    /** Returns the bellies that fit the shown model, set by set. */
+    private static List<VariantLayer> bellies(EditModel model) {
+        return available(model).stream()
+                .filter(layer -> LookRows.isBelly(model.sources().base(), layer))
+                .toList();
+    }
+
+    /**
+     * Returns the order that a click on the Belly row makes: with the next belly that fits the
+     * shown model, at the place of the one that is on. A variant with no belly of its own has
+     * "none" after the last one, and there the first belly goes to the bottom, on the base.
+     */
+    private static List<VariantLayer> withNextBelly(EditModel model) {
+        List<VariantLayer> order = order(model);
+        List<VariantLayer> bellies = bellies(model);
+        VariantLayer worn = bellyOf(order, model);
+        int entry = worn == null ? 0 : bellies.indexOf(worn) + 1;
+        if (entry == bellies.size() && !bellies.isEmpty() && hasOwnBelly(model)) {
+            entry = 0;
+        }
+        List<VariantLayer> next = new ArrayList<>(order);
+        next.removeIf(layer -> LookRows.isBelly(model.sources().base(), layer));
+        if (entry < bellies.size()) {
+            next.add(worn == null ? 0 : order.indexOf(worn), bellies.get(entry));
+        }
+        return next;
+    }
+
+    /** Whether the whole animal of the shown variant has a belly. */
+    private static boolean hasOwnBelly(EditModel model) {
+        DinoData genome = model.candidate();
+        String variant = VariantPicks.shownVariant(genome, model.sources());
+        List<VariantLayer> whole =
+                model.sources().base().wholeSetLayers(variant, genome.genderChoice());
+        return bellyOf(whole, model) != null;
+    }
+
+    /** Returns the candidate after a click on the Belly row, else as it is. */
+    private static DinoData cycleBelly(EditModel model) {
+        List<VariantLayer> next = withNextBelly(model);
+        return next.equals(order(model)) || next.size() > LayerPicks.MAX_ORDER
+                ? model.candidate()
+                : withOrder(model, next);
+    }
+
+    /** Returns the candidate with the layer of the next variant that has it, else as it is. */
     private static DinoData cycleLayer(EditModel model, VariantLayer key) {
         DinoData genome = model.candidate();
-        List<String> variants = model.sources().base().variants();
-        boolean belly = BELLY.equals(key.layer());
+        VariantLayer next = nextLayer(model, key);
+        if (next == null) {
+            return genome;
+        }
+        Phenotype look = genome.lookChoices().phenotype();
+        Map<String, String> fixed =
+                new HashMap<>(look.layers().map(LayerPicks::fixedLayers).orElse(Map.of()));
+        fixed.put(next.layer(), next.variant());
+        return withLayers(model, new LayerPicks(fixed, order(model)));
+    }
+
+    /**
+     * Returns the layer that a click on a Base or detail row goes to: that of the next variant that
+     * the server allows for the shown model; null when no other variant has one.
+     */
+    private static @Nullable VariantLayer nextLayer(EditModel model, VariantLayer key) {
+        BaseSpecies species = model.sources().base();
+        DinoData genome = model.candidate();
+        String worn = VariantPicks.shownVariant(genome, model.sources());
+        List<String> variants = species.variants();
+        boolean isBase = BASE.equals(key.layer());
+        List<VariantLayer> available = isBase ? available(model) : List.of();
         int start = variants.indexOf(key.variant());
         for (int i = 1; i < variants.size(); i++) {
-            String id = variants.get((start + i) % variants.size());
-            if (belly) {
-                VariantLayer replacement = new VariantLayer(id, BELLY);
-                if (!model.sources().base().isColourLayer(replacement, genome.genderChoice())) {
-                    continue;
-                }
-                List<VariantLayer> next = new ArrayList<>(order(model));
-                next.set(next.indexOf(key), replacement);
-                return withOrder(model, next);
+            var next = new VariantLayer(variants.get((start + i) % variants.size()), key.layer());
+            boolean allowed =
+                    isBase
+                            ? available.contains(next)
+                            : species.isDetailPick(worn, next, genome.genderChoice());
+            if (allowed) {
+                return next;
             }
-            Phenotype look = genome.lookChoices().phenotype();
-            Map<String, String> fixed =
-                    new HashMap<>(look.layers().map(LayerPicks::fixedLayers).orElse(Map.of()));
-            fixed.put(key.layer(), id);
-            return withLayers(genome, new LayerPicks(fixed, order(model)));
         }
-        return genome;
+        return null;
     }
 
     private static Component label(String id) {
@@ -323,6 +435,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             caption().fit(width, 84, false);
         }
 
+        /** Returns why a click on the row changes nothing, or null when the row does not say. */
+        default @Nullable Component locked() {
+            return null;
+        }
+
         /** Returns true when the row draws in the dim colour. */
         default boolean greyed() {
             return false;
@@ -343,9 +460,13 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private void fit(ToIntFunction<String> width, int room, boolean besideTag) {
+            fit(width, room, besideTag, TAG_ROOM);
+        }
+
+        private void fit(ToIntFunction<String> width, int room, boolean besideTag, int tagRoom) {
             String nameText = this.name.getString();
             String tagText = this.tag.getString();
-            String shortTag = TextFit.fit(tagText, 38, width);
+            String shortTag = TextFit.fit(tagText, tagRoom, width);
             int available = besideTag ? room - width.applyAsInt(shortTag) : room;
             String shortened = TextFit.fit(nameText, available, width);
             this.shown = Component.literal(shortened);
@@ -433,8 +554,46 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         @Override
+        public @Nullable Component locked() {
+            return missing;
+        }
+
+        @Override
         public boolean greyed() {
             return missing != null || !enabled;
+        }
+    }
+
+    /**
+     * The Pigment row. Its entries are "none", then the conditions that the drive has unlocked.
+     *
+     * @param next the condition that a click goes to, or null for none
+     * @param locked why a click changes nothing, or null when it does
+     */
+    private record Pigment(
+            Caption caption,
+            VariantLayer key,
+            @Nullable PigmentCondition next,
+            @Nullable Component locked)
+            implements Action {
+        @Override
+        public boolean enabled() {
+            return locked == null;
+        }
+
+        @Override
+        public DinoData change(EditModel model) {
+            return PigmentPicks.pick(model, next);
+        }
+
+        @Override
+        public @Nullable Component cutText() {
+            return locked != null ? locked : Action.super.cutText();
+        }
+
+        @Override
+        public void fit(ToIntFunction<String> width) {
+            caption.fit(width, 78, true, PIGMENT_TAG_ROOM);
         }
     }
 
@@ -451,17 +610,22 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         ExactSpring slide();
     }
 
+    /**
+     * The Belly row: the belly that is on, else "None" at the place -1.
+     *
+     * @param key the belly; with none, a name that no layer has
+     */
     private record Belly(
             Caption caption, VariantLayer key, boolean enabled, int place, ExactSpring slide)
             implements Moving {
         @Override
         public DinoData change(EditModel model) {
-            return cycleLayer(model, key);
+            return cycleBelly(model);
         }
 
         @Override
         public void fit(ToIntFunction<String> width) {
-            caption.fit(width, 74, true);
+            caption.fit(width, 74, true, place < 0 ? PIGMENT_TAG_ROOM : TAG_ROOM);
         }
     }
 
@@ -574,10 +738,10 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             } else if (editable) {
                 addAlert(lines, genome);
             }
+            lines.add(pigmentRow(look));
             lines.add(heading("layers"));
             Map<String, String> fixed = look.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
             lines.add(fixed(BASE, fixed, variant));
-            this.firstMoving = lines.size();
             addPatterns(lines);
             addDetails(lines, genome, fixed, variant);
             follow(lines);
@@ -612,8 +776,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 }
             }
             int count = variants.size() + named.size();
-            // A single entry cycles too while the row shows none of them, such as the own set of
-            // a species that lists one variant: else that variant could never be picked.
+            // A single entry cycles too while the row shows none of them, such as a variant that a
+            // data reload took away.
             boolean cycles = count > 1 || place < 0;
             EntityType<?> base = this.model.candidate().getBaseDino();
             Component name =
@@ -626,6 +790,21 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                     editable && cycles,
                     (place + 1) % count,
                     missing);
+        }
+
+        /** Returns the Pigment row: the picked condition, else "None". */
+        private Pigment pigmentRow(Phenotype look) {
+            PigmentCondition picked = look.pigment().orElse(null);
+            Component locked = PigmentPicks.locked(this.model, picked);
+            Component name = PigmentPicks.name(picked);
+            Component cycled = cycled(name, locked == null);
+            // The cycle marks would leave a long name two letters.
+            boolean fits = this.width.applyAsInt(cycled.getString()) <= PIGMENT_TAG_ROOM;
+            return new Pigment(
+                    new Caption(PigmentPicks.ROW, fits ? cycled : name),
+                    VariantLayer.ownSet("pigment"),
+                    PigmentPicks.next(this.model, picked),
+                    locked);
         }
 
         private void addAlert(List<Line> lines, DinoData genome) {
@@ -646,8 +825,9 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             lines.add(new Alert(new Caption(text, Component.empty())));
         }
 
-        private Component tag(String variant) {
-            return cycled(label(variant), this.model.sources().base().variants().size() > 1);
+        /** The variant of a Base or detail row, with the cycle mark when it has a next. */
+        private Component tag(VariantLayer key) {
+            return cycled(label(key.variant()), nextLayer(this.model, key) != null);
         }
 
         private static Component cycled(Component name, boolean cycles) {
@@ -659,47 +839,70 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private Line fixed(String layer, Map<String, String> fixed, String variant) {
-            String id = fixed.getOrDefault(layer, variant);
+            var key = new VariantLayer(fixed.getOrDefault(layer, variant), layer);
             return new Fixed(
-                    new Caption(label(layer), tag(id)),
-                    new VariantLayer(id, layer),
-                    this.layerPicks && this.model.sources().base().variants().size() > 1);
+                    new Caption(label(layer), tag(key)),
+                    key,
+                    this.layerPicks && nextLayer(this.model, key) != null);
         }
 
+        /**
+         * Adds the rows of the belly and the patterns: the layers that are on, from the bottom to
+         * the top, then each pattern that is off. The Belly row stands for every belly, so one that
+         * is off has no row. With none on, the row comes before the layers that are on.
+         */
         private void addPatterns(List<Line> lines) {
             List<VariantLayer> order = order(this.model);
+            VariantLayer worn = bellyOf(order, this.model);
+            if (worn == null && !bellies(this.model).isEmpty()) {
+                Component none = Component.translatable(KEY + "pigment.none");
+                lines.add(belly(VariantLayer.ownSet("none"), none, -1));
+            }
+            this.firstMoving = lines.size();
             this.count = order.size();
             var keys = new LinkedHashSet<>(order);
             for (VariantLayer key : available(this.model)) {
-                if (!BELLY.equals(key.layer())) {
+                if (!BASE.equals(key.layer())
+                        && !LookRows.isBelly(this.model.sources().base(), key)) {
                     keys.add(key);
                 }
             }
             for (VariantLayer key : keys) {
-                boolean belly = BELLY.equals(key.layer());
-                var caption =
-                        new Caption(
-                                label(key.layer()),
-                                belly ? tag(key.variant()) : label(key.variant()));
                 int place = order.indexOf(key);
-                var slide = new ExactSpring(ExactSpring.MARKER, 0);
+                if (key.equals(worn)) {
+                    lines.add(belly(key, label(key.variant()), place));
+                    continue;
+                }
                 lines.add(
-                        belly
-                                ? new Belly(caption, key, this.layerPicks, place, slide)
-                                : new Pattern(caption, key, this.layerPicks, place, slide));
+                        new Pattern(
+                                new Caption(label(key.layer()), label(key.variant())),
+                                key,
+                                this.layerPicks,
+                                place,
+                                new ExactSpring(ExactSpring.MARKER, 0)));
             }
         }
 
+        private Belly belly(VariantLayer key, Component tag, int place) {
+            boolean cycles = !withNextBelly(this.model).equals(order(this.model));
+            return new Belly(
+                    new Caption(label(BELLY), cycled(tag, cycles)),
+                    key,
+                    this.layerPicks,
+                    place,
+                    new ExactSpring(ExactSpring.MARKER, 0));
+        }
+
+        /**
+         * Adds a row for each detail layer that the shown animal draws. The horns have lists of
+         * their own.
+         */
         private void addDetails(
                 List<Line> lines, DinoData genome, Map<String, String> fixed, String variant) {
-            boolean male = genome.genderChoice() == GenderChoice.MALE;
-            Gender sex = male ? Gender.MALE : Gender.FEMALE;
-            Identifier species = EntityType.getKey(genome.getBaseDino());
+            Gender sex = genome.genderChoice() == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
             boolean first = true;
-            for (DinoLayer layer : CommonClientClass.getDinoLayers(genome.getBaseDino(), male)) {
-                String name = layer.getLayerName();
-                if (!SpeciesLayers.isDetail(species, VariantLayer.OWN_SET, sex, name)
-                        || name.startsWith("horn")) {
+            for (String name : this.model.sources().base().detailNames(variant, sex)) {
+                if (name.startsWith("horn")) {
                     continue;
                 }
                 if (first) {
@@ -721,7 +924,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 for (int j = 0; j < before.size(); j++) {
                     if (before.get(j) instanceof Action prior
                             && next.getClass() == prior.getClass()
-                            && next.key().equals(prior.key())) {
+                            && (next instanceof Belly || next.key().equals(prior.key()))) {
                         if (prior == focused) {
                             this.cursor = i;
                         }
@@ -860,10 +1063,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             } else {
                 Component text =
                         Component.translatable(KEY + "row", line.name(), line.caption().tag);
-                setMessage(
-                        line instanceof Variant row && row.missing() != null
-                                ? CommonComponents.joinForNarration(text, row.missing())
-                                : text);
+                Component locked = line.locked();
+                setMessage(locked != null ? CommonComponents.joinForNarration(text, locked) : text);
             }
         }
 
@@ -950,6 +1151,10 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
 
         private int drawMarks(GuiGraphicsExtractor graphics, Action line, int colour) {
             boolean placed = line instanceof Moving moving && moving.place() >= 0;
+            if (line instanceof Pigment || (line instanceof Belly && !placed)) {
+                // The dot names a variant, and a condition or no belly is of none.
+                return 7;
+            }
             if (placed) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRIP, 0, 2, 3, 5, this.dim);
             }

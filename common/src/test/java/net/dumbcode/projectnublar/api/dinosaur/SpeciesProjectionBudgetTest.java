@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.core.RegistryAccess;
@@ -51,26 +52,78 @@ class SpeciesProjectionBudgetTest {
                     "triceratops",
                     "brachiosaurus");
 
+    /** Every biome group, by its name in a species file. */
+    private static final List<String> GROUPS =
+            List.of(
+                    "desert",
+                    "badlands",
+                    "plains",
+                    "forest",
+                    "taiga",
+                    "hills",
+                    "swamp",
+                    "river",
+                    "caves");
+
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
     }
 
+    /**
+     * 10,182 bytes without the skin data; then 1 for the count of the sets, 182 for the base set,
+     * 214 for each of the 16 others and 13 for the eyeshine; and 17 for the size weights of the two
+     * sexes. The medians are not in it: 8 bytes each, and all species together have at most 1,024.
+     */
     @Test
-    void oneBoundSizedProjectionWithNoMedianIs10182Bytes() {
+    void oneBoundSizedProjectionWithSeventeenSetsHasTheWorstCaseSize() {
         SpeciesProjection projection = boundSized(0, 0);
         ByteBuf buf = Unpooled.buffer();
 
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
-        assertEquals(10_182, buf.readableBytes());
-        assertEquals(10_182, projection.encodedBytes());
+        assertEquals(17, projection.skins().sets().size());
+        assertEquals(13_819, buf.readableBytes());
+        assertEquals(13_819, projection.encodedBytes());
+        assertEquals(13_803, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
+    }
+
+    /**
+     * The largest species that a species file can make: 96 palette entries with a median, 16 skin
+     * sets with a model of their own, and each biome group in one set. It takes one chunk.
+     */
+    @Test
+    void theLargestSpeciesWithSeventeenEntriesStaysInsideItsChunks() {
+        List<SpeciesData.Variant> variants = new ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            variants.add(
+                    new SpeciesData.Variant(
+                            "v".repeat(30) + (10 + i),
+                            "t".repeat(32),
+                            i < 9 ? List.of(GROUPS.get(i)) : List.of(),
+                            Optional.of(new SkinModel(id("m", 64), 4.1, 6.7, 5.3)),
+                            0.65,
+                            SkinProfile.Overrides.NONE));
+        }
+        SpeciesData full = SpeciesDataCodecTest.full();
+        SkinData skins = SkinData.of(full.withLook(full.look().withVariants(variants)));
+        SpeciesProjection largest = boundSized(0, 96, skins);
+
+        List<SpeciesSyncPayload> payloads =
+                SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
+
+        assertEquals(17, skins.sets().size());
+        assertEquals(14_322, largest.encodedBytes());
+        assertEquals(1, payloads.size());
+        RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
+        assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
+        assertEquals(List.of(largest), SpeciesSyncPayload.STREAM_CODEC.decode(buf).species());
     }
 
     /** The first 1,024 layer entries have a median: 10 whole species and 64 entries of the 11th. */
     @Test
-    void twoHundredFiftySixBoundSizedProjectionsGoOutInSixChunksOfAtMost524288Bytes() {
+    void twoHundredFiftySixBoundSizedProjectionsGoOutInChunksOfAtMost524288Bytes() {
         List<SpeciesProjection> species = new ArrayList<>();
         for (int i = 0; i < 256; i++) {
             species.add(boundSized(i, Math.clamp(1_024 - 96 * i, 0, 96)));
@@ -80,20 +133,20 @@ class SpeciesProjectionBudgetTest {
         List<SpeciesSyncPayload> payloads =
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, species);
 
-        assertEquals(6, payloads.size());
+        assertEquals(7, payloads.size());
         List<SpeciesProjection> received = new ArrayList<>();
         int total = 0;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             RegistryFriendlyByteBuf buf = encoded(payloads.get(i));
             assertTrue(buf.readableBytes() <= BUDGET, "chunk " + i + ": " + buf.readableBytes());
             total += buf.readableBytes();
             SpeciesSyncPayload decoded = SpeciesSyncPayload.STREAM_CODEC.decode(buf);
-            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 6), decoded.chunk());
+            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 7), decoded.chunk());
             received.addAll(decoded.species());
         }
         assertEquals(species, received);
         assertEquals(1_024, SpeciesSyncPayload.medianCount(received));
-        Constants.LOG.info("256 bound-sized species projections take {} bytes in 6 chunks", total);
+        Constants.LOG.info("256 bound-sized species projections take {} bytes in 7 chunks", total);
     }
 
     @Test
@@ -122,13 +175,42 @@ class SpeciesProjectionBudgetTest {
             assertEquals(1, payloads.size());
             assertEquals(6, payloads.getFirst().species().size());
             assertEquals(1, payloads.getFirst().chunk().count());
+            RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
             Constants.LOG.info(
                     "The species sync of the 6 shipped species takes {} bytes",
-                    encoded(payloads.getFirst()).readableBytes());
+                    buf.readableBytes());
+            assertEquals(payloads.getFirst(), SpeciesSyncPayload.STREAM_CODEC.decode(buf));
         } finally {
             SpeciesRegistry.replace(before);
             SpeciesRegistry.clearProjections();
         }
+    }
+
+    /** What the clients get of the two sexes: only the female Dilophosaurus is larger. */
+    @Test
+    void theSyncCarriesTheSizeOfEachSexOfTheShippedSpecies() throws IOException {
+        Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
+        try {
+            for (String species : SHIPPED) {
+                SpeciesRegistry.replace(Map.of(EntityTypes.COW, shipped(species)));
+                SpeciesProjection sent = sentAndRead();
+
+                assertEquals(1.0, sent.sizeWeightOf(Gender.MALE), species);
+                double female = species.equals("dilophosaurus") ? 1.1 : 1.0;
+                assertEquals(female, sent.sizeWeightOf(Gender.FEMALE), species);
+            }
+        } finally {
+            SpeciesRegistry.replace(before);
+            SpeciesRegistry.clearProjections();
+        }
+    }
+
+    /** The one loaded species, as a client reads it. */
+    private static SpeciesProjection sentAndRead() {
+        SpeciesRegistry.acceptSync(
+                new SpeciesSyncPayload(true, new SpeciesSyncPayload.Chunk(1, 0, 1), List.of()));
+        RegistryFriendlyByteBuf buf = encoded(SpeciesRegistry.syncPayloads().getFirst());
+        return SpeciesSyncPayload.STREAM_CODEC.decode(buf).species().getFirst();
     }
 
     @Test
@@ -199,6 +281,30 @@ class SpeciesProjectionBudgetTest {
 
     /** A projection whose every text and number takes the most bytes that it can. */
     private static SpeciesProjection boundSized(int species, int medians) {
+        return boundSized(species, medians, boundSizedSkins());
+    }
+
+    /**
+     * 17 sets, each with a folder, a model and all nine biome groups: more than a species record
+     * can give, because its base set has no folder and no model, and each group is in one set.
+     */
+    private static SkinData boundSizedSkins() {
+        List<SkinData.Entry> sets = new ArrayList<>();
+        for (int i = 0; i < 17; i++) {
+            sets.add(
+                    new SkinData.Entry(
+                            new SkinSet(
+                                    i == 0 ? "" : "v".repeat(30) + (10 + i),
+                                    "t".repeat(32),
+                                    List.of(BiomeGroup.values()),
+                                    Optional.of(new SkinModel(id("m", 64), 4.1, 6.7, 5.3)),
+                                    new SkinNumbers(4.2, 2.1, 6.4, 9.1, 14.3),
+                                    0.65)));
+        }
+        return new SkinData(sets, Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
+    }
+
+    private static SpeciesProjection boundSized(int species, int medians, SkinData skins) {
         List<SpeciesProjection.LayerMedian> layers = new ArrayList<>();
         for (int i = 0; i < 96; i++) {
             layers.add(
@@ -219,7 +325,9 @@ class SpeciesProjectionBudgetTest {
                 Integer.MAX_VALUE,
                 10F,
                 15F,
-                3_820F);
+                3_820F,
+                skins,
+                Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)));
     }
 
     /** An id of {@code bytes} bytes that starts with {@code start}. */

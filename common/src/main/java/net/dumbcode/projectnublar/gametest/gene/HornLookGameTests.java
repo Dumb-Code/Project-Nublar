@@ -93,12 +93,12 @@ public final class HornLookGameTests {
         UUID egg = eggOfOtherHorns(helper, data);
         EggHatch.Result baby = EggHatch.roll(sequencer.getDinoData(), data, egg, EggOrigin.LAB);
         helper.assertTrue(baby.hatched(), "the egg did not hatch");
-        LookChoices look = baby.rolled().lookChoices();
-        helper.assertValueEqual(look, picks, "the baby's look picks");
+        DinoData genome = baby.rolled();
+        helper.assertValueEqual(genome.lookChoices(), picks, "the baby's look picks");
         helper.assertValueEqual(
-                HornLook.set(look, baby.babyId()), SET_NUMBER, "the baby's horn set");
+                HornLook.set(genome, baby.babyId()), SET_NUMBER, "the baby's horn set");
         helper.assertValueEqual(
-                HornLook.colour(look, baby.babyId()), COLOUR_PLACE, "the baby's horn colour");
+                HornLook.colour(genome, baby.babyId()), COLOUR_PLACE, "the baby's horn colour");
 
         Dinosaur animal = hatchling(helper, triceratops, baby);
         helper.assertValueEqual(animal.hornSet(), SET_NUMBER, "the horn set on the animal");
@@ -137,13 +137,14 @@ public final class HornLookGameTests {
      * the picked colour by its UUID alone: the horns that the test sees come from the picks.
      */
     private static UUID eggOfOtherHorns(GameTestHelper helper, SpeciesData data) {
+        DinoData unpicked = DefaultBase.cleanGenome(EntityInit.TRICERATOPS.get());
         double rate = EggHatch.rate(data, EggOrigin.LAB);
         for (int i = 0; i < MAX_EGGS; i++) {
             UUID egg = UUID.nameUUIDFromBytes(("horn-egg-" + i).getBytes(StandardCharsets.UTF_8));
             UUID baby = EggHatch.babyId(egg);
             if (EggHatch.hatches(egg, rate)
-                    && HornLook.set(LookChoices.NONE, baby) != SET_NUMBER
-                    && HornLook.colour(LookChoices.NONE, baby) != COLOUR_PLACE) {
+                    && HornLook.set(unpicked, baby) != SET_NUMBER
+                    && HornLook.colour(unpicked, baby) != COLOUR_PLACE) {
                 return egg;
             }
         }

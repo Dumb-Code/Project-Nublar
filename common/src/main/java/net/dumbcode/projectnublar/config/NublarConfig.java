@@ -27,20 +27,21 @@ import org.jetbrains.annotations.Nullable;
  *       mode and the worldgen switches. Both sides load it at game start; the server does not
  *       send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval, the
- *       Incubator settings and the Processor settings. The loader loads it before the server
- *       levels load and unloads it when the server stops. The server sends it to each client that
- *       joins.</li>
+ *       Incubator settings, the Processor settings and how the vehicles drive. The loader loads it
+ *       before the server levels load and unloads it when the server stops. The server sends it to
+ *       each client that joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
- *       settings, the species name form, and the motion and contrast of machine screens. Only
- *       the physical client loads this file.</li>
+ *       settings, the species name form, the motion and contrast of machine screens, how dinosaurs
+ *       are drawn, and the looks of the vehicles. Only the physical client loads this file.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the Incubator, Processor, fossil yield and
- * {@link #species()} getters, which return their defaults. Worldgen workers also read the fossil
- * generation settings.
+ * throws it while no server runs, except the Incubator, Processor, fossil yield,
+ * {@link #species()}, {@link #appearance()} and {@link #vehicles()} getters, which return their
+ * defaults. Worldgen
+ * workers also read the fossil generation settings.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
  * the file; a value of the wrong type takes the default.
@@ -116,6 +117,7 @@ public final class NublarConfig {
     private static final Common common;
     private static final Server server;
     private static final Client client;
+    private static final AppearanceConfig appearance;
 
     private static final Consumer<String> UNKNOWN_SWITCH_LOG =
             message -> Constants.LOG.warn("{}", message);
@@ -133,6 +135,7 @@ public final class NublarConfig {
         Pair<Client, ModConfigSpec> clientPair = new ModConfigSpec.Builder().configure(Client::new);
         client = clientPair.getLeft();
         CLIENT_SPEC = clientPair.getRight();
+        appearance = new AppearanceConfig(client.appearance, server.appearance);
     }
 
     private NublarConfig() {
@@ -901,6 +904,29 @@ public final class NublarConfig {
         return server.species;
     }
 
+    /**
+     * The keys for the look of a dinosaur: in the client file what a player's game spends on
+     * drawing, and in the server file the pigment chances and the yellow horn tips. Its getters
+     * return their defaults while the file of the key is not loaded.
+     */
+    public static AppearanceConfig appearance() {
+        return appearance;
+    }
+
+    /**
+     * The {@code vehicles} block of the server file: how each vehicle drives, and what holds for
+     * all of them. The server sends the file to each client, so the client that drives uses the
+     * server's values. Its getters return their defaults while no server file is loaded.
+     */
+    public static VehicleConfig vehicles() {
+        return server.vehicles;
+    }
+
+    /** The {@code vehicles} block of the client file; {@link VehicleConfig#looks()} gives it. */
+    static VehicleConfig.Looks vehicleLooks() {
+        return client.vehicleLooks;
+    }
+
     private record OreSettings(ModConfigSpec.DoubleValue rarity, ModConfigSpec.IntValue size) {
     }
 
@@ -1342,6 +1368,8 @@ public final class NublarConfig {
         private final EditingConfig editing;
         private final ColourConfig colours;
         private final SpeciesCoreConfig species;
+        private final AppearanceConfig.ServerKeys appearance;
+        private final VehicleConfig vehicles;
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
@@ -1452,6 +1480,8 @@ public final class NublarConfig {
             editing = new EditingConfig(builder);
             colours = new ColourConfig(builder);
             species = new SpeciesCoreConfig(builder);
+            appearance = new AppearanceConfig.ServerKeys(builder);
+            vehicles = new VehicleConfig(builder);
         }
 
         private static ModConfigSpec.DoubleValue defineBulbScale(ModConfigSpec.Builder builder,
@@ -1529,6 +1559,8 @@ public final class NublarConfig {
         private final ModConfigSpec.BooleanValue fullSpeciesNames;
         private final ModConfigSpec.BooleanValue screenReducedMotion;
         private final ModConfigSpec.ConfigValue<String> screenContrast;
+        private final AppearanceConfig.ClientKeys appearance;
+        private final VehicleConfig.Looks vehicleLooks;
 
         private Client(ModConfigSpec.Builder builder) {
             builder.push("machines");
@@ -1585,6 +1617,8 @@ public final class NublarConfig {
                     .defineInList("contrast", "standard",
                             Arrays.asList("standard", "medium", "high"));
             builder.pop();
+            appearance = new AppearanceConfig.ClientKeys(builder);
+            vehicleLooks = new VehicleConfig.Looks(builder);
         }
     }
 

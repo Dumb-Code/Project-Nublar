@@ -59,7 +59,6 @@ public final class EditingConfig {
                 slots.startingEditSlots.getAsInt(),
                 wholeNumbers(slots.specialSlotThresholds.get()),
                 rolls.variationPercent.getAsDouble(),
-                rolls.morphChance.getAsDouble(),
                 rolls.sliderRangeAtEditThreshold.getAsInt(),
                 rolls.sliderRangeAtFull.getAsInt(),
                 rolls.previewCensorBelow.getAsInt(),
@@ -282,7 +281,6 @@ public final class EditingConfig {
     /** The keys of the hatch roll and of what the Edit tab shows. */
     private static final class RollKeys {
         private final ModConfigSpec.DoubleValue variationPercent;
-        private final ModConfigSpec.DoubleValue morphChance;
         private final ModConfigSpec.IntValue sliderRangeAtEditThreshold;
         private final ModConfigSpec.IntValue sliderRangeAtFull;
         private final ModConfigSpec.IntValue previewCensorBelow;
@@ -297,12 +295,6 @@ public final class EditingConfig {
                                     "genome, up or down, rolled at hatch. Tuned in playtest.")
                             .defineInRange(
                                     "variation_percent", gates.variationPercent(), 0.0, 50.0);
-            morphChance =
-                    defineChance(
-                            builder,
-                            "morph_chance",
-                            gates.morphChance(),
-                            "The chance, 0 to 1, that a clone hatches albino or melanistic.");
             sliderRangeAtEditThreshold =
                     definePercent(
                             builder,
@@ -328,8 +320,8 @@ public final class EditingConfig {
                             builder,
                             "horn_list_threshold",
                             gates.hornListThreshold(),
-                            "The Triceratops DNA percent that opens the horn set and horn colour",
-                            "lists.");
+                            "The Triceratops DNA percent that opens the horn set, horn colour and",
+                            "yellow tips lists.");
             randomGeneRange =
                     builder.comment(
                                     "The most percent, up or down, that a random-gene donor",

@@ -27,6 +27,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       pixels ({@link RaptorRecolourScene#body}).
  * </ol>
  *
+ * <p>In each picture the raptor is one pass: its finished skin, with its colours in the texture,
+ * and vanilla's render type. The scene checks this before it takes a picture.
+ *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
  * where the body layers retain their surface shading. The same pictures with a shader pack are in
@@ -86,7 +89,15 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     @Override
     public void runTest(ClientGameTestContext context) {
         if (ClientGameTestSelection.shouldRun(getClass())) {
-            photograph(context);
+            // The templates are older than the shadows of the dinosaurs and show none.
+            boolean before =
+                    context.computeOnClient(client -> client.options.entityShadows().get());
+            context.runOnClient(client -> client.options.entityShadows().set(false));
+            try {
+                photograph(context);
+            } finally {
+                context.runOnClient(client -> client.options.entityShadows().set(before));
+            }
         }
         ClientGameTestScreenshots.reportMismatches(context);
     }
