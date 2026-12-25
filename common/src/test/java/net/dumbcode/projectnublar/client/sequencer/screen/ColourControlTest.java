@@ -1032,7 +1032,7 @@ class ColourControlTest {
                 int left = ShareSlider.handleLeft(slider.getWidth(), percent);
                 assertTrue(left >= 0 && left + 2 <= slider.getWidth());
                 assertEquals(textTops[index] + 9, slider.getY());
-                assertEquals(4, slider.handleHeight());
+                assertEquals(3, slider.handleHeight());
                 int bottom = slider.getY() + slider.handleHeight();
                 assertTrue(bottom <= textTops[index + 1], "text below slider " + index);
                 int x = slider.getX() + left;

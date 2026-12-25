@@ -37,7 +37,8 @@ final class ColourTools {
     /** Leave the full line of the name and its shadow above the handle. */
     private static final int SLIDER_DOWN = 9;
 
-    private static final int SLIDER_HEIGHT = SLIDER_PITCH - SLIDER_DOWN;
+    /** The handle ends 1 px above the next name, else it looks like a stroke of its first letter. */
+    private static final int SLIDER_HEIGHT = SLIDER_PITCH - SLIDER_DOWN - 1;
 
     /** The last three rows of the name give the 4 px track a 7 px grab area. */
     private static final int SLIDER_GRAB_ABOVE = 3;
@@ -91,7 +92,7 @@ final class ColourTools {
                             setting.label(),
                             percent -> percentChanged(index, setting, percent),
                             ignored -> {});
-            slider.setGrabMargin(SLIDER_GRAB_ABOVE, 0, 0);
+            slider.setGrabMargin(SLIDER_GRAB_ABOVE, 1, 0);
             made.add(slider);
             this.values[i] = Component.empty();
         }
