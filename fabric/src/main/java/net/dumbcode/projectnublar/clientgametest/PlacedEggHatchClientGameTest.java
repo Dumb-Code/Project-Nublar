@@ -420,8 +420,8 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
         genome.saveTo(stack);
         UUID placed =
-                scene.onServer(level ->
-                        PlacedEggEntity.place(level, SPOT, stack).orElseThrow().getUUID());
+                scene.onServer(
+                        level -> PlacedEggEntity.place(level, SPOT, stack).orElseThrow().getUUID());
         Egg egg = scene.sure(scene.await(placed, Species.BRACHIOSAURUS));
         BlockPos roof = FLOOR.above(2);
         scene.onServer(level -> level.setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState()));
