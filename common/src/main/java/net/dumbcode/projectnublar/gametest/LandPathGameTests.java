@@ -74,6 +74,13 @@ public final class LandPathGameTests {
      */
     static final int NO_WAY_TICKS = 130;
 
+    /**
+     * Ticks in which a Velociraptor hatchling comes to a door from 2 blocks before it. The look at
+     * its aim ends with them: an animal that a door holds for 60 ticks looks for another way
+     * ({@code StuckLadder}), and the first of them can lie a little before the door closes.
+     */
+    private static final int TO_DOOR_TICKS = 40;
+
     /** The way of a hungry animal to its food. */
     private static final int MEAL_WALK_BLOCKS = 8;
 
@@ -176,7 +183,7 @@ public final class LandPathGameTests {
             GameTestHelper helper) {
         fillSlabBank(helper);
         Dinosaur brachiosaurus = walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
-        GrowthGameTests.assertNear(helper, brachiosaurus.maxUpStep(), 3.5, 0, "the step height");
+        GrowthGameTests.assertNear(helper, brachiosaurus.maxUpStep(), 2.5, 0, "the step height");
         reachesFoodOnTheSlabBank(helper, brachiosaurus);
     }
 
@@ -217,9 +224,10 @@ public final class LandPathGameTests {
     }
 
     /**
-     * Vanilla tries no rise from a place with a block just above the body. The young Triceratops is
-     * 2.2 blocks high, so it covers three cells, and the block lies in the fourth. It is above the
-     * last column before the rise only: the column of the rise itself is free.
+     * Vanilla tries no rise from a place with a block just above the body. The box by which the
+     * young Triceratops walks is 2.1 blocks high, so it covers three cells, and the block lies in
+     * the fourth. It is above the last column before the rise only: the column of the rise itself
+     * is free.
      */
     public static void aColumnUnderAnOverhangGivesNoRise(GameTestHelper helper) {
         fillBank(helper, 1);
@@ -254,9 +262,10 @@ public final class LandPathGameTests {
     }
 
     /**
-     * The step is 2.5 blocks, and the head of the animal is at 13.43 before it. The beam lies over
-     * its back only, 1.57 blocks above it and then 2.57, so it is not over the way on the bank. The
-     * game lifts the whole body before it moves over the bank.
+     * The step is 2.5 blocks, and the back of the animal, the top of the box by which it walks, is
+     * at 6.74 before it. The beam lies over its back only, 2.26 blocks above it and then 3.26, so
+     * it is not over the way on the bank. The game lifts the whole box before it moves over the
+     * bank. The neck is not in that box, so the beam does not hold it.
      */
     public static void aBrachiosaurusDoesNotGoUpABankWithABeamCloseOverItsBack(
             GameTestHelper helper) {
@@ -265,10 +274,10 @@ public final class LandPathGameTests {
         BlockState air = Blocks.AIR.defaultBlockState();
         // Both rows are above the arena, which vanilla does not clear.
         helper.runBeforeTestEnd(() -> {
-            fillLine(helper, BANK_X - 3, 15, air);
-            fillLine(helper, BANK_X - 3, 16, air);
+            fillLine(helper, BANK_X - 3, 9, air);
+            fillLine(helper, BANK_X - 3, 10, air);
         });
-        fillLine(helper, BANK_X - 3, 15, stone);
+        fillLine(helper, BANK_X - 3, 9, stone);
         Dinosaur brachiosaurus = walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
         BlockPos goal = new BlockPos(BANK_X + 5, FLOOR_Y + 3, MIDDLE_ROW);
         helper.startSequence()
@@ -277,8 +286,8 @@ public final class LandPathGameTests {
                         NO_WAY_TICKS,
                         () -> {
                             assertBelowBank(helper, brachiosaurus);
-                            fillLine(helper, BANK_X - 3, 15, air);
-                            fillLine(helper, BANK_X - 3, 16, stone);
+                            fillLine(helper, BANK_X - 3, 9, air);
+                            fillLine(helper, BANK_X - 3, 10, stone);
                             walkTo(helper, brachiosaurus, goal);
                         })
                 .thenWaitUntil(() -> {
@@ -286,6 +295,7 @@ public final class LandPathGameTests {
                             brachiosaurus.getNavigation().isDone(), "the animal still walks");
                     assertHeight(helper, brachiosaurus, 3.5);
                 })
+                .thenExecute(() -> fillLine(helper, BANK_X - 3, 10, air))
                 .thenSucceed();
     }
 
@@ -422,6 +432,10 @@ public final class LandPathGameTests {
      * beside the spot in front of the feeder. The feeder walk asks for a way to that spot with no
      * tolerance. The body stands within a block of the feeder when the meal starts, although it
      * could eat from 2.5 blocks away: the meal does not cut the walk short.
+     *
+     * <p>The animal starts with its face to the feeder, as one that walked into the passage. It has
+     * no room to turn round there: with its back to the feeder it would walk backward to it, and
+     * the time of one walk ends before it is there.
      */
     public static void anAdultBrachiosaurusReachesAFeederInAOneWideAlcove(GameTestHelper helper) {
         setMorning(helper);
@@ -436,7 +450,8 @@ public final class LandPathGameTests {
             }
         }
         Meal.placeFeeder(helper, feeder, Items.WHEAT);
-        Meal meal = new Meal(helper, EntityInit.BRACHIOSAURUS.get(), feeder.south(9));
+        Meal meal =
+                new Meal(helper, EntityInit.BRACHIOSAURUS.get(), feeder.south(9), Direction.NORTH);
         GameTestSequence sequence = helper.startSequence();
         meal.walkToFeeder(sequence);
         sequence.thenExecute(
@@ -553,7 +568,10 @@ public final class LandPathGameTests {
 
     /**
      * The door closes with no block update, so vanilla does not plan again. The animal must walk to
-     * the middle of the path node again, because its navigation reads the door in each tick.
+     * the middle of the path node again, because its navigation reads the door in each tick. Later
+     * it stands at its last place, where an animal keeps its heading, so its aim may lie a little
+     * beside the middle. The aim at the door would lie 0.094 beside it, so less than half of that
+     * tells the two apart.
      */
     public static void aDoorThatClosesTwoBlocksAheadDropsTheAim(GameTestHelper helper) {
         BlockPos door = placeDoorWall(helper, true);
@@ -577,8 +595,14 @@ public final class LandPathGameTests {
                             assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5);
                         })
                 .thenExecuteFor(
-                        NO_WAY_TICKS, () -> assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5))
-                .thenExecute(() -> assertBelowBank(helper, hatchling))
+                        TO_DOOR_TICKS,
+                        () -> assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5, 0.04))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            relative(helper, hatchling).x > BANK_X - 1,
+                            "the animal has not come to the door");
+                    assertBelowBank(helper, hatchling);
+                })
                 .thenSucceed();
     }
 
@@ -995,10 +1019,15 @@ public final class LandPathGameTests {
 
     /** Checks the line on which the move control walks: the z of the place that it walks to. */
     private static void assertAimsAt(GameTestHelper helper, Dinosaur animal, double z) {
+        assertAimsAt(helper, animal, z, TOLERANCE);
+    }
+
+    private static void assertAimsAt(
+            GameTestHelper helper, Dinosaur animal, double z, double tolerance) {
         MoveControl<?> control = animal.getMoveControl();
         Vec3 wanted =
                 helper.relativeVec(
                         new Vec3(control.getWantedX(), control.getWantedY(), control.getWantedZ()));
-        GrowthGameTests.assertNear(helper, wanted.z, z, TOLERANCE, "z of the place it walks to");
+        GrowthGameTests.assertNear(helper, wanted.z, z, tolerance, "z of the place it walks to");
     }
 }

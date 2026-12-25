@@ -14,14 +14,17 @@
     "thirst": 58
   },
   "group": {
-    "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today.",
+    "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today. band_limit and band_size: D1112. band_gap_blocks: D1113, a start value for the playtest. pitch_open_blocks and pitch_tight_blocks absent: the bodies of the animals give them (F2.2).",
     "group_size_min": 4,
     "group_size_max": 6,
     "dominance_weights": {
       "age": 0.5,
       "size": 0.3,
       "aggression": 0.2
-    }
+    },
+    "band_limit": 6,
+    "band_size": 6,
+    "band_gap_blocks": 12
   },
   "breeding": {
     "_basis": "egg_clutch_min and egg_clutch_max: the clutch draft, answered as D79. hatch_success: D79. lab_hatch_success: D147. incubation_minutes: backlog M0.B00, 30 for every Beta species.",
@@ -41,10 +44,21 @@
     }
   },
   "body": {
-    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the nostrils, at 0.483 of the height at the lowest point of the main idle, stay above the water. acceleration_ticks and wade_share absent: the values of the class (D758).",
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the nostrils, at 0.483 of the height at the lowest point of the main idle, stay above the water. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
     "weight_class": "heavy",
     "adult_mass_kg": 6940,
-    "waterline": 0.45
+    "waterline": 0.45,
+    "spine": {
+      "nose_reach": 3.46,
+      "chest_reach": 2.0,
+      "hip_reach": 1.35,
+      "tail_reach": 3.88,
+      "half_width": 0.725,
+      "trunk": [
+        { "ahead": 1.17, "side": 1.67, "bottom": 0.9, "top": 2.81 },
+        { "ahead": -0.51, "side": 1.67, "bottom": 0.9, "top": 2.81 }
+      ]
+    }
   },
   "behaviour": {
     "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
@@ -64,10 +78,17 @@
     "lead_snap_distance": 12
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3).",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1103 (the growth from which it breaks them) and D1105 (only while it runs or charges). breaks_logs_on_charge: F2.2, one of the three heavy species.",
     "walk_speed": 1.4,
     "run_speed": 4.0,
-    "hatchling_turn_rate_deg_per_tick": 15
+    "hatchling_turn_rate_deg_per_tick": 15,
+    "turn_radius_blocks": 4,
+    "path_node_cap": 200,
+    "leaves": {
+      "mode": "break",
+      "break_from_growth": 0.75
+    },
+    "breaks_logs_on_charge": true
   },
   "diet": {
     "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/triceratops.json; it replaces the 1.20.1 diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",

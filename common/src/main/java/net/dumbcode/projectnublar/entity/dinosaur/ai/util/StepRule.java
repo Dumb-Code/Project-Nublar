@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.minecraft.util.Mth;
 
 /**
@@ -9,9 +10,6 @@ import net.minecraft.util.Mth;
  * a step of 2.5. It also accepts a rise of 1.125 for each body, which a step of 1.0 cannot take.
  */
 public final class StepRule {
-
-    /** Rounding of a floor height: two heights this close are equal. In blocks. */
-    private static final double TOLERANCE = 0.001;
 
     private StepRule() {
         throw new AssertionError("No StepRule instances");
@@ -34,6 +32,6 @@ public final class StepRule {
      * @param step the step height of the body, in blocks
      */
     public static boolean allowed(double rise, double step) {
-        return rise <= step + TOLERANCE;
+        return BodyFit.canStep(rise, step);
     }
 }

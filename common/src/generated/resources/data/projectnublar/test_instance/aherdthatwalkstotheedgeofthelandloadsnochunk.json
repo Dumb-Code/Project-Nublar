@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aherdthatwalkstotheedgeofthelandloadsnochunk",
+  "function": "projectnublar:aherdthatwalkstotheedgeofthelandloadsnochunk",
+  "max_ticks": 4000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

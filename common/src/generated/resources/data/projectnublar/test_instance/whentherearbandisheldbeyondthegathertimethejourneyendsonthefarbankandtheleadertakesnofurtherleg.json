@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:whentherearbandisheldbeyondthegathertimethejourneyendsonthefarbankandtheleadertakesnofurtherleg",
+  "function": "projectnublar:whentherearbandisheldbeyondthegathertimethejourneyendsonthefarbankandtheleadertakesnofurtherleg",
+  "max_ticks": 6000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

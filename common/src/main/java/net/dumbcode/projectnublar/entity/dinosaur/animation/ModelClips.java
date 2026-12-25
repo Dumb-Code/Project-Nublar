@@ -125,6 +125,11 @@ final class ModelClips {
                 : new ModelClips(model, species, files, file);
     }
 
+    /** Whether the loaded file has a clip of this name; false while none is loaded. */
+    boolean hasClip(String name) {
+        return this.file != null && this.file.getAnimation(name) != null;
+    }
+
     private static RawAnimation heldLieDown() {
         return RawAnimation.begin().thenPlayAndHold(AnimationChoice.SIT.name(0));
     }
@@ -289,6 +294,11 @@ final class ModelClips {
         this.playing = animation;
         this.restartTarget = null;
         return starts;
+    }
+
+    /** Whether the main controller was last asked for a clip or for {@link #STAND_STILL}. */
+    boolean isPlaying() {
+        return this.playing != null;
     }
 
     /** The main controller plays nothing from now on. */

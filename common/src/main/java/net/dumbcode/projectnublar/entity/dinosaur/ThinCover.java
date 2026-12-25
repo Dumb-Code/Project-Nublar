@@ -21,9 +21,15 @@ public final class ThinCover {
      * know the game rule and gets none. Makes no object.
      */
     public static Predicate<BlockState> readAsAir(Dinosaur animal) {
+        return mayBreakBlocks(animal) ? COVERS : NEVER;
+    }
+
+    /**
+     * Returns whether the game rule {@code mob_griefing} lets an animal break blocks. False on a
+     * client, which does not know the rule.
+     */
+    static boolean mayBreakBlocks(Dinosaur animal) {
         return animal.level() instanceof ServerLevel level
-                        && level.getGameRules().get(GameRules.MOB_GRIEFING)
-                ? COVERS
-                : NEVER;
+                && level.getGameRules().get(GameRules.MOB_GRIEFING);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrachiosaurusbesidealongwalldoesnotwalkbackwardtoagoalbehindit",
+  "function": "projectnublar:abrachiosaurusbesidealongwalldoesnotwalkbackwardtoagoalbehindit",
+  "max_ticks": 800,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

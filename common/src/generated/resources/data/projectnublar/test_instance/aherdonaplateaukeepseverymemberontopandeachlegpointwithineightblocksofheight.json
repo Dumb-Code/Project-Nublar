@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aherdonaplateaukeepseverymemberontopandeachlegpointwithineightblocksofheight",
+  "function": "projectnublar:aherdonaplateaukeepseverymemberontopandeachlegpointwithineightblocksofheight",
+  "max_ticks": 3400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

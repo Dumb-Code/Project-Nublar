@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.api.dinosaur.NamedVariantPreview;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariantPreview.PresetGene;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.minecraft.commands.CommandSourceStack;
@@ -22,6 +23,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -81,7 +83,8 @@ public final class PresetCommand {
     private static int show(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
-        Dinosaur animal = watchedOrInSight(source.getPlayerOrException());
+        ServerPlayer operator = source.getPlayerOrException();
+        Dinosaur animal = watchedOrInSight(operator, MachineCommand.lookOf(operator));
         if (animal == null) {
             source.sendFailure(Component.translatable(NO_ANIMAL_KEY));
             return 0;
@@ -134,7 +137,8 @@ public final class PresetCommand {
     private static CompletableFuture<Suggestions> suggestVariants(
             CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
         ServerPlayer player = context.getSource().getPlayer();
-        Dinosaur animal = player == null ? null : watchedOrInSight(player);
+        Dinosaur animal =
+                player == null ? null : watchedOrInSight(player, MachineCommand.lookOf(player));
         if (animal == null) {
             return builder.buildFuture();
         }
@@ -143,19 +147,31 @@ public final class PresetCommand {
                 builder);
     }
 
-    private static @Nullable Dinosaur watchedOrInSight(ServerPlayer player) {
+    /**
+     * Returns the dinosaur of a debug command: the one that the player watches, else the one that
+     * the player looks at; null for none.
+     *
+     * @param player the operator
+     * @param look the player's look, which ends at a block or at the reach of the command
+     */
+    static @Nullable Dinosaur watchedOrInSight(ServerPlayer player, HitResult look) {
         Dinosaur watched = DebugWatches.watched(player);
-        return watched != null ? watched : inSight(player);
+        return watched != null ? watched : inSight(player, look);
     }
 
     /**
-     * Returns the dinosaur that the player looks at, with the look of {@code machine finish}
-     * ({@link MachineCommand#lookOf}); null for none. A block in front of the animal hides it.
+     * Returns the dinosaur that the player looks at; null for none. A look at a part of its body,
+     * such as the neck, is a look at the animal. A block in front of the animal hides it.
      */
-    private static @Nullable Dinosaur inSight(ServerPlayer player) {
+    static @Nullable Dinosaur inSight(ServerPlayer player, HitResult look) {
         Entity seen =
-                MachineCommand.entityInSight(
-                        player, MachineCommand.lookOf(player), Dinosaur.class::isInstance);
-        return seen instanceof Dinosaur animal ? animal : null;
+                MachineCommand.entityInSight(player, look, entity -> dinosaurOf(entity) != null);
+        return dinosaurOf(seen);
+    }
+
+    /** Returns the dinosaur that an entity is or belongs to; null for another entity. */
+    static @Nullable Dinosaur dinosaurOf(@Nullable Entity entity) {
+        Entity owner = entity instanceof DinosaurPart part ? part.getParent() : entity;
+        return owner instanceof Dinosaur animal ? animal : null;
     }
 }

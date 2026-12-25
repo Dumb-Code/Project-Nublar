@@ -105,12 +105,12 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 27 | 22 | 1 | 5 | 32 | 2 | 1 |
-| Velociraptor | 42 | 0 | 29 | 19 | 35 | 1 | 1 |
-| Dilophosaurus | 36 | 1 | 19 | 5 | 73 | 3 | 1 |
-| Triceratops | 37 | 4 | 31 | 6 | 28 | 2 | 0 |
-| Brachiosaurus | 27 | 3 | 24 | 2 | 34 | 7 | 0 |
-| Gallimimus | 29 | 1 | 21 | 4 | 35 | 11 | 0 |
+| Tyrannosaurus | 18 | 35 | 1 | 5 | 30 | 0 | 1 |
+| Velociraptor | 41 | 49 | 12 | 3 | 26 | 0 | 1 |
+| Dilophosaurus | 36 | 30 | 8 | 5 | 29 | 0 | 1 |
+| Triceratops | 37 | 27 | 7 | 6 | 25 | 3 | 0 |
+| Brachiosaurus | 27 | 30 | 7 | 0 | 30 | 7 | 0 |
+| Gallimimus | 29 | 14 | 8 | 4 | 34 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 39 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 12 | 2 | 0 | 16 | 0 | 0 |
@@ -128,17 +128,17 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 0 | 21 | 1 | 3 | 21 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **261** | **165** | **156** | **67** | **417** | **31** | **3** |
+| **Total (without guns)** | **251** | **319** | **74** | **49** | **354** | **26** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1097 (guns not included).
-- **Work left:** 805 rows (417 to make, 67 to export or convert, 156 to import, 165 to check in game), plus 31 shared files for the artist to confirm.
-- **Done:** 261.
-- **Not counted:** 3 rows that wait on the lead, 56 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
+- **Counted rows:** 1073 (guns not included).
+- **Work left:** 796 rows (354 to make, 49 to export or convert, 74 to import, 319 to check in game), plus 26 shared files for the artist to confirm.
+- **Done:** 251.
+- **Not counted:** 3 rows that wait on the lead, 65 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** Agents make no new clips, and the six joint fix rows are gone (lead, 2026-12-12, D331, D332). The 12 taming rows (8 mark overlays, 4 keeper tools) move to Release 1 (R04, D804). Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
+**Changed since last review:** The skins, eyelids and the two Sorna models of F2.4 are in the mod, to check in game. The Dilophosaurus has no JWD set: its male wears the JWD skin. Only the arm quills of the male Velociraptors still need paint for F2.4. Agents make no new clips, and the six joint fix rows are gone (lead, 2026-12-12, D331, D332). The 12 taming rows (8 mark overlays, 4 keeper tools) move to Release 1 (R04, D804). Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
 
 ## Questions for the artist and lead
 
@@ -149,14 +149,8 @@ The Decisions register in the Engineering backlog holds the answers to all other
   - Until the artist answers, the 7 T. rex sound rows are Placeholders.
   - Also pick mod or REPO hurt_1 (they differ).
 - Q4. **Shared layers (artist).** Can both genders use one file for eyes, teeth, nostrils, claws or toes, mouth and eyelids? The rows say "Shared, artist to confirm".
-- Q5. **Possible layer gaps (artist).**
-  - T. rex eyelids.
-  - Velociraptor Sorna female claws and mouth (inside "small details"?).
-  - Triceratops JP female eye sockets, Sorna female osteoderms, Sorna male eye sockets.
-  - Brachiosaurus JP3 back.
-  - Gallimimus JW male belly.
-  - Dilophosaurus JPTG nostrils.
-- Q7. **Velociraptor crest and quill variants (artist).** Is each variant one extra texture layer on the base set, or does it also need a model part? The rows assume one layer.
+- Q5. **Possible layer gap (artist).** The Sorna Brachiosaurus has no back layer. Is that right?
+- Q7. **Velociraptor arm quills (artist).** The four cubes `quills14` to `quills17` of the Nublar and the Sorna male need paint.
 - Q9. **Egg models (artist).**
   - Species map of the REPO egg models: Brachiosaurus `round`, Tyrannosaurus `tyrannosaurus`, Triceratops `tall_3`, Gallimimus `normal`, Velociraptor and Dilophosaurus `velociraptor`.
   - Natural eggs get the colours of their species on these models.
@@ -167,7 +161,7 @@ The Decisions register in the Engineering backlog holds the answers to all other
     - The QR-code files are 2048 px, see-through, with one small black QR stamp each. They are not full skins. The mod draws the stamp over the shell texture. Is that the printed look?
 - Q10. **Sorna and JP3 models (artist).**
   - The Velociraptor Sorna set uses its own JP3 model and the Sorna clip list (21 clips).
-  - The REPO file has the same 32 clips as the Nublar file since 2026-12-18, with pounce, startled and nesting. Five clips of the list are missing: Call 2, Call 3, Idle 1, Idle 2 and Limp.
+  - Five clips of the list are missing: Call 2, Call 3, Idle 1, Idle 2 and Limp. Rest idle and get up are missing too.
   - Can both models share one clip file?
   - Same check for the Brachiosaurus JP3 model.
 - Q11. **Clips that do not fit the model (artist).** Some clips name bones that the model lacks: T. rex swim and injured, Triceratops swim and call, Gallimimus flinch. Re-export or retarget.
@@ -188,9 +182,6 @@ The Decisions register in the Engineering backlog holds the answers to all other
   - Does the REPO pylon head (`pylon_pole_head.tbl`) fit on the low and the high fence post?
   - The REPO pylon pole is not used.
 - Q20. **Vehicle dye tint (artist).** Dye tints the colours of a vehicle. Which parts of each Jeep and Explorer texture take the tint?
-- Q22. **Triceratops horn files (artist and lead).**
-  - Each horn colour has a `v1` and a `v2` file per horn set. `v2` also paints horn colour on the two frill cheeks. What is `v2` for, and which file ships?
-  - The mod uses the `v1` files today.
 
 ---
 
@@ -199,9 +190,9 @@ The Decisions register in the Engineering backlog holds the answers to all other
 The large carnivore. It hunts alone or in pairs, roars before it attacks and can break an unpowered fence.
 Milestone: Dinosaurs.
 
-**To make (32)**
+**To make (30)**
 
-- Skins, JP set (Rexy female, Buck male) (3): Female: eyelids (closed eyes); Male: eyelids (closed eyes); Bioluminescence glow mask.
+- Skins, JP set (Rexy female, "Ember" male) (1): Bioluminescence glow mask.
 - Animations (6): Roar 3; Guard nest; Hatch; Yawn; Startled (extra); Limp (placeholder).
 - Sounds (23):
   - Missing: Contact call; Nest call; Mating call; Hatchling sounds; Drink; Sleep (snore or slow breath); Footsteps (heavy); Yawn; Sneeze; Snort; Walk breath; Run breath; Attack breath; Idle growl; Walk growl; Eat growl.
@@ -211,9 +202,10 @@ Milestone: Dinosaurs.
 
 - Sounds (1): Eat (flesh rip, crunch).
 
-**To fix (29)**
+**To fix (40)**
 
-- Skins, JP set (Rexy female, Buck male) (2): Male: teeth (confirm shared), nostrils (confirm shared).
+- Skins, JP set (Rexy female, "Ember" male) (13):
+  - Check in game: Female: eyelids (closed eyes); Male: eyelids (closed eyes), teeth, nostrils, base, belly, back, pattern, yellow, feet, mouth, eyes, claws.
 - Animations (27):
   - Check in game (22), 19 of them new on 2026-12-16: Walk; Run; Drink; Attack 2; Roar 1; Roar 2; Call; Call 2; Rest; Rest idle; Get up; Idle; Look left and right; Shake head; Sneeze; Stalk (extra); Death; Lay eggs; Shake body, scratch, speak (extra); Swim; Eat 2; Attack 1 (bite).
   - Export: Sleep; Sit; Snarl (extra).
@@ -233,17 +225,26 @@ Milestone: Dinosaurs.
 | Adult model, female and male | The animal. The male is the Ember model | Done | F2.1 | MOD/geo/entity/tyrannosaurus_rex.geo.json and tyrannosaurus_rex_male.geo.json, exported 2026-12-16. REPO dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel and tyrannosaurus_adult_ember.bbmodel |
 | Baby model | Young animals scale from the adult | Not in Beta | F2.1 | REPO dinosaurs/tyrannosaurus/models/old/tbl/tyrannosaurus_juvenile.tbl exists, not used (D155) |
 
-### Skins and textures: JP set (Rexy female, Buck male)
+### Skins and textures: JP set (Rexy female, "Ember" male)
 
 Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyrannosaurus/textures/_skins_/<gender>/.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Female: eyelids (closed eyes) | Sleep and blinks. Other T. rex sets have eyelids | Missing | F2.4 | Possible gap. The REPO Big Eatie and Little Eatie sets have eyelid layers |
-| Male: eyelids (closed eyes) | Sleep and blinks | Missing | F2.4 | Possible gap, as for the female |
 | Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene (Special Genes) | Missing | F2.20 | None. One mask per species, for all skin sets |
-| Male: teeth | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as female/teeth.png in the mod and in REPO |
-| Male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as female/nostrils.png in the mod and in REPO |
+| Female: eyelids (closed eyes) | Sleep and blinks. Other T. rex sets have eyelids | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/female/eyelids.png. Made by an agent; the lead approved the picture |
+| Male: eyelids (closed eyes) | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/eyelids.png. Made by an agent; the lead approved the picture |
+| Male: teeth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/teeth.png. The skin "Ember" |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/nostrils.png. The skin "Ember" |
+| Male: base | Colour layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/base.png. The skin "Ember" |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/belly.png. The skin "Ember" |
+| Male: back | Colour layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/back.png. The skin "Ember" |
+| Male: pattern | Colour layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/pattern.png. The skin "Ember" |
+| Male: yellow | Colour layer, male only | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/yellow.png. The skin "Ember" |
+| Male: feet | Colour layer, male only | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/feet.png. The skin "Ember" |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/mouth.png. The skin "Ember" |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/eyes.png. The skin "Ember" |
+| Male: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/tyrannosaurus_rex/male/claws.png. The skin "Ember" |
 | Female: base | Body colour layer | Done | F2.4 | female/base.png |
 | Female: belly | Colour layer | Done | F2.4 | female/belly.png (own edit, differs from REPO) |
 | Female: back | Colour layer | Done | F2.4 | female/back.png (own edit) |
@@ -253,16 +254,7 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | Female: eyes | Fixed layer | Done | F2.4 | female/eyes.png |
 | Female: nostrils | Fixed layer | Done | F2.4 | female/nostrils.png |
 | Female: claws | Fixed layer | Done | F2.4 | female/claws.png |
-| Male: base | Colour layer | Done | F2.4 | male/base.png |
-| Male: belly | Colour layer | Done | F2.4 | male/belly.png |
-| Male: back | Colour layer | Done | F2.4 | male/back.png |
-| Male: pattern | Colour layer | Done | F2.4 | male/pattern.png |
-| Male: yellow | Colour layer, male only | Done | F2.4 | male/yellow.png |
-| Male: feet | Colour layer, male only | Done | F2.4 | male/feet.png |
-| Male: mouth | Fixed layer | Done | F2.4 | male/mouth.png |
-| Male: eyes | Fixed layer | Done | F2.4 | male/eyes.png |
-| Male: claws | Fixed layer | Done | F2.4 | male/claws.png |
-| JW-look set | Skin versions 1.0 JP/TLW, 2.0 JP3, 3.0 JW/FK, 4.0 JWE | Not in Beta | F2.4 | The Beta JW sets are Brachiosaurus, Gallimimus and Dilophosaurus |
+| JW-look set | Skin versions 1.0 JP/TLW, 2.0 JP3, 3.0 JW/FK, 4.0 JWE | Not in Beta | F2.4 | The Beta JW looks are the Gallimimus JW set, the Nublar male Brachiosaurus and the JP male Dilophosaurus |
 | Big Eatie set (17 layers) | Named T. rex set with no gender split | Not in Beta | F2.4 | REPO _skins_/old/big_eatie and working PSD |
 | Little Eatie set (16 layers) | Named T. rex set with no gender split | Not in Beta | F2.4 | REPO _skins_/old/little_eatie and working PSD |
 
@@ -364,33 +356,36 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (35)**
+**To make (26)**
 
 - Skins, Nublar set (1): Bioluminescence glow mask.
-- Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
-- Skins, crest and quill variants (7): Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Nublar male with arm quills: arm-quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer; Sorna male with arm quills: arm-quill layer.
-- Skins, Sorna set (JP3) (2): Female: claws, mouth.
+- Skins, crest and quill variants (2): Nublar male with arm quills: arm-quill layer; Sorna male with arm quills: arm-quill layer.
+- Animations: Sorna model (JP3) (7): Call 2, Call 3, Idle 1, Idle 2, Limp, Rest idle, Get up.
 - Animations (9): Call 2; Call 3; Idle 2; Limp; Guard nest; Hatch; Yawn; Idle 1 (placeholder); Threat display (screech) (placeholder).
-- Animations: Sorna model (JP3) (5): Call 2; Call 3; Idle 1; Idle 2; Limp.
 - Sounds (6): Footsteps; Yawn; Sneeze; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
-**To import (29)**
+**To import (12)**
 
-- Skins, Sorna set (JP3) (17):
-  - Female: base, belly, stripes, eye sockets, small details, eyes, eyelids.
-  - Male: base, belly, red, stripe, eye sockets, quills, claws, mouth, eyes, eyelids.
 - Sounds (12): Call (2 files); Screech (4 files) and hiss; Growl; Attack snarl and bite (4 files); Pounce charge (3 files); Laugh (2 files); Hurt (2 files); Death (4 files); Exhale and snort (4 files); Snore; Drink (2 files); Eat (flesh rip, crunch).
 
-**To fix (20)**
+**To fix (52)**
 
-- Models (1): Sorna adult model (JP3 look) (export).
-- Skins, Nublar set (1): Male: eyelids (confirm shared).
+- Models (1):
+  - Check in game: Sorna adult model (JP3 look).
+- Skins, Nublar set (2):
+  - Check in game: Male: eyelids; Female: eyelids.
+- Skins, crest and quill variants (5):
+  - Check in game: Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer.
+- Skins, Sorna set (JP3) (22):
+  - Check in game: Female: claws, mouth, base, belly, stripes, eye sockets, feet, eyes, eyelids, nostrils; Male: base, belly, red, stripe, eye sockets, quills, claws, mouth, eyes, eyelids, blue, nostrils.
+- Skins, sets on the other model (D809) (4):
+  - Check in game: Nublar female on the Sorna model, Nublar male on the Sorna model, Sorna female on the Nublar model, Sorna male on the Nublar model.
+- Animations: Sorna model (JP3) (16):
+  - Check in game: Walk, Run, Jump, Drink, Eat, Attack 2 (claw strikes), Call, Sleep, Sniff air, Sniff ground, Look left and right, Head shake, Swim, Attack (bite), Death.
+  - Other: Sit (convert).
 - Animations (2):
   - Convert: Sit; Get up (wake up).
-- Animations: Sorna model (JP3) (16):
-  - Export: Walk; Run; Jump; Drink; Eat; Attack 2 (claw strikes); Call; Sleep; Sniff air; Sniff ground; Look left and right; Head shake; Swim; Attack (bite); Death.
-  - Convert: Sit.
 
 **Waits on the lead, not counted:** Crouch-then-leap.
 
@@ -404,18 +399,19 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Sorna adult model (JP3 look) | The Sorna set uses its own JP3 model | Needs export | F2.4 | REPO models/velociraptor_adult_JP3.bbmodel (28 clips inside) |
+| Sorna adult model (JP3 look) | The Sorna set uses its own JP3 model | To check in game | F2.4 | MOD/geckolib/models/entity/velociraptor_sorna.geo.json, exported from REPO models/velociraptor_adult_JP3.bbmodel |
 | Nublar adult model (JP and TLW look) | The animal | Done | F2.1 | MOD/geo/entity/velociraptor.geo.json. REPO models/velociraptor_adult_jptlw.bbmodel. For the artist: the cube teethUpperRight1 of that file reads snout skin (texture offset 98, 108); its teeth are painted at 88, 108. The mod has the fix |
 | Infant model | Young animals scale from the adult | Not in Beta | F2.1 | REPO models/tbl/velociraptor_infant_novel.tbl |
 
 ### Skins and textures: Nublar set
 
-Mod folder: MOD/textures/entity/velociraptor/<gender>/. Today the renderer draws only `base` (a code task, not art).
+Mod folder: MOD/textures/entity/velociraptor/<gender>/. The renderer draws every layer.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene (Special Genes) | Missing | F2.20 | None. One mask per species, for all skin sets |
-| Male: eyelids | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as female eyelids in the mod and in REPO |
+| Male: eyelids | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/male/eyelids.png. Made by an agent; the lead approved the picture |
+| Female: eyelids | Fixed layer, sleep and blinks | To check in game | F2.4 | MOD/textures/entity/velociraptor/female/eyelids.png. Made by an agent; the lead approved the picture |
 | Female: base layer | Body colour layer | Done | F1.5b | female/base.png, the whole skin |
 | Female: belly, and hands and feet | Colour layers | Done | F1.5b | female/belly.png, feet.png. Cut from the skin (D935) |
 | Female: back | Colour layer, female only | Done | F1.5b | female/back.png. Cut from the skin (D935) |
@@ -423,7 +419,6 @@ Mod folder: MOD/textures/entity/velociraptor/<gender>/. Today the renderer draws
 | Female: mouth and nostrils | Fixed layers | Done | F1.5b | female/mouth.png, nostrils.png. Cut from the skin (D935) |
 | Female: claws | Fixed layer | Done | F1.5b | female/claws.png. Cut from the skin (D935) |
 | Female: eyes | Fixed layer | Done | F1.5b | female/eyes.png. Cut from the skin (D935) |
-| Female: eyelids | Fixed layer, sleep and blinks | Done | F2.4 | female/eyelids.png |
 | Male: base layer | Body colour layer | Done | F1.5b | male/base.png, the whole skin |
 | Male: belly, gold band, and hands and feet | Colour layers | Done | F1.5b | male/belly.png, yellow.png, feet.png. Cut from the skin (D935) |
 | Male: face mask | Colour layer | Done | F1.5b | male/head.png. Cut from the skin (D935) |
@@ -432,7 +427,7 @@ Mod folder: MOD/textures/entity/velociraptor/<gender>/. Today the renderer draws
 | Male: claws | Fixed layer | Done | F1.5b | male/claws.png. Cut from the skin (D935) |
 | Male: eyes | Fixed layer | Done | F1.5b | male/eyes.png. Cut from the skin (D935) |
 | Named raptors Blue, Charlie, Delta, Echo | Film characters | Not in Beta | F2.4 | REPO textures/_skins/raptor_squad |
-| JW-look set | Skin versions 1.0 JP/TLW, 2.0 JP3, 3.0 JW/FK, 4.0 JWE | Not in Beta | F2.4 | The Beta JW sets are Brachiosaurus, Gallimimus and Dilophosaurus |
+| JW-look set | Skin versions 1.0 JP/TLW, 2.0 JP3, 3.0 JW/FK, 4.0 JWE | Not in Beta | F2.4 | The Beta JW looks are the Gallimimus JW set, the Nublar male Brachiosaurus and the JP male Dilophosaurus |
 
 ### Skins and textures: crest and quill variants
 
@@ -442,39 +437,42 @@ Mod folder: MOD/textures/entity/velociraptor/<gender>/. Today the renderer draws
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Nublar female with Sorna crest: crest layer | Crest variant | Missing | F2.4 | No crest file in any raptor folder |
-| Nublar male with Sorna crest: crest layer | Crest variant | Missing | F2.4 | None |
-| Nublar male with quills: quill layer | Quill variant | Missing | F2.4 | The Sorna male quills layer is for the Sorna set only |
-| Nublar male with arm quills: arm-quill layer | Arm-quill variant | Missing | F2.4 | None anywhere |
-| Sorna female with Nublar crest: crest layer | Crest variant | Missing | F2.4 | None |
-| Sorna male with Nublar crest: crest layer | Crest variant | Missing | F2.4 | None |
-| Sorna male with arm quills: arm-quill layer | Arm-quill variant | Missing | F2.4 | None |
+| Nublar male with arm quills: arm-quill layer | Arm-quill variant | Missing | F2.4 | The artist paints the cubes `quills14` to `quills17`. Until then the game does not draw or offer arm quills |
+| Sorna male with arm quills: arm-quill layer | Arm-quill variant | Missing | F2.4 | As for the Nublar male |
+| Nublar female with Sorna crest: crest layer | Crest variant | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/on_velociraptor/female/crest.png. Made by an agent; the lead approved the picture |
+| Nublar male with Sorna crest: crest layer | Crest variant | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/on_velociraptor/male/crest.png. Made by an agent; the lead approved the picture |
+| Nublar male with quills: quill layer | Quill variant | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/on_velociraptor/male/quills.png, the head quills. Made by an agent; the lead approved the picture |
+| Sorna female with Nublar crest: crest layer | Crest variant | To check in game | F2.4 | MOD/textures/entity/velociraptor/on_velociraptor_sorna/female/crest.png. Made by an agent; the lead approved the picture |
+| Sorna male with Nublar crest: crest layer | Crest variant | To check in game | F2.4 | MOD/textures/entity/velociraptor/on_velociraptor_sorna/male/crest.png. Made by an agent; the lead approved the picture |
 
 ### Skins and textures: Sorna set (JP3)
 
-REPO folder: dinosaurs/velociraptor/textures/_skins/sorna/<Female or Male>/. None is in the mod.
+Mod folder: MOD/textures/entity/velociraptor/sorna/. The layer files of the REPO fit only an older model, so the layers come from the artist’s finished skin of the JP3 model.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Female: claws | Fixed layer | Missing | F2.4 | Possible gap: may sit inside "small details". Artist to check |
-| Female: mouth | Fixed layer | Missing | F2.4 | Possible gap: may sit inside "small details". Artist to check |
-| Female: base | Body colour layer | Ready to import | F2.4 | Female/velociraptor_adult_female_sorna_1_base.png |
-| Female: belly | Colour layer | Ready to import | F2.4 | …_2_belly.png |
-| Female: stripes | Colour layer | Ready to import | F2.4 | …_3_stripes.png |
-| Female: eye sockets | Colour layer | Ready to import | F2.4 | …_4_eye-sockets.png |
-| Female: small details | Colour layer | Ready to import | F2.4 | …_5_small-details.png |
-| Female: eyes | Fixed layer | Ready to import | F2.4 | …_6_eyes.png |
-| Female: eyelids | Fixed layer | Ready to import | F2.4 | …_7_eyelids.png |
-| Male: base | Body colour layer | Ready to import | F2.4 | Male/velociraptor_adult_male_sorna_1_base.png |
-| Male: belly | Colour layer | Ready to import | F2.4 | …_2_belly.png |
-| Male: red | Colour layer, male only | Ready to import | F2.4 | …_3_red.png |
-| Male: stripe | Colour layer | Ready to import | F2.4 | …_4_stripe.png |
-| Male: eye sockets | Colour layer | Ready to import | F2.4 | …_5_eye-sockets.png |
-| Male: quills | Male only | Ready to import | F2.4 | …_6_quills.png |
-| Male: claws | Fixed layer | Ready to import | F2.4 | …_7_claws.png |
-| Male: mouth | Fixed layer | Ready to import | F2.4 | …_8_mouth.png |
-| Male: eyes | Fixed layer | Ready to import | F2.4 | …_9_eyes.png |
-| Male: eyelids | Fixed layer | Ready to import | F2.4 | …_10_eyelids.png |
+| Female: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/shared/claws.png, one file for both genders. Cut by code from the artist’s skin, texel for texel |
+| Female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/shared/mouth.png, one file for both genders. Cut by code from the artist’s skin, texel for texel |
+| Female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/base.png. Cut by code from the artist’s skin, texel for texel |
+| Female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/belly.png. Cut by code from the artist’s skin, texel for texel |
+| Female: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/stripes.png. Cut by code from the artist’s skin, texel for texel |
+| Female: eye sockets | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/eyesockets.png. Cut by code from the artist’s skin, texel for texel |
+| Female: feet | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/feet.png. Cut by code from the artist’s skin, texel for texel |
+| Female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/eyes.png. Cut by code from the artist’s skin, texel for texel |
+| Female: eyelids | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/eyelids.png. Made by an agent; the lead approved the picture |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/base.png. Cut by code from the artist’s skin, texel for texel |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/belly.png. Cut by code from the artist’s skin, texel for texel |
+| Male: red | Colour layer, male only | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/red.png. Cut by code from the artist’s skin, texel for texel |
+| Male: stripe | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/stripes.png. Cut by code from the artist’s skin, texel for texel |
+| Male: eye sockets | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/eyesockets.png. Cut by code from the artist’s skin, texel for texel |
+| Male: quills | Male only | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/quills.png. Cut by code from the artist’s skin, texel for texel |
+| Male: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/shared/claws.png, one file for both genders. Cut by code from the artist’s skin, texel for texel |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/shared/mouth.png, one file for both genders. Cut by code from the artist’s skin, texel for texel |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/eyes.png. Cut by code from the artist’s skin, texel for texel |
+| Male: eyelids | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/eyelids.png. Made by an agent; the lead approved the picture |
+| Female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/female/nostrils.png. Cut by code from the artist’s skin, texel for texel |
+| Male: blue | Colour layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/blue.png. Cut by code from the artist’s skin, texel for texel |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/male/nostrils.png. Cut by code from the artist’s skin, texel for texel |
 
 ### Skins and textures: sets on the other model (D809)
 
@@ -482,10 +480,10 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Nublar female on the Sorna model | Nublar female look on the Sorna (JP3) model | Missing | F2.4 | From the Nublar female body layers. Agent makes it, the artist accepts it |
-| Nublar male on the Sorna model | Nublar male look on the Sorna (JP3) model | Missing | F2.4 | From the Nublar male body layers. Agent makes it, the artist accepts it |
-| Sorna female on the Nublar model | Sorna female look on the Nublar (JP/TLW) model | Missing | F2.4 | From the Sorna female body layers. Agent makes it, the artist accepts it |
-| Sorna male on the Nublar model | Sorna male look on the Nublar (JP/TLW) model | Missing | F2.4 | From the Sorna male body layers. Agent makes it, the artist accepts it |
+| Nublar female on the Sorna model | Nublar female look on the Sorna (JP3) model | To check in game | F2.4 | MOD/textures/entity/velociraptor/on_velociraptor_sorna/female/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Nublar male on the Sorna model | Nublar male look on the Sorna (JP3) model | To check in game | F2.4 | MOD/textures/entity/velociraptor/on_velociraptor_sorna/male/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Sorna female on the Nublar model | Sorna female look on the Nublar (JP/TLW) model | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/on_velociraptor/female/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Sorna male on the Nublar model | Sorna male look on the Nublar (JP/TLW) model | To check in game | F2.4 | MOD/textures/entity/velociraptor/sorna/on_velociraptor/male/. Made by an agent; the lead approved the pictures, the artist accepts it |
 
 ### Animations
 
@@ -534,8 +532,8 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 ### Animations: Sorna model (JP3)
 
 - **Clip list:** the Sorna set uses its own JP3 model and the Sorna clip list. The list is the Nublar list plus head shake, 21 clips.
-- **REPO file ("JP3 file"):** models/velociraptor_adult_JP3.bbmodel, 32 clips of 2026-12-18: the same list as the Nublar file. Old: animations/sorna/ (18 .dca).
-- **Check done:** a file check compared each clip with the bones of the JP3 model. Nobody tested these clips in game.
+- **In the mod:** 32 clips, exported from REPO models/velociraptor_adult_JP3.bbmodel under the clip names of the game. Broken numbers in four clips are repaired (`docs/superpowers/handoffs/2026-12-24-f2.4-sorna-clip-faults.md`).
+- **Without an idle clip** the animal stands still between its actions.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
@@ -544,21 +542,23 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 | Idle 1 | Standing idle | Missing | F2.10 | None |
 | Idle 2 | Standing idle | Missing | F2.10 | None |
 | Limp | Low-health walk. Replaces the walk below 30 % health, a config value | Missing | F2.10 | None |
-| Walk | Moving | Needs export | F2.10 | JP3 file `walk` (bones match) |
-| Run | Chase, pack hunt, flee | Needs export | F2.10 | JP3 file `run` (bones match) |
-| Jump | Jump gene | Needs export | F2.10 | JP3 file `fall` (bones match) |
-| Drink | Thirst | Needs export | F2.10 | JP3 file `drink` (bones match) |
-| Eat | Hunger | Needs export | F2.10 | JP3 file `eat` (bones match) |
-| Attack 2 (claw strikes) | Attack | Needs export | F2.10 | JP3 file `attack_2` (bones match) |
-| Call | Pack call | Needs export | F2.10 | JP3 file `call` (bones match) |
-| Sleep | Sleep need | Needs export | F2.10 | JP3 file `sleep` (bones match) |
-| Sniff air | Detection | Needs export | F2.10 | JP3 file `sniff_air` (bones match) |
-| Sniff ground | Detection and idle. Scent trails are not in Beta | Needs export | F2.10 | JP3 file `sniff_ground` (bones match) |
-| Look left and right | Detection | Needs export | F2.10 | JP3 file `lookleft`, `lookright`, `lookaround` (bones match) |
-| Head shake | Idle. Only the Sorna list has it | Needs export | F2.10 | JP3 file `shake_head_1`, `shake_head_2` (bones match) |
-| Swim | Water | Needs export | F2.10 | JP3 file `swim` (bones match) |
-| Attack (bite) | Attack | Needs export | F2.10 | JP3 file `attack1` (bones match) |
-| Death | Death | Needs export | F2.10 | JP3 file `death` (bones match) |
+| Rest idle | Lies still between rest and get up | Missing | F2.10 | None in the JP3 file. The animal holds the last picture of lying down |
+| Get up | Stands up after a rest | Missing | F2.10 | None in the JP3 file |
+| Walk | Moving | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `move.walk` |
+| Run | Chase, pack hunt, flee | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `run` |
+| Jump | Jump gene | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `jump/fall` |
+| Drink | Thirst | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `drink` |
+| Eat | Hunger | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `eat1` |
+| Attack 2 (claw strikes) | Attack | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `attack2` |
+| Call | Pack call | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `speak` |
+| Sleep | Sleep need | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `sleep` |
+| Sniff air | Detection | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `sniffair` |
+| Sniff ground | Detection and idle. Scent trails are not in Beta | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `sniffground` |
+| Look left and right | Detection | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `lookleft`, `lookright`, `lookaround` |
+| Head shake | Idle. Only the Sorna list has it | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `shakehead`, `headshake` |
+| Swim | Water | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `swim` |
+| Attack (bite) | Attack | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `attack1` |
+| Death | Death | To check in game | F2.10 | MOD/geckolib/animations/entity/velociraptor_sorna.animation.json, `dead` |
 | Sit | Sit in the idle pool. Release 1: tame stay (R04) | Needs conversion | F2.10 | REPO animations/sorna/velociraptor_adult_sorna_sitting.dca. The JP3 file `rest` can possibly serve: artist to check |
 
 ### Sounds
@@ -603,24 +603,24 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 The frilled carnivore. It opens its frill and hoots before it attacks, and it spits.
 Milestone: Dinosaurs.
 
-**To make (73)**
+**To make (29)**
 
-- Skins, JP set (14): Bioluminescence glow mask; Male: base (placeholder), back (placeholder), belly (placeholder), pattern (placeholder), red (placeholder), white outline (placeholder), frills (placeholder), frills green (placeholder), frills white (placeholder), frills red (placeholder), eyes (placeholder), claws (placeholder), frill open look (placeholder).
-- Skins, JPTG set (JP3/Sorna group) (1): JPTG: nostrils.
-- Skins, JWD set (JW) (30): JWD female: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws; JWD male: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws.
+- Skins, JP set (1): Bioluminescence glow mask.
 - Animations (15): Get up; Jump; Idle 2; Limp; Curious; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Sleep (placeholder); Rest idle (placeholder); Idle 1 (placeholder).
 - Sounds (11): Bite; Spit launch and spit hit; Drink; Sleep breath; Footsteps; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Effects (2): Spit projectile blob; Spit splash on hit.
 
-**To import (19)**
+**To import (8)**
 
-- Skins, JPTG set (JP3/Sorna group) (11): JPTG: base, back, belly, pattern, white outline, frill, frill pattern, mouth, teeth, eyes, claws.
 - Sounds (7): Call (13 files); Hoot (10 files); Roar (3 files); Grunt; Hurt (2 files); Death (2 files); Eat (flesh rip, crunch).
 - Effects (1): Spit particle.
 
-**To fix (9)**
+**To fix (35)**
 
-- Skins, JP set (3): Male: mouth (confirm shared), teeth (confirm shared), nostrils (confirm shared).
+- Skins, JP set (15):
+  - Check in game: Male: base, back, belly, pattern, red, frills, frills red, eyes, claws, frill open look, mouth, teeth, nostrils, eyelids; Female: eyelids.
+- Skins, JPTG set (JP3/Sorna group) (14):
+  - Check in game: JPTG: nostrils, base, back, belly, pattern, white outline, frills, frills green, mouth, teeth, eyes, claws, frills red, eyelids.
 - Animations (5): Threat display (intimidate, open frill) (convert); Fold frill (convert); Roar (older) (convert); Roar (young) (convert); Sit (rest) (convert).
 - Sprites (1): DNA species icon (test tube, syringe, egg) (check in game).
 
@@ -645,29 +645,29 @@ Milestone: Dinosaurs.
 
 ### Skins and textures: JP set
 
-Mod folder: MOD/textures/entity/dilophosaurus/<gender>/. The mod male folder is a copy of the female folder (17 of 17 files).
-
-The only male art is the older set REPO textures/old/male (13 layers, older numbering). It does not fit the current UV map: it is painted for the older model's layout. Use it as a colour reference only. The artists make the male set (lead, 2026-11-29).
+Mod folder: MOD/textures/entity/dilophosaurus/<gender>/. The female has the JP skin, the male the JWD skin. There is no set of its own for the JWD look.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene (Special Genes) | Missing | F2.20 | None. One mask per species. All skin sets of the species use it |
-| Male: base | Body colour layer | Placeholder | F2.4 | Stand-in: copy of female base. Start from REPO old/male/…male_JP_1_base.png |
-| Male: back | Colour layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_2_back.png |
-| Male: belly | Colour layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_3_belly.png |
-| Male: pattern | Colour layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_5_pattern.png |
-| Male: red | Colour layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_6_red.png |
-| Male: white outline | Colour layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_7_whiteoutline.png |
-| Male: frills | Frill layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_10_frill.png |
-| Male: frills green | Frill colour | Placeholder | F2.4 | Stand-in: female copy. No male art anywhere |
-| Male: frills white | Frill colour | Placeholder | F2.4 | Stand-in: female copy. No male art anywhere |
-| Male: frills red | Frill colour | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_11_frillred.png |
-| Male: eyes | Fixed layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_12_eyes.png is a male file |
-| Male: claws | Fixed layer | Placeholder | F2.4 | Stand-in: female copy. REPO old/male …_9_claws.png |
-| Male: frill open look | Threat display | Placeholder | F2.4 | Stand-in: copy of the female file |
-| Male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | Old male and old female mouths are the same bytes |
-| Male: teeth | Fixed layer | Shared, artist to confirm | F2.4 | Old male and old female teeth are the same bytes |
-| Male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | Female copy. No male nostrils in the older set |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/base.png. Cut by code from the artist’s JWD skin |
+| Male: back | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/back.png. Cut by code from the artist’s JWD skin |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/belly.png. Cut by code from the artist’s JWD skin |
+| Male: pattern | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/pattern.png. Cut by code from the artist’s JWD skin |
+| Male: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/red.png. Cut by code from the artist’s JWD skin |
+| Male: frills | Frill layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/frills.png. Cut by code from the artist’s JWD skin |
+| Male: frills red | Frill colour | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/frillsred.png. Cut by code from the artist’s JWD skin |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/eyes.png. Cut by code from the artist’s JWD skin |
+| Male: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/claws.png. Cut by code from the artist’s JWD skin |
+| Male: frill open look | Threat display | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/dilophosaurus_frill_open.png. Cut by code from the artist’s JWD skin |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/mouth.png. Cut by code from the artist’s JWD skin |
+| Male: teeth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/teeth.png. Cut by code from the artist’s JWD skin |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/nostrils.png. Cut by code from the artist’s JWD skin |
+| Female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/female/eyelids.png. Made by an agent; the lead approved the picture |
+| Male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/male/eyelids.png. Made by an agent; the lead approved the picture |
+| Male: white outline | Colour layer | No art needed | F2.4 | The JWD skin has no such layer |
+| Male: frills green | Frill colour | No art needed | F2.4 | The JWD skin has no such layer |
+| Male: frills white | Frill colour | No art needed | F2.4 | The JWD skin has no such layer |
 | Female: base | Body colour layer | Done | F2.4 | female/base.png |
 | Female: back | Colour layer | Done | F2.4 | female/back.png |
 | Female: belly | Colour layer | Done | F2.4 | female/belly.png |
@@ -688,65 +688,28 @@ The only male art is the older set REPO textures/old/male (13 layers, older numb
 
 ### Skins and textures: JPTG set (JP3/Sorna group)
 
-The JPTG set is in Beta. REPO folder: textures/_skins/jptg/ (11 layers).
+Mod folder: MOD/textures/entity/dilophosaurus/jptg/shared/. The layer files of the REPO fit only an older model, so the layers come from the artist’s finished skin.
 
-- **One body for both genders.** The female scales larger than the male.
-- **Male look.** The male uses the same layers with a fainter, less vibrant tint than the female (proposal, lead decides). So the male needs no layer files of its own.
-
-| Asset | Used for | Status | Feature | Where / reference |
-| --- | --- | --- | --- | --- |
-| JPTG: nostrils | Fixed layer | Missing | F2.4 | Possible gap: the JP set has nostrils |
-| JPTG: base | JPTG skin for both genders | Ready to import | F2.4 | REPO textures/_skins/jptg/dilophosaurus_adult_JPTG_1_base.png |
-| JPTG: back | Colour layer | Ready to import | F2.4 | …_JPTG_N_back.png |
-| JPTG: belly | Colour layer | Ready to import | F2.4 | …_belly.png |
-| JPTG: pattern | Colour layer | Ready to import | F2.4 | …_pattern.png |
-| JPTG: white outline | Colour layer | Ready to import | F2.4 | …_whiteoutline.png |
-| JPTG: frill | Frill layer | Ready to import | F2.4 | …_frill.png |
-| JPTG: frill pattern | Frill colour | Ready to import | F2.4 | …_frillpattern.png |
-| JPTG: mouth | Fixed layer | Ready to import | F2.4 | …_mouth.png |
-| JPTG: teeth | Fixed layer | Ready to import | F2.4 | …_teeth.png |
-| JPTG: eyes | Fixed layer | Ready to import | F2.4 | …_eyes.png |
-| JPTG: claws | Fixed layer | Ready to import | F2.4 | …_claws.png |
-| JPTG male look | Fainter, less vibrant tint of the shared layers (proposal, lead decides) | No art needed | F2.4 | Code tints the shared layers. Code also sets the smaller male size |
-
-### Skins and textures: JWD set (JW)
-
-The Dilophosaurus JWD set is in Beta. REPO showcase/jwd has 2 preview images and no layers.
-
-No layer list exists, so the rows copy the JP layer list. This is an assumption: the artist confirms the real list.
+- **One body for both genders.** The female is 10 % larger than the male.
+- **Male look.** The male draws the same layers at 65 % of the colour strength. He needs no files of his own.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| JWD female: base | JW skin | Missing | F2.4 | REPO showcase/jwd previews only |
-| JWD female: back | Colour layer | Missing | F2.4 | None |
-| JWD female: belly | Colour layer | Missing | F2.4 | None |
-| JWD female: pattern | Colour layer | Missing | F2.4 | None |
-| JWD female: red | Colour layer | Missing | F2.4 | None |
-| JWD female: white outline | Colour layer | Missing | F2.4 | None |
-| JWD female: frills | Frill layer | Missing | F2.4 | None |
-| JWD female: frills green | Frill colour | Missing | F2.4 | None |
-| JWD female: frills white | Frill colour | Missing | F2.4 | None |
-| JWD female: frills red | Frill colour | Missing | F2.4 | None |
-| JWD female: mouth | Fixed layer | Missing | F2.4 | None |
-| JWD female: teeth | Fixed layer | Missing | F2.4 | None |
-| JWD female: eyes | Fixed layer | Missing | F2.4 | None |
-| JWD female: nostrils | Fixed layer | Missing | F2.4 | None |
-| JWD female: claws | Fixed layer | Missing | F2.4 | None |
-| JWD male: base | JW skin | Missing | F2.4 | REPO showcase/jwd previews only |
-| JWD male: back | Colour layer | Missing | F2.4 | None |
-| JWD male: belly | Colour layer | Missing | F2.4 | None |
-| JWD male: pattern | Colour layer | Missing | F2.4 | None |
-| JWD male: red | Colour layer | Missing | F2.4 | None |
-| JWD male: white outline | Colour layer | Missing | F2.4 | None |
-| JWD male: frills | Frill layer | Missing | F2.4 | None |
-| JWD male: frills green | Frill colour | Missing | F2.4 | None |
-| JWD male: frills white | Frill colour | Missing | F2.4 | None |
-| JWD male: frills red | Frill colour | Missing | F2.4 | None |
-| JWD male: mouth | Fixed layer | Missing | F2.4 | None |
-| JWD male: teeth | Fixed layer | Missing | F2.4 | None |
-| JWD male: eyes | Fixed layer | Missing | F2.4 | None |
-| JWD male: nostrils | Fixed layer | Missing | F2.4 | None |
-| JWD male: claws | Fixed layer | Missing | F2.4 | None |
+| JPTG: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/nostrils.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: base | JPTG skin for both genders | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/base.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: back | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/back.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/belly.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: pattern | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/pattern.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: white outline | Colour layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/whiteoutline.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: frills | Frill layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/frills.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: frills green | Frill colour | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/frillsgreen.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/mouth.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: teeth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/teeth.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/eyes.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/claws.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: frills red | Frill colour | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/frillsred.png. Cut by code from the artist’s skin, texel for texel |
+| JPTG: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/dilophosaurus/jptg/shared/eyelids.png. Made by an agent; the lead approved the picture |
+| JPTG male look | The shared layers at 65 % of the female’s colour strength, the frill too | No art needed | F2.4 | Code draws it |
 
 ### Animations
 
@@ -842,21 +805,21 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 The horned herbivore. It grazes low plants, lives in herds and charges a threat instead of running.
 Milestone: Dinosaurs.
 
-**To make (28)**
+**To make (25)**
 
-- Skins, Nublar set (JP) (2): Female: eye sockets; Bioluminescence glow mask.
-- Skins, Sorna set (JP3) and horns (2): Female: osteoderms; Male: eye sockets.
+- Skins, Nublar set (JP) (1): Bioluminescence glow mask.
 - Animations (14): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
 - Sounds (10): Eat (plant chew); Drink; Sleep breath; Footsteps (heavy); Nest call; Mating call; Yawn; Sneeze; Hatchling sounds; Hurt 1 (placeholder).
 
-**To import (31)**
+**To import (7)**
 
-- Skins, Sorna set (JP3) and horns (24): Female: base, belly, mid-tone, dark green, purple, feet, toes, mouth, snout, eye sockets, nostrils, eyes, eyelids; Male: base, belly, mid-tone, dark green, feet, white, osteoderms, mouth, nostrils, eyelids; Horn colour variants (28 layers).
 - Sounds (7): Call (3) and social (4); Small roar (2) and domination display (2); Growl (7), hiss, snort, exhale; Charge wind-up; Attack and bite; Hurt 2; Death (3 files).
 
-**To fix (12)**
+**To fix (36)**
 
-- Skins, Sorna set (JP3) and horns (2): Male: toes (confirm shared), eyes (confirm shared).
+- Skins, Sorna set (JP3) and horns (26):
+  - Check in game: Female: base, belly, mid-tone, dark green, purple, feet, toes, mouth, snout, eye sockets, nostrils, eyes, eyelids; Male: base, belly, mid-tone, dark green, feet, white, osteoderms, mouth, eyelids; Horn colour variants (28 layers).
+  - Other: Male: nostrils (confirm shared), toes (confirm shared), eyes (confirm shared).
 - Animations (10): Attack 1 (horn) (check in game); Attack 2 (check in game); Sniff air (check in game); Look left and right (check in game); Eat 2 (extra) (export); Drink 2 (extra) (export); Call 2 (export); Swim (convert); Call (convert); Idle 1 (convert).
 
 **Elsewhere for this species:**
@@ -879,12 +842,12 @@ Milestone: Dinosaurs.
 
 ### Skins and textures: Nublar set (JP)
 
-Mod folder: MOD/textures/entity/triceratops/<gender>/. Today the renderer draws every layer of this set. Each animal draws one horn file, picked at random.
+Mod folder: MOD/textures/entity/triceratops/<gender>/. The renderer draws every layer of this set.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Female: eye sockets | Colour layer | Missing | F2.4 | Possible gap: the male and the Sorna female have one |
 | Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene (Special Genes) | Missing | F2.20 | None. One mask per species. All skin sets of the species use it |
+| Female: eye sockets | Colour layer | No art needed | F2.4 | The female skin has no such layer |
 | Female: base | Body colour layer | Done | F2.4 | female/base.png (own edit) |
 | Female: belly | Colour layer, female only | Done | F2.4 | female/belly.png |
 | Female: osteoderms | Colour layer, female only | Done | F2.4 | female/osteoderms.png |
@@ -906,11 +869,11 @@ Mod folder: MOD/textures/entity/triceratops/<gender>/. Today the renderer draws 
 | Male: nostrils | Fixed layer | Done | F2.4 | male/nostrils.png |
 | Male: eyes | Fixed layer | Done | F2.4 | male/eyes.png |
 | Male: eyelids | Fixed layer | Done | F2.4 | male/eyelids.png |
-| JW-look set | Skin versions 1.0 JP/TLW, 2.0 JP3, 3.0 JW/FK, 4.0 JWE | Not in Beta | F2.4 | The Beta JW sets are Brachiosaurus, Gallimimus and Dilophosaurus |
+| JW-look set | Skin versions 1.0 JP/TLW, 2.0 JP3, 3.0 JW/FK, 4.0 JWE | Not in Beta | F2.4 | The Beta JW looks are the Gallimimus JW set, the Nublar male Brachiosaurus and the JP male Dilophosaurus |
 
 ### Skins and textures: Sorna set (JP3) and horns
 
-REPO folders: textures/_skins/jp3_female/ and jp3_male/. None is in the mod.
+Mod folder: MOD/textures/entity/triceratops/sorna/.
 
 **Horn sets and horn colours** (REPO textures/_skins/horns/, files `Trike_<Colour>_Horn<N>_v1.png` and `_v2.png`):
 
@@ -918,39 +881,39 @@ REPO folders: textures/_skins/jp3_female/ and jp3_male/. None is in the mod.
 - One file paints one horn set: `Horn1` paints set 2, `Horn2` set 3, `Horn3` set 1 and `Horn4` set 4.
 - Each file also paints the shared nose horn, beak and frill spikes.
 - Each animal draws one horn set in one horn colour. Horn colour is a choice among the colour files Brown, Grey and Black. It is not a tint layer.
-- Yellow horn tips (D954): the Black/Yellow files are tip overlays, drawn over the horn on any horn colour when the animal has the yellow-tip gene.
-- Open for the artist and lead: the `v2` files (Q22).
+- Yellow horn tips: the Black/Yellow files lie over the horn tips and the nose horn, on any horn colour, when the animal has the yellow-tip gene.
+- The Nublar male draws the `v2` files, which also colour the two frill cheeks. Every other look draws the `v1` files.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Female: osteoderms | Colour layer | Missing | F2.4 | Possible gap: the Nublar female and the Sorna male have one |
-| Male: eye sockets | Colour layer | Missing | F2.4 | Possible gap: the Sorna female has one |
-| Female: base | Body colour layer | Ready to import | F2.4 | jp3_female/triceratops_adult_female_sorna_1_base.png |
-| Female: belly | Colour layer | Ready to import | F2.4 | …_2_belly.png |
-| Female: mid-tone | Colour layer | Ready to import | F2.4 | …_3_midtone.png |
-| Female: dark green | Colour layer | Ready to import | F2.4 | …_4_dark-green.png |
-| Female: purple | Colour layer, female only | Ready to import | F2.4 | …_5_purple.png |
-| Female: feet | Colour layer | Ready to import | F2.4 | …_6_feet.png |
-| Female: toes | Fixed layer | Ready to import | F2.4 | …_7_toes.png |
-| Female: mouth | Fixed layer | Ready to import | F2.4 | …_8_mouth.png |
-| Female: snout | Female only | Ready to import | F2.4 | …_9_snout.png |
-| Female: eye sockets | Colour layer | Ready to import | F2.4 | …_10_eye-sockets.png |
-| Female: nostrils | Fixed layer | Ready to import | F2.4 | …_11_nostrils.png |
-| Female: eyes | Fixed layer | Ready to import | F2.4 | …_12_eyes.png |
-| Female: eyelids | Fixed layer | Ready to import | F2.4 | …_13_eyeyelids.png (file name typo) |
-| Male: base | Body colour layer | Ready to import | F2.4 | jp3_male/…male_sorna_1_base.png |
-| Male: belly | Colour layer | Ready to import | F2.4 | …_2_belly.png |
-| Male: mid-tone | Colour layer | Ready to import | F2.4 | …_3_mid-tone.png |
-| Male: dark green | Colour layer | Ready to import | F2.4 | …_4_dark-green.png |
-| Male: feet | Colour layer | Ready to import | F2.4 | …_5_feet.png |
-| Male: white | Colour layer, male only | Ready to import | F2.4 | …_6_white.png |
-| Male: osteoderms | Colour layer | Ready to import | F2.4 | …_7_osteoderms.png |
-| Male: mouth | Fixed layer | Ready to import | F2.4 | …_8_mouth.png |
-| Male: nostrils | Fixed layer | Ready to import | F2.4 | …_9_nostrils.png |
-| Male: eyelids | Fixed layer | Ready to import | F2.4 | …_12_eyelids.png |
-| Horn colour variants (28 layers) | Horn set and horn colour: one file per animal, a choice among the colour files, not a tint layer | Ready to import | F2.4 | REPO textures/_skins/horns (Black, Black/Yellow, Brown, Grey) |
-| Male: toes | Fixed layer | Shared, artist to confirm | F2.4 | …_10_toes.png, same bytes as the female toes |
-| Male: eyes | Fixed layer | Shared, artist to confirm | F2.4 | …_11_eyes.png, same bytes as the female eyes |
+| Female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/base.png |
+| Female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/belly.png |
+| Female: mid-tone | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/midtone.png |
+| Female: dark green | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/darkgreen.png |
+| Female: purple | Colour layer, female only | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/purple.png |
+| Female: feet | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/feet.png |
+| Female: toes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/shared/toes.png, one file for both genders |
+| Female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/mouth.png |
+| Female: snout | Female only | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/snout.png |
+| Female: eye sockets | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/eyesockets.png |
+| Female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/shared/nostrils.png, one file for both genders |
+| Female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/shared/eyes.png, one file for both genders |
+| Female: eyelids | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/female/eyelids.png |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/base.png |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/belly.png |
+| Male: mid-tone | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/midtone.png |
+| Male: dark green | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/darkgreen.png |
+| Male: feet | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/feet.png |
+| Male: white | Colour layer, male only | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/white.png |
+| Male: osteoderms | Colour layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/osteoderms.png |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/mouth.png |
+| Male: eyelids | Fixed layer | To check in game | F2.4 | MOD/textures/entity/triceratops/sorna/male/eyelids.png |
+| Horn colour variants (28 layers) | Horn set and horn colour: one file per animal, a choice among the colour files, not a tint layer | To check in game | F2.4 | MOD/textures/entity/triceratops/<gender>/ and sorna/shared/, `horn<N>`, `horn<N>_grey`, `horn<N>_black`, and the tips `horn<N>_yellow` |
+| Male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/triceratops/sorna/shared/nostrils.png, same bytes as the female nostrils |
+| Male: toes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/triceratops/sorna/shared/toes.png, same bytes as the female toes |
+| Male: eyes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/triceratops/sorna/shared/eyes.png, same bytes as the female eyes |
+| Female: osteoderms | Colour layer | No art needed | F2.4 | The female Sorna skin has no such layer |
+| Male: eye sockets | Colour layer | No art needed | F2.4 | The male Sorna skin has no such layer |
 
 ### Animations
 
@@ -1036,24 +999,28 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 The tall sauropod. It eats high leaves, stays in open ground and calls over long distances.
 Milestone: Dinosaurs.
 
-**To make (34)**
+**To make (30)**
 
-- Skins, JP and JP3 sets (3): JP3 female: back; JP3 male: back; Bioluminescence glow mask.
-- Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
+- Skins, JP and JP3 sets (1): Bioluminescence glow mask.
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
 - Sounds (10): Eat (leaf rip, chew); Footsteps and stomp; Tail whip; Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 
-**To import (24)**
+**To import (7)**
 
-- Skins, JP and JP3 sets (11): JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes; JP3 male: base, red, stripes.
-- Skins, JW set (6): JW male: base, belly, back, blue, eyes, nostrils.
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
 
-**To fix (12)**
+**To fix (37)**
 
-- Models (1): Adult model, JP3 look (export).
-- Skins, JP and JP3 sets (5): JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
-- Skins, JW set (2): JW male: mouth (confirm shared), toes (confirm shared).
+- Models (1):
+  - Check in game: Adult model, JP3 look.
+- Skins, JP and JP3 sets (19):
+  - Check in game: JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes, eyelids; JP3 male: base, red, stripes, eyelids; JP female: eyelids.
+  - Other: JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
+- Skins, JW set (9):
+  - Check in game: JW male: base, belly, back, blue, eyes, nostrils, eyelids.
+  - Other: JW male: mouth (confirm shared), toes (confirm shared).
+- Skins, sets on the other model (D809) (4):
+  - Check in game: Nublar female on the Sorna model, Nublar male on the Sorna model, Sorna female on the Nublar model, Sorna male on the Nublar model.
 - Animations (3): Swim (check in game); Eat (second clip) (check in game); JP3 model clip set (export).
 - Sprites (1): DNA species icon (test tube, syringe, egg) (check in game).
 
@@ -1070,41 +1037,44 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Adult model, JP3 look | JP3 set uses its own model | Needs export | F2.4 | REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips inside) |
+| Adult model, JP3 look | JP3 set uses its own model | To check in game | F2.4 | MOD/geckolib/models/entity/brachiosaurus_sorna.geo.json, exported from REPO models/brachiosaurus_adult_JP3.bbmodel |
 | Adult model, JP1 look | The animal | Done | F2.1 | MOD/geo/entity/brachiosaurus.geo.json. REPO models/brachiosaurus_bb.bbmodel |
 
 ### Skins and textures: JP and JP3 sets
 
-Mod folder: MOD/textures/entity/brachiosaurus/<gender>/. The mod male folder is a copy of the female folder. REPO JP3 folders: textures/_skins/jp3_female/, jp3_male/.
+Mod folders: MOD/textures/entity/brachiosaurus/female/ (JP female) and MOD/textures/entity/brachiosaurus/sorna/ (JP3).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| JP3 female: back | Colour layer | Missing | F2.4 | Possible gap: JP and JW sets have a back layer |
-| JP3 male: back | Colour layer | Missing | F2.4 | Possible gap, as for the female |
 | Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene (Special Genes) | Missing | F2.20 | None. One mask per species. All skin sets of the species use it |
+| JP3 female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/female/base.png |
+| JP3 female: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/female/red.png |
+| JP3 female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/belly.png, one file for both genders |
+| JP3 female: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/female/stripes.png |
+| JP3 female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/eyes.png, one file for both genders |
+| JP3 female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/mouth.png, one file for both genders |
+| JP3 female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/nostrils.png, one file for both genders |
+| JP3 female: toes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/toes.png, one file for both genders |
+| JP3 male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/male/base.png |
+| JP3 male: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/male/red.png |
+| JP3 male: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/male/stripes.png |
+| JP female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/female/eyelids.png. Made by an agent; the lead approved the picture |
+| JP3 female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/female/eyelids.png. Made by an agent; the lead approved the picture |
+| JP3 male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/male/eyelids.png. Made by an agent; the lead approved the picture |
+| JP3 male: belly | Colour layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/belly.png, same bytes as the female |
+| JP3 male: eyes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/eyes.png, same bytes as the female |
+| JP3 male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/mouth.png, same bytes as the female |
+| JP3 male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/nostrils.png, same bytes as the female |
+| JP3 male: toes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/sorna/shared/toes.png, same bytes as the female |
+| JP3 female: back | Colour layer | No art needed | F2.4 | The artist’s finished skin has no back layer. The artist confirms it (Q5) |
+| JP3 male: back | Colour layer | No art needed | F2.4 | The artist’s finished skin has no back layer. The artist confirms it (Q5) |
 | JP male: base | Body colour layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: belly | Colour layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: back | Colour layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
-| JP3 female: base | Body colour layer | Ready to import | F2.4 | jp3_female/brachiosaurus_adult_female_JP3_1_base.png |
-| JP3 female: red | Colour layer | Ready to import | F2.4 | …_2_red.png |
-| JP3 female: belly | Colour layer | Ready to import | F2.4 | …_3_belly.png |
-| JP3 female: stripes | Colour layer | Ready to import | F2.4 | …_4_stripes.png |
-| JP3 female: eyes | Fixed layer | Ready to import | F2.4 | …_5_eyes.png |
-| JP3 female: mouth | Fixed layer | Ready to import | F2.4 | …_6_mouth.png |
-| JP3 female: nostrils | Fixed layer | Ready to import | F2.4 | …_7_nostrils.png |
-| JP3 female: toes | Fixed layer | Ready to import | F2.4 | …_8_toes.png |
-| JP3 male: base | Body colour layer | Ready to import | F2.4 | jp3_male/…male_JP3_1_base.png |
-| JP3 male: red | Colour layer | Ready to import | F2.4 | …_2_red.png |
-| JP3 male: stripes | Colour layer | Ready to import | F2.4 | …_4_stripes.png |
 | JP male: eyes | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: mouth | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: nostrils | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: toes | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
-| JP3 male: belly | Colour layer | Shared, artist to confirm | F2.4 | …_3_belly.png, same bytes as the female |
-| JP3 male: eyes | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as the female |
-| JP3 male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as the female |
-| JP3 male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as the female |
-| JP3 male: toes | Fixed layer | Shared, artist to confirm | F2.4 | Same bytes as the female |
 | JP female: base | Body colour layer | Done | F2.4 | female/base.png |
 | JP female: belly | Colour layer | Done | F2.4 | female/belly.png |
 | JP female: back | Colour layer | Done | F2.4 | female/back.png |
@@ -1115,22 +1085,23 @@ Mod folder: MOD/textures/entity/brachiosaurus/<gender>/. The mod male folder is 
 
 ### Skins and textures: JW set
 
-The Brachiosaurus JP and JW looks are one Nublar set (D809): the male uses these JW male files, the female uses the JP female files. REPO folder: textures/_skins/jw_male/.
+The Brachiosaurus JP and JW looks are one Nublar set (D809): the male uses these JW male files, the female uses the JP female files. Mod folder: MOD/textures/entity/brachiosaurus/male/.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| JW male: base | JW skin | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/base.png |
+| JW male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/belly.png |
+| JW male: back | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/back.png |
+| JW male: blue | Colour layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/blue.png |
+| JW male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/eyes.png |
+| JW male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/nostrils.png |
+| JW male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/male/eyelids.png. Made by an agent; the lead approved the picture |
+| JW male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/shared/mouth.png, same bytes as the JP female mouth |
+| JW male: toes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/brachiosaurus/shared/toes.png, same bytes as the JP female toes |
 | JW female: base | JW skin | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
 | JW female: belly | Colour layer | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
 | JW female: back | Colour layer | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
 | JW female: blue | Colour layer | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
-| JW male: base | JW skin | Ready to import | F2.4 | jw_male/brachiosaurus_adult_male_JW_1_base.png |
-| JW male: belly | Colour layer | Ready to import | F2.4 | …_2_belly.png |
-| JW male: back | Colour layer | Ready to import | F2.4 | …_3_back.png |
-| JW male: blue | Colour layer | Ready to import | F2.4 | …_4_blue.png |
-| JW male: eyes | Fixed layer | Ready to import | F2.4 | …_5_eyes.png |
-| JW male: nostrils | Fixed layer | Ready to import | F2.4 | …_7_nostrils.png |
-| JW male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | …_6_mouth.png, same bytes as the JP female mouth |
-| JW male: toes | Fixed layer | Shared, artist to confirm | F2.4 | …_8_toes.png, same bytes as the JP female toes |
 | JW female: eyes | Fixed layer | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
 | JW female: mouth | Fixed layer | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
 | JW female: nostrils | Fixed layer | No art needed | F2.4 | The Nublar female is the JP female set (D809) |
@@ -1142,10 +1113,10 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Nublar female on the Sorna model | Nublar female look on the JP3 model | Missing | F2.4 | From the JP female body layers. Agent makes it, the artist accepts it |
-| Nublar male on the Sorna model | Nublar male look on the JP3 model | Missing | F2.4 | From the JW male body layers. Agent makes it, the artist accepts it |
-| Sorna female on the Nublar model | Sorna female look on the JP1 model | Missing | F2.4 | From the JP3 female body layers. Agent makes it, the artist accepts it |
-| Sorna male on the Nublar model | Sorna male look on the JP1 model | Missing | F2.4 | From the JP3 male body layers. Agent makes it, the artist accepts it |
+| Nublar female on the Sorna model | Nublar female look on the JP3 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/on_brachiosaurus_sorna/female/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Nublar male on the Sorna model | Nublar male look on the JP3 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/on_brachiosaurus_sorna/male/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Sorna female on the Nublar model | Sorna female look on the JP1 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/on_brachiosaurus/female/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Sorna male on the Nublar model | Sorna male look on the JP1 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/on_brachiosaurus/male/. Made by an agent; the lead approved the pictures, the artist accepts it |
 
 ### Animations
 
@@ -1165,6 +1136,8 @@ Clip file: MOD/animations/entity/brachiosaurus.animation.json. REPO file: models
 | Startled (extra) | Stand-or-flee reaction. Wanted for every species | Missing | F2.10 | None |
 | Shake body (extra) | Idle variety. Wanted for every species | Missing | F2.10 | None |
 | Scratch (extra) | Idle variety. Wanted for every species | Missing | F2.10 | None |
+| JP3 model: rest idle | Lies still between rest and get up | Missing | F2.10 | None in the JP3 file. The animal holds the last picture of lying down |
+| JP3 model: swim | Water | Missing | F2.10 | None in the JP3 file. The Nublar swim clip plays |
 | Rest idle | Lying idle | Placeholder | F2.10 | Stand-in: `restidle` is a copy of the sleep clip |
 | Death | Death | Placeholder | F2.10 | Stand-in: `dead` is a copy of the sleep clip. No death clip anywhere |
 | Rest (lie down) | Rest need. One lying pose cannot serve rest, sit and sleep | Placeholder | F2.10 | Stand-in: `rest2` (REPO `rest`) |
@@ -1172,7 +1145,8 @@ Clip file: MOD/animations/entity/brachiosaurus.animation.json. REPO file: models
 | Sleep | Sleep need, and the ride in the cargo cage (F4.5). It needs its own clip: change this lying pose or make a new one, with the legs tucked in. Today the adult lies 5.8 blocks wide, 3.4 high and 12.6 long. The cargo cage is 5.0 blocks wide outside, so the pose must be narrower than that (D852) | Placeholder | F2.10, F4.5 | Stand-in: `rest` (8.25 s, REPO `sleep`). It ends in almost the same lying pose as `rest2` |
 | Swim | Water | To check in game | F2.10 | `swim` has no length set: check that it loops |
 | Eat (second clip) | Hunger variety | To check in game | F2.10 | `eat1` (REPO `eatingtall`, 12 bones) |
-| JP3 model clip set | All clips for the JP3 model | Needs export | F2.10 | REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips). Check the bone names match |
+| JP3 model clip set | All clips for the JP3 model | To check in game | F2.10 | MOD/geckolib/animations/entity/brachiosaurus_sorna.animation.json, 24 clips. `dead` is a copy of the artist’s sleep clip |
+| Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.10 | Uses an idle clip |
 | Walk | Moving | Done | F2.10 | `move.walk` |
 | Run | Flee | Done | F2.10 | `run` |
 | Drink | Thirst | Done | F2.10 | `drink`, `Drinking2` |
@@ -1190,7 +1164,6 @@ Clip file: MOD/animations/entity/brachiosaurus.animation.json. REPO file: models
 | Look left and right | Detection | Done | F2.10 | `lookleft`, `lookright`, `lowlevellookleft`, `lowlevellookright` |
 | Head shake | Idle | Done | F2.10 | `shakehead` |
 | Speak (extra) | Short vocal | Done | F2.10 | `speak` |
-| Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.10 | Uses an idle clip |
 
 ### Sounds
 
@@ -1231,23 +1204,23 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 The fast herd omnivore. It watches for danger and runs from threats.
 Milestone: Dinosaurs.
 
-**To make (35)**
+**To make (34)**
 
 - Skins, JP set (1): Bioluminescence glow mask.
-- Skins, JW set (1): Male: belly.
 - Animations (23): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
 - Sounds (9): Eat (peck); Footsteps (light); Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
-**To import (21)**
+**To import (8)**
 
-- Skins, JW set (13): Female: base, darker colour, belly, stripes, claws, eyelids; Male: base, lighter colour, head light, body spots, white, leg spots, eyelids.
 - Sounds (8): Broadcast (3), bellow (5), chirp (2); Screech (4); Growl (4); Bite; Burp (3); Hurt (3); Death (3); Drink (2).
 
-**To fix (16)**
+**To fix (29)**
 
 - Skins, JP set (4): Male: claws (confirm shared), mouth (confirm shared), nostrils (confirm shared), eyes (confirm shared).
-- Skins, JW set (7): Female: mouth (confirm shared), nostrils (confirm shared), eyes (confirm shared); Male: claws (confirm shared), nostrils (confirm shared), mouth (confirm shared), eyes (confirm shared).
+- Skins, JW set (20):
+  - Check in game: Female: base, darker colour, belly, stripes, claws, eyelids; Male: base, lighter colour, head light, body spots, white, leg spots, eyelids.
+  - Other: Female: mouth (confirm shared), nostrils (confirm shared), eyes (confirm shared); Male: claws (confirm shared), nostrils (confirm shared), mouth (confirm shared), eyes (confirm shared).
 - Animations (5):
   - Check in game: Drink.
   - Convert: Flinch.
@@ -1296,31 +1269,31 @@ Mod folder: MOD/textures/entity/gallimimus/<gender>/. The male folder also holds
 
 ### Skins and textures: JW set
 
-The JW skin is in Beta. REPO folders: textures/_skins/JW female/, JW male/. None is in the mod.
+Mod folder: MOD/textures/entity/gallimimus/jw/.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Male: belly | Colour layer | Missing | F2.4 | Possible gap: the female has one |
-| Female: base | JW skin | Ready to import | F2.4 | JW female/gallimimus_adult_female_JW_1_base.png |
-| Female: darker colour | Colour layer | Ready to import | F2.4 | …_2_darker-color.png |
-| Female: belly | Colour layer | Ready to import | F2.4 | …_3_belly.png |
-| Female: stripes | Colour layer | Ready to import | F2.4 | …_4_stripes.png |
-| Female: claws | Fixed layer | Ready to import | F2.4 | …_5_claws.png (differs from the JP claws) |
-| Female: eyelids | Sleep and blinks | Ready to import | F2.4 | …_8_eyelids.png |
-| Male: base | JW skin | Ready to import | F2.4 | JW male/gallimimus_adult_male_JW_1_base.png |
-| Male: lighter colour | Colour layer | Ready to import | F2.4 | …_2_lighter-color.png |
-| Male: head light | Colour layer | Ready to import | F2.4 | …_3_head-light.png |
-| Male: body spots | Colour layer | Ready to import | F2.4 | …_4_body-spots.png |
-| Male: white | Colour layer | Ready to import | F2.4 | …_5_white.png |
-| Male: leg spots | Colour layer | Ready to import | F2.4 | …_6_leg-spots.png |
-| Male: eyelids | Sleep and blinks | Ready to import | F2.4 | …_11_eyelids.png |
-| Female: mouth | Fixed layer | Shared, artist to confirm | F2.4 | …_6_mouth.png, same bytes as the JP mouth |
-| Female: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | …_6_nostrils.png, same bytes as the JP nostrils |
-| Female: eyes | Fixed layer | Shared, artist to confirm | F2.4 | …_7_eyes.png, same bytes as the JP eyes |
-| Male: claws | Fixed layer | Shared, artist to confirm | F2.4 | …_7_claws.png, same bytes as the JP claws |
-| Male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | …_8_nostrils.png, same bytes as the JP nostrils |
-| Male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | …_9_mouth.png, same bytes as the JP mouth |
-| Male: eyes | Fixed layer | Shared, artist to confirm | F2.4 | …_10_eyes.png, same bytes as the JP eyes |
+| Female: base | JW skin | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/female/base.png |
+| Female: darker colour | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/female/darker-color.png |
+| Female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/female/belly.png |
+| Female: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/female/stripes.png |
+| Female: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/female/claws.png |
+| Female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/female/eyelids.png |
+| Male: base | JW skin | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/base.png |
+| Male: lighter colour | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/lighter-color.png |
+| Male: head light | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/head-light.png |
+| Male: body spots | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/body-spots.png |
+| Male: white | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/white.png |
+| Male: leg spots | Colour layer | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/leg-spots.png |
+| Male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/gallimimus/jw/male/eyelids.png |
+| Female: mouth | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/shared/mouth.png, same bytes as the JP mouth |
+| Female: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/shared/nostrils.png, same bytes as the JP nostrils |
+| Female: eyes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/shared/eyes.png, same bytes as the JP eyes |
+| Male: claws | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/male/claws.png, same bytes as the JP claws |
+| Male: nostrils | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/shared/nostrils.png, same bytes as the JP nostrils |
+| Male: mouth | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/shared/mouth.png, same bytes as the JP mouth |
+| Male: eyes | Fixed layer | Shared, artist to confirm | F2.4 | MOD/textures/entity/gallimimus/jw/shared/eyes.png, same bytes as the JP eyes |
+| Male: belly | Colour layer | No art needed | F2.4 | The layer `white` paints the belly |
 
 ### Animations
 

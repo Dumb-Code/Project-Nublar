@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acalfdoesnotgoalongwiththecompanionofanothermother",
+  "function": "projectnublar:acalfdoesnotgoalongwiththecompanionofanothermother",
+  "max_ticks": 700,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

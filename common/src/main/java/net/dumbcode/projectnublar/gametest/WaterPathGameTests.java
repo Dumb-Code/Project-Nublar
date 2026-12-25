@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfFollow;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -85,8 +86,8 @@ public final class WaterPathGameTests {
     /** The streams of the second search: a path over all four pays eight tolls. */
     private static final int[] STREAMS = {7, 10, 13, 16};
 
-    private static final BlockPos BEFORE_STREAMS = new BlockPos(4, FLOOR_Y, MIDDLE_ROW);
-    private static final BlockPos BEHIND_STREAMS = new BlockPos(18, FLOOR_Y, MIDDLE_ROW);
+    static final BlockPos BEFORE_STREAMS = new BlockPos(4, FLOOR_Y, MIDDLE_ROW);
+    static final BlockPos BEHIND_STREAMS = new BlockPos(18, FLOOR_Y, MIDDLE_ROW);
 
     /** The swim price with no gene, and the one of a second search: a quarter of it. */
     private static final float SWIM_PRICE = 8;
@@ -463,6 +464,7 @@ public final class WaterPathGameTests {
         LivingEntity prey = spawnPrey(helper, goal);
         LivingEntity otherPrey = spawnPrey(helper, goal);
         int[] ticks = new int[1];
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenIdle(LandPathGameTests.STAND_TICKS)
                 .thenExecuteFor(
@@ -481,14 +483,20 @@ public final class WaterPathGameTests {
                     plan(helper, walker, goal);
                     hunt(helper, hunter, prey);
                     assertRetries(helper, retries + 1, walker, hunter);
-                    // Another goal does not wait.
-                    plan(helper, walker, goal.north(6));
-                    hunt(helper, hunter, otherPrey);
-                    assertRetries(helper, retries + 2, walker, hunter);
-                    prey.discard();
-                    otherPrey.discard();
-                    end(helper, walker, hunter);
                 })
+                // Another goal does not wait for the 40 ticks, only for the next tick: a search
+                // of the animal failed in this one.
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            int retries = WATCH_TICKS / RETRY_TICKS;
+                            plan(helper, walker, goal.north(6));
+                            hunt(helper, hunter, otherPrey);
+                            assertRetries(helper, retries + 2, walker, hunter);
+                            prey.discard();
+                            otherPrey.discard();
+                            end(helper, walker, hunter);
+                        })
                 .thenSucceed();
     }
 
@@ -531,6 +539,7 @@ public final class WaterPathGameTests {
         List<LoggingRaptor> herd = List.of(first, second);
         herd.forEach(member -> member.setNoAi(false));
         formHerd(helper, herd);
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
@@ -545,6 +554,7 @@ public final class WaterPathGameTests {
                                                     == GroupManager.groupOf(second),
                                     "the two are no herd");
                             Vec3 far = helper.absoluteVec(Vec3.atBottomCenterOf(BEHIND_STREAMS));
+                            JourneyScenes.openGround(leaderOf(first, second));
                             helper.assertTrue(
                                     LeaderJourney.beginRoam(leaderOf(first, second), far),
                                     "the herd does not go");
@@ -580,6 +590,7 @@ public final class WaterPathGameTests {
         raptor.setOnGround(true);
         ServerLevel level = helper.getLevel();
         MoveToWalkTarget<Dinosaur> walk = new MoveToWalkTarget<>();
+        ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecute(() -> {
                     walkToDrink(helper, raptor, water, walk);
@@ -588,7 +599,7 @@ public final class WaterPathGameTests {
                 .thenExecuteAfter(
                         RETRY_TICKS + 1,
                         () -> {
-                            raptor.getNavigation().recomputePath();
+                            SearchControl.of(raptor).requestReplacement();
                             helper.assertValueEqual(raptor.retries(), 2, "after its new plan");
                             walk.doStop(level, raptor, level.getGameTime());
                         })
@@ -1235,7 +1246,7 @@ public final class WaterPathGameTests {
     // Blocks.
 
     /** One block of water in every row at each of {@link #STREAMS}. */
-    private static void fillStreams(GameTestHelper helper) {
+    static void fillStreams(GameTestHelper helper) {
         for (int x : STREAMS) {
             fillWater(helper, x, x, FIRST_ROW, LAST_ROW, 1);
         }

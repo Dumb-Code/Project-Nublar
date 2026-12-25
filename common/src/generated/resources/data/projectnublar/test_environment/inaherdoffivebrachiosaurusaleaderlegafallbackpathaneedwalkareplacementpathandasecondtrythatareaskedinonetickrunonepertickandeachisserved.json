@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "ai.path_budget_per_tick",
+  "value": "4"
+}

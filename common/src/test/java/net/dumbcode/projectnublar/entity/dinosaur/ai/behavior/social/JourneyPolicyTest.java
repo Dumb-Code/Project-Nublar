@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import java.util.List;
+import java.util.Random;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -14,6 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JourneyPolicyTest {
+
+    @Test
+    void theTriesOfALeaderToGetHomeCountAnewAfterAPauseOf400Ticks() {
+        assertEquals(5_000, JourneyPolicy.homecomingStart(JourneyPolicy.NO_TRY, JourneyPolicy.NO_TRY, 5_000));
+        assertEquals(5_000, JourneyPolicy.homecomingStart(5_000, 5_100, 5_500));
+        assertEquals(15_000, JourneyPolicy.homecomingStart(5_000, 5_100, 15_000), "a night outside");
+    }
 
     @Test
     void grazeMovesComeEvery20To40Seconds() {
@@ -47,17 +56,26 @@ class JourneyPolicyTest {
         // Lead, playtest fix P11: the P9 band (78-157) doubled.
         assertEquals(2D * 78D, JourneyPolicy.JOURNEY_MIN, 1.0E-9D);
         assertEquals(2D * 157D, JourneyPolicy.JOURNEY_MAX, 1.0E-9D);
-        assertFalse(JourneyPolicy.isJourneyDistance(155.9D));
-        assertTrue(JourneyPolicy.isJourneyDistance(156D));
-        assertTrue(JourneyPolicy.isJourneyDistance(314D));
-        assertFalse(JourneyPolicy.isJourneyDistance(314.1D));
         // A journey always leaves the herd area: 156 is more than 2R (54.9 for 20 Gallimimus at sqrt(6)).
         assertTrue(JourneyPolicy.JOURNEY_MIN > 2D * HerdArea.radius(20, 4.2D, 1.2D, HerdArea.HERD_AREA_SCALE));
-        // LeaderJourney samples its targets in this band (HerdArea.sampleRing).
-        for (double unit = 0.01D; unit < 1D; unit += 0.07D) {
-            HerdArea.Point point = HerdArea.sampleRing(10D, -5D, JourneyPolicy.JOURNEY_MIN, JourneyPolicy.JOURNEY_MAX, unit, unit);
-            assertTrue(JourneyPolicy.isJourneyDistance(Math.hypot(point.x() - 10D, point.z() + 5D)), "outside the band: " + point);
+    }
+
+    @Test
+    void theTargetThatALeaderPicksInOpenGroundIs156To314BlocksAway() {
+        Random random = new Random(1L);
+        double nearest = Double.MAX_VALUE;
+        double farthest = 0D;
+        for (int i = 0; i < 1000; i++) {
+            HerdArea.Point target = JourneyPolicy.farTarget(10D, 64D, -5D, random::nextDouble, (x, z) -> 64D);
+            assertNotNull(target);
+            double blocks = Math.hypot(target.x() - 10D, target.z() + 5D);
+            nearest = Math.min(nearest, blocks);
+            farthest = Math.max(farthest, blocks);
         }
+        assertTrue(nearest >= 156D && nearest < 160D, "the nearest is " + nearest);
+        assertTrue(farthest <= 314D && farthest > 310D, "the farthest is " + farthest);
+        assertNull(JourneyPolicy.farTarget(10D, 64D, -5D, random::nextDouble, (x, z) -> Double.NaN),
+                "with no ground for a first leg");
     }
 
     @Test
@@ -284,9 +302,8 @@ class JourneyPolicyTest {
 
     /** The trail's first point: a journey's trail starts at arc 0. */
     private static final double TRAIL_TAIL = 0D;
-    /** Open and tight travel spacing of a Gallimimus (personal space 2.2 + 2 and + 1). */
+    /** Open travel spacing of a body 1.2 wide (personal space 2.2 + 2). */
     private static final double OPEN = 4.2D;
-    private static final double TIGHT = 3.2D;
     /** How far a follower in its slot stands behind it: 1.06 lag at journey speed + the leader 1 block past the trail head. */
     private static final double IN_SLOT_LAG = 2.06D;
 
@@ -295,15 +312,24 @@ class JourneyPolicyTest {
      * follower stands {@link #IN_SLOT_LAG} plus {@code extraBehind[i]} behind its slot (straight trail).
      */
     private static JourneyPolicy.Tally tallyOf(double head, int followers, double[] extraBehind) {
-        double[] arcs = new double[followers];
-        double[] offsets = new double[followers];
-        TravelOrder.layout(head, followers, OPEN, TIGHT, arc -> 8D, arcs, offsets);
+        // Chest 1.2 and tail 3.0: rows OPEN apart. Width 1.2: lanes OPEN apart.
+        BodySpine.TrunkBox trunk = new BodySpine.TrunkBox(0D, 1D, 0D, 1D);
+        BodySpine spine = new BodySpine(1.2D, 1.2D, 0D, 3D, 0.6D, trunk, trunk);
+        TravelOrder.Size size = new TravelOrder.Size(spine, 1D, 1.2D, Double.NaN, Double.NaN);
+        TravelOrder.Rows rows = new TravelOrder.Rows(arc -> 8D);
+        rows.reserve(followers);
+        for (int i = 0; i < followers; i++) {
+            rows.setSize(i, size);
+        }
+        rows.start(head, size);
+        rows.lay(0, followers, 1D);
         JourneyPolicy.Tally tally = new JourneyPolicy.Tally();
         for (int i = 0; i < followers; i++) {
-            double depth = head - arcs[i];
-            double slot = Math.sqrt(depth * depth + offsets[i] * offsets[i]);
+            double depth = head - rows.arcOf(i);
+            double offset = rows.offsetOf(i);
+            double slot = Math.sqrt(depth * depth + offset * offset);
             double behind = depth + IN_SLOT_LAG + extraBehind[i];
-            tally.add(Math.sqrt(behind * behind + offsets[i] * offsets[i]), slot, arcs[i], TRAIL_TAIL);
+            tally.add(Math.sqrt(behind * behind + offset * offset), slot, rows.arcOf(i), TRAIL_TAIL);
         }
         return tally;
     }
@@ -477,12 +503,183 @@ class JourneyPolicyTest {
 
     @Test
     void aRoamingJourneyStartsOnlyInTheDayWithThreeQuartersStamina() {
-        // Ruling Q3: at least 75% of the maximum (150 of 200 for Gallimimus); ruling Q2: none from sunset.
+        // Ruling Q3: at least 75% of the maximum (150 of 200 for Gallimimus); F2.2: none from sunset.
         assertEquals(0.75D, JourneyPolicy.JOURNEY_MIN_STAMINA_FRACTION, 1.0E-9D);
-        assertTrue(JourneyPolicy.roamMayStart(false, 150F, 200F));
-        assertTrue(JourneyPolicy.roamMayStart(false, 200F, 200F));
-        assertFalse(JourneyPolicy.roamMayStart(false, 149.9F, 200F), "a failed try, retried as usual");
-        assertFalse(JourneyPolicy.roamMayStart(true, 200F, 200F), "not in the rest hours");
+        assertTrue(JourneyPolicy.roamMayStart(false, false, 150F, 200F));
+        assertTrue(JourneyPolicy.roamMayStart(false, false, 200F, 200F));
+        assertFalse(JourneyPolicy.roamMayStart(false, false, 149.9F, 200F), "a failed try, retried as usual");
+        assertFalse(JourneyPolicy.roamMayStart(true, false, 200F, 200F), "not in the rest hours");
+        assertFalse(JourneyPolicy.roamMayStart(false, true, 200F, 200F), "not after sunset");
+    }
+
+    // --- F2.2: night, packs, close-up, deep water ---
+
+    @Test
+    void aGrazeMoveToTheEdgeOfTheAreaTakesNobodyAlong() {
+        // Three Velociraptors: the spot is inside the area, and the middle of its block is 9.618
+        // blocks from the centre.
+        double radius = 9.605;
+        HerdArea.Point spot = new HerdArea.Point(51.6, 65.4);
+        assertTrue(HerdArea.inside(56, 57, radius, spot.x(), spot.z()));
+        assertFalse(JourneyPolicy.leadsOutOfArea(56, 57, radius, 51.5, 65.5, spot));
+        assertTrue(JourneyPolicy.leadsOutOfArea(56, 57, radius, 51.5, 65.5, null), "a need");
+        assertTrue(JourneyPolicy.leadsOutOfArea(56, 57, radius, 51.5, 66.5, spot), "elsewhere");
+        assertFalse(JourneyPolicy.leadsOutOfArea(56, 57, radius, 52.5, 64.5, null), "inside");
+    }
+
+    @Test
+    void aDayActiveSpeciesMayNotStartFromSunsetToMorning() {
+        SpeciesData herbivore = sleepsIn(ActivityWindow.DIURNAL);
+        assertFalse(JourneyPolicy.afterSunset(0L, herbivore), "morning");
+        assertFalse(JourneyPolicy.afterSunset(11_999L, herbivore), "the last tick of the day");
+        assertTrue(JourneyPolicy.afterSunset(12_000L, herbivore), "sunset");
+        assertFalse(JourneyPolicy.restHours(12_000L, herbivore), "it does not lie down yet: that is its sleep window");
+        assertTrue(JourneyPolicy.afterSunset(23_999L, herbivore), "before the morning");
+        assertTrue(JourneyPolicy.afterSunset(3L * 24_000L + 15_000L, herbivore), "each night");
+        assertFalse(JourneyPolicy.afterSunset(3L * 24_000L + 1_000L, herbivore), "each day");
+    }
+
+    @Test
+    void aSpeciesWithAnotherWindowKeepsItsSleepWindow() {
+        SpeciesData rex = sleepsIn(ActivityWindow.CATHEMERAL, new SleepWindow(16000, 21000), new SleepWindow(7000, 9000));
+        assertFalse(JourneyPolicy.afterSunset(13_000L, rex));
+        assertFalse(JourneyPolicy.restHours(13_000L, rex), "it may set off after sunset");
+        assertTrue(JourneyPolicy.restHours(17_000L, rex), "but not in its own sleep window");
+        assertFalse(JourneyPolicy.afterSunset(13_000L, sleepsIn(ActivityWindow.NOCTURNAL)));
+    }
+
+    /** Two looks of a pack, the second one as many ticks later as it takes. */
+    private static JourneyPolicy.Missing checked(boolean water, boolean food) {
+        JourneyPolicy.PackCheck check = new JourneyPolicy.PackCheck();
+        JourneyPolicy.Missing seen = JourneyPolicy.Missing.of(true, water, food);
+        JourneyPolicy.Missing first = check.look(1000L, seen);
+        return first != null ? first : check.look(1040L, seen);
+    }
+
+    @Test
+    void aPackWithFoodAndWaterStartsNoRoamingJourney() {
+        assertFalse(checked(true, true).isAny());
+        // Its water memory was empty only because it had just drunk: the second look finds the water.
+        JourneyPolicy.PackCheck check = new JourneyPolicy.PackCheck();
+        assertNull(check.look(1000L, JourneyPolicy.Missing.of(true, false, true)), "no answer after one look");
+        JourneyPolicy.Missing second = check.look(1040L, JourneyPolicy.Missing.of(true, true, true));
+        assertNotNull(second);
+        assertFalse(second.isAny());
+    }
+
+    @Test
+    void aPackThatLacksWaterOrFoodMayStartOne() {
+        assertEquals(new JourneyPolicy.Missing(true, false), checked(false, true));
+        assertEquals(new JourneyPolicy.Missing(false, true), checked(true, false));
+        assertEquals(new JourneyPolicy.Missing(true, true), checked(false, false));
+
+        JourneyPolicy.Missing water = new JourneyPolicy.Missing(true, false);
+        JourneyPolicy.PackCheck check = new JourneyPolicy.PackCheck();
+        assertNull(check.look(1000L, water));
+        assertNull(check.look(1020L, water), "the second look counts only 40 ticks later");
+        assertEquals(water, check.look(1040L, water));
+
+        // Another thing is missing at the second look: that thing needs a second look of its own.
+        assertNull(check.look(2000L, water));
+        assertNull(check.look(2040L, new JourneyPolicy.Missing(false, true)));
+        assertEquals(new JourneyPolicy.Missing(false, true), check.look(2080L, new JourneyPolicy.Missing(false, true)));
+
+        // A look of long ago says nothing about this place.
+        assertNull(check.look(3000L, water));
+        assertNull(check.look(3500L, water));
+        assertEquals(water, check.look(3540L, water));
+    }
+
+    @Test
+    void aPackOnItsWayStopsOnlyWhenNothingOfItIsMissingAnyMore() {
+        JourneyPolicy.Missing both = new JourneyPolicy.Missing(true, true);
+        assertTrue(both.isStillMissing(true, false));
+        assertTrue(both.isStillMissing(false, true));
+        assertFalse(both.isStillMissing(true, true));
+        assertFalse(new JourneyPolicy.Missing(true, false).isStillMissing(true, false), "it set off for water only");
+    }
+
+    @Test
+    void whenTheReachIsNotLoadedNothingIsMissing() {
+        assertFalse(JourneyPolicy.Missing.of(false, false, false).isAny());
+        assertTrue(JourneyPolicy.Missing.of(true, false, false).isAny());
+    }
+
+    @Test
+    void afterACheckOfAPackTheNextJourneyIsDueAfterANormalInterval() {
+        assertEquals(3400L, JourneyPolicy.nextJourneyAfterPackCheck(1000L, 0D));
+        long latest = JourneyPolicy.nextJourneyAfterPackCheck(1000L, 0.9999D);
+        assertTrue(latest >= 6999L && latest <= 7000L, "was " + latest);
+    }
+
+    @Test
+    void theHerdClosesUpForOneHundredToFourHundredTicks() {
+        assertFalse(JourneyPolicy.closeUpIsOver(99L, 0), "at least 100 ticks");
+        assertTrue(JourneyPolicy.closeUpIsOver(100L, 0));
+        assertFalse(JourneyPolicy.closeUpIsOver(399L, 1), "one member is late");
+        assertTrue(JourneyPolicy.closeUpIsOver(400L, 1));
+    }
+
+    @Test
+    void theLeaderWalksInlandUntilTheWholeHerdHasRoom() {
+        assertFalse(JourneyPolicy.isFarEnoughInland(9.9D, 5D, 6D), "2 body lengths at least");
+        assertTrue(JourneyPolicy.isFarEnoughInland(10D, 5D, 6D));
+        assertFalse(JourneyPolicy.isFarEnoughInland(19D, 5D, 20D), "the last slot of a large herd lies in the water");
+        assertFalse(JourneyPolicy.isFarEnoughInland(21.9D, 5D, 20D), "the last slot lies at the edge when the herd grows");
+        assertTrue(JourneyPolicy.isFarEnoughInland(22D, 5D, 20D));
+        assertEquals(16D, JourneyPolicy.blocksToWalkInland(6D, 5D, 20D), 1.0E-9D);
+    }
+
+    @Test
+    void aHeadingWithNoDryWayGivesTheNextOne() {
+        JourneyPolicy.StandHeight flat = (x, z) -> 64D;
+        JourneyPolicy.Leg first = JourneyPolicy.chooseLeg(0D, 64D, 0D, 200D, 0D, Double.NaN, flat, 0);
+        assertNotNull(first);
+        assertEquals(0, first.attempt());
+        JourneyPolicy.Leg second = JourneyPolicy.chooseLeg(0D, 64D, 0D, 200D, 0D, Double.NaN, flat, 1);
+        assertNotNull(second);
+        assertEquals(1, second.attempt());
+        assertEquals(24D * Math.sin(Math.toRadians(20D)), second.z(), 1.0E-9D);
+        JourneyPolicy.Leg last = JourneyPolicy.chooseLeg(0D, 64D, 0D, 200D, 0D, Double.NaN, flat, 4);
+        assertNotNull(last);
+        assertEquals(-24D * Math.sin(Math.toRadians(40D)), last.z(), 1.0E-9D);
+        assertNull(JourneyPolicy.chooseLeg(0D, 64D, 0D, 200D, 0D, Double.NaN, flat, 5), "five headings");
+        assertNull(JourneyPolicy.chooseLeg(0D, 64D, 0D, 12D, 5D, 63D, flat, 1), "a known target has one heading");
+    }
+
+    /** With turn 3 the headings are +40, -40, 0, +20 and -20 degrees. */
+    @Test
+    void aHeldLeaderBeginsWithTheNextHeadingAndTriesTheOthersAfterIt() {
+        JourneyPolicy.StandHeight flat = (x, z) -> 64D;
+        double[] degrees = {40D, -40D, 0D, 20D, -20D};
+        for (int attempt = 0; attempt < degrees.length; attempt++) {
+            JourneyPolicy.Leg leg = JourneyPolicy.chooseLeg(0D, 64D, 0D, 200D, 0D, Double.NaN, flat, attempt, 3);
+            assertNotNull(leg);
+            assertEquals(attempt, leg.attempt());
+            assertEquals(24D * Math.sin(Math.toRadians(degrees[attempt])), leg.z(), 1.0E-9D, "try " + attempt);
+        }
+        assertNull(JourneyPolicy.chooseLeg(0D, 64D, 0D, 200D, 0D, Double.NaN, flat, 5, 3), "five headings");
+    }
+
+    @Test
+    void aTurnedLegNearTheTargetIsNoLastLegAndTheTargetKeepsItsPlace() {
+        for (double knownY : new double[] {63D, Double.NaN}) {
+            JourneyPolicy.Leg beside = JourneyPolicy.chooseLeg(0D, 64D, 0D, 20D, 0D, knownY, (x, z) -> 63D, 0, 1);
+            assertNotNull(beside);
+            assertFalse(beside.last(), "the target does not move to it");
+            assertEquals(20D * Math.sin(Math.toRadians(20D)), beside.z(), 1.0E-9D);
+            JourneyPolicy.Leg straight = JourneyPolicy.chooseLeg(0D, 64D, 0D, 20D, 0D, knownY, (x, z) -> 63D, 4, 1);
+            assertNotNull(straight);
+            assertTrue(straight.last());
+            assertEquals(20D, straight.x(), 1.0E-9D);
+            assertEquals(63D, straight.y(), 1.0E-9D);
+        }
+    }
+
+    @Test
+    void aHeldLeaderNearItsTargetGoesStraightOn() {
+        assertFalse(JourneyPolicy.mayTurn(10D, 5D), "the one that holds it can stand at the target");
+        assertTrue(JourneyPolicy.mayTurn(10.1D, 5D));
     }
 
     @Test

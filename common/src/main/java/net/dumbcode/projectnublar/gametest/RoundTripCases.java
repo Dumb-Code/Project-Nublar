@@ -191,7 +191,18 @@ public final class RoundTripCases {
                         Dinosaur::diedCooked),
                 synced(IN_CONTAINER + "swimming", Dinosaur.IS_SWIMMING_STATE, List.of(true), false),
                 hatchPosition(),
-                raisedBy());
+                note("herd", UUIDUtil.CODEC, List.of(SOME_ID)),
+                note("herd_former", UUIDUtil.CODEC, List.of(SOME_ID)),
+                note("herd_former_since", Codec.LONG, List.of(5000L)),
+                note("herd_former_merged", Codec.BOOL, List.of(true)),
+                note("herd_social_factor", Codec.DOUBLE, List.of(1.25)),
+                note("herd_apart_since", Codec.LONG, List.of(5000L)),
+                note("herd_size", Codec.INT, List.of(12)),
+                note("herd_size_at", Codec.LONG, List.of(5000L)),
+                note("herd_reserved_since", Codec.LONG, List.of(5000L)),
+                raisedBy(),
+                note("companion", UUIDUtil.CODEC, List.of(SOME_ID)),
+                note("companion_apart_since", Codec.LONG, List.of(5000L)));
     }
 
     /** Returns the paths of all cases, each a root key or {@code projectnublar.<key>}. */

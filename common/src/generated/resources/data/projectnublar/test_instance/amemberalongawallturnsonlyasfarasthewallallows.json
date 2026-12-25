@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amemberalongawallturnsonlyasfarasthewallallows",
+  "function": "projectnublar:amemberalongawallturnsonlyasfarasthewallallows",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

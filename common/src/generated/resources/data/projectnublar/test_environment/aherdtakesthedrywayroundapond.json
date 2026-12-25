@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "water.swim_cost",
+  "value": "0.01"
+}

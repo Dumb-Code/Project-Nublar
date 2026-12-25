@@ -101,8 +101,9 @@ public class ModTagProvider {
     }
 
     /**
-     * The block tags: sandstone ore replaceables, thin water covers, ores, mining, relocation, and
-     * the ground kinds and plants of the vehicles.
+     * The block tags: sandstone ore replaceables, thin water covers, the gates that a dinosaur
+     * lines up with, the logs and the leaves that a big dinosaur breaks, ores, mining, relocation,
+     * and the ground kinds and plants of the vehicles.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -114,6 +115,9 @@ public class ModTagProvider {
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.SANDSTONE_ORE_REPLACEABLES, () -> Blocks.SANDSTONE);
             populateTag(TagInit.THIN_WATER_COVER, () -> Blocks.LILY_PAD);
+            tag(TagInit.ALIGNED_PASSAGES).addTag(BlockTags.FENCE_GATES);
+            tag(TagInit.CHARGE_BREAKABLE).addTag(BlockTags.LOGS);
+            tag(TagInit.DINOSAUR_BREAKABLE_LEAVES).addTag(BlockTags.LEAVES);
             for (Block ore : FossilBlocks.amberOres()) {
                 addOre(ore);
             }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:apenhalfoutsidetheloadedareareadsunknownandnochunkloads",
+  "function": "projectnublar:apenhalfoutsidetheloadedareareadsunknownandnochunkloads",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

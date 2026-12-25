@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.function.Predicate;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -12,7 +12,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Whether food can come to an animal that is near enough to eat it: a meal at a feeder and one at a
  * carcass ask the same. No full block, fence, wall, gate or electric fence lies on the shortest
- * line between the body and the food. Glass panes, iron bars, slabs and doors let the food through.
+ * line between the body and the food. Glass panes, iron bars, slabs and doors let the food through,
+ * and so do leaves that the animal goes through (D1115).
  *
  * <p>Cost: the blocks on that line, a few for an animal in eating reach. Ask for the distance
  * first.
@@ -50,7 +51,9 @@ public final class FoodWay {
     }
 
     private static boolean isFree(Dinosaur animal, AABB food, Predicate<BlockPos> holdsFood) {
-        AABB body = animal.getBoundingBox();
+        // From the whole body: a long neck reaches food above the torso.
+        AABB body = animal.bodyBoxInWorld();
+        BlockFilter filter = animal.blockFilter();
         Vec3 from = nearestPoint(body, food);
         Vec3 to = nearestPoint(food, body).lerp(from, LINE_END);
         return BlockGetter.traverseBlocks(
@@ -58,13 +61,15 @@ public final class FoodWay {
                 to,
                 animal.level(),
                 (level, cell) ->
-                        !holdsFood.test(cell) && holdsFoodBack(level, cell) ? Boolean.FALSE : null,
+                        !holdsFood.test(cell) && holdsFoodBack(level, cell, filter)
+                                ? Boolean.FALSE
+                                : null,
                 level -> Boolean.TRUE);
     }
 
-    private static boolean holdsFoodBack(BlockGetter level, BlockPos cell) {
-        return level.getBlockState(cell).isCollisionShapeFullBlock(level, cell)
-                || BodyFit.isFenceLike(level, cell);
+    private static boolean holdsFoodBack(BlockGetter level, BlockPos cell, BlockFilter filter) {
+        return BlockReads.isFullBlock(level, cell, level.getBlockState(cell), filter)
+                || BlockReads.isFenceLike(level, cell);
     }
 
     /**

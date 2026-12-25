@@ -182,7 +182,7 @@ class BrokenSkinSetsTest {
 
         for (String set : List.of(SkinSets.BASE, "own")) {
             Raptor raptor = Raptor.of(set, Gender.MALE);
-            assertEquals(2.1, raptor.correctedBaseBox().height(), 1.0E-6, set);
+            assertEquals(2.1, raptor.adultBodyBox().height(), 1.0E-6, set);
             assertEquals(2.1, raptor.standingTop() * raptor.adultScaleOffset(), 0.01, set);
         }
     }

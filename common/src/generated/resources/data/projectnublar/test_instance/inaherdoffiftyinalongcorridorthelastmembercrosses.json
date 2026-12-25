@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:inaherdoffiftyinalongcorridorthelastmembercrosses",
+  "function": "projectnublar:inaherdoffiftyinalongcorridorthelastmembercrosses",
+  "max_ticks": 7000,
+  "padding": 64,
+  "sky_access": true,
+  "structure": "projectnublar:herd_strip"
+}

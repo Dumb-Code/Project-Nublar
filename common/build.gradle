@@ -69,6 +69,11 @@ test {
             'neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftServerMixin.java'))
             .withPropertyName('settingsHook')
             .withPathSensitivity(PathSensitivity.RELATIVE)
+    // LoaderStopTest reads what the entry point of each loader does at the stop of a server.
+    inputs.files(rootProject.file('fabric/src/main/java/net/dumbcode/projectnublar/ProjectNublarFabric.java'),
+            rootProject.file('neoforge/src/main/java/net/dumbcode/projectnublar/event/NeoForgeGameEvents.java'))
+            .withPropertyName('loaderEntryPoints')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     // ArchitectureTest's frozen violations: the ones in the code when a rule was added, which do not
     // fail. A new one fails. A normal run removes the entries the code no longer has; commit the
     // smaller store. -PrefreezeArchitecture rewrites the store from the current code and so accepts

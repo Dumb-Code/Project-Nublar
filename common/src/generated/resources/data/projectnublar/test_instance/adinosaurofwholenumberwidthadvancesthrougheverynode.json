@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:adinosaurofwholenumberwidthadvancesthrougheverynode",
+  "function": "projectnublar:adinosaurofwholenumberwidthadvancesthrougheverynode",
+  "max_ticks": 3600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

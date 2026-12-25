@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amemberwaitingbehindamatedoesnot",
+  "function": "projectnublar:amemberwaitingbehindamatedoesnot",
+  "max_ticks": 700,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

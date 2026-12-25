@@ -445,6 +445,29 @@ class DinoAnimatorTest {
         assertInTheMiddleAfterFifteenTicks("call");
     }
 
+    /** The legs stand between two turns, and the second turn is over after 5 ticks. */
+    @Test
+    void theLegsStepInAShortTurnSoonAfterAnotherOne() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(40);
+        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, true);
+        stand(10);
+        assertPlays(this.legs, FEMALE, "move.walk");
+        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, false);
+        stand(2);
+
+        this.animal.setState(Dinosaur.TURNING_RIGHT_STATE, true);
+        stand(1);
+        assertPlays(this.legs, FEMALE, "move.walk");
+        stand(4);
+        this.animal.setState(Dinosaur.TURNING_RIGHT_STATE, false);
+        stand(1);
+        assertPlays(this.legs, FEMALE, "move.walk");
+    }
+
     /** A Tyrannosaurus that walks, awake, before the player looks away. */
     private void walkInView() throws IOException {
         load(FEMALE);

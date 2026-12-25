@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amemberwaitswhenonehasstoodinthegapfor250ticks",
+  "function": "projectnublar:amemberwaitswhenonehasstoodinthegapfor250ticks",
+  "max_ticks": 1400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

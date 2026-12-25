@@ -27,6 +27,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.RenderKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimationController;
@@ -89,6 +90,9 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private static final DataTicket<Matrix4f> EGG_CLIMB =
             DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
     private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
+    /** The height of the whole body, in blocks: the movement box of a tall animal ends below its back. */
+    private static final DataTicket<Float> BODY_HEIGHT =
+            DataTicket.create("projectnublar_dinosaur_body_height", Float.class);
 
     private static final Identifier LEADER_CROWN = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/misc/leader_crown.png");
     private static final float CROWN_SIZE = 0.6F;
@@ -145,6 +149,24 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
+     * The crosshair rests on a part of the body, not on the animal, where the body reaches out of the movement box
+     * ({@link DinosaurPart}). The name of the animal shows then too.
+     */
+    @Override
+    public boolean shouldShowName(Dinosaur animal, double distanceToCameraSq) {
+        Entity aimedAt = this.entityRenderDispatcher.crosshairPickEntity;
+        if (!(aimedAt instanceof DinosaurPart part) || part.getParent() != animal) {
+            return super.shouldShowName(animal, distanceToCameraSq);
+        }
+        this.entityRenderDispatcher.crosshairPickEntity = animal;
+        try {
+            return super.shouldShowName(animal, distanceToCameraSq);
+        } finally {
+            this.entityRenderDispatcher.crosshairPickEntity = aimedAt;
+        }
+    }
+
+    /**
      * Vanilla's product of the two scales ({@code LivingEntityRenderer}, {@code MobRenderer}). It is the size ratio in
      * both size modes ({@link Dinosaur#getAgeScale()}). A hatchling in its opening egg has no shadow, as the egg has
      * none. A dead animal and its carcass have none ({@link #DEAD}).
@@ -174,20 +196,24 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         if (climb != null) {
             renderState.addGeckolibData(EGG_CLIMB, climb);
         }
-        renderState.addGeckolibData(GROUP_LEADER, animatable.isGroupLeader());
+        boolean leads = animatable.isGroupLeader();
+        renderState.addGeckolibData(GROUP_LEADER, leads);
+        if (leads) {
+            renderState.addGeckolibData(BODY_HEIGHT, animatable.bodyBox().height());
+        }
         addMaskedPasses(animatable, renderState);
         addPose(animatable, renderState);
     }
 
     /**
      * Decides whether the animal takes a new pose in this frame, and tells its clips when it comes back into view. Its
-     * size is the box of its species at its size ratio in both size modes, never the live box.
+     * size is the body box of its species at its size ratio in both size modes, never the live box.
      */
     private void addPose(Dinosaur animal, LivingEntityRenderState state) {
         DrawnSkin drawn = animal.drawnSkin();
         FarPose.decide(drawn, animal.getId(), Math.sqrt(state.distanceToCameraSq),
                 this.entityRenderDispatcher.camera.getFov(),
-                FarPose.largestSide(animal.correctedBaseBox(), BodyMass.sizeRatio(animal)),
+                FarPose.largestSide(animal.adultBodyBox(), BodyMass.sizeRatio(animal)),
                 state.ageInTicks, FrameCount.now());
         state.addGeckolibData(FarPose.DRAWN, drawn);
         if (drawn.view() == DrawnSkin.View.BACK) {
@@ -406,10 +432,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         }
     }
 
-    /** A crown facing the camera just above the hitbox, at full brightness so it reads at night too. */
+    /** A crown facing the camera just above the body, at full brightness so it reads at night too. */
     private static void submitLeaderCrown(LivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
-        poseStack.translate(0.0F, renderState.boundingBoxHeight + CROWN_GAP + CROWN_SIZE / 2F, 0.0F);
+        poseStack.translate(0.0F, renderState.getGeckolibData(BODY_HEIGHT) + CROWN_GAP + CROWN_SIZE / 2F, 0.0F);
         poseStack.mulPose(camera.orientation);
         // On 26.2 the camera rotation turns the quad's front to the viewer with +x to the right, as vanilla's XP orb
         // uses it, so no flip: the 1.20.1 x flip now shows the back, which the text render type culls.

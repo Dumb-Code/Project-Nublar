@@ -31,7 +31,7 @@ class GroupCapacityTest {
     private static final Genes.Gene SOCIAL = gene("social");
 
     /** The Gallimimus {@code group_size_max}. */
-    private static final int GALLIMIMUS_MAX = 20;
+    private static final int GALLIMIMUS_MAX = 12;
 
     /** The Tyrannosaurus {@code group_size_max}. */
     private static final int TYRANNOSAURUS_MAX = 2;
@@ -55,11 +55,11 @@ class GroupCapacityTest {
 
     @Test
     void aSocialEditAndItsRollSetTheCapacity() {
-        // 20 × 1.5 × 1.08 = 32.4. The gene value alone (the reader before Task 7) gives 30.
+        // 12 × 1.5 × 1.08 = 19.44. The gene value alone (the reader before Task 7) gives 18.
         DinoData genome = new DinoData().withVariation(statFactors(Map.of(SOCIAL, 1.08)));
         genome.setGeneValue(SOCIAL, 50);
 
-        assertEquals(32, GroupManager.capacity(GALLIMIMUS_MAX, factorsOf(genome).factor(SOCIAL)));
+        assertEquals(19, GroupManager.capacity(GALLIMIMUS_MAX, factorsOf(genome).factor(SOCIAL)));
     }
 
     /**

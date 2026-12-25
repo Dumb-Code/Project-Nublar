@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aherdbrachiosaurusthatissteeredatafencedoesnotstepontoit",
+  "function": "projectnublar:aherdbrachiosaurusthatissteeredatafencedoesnotstepontoit",
+  "max_ticks": 1000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

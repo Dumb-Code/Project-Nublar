@@ -189,16 +189,32 @@ The lead's target of 2026-12-24: more than 100 fps at 1440p on Fancy, and as muc
 
 The numbers are the lowest and the highest of four runs, or of the runs that reached the view. Most of the lowest ones are from the last run, in which a flight recording ran in the first half.
 
-**The server while they walk.** The frames stay smooth, but the server does not keep up. A tick may take 50 ms:
+**The server while they walk.** A tick may take 50 ms. Before the new water and feeder search (`NearestBlock`, `SensorSpread`), each animal read 68,921 blocks for water and the same blocks again for a feeder, and animals that woke together searched in the same tick. Regular world, 1440p:
 
-| Walking, last 100 ticks | Median | 95 % | Longest |
-| --- | --- | --- | --- |
-| 100 Gallimimus, Fancy (12 chunks of simulation) | 9.4 ms | 450 ms | 534 ms |
-| 140 Gallimimus, Fancy | 10.6 ms | 638 ms | 702 ms |
-| 100 Gallimimus, every setting at its most (32 chunks) | 36.8 ms | 431 ms | 490 ms |
-| 140 Gallimimus, every setting at its most | 36.2 ms | 589 ms | 623 ms |
+| Walking | Tick at 95 %, before | Tick now: median / 95 % / longest | Over 50 ms, of 600 ticks | Ticks in a second | Fps now |
+| --- | --- | --- | --- | --- | --- |
+| 100 Gallimimus, Fancy (12 chunks of simulation) | 450 ms | 11 / 16 / 35 ms | 0 | 20 | 142 |
+| 140 Gallimimus, Fancy | 638 ms | 17 / 22 / 149 ms | 2 | 20 | 71 |
+| 100 Gallimimus, every setting at its most (32 chunks) | 431 ms | 45 / 55 / 566 ms | 100 | 20 | 53 |
+| 140 Gallimimus, every setting at its most | 589 ms | 37 / 49 / 70 ms | 20 | 20 | 54 |
 
-Standing animals with no AI give 8 ms at 95 % on Fancy. 64 % of the time of the server goes to two searches: each animal looks through 68,921 blocks for water and through the same blocks again for a feeder, and animals that wake together search in the same tick. F2.13 replaces both searches and spreads them ("Block scans and registries" and "Sensor offset" in the backlog, estimated there at 440 ms).
+With every setting at its most, the regular world with no dinosaur takes 39 ms at the median and 49 ms at 95 %. Flat world (`CrowdFlatWorldClientGameTest`), 1440p:
+
+| Walking | Tick now: median / 95 % / longest | Over 50 ms, of 600 ticks | Ticks in a second | Fps now |
+| --- | --- | --- | --- | --- |
+| 100 Gallimimus, Fancy | 7 / 10 / 20 ms | 0 | 20 | 161 |
+| 140 Gallimimus, Fancy | 9 / 13 / 27 ms | 0 | 20 | 93 |
+| 100 Gallimimus, every setting at its most | 18 / 27 / 91 ms | 3 | 20 | 101 |
+| 140 Gallimimus, every setting at its most | 14 / 26 / 34 ms | 0 | 20 | 96 |
+
+- "Before" covers the last 100 ticks of a walk, "now" all 600.
+- The fps are of one run. A flight recording ran in the regular world, and other work ran on the PC in a part of the flat run. The run before the new search had 111 to 123 fps for 140 walking animals on Fancy, with 75 % of them on their way at most.
+- An action of a player waits 72 ms or less in 95 % of the ticks on Fancy, and 112 ms with every setting at its most. This is worked out from the tick lengths (`ServerPace`).
+- The two block searches take 0.4 % of the time of the server now, before 64 %. The rest of the brain takes 14 %, collisions 19 %, all chunk ticks 28 %.
+- The tick in which a whole herd wakes takes 20 to 123 ms. The recording shows path searches there: all animals ask for a path at once. The path budget of F2.13 spreads them.
+- The tick of 566 ms is an autosave of the world, with slow writes to the disk. The tick of 149 ms has a pause of the Java memory clean-up in it and a PC at 82 to 99 % load; the rest of it is not explained.
+- The dearest search possible, which reads all 68,921 blocks, takes 0.8 ms.
+- 140 animals in one view are a stress test. In a park they stand in several paddocks, and most are out of view.
 
 "Every setting at its most" is the Fabulous preset with each slider of the video settings at its end: 32 chunks of render and of simulation distance, entity distance 500 %, clouds to 128 chunks, biome blend 15 x 15, anisotropic filter.
 
@@ -209,3 +225,27 @@ Standing animals with no AI give 8 ms at 95 % on Fancy. 64 % of the time of the 
 - With every setting at its most, the land of the regular world alone takes 6 to 8 ms of a frame. Each animal with colours of its own needs a draw of its own, so 140 of them cost most there.
 - One run differs from the next by up to a half. Compare medians of several runs before you say that a change made the game slower.
 
+## Herds on a journey (F2.2, 2026-12-24)
+
+One herd walks past the camera on a journey, with all others of the world as they are: `HerdTravelCostClientGameTest`, on the PC of the section above, 2560 x 1440, one run on a hidden desktop. Frame and tick times are median / 95 % / longest, in ms. 12 is the largest natural herd, and 36 walk in three bands. A stage begins when at least 80 % of the herd walk; "walking" is at its start and at its end.
+
+| World and settings | Herd | Walking | Fps | Frame | Server tick | Over 50 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Flat, Fancy, 16 chunks | none | - | 1,032 | 0.9 / 1.1 / 18.3 | 1.0 / 1.3 / 2.1 | 0 |
+|  | 12 | 10, 12 | 916 | 1.0 / 1.5 / 17.8 | 2.3 / 3.4 / 6.0 | 0 |
+|  | 36 | 30, 35 | 620 | 1.6 / 2.1 / 5.5 | 3.7 / 4.8 / 6.9 | 0 |
+| Flat, every setting at its most, 32 chunks | none | - | 236 | 4.2 / 5.3 / 26.4 | 5.4 / 6.6 / 8.4 | 0 |
+|  | 12 | 11, 12 | 233 | 4.3 / 5.2 / 10.0 | 6.5 / 7.4 / 11.7 | 0 |
+|  | 36 | 33, 36 | 241 | 4.1 / 5.2 / 9.5 | 8.3 / 9.8 / 12.3 | 0 |
+| Regular, Fancy, 16 chunks | none | - | 274 | 3.6 / 4.6 / 17.4 | 4.7 / 5.3 / 18.2 | 0 |
+|  | 12 | 11, 12 | 278 | 3.6 / 4.6 / 9.0 | 5.4 / 6.5 / 10.0 | 0 |
+|  | 36 | 33, 34 | 271 | 3.6 / 5.2 / 9.6 | 7.7 / 9.9 / 13.8 | 0 |
+| Regular, every setting at its most, 32 chunks | none | - | 132 | 7.4 / 11.0 / 28.9 | 22.9 / 29.1 / 42.0 | 0 |
+|  | 12 | 10, 12 | 144 | 6.0 / 10.7 / 14.5 | 26.4 / 32.7 / 79.3 | 1 |
+|  | 36 | 29, 36 | 131 | 7.3 / 11.0 / 16.1 | 25.9 / 31.7 / 36.6 | 0 |
+
+- The target of 100 fps is met in each view, and the server keeps 20 ticks in a second. The latency of the player was 0 ms.
+- In the regular world 36 walking animals cost about 1 % of the fps on Fancy, and no more than the difference between two views with every setting at its most.
+- The fps are worked out from the frame times, as in the sections above. Nothing was shown on a monitor, so a window that is seen can be slower.
+- The one tick over 50 ms falls on an autosave of the world, by the time of `level.dat_old`. An earlier run of the same day had a tick of 433 ms in the same view, also with an autosave in it.
+- With every setting at its most, 5 % of the frames of the regular world take 11 ms or more, also with no animal in view.

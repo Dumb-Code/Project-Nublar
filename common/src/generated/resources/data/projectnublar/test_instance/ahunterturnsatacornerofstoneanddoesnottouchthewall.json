@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahunterturnsatacornerofstoneanddoesnottouchthewall",
+  "function": "projectnublar:ahunterturnsatacornerofstoneanddoesnottouchthewall",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

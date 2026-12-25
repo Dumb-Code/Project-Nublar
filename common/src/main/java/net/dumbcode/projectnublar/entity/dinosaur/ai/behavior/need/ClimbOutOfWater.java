@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
@@ -19,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>Cost: a swimmer searches at most once in {@value #SEARCH_TICKS} ticks, and not while it is on
  * its way. A search reads the blocks round the animal and looks for a path 1 to 6 times. The
  * searches are spread over the ticks by the entity id, so {@value #SEARCH_TICKS} animals that fall
- * in together make about one search per tick.
+ * in together make about one search per tick. A search that is refused, because too many animals
+ * want a path now, goes on in the next tick.
  *
  * @param <E> the animal
  */
@@ -39,6 +41,9 @@ public class ClimbOutOfWater<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private static final double SPEED = 1.0;
 
     private long endTime;
+
+    /** Whether the last search was refused: then the next tick asks again. */
+    private boolean wasRefused;
 
     /** The end of the path that this behaviour walks, {@code null} for none. */
     private @Nullable BlockPos goal;
@@ -77,12 +82,13 @@ public class ClimbOutOfWater<E extends Dinosaur> extends ExtendedBehaviour<E> {
     protected void tick(E animal) {
         PathNavigation navigation = animal.getNavigation();
         boolean isSearchTick = (animal.level().getGameTime() + animal.getId()) % SEARCH_TICKS == 0;
-        if (!isSearchTick
+        if (!(isSearchTick || this.wasRefused)
                 || navigation.isInProgress()
                 || !(animal.getMoveControl() instanceof LedgeSwimmer swimmer)) {
             return;
         }
         Path path = swimmer.findPathToLedge();
+        this.wasRefused = path == null && SearchControl.isRefused(animal);
         if (path != null) {
             this.goal = path.getTarget();
             navigation.moveTo(path, SPEED);
@@ -96,6 +102,7 @@ public class ClimbOutOfWater<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected void stop(E animal) {
         this.goal = null;
+        this.wasRefused = false;
     }
 
     /** The navigation can plan the same way again, so the path is known by its goal. */

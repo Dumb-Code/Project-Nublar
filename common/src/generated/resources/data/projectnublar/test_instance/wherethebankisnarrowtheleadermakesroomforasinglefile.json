@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:wherethebankisnarrowtheleadermakesroomforasinglefile",
+  "function": "projectnublar:wherethebankisnarrowtheleadermakesroomforasinglefile",
+  "max_ticks": 6000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

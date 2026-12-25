@@ -92,7 +92,12 @@ public final class SwimTravel {
             state.probedFeet = feet;
             state.column =
                     WaterProbe.probe(
-                            animal.level(), feet, entry, height, ThinCover.readAsAir(animal));
+                            animal.level(),
+                            feet,
+                            entry,
+                            height,
+                            ThinCover.readAsAir(animal),
+                            animal.blockFilter());
         }
         SpeciesCoreConfig config = NublarConfig.species();
         double exit =
@@ -257,8 +262,9 @@ public final class SwimTravel {
      *   <li>An animal whose feet are in the block of a cover, because it came from the bank, breaks
      *       the covers under its box and goes into the water.
      *   <li>An animal in water breaks those that its box touches after the move, {@link
-     *       #COVER_REACH} to each side. It looks again only when its box is over other blocks or
-     *       its last move hit something.
+     *       #COVER_REACH} to each side. For the height the body counts, with the neck: in deep
+     *       water a Brachiosaurus wades with its back under the covers. It looks again only when
+     *       its box is over other blocks or its last move hit something.
      * </ul>
      *
      * @param motion the motion of this tick
@@ -282,7 +288,8 @@ public final class SwimTravel {
 
         AABB box = animal.getBoundingBox().move(motion).inflate(COVER_REACH, 0, COVER_REACH);
         int coverY = Mth.floor(state.column.waterTopY());
-        if (box.minY >= coverY + 1 || box.maxY <= coverY) {
+        double bodyTop = box.minY + animal.bodyBox().height();
+        if (box.minY >= coverY + 1 || bodyTop <= coverY) {
             return;
         }
         Cells cells = cellsUnder(box, coverY);
@@ -332,7 +339,16 @@ public final class SwimTravel {
             return false;
         }
         Mode mode = animal.waterMode();
-        return (mode == Mode.WADE || mode == Mode.SWIM) && !boat.hasEnoughSpaceFor(animal);
+        return (mode == Mode.WADE || mode == Mode.SWIM) && isTooWideFor(animal, boat);
+    }
+
+    /**
+     * Returns whether the body of an animal is too wide for a boat. Vanilla's {@code
+     * AbstractBoat.hasEnoughSpaceFor} compares the box by which the animal walks, which can be
+     * narrower than its body.
+     */
+    static boolean isTooWideFor(Dinosaur animal, AbstractBoat boat) {
+        return animal.bodyBox().width() >= boat.getBbWidth();
     }
 
     /**

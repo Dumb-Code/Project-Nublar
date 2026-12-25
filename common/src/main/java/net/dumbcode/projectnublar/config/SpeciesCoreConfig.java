@@ -7,8 +7,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * The keys of the server file ({@link NublarConfig#SERVER_FILE}) for the body of a dinosaur (F2.1
- * part A): growth, mass, death, water, path prices, the reverse and the jump. The server sends the
- * file to each client. {@link NublarConfig#species()} gives the one instance.
+ * part A): growth, mass, death, water, path prices, the reverse and the jump; and for its travel
+ * (F2.2): newcomers, companions, path searches, gates, the stuck rule and the pen check. The server
+ * sends the file to each client. {@link NublarConfig#species()} gives the one instance.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While no server file is
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
@@ -31,6 +32,10 @@ public final class SpeciesCoreConfig {
     private final ModConfigSpec.DoubleValue agilityTurnRateSpread;
     private final WaterKeys water;
     private final PathKeys path;
+    private final AttentionKeys attention;
+    private final CompanionKeys companion;
+    private final AiKeys ai;
+    private final RoomKeys room;
 
     /**
      * Defines the keys in the server spec. The server holder of {@link NublarConfig} calls it once.
@@ -49,6 +54,10 @@ public final class SpeciesCoreConfig {
         builder.pop();
         water = new WaterKeys(builder);
         path = new PathKeys(builder);
+        attention = new AttentionKeys(builder);
+        companion = new CompanionKeys(builder);
+        ai = new AiKeys(builder);
+        room = new RoomKeys(builder);
     }
 
     /**
@@ -334,6 +343,142 @@ public final class SpeciesCoreConfig {
         return read(movement.jumpGapTicks);
     }
 
+    /**
+     * Returns how far in blocks a herd animal notices a newcomer of its herd ({@code
+     * attention.newcomer_radius}), 0 to 48.
+     */
+    public double newcomerRadius() {
+        return read(attention.newcomerRadius);
+    }
+
+    /**
+     * Returns the most newcomers of one event that an animal looks for ({@code
+     * attention.newcomer_scan_max}), 0 to 64; 0 turns the looks off.
+     */
+    public int newcomerScanMax() {
+        return read(attention.newcomerScanMax);
+    }
+
+    /**
+     * Returns how far in blocks a young animal looks for a companion ({@code
+     * companion.pick_radius}), 4 to 48.
+     */
+    public double companionPickRadius() {
+        return read(companion.pickRadius);
+    }
+
+    /**
+     * Returns the distance in blocks up to which two companions count as together ({@code
+     * companion.together_radius}), 4 to 48.
+     */
+    public double companionTogetherRadius() {
+        return read(companion.togetherRadius);
+    }
+
+    /**
+     * Returns the most animals near it that a young animal checks in one search for a companion
+     * ({@code companion.pick_candidates}), 1 to 64.
+     */
+    public int companionPickCandidates() {
+        return read(companion.pickCandidates);
+    }
+
+    /**
+     * Returns the ticks between two searches of a young animal for a companion ({@code
+     * companion.pick_interval_ticks}), 20 to 2,400.
+     */
+    public int companionPickIntervalTicks() {
+        return read(companion.pickIntervalTicks);
+    }
+
+    /**
+     * Returns the ticks apart after which two companions are no longer companions ({@code
+     * companion.apart_ticks}), 0 to 2,400,000.
+     */
+    public int companionApartTicks() {
+        return read(companion.apartTicks);
+    }
+
+    /**
+     * Returns the most path searches of all dinosaurs of one level in one tick ({@code
+     * ai.path_budget_per_tick}), 1 to 1,000.
+     */
+    public int pathBudgetPerTick() {
+        return read(ai.pathBudgetPerTick);
+    }
+
+    /**
+     * Returns how near in blocks to the rest of its path a changed block makes an animal ask a new
+     * path ({@code ai.path.invalidate_range_blocks}), 0 to 16; 0 turns this off.
+     */
+    public double pathInvalidateRangeBlocks() {
+        return read(ai.pathInvalidateRangeBlocks);
+    }
+
+    /**
+     * Returns how many path points ahead an animal looks for an open gate ({@code
+     * ai.path.gate_lookahead_nodes}), 0 to 16; 0 turns the line-up off.
+     */
+    public int pathGateLookaheadNodes() {
+        return read(ai.pathGateLookaheadNodes);
+    }
+
+    /**
+     * Returns how far in blocks before an open gate an animal starts to line up with it ({@code
+     * ai.path.gate_align_blocks}), 0.5 to 8.
+     */
+    public double pathGateAlignBlocks() {
+        return read(ai.pathGateAlignBlocks);
+    }
+
+    /**
+     * Returns how far in blocks beside the middle of an open gate an animal may be to line up with
+     * it ({@code ai.path.gate_lateral_blocks}), 0.1 to 4.
+     */
+    public double pathGateLateralBlocks() {
+        return read(ai.pathGateLateralBlocks);
+    }
+
+    /**
+     * Returns how far in blocks the last step against being stuck moves an animal to a free place
+     * ({@code ai.stuck.snap_reach_blocks}), 0 to 4.
+     */
+    public double stuckSnapReachBlocks() {
+        return read(ai.stuckSnapReachBlocks);
+    }
+
+    /**
+     * Returns the most blocks of ground that the pen check of one level reads in one tick ({@code
+     * room.fill_cells_per_tick}), 16 to 16,384.
+     */
+    public int roomFillCellsPerTick() {
+        return read(room.fillCellsPerTick);
+    }
+
+    /**
+     * Returns the least ticks between two checks of a pen that changed ({@code
+     * room.refill_gap_ticks}), 20 to 2,400.
+     */
+    public int roomRefillGapTicks() {
+        return read(room.refillGapTicks);
+    }
+
+    /**
+     * Returns the room that each further adult of a herd needs, as a part of the first adult's room
+     * ({@code room.share_per_adult}), 0 to 4. Until F2.17 nothing reads it.
+     */
+    public double roomSharePerAdult() {
+        return read(room.sharePerAdult);
+    }
+
+    /**
+     * Returns the most room that a herd needs, as a multiple of the first adult's room ({@code
+     * room.herd_cap_factor}), 1 to 16. Until F2.17 nothing reads it.
+     */
+    public double roomHerdCapFactor() {
+        return read(room.herdCapFactor);
+    }
+
     private static int read(ModConfigSpec.IntValue setting) {
         return NublarConfig.SERVER_SPEC.isLoaded() ? setting.getAsInt() : setting.getDefault();
     }
@@ -589,6 +734,150 @@ public final class SpeciesCoreConfig {
                             "danger_fire_cost",
                             8.0,
                             "The path price of a place beside fire (BD-34).");
+            builder.pop();
+        }
+    }
+
+    /** The {@code attention} keys: the look at a newcomer of the herd. */
+    private static final class AttentionKeys {
+        private final ModConfigSpec.DoubleValue newcomerRadius;
+        private final ModConfigSpec.IntValue newcomerScanMax;
+
+        private AttentionKeys(ModConfigSpec.Builder builder) {
+            builder.push("attention");
+            newcomerRadius =
+                    builder.comment(
+                                    "How far in blocks an animal notices a newcomer that joins its",
+                                    "herd, and looks at it (D732). " + TUNED)
+                            .defineInRange("newcomer_radius", 28.0, 0.0, 48.0);
+            newcomerScanMax =
+                    builder.comment(
+                                    "The most newcomers that one animal looks for when animals",
+                                    "join its herd at once; 0 turns the looks off (D732).",
+                                    TUNED)
+                            .defineInRange("newcomer_scan_max", 8, 0, 64);
+            builder.pop();
+        }
+    }
+
+    /** The {@code companion} keys: the bond of two young animals. */
+    private static final class CompanionKeys {
+        private final ModConfigSpec.DoubleValue pickRadius;
+        private final ModConfigSpec.DoubleValue togetherRadius;
+        private final ModConfigSpec.IntValue pickCandidates;
+        private final ModConfigSpec.IntValue pickIntervalTicks;
+        private final ModConfigSpec.IntValue apartTicks;
+
+        private CompanionKeys(ModConfigSpec.Builder builder) {
+            builder.push("companion");
+            pickRadius =
+                    builder.comment(
+                                    "How far in blocks a young dinosaur looks for another young",
+                                    "one as its companion (D736). " + TUNED)
+                            .defineInRange("pick_radius", 16.0, 4.0, 48.0);
+            togetherRadius =
+                    builder.comment(
+                                    "The distance in blocks up to which a young dinosaur and its",
+                                    "companion count as together (D736). " + TUNED)
+                            .defineInRange("together_radius", 16.0, 4.0, 48.0);
+            pickCandidates =
+                    builder.comment(
+                                    "The most animals near it that a young dinosaur checks in one",
+                                    "search for a companion (D736). " + TUNED)
+                            .defineInRange("pick_candidates", 8, 1, 64);
+            pickIntervalTicks =
+                    builder.comment(
+                                    "The ticks between two searches of a young dinosaur for a",
+                                    "companion (D736). " + TUNED)
+                            .defineInRange("pick_interval_ticks", 200, 20, 2400);
+            apartTicks =
+                    builder.comment(
+                                    "The ticks that companions are apart before the bond ends",
+                                    "(24000 = one in-game day) (D736). " + TUNED)
+                            .defineInRange("apart_ticks", 24_000, 0, 2_400_000);
+            builder.pop();
+        }
+    }
+
+    /** The {@code ai} keys: the path searches, the line-up with open gates and the stuck rule. */
+    private static final class AiKeys {
+        private final ModConfigSpec.IntValue pathBudgetPerTick;
+        private final ModConfigSpec.DoubleValue pathInvalidateRangeBlocks;
+        private final ModConfigSpec.IntValue pathGateLookaheadNodes;
+        private final ModConfigSpec.DoubleValue pathGateAlignBlocks;
+        private final ModConfigSpec.DoubleValue pathGateLateralBlocks;
+        private final ModConfigSpec.DoubleValue stuckSnapReachBlocks;
+
+        private AiKeys(ModConfigSpec.Builder builder) {
+            builder.push("ai");
+            pathBudgetPerTick =
+                    builder.comment(
+                                    "The most path searches that all dinosaurs of one dimension",
+                                    "start in one tick. A refused dinosaur waits for its turn.",
+                                    TUNED)
+                            .defineInRange("path_budget_per_tick", 4, 1, 1000);
+            pathInvalidateRangeBlocks =
+                    builder.comment(
+                                    "How near in blocks to the rest of its path a changed block",
+                                    "must be to make a dinosaur look for a new path; 0 turns this",
+                                    "off. " + TUNED)
+                            .defineInRange("path.invalidate_range_blocks", 8.0, 0.0, 16.0);
+            pathGateLookaheadNodes =
+                    builder.comment(
+                                    "How many path points ahead a dinosaur looks for an open gate,",
+                                    "to line up with it; 0 turns the line-up off (BD-33).",
+                                    TUNED)
+                            .defineInRange("path.gate_lookahead_nodes", 4, 0, 16);
+            pathGateAlignBlocks =
+                    builder.comment(
+                                    "How far in blocks before an open gate a dinosaur starts to",
+                                    "walk straight at its middle (BD-33). " + TUNED)
+                            .defineInRange("path.gate_align_blocks", 3.0, 0.5, 8.0);
+            pathGateLateralBlocks =
+                    builder.comment(
+                                    "How far in blocks to the side of the middle of an open gate a",
+                                    "dinosaur may be to line up with it (BD-33). " + TUNED)
+                            .defineInRange("path.gate_lateral_blocks", 1.0, 0.1, 4.0);
+            stuckSnapReachBlocks =
+                    builder.comment(
+                                    "How far in blocks a stuck dinosaur is moved to a free place",
+                                    "when all else failed (BD-37), and at most 1.5 blocks up. "
+                                            + TUNED)
+                            .defineInRange("stuck.snap_reach_blocks", 1.5, 0.0, 4.0);
+            builder.pop();
+        }
+    }
+
+    /** The {@code room} keys: the check of the pen and the room that a herd needs. */
+    private static final class RoomKeys {
+        private final ModConfigSpec.IntValue fillCellsPerTick;
+        private final ModConfigSpec.IntValue refillGapTicks;
+        private final ModConfigSpec.DoubleValue sharePerAdult;
+        private final ModConfigSpec.DoubleValue herdCapFactor;
+
+        private RoomKeys(ModConfigSpec.Builder builder) {
+            builder.push("room");
+            fillCellsPerTick =
+                    builder.comment(
+                                    "The most blocks of ground that the check of the pens of one",
+                                    "dimension covers in one tick (BD-25). " + TUNED)
+                            .defineInRange("fill_cells_per_tick", 1024, 16, 16_384);
+            refillGapTicks =
+                    builder.comment(
+                                    "The least ticks between two checks of a pen after a block in",
+                                    "it changed (BD-25). " + TUNED)
+                            .defineInRange("refill_gap_ticks", 200, 20, 2400);
+            sharePerAdult =
+                    builder.comment(
+                                    "The room that each further adult of a herd needs, as a part",
+                                    "of the first adult's room (D774). Until F2.17 nothing reads",
+                                    "it. " + TUNED)
+                            .defineInRange("share_per_adult", 0.25, 0.0, 4.0);
+            herdCapFactor =
+                    builder.comment(
+                                    "The most room that a herd needs, as a multiple of the first",
+                                    "adult's room (D774). Until F2.17 nothing reads it. " + TUNED)
+                            .defineInRange("herd_cap_factor", 4.0, 1.0, 16.0);
             builder.pop();
         }
     }

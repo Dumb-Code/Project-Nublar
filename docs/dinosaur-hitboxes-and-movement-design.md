@@ -23,11 +23,11 @@
 - A dinosaur moves and finds paths with a box the size of its torso and legs. At tight corners, its neck and tail can overlap blocks. Then they bend away within their joint limits.
 - A wide dinosaur walks from node to node. It does not circle a node or spin on the spot.
 - On open ground, a dinosaur walks straight lines, not staircases. It does not cut corners into trunks.
-- In tight ground, a dinosaur stops, turns, then walks. In open ground, it slows while it turns.
+- In tight ground, a dinosaur stops, turns with slow small steps, then walks. In open ground, it walks its turns on a curve.
 - Herd mates keep space along their full snout-to-tail length. In corridors, the herd walks in single file.
 - A stuck dinosaur tries cheap recoveries first. As the last step, it snaps to a nearby clear spot.
-- With the default config, leaves never stop a dinosaur. Small species pass through leaves. Large species break leaves with the torso. Trunks stop calm animals, and a charging large animal breaks them.
-- An adult Brachiosaurus stays in open ground.
+- With the default config, leaves never stop a dinosaur. Small species pass through leaves. Large species break leaves with the torso when they run. Trunks stop calm animals, and a charging large animal breaks them.
+- An adult Brachiosaurus passes a gap 3 wide and 6 high. Trunks stop it.
 - Hits land on the visible head, neck, torso, legs and tail. A head hit hurts most. The attacker keeps kill credit.
 - Hit parts follow the real animations. An arrow aimed at a raised head hits the head.
 - A dinosaur grows smoothly. Its box, its parts and its model grow together.
@@ -133,19 +133,20 @@ The lead made these decisions after the research and the review. Each row gives 
 | In-line pitch | Chest rule by default: the follower's chest stays behind the tail tip ahead. Today's tight spacing applies in single file in a corridor, and for herds whose chest-rule column would outgrow the base trail. Values are per-species config, tuned in playtest (2026-10-10). | No value |
 | Trail guard | Trail capacity grows with the herd's single-file column. Animals past the trail tail follow the animal ahead (2026-10-10). | Fixed 128-block trail |
 | Last-resort snap | Allowed as the last rung of the stuck ladder, also when a player is near | Round 2 body text: no snap near players |
-| Brachiosaurus | Movement box 3.68 × 8.87. It stays out of forests. Playtests measure it in open ground. | — |
-| Large-species paths | At most one large-species path per herd per tick | — |
+| Brachiosaurus | Movement box 2.37 × 5.74. Trunks stop it. Playtests measure it in open ground. | — |
+| Large-species paths | A herd of a species 2 blocks wide or more gets one search of any kind per tick | — |
 
 ### Tree decisions
 
 | Topic | Ruling | Replaces |
 |---|---|---|
 | Leaves | Per-species config: pass, break or solid. Default: Brachiosaurus, Triceratops and adult T. rex break leaves. Gallimimus, Velociraptor and Dilophosaurus pass through. | Round 2 open question: passable leaves, block breaking, or neither |
-| What breaks leaves | Only the movement box, and only above a per-species growth cut-off. Head and neck pass through canopy leaves. | — |
+| What breaks leaves | Only the movement box, only at a run or a charge, and only from a per-species growth on: Tyrannosaurus and Triceratops 0.75, Brachiosaurus 0.5. Head and neck pass through canopy leaves. | — |
 | Logs | Large species break logs only when charging. Per-species config. | — |
 | Breakable blocks | A mod tag lists them. Player-placed leaves break too. | — |
 | `mobGriefing` off | A leaf-breaking species passes through leaves. Logs stay solid for every species, also when charging. Players design their parks with that in mind. | — |
-| Block filter | One per-species filter, used by five code paths | — |
+| Sight | A dinosaur sees through leaves. Each leaf block on the line takes 3 blocks from its sight range. | — |
+| Block filter | One per-species filter, used by every code path that reads blocks | — |
 
 ### Growth decisions
 
@@ -188,14 +189,14 @@ Measured from each geo file in the rest pose, with bone rotations applied, at ge
 
 **Part counts and boxes:**
 
-| Species | Render scale | Parts | Head | Neck | Torso | Tail | Legs | Movement box (W × H) | Today's box |
+| Species | Render scale | Parts | Head | Neck | Torso | Tail | Legs | Movement box (W × H) | Body box (W × H) |
 |---|---|---|---|---|---|---|---|---|---|
 | Gallimimus | 1.0 | 12 | 1 | 2 | 2 | 5 | 2 | 0.80 × 2.39 | 1.2 × 2.6 |
-| T. rex | 1.0 | 13 | 1 | 2 | 2 | 6 | 2 | 1.56 × 3.53 | 1 × 3 |
-| Triceratops | 2.0 | 12 | 1 | 1 | 2 | 4 | 4 | 2.19 × 4.25 | 2 × 3 |
-| Brachiosaurus | 2.5 | 17 | 1 | 4 | 2 | 6 | 4 | 3.68 × 8.87 | 2 × 3 |
-| Velociraptor | 0.6 | 12 | 1 | 2 | 2 | 5 | 2 | 0.67 × 1.53 | 0.6 × 0.6 |
-| Dilophosaurus | 0.5 | 11 | 1 | 2 | 2 | 4 | 2 | 0.56 × 1.44 | 1 × 1 |
+| T. rex | 1.0 | 13 | 1 | 2 | 2 | 6 | 2 | 1.56 × 3.81 | 1.56 × 4.0 |
+| Triceratops | 1.32 | 12 | 1 | 1 | 2 | 4 | 4 | 1.45 × 2.81 | 1.45 × 3.0 |
+| Brachiosaurus | 1.61 | 17 | 1 | 4 | 2 | 6 | 4 | 2.37 × 5.74 | 2.37 × 12.43 |
+| Velociraptor | 0.6 | 12 | 1 | 2 | 2 | 5 | 2 | 0.67 × 1.53 | 0.67 × 2.1 |
+| Dilophosaurus | 0.84 | 11 | 1 | 2 | 2 | 4 | 2 | 0.94 × 2.43 | 0.94 × 3.01 |
 
 **Part widths (blocks):**
 
@@ -210,21 +211,21 @@ Measured from each geo file in the rest pose, with bone rotations applied, at ge
 
 **Spine (posed rest model, adult, gene 0, render scale):**
 
-| Species | Length | Ahead of origin | Behind origin | Torso length | Length ÷ movement box width | Turn sweep radius |
-|---|---|---|---|---|---|---|
-| Gallimimus | 5.15 | 2.20 | 2.95 | 1.64 | 6.4 | about 2.95 |
-| T. rex | 10.13 | 3.94 | 6.19 | 2.54 | 6.5 | about 6.19 |
-| Triceratops | 11.16 | 5.28 | 5.88 | 5.02 | 5.1 | about 5.88 |
-| Brachiosaurus | 16.97 | 5.31 | 11.66 | 8.57 | 4.6 | about 11.66 |
-| Velociraptor | 4.62 | 1.52 | 3.10 | 1.14 | 6.9 | about 3.10 |
-| Dilophosaurus | 4.39 | 1.93 | 2.46 | 1.26 | 7.8 | about 2.46 |
+| Species | Length | Ahead of origin | Behind origin | Trunk length | Length ÷ movement box width | Turn sweep radius | Clear width of a full turn |
+|---|---|---|---|---|---|---|---|
+| Gallimimus | 5.15 | 2.20 | 2.95 | 1.63 | 6.4 | about 2.95 | 2.5 |
+| T. rex | 10.80 | 4.09 | 6.71 | 3.03 | 6.9 | about 6.71 | 4.0 |
+| Triceratops | 7.34 | 3.46 | 3.88 | 3.35 | 5.1 | about 3.88 | 4.0 |
+| Brachiosaurus | 10.96 | 3.45 | 7.51 | 5.55 | 4.6 | about 7.51 | 6.2 |
+| Velociraptor | 4.61 | 1.51 | 3.10 | 1.14 | 6.9 | about 3.10 | 1.4 |
+| Dilophosaurus | 7.37 | 3.24 | 4.13 | 2.14 | 7.8 | about 4.13 | 3.4 |
 
-The turn sweep radius is the larger of the two reaches (inference). Growth scales every value through the `scale` attribute.
+The turn sweep radius is the larger of the two reaches (inference). The trunk goes from chest to hip. The clear width counts the trunk only: neck, head and tail do not stop a turn. Growth scales every value. The table of part widths above holds values of older render scales; F2.6 measures them again.
 
 **Notes on the layouts:**
 
 - **Gallimimus.** The lead reviewed this layout. The torso and legs span 0.80 blocks, so the movement box is 0.80 wide. Leg parts extend 0.11 blocks past the box on each side. The lead accepts this, because parts do not collide. The model torso is 1.64 blocks long. The two torso parts span 1.52 blocks (z −1.195 to 0.325). The neck and tail parts cover the 0.05-block front edge and the 0.07-block rear edge, so no part of the torso stays uncovered.
-- **Brachiosaurus.** The legs spread 3.68 blocks, so the movement box is 3.68 wide. The neck stands almost vertical, so its four parts stack by height. A tall part keeps its square footprint, so height costs nothing when the body turns.
+- **Brachiosaurus.** The legs spread 2.35 blocks, so the movement box is 2.37 wide. The neck stands almost vertical, so its four parts stack by height. A tall part keeps its square footprint, so height costs nothing when the body turns.
 - **Triceratops.** The single head part covers the frill, so it is 3.8 blocks wide. The one neck part sits mostly inside the frill and the shoulders.
 - **Arms.** Velociraptor arms hang about 0.4 blocks below its torso parts. T. rex and Dilophosaurus arms sit mostly inside the torso parts.
 - **Dilophosaurus frill.** The head part covers the head without the frill. In the rest pose, the frill spreads 1.4 blocks wide.
@@ -540,12 +541,12 @@ All pitch values are per-species config values, tuned in playtest.
 
 | Species | Herd size | Pitch | Column at the chest rule |
 |---|---|---|---|
-| Gallimimus | 20 | 4.19 | 80 blocks |
-| T. rex | 5 | 7.88 | 32 blocks |
-| Triceratops | 5 | 8.86 | 35 blocks |
-| Brachiosaurus | 5 | 16.41 | 66 blocks |
+| Gallimimus | 20 | 4.18 | 79 blocks |
+| T. rex | 5 | 8.72 | 35 blocks |
+| Triceratops | 5 | 5.88 | 24 blocks |
+| Brachiosaurus | 5 | 10.59 | 42 blocks |
 | Velociraptor | 5 | 3.81 | 15 blocks |
-| Dilophosaurus | 5 | 3.48 | 14 blocks |
+| Dilophosaurus | 5 | 5.85 | 23 blocks |
 
 In a corridor the Gallimimus column is shorter. Today it is 19 × 3.2 = 61 blocks. With the 0.80 box it is 19 × 2.8 = 53 blocks.
 
@@ -586,11 +587,13 @@ One per-species `BlockFilter` answers pass, break or solid for each block state.
 
 | # | Code path | Use |
 |---|---|---|
-| 1 | `Entity.collide` | One mixin on both loaders |
+| 1 | The collision shape of a leaf block | One override on `LeavesBlock`, added by a mixin on both loaders. Lithium does not replace it, and other blocks pay nothing |
 | 2 | `BodyFit` | Fit, stand, ground and side-room tests ([BodyFit.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/BodyFit.java)) |
 | 3 | Node evaluator | Block typing for paths |
 | 4 | Sweep shortcut | The box sweep |
 | 5 | IK bend | The neck and tail bend test |
+| 6 | Jump test of `MoveControl` | No hop at low leaves |
+| 7 | Line of sight | A leaf shortens the sight and does not block it |
 
 Build the filter before the movement box work. One GameTest under a 3-high canopy tests all five paths. Today, `BodyFit` reads blocks through `noCollision`, and its Javadoc says that leaves "count as they are".
 
@@ -602,21 +605,21 @@ Build the filter before the movement box work. One GameTest under a 3-high canop
 |---|---|
 | Leaf mode | Per-species config: pass, break or solid. Tune in playtest. |
 | Default | Brachiosaurus, Triceratops and adult T. rex break leaves. Gallimimus, Velociraptor and Dilophosaurus pass through. |
-| What breaks | Only the movement box, and only above a per-species growth cut-off. Head and neck parts never break blocks. |
+| What breaks | Only the movement box, only at a run or a charge, and only from a per-species growth on. Head and neck parts never break blocks. An animal that walks passes the leaves, and they stay. |
 | Logs | Large species break logs only when charging. Per-species config. |
 | Breakable set | A mod tag lists the breakable blocks. Player-placed leaves break too. |
 | `mobGriefing` off | A leaf-breaking species passes through leaves. Logs stay solid for every species (lead decision, 2026-10-10). Players design their parks with that in mind. |
-| Trigger | Breaking runs only on `horizontalCollision`, as in Fossils. A 128-cell scan runs on contact. |
+| Trigger | Breaking does not wait for a collision, because leaves that let the body in give none. After each move at a run or a charge the animal breaks the leaves that its movement box overlaps. The breaks wait in one queue per dimension, at most 8 per tick. |
 
 One predicate decides both "break" and "pass through". On NeoForge, it asks `CommonHooks.canEntityDestroy`, as the dragon's `checkWalls` does. That hook can allow breaking with `mobGriefing` off. On Fabric, the predicate reads the `mobGriefing` game rule (inference from the dragon note). Precedents: Citadel passable leaves for the Alex's Mobs tiger ([CIT ICustomCollisions.java](https://github.com/AlexModGuy/Citadel/blob/badebf6505f56650fd770887329d82b1a88f3f79/src/main/java/com/github/alexthe666/citadel/server/entity/collision/ICustomCollisions.java#L22-L48)), and tagged block breaking for the Alex's Caves Luxtructosaurus ([AC LuxtructosaurusEntity.java L394-410](https://github.com/AlexModGuy/AlexsCaves/blob/0ab3c214b72c846c2c1ea713a37e2b4b3a00a9f5/src/main/java/com/github/alexmodguy/alexscaves/server/entity/living/LuxtructosaurusEntity.java#L394-L410)). Horizon Zero Dawn lets its largest machines smash trees only when angry or chasing ([Game Developer, HZD Part 2](https://www.gamedeveloper.com/design/behind-the-ai-of-horizon-zero-dawn-part-2-)).
 
 ### Brachiosaurus in open ground
 
-**In game:** an adult Brachiosaurus walks open plains and clearings. It does not enter forests. It needs gaps about 4 blocks wide.
+**In game:** an adult Brachiosaurus walks open plains and clearings. It passes a gap 3 wide and 6 high. A gap 2 wide gives it no path.
 
-- The movement box is 3.68 × 8.87 blocks. Every trunk stops it, because logs hold for calm animals.
-- Its node volume is `floor(w + 1)` × `floor(h + 1)` × `floor(w + 1)`. That is 4 × 9 × 4 = 144 cell reads per node (inference from the vanilla formula).
-- One path costs about 5 ms (review estimate). So a herd plans at most one large-species path per tick.
+- The movement box is 2.37 × 5.74 blocks. Every trunk stops it, because logs hold for calm animals.
+- Its node volume is `floor(w + 1)` × `floor(h + 1)` × `floor(w + 1)`. That is 3 × 6 × 3 = 54 cell reads per node.
+- A herd of a species 2 blocks wide or more gets one search of any kind per tick.
 - Playtests measure the Brachiosaurus in open ground only.
 
 ### Tuning values
@@ -847,7 +850,7 @@ All values are per server tick and are estimates, not measurements. Profile each
 | 9 | Baked tables as flat `float[]` | [Bake step](#the-bake-step) |
 | 10 | Yaw history as `float[]` | [Placement layers](#placement-layers) |
 | 11 | Culling box once per tick | [Identity and lookup](#identity-and-lookup) |
-| 12 | Leaf breaking only on `horizontalCollision` | [Trees](#trees-leaves-and-logs) |
+| 12 | Leaf breaking only at a run or a charge | [Trees](#trees-leaves-and-logs) |
 | 13 | Leg IK once per tick with `CollisionContext.empty()` | [Client leg IK](#client-leg-ik) |
 | 14 | Spread part refresh over the herd: one animal per tick when many cross the refresh step together | [Growth](#growth) |
 

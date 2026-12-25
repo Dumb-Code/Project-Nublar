@@ -284,9 +284,21 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return nearest;
     }
 
+    /**
+     * Returns whether a carcass with meat lies in the range in which a meat eater looks for one,
+     * for an animal that eats meat. It costs one entity query.
+     *
+     * @param level the level of the animal
+     * @param animal the animal
+     */
+    public static boolean isMeatInRange(ServerLevel level, Dinosaur animal) {
+        return new CarcassEntity.MeatDiet().hasMeat(animal)
+                && !carcassesInRange(level, animal).isEmpty();
+    }
+
     /** The carcasses with meat near the animal; an alone lab hatchling has only its home. */
     private static List<CarcassEntity> carcassesInRange(ServerLevel level, Dinosaur animal) {
-        AABB range = animal.getBoundingBox().inflate(Dinosaur.FOOD_ITEM_RANGE);
+        AABB range = animal.bodyBoxInWorld().inflate(Dinosaur.FOOD_ITEM_RANGE);
         return level.getEntitiesOfClass(
                 CarcassEntity.class,
                 range,
@@ -301,7 +313,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /** Whether the animal can bite now: the carcass is near, and nothing holds the meat back. */
     private static boolean inReach(Dinosaur animal, CarcassEntity carcass) {
-        return animal.getBoundingBox().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR
+        return animal.bodyBoxInWorld().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR
                 && FoodWay.isFreeToBody(animal, carcass);
     }
 }

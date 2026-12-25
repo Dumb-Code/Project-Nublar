@@ -547,12 +547,12 @@ final class FramePerformance implements AutoCloseable {
     /**
      * Times a view in which the animals move, so that no two frames need to draw the same passes.
      *
-     * @param frames the timed frames
+     * @param over says when there are enough frames
      * @param fewest how many of the timed animals each frame must draw at least
      */
-    void moving(String name, int frames, int fewest, Supplier<String> more) {
+    void moving(String name, Check over, int fewest, Supplier<String> more) {
         begin(name);
-        until((_, count) -> count >= frames);
+        until(over);
         this.context.runOnClient(_ ->
                 require(
                         this.stage.fewestAnimals >= fewest,

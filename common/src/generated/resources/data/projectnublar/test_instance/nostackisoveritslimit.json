@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:nostackisoveritslimit",
+  "function": "projectnublar:nostackisoveritslimit",
+  "max_ticks": 40,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

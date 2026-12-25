@@ -95,6 +95,28 @@ public final class SpeciesValidation {
     /** The turn rates of an adult and of a hatchling, in degrees per tick. */
     private static final double MIN_TURN_RATE = 2;
     private static final double MAX_TURN_RATE = 30;
+    private static final double MAX_TURN_RADIUS_BLOCKS = 32;
+    private static final double MIN_STEP_HEIGHT_BLOCKS = 0.5;
+    private static final double MAX_STEP_HEIGHT_BLOCKS = 4;
+    private static final int MIN_PATH_NODE_CAP = 50;
+    private static final int MAX_PATH_NODE_CAP = 2000;
+    private static final double MAX_GROWTH = 1;
+    private static final double MAX_BAND_GAP_BLOCKS = 24;
+    /** A bound for a typing error, not a balance value: as far as the longest reach of a body. */
+    private static final double MAX_PITCH_BLOCKS = 32;
+    private static final String PITCH_RULE = "above 0 and at most " + MAX_PITCH_BLOCKS;
+    /** The largest reach and half width of {@code body.spine}, in blocks. */
+    private static final double MAX_REACH_BLOCKS = 32;
+    /** How far the centre of a trunk box lies from the origin at most, and its largest side. */
+    private static final double MAX_TRUNK_BLOCKS = 16;
+
+    /**
+     * The lowest and the highest edge of a trunk box from the feet. Each block row between them is
+     * read when the animal turns.
+     */
+    private static final double MIN_TRUNK_HEIGHT = -16;
+    private static final double MAX_TRUNK_HEIGHT = 32;
+    private static final String TRUNK_SIDE_RULE = "above 0 and at most " + MAX_TRUNK_BLOCKS;
     /** The least tracking range, in chunks: with 0, no player gets the animal. */
     private static final int MIN_TRACKING_RANGE_CHUNKS = 1;
     /**
@@ -239,9 +261,19 @@ public final class SpeciesValidation {
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
      * {@code body.adult_mass_kg} 0.1 to 200,000, {@code body.acceleration_ticks} 1 to 200,
-     * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; both turn rates 2 to
+     * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; the four reaches and
+     * the half width of {@code body.spine} 0 to 32, and in each of its trunk boxes {@code ahead}
+     * -16 to 16, {@code side} above 0 and at most 16, {@code bottom} and {@code top} -16 to 32,
+     * and {@code bottom} below {@code top};
+     * {@code group.band_limit} and {@code group.band_size} at least 2, and the size at most the
+     * limit; {@code group.band_gap_blocks} 0 to 24; {@code group.pitch_open_blocks} and
+     * {@code group.pitch_tight_blocks} above 0 and at most 32; both turn rates 2 to
      * 30; {@code movement.walk_speed} 0.5 to 8 and {@code movement.run_speed} 0.5 to 12, both or
      * neither, and the run at least as fast as the walk;
+     * {@code movement.turn_radius_blocks} and {@code movement.walk_turn_radius_blocks} 0 to 32,
+     * {@code movement.adult_step_height_blocks} 0.5
+     * to 4, {@code movement.path_node_cap} 50 to 2,000 and
+     * {@code movement.leaves.break_from_growth} 0 to 1;
      * {@code behaviour.tracking_range_chunks} 1 to 32;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
      * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
@@ -499,6 +531,25 @@ public final class SpeciesValidation {
             breaks.add("group.dominance_weights", sum,
                     "age, size and aggression sum to 1 (to " + WEIGHT_SUM_TOLERANCE + ")");
         }
+        checkBands(group, breaks);
+        breaks.within("group.band_gap_blocks", group.bandGapBlocks(), 0, MAX_BAND_GAP_BLOCKS);
+        group.pitchOpenBlocks().ifPresent(pitch -> breaks.aboveZeroAtMost(
+                "group.pitch_open_blocks", pitch, MAX_PITCH_BLOCKS, PITCH_RULE));
+        group.pitchTightBlocks().ifPresent(pitch -> breaks.aboveZeroAtMost(
+                "group.pitch_tight_blocks", pitch, MAX_PITCH_BLOCKS, PITCH_RULE));
+    }
+
+    /** A herd of the limit is one band, so a band is never larger than the limit. */
+    private static void checkBands(SpeciesData.Group group, Breaks breaks) {
+        String limitField = "group.band_limit";
+        String sizeField = "group.band_size";
+        group.bandLimit().ifPresent(
+                limit -> breaks.atLeast(limitField, limit, SpeciesData.Group.MIN_BAND_SIZE));
+        group.ownBandSize().ifPresent(size -> {
+            breaks.atLeast(sizeField, size, SpeciesData.Group.MIN_BAND_SIZE);
+            group.bandLimit().ifPresent(
+                    limit -> breaks.minNotAboveMax(sizeField, size, limitField, limit));
+        });
     }
 
     private static void checkBreeding(SpeciesData.Breeding breeding, Breaks breaks) {
@@ -638,6 +689,7 @@ public final class SpeciesValidation {
         body.adultMassKg().ifPresent(mass -> breaks.within("body.adult_mass_kg", mass,
                 WeightClass.MIN_ADULT_MASS_KG, WeightClass.MAX_ADULT_MASS_KG));
         checkBodyValues(body.accelerationTicks(), body.wadeShare(), body.waterline(), breaks);
+        body.spine().ifPresent(spine -> checkSpine(spine, breaks));
     }
 
     private static void checkBodyValues(Optional<Integer> accelerationTicks,
@@ -651,12 +703,45 @@ public final class SpeciesValidation {
                 WeightClass.MIN_WATERLINE, WeightClass.MAX_WATERLINE));
     }
 
+    private static void checkSpine(BodySpine spine, Breaks breaks) {
+        String path = "body.spine.";
+        breaks.within(path + "nose_reach", spine.noseReach(), 0, MAX_REACH_BLOCKS);
+        breaks.within(path + "chest_reach", spine.chestReach(), 0, MAX_REACH_BLOCKS);
+        breaks.within(path + "hip_reach", spine.hipReach(), 0, MAX_REACH_BLOCKS);
+        breaks.within(path + "tail_reach", spine.tailReach(), 0, MAX_REACH_BLOCKS);
+        breaks.within(path + "half_width", spine.halfWidth(), 0, MAX_REACH_BLOCKS);
+        List<BodySpine.TrunkBox> trunk = spine.trunk();
+        for (int i = 0; i < trunk.size(); i++) {
+            BodySpine.TrunkBox box = trunk.get(i);
+            String field = path + "trunk[" + i + "].";
+            breaks.within(field + "ahead", box.ahead(), -MAX_TRUNK_BLOCKS, MAX_TRUNK_BLOCKS);
+            breaks.aboveZeroAtMost(field + "side", box.side(), MAX_TRUNK_BLOCKS, TRUNK_SIDE_RULE);
+            breaks.within(field + "bottom", box.bottom(), MIN_TRUNK_HEIGHT, MAX_TRUNK_HEIGHT);
+            breaks.within(field + "top", box.top(), MIN_TRUNK_HEIGHT, MAX_TRUNK_HEIGHT);
+            breaks.below(field + "bottom", box.bottom(), field + "top", box.top());
+        }
+    }
+
     private static void checkMovement(SpeciesData.Movement movement, Breaks breaks) {
         breaks.within("movement.turn_rate_deg_per_tick", movement.turnRateDegPerTick(),
                 MIN_TURN_RATE, MAX_TURN_RATE);
         movement.ownHatchlingTurnRate().ifPresent(rate -> breaks.within(
                 "movement.hatchling_turn_rate_deg_per_tick", rate, MIN_TURN_RATE, MAX_TURN_RATE));
         checkBodySpeeds(movement.walkSpeed(), movement.runSpeed(), breaks);
+        breaks.within("movement.turn_radius_blocks", movement.turnRadiusBlocks(), 0,
+                MAX_TURN_RADIUS_BLOCKS);
+        breaks.within("movement.walk_turn_radius_blocks", movement.walkTurnRadiusBlocks(), 0,
+                MAX_TURN_RADIUS_BLOCKS);
+        movement.adultStepHeightBlocks().ifPresent(step -> breaks.within(
+                "movement.adult_step_height_blocks", step, MIN_STEP_HEIGHT_BLOCKS,
+                MAX_STEP_HEIGHT_BLOCKS));
+        int nodeCap = movement.pathNodeCap();
+        if (nodeCap < MIN_PATH_NODE_CAP || nodeCap > MAX_PATH_NODE_CAP) {
+            breaks.add("movement.path_node_cap", nodeCap,
+                    "within " + MIN_PATH_NODE_CAP + " to " + MAX_PATH_NODE_CAP);
+        }
+        breaks.within("movement.leaves.break_from_growth", movement.leaves().breakFromGrowth(), 0,
+                MAX_GROWTH);
     }
 
     /** A file has both speeds or neither, and an animal never runs slower than it walks. */
@@ -1048,6 +1133,12 @@ public final class SpeciesValidation {
             if (Double.isFinite(min.doubleValue()) && Double.isFinite(max.doubleValue())
                     && min.doubleValue() > max.doubleValue()) {
                 add(minField, min, "at most " + maxField + " (" + max + ")");
+            }
+        }
+
+        void below(String field, double value, String highField, double high) {
+            if (Double.isFinite(value) && Double.isFinite(high) && value >= high) {
+                add(field, value, "below " + highField + " (" + high + ")");
             }
         }
 

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "projectnublar:species_records"
+    },
+    {
+      "type": "projectnublar:server_config",
+      "path": "ai.path_budget_per_tick",
+      "value": "4"
+    },
+    {
+      "type": "projectnublar:growth_clock"
+    },
+    {
+      "type": "minecraft:game_rules",
+      "rules": {
+        "minecraft:max_entity_cramming": 0
+      }
+    }
+  ]
+}

@@ -72,7 +72,7 @@ public class ChallengeGroupLeader<E extends Dinosaur> extends ExtendedBehaviour<
         }
         ServerLevel level = (ServerLevel) entity.level();
         Dinosaur leader = GroupManager.leaderOf(group, level);
-        double range = CONTEST_RANGE + 2D * entity.getBbWidth();
+        double range = CONTEST_RANGE + 2D * entity.spacingWidth();
         if (leader == null || leader == entity || !entity.isIdle() || !leader.isIdle()
                 || entity.distanceToSqr(leader) > range * range
                 || !group.challenge(entity.getUUID(), this.margin, GroupManager.roster(level))) {

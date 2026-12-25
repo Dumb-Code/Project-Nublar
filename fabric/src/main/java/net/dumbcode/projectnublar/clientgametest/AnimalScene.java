@@ -333,14 +333,15 @@ final class AnimalScene {
     static AABB modelBox(Dinosaur animal) {
         EntityDimensions bounds = animal.modelBounds();
         double half = bounds.width() * animal.scaleFactor() / 2;
+        double halfBody = animal.bodyBox().width() / 2;
         Vec3 feet = animal.position();
         return new AABB(
                 feet.x - half,
                 feet.y,
-                feet.z - animal.getBbWidth() / 2,
+                feet.z - halfBody,
                 feet.x + half,
                 feet.y + bounds.height() * animal.scaleFactor(),
-                feet.z + animal.getBbWidth() / 2);
+                feet.z + halfBody);
     }
 
     /** Returns the names of the clips that the client plays on an animal now. */
@@ -351,7 +352,9 @@ final class AnimalScene {
         for (AnimationController<Dinosaur> controller :
                 manager.getAnimationControllers().values()) {
             RawAnimation raw = controller.getCurrentRawAnimation();
-            if (controller.getPlayState() == PlayState.CONTINUE && raw != null) {
+            // The stance holds the legs of a standing animal. It plays no clip of the files.
+            boolean isStance = controller.getName().equals("stance");
+            if (controller.getPlayState() == PlayState.CONTINUE && raw != null && !isStance) {
                 names.add(raw.getAnimationStages().getFirst().animationName());
             }
         }
@@ -366,7 +369,7 @@ final class AnimalScene {
                         animal.getX(),
                         animal.getY(),
                         animal.getZ(),
-                        animal.getBbHeight(),
+                        animal.bodyBox().height(),
                         animal.getYRot(),
                         animal.yBodyRot,
                         animal.getEntityData().get(Dinosaur.IS_SWIMMING_STATE),

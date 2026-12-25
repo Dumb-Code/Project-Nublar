@@ -258,6 +258,7 @@ public final class LivingSwimmerGameTests {
                             for (Dinosaur animal : herd) {
                                 if (GroupManager.isLeader(animal)) {
                                     Vec3 goal = new Vec3(56.5, FLOOR_Y, MIDDLE + 0.5);
+                                    JourneyScenes.openGround(animal);
                                     helper.assertTrue(
                                             LeaderJourney.beginRoam(
                                                     animal, helper.absoluteVec(goal)),

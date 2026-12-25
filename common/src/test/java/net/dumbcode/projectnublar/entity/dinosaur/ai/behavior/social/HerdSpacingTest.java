@@ -94,39 +94,19 @@ class HerdSpacingTest {
     }
 
     @Test
-    void theLeaderIsNeverAskedToMakeWay() {
-        // Spec "Who yields: leader first": followers go round a standing leader or wait, whatever it does.
+    void aLeaderThatOnlyGrazesIsAskedByAMemberOnItsOwnPath() {
+        assertFalse(HerdSpacing.leaderGoesFirst(HerdState.GRAZE, false, true));
+        assertTrue(HerdSpacing.leaderGoesFirst(HerdState.TRAVEL, false, true), "on a journey");
+        assertTrue(HerdSpacing.leaderGoesFirst(HerdState.GRAZE, true, true), "on a walk of its own");
+        assertTrue(HerdSpacing.leaderGoesFirst(HerdState.GRAZE, false, false), "a steered member goes round it");
+    }
+
+    @Test
+    void aLeaderThatGoesFirstIsNeverAskedToMakeWay() {
+        // Spec "Who yields: leader first": followers go round a standing leader or wait.
         assertFalse(HerdSpacing.asksToMakeWay(true, false, false, false));
         assertFalse(HerdSpacing.asksToMakeWay(true, false, false, true));
         assertFalse(HerdSpacing.asksToMakeWay(true, false, true, true));
-    }
-
-    @Test
-    void headingStraightAtAStandingBodyCrowds() {
-        assertTrue(HerdSpacing.wouldCrowd(0D, 0D, 0D, 0.5D, 0D, 6D, 0D, 0D, 3D, 10));
-    }
-
-    @Test
-    void passingWideDoesNotCrowd() {
-        assertFalse(HerdSpacing.wouldCrowd(0D, 0D, 0D, 0.5D, 4D, 3D, 0D, 0D, 3D, 10));
-    }
-
-    @Test
-    void steppingAwayWhenAlreadyTooCloseIsAllowed() {
-        assertFalse(HerdSpacing.wouldCrowd(0D, 0D, -0.3D, 0D, 1D, 0D, 0D, 0D, 3D, 10));
-        assertTrue(HerdSpacing.wouldCrowd(0D, 0D, 0.3D, 0D, 1D, 0D, 0D, 0D, 3D, 10));
-    }
-
-    @Test
-    void standingStillNeverCrowds() {
-        assertFalse(HerdSpacing.wouldCrowd(0D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, 3D, 10));
-    }
-
-    @Test
-    void stepCrowdsOnlyWhenGettingCloser() {
-        assertTrue(HerdSpacing.stepCrowds(0D, 0D, 0D, 0.6D, 0D, 2.5D, 3D));
-        assertFalse(HerdSpacing.stepCrowds(0D, 0D, 0D, -0.6D, 0D, 2.5D, 3D));
-        assertFalse(HerdSpacing.stepCrowds(0D, 0D, 0D, 0.6D, 0D, 10D, 3D));
     }
 
     @Test
@@ -141,6 +121,16 @@ class HerdSpacingTest {
         Vec3 away = HerdSpacing.away(List.of(new HerdSpacing.Neighbour(1D, 0D, 3D), new HerdSpacing.Neighbour(-1D, 0D, 3D)));
         assertEquals(0D, away.x, EPSILON);
         assertEquals(1D, Math.abs(away.z), EPSILON);
+    }
+
+    @Test
+    void theWaysOutAreStraightAwayBothSidesAndBack() {
+        Vec3 away = new Vec3(1D, 0D, 0D);
+        assertEquals(away, HerdSpacing.wayOut(away, 0));
+        assertEquals(0D, HerdSpacing.wayOut(away, 1).dot(away), 1.0E-9D);
+        assertEquals(-1D, HerdSpacing.wayOut(away, 1).dot(HerdSpacing.wayOut(away, 2)), 1.0E-9D);
+        assertEquals(-1D, HerdSpacing.wayOut(away, 3).dot(away), 1.0E-9D);
+        assertEquals(away, HerdSpacing.wayOut(away, 4));
     }
 
     @Test

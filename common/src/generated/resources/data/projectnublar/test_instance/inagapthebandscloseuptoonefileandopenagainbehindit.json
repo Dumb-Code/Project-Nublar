@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:inagapthebandscloseuptoonefileandopenagainbehindit",
+  "function": "projectnublar:inagapthebandscloseuptoonefileandopenagainbehindit",
+  "max_ticks": 3400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

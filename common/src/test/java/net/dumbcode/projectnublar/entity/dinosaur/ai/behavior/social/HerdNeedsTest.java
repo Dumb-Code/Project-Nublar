@@ -63,4 +63,86 @@ class HerdNeedsTest {
         assertFalse(HerdNeeds.sleepsNow(true, false, true, false, true),
                 "its herd travels: a roaming leader lies down through the journey pause, an urgent trip ends first");
     }
+
+    /** A young has no rest spot, where a member gets its sign to lie down. */
+    @Test
+    void aYoungSleepsOnAJourneyWhileTheLeaderRests() {
+        assertTrue(HerdNeeds.sleepsWithLeader(JourneyPolicy.Pause.REST, false));
+        assertFalse(HerdNeeds.sleepsWithLeader(JourneyPolicy.Pause.REST, true), "the leader gets up");
+        assertFalse(HerdNeeds.sleepsWithLeader(JourneyPolicy.Pause.NONE, false), "the herd walks");
+    }
+
+    // --- F2.2 (D36): each need has its own permission on a journey ---
+
+    private static JourneyState journey(JourneyPolicy.Kind kind) {
+        JourneyState journey = new JourneyState();
+        journey.begin(kind, 40D, 64D, 0D);
+        return journey;
+    }
+
+    private static boolean mayDrink(float thirst, boolean leads, JourneyState journey) {
+        return HerdNeeds.mayLeaveFor(HerdNeeds.Need.WATER, thirst, 100F, leads, journey);
+    }
+
+    private static boolean mayEat(float hunger, boolean leads, JourneyState journey) {
+        return HerdNeeds.mayLeaveFor(HerdNeeds.Need.FOOD, hunger, 100F, leads, journey);
+    }
+
+    @Test
+    void aVeryThirstyFollowerMayLeaveForWaterAndNotForFood() {
+        JourneyState roaming = journey(JourneyPolicy.Kind.ROAM);
+        assertTrue(mayDrink(24F, false, roaming));
+        assertFalse(mayEat(60F, false, roaming), "its hunger is not critical");
+        assertTrue(mayDrink(24F, false, journey(JourneyPolicy.Kind.URGENT)), "also on an urgent trip");
+    }
+
+    @Test
+    void aVeryHungryFollowerMayLeaveForFoodAndNotForWater() {
+        JourneyState roaming = journey(JourneyPolicy.Kind.ROAM);
+        assertTrue(mayEat(24F, false, roaming));
+        assertFalse(mayDrink(60F, false, roaming), "its thirst is not critical");
+    }
+
+    @Test
+    void atThirtyPercentNeitherLeaves() {
+        for (JourneyPolicy.Kind kind : JourneyPolicy.Kind.values()) {
+            assertFalse(mayDrink(30F, false, journey(kind)), "a follower, " + kind);
+            assertFalse(mayEat(30F, false, journey(kind)), "a follower, " + kind);
+        }
+        assertFalse(mayDrink(30F, true, journey(JourneyPolicy.Kind.ROAM)), "the leader has the same rule");
+        assertFalse(mayEat(25F, true, journey(JourneyPolicy.Kind.ROAM)), "at 25 percent it stays");
+        assertTrue(mayDrink(30F, false, new JourneyState()), "a grazing herd: as it likes");
+    }
+
+    @Test
+    void theLeaderOfAnUrgentWaterTripMayDrinkAtAnyLevelAndEatsOnlyBelowTwentyFivePercent() {
+        JourneyState trip = journey(JourneyPolicy.Kind.URGENT);
+        trip.setNeed(HerdNeeds.Need.WATER);
+        assertTrue(mayDrink(60F, true, trip));
+        assertFalse(mayEat(30F, true, trip));
+        assertTrue(mayEat(20F, true, trip));
+        assertFalse(mayDrink(60F, false, trip), "a follower is not exempt");
+    }
+
+    @Test
+    void aDraggedLeaderMayLeaveForANeedAtTwentyPercentAndNotAtThirty() {
+        JourneyState drag = journey(JourneyPolicy.Kind.URGENT);
+        drag.beginDrag(0D, 64D, 0D);
+        assertFalse(mayDrink(30F, true, drag));
+        assertFalse(mayEat(30F, true, drag));
+        assertTrue(mayDrink(20F, true, drag));
+        assertTrue(mayEat(20F, true, drag));
+    }
+
+    @Test
+    void afterADraggedLeaderAdoptedItsWalkToWaterOnlyWaterIsExempt() {
+        JourneyState drag = journey(JourneyPolicy.Kind.URGENT);
+        drag.beginDrag(0D, 64D, 0D);
+        drag.adoptTarget(30D, 64D, 0D);
+        drag.setNeed(HerdNeeds.Need.WATER);
+        assertTrue(mayDrink(60F, true, drag));
+        assertFalse(mayEat(30F, true, drag));
+        drag.turnIntoDrag(0D, 0D);
+        assertFalse(mayDrink(60F, true, drag), "a player takes it on the lead: no need drives the trip any more");
+    }
 }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:whenthefirstherdisheldinthegapfor200tickstheorderchanges",
+  "function": "projectnublar:whenthefirstherdisheldinthegapfor200tickstheorderchanges",
+  "max_ticks": 2600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

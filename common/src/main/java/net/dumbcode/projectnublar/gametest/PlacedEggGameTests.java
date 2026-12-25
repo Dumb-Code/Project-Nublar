@@ -496,7 +496,7 @@ public final class PlacedEggGameTests {
                 Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "baby-sized space");
         Dinosaur baby = helper.getEntities(EntityInit.BRACHIOSAURUS.get()).getFirst();
-        float height = baby.getBbHeight();
+        float height = baby.bodyBox().height();
         helper.assertTrue(height > 0.91F && height < 1.08F, "wrong hatchling height " + height);
         helper.assertValueEqual(
                 baby.getEntityData().get(Dinosaur.SCALE_MODE),

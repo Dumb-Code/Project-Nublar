@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -144,7 +145,10 @@ public final class LabHatchlingGameTests {
                 .thenSucceed();
     }
 
-    /** Three young of the same age and species form a herd beside it and go 20 blocks away. */
+    /**
+     * Three animals of its species, more than half grown but not adult, form a herd beside it and
+     * go 20 blocks away.
+     */
     public static void aLabHatchlingBesideAHerdOfYoungJoinsNoGroupAndDoesNotFollowIt(
             GameTestHelper helper) {
         BabyGameTests.prepare(helper);
@@ -157,9 +161,9 @@ public final class LabHatchlingGameTests {
         // The first one looks for a partner first, and the lab hatchling is the nearest to it.
         List<Dinosaur> herd =
                 List.of(
-                        BabyGameTests.still(helper, type, 0.4, BabyGameTests.at(12.5, 12.5)),
-                        BabyGameTests.still(helper, type, 0.4, BabyGameTests.at(12.5, 9.5)),
-                        BabyGameTests.still(helper, type, 0.4, BabyGameTests.at(12.5, 15.5)));
+                        BabyGameTests.still(helper, type, 0.6, BabyGameTests.at(12.5, 12.5)),
+                        BabyGameTests.still(helper, type, 0.6, BabyGameTests.at(12.5, 9.5)),
+                        BabyGameTests.still(helper, type, 0.6, BabyGameTests.at(12.5, 15.5)));
         helper.startSequence()
                 .thenExecuteAfter(
                         BabyGameTests.SETTLE_TICKS,
@@ -359,24 +363,43 @@ public final class LabHatchlingGameTests {
         }
     }
 
-    /** As after a load: it is in a herd with an adult when its first growth pass runs. */
-    public static void theFirstPassOfALabHatchlingKeepsItsHerd(GameTestHelper helper) {
+    /**
+     * As after a load: it follows an adult of a herd when its first growth pass runs. The herd then
+     * goes 20 blocks away. That alone does not end the bond of a young to its adult; the check of a
+     * lab hatchling that finds no adult does.
+     */
+    public static void theFirstPassOfALabHatchlingKeepsItsAdult(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         ServerLevel level = helper.getLevel();
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur adult = BabyGameTests.still(helper, type, 1, BabyGameTests.at(9.5, 12.5));
-        Dinosaur young = BabyGameTests.still(helper, type, 0.4, BabyGameTests.at(13.5, 12.5));
-        LabHatchling.onHatch(young);
-        // An alone animal joins no herd; the first pass makes it alone again.
-        young.setAlone(false);
-        new JoinGroup<>().tryStart(level, adult, level.getGameTime());
-        helper.assertTrue(young.hasGroup(), "the test made no herd");
+        List<Dinosaur> herd =
+                List.of(
+                        BabyGameTests.still(helper, type, 1, BabyGameTests.at(9.5, 12.5)),
+                        BabyGameTests.still(helper, type, 1, BabyGameTests.at(9.5, 9.5)));
+        new JoinGroup<>().tryStart(level, herd.getFirst(), level.getGameTime());
+        Dinosaur young = BabyGameTests.awake(helper, type, 0.4, BabyGameTests.at(13.5, 12.5));
+        BabyGameTests.stopStrolls(young);
         helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(HerdYoung.herdOf(young) != null, "the test made no herd"))
+                .thenExecute(() -> {
+                    // Its next growth pass is the first one that knows of a hatch place. With no AI
+                    // the young cannot take its adult again when the pass ends the bond.
+                    young.setNoAi(true);
+                    LabHatchling.onHatch(young);
+                    young.setAlone(false);
+                })
                 .thenExecuteFor(
-                        CHECK_TICKS, () -> helper.assertTrue(young.hasGroup(), "it lost its herd"))
-                .thenExecute(adult::discard)
-                .thenWaitUntil(
-                        () -> helper.assertFalse(young.hasGroup(), "it is in a herd with no adult"))
+                        CHECK_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        HerdYoung.herdOf(young) != null, "it lost its adult"))
+                .thenExecute(
+                        () -> herd.forEach(adult -> adult.setPos(adult.position().add(-20, 0, 0))))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                HerdYoung.herdOf(young) == null,
+                                "it is of a herd with no adult near"))
                 .thenSucceed();
     }
 

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ayoungleavesitsherdwithitsadult",
+  "function": "projectnublar:ayoungleavesitsherdwithitsadult",
+  "max_ticks": 240,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

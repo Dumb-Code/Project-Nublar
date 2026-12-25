@@ -91,6 +91,9 @@ public final class JumpGameTests {
     private static final int PEN_TICKS = 6_000;
     private static final int LEVEL_PEN_TICKS = 800;
 
+    /** The top of a Low Security fence above the ground, in blocks. */
+    private static final double LOW_FENCE_TOP = 2.76;
+
     /** How often an animal in the paddock wants to go out again. */
     private static final int WANT_TICKS = 100;
 
@@ -124,7 +127,7 @@ public final class JumpGameTests {
                                     helper,
                                     1,
                                     LINE_X - 1,
-                                    FLOOR_Y + 4,
+                                    FLOOR_Y + 3,
                                     Blocks.STONE.defaultBlockState());
                         })
                 .thenExecuteAfter(
@@ -138,7 +141,7 @@ public final class JumpGameTests {
                                     helper,
                                     1,
                                     LINE_X - 1,
-                                    FLOOR_Y + 4,
+                                    FLOOR_Y + 3,
                                     Blocks.AIR.defaultBlockState());
                             assertWay(helper, raptor, ON_LEDGE);
                         })
@@ -180,6 +183,36 @@ public final class JumpGameTests {
                                         + plan);
                     }
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * Its walk ends while it is in the air, so it stands where the jump ends. Before, it took up
+     * the speed of the flight again and walked on.
+     */
+    public static void aJumpWhoseWalkHasEndedEndsInAStand(GameTestHelper helper) {
+        setLedge(helper, LINE_X, 2);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        Vec3[] landing = new Vec3[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, raptor, ON_LEDGE))
+                .thenWaitUntil(jumps::assertJumping)
+                .thenExecute(() -> raptor.getNavigation().stop())
+                .thenWaitUntil(() -> {
+                    jumps.assertNotJumping();
+                    landing[0] = place(helper, raptor);
+                    helper.assertTrue(landing[0].x > LINE_X, "it landed at " + landing[0]);
+                })
+                .thenExecuteFor(
+                        5,
+                        () -> {
+                            double blocks = place(helper, raptor).distanceTo(landing[0]);
+                            helper.assertTrue(
+                                    raptor.zza <= 0 && blocks < 0.02,
+                                    "it goes on for " + blocks + " blocks after its landing");
+                        })
                 .thenSucceed();
     }
 
@@ -440,12 +473,12 @@ public final class JumpGameTests {
     }
 
     /**
-     * The water comes when the feet are 0.58 blocks up, right over the head of the animal. The next
-     * step brings the head into it and the feet to 1.075, and the jump would go on to 2.25.
+     * The water comes when the feet are 0.58 blocks up, round the top of the animal. The next step
+     * brings the feet to 1.075 with the body in the water, and the jump would go on to 2.25.
      */
     public static void aJumpEndsInTheTickInWhichTheBodyRisesIntoWater(GameTestHelper helper) {
         setLedge(helper, LINE_X, 2);
-        BlockPos overHead = new BlockPos(LINE_X - 1, FLOOR_Y + 3, MIDDLE);
+        BlockPos overHead = new BlockPos(LINE_X - 1, FLOOR_Y + 2, MIDDLE);
         helper.runBeforeTestEnd(() -> setStill(helper, overHead, Blocks.AIR));
         Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
         Jumps jumps = new Jumps(helper, raptor);
@@ -648,6 +681,12 @@ public final class JumpGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Its brain walks to the goal of the test and out of the paddock, with one jump over the fence.
+     * When the power goes off it takes no more random walks. One of those can go to a place behind
+     * the other side of the paddock: then the animal jumps onto the fence and walks along its top,
+     * and it can fall back into the paddock at a corner of the fence.
+     */
     public static void aGallimimusJumpsOutFromTheMoundWithThePowerOff(GameTestHelper helper) {
         Paddock paddock = new Paddock(helper, true);
         paddock.setMound();
@@ -657,6 +696,7 @@ public final class JumpGameTests {
                 .thenExecuteFor(LEVEL_PEN_TICKS, paddock::tickInside)
                 .thenExecute(() -> {
                     paddock.jumps.assertCount(0);
+                    BabyGameTests.stopStrolls(paddock.animal);
                     helper.setBlock(FIRST_POST.west(), Blocks.AIR);
                 })
                 .thenWaitUntil(() -> {
@@ -668,6 +708,10 @@ public final class JumpGameTests {
                     paddock.jumps.assertCount(1);
                     double z = paddock.jumps.flight().getFirst().z;
                     helper.assertTrue(z > IN_PEN.getZ() - 1 && z < IN_PEN.getZ() + 3, "z " + z);
+                    // It is still in the air here, right past the wires.
+                    double y = paddock.jumps.flight().getLast().y;
+                    helper.assertTrue(
+                            y > FLOOR_Y + LOW_FENCE_TOP, "it is not over the fence, but at y " + y);
                     paddock.end();
                 })
                 .thenSucceed();
@@ -863,7 +907,11 @@ public final class JumpGameTests {
         herdGoesOverTheFence(helper, EntityInit.VELOCIRAPTOR.get());
     }
 
-    /** The leader walks to a place behind the fence, and the others follow it on their own. */
+    /**
+     * The leader walks to a place behind the fence, and the others follow it on their own. A
+     * roaming journey jumps only in open ground with no fence, and vanilla closes the arena with
+     * barriers. So the test says that this ground is open.
+     */
     private static void herdGoesOverTheFence(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
         LandPathGameTests.setMorning(helper);
@@ -883,6 +931,7 @@ public final class JumpGameTests {
                 .thenExecute(() -> {
                     DinoGroup herd = HerdGameTests.herdOf(animals);
                     Dinosaur leader = GroupManager.leaderOf(herd, helper.getLevel());
+                    JourneyScenes.openGround(leader);
                     helper.assertTrue(LeaderJourney.beginRoam(leader, goal), "no journey");
                 })
                 .thenWaitUntil(() -> {

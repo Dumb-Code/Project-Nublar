@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:afencerightbehindthemeasuredgroundisnotjumpedonaroamingjourney",
+  "function": "projectnublar:afencerightbehindthemeasuredgroundisnotjumpedonaroamingjourney",
+  "max_ticks": 1600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

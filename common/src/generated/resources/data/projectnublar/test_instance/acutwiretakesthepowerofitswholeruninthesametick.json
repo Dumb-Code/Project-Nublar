@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acutwiretakesthepowerofitswholeruninthesametick",
+  "function": "projectnublar:acutwiretakesthepowerofitswholeruninthesametick",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

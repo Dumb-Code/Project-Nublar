@@ -61,6 +61,14 @@ class DinosaurFieldsTest {
     private static final String NO_WRITER = "no code sets it: it is always the default";
     private static final String NO_USE = "no code uses the field";
     private static final String ONE_TURN = "it belongs to the turn of one tick";
+    private static final String STEP_TURN =
+            "the legs step while the animal turns: its next turn after a load sets it again";
+    private static final String PICK =
+            "a young with no companion looks for one again within some seconds of a load";
+    private static final String SIDE =
+            "a young chooses its side again when it walks after an adult";
+    private static final String REST_WALK =
+            "a walk to a rest ends at a load, and the young that wants to sleep starts it again";
     private static final String TEST_COUNT = "a count for tests";
     private static final String CLIENT_ONLY = "a client makes it again for what it draws";
 
@@ -127,11 +135,25 @@ class DinosaurFieldsTest {
                     saved("NeedState.tamingScore", "trust_threshold"),
                     // The water.
                     saved("SwimTravel.State.tired", "WaterTired"),
-                    // The compound itself, here by the three keys that no field holds.
+                    // The companion of a young.
+                    saved(
+                            "Companion.link",
+                            "projectnublar.companion",
+                            "projectnublar.companion_apart_since"),
+                    // The compound itself, here by the keys that no field holds.
                     saved(
                             "NublarSaveContainer.data",
                             "projectnublar.death_game_time",
                             "projectnublar.hatch_pos",
+                            "projectnublar.herd",
+                            "projectnublar.herd_apart_since",
+                            "projectnublar.herd_former",
+                            "projectnublar.herd_former_merged",
+                            "projectnublar.herd_former_since",
+                            "projectnublar.herd_reserved_since",
+                            "projectnublar.herd_size",
+                            "projectnublar.herd_size_at",
+                            "projectnublar.herd_social_factor",
                             "projectnublar.raised_by"));
 
     /** The values that a restart drops, each with the reason. */
@@ -141,8 +163,8 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.SHOULD_TICK_STAMINA", NEXT_TICK),
                     notSaved(
                             "Dinosaur.GROUP_LEADER",
-                            "groups are not saved: they form again within seconds of a restart, and"
-                                    + " the server sets the flag from them each second"),
+                            "the server sets it in the first second after a load, from the herd that"
+                                    + " the animal saved and is in again"),
                     notSaved(
                             "Dinosaur.ONE_SHOT", "a one-shot clip that a load cuts does not go on"),
                     notSaved("Dinosaur.HERD_TRAVELS", NEXT_TICK),
@@ -165,14 +187,24 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.IS_DEAD_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_LEFT_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_RIGHT_STATE", NO_WRITER),
-                    notSaved("Dinosaur.TURNING_LEFT_STATE", NO_WRITER),
-                    notSaved("Dinosaur.TURNING_RIGHT_STATE", NO_WRITER),
+                    notSaved("Dinosaur.TURNING_LEFT_STATE", STEP_TURN),
+                    notSaved("Dinosaur.TURNING_RIGHT_STATE", STEP_TURN),
                     notSaved("Dinosaur.URGENT_NEED", NEXT_TICK),
                     notSaved("Dinosaur.ACTIVITY", NEXT_TICK),
                     notSaved("Dinosaur.REVERSING", "a walk backward ends at a load"),
                     // The objects of the animal that are not saved as a whole.
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),
+                    notSaved(
+                            "Dinosaur.legSearch",
+                            "a herd grazes after a load, and its next journey asks for its own legs"),
+                    notSaved(
+                            "Dinosaur.newcomerLook",
+                            "looks at the newcomers of its herd that wait 10 seconds at most"),
+                    notSaved(
+                            "Dinosaur.youngGuard",
+                            "a jump away from its young: after a load the young takes an adult that"
+                                    + " it sees, and the animal strolls again"),
                     notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
@@ -192,7 +224,27 @@ class DinosaurFieldsTest {
                             "what the last stat rebuild read; the first growth pass rebuilds"),
                     notSaved("Dinosaur.head", "no code makes the head part yet"),
                     notSaved("Dinosaur.subEntities", "the list of the parts, which are not saved"),
+                    notSaved(
+                            "Dinosaur.bodyParts",
+                            "the parts that fill the body box; the first tick after a load makes"
+                                    + " them again"),
                     // The fields of the animal.
+                    notSaved("Dinosaur.bodyBox", "the box of the species at the size ratio"),
+                    notSaved("Dinosaur.bodyBoxRatio", "the size ratio that the box is made for"),
+                    notSaved("Dinosaur.bodySpine", "the reaches and the trunk of the species file"),
+                    notSaved("Dinosaur.bodySpineSource", "the species record that they are from"),
+                    notSaved(
+                            "Dinosaur.bodyHits",
+                            "the arrows and clouds at the body now; an arrow that is in the body at"
+                                    + " a save can hurt it once more"),
+                    notSaved("Dinosaur.charging", "no animal charges in play yet: a test sets it"),
+                    notSaved(
+                            "Dinosaur.blockFilter",
+                            "what blocks are for the body, from the species file and the growth"),
+                    notSaved(
+                            "Dinosaur.bodyBreaks",
+                            "it counts inside one tick; the leaves and drops that still wait run at"
+                                    + " the stop of the server"),
                     notSaved("Dinosaur.speciesData", "the cached record of the species file"),
                     notSaved(
                             "Dinosaur.speciesDataGeneration",
@@ -251,6 +303,7 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.turnTick", ONE_TURN),
                     notSaved("Dinosaur.turnRateIn", ONE_TURN),
                     notSaved("Dinosaur.turnYawIn", ONE_TURN),
+                    notSaved("Dinosaur.turnStepTick", STEP_TURN),
                     notSaved("Dinosaur.isNewDay", "it is true only inside one tick"),
                     notSaved("Dinosaur.random", "a source of random numbers"),
                     // The genome.
@@ -283,6 +336,21 @@ class DinosaurFieldsTest {
                                     + " the first pass after a load gets the same one"),
                     notSaved("GrowthPass.State.placeTests", TEST_COUNT),
                     notSaved("GrowthPass.State.placeSearches", TEST_COUNT),
+                    // The companion of a young.
+                    notSaved("Companion.owner", "the constructor sets it"),
+                    notSaved("Companion.companion", "the saved id finds it again"),
+                    notSaved("Companion.nextPickTime", PICK),
+                    notSaved("Companion.swept", PICK),
+                    notSaved("Companion.nextEntry", PICK),
+                    notSaved("Companion.best", PICK),
+                    notSaved("Companion.side", SIDE),
+                    notSaved("Companion.nextSideTime", SIDE),
+                    notSaved("Companion.isWayAheadFree", SIDE),
+                    notSaved("Companion.restPlace", REST_WALK),
+                    notSaved("Companion.restWalkEnd", REST_WALK),
+                    notSaved("Companion.restWalkTries", REST_WALK),
+                    notSaved("Companion.restMoves", REST_WALK),
+                    notSaved("Companion.isRestPlaceFinal", REST_WALK),
                     // The water.
                     notSaved(
                             "Dinosaur.seeksBank",
@@ -313,7 +381,12 @@ class DinosaurFieldsTest {
 
     /** The objects whose fields have rows of their own, beside the genome, which has a key. */
     private static final Set<String> OWNED =
-            Set.of("Dinosaur.growth", "Dinosaur.needs", "Dinosaur.water", "Dinosaur.saveContainer");
+            Set.of(
+                    "Dinosaur.growth",
+                    "Dinosaur.needs",
+                    "Dinosaur.water",
+                    "Dinosaur.companion",
+                    "Dinosaur.saveContainer");
 
     /** The mod's objects that a field of vanilla holds, so no scan meets them. */
     private static final Map<String, String> HELD_BY_VANILLA =

@@ -38,6 +38,10 @@ public abstract class BlockEntityElectricFenceBase extends SyncingBlockEntity im
         super(BlockInit.ELECTRIC_FENCE_BLOCK_ENTITY.get(),pos, state);
     }
 
+    /**
+     * Adds a wire, or repairs the one that hangs there already. A wire that is whole is a change of the
+     * fence: its run is reported ({@link Connection#reportRun}). The repair reports itself.
+     */
     @Override
     public void addConnection(Connection connection) {
         Connection existing = this.findExistingConnection(connection);
@@ -50,8 +54,25 @@ public abstract class BlockEntityElectricFenceBase extends SyncingBlockEntity im
         }
 
         if (this.fenceConnections.add(connection)) {
+            if (!connection.isBroken()) {
+                connection.reportRun(this.level);
+            }
             this.onConnectionChanged();
             this.setChanged();
+        }
+    }
+
+    /**
+     * Reports the runs of the whole wires that go with the block. An explosion or a command takes the
+     * block away with no cut of its wires, and the rest of each run loses its power.
+     */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        for (Connection connection : this.fenceConnections) {
+            if (!connection.isBroken()) {
+                connection.reportRun(this.level);
+            }
         }
     }
 
@@ -124,6 +145,10 @@ public abstract class BlockEntityElectricFenceBase extends SyncingBlockEntity im
         this.poweredCacheGameTime = Long.MIN_VALUE;
     }
 
+    /**
+     * Refreshes what this block keeps of its wires, and redraws it. A load calls it too, so it reports
+     * no change ({@link Connection#reportRun}).
+     */
     public void onConnectionChanged() {
         this.resetCollidableCache();
         this.invalidatePowerCache();

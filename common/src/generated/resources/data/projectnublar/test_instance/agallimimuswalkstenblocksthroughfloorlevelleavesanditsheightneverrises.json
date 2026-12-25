@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agallimimuswalkstenblocksthroughfloorlevelleavesanditsheightneverrises",
+  "function": "projectnublar:agallimimuswalkstenblocksthroughfloorlevelleavesanditsheightneverrises",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

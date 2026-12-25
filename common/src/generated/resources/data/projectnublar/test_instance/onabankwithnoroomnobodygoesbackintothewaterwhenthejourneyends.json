@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:onabankwithnoroomnobodygoesbackintothewaterwhenthejourneyends",
+  "function": "projectnublar:onabankwithnoroomnobodygoesbackintothewaterwhenthejourneyends",
+  "max_ticks": 4000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

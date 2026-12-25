@@ -518,7 +518,8 @@ public final class PlacedEggEntity extends Entity {
         RaisedToAdult.onHatch(baby, placerId);
         baby.setHiddenColours(
                 HiddenColours.of(egg).without(result.rolled().variation().layerColours().keySet()));
-        if (!level.noCollision(baby) || !level.addFreshEntity(baby)) {
+        // Room for its neck and its head too, not only for the box by which it walks.
+        if (!level.noCollision(baby, baby.bodyBoxInWorld()) || !level.addFreshEntity(baby)) {
             return retry(level);
         }
         discard();
