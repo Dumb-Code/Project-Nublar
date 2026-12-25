@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aherdofadultgallimimusinameasuredoakfencepenneverjumpsoutonitsroamingjourneysin2400ticks",
+  "function": "projectnublar:aherdofadultgallimimusinameasuredoakfencepenneverjumpsoutonitsroamingjourneysin2400ticks",
+  "max_ticks": 3000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

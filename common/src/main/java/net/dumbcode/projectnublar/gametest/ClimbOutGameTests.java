@@ -235,6 +235,8 @@ public final class ClimbOutGameTests {
                         FLOAT_TICKS,
                         () -> {
                             assertSwims(helper, animal);
+                            // Only the test asks: a search of its own would be the one of its tick.
+                            animal.removeFreeWill();
                             int before = animal.searches;
                             Path way = findPathToLedge(animal);
                             helper.assertTrue(way == null, "a way: " + way);
@@ -242,9 +244,13 @@ public final class ClimbOutGameTests {
                             helper.assertTrue(
                                     tests >= 1 && tests <= MAX_PATH_TESTS,
                                     "the path tests: " + tests);
-
+                        })
+                // After a path that failed the animal looks for no other goal in the same tick.
+                .thenExecuteAfter(
+                        1,
+                        () -> {
                             fillRoof(helper, Blocks.AIR);
-                            before = animal.searches;
+                            int before = animal.searches;
                             helper.assertTrue(
                                     findPathToLedge(animal) != null, "no ledge with no roof");
                             helper.assertValueEqual(
@@ -662,7 +668,7 @@ public final class ClimbOutGameTests {
 
     /**
      * Only a herd member has the guard, which held it before each bank of more than 1 block. The
-     * step of an adult Brachiosaurus is 3.5 blocks.
+     * step of an adult Brachiosaurus is 2.5 blocks.
      */
     public static void aHerdMemberBrachiosaurusGoesUpATwoBlockBank(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:athirstyfollowerthatpassesafeederdoesnotstoptoeat",
+  "function": "projectnublar:athirstyfollowerthatpassesafeederdoesnotstoptoeat",
+  "max_ticks": 1000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

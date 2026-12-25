@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:achargingtriceratopsthatcomesatawholelogfromthreeblocksawaybreaksitandpassesandacalmoneisstopped",
+  "function": "projectnublar:achargingtriceratopsthatcomesatawholelogfromthreeblocksawaybreaksitandpassesandacalmoneisstopped",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

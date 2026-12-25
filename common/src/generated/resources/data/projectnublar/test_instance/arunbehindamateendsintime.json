@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:arunbehindamateendsintime",
+  "function": "projectnublar:arunbehindamateendsintime",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

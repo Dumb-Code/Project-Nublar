@@ -17,13 +17,13 @@ An adult with no gene for size, speed or strength. The test `SpeciesPagesTest` c
 | --- | --- | --- |
 | Health | <health> (<health ÷ 2> hearts) | `stats.max_health` |
 | Attack damage | <damage> (<damage ÷ 2> hearts) | `stats.attack_damage` |
-| Hitbox (width × height) | <width> × <height> blocks | `<Species class>.correctedBaseBox` |
+| Hitbox (width × height) | <width> × <height> blocks | `<Species class>`: `BOX_WIDTH`, `BOX_HEIGHT` |
 | Walk speed | <speed> blocks per second | `movement.walk_speed` |
 | Run speed | <speed> blocks per second | `movement.run_speed` |
 | Group size | <least> to <most> animals | `group.group_size_min`, `group.group_size_max` |
 | Growth | <days> in-game days | `growth.growth_days` |
 | Adult mass | <mass> kg | `body.adult_mass_kg` |
-| Fence height that its body needs | above <step height> blocks | `MassRules.stepHeight` of the hitbox height |
+| Fence height that its body needs | above <step height> blocks | `MassRules.stepHeight` of `MOVEMENT_BOX_HEIGHT`, or `movement.adult_step_height_blocks` when the file has it |
 | Fence height that its jump needs | above 2 blocks, or: no jump | `movement.two_block_jump` |
 | Unpowered fences that it breaks | none, or: Low Security only, or: Low Security and High Security | D536 |
 

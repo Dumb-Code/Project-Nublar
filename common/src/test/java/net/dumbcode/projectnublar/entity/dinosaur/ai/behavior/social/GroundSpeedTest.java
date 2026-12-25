@@ -71,7 +71,7 @@ class GroundSpeedTest {
         // Playtest 2 fix P8a: a body held by the guard (velocity cut to a fifth each tick) stops counting as
         // moving within a tick; the slowest herd walk (graze, 0.050 blocks per tick, 0.027 stored) is well above.
         assertEquals(GroundSpeed.storedVelocity(HerdBodies.WALKING_SPEED), GroundSpeed.MOVING_STORED_SPEED, EPSILON);
-        double graze = GroundSpeed.storedVelocity(GroundSpeed.groundSpeed(FollowFormation.GRAZE_SPEED, ATTRIBUTE));
+        double graze = GroundSpeed.storedVelocity(GroundSpeed.groundSpeed(GrazeFollow.GRAZE_SPEED, ATTRIBUTE));
         assertTrue(GroundSpeed.moving(graze, 0D));
         assertTrue(GroundSpeed.moving(graze * 0.7D, graze * 0.7D));
         assertFalse(GroundSpeed.moving(graze * HerdMoveControl.GUARD_VELOCITY_FACTOR, 0D));

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.Unpooled;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -25,6 +28,8 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
+import net.dumbcode.projectnublar.api.dinosaur.LeafRule;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
@@ -34,8 +39,12 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -67,7 +76,7 @@ class ShippedSpeciesFilesTest {
             new WorkingStats("tyrannosaurus_rex", 155, 203, 2),
             new WorkingStats("velociraptor", 35, 149, 6),
             new WorkingStats("dilophosaurus", 40, 135, 3),
-            new WorkingStats("gallimimus", 40, 203, 20),
+            new WorkingStats("gallimimus", 40, 203, 12),
             new WorkingStats("triceratops", 140, 162, 6),
             new WorkingStats("brachiosaurus", 300, 244, 5));
 
@@ -259,6 +268,173 @@ class ShippedSpeciesFilesTest {
             SpeciesData.Movement movement = species(name).movement();
             assertEquals(walks.get(name), movement.walkSpeed().orElseThrow(), DELTA, name);
             assertEquals(runs.get(name), movement.runSpeed().orElseThrow(), DELTA, name);
+        }
+    }
+
+    /** The tables "The body" and "Decisions" of the F2.2 plan (D1100, D1103, D1111 to D1114). */
+    @Test
+    void eachBuiltInFileHoldsTheValuesOfThePlanTables() throws IOException {
+        LeafRule pass = new LeafRule(LeafRule.Mode.PASS, 0);
+        LeafRule breakAtThreeQuarters = new LeafRule(LeafRule.Mode.BREAK, 0.75);
+        assertTravels("tyrannosaurus_rex",
+                new BodySpine(4.09, 2.01, 1.02, 6.71, 0.78,
+                        new BodySpine.TrunkBox(1.25, 1.51, 1.80, 3.81),
+                        new BodySpine.TrunkBox(-0.26, 1.51, 1.80, 3.81)),
+                5, breakAtThreeQuarters);
+        assertTravels("velociraptor",
+                new BodySpine(1.51, 0.71, 0.43, 3.10, 0.335,
+                        new BodySpine.TrunkBox(0.43, 0.57, 0.67, 1.53),
+                        new BodySpine.TrunkBox(-0.15, 0.57, 0.67, 1.53)),
+                2, pass);
+        assertTravels("dilophosaurus",
+                new BodySpine(3.24, 1.72, 0.42, 4.13, 0.47,
+                        new BodySpine.TrunkBox(1.18, 1.07, 1.22, 2.43),
+                        new BodySpine.TrunkBox(0.12, 1.07, 1.22, 2.43)),
+                2.5, pass);
+        assertTravels("gallimimus",
+                new BodySpine(2.20, 1.23, 0.40, 2.95, 0.40,
+                        new BodySpine.TrunkBox(0.82, 0.81, 1.32, 2.39),
+                        new BodySpine.TrunkBox(0.01, 0.81, 1.32, 2.39)),
+                2.5, pass);
+        assertTravels("triceratops",
+                new BodySpine(3.46, 2.00, 1.35, 3.88, 0.725,
+                        new BodySpine.TrunkBox(1.17, 1.67, 0.90, 2.81),
+                        new BodySpine.TrunkBox(-0.51, 1.67, 0.90, 2.81)),
+                4, breakAtThreeQuarters);
+        assertTravels("brachiosaurus",
+                new BodySpine(3.45, 3.08, 2.47, 7.51, 1.185,
+                        new BodySpine.TrunkBox(1.69, 2.77, 1.72, 5.74),
+                        new BodySpine.TrunkBox(-1.09, 2.77, 1.72, 5.74)),
+                6, new LeafRule(LeafRule.Mode.BREAK, 0.5));
+
+        assertBands("gallimimus", 24, 12, 12);
+        assertBands("triceratops", 6, 6, 12);
+        assertBands("brachiosaurus", 5, 5, 16);
+        for (String hunter : CARNIVORES) {
+            assertEquals(Optional.empty(), species(hunter).group().bandLimit(), hunter);
+        }
+        assertEquals(HERBIVORES, speciesWith(data -> data.group().roamsFreely()));
+        assertEquals(List.of("tyrannosaurus_rex", "triceratops", "brachiosaurus"),
+                speciesWith(data -> data.movement().breaksLogsOnCharge()));
+        for (String name : SPECIES) {
+            assertEquals(name.equals("brachiosaurus") ? Optional.of(2.5) : Optional.empty(),
+                    species(name).movement().adultStepHeightBlocks(), name);
+            // The lead, 2026-12-24: a wide curve for the Brachiosaurus. The two small ones are nimble.
+            assertEquals(WALK_CURVES.getOrDefault(name, 0.0),
+                    species(name).movement().walkTurnRadiusBlocks(), DELTA, name);
+            assertEquals(Optional.empty(), species(name).group().pitchOpenBlocks(), name);
+            assertEquals(Optional.empty(), species(name).group().pitchTightBlocks(), name);
+        }
+    }
+
+    private static final Map<String, Double> WALK_CURVES =
+            Map.of("brachiosaurus", 3.1, "velociraptor", 0.63, "gallimimus", 1.1);
+
+    private static void assertTravels(String name, BodySpine spine, double turnRadius,
+                                      LeafRule leaves) throws IOException {
+        SpeciesData data = species(name);
+        assertEquals(spine, data.body().orElseThrow().spine().orElseThrow(), name);
+        assertEquals(turnRadius, data.movement().turnRadiusBlocks(), DELTA, name);
+        assertEquals(leaves, data.movement().leaves(), name);
+        assertEquals(200, data.movement().pathNodeCap(), name);
+        // A value that is the default too: the file still writes it.
+        JsonObject movement = file(name).getAsJsonObject("movement");
+        assertTrue(movement.has("path_node_cap") && movement.has("leaves"), name);
+    }
+
+    private static void assertBands(String name, int limit, int size, double gap)
+            throws IOException {
+        SpeciesData.Group group = species(name).group();
+        assertEquals(Optional.of(limit), group.bandLimit(), name);
+        assertEquals(size, group.bandSize(), name);
+        assertEquals(gap, group.bandGapBlocks(), DELTA, name);
+        JsonObject file = file(name).getAsJsonObject("group");
+        assertTrue(file.has("band_size") && file.has("band_gap_blocks"), name);
+    }
+
+    /** The load takes the built-in file, whose health is 35. */
+    @Test
+    void aBandLimitBelowTheBandSizeRefusesTheFile() throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        file.getAsJsonObject("group").addProperty("band_limit", 6);
+        file.getAsJsonObject("group").addProperty("band_size", 6);
+        assertEquals(99, loadedHealth(file, "group.band_size"), DELTA, "a size at the limit");
+
+        file.getAsJsonObject("group").addProperty("band_limit", 5);
+        assertEquals(35, loadedHealth(file, "group.band_size"), DELTA, "a limit below the size");
+    }
+
+    @Test
+    void aPackFileWithNoneOfTheNewKeysLoadsWithTheDefaults() throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        removeTravelKeys(file);
+        List<String> errors = new ArrayList<>();
+
+        SpeciesData data = loaded(file, errors);
+
+        assertEquals(List.of(), errors);
+        assertEquals(99, data.stats().maxHealth(), DELTA, "the file of the pack");
+        assertEquals(Optional.empty(), data.body().orElseThrow().spine());
+        assertEquals(0, data.movement().turnRadiusBlocks(), DELTA);
+        assertEquals(0, data.movement().walkTurnRadiusBlocks(), DELTA);
+        assertEquals(Optional.empty(), data.movement().adultStepHeightBlocks());
+        assertEquals(200, data.movement().pathNodeCap());
+        assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), data.movement().leaves());
+        assertFalse(data.movement().breaksLogsOnCharge());
+        assertEquals(Optional.empty(), data.group().bandLimit());
+        assertEquals(12, data.group().bandGapBlocks(), DELTA);
+        assertTrue(data.group().roamsFreely());
+        assertEquals(Optional.empty(), data.group().pitchOpenBlocks());
+        assertEquals(Optional.empty(), data.group().pitchTightBlocks());
+    }
+
+    /** Only the server reads the keys of F2.2, so a client gets the same bytes with them. */
+    @Test
+    void theProjectionBytesAreUnchanged() throws IOException {
+        for (String name : SPECIES) {
+            JsonObject before = file(name);
+            removeTravelKeys(before);
+            SpeciesData without = decode(name, before);
+            assertNotEquals(species(name), without, name + " has no key of F2.2");
+
+            assertEquals(syncBytes(without), syncBytes(species(name)), name);
+        }
+    }
+
+    /** Takes the keys of F2.2 out of a species file. */
+    private static void removeTravelKeys(JsonObject file) {
+        file.getAsJsonObject("body").remove("spine");
+        for (String key : List.of("turn_radius_blocks", "walk_turn_radius_blocks",
+                "adult_step_height_blocks", "path_node_cap", "leaves", "breaks_logs_on_charge")) {
+            file.getAsJsonObject("movement").remove(key);
+        }
+        for (String key : List.of("band_limit", "band_size", "band_gap_blocks", "roams_freely",
+                "pitch_open_blocks", "pitch_tight_blocks")) {
+            file.getAsJsonObject("group").remove(key);
+        }
+    }
+
+    /**
+     * What a server with this one species sends for it, in hex. The cow type stands for the
+     * species. The payload is made again with one chunk header: each load has its own generation.
+     */
+    private static String syncBytes(SpeciesData data) {
+        Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
+        // The sync sends the breeding switch too, and the unit tests load no file to read it from.
+        SpeciesRegistry.acceptSync(
+                new SpeciesSyncPayload(true, new SpeciesSyncPayload.Chunk(1, 0, 1), List.of()));
+        try {
+            SpeciesRegistry.replace(Map.of(EntityTypes.COW, data));
+            SpeciesSyncPayload sent = SpeciesRegistry.syncPayloads().getFirst();
+            assertEquals(1, sent.species().size());
+            RegistryFriendlyByteBuf buf =
+                    new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+            SpeciesSyncPayload.STREAM_CODEC.encode(buf, new SpeciesSyncPayload(
+                    true, new SpeciesSyncPayload.Chunk(1, 0, 1), sent.species()));
+            return ByteBufUtil.hexDump(buf);
+        } finally {
+            SpeciesRegistry.replace(before);
+            SpeciesRegistry.clearProjections();
         }
     }
 

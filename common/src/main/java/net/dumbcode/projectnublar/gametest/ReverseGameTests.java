@@ -493,6 +493,33 @@ public final class ReverseGameTests {
                 });
     }
 
+    /** As {@link #itBacksDownAOneBlockStepAndStandsBelow}, but the ground below is magma. */
+    public static void aStepDownOntoMagmaBehindItStopsTheReverse(GameTestHelper helper) {
+        ReverseScene scene = new ReverseScene(helper);
+        int edgeX = 11;
+        scene.platform(edgeX - 1, 1);
+        scene.fill(
+                new BlockPos(edgeX, FLOOR_Y - 1, ROW - 3),
+                new BlockPos(edgeX + 6, FLOOR_Y - 1, ROW + 3),
+                Blocks.MAGMA_BLOCK.defaultBlockState());
+        Dinosaur animal = scene.walker(EntityInit.VELOCIRAPTOR.get(), 0, 1);
+        scene.place(animal, edgeX - 0.4 - animal.getBbWidth() / 2.0, FLOOR_Y + 1);
+        ReverseWatch watch = scene.watch(animal);
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> scene.start(animal))
+                .thenWaitUntil(() -> assertBackedOnce(helper, watch))
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            double feet = LandPathGameTests.relative(helper, animal).y;
+                            helper.assertTrue(
+                                    Math.abs(feet - FLOOR_Y - 1) < TOLERANCE,
+                                    "it went down, its feet are at " + feet);
+                            scene.end();
+                        })
+                .thenSucceed();
+    }
+
     /** A reverse goes down a step, and not up one. */
     public static void aStairUpBehindItStopsTheReverse(GameTestHelper helper) {
         BlockState stair =
@@ -707,7 +734,8 @@ public final class ReverseGameTests {
         raptor.setYHeadRot(WEST);
         BlockPos foot = new BlockPos(edgeX, FLOOR_Y, ROW);
         Dinosaur hatchling = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), foot, 0);
-        helper.assertTrue(hatchling.getBbHeight() < 1, "the hatchling is higher than the step");
+        helper.assertTrue(
+                hatchling.bodyBox().height() < 1, "the hatchling is higher than the step");
         ReverseWatch watch = new ReverseWatch(raptor);
         helper.onEachTick(watch::tick);
         helper.onEachTick(() ->

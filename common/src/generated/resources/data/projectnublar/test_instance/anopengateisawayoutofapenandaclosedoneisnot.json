@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anopengateisawayoutofapenandaclosedoneisnot",
+  "function": "projectnublar:anopengateisawayoutofapenandaclosedoneisnot",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

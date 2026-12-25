@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aherdoffourtriceratopsleavesthewaterbyanexitthreewide",
+  "function": "projectnublar:aherdoffourtriceratopsleavesthewaterbyanexitthreewide",
+  "max_ticks": 5000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

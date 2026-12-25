@@ -87,4 +87,43 @@ class RunGaitTest {
         assertTrue(fromStart > 81D && fromStart < 84D, "from the start minimum: " + fromStart + " blocks (62 before)");
         assertTrue(fromFull > 139D && fromFull < 143D, "from full: " + fromFull + " blocks (106 before)");
     }
+
+    @Test
+    void belowAThirdOfStaminaThePaceIsAWalk() {
+        // The catch-up of a herd and an urgent trip (1.2), and a run (Gallimimus 1.75).
+        for (double wanted : new double[] {1.05D, 1.2D, 1.75D}) {
+            double pace = RunGait.allowedPace(wanted, 0.33D, false);
+            assertEquals(0.9D, pace, "wanted " + wanted);
+            assertFalse(RunGait.running(false, at(pace), ATTRIBUTE), "it does not begin to run");
+            assertFalse(RunGait.running(true, at(pace), ATTRIBUTE), "an animal that ran falls back to a walk");
+            assertEquals(wanted, RunGait.allowedPace(wanted, 0.34D, false), "over a third it runs");
+            assertEquals(wanted, RunGait.allowedPace(wanted, 1D, false));
+        }
+        for (double walk : new double[] {0D, 0.45D, 0.6D, 0.8D, 1D}) {
+            assertEquals(walk, RunGait.allowedPace(walk, 0.1D, false), "a walk stays as it is");
+        }
+    }
+
+    @Test
+    void aStartedChaseKeepsItsRun() {
+        boolean runs = RunGait.runsInChase(false, true, 0.5D);
+        assertTrue(runs, "it begins with half of its stamina");
+        runs = RunGait.runsInChase(runs, true, 0.2D);
+        assertTrue(runs, "it goes on while the stamina falls");
+        assertEquals(1.75D, RunGait.allowedPace(1.75D, 0.2D, runs));
+
+        runs = RunGait.runsInChase(runs, false, 0.2D);
+        assertFalse(runs, "the prey is lost");
+        runs = RunGait.runsInChase(runs, true, 0.2D);
+        assertFalse(runs, "a tired animal does not begin another one at a run");
+        assertEquals(0.9D, RunGait.allowedPace(1.75D, 0.2D, runs));
+    }
+
+    @Test
+    void atZeroStaminaItWalks() {
+        assertEquals(0.9D, RunGait.allowedPace(1.75D, 0D, true), "also in a chase");
+        assertEquals(0.9D, RunGait.allowedPace(1.2D, 0D, false));
+        assertEquals(1D, RunGait.allowedPace(1D, 0D, true), "a walk goes on");
+        assertEquals(1.75D, RunGait.allowedPace(1.75D, 0.01D, true));
+    }
 }

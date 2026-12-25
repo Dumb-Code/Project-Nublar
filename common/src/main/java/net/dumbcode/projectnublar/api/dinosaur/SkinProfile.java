@@ -217,7 +217,13 @@ public record SkinProfile(
                     walkToRunSwitchSpeed.or(species::walkToRunSwitchSpeed),
                     adultRate,
                     hatchlingTurnRateDegPerTick.or(species::ownHatchlingTurnRate).orElse(adultRate),
-                    species.twoBlockJump());
+                    species.twoBlockJump(),
+                    species.turnRadiusBlocks(),
+                    species.walkTurnRadiusBlocks(),
+                    species.adultStepHeightBlocks(),
+                    species.pathNodeCap(),
+                    species.leaves(),
+                    species.breaksLogsOnCharge());
         }
     }
 

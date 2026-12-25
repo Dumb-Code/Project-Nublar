@@ -49,7 +49,19 @@
       "size": 0.3,
       "_aggression": "Required. 0 to 1. The weight of the aggression gene.",
       "aggression": 0.2
-    }
+    },
+    "_band_limit": "Optional. 2 or more. The largest herd that walks as one band. A larger herd walks in bands of band_size animals, one behind the other. Without the key: the species never makes bands.",
+    "band_limit": 12,
+    "_band_size": "Optional. 2 or more, and at most band_limit. The most animals of one band. Without the key: the value of band_limit.",
+    "band_size": 6,
+    "_band_gap_blocks": "Optional. 0 to 24, default 12. The free ground between two bands on a relaxed journey in open ground, in blocks. In a narrow place and on an urgent trip there is no gap.",
+    "band_gap_blocks": 12,
+    "_roams_freely": "Optional. Default true. With false, the group makes a roaming journey only when its home area lacks food or water.",
+    "roams_freely": true,
+    "_pitch_open_blocks": "Optional. Above 0, at most 32. The distance between two rows of the herd in open ground, in blocks. Without the key: the chest of an animal stays behind the tail of the one ahead.",
+    "pitch_open_blocks": 5.0,
+    "_pitch_tight_blocks": "Optional. Above 0, at most 32. The same in tight ground and on an urgent trip. Without the key: the length of the bodies gives it.",
+    "pitch_tight_blocks": 3.0
   },
 
   "_breeding": "Required. The eggs and the hatch.",
@@ -103,7 +115,34 @@
     "_wade_share": "Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Without the key: the value of the class.",
     "wade_share": 0.55,
     "_waterline": "Optional. 0.2 to 0.9. The share of the height that is under water while the animal floats. Without the key: the value of the class.",
-    "waterline": 0.5
+    "waterline": 0.5,
+    "_spine": "Optional. How far the body of an adult reaches from its origin, and where its trunk is, in blocks. It decides how much room the animal needs to turn, and the distances in a herd. Without the key: the trunk is the box of the animal, and nothing reaches out of it.",
+    "spine": {
+      "_nose_reach": "Required in the object. 0 to 32. From the origin ahead to the tip of the nose.",
+      "nose_reach": 2.2,
+      "_chest_reach": "Required in the object. 0 to 32. From the origin ahead to the front of the trunk.",
+      "chest_reach": 1.2,
+      "_hip_reach": "Required in the object. 0 to 32. From the origin back to the end of the trunk.",
+      "hip_reach": 0.4,
+      "_tail_reach": "Required in the object. 0 to 32. From the origin back to the tip of the tail.",
+      "tail_reach": 3.0,
+      "_half_width": "Required in the object. 0 to 32. Half the width of the torso and the legs.",
+      "half_width": 0.4,
+      "_trunk": "Required in the object. The torso as two boxes that are square from above: the front one first, then the rear one.",
+      "trunk": [
+        {
+          "_ahead": "Required. -16 to 16. The centre of the box ahead of the origin. A negative value lies behind it.",
+          "ahead": 0.8,
+          "_side": "Required. Above 0, at most 16. The side of the square.",
+          "side": 0.8,
+          "_bottom": "Required. Below top. The bottom of the box, up from the feet.",
+          "bottom": 1.3,
+          "_top": "Required. The top of the box, up from the feet.",
+          "top": 2.4
+        },
+        { "ahead": 0.0, "side": 0.8, "bottom": 1.3, "top": 2.4 }
+      ]
+    }
   },
 
   "_behaviour": "Required. Sleep, calls, stress and senses.",
@@ -161,7 +200,7 @@
     "lead_snap_distance": 12
   },
 
-  "_movement": "Optional. The gaits, the turns and the jump.",
+  "_movement": "Optional. The gaits, the turns, the steps and jumps, and what the animal does at leaves and logs.",
   "movement": {
     "_walk_speed": "Optional. 0.5 to 8, in blocks per second. The normal pace of an adult. A file has both walk_speed and run_speed, or neither.",
     "walk_speed": 2.0,
@@ -174,7 +213,24 @@
     "_hatchling_turn_rate_deg_per_tick": "Optional. 2 to 30. The fastest turn at the hatch, in degrees per tick. Without the key: the rate of the adult.",
     "hatchling_turn_rate_deg_per_tick": 18,
     "_two_block_jump": "Optional. Default false. True only in the files of the Velociraptor and the Gallimimus: true in the file of another species stops that file.",
-    "two_block_jump": false
+    "two_block_jump": false,
+    "_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the tightest circle of an adult at its run speed, in blocks. 0: no limit.",
+    "turn_radius_blocks": 2.5,
+    "_walk_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the curve on which an adult turns at its walk, in blocks, never wider than the circle at its run. 0: the length of the animal gives it.",
+    "walk_turn_radius_blocks": 2.0,
+    "_adult_step_height_blocks": "Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Without the key: the height of the body gives it.",
+    "adult_step_height_blocks": 1.0,
+    "_path_node_cap": "Optional. 50 to 2,000, a whole number, default 200. The most places that one search for a way looks at. A higher number finds longer detours and costs more server time.",
+    "path_node_cap": 200,
+    "_leaves": "Optional. What the animal does at the leaves of a tree. Without the key: it goes through them, and they stay.",
+    "leaves": {
+      "_mode": "Optional. pass, break or solid. Default pass. pass: it goes through leaves, and they stay. break: it goes through them, and it breaks the leaves that it touches while it runs or charges. solid: leaves stop it.",
+      "mode": "break",
+      "_break_from_growth": "Optional. 0 to 1, default 0. For break only: the growth from which the animal breaks leaves. A smaller one goes through them, and they stay.",
+      "break_from_growth": 0.75
+    },
+    "_breaks_logs_on_charge": "Optional. Default false. With true, the animal breaks logs while it charges.",
+    "breaks_logs_on_charge": false
   },
 
   "_mouth": "Optional.",

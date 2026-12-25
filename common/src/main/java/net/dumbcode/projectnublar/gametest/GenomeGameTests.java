@@ -136,6 +136,9 @@ public final class GenomeGameTests {
 
     private static final int HERD_COLUMNS = 5;
 
+    /** The {@code group_size_max} of the swapped Gallimimus record of the herd size test. */
+    private static final int HERD_SIZE_MAX = 20;
+
     private static final BlockPos HERD_CORNER = new BlockPos(3, FLOOR_Y, 4);
 
     private static final int HERD_STEP_X = 4;
@@ -440,8 +443,14 @@ public final class GenomeGameTests {
      * joins. The animals stand and start as in {@code
      * HerdGameTests.twentyGallimimusFormOneHerdOfTwenty}; the sixteenth runs the herd's own join
      * step ({@link JoinGroup}) once, as {@code HerdGameTests} does for a leftover herd.
+     *
+     * <p>The 20 comes from a swapped species record ({@link HerdScenes#swapCapacity}); the shipped
+     * file gives a herd at most 12. So with {@code /test run} in a normal world the test fails at
+     * once and changes nothing.
      */
     public static void aHerdSizeEditChangesTheGroupCapacity(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HERD_SIZE_MAX);
         HerdGameTests.removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = new ArrayList<>();
         for (int row = 0; row < HERD_ROWS; row++) {

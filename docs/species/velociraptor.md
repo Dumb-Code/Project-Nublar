@@ -19,13 +19,13 @@ An adult with no gene for size, speed or strength. The test `SpeciesPagesTest` c
 | --- | --- | --- |
 | Health | 35 (17.5 hearts) | `stats.max_health` |
 | Attack damage | 8 (4 hearts) | `stats.attack_damage` |
-| Hitbox (width × height) | 0.67 × 2.1 blocks | `VelociraptorEntity.correctedBaseBox` |
+| Hitbox (width × height) | 0.67 × 2.1 blocks | `VelociraptorEntity`: `BOX_WIDTH`, `BOX_HEIGHT` |
 | Walk speed | 2.2 blocks per second | `movement.walk_speed` |
 | Run speed | 7.5 blocks per second | `movement.run_speed` |
 | Group size | 3 to 6 animals | `group.group_size_min`, `group.group_size_max` |
 | Growth | 29 in-game days | `growth.growth_days` |
 | Adult mass | 425 kg | `body.adult_mass_kg` |
-| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of the hitbox height |
+| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of `MOVEMENT_BOX_HEIGHT`, or `movement.adult_step_height_blocks` when the file has it |
 | Fence height that its jump needs | above 2 blocks | `movement.two_block_jump` |
 | Unpowered fences that it breaks | Low Security only | D536 |
 

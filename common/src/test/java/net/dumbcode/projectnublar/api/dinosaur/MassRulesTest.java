@@ -120,6 +120,26 @@ class MassRulesTest {
         assertEquals(1.0, MassRules.stepHeight(0.24), TOLERANCE);
     }
 
+    /** The movement boxes of the six adults, with no step of the species. */
+    @Test
+    void theStepHeightOfEachMovementBox() {
+        assertEquals(1.0, MassRules.stepHeight(3.81), TOLERANCE, "Tyrannosaurus");
+        assertEquals(1.0, MassRules.stepHeight(1.53), TOLERANCE, "Velociraptor");
+        assertEquals(1.0, MassRules.stepHeight(2.43), TOLERANCE, "Dilophosaurus");
+        assertEquals(1.0, MassRules.stepHeight(2.39), TOLERANCE, "Gallimimus");
+        assertEquals(1.0, MassRules.stepHeight(2.81), TOLERANCE, "Triceratops");
+        assertEquals(1.5, MassRules.stepHeight(5.74), TOLERANCE, "Brachiosaurus");
+    }
+
+    @Test
+    void theStepOfTheSpeciesFollowsTheSizeRatio() {
+        assertEquals(2.5, MassRules.speciesStepHeight(2.5, 1), TOLERANCE);
+        assertEquals(2.0, MassRules.speciesStepHeight(2.5, 0.99), TOLERANCE);
+        assertEquals(1.0, MassRules.speciesStepHeight(2.5, 0.5), TOLERANCE);
+        assertEquals(1.0, MassRules.speciesStepHeight(2.5, 0.08), TOLERANCE);
+        assertEquals(3.0, MassRules.speciesStepHeight(2.5, 1.2), TOLERANCE);
+    }
+
     @Test
     void aGroundSpeedShareIsItsSquareRootOnTheAttribute() {
         assertEquals(0.948683, MassRules.attributeFactor(0.9), TOLERANCE);

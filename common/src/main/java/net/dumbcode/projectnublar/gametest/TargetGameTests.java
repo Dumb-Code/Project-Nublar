@@ -721,7 +721,7 @@ public final class TargetGameTests {
 
         /** The hunter runs at the cow in its next tick, but it bites before it moves. */
         void holdPreyBeyondTheReach(double blocks) {
-            double ownReach = 3 * this.hunter.getBbWidth();
+            double ownReach = 3 * this.hunter.bodyBox().width();
             this.placePrey(Math.sqrt(ownReach * ownReach + this.prey.getBbWidth()) + blocks);
         }
 

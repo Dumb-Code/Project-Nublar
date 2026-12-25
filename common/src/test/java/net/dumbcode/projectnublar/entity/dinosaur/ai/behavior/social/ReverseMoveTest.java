@@ -90,4 +90,17 @@ class ReverseMoveTest {
         assertEquals(0, ReverseMove.overlap(body, below), TOLERANCE);
         assertEquals(0.25, ReverseMove.overlap(body.setMinY(0), below), TOLERANCE);
     }
+
+    /**
+     * An animal waits only for a mate that leaves its way back free: one that faces the same way.
+     * Two that back toward each other would wait for ever.
+     */
+    @Test
+    void onlyAMateThatFacesTheSameWayBacksAway() {
+        Vec3 north = new Vec3(0, 0, -1);
+        assertTrue(ReverseMove.isSameWay(north, 180));
+        assertTrue(ReverseMove.isSameWay(north, 135));
+        assertFalse(ReverseMove.isSameWay(north, 0));
+        assertFalse(ReverseMove.isSameWay(north, -45));
+    }
 }

@@ -62,7 +62,7 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
 
     /** Whether the animal's body is in eating reach of the item ({@link #REACH_SQR}). */
     public static boolean inReach(Dinosaur dinosaur, ItemEntity item) {
-        return dinosaur.getBoundingBox().distanceToSqr(item.position()) <= REACH_SQR;
+        return dinosaur.bodyBoxInWorld().distanceToSqr(item.position()) <= REACH_SQR;
     }
 
     /**

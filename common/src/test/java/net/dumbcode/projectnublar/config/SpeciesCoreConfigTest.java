@@ -9,15 +9,18 @@ import com.electronwill.nightconfig.core.CommentedConfig;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleSupplier;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The server keys for the body of a dinosaur: the defaults while no file is loaded, the ranges, and
- * the two rules that the loader does not test, the path prices and the order of the masses.
+ * The server keys for the body and the travel of a dinosaur: the defaults while no file is loaded,
+ * the ranges, and the two rules that the loader does not test, the path prices and the order of the
+ * masses.
  */
 class SpeciesCoreConfigTest {
     private static final double TOLERANCE = 1.0E-9;
@@ -87,6 +90,53 @@ class SpeciesCoreConfigTest {
         assertEquals(100, config.reverseCooldownTicks());
         assertEquals(2.0, config.reverseDepartureClearBlocks(), TOLERANCE);
         assertEquals(10, config.jumpGapTicks());
+        assertTravelKeysGiveTheirDefaults();
+    }
+
+    @Test
+    void everyKeyOfF22HasItsDefaultBeforeTheFileLoads() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+
+        assertTravelKeysGiveTheirDefaults();
+    }
+
+    /** The keys of F2.2, on the config and through {@link TravelKeys}. */
+    private static void assertTravelKeysGiveTheirDefaults() {
+        SpeciesCoreConfig config = NublarConfig.species();
+
+        assertEquals(28.0, config.newcomerRadius(), TOLERANCE);
+        assertEquals(8, config.newcomerScanMax());
+        assertEquals(16.0, config.companionPickRadius(), TOLERANCE);
+        assertEquals(16.0, config.companionTogetherRadius(), TOLERANCE);
+        assertEquals(8, config.companionPickCandidates());
+        assertEquals(200, config.companionPickIntervalTicks());
+        assertEquals(24_000, config.companionApartTicks());
+        assertEquals(4, config.pathBudgetPerTick());
+        assertEquals(8.0, config.pathInvalidateRangeBlocks(), TOLERANCE);
+        assertEquals(4, config.pathGateLookaheadNodes());
+        assertEquals(3.0, config.pathGateAlignBlocks(), TOLERANCE);
+        assertEquals(1.0, config.pathGateLateralBlocks(), TOLERANCE);
+        assertEquals(1.5, config.stuckSnapReachBlocks(), TOLERANCE);
+        assertEquals(1024, config.roomFillCellsPerTick());
+        assertEquals(200, config.roomRefillGapTicks());
+        assertEquals(0.25, config.roomSharePerAdult(), TOLERANCE);
+        assertEquals(4.0, config.roomHerdCapFactor(), TOLERANCE);
+
+        assertEquals(4, TravelKeys.pathBudgetPerTick());
+        assertEquals(8.0, TravelKeys.pathInvalidateRangeBlocks(), TOLERANCE);
+        assertEquals(4, TravelKeys.pathGateLookaheadNodes());
+        assertEquals(3.0, TravelKeys.pathGateAlignBlocks(), TOLERANCE);
+        assertEquals(1.0, TravelKeys.pathGateLateralBlocks(), TOLERANCE);
+        assertEquals(1.5, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
+        assertEquals(1024, TravelKeys.roomFillCellsPerTick());
+        assertEquals(200, TravelKeys.roomRefillGapTicks());
+        assertEquals(28.0, TravelKeys.newcomerRadius(), TOLERANCE);
+        assertEquals(8, TravelKeys.newcomerScanMax());
+        assertEquals(16.0, TravelKeys.companionPickRadius(), TOLERANCE);
+        assertEquals(16.0, TravelKeys.companionTogetherRadius(), TOLERANCE);
+        assertEquals(8, TravelKeys.companionPickCandidates());
+        assertEquals(200, TravelKeys.companionPickIntervalTicks());
+        assertEquals(24_000, TravelKeys.companionApartTicks());
     }
 
     /** Each getter reads its own key: every value differs from its default and from its twins. */
@@ -124,6 +174,7 @@ class SpeciesCoreConfigTest {
         file.set("movement.reverse.cooldown_ticks", 50);
         file.set("movement.reverse.departure_clear_blocks", 1.5);
         file.set("movement.jump_gap_ticks", 20);
+        setTravelKeys(file);
         load(file);
         SpeciesCoreConfig config = NublarConfig.species();
 
@@ -158,6 +209,67 @@ class SpeciesCoreConfigTest {
         assertEquals(50, config.reverseCooldownTicks());
         assertEquals(1.5, config.reverseDepartureClearBlocks(), TOLERANCE);
         assertEquals(20, config.jumpGapTicks());
+        assertTravelKeysGiveTheirLoadedValues();
+    }
+
+    /** A value of its own for each key of F2.2. */
+    private static void setTravelKeys(CommentedConfig file) {
+        file.set("attention.newcomer_radius", 11.0);
+        file.set("attention.newcomer_scan_max", 5);
+        file.set("companion.pick_radius", 12.0);
+        file.set("companion.together_radius", 13.0);
+        file.set("companion.pick_candidates", 6);
+        file.set("companion.pick_interval_ticks", 140);
+        file.set("companion.apart_ticks", 9000);
+        file.set("ai.path_budget_per_tick", 7);
+        file.set("ai.path.invalidate_range_blocks", 5.5);
+        file.set("ai.path.gate_lookahead_nodes", 3);
+        file.set("ai.path.gate_align_blocks", 2.5);
+        file.set("ai.path.gate_lateral_blocks", 0.75);
+        file.set("ai.stuck.snap_reach_blocks", 1.25);
+        file.set("room.fill_cells_per_tick", 512);
+        file.set("room.refill_gap_ticks", 160);
+        file.set("room.share_per_adult", 0.5);
+        file.set("room.herd_cap_factor", 6.0);
+    }
+
+    /** The values of {@link #setTravelKeys}, on the config and through {@link TravelKeys}. */
+    private static void assertTravelKeysGiveTheirLoadedValues() {
+        SpeciesCoreConfig config = NublarConfig.species();
+
+        assertEquals(11.0, config.newcomerRadius(), TOLERANCE);
+        assertEquals(5, config.newcomerScanMax());
+        assertEquals(12.0, config.companionPickRadius(), TOLERANCE);
+        assertEquals(13.0, config.companionTogetherRadius(), TOLERANCE);
+        assertEquals(6, config.companionPickCandidates());
+        assertEquals(140, config.companionPickIntervalTicks());
+        assertEquals(9000, config.companionApartTicks());
+        assertEquals(7, config.pathBudgetPerTick());
+        assertEquals(5.5, config.pathInvalidateRangeBlocks(), TOLERANCE);
+        assertEquals(3, config.pathGateLookaheadNodes());
+        assertEquals(2.5, config.pathGateAlignBlocks(), TOLERANCE);
+        assertEquals(0.75, config.pathGateLateralBlocks(), TOLERANCE);
+        assertEquals(1.25, config.stuckSnapReachBlocks(), TOLERANCE);
+        assertEquals(512, config.roomFillCellsPerTick());
+        assertEquals(160, config.roomRefillGapTicks());
+        assertEquals(0.5, config.roomSharePerAdult(), TOLERANCE);
+        assertEquals(6.0, config.roomHerdCapFactor(), TOLERANCE);
+
+        assertEquals(7, TravelKeys.pathBudgetPerTick());
+        assertEquals(5.5, TravelKeys.pathInvalidateRangeBlocks(), TOLERANCE);
+        assertEquals(3, TravelKeys.pathGateLookaheadNodes());
+        assertEquals(2.5, TravelKeys.pathGateAlignBlocks(), TOLERANCE);
+        assertEquals(0.75, TravelKeys.pathGateLateralBlocks(), TOLERANCE);
+        assertEquals(1.25, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
+        assertEquals(512, TravelKeys.roomFillCellsPerTick());
+        assertEquals(160, TravelKeys.roomRefillGapTicks());
+        assertEquals(11.0, TravelKeys.newcomerRadius(), TOLERANCE);
+        assertEquals(5, TravelKeys.newcomerScanMax());
+        assertEquals(12.0, TravelKeys.companionPickRadius(), TOLERANCE);
+        assertEquals(13.0, TravelKeys.companionTogetherRadius(), TOLERANCE);
+        assertEquals(6, TravelKeys.companionPickCandidates());
+        assertEquals(140, TravelKeys.companionPickIntervalTicks());
+        assertEquals(9000, TravelKeys.companionApartTicks());
     }
 
     @Test
@@ -189,7 +301,60 @@ class SpeciesCoreConfigTest {
         assertRange("movement.reverse.cooldown_ticks", 0, 1200);
         assertRange("movement.reverse.departure_clear_blocks", 0.5, 3);
         assertRange("movement.jump_gap_ticks", 0, 100);
+        for (Limits limits : limitsOfTravelKeys()) {
+            assertRange(limits.path(), limits.min(), limits.max());
+        }
     }
+
+    @Test
+    void aValueOutsideItsRangeTakesTheNearestLimit() {
+        for (Limits limits : limitsOfTravelKeys()) {
+            assertLoadedAs(limits.min(), limits, limits.min() - 1);
+            assertLoadedAs(limits.max(), limits, limits.max() + 1);
+        }
+    }
+
+    private static void assertLoadedAs(double expected, Limits limits, double written) {
+        CommentedConfig file = defaults();
+        file.set(limits.path(), written);
+        load(file);
+
+        String message = limits.path() + " = " + written;
+        assertEquals(expected, limits.getter().getAsDouble(), TOLERANCE, message);
+    }
+
+    /** The ranges of the keys of F2.2 (D1118), each with the getter of its key. */
+    private static List<Limits> limitsOfTravelKeys() {
+        SpeciesCoreConfig config = NublarConfig.species();
+        return List.of(
+                new Limits("attention.newcomer_radius", 0, 48, config::newcomerRadius),
+                new Limits("attention.newcomer_scan_max", 0, 64, config::newcomerScanMax),
+                new Limits("companion.pick_radius", 4, 48, config::companionPickRadius),
+                new Limits("companion.together_radius", 4, 48, config::companionTogetherRadius),
+                new Limits("companion.pick_candidates", 1, 64, config::companionPickCandidates),
+                new Limits(
+                        "companion.pick_interval_ticks",
+                        20,
+                        2400,
+                        config::companionPickIntervalTicks),
+                new Limits("companion.apart_ticks", 0, 2_400_000, config::companionApartTicks),
+                new Limits("ai.path_budget_per_tick", 1, 1000, config::pathBudgetPerTick),
+                new Limits(
+                        "ai.path.invalidate_range_blocks",
+                        0,
+                        16,
+                        config::pathInvalidateRangeBlocks),
+                new Limits("ai.path.gate_lookahead_nodes", 0, 16, config::pathGateLookaheadNodes),
+                new Limits("ai.path.gate_align_blocks", 0.5, 8, config::pathGateAlignBlocks),
+                new Limits("ai.path.gate_lateral_blocks", 0.1, 4, config::pathGateLateralBlocks),
+                new Limits("ai.stuck.snap_reach_blocks", 0, 4, config::stuckSnapReachBlocks),
+                new Limits("room.fill_cells_per_tick", 16, 16_384, config::roomFillCellsPerTick),
+                new Limits("room.refill_gap_ticks", 20, 2400, config::roomRefillGapTicks),
+                new Limits("room.share_per_adult", 0, 4, config::roomSharePerAdult),
+                new Limits("room.herd_cap_factor", 1, 16, config::roomHerdCapFactor));
+    }
+
+    private record Limits(String path, double min, double max, DoubleSupplier getter) {}
 
     @Test
     void aFullMassNotAboveTheZeroMassGivesBothDefaults() {

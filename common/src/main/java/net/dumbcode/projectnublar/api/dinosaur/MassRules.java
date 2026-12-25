@@ -173,13 +173,26 @@ public final class MassRules {
     }
 
     /**
-     * Returns the step height: a quarter of the box height, rounded up to a half block.
+     * Returns the step height of a species with no step of its own: a quarter of the height of its
+     * movement box, rounded up to a half block.
      *
-     * @param boxHeight the height of the box, in blocks
+     * @param boxHeight the height of the movement box, in blocks
      * @return the step height, in blocks, 1 or more
      */
     public static double stepHeight(double boxHeight) {
         return Math.max(MIN_STEP_BLOCKS, Math.ceil(boxHeight / 2) / 2);
+    }
+
+    /**
+     * Returns the step height of a species that has one in its file: that step times the size,
+     * rounded down to a half block.
+     *
+     * @param adultStepBlocks the step height of an adult of the base height, in blocks
+     * @param sizeRatio the size ratio of the animal
+     * @return the step height, in blocks, 1 or more
+     */
+    public static double speciesStepHeight(double adultStepBlocks, double sizeRatio) {
+        return Math.max(MIN_STEP_BLOCKS, Math.floor(adultStepBlocks * sizeRatio * 2) / 2);
     }
 
     /**

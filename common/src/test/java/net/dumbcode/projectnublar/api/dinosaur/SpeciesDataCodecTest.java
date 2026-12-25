@@ -99,7 +99,8 @@ class SpeciesDataCodecTest {
                 Constants.modLoc("tyrannosaurus_rex"),
                 Optional.of("tyrannosauridae"),
                 new SpeciesData.Stats(155, Optional.of(15), 16, 12, 0.5, 203, 80, 70),
-                new SpeciesData.Group(1, 2, new SpeciesData.DominanceWeights(0.5, 0.3, 0.2)),
+                new SpeciesData.Group(1, 2, new SpeciesData.DominanceWeights(0.5, 0.3, 0.2),
+                        Optional.of(24), 10, 16, false, Optional.of(8.5), Optional.of(4.25)),
                 new SpeciesData.Breeding(12, 24, 0.06, 0.75, 30),
                 new SpeciesData.Growth(45, 4.0, Optional.of(3.78), Optional.of(6.0),
                         new SpeciesData.YoungSizeRatios(0.08, 0.32),
@@ -118,7 +119,8 @@ class SpeciesDataCodecTest {
                         Map.of("desert", 75, "plains", 35), Optional.of("biped"),
                         Optional.of(0.05)),
                 new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0), 8,
-                        16, false),
+                        16, false, 5, 3.5, Optional.of(2.5), 300,
+                        new LeafRule(LeafRule.Mode.BREAK, 0.75), true),
                 new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus")), 0xE8D8C0,
                         List.of(new SpeciesData.Variant("plain", "rex_plain", List.of("desert"),
                                 Optional.of(new SkinModel(Constants.modLoc("rex_plain"), 4.4, 7,
@@ -143,10 +145,17 @@ class SpeciesDataCodecTest {
                 new SpeciesData.CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, true, 50, 100, 100, 80,
                         10, 100, 10),
                 Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
-                        Optional.of(0.6), Optional.of(0.45))),
+                        Optional.of(0.6), Optional.of(0.45), Optional.of(spine()))),
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
                 BodyProfile.FALLBACK,
                 Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
+    }
+
+    /** A spine whose every number is different. */
+    private static BodySpine spine() {
+        return new BodySpine(4.09, 2.01, 1.02, 6.71, 0.78,
+                new BodySpine.TrunkBox(1.25, 1.51, 1.8, 3.81),
+                new BodySpine.TrunkBox(-0.26, 1.52, 1.81, 3.82));
     }
 
     /** {@link #full()} as a Gallimimus, the one species that may also have both abilities. */
@@ -669,7 +678,8 @@ class SpeciesDataCodecTest {
 
         // Each value by its own accessor, so a key that reads into another component fails.
         assertEquals(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
-                Optional.of(0.6), Optional.of(0.45)), data.body().orElseThrow());
+                Optional.of(0.6), Optional.of(0.45), Optional.of(spine())),
+                data.body().orElseThrow());
         assertEquals(8, data.movement().turnRateDegPerTick(), DELTA);
         assertEquals(16, data.movement().hatchlingTurnRateDegPerTick(), DELTA);
         assertTrue(data.movement().twoBlockJump());
@@ -685,7 +695,7 @@ class SpeciesDataCodecTest {
         // The names of the keys in the file.
         JsonObject json = toJson(data);
         assertEquals(Set.of("weight_class", "adult_mass_kg", "acceleration_ticks", "wade_share",
-                "waterline"), json.getAsJsonObject("body").keySet());
+                "waterline", "spine"), json.getAsJsonObject("body").keySet());
         assertTrue(json.getAsJsonObject("movement").keySet().containsAll(List.of(
                 "turn_rate_deg_per_tick", "hatchling_turn_rate_deg_per_tick", "two_block_jump")));
         assertTrue(json.getAsJsonObject("behaviour").keySet().containsAll(List.of("hearing",
@@ -693,6 +703,69 @@ class SpeciesDataCodecTest {
         assertTrue(json.getAsJsonObject("diet").keySet().containsAll(List.of("avoids",
                 "never_attacks")));
         assertEquals(Set.of("side", "up", "forward"), spitOpening(json).keySet());
+    }
+
+    /** The keys of F2.2 for the way a herd and an animal walk. */
+    @Test
+    void theTravelKeysReadTheirOwnValues() {
+        SpeciesData data = parse(toJson(full())).getOrThrow();
+
+        SpeciesData.Group group = data.group();
+        assertEquals(Optional.of(24), group.bandLimit());
+        assertEquals(10, group.bandSize());
+        assertEquals(16, group.bandGapBlocks(), DELTA);
+        assertFalse(group.roamsFreely());
+        assertEquals(Optional.of(8.5), group.pitchOpenBlocks());
+        assertEquals(Optional.of(4.25), group.pitchTightBlocks());
+        SpeciesData.Movement movement = data.movement();
+        assertEquals(5, movement.turnRadiusBlocks(), DELTA);
+        assertEquals(3.5, movement.walkTurnRadiusBlocks(), DELTA);
+        assertEquals(Optional.of(2.5), movement.adultStepHeightBlocks());
+        assertEquals(300, movement.pathNodeCap());
+        assertEquals(new LeafRule(LeafRule.Mode.BREAK, 0.75), movement.leaves());
+        assertTrue(movement.breaksLogsOnCharge());
+
+        JsonObject json = toJson(full());
+        assertEquals(Set.of("group_size_min", "group_size_max", "dominance_weights", "band_limit",
+                "band_size", "band_gap_blocks", "roams_freely", "pitch_open_blocks",
+                "pitch_tight_blocks"), json.getAsJsonObject("group").keySet());
+        assertTrue(json.getAsJsonObject("movement").keySet().containsAll(List.of(
+                "turn_radius_blocks", "walk_turn_radius_blocks", "adult_step_height_blocks",
+                "path_node_cap", "leaves", "breaks_logs_on_charge")));
+        assertEquals("break", json.getAsJsonObject("movement").getAsJsonObject("leaves")
+                .get("mode").getAsString());
+        assertEquals(Set.of("nose_reach", "chest_reach", "hip_reach", "tail_reach", "half_width",
+                "trunk"), json.getAsJsonObject("body").getAsJsonObject("spine").keySet());
+    }
+
+    @Test
+    void aBandLimitWithNoBandSizeIsTheSize() {
+        JsonObject json = toJson(full());
+        json.getAsJsonObject("group").remove("band_size");
+
+        SpeciesData data = parse(json).getOrThrow();
+
+        assertEquals(24, data.group().bandSize());
+        assertFalse(toJson(data).getAsJsonObject("group").has("band_size"),
+                "the file needs no key for it");
+    }
+
+    @Test
+    void aLeafRuleNeedsNoKey() {
+        JsonObject json = toJson(full());
+        JsonObject leaves = json.getAsJsonObject("movement").getAsJsonObject("leaves");
+        leaves.remove("break_from_growth");
+        assertEquals(new LeafRule(LeafRule.Mode.BREAK, 0),
+                parse(json).getOrThrow().movement().leaves());
+
+        leaves.remove("mode");
+        assertEquals(new LeafRule(LeafRule.Mode.PASS, 0),
+                parse(json).getOrThrow().movement().leaves());
+
+        leaves.addProperty("mode", "solid");
+        assertEquals(LeafRule.Mode.SOLID, parse(json).getOrThrow().movement().leaves().mode());
+        leaves.addProperty("mode", "burn");
+        assertTrue(parse(json).error().isPresent(), "an unknown mode must not load");
     }
 
     @Test
@@ -703,7 +776,15 @@ class SpeciesDataCodecTest {
                 "body.adult_mass_kg", "body.acceleration_ticks", "body.wade_share",
                 "body.waterline", "mouth", "mouth.spit_opening", "mouth.spit_opening.side",
                 "mouth.spit_opening.up", "mouth.spit_opening.forward", "behaviour.hearing",
-                "behaviour.sleep_windows.start", "movement.two_block_jump", "diet.avoids")) {
+                "behaviour.sleep_windows.start", "movement.two_block_jump", "diet.avoids",
+                "body.spine", "body.spine.nose_reach", "body.spine.trunk",
+                "body.spine.trunk.ahead", "body.spine.trunk.top", "movement.turn_radius_blocks",
+                "movement.walk_turn_radius_blocks",
+                "movement.adult_step_height_blocks", "movement.path_node_cap", "movement.leaves",
+                "movement.leaves.mode", "movement.leaves.break_from_growth",
+                "movement.breaks_logs_on_charge", "group.band_limit", "group.band_size",
+                "group.band_gap_blocks", "group.roams_freely", "group.pitch_open_blocks",
+                "group.pitch_tight_blocks")) {
             assertTrue(paths.contains(path), path);
         }
         assertFalse(paths.contains("body.side"), "a key counts in its own block only");
@@ -744,6 +825,9 @@ class SpeciesDataCodecTest {
         List<List<String>> wholeNumberKeys = List.of(
                 List.of("stats", "health_regen_ticks_per_half_heart"),
                 List.of("group", "group_size_min"),
+                List.of("group", "band_limit"),
+                List.of("group", "band_size"),
+                List.of("movement", "path_node_cap"),
                 List.of("breeding", "egg_clutch_max"),
                 List.of("breeding", "incubation_minutes"),
                 List.of("growth", "growth_days"),
@@ -855,6 +939,14 @@ class SpeciesDataCodecTest {
         assertEquals(10, fallback.movement().turnRateDegPerTick(), DELTA);
         assertEquals(10, fallback.movement().hatchlingTurnRateDegPerTick(), DELTA);
         assertFalse(fallback.movement().twoBlockJump());
+        assertEquals(0, fallback.movement().turnRadiusBlocks(), DELTA);
+        assertEquals(0, fallback.movement().walkTurnRadiusBlocks(), DELTA);
+        assertEquals(Optional.empty(), fallback.movement().adultStepHeightBlocks());
+        assertEquals(200, fallback.movement().pathNodeCap());
+        assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), fallback.movement().leaves());
+        assertFalse(fallback.movement().breaksLogsOnCharge());
+        assertEquals(Optional.empty(), fallback.group().bandLimit());
+        assertTrue(fallback.group().roamsFreely());
         assertEquals(Optional.empty(), fallback.body());
         assertEquals(new BodyProfile(400, 8, 0.55, 0.5), fallback.bodyProfile());
         assertEquals(Optional.empty(), fallback.mouth().spitOpening());

@@ -56,6 +56,7 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
         animal.useAnimator(new DinoAnimator(animal));
         set(Entity.class, animal, "entityData", animal.states());
         set(Entity.class, animal, "random", RandomSource.create(5));
+        animal.setId(1);
         animal.standAt(0, 0, 0);
         return animal;
     }
@@ -181,6 +182,11 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
     @Override
     public float scaleFactor() {
         return this.scale;
+    }
+
+    @Override
+    public double walkBlocksPerTick() {
+        return 0.11;
     }
 
     @Override

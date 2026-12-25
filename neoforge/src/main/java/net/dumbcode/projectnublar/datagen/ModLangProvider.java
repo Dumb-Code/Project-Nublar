@@ -27,6 +27,8 @@ import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdDebugVisuals;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -39,6 +41,7 @@ import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.command.DebugRouteCommand;
 import net.dumbcode.projectnublar.machine.command.DebugSpawnCommand;
 import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
@@ -91,6 +94,7 @@ public class ModLangProvider extends LanguageProvider {
 
     /** The words of a config key that a player sees in another form. */
     private static final Map<String, String> CONFIG_WORDS = Map.ofEntries(
+            Map.entry("ai", "AI"),
             Map.entry("behaviour", "behavior"),
             Map.entry("conduit", "cable"),
             Map.entry("dna", "DNA"),
@@ -755,6 +759,8 @@ public class ModLangProvider extends LanguageProvider {
         for (DinoActivity activity : DinoActivity.values()) {
             add(activity.translationKey(), wordsOf(activity));
         }
+        addDebugStickLines();
+        addRouteCommandAnswers();
         add(DebugSpawnCommand.SUCCESS_KEY, "Spawned an adult %s");
         add(DebugSpawnCommand.NO_ROOM_KEY,
                 "No room here. This animal needs %s blocks of height and %s of width.");
@@ -771,6 +777,59 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugWatchCommand.NONE_KEY, "You do not watch an animal");
         add(DebugWatchCommand.NOT_DINOSAUR_KEY, "%s is not a dinosaur");
         add(DebugWatchCommand.OTHER_DIMENSION_KEY, "%s is in another dimension");
+    }
+
+    /** The lines of the Debug Stick on spacing, path and ground (F2.2). */
+    private void addDebugStickLines() {
+        add(DebugStick.SPACING_KEY,
+                "Spacing, rows / lanes: open %s / %s, tight %s / %s. In use: %s");
+        for (HerdDebugVisuals.SpacingInUse inUse : HerdDebugVisuals.SpacingInUse.values()) {
+            add(DebugStick.spacingKey(inUse), switch (inUse) {
+                case OPEN -> "open";
+                case TIGHT -> "tight";
+                case OPENING -> "from tight to open";
+                case TIGHT_EVERYWHERE -> "tight everywhere (comparing)";
+            });
+        }
+        add(DebugStick.PATH_KEY, "Path: %s/%s nodes, reaches target: %s, navigation done: %s,"
+                + " ends at %s (asked %s, %s from it)");
+        add(DebugStick.CUT_CORNER_KEY, "Cut corner at %s, %s ticks ago");
+        add(DebugStick.NO_CUT_CORNER_KEY, "No cut corner");
+        add(DebugStick.ROOM_KEY, "Room: %s, floor %s of %s cells, v%s, %s ticks old");
+        add(DebugStick.ROOM_STALE_KEY,
+                "Room: %s, floor %s of %s cells, v%s, %s ticks old, changed since then");
+        add(DebugStick.NO_ROOM_KEY, "Room: not measured yet");
+        for (RoomRecord.Result result : RoomRecord.Result.values()) {
+            add(DebugStick.roomKey(result), switch (result) {
+                case COMPLETE -> "enclosed";
+                case OPEN -> "cap reached, open not proven";
+                case UNKNOWN -> "unavailable column";
+            });
+        }
+    }
+
+    /** The answers of {@code /projectnublar debug route} (F2.2). */
+    private void addRouteCommandAnswers() {
+        add(DebugRouteCommand.PIN_KEY, "Pinned %s for %s");
+        add(DebugRouteCommand.CLEAR_KEY, "The pin of %s is gone");
+        add(DebugRouteCommand.REACHES_KEY, "The route comes to the place: %s nodes, ends at %s");
+        add(DebugRouteCommand.ENDS_KEY,
+                "The route does not come to the place: %s nodes, ends at %s");
+        add(DebugRouteCommand.EXIT_REACHED_KEY,
+                "The search looked at %s nodes of %s at most and found the place");
+        add(DebugRouteCommand.EXIT_LIMIT_KEY,
+                "The search stopped at its limit: it looked at %s nodes of %s at most");
+        add(DebugRouteCommand.EXIT_NO_MORE_KEY,
+                "The search looked at %s nodes of %s at most and there are no more");
+        add(DebugRouteCommand.SAME_KEY, "Same route as the last time");
+        add(DebugRouteCommand.DIFFERS_KEY, "Differs from the last route from node %s on");
+        add(DebugRouteCommand.DIFFERS_LATER_KEY,
+                "The first %s nodes match, differs later (%s nodes, was %s)");
+        add(DebugRouteCommand.NO_PATH_KEY, "%s can plan no path now");
+        add(DebugRouteCommand.BUDGET_KEY,
+                "The path budget is full in this tick. Run the command again.");
+        add(DebugRouteCommand.NO_PIN_KEY, "%s has no pin");
+        add(DebugRouteCommand.NO_ANIMAL_KEY, "Look at a dinosaur at most %s blocks away");
     }
 
     /** The name of a constant in lower case with spaces: {@code herd travel}. */

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ayoungoffortypercenthasnoslotandfollowsanadultoftheherd",
+  "function": "projectnublar:ayoungoffortypercenthasnoslotandfollowsanadultoftheherd",
+  "max_ticks": 1300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

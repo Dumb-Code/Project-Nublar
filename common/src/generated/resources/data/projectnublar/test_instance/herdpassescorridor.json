@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:herdpassescorridor",
-  "function": "projectnublar:herdpassescorridor",
-  "max_ticks": 4000,
-  "structure": "projectnublar:herd_corridor"
-}

@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:thefirstpassofalabhatchlingkeepsitsherd",
-  "function": "projectnublar:thefirstpassofalabhatchlingkeepsitsherd",
-  "max_ticks": 120,
-  "sky_access": true,
-  "structure": "projectnublar:herd_arena"
-}

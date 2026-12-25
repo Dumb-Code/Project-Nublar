@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
@@ -10,6 +12,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterProbe;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -43,7 +46,9 @@ public final class ReverseMove implements BodyMove {
         /** It has no room for a tight turn. */
         TIGHT_TURN,
         /** It flees into a dead end. */
-        BLOCKED_FLIGHT
+        BLOCKED_FLIGHT,
+        /** It and other animals hold each other ({@link HoldRing}). */
+        RING
     }
 
     /** The speed of a reverse as a share of the animal's own walk. */
@@ -64,6 +69,9 @@ public final class ReverseMove implements BodyMove {
     /** Two boxes that only touch do not overlap. In blocks. */
     private static final double TOUCH = 1.0E-7;
 
+    /** A mate so near behind the animal holds its way back, in blocks (start value). */
+    private static final double MATE_BLOCKS = 0.5;
+
     /** A slower step is none, in blocks per tick. */
     private static final double STILL = 1.0E-5;
 
@@ -74,6 +82,10 @@ public final class ReverseMove implements BodyMove {
     private final @Nullable AABB faced;
 
     private final ReverseLimits limits;
+
+    /** Whether the animal keeps the least gap to the trunks behind it, as on its way ahead. */
+    private final boolean keepsGap;
+
     private final double topSpeed;
     private final int accelerationTicks;
 
@@ -88,7 +100,11 @@ public final class ReverseMove implements BodyMove {
     private boolean isBraking;
 
     private ReverseMove(
-            Dinosaur animal, Vec3 facing, @Nullable BlockPos faced, ReverseLimits limits) {
+            Dinosaur animal,
+            Vec3 facing,
+            @Nullable BlockPos faced,
+            ReverseLimits limits,
+            boolean keepsGap) {
         this.facing = facing;
         this.start = animal.position();
         this.faced =
@@ -98,6 +114,7 @@ public final class ReverseMove implements BodyMove {
                                 .setMinY(Double.NEGATIVE_INFINITY)
                                 .setMaxY(Double.POSITIVE_INFINITY);
         this.limits = limits;
+        this.keepsGap = keepsGap;
         double attribute = animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
         this.topSpeed = topSpeed(GroundSpeed.groundSpeed(1, attribute));
         this.accelerationTicks = BodyMass.accelerationTicks(animal);
@@ -129,10 +146,12 @@ public final class ReverseMove implements BodyMove {
             return false;
         }
 
-        ReverseMove move = new ReverseMove(animal, facing, faced, limits);
+        boolean keepsGap = trigger == Trigger.RING;
+        ReverseMove move = new ReverseMove(animal, facing, faced, limits, keepsGap);
         double firstSpeed = move.isClear(animal) ? 0 : move.nextSpeed(animal);
         if (firstSpeed <= STILL
                 || !mayStep(animal, facing, facing.scale(-firstSpeed))
+                || !move.hasGapBehind(animal)
                 || !control.request(MoveOperation.REVERSE, move)) {
             return false;
         }
@@ -163,7 +182,9 @@ public final class ReverseMove implements BodyMove {
         this.isBraking |= this.isClear(animal);
         this.speed = this.nextSpeed(animal);
         Vec3 step = this.facing.scale(-this.speed);
-        if (this.speed <= STILL || !mayStep(animal, this.facing, step)) {
+        if (this.speed <= STILL
+                || !mayStep(animal, this.facing, step)
+                || !this.hasGapBehind(animal)) {
             stop(animal);
             return null;
         }
@@ -256,11 +277,33 @@ public final class ReverseMove implements BodyMove {
         Level level = animal.level();
         AABB box = animal.getBoundingBox().move(step);
         Vec3 middle = box.getCenter();
+        BlockFilter filter = animal.blockFilter();
         return !LabHatchling.blocksMove(animal, middle.x, middle.z)
-                && BodyFit.isFree(level, animal, box.deflate(TOUCH), ThinCover.readAsAir(animal))
-                && BodyFit.fullSupport(level, box)
+                && BlockReads.isFreeFor(
+                        level, animal, box.deflate(TOUCH), ThinCover.readAsAir(animal), filter)
+                && BlockReads.fullSupport(level, box, filter)
                 && !meetsDanger(animal, box)
-                && !entersAnimal(animal, box);
+                && !entersAnimal(animal, step);
+    }
+
+    /**
+     * Whether the way straight back keeps the least gap to all herd animals. Only a reverse out of
+     * a ring has to: in a lane, where the others are used, mates stand nearer than that.
+     */
+    private boolean hasGapBehind(Dinosaur animal) {
+        if (!this.keepsGap || !(animal.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        LevelBodies bodies = LevelBodies.of(level);
+        LevelBodies.Body self = bodies.bodyOf(animal.getUUID());
+        return self == null || mayGoBack(bodies, self);
+    }
+
+    /** Whether nobody is so near behind a body that it may not go straight back. */
+    static boolean mayGoBack(LevelBodies bodies, LevelBodies.Body self) {
+        Vec3 facing = Vec3.directionFromRotation(0, self.yaw());
+        return bodies.blockerAt(self, -facing.x, -facing.z, HerdMoveControl.GUARD_AHEAD, false)
+                == null;
     }
 
     /** Whether the attack target of the animal or the mob that hurt it is near and behind it. */
@@ -292,15 +335,51 @@ public final class ReverseMove implements BodyMove {
      * Whether the body would go into another animal or a player, or deeper into one that it
      * touches: during a reverse nothing pushes it back. A herd mate at its side, whose box often
      * touches it at a feeder, does not hold it. A small animal at the foot of a step does: the body
-     * goes down there, by one block at most ({@link BodyFit#fullSupport}).
+     * goes down there, by one block at most ({@link BodyFit#fullSupport}). Two dinosaurs meet with
+     * their whole bodies ({@link Dinosaur#bodyBox}), not only with their legs.
      *
-     * @param box the box of the animal after the step, at its old height
+     * @param step the step of the animal, level
      */
-    private static boolean entersAnimal(Dinosaur animal, AABB box) {
-        AABB before = animal.getBoundingBox();
-        AABB way = box.setMinY(box.minY - BodyFit.STEP_HEIGHT);
-        for (Entity other : animal.level().getEntities(animal, way, ReverseMove::isBody)) {
-            AABB body = other.getBoundingBox();
+    private static boolean entersAnimal(Dinosaur animal, Vec3 step) {
+        return entersAnimal(animal, step, ReverseMove::isBody);
+    }
+
+    /**
+     * Returns whether a mate holds the way back of an animal and leaves it soon: it stands right
+     * behind the animal, it backs out too or turns where it stands, and its own way back leads
+     * away. Of two that back toward each other none waits for the other one.
+     */
+    static boolean isMateBackingOut(Dinosaur animal) {
+        Vec3 facing = Vec3.directionFromRotation(0, animal.yBodyRot);
+        return entersAnimal(
+                animal,
+                facing.scale(-MATE_BLOCKS),
+                other ->
+                        other instanceof Dinosaur mate
+                                && mate.isAlive()
+                                && mate.getMoveControl() instanceof HerdMoveControl control
+                                && (control.turnsOnPurpose()
+                                        || control.moveOperation() == MoveOperation.REVERSE)
+                                && isSameWay(facing, mate.yBodyRot));
+    }
+
+    /** Whether an animal with this body yaw backs away from one behind which it stands. */
+    static boolean isSameWay(Vec3 facing, float bodyYaw) {
+        return facing.dot(Vec3.directionFromRotation(0, bodyYaw)) > 0;
+    }
+
+    private static boolean entersAnimal(Dinosaur animal, Vec3 step, Predicate<Entity> which) {
+        AABB before = animal.bodyBoxInWorld();
+        AABB after = before.move(step);
+        AABB way = after.setMinY(after.minY - BodyFit.STEP_HEIGHT);
+        // Vanilla finds an animal by its hitbox, which can be narrower than its body.
+        AABB search =
+                way.inflate(HerdSpacing.BODY_BESIDE_HITBOX, 0, HerdSpacing.BODY_BESIDE_HITBOX);
+        for (Entity other : animal.level().getEntities(animal, search, which)) {
+            AABB body =
+                    other instanceof Dinosaur dinosaur
+                            ? dinosaur.bodyBoxInWorld()
+                            : other.getBoundingBox();
             if (overlap(way, body) > overlap(before, body) + TOUCH) {
                 return true;
             }
@@ -340,11 +419,15 @@ public final class ReverseMove implements BodyMove {
         return false;
     }
 
-    /** Reads one column from {@code cell} down to the ground, at most one block under the feet. */
+    /**
+     * Reads one column from {@code cell} down to the ground: as far under the feet as {@link
+     * BodyFit#fullSupport} looks for it, because the body goes down there.
+     */
     private static boolean isColumnDangerous(
             Dinosaur animal, BlockPos.MutableBlockPos cell, int feetY) {
         Level level = animal.level();
-        for (int y = cell.getY(); y >= feetY - 1; y--) {
+        BlockFilter filter = animal.blockFilter();
+        for (int y = cell.getY(); y > feetY - BodyFit.NODE_GROUND_ROWS; y--) {
             BlockState state = level.getBlockState(cell.setY(y));
             if (state.isAir()) {
                 continue;
@@ -356,7 +439,7 @@ public final class ReverseMove implements BodyMove {
                 if (WaterSpots.isWater(state) && isDeep(animal, cell)) {
                     return true;
                 }
-                if (!state.getCollisionShape(level, cell).isEmpty()) {
+                if (!BlockReads.shape(level, cell, state, filter).isEmpty()) {
                     return false;
                 }
             }
@@ -375,7 +458,13 @@ public final class ReverseMove implements BodyMove {
         double height = BodyMass.heightBlocks(animal);
         double entry = WaterMotion.swimEntryDepth(BodyMass.profile(animal).wadeShare(), height);
         WaterMotion.Column column =
-                WaterProbe.probe(animal.level(), cell, entry, height, ThinCover.readAsAir(animal));
+                WaterProbe.probe(
+                        animal.level(),
+                        cell,
+                        entry,
+                        height,
+                        ThinCover.readAsAir(animal),
+                        animal.blockFilter());
         return WaterMotion.classify(column, entry) == Mode.SWIM;
     }
 }

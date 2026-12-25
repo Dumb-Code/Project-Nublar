@@ -33,7 +33,7 @@ final class GroundSupport {
     static final double HAZARD = Double.POSITIVE_INFINITY;
     /**
      * A coordinate this close to a whole number lies on a column boundary: the centre then touches the columns
-     * on both sides. Probe positions are multiples of 0.25 ({@link ClearanceBox#quantise}) and node centres are
+     * on both sides. Probe positions are multiples of 0.25 ({@link ProbeGrid#quantise}) and node centres are
      * whole or half numbers, so the boundary is met exactly; the margin only absorbs rounding.
      */
     static final double BOUNDARY_EPSILON = 1.0E-7D;
@@ -123,7 +123,7 @@ final class GroundSupport {
     /**
      * What the path node at (nodeX, nodeZ) stands on, over the vanilla footprint of {@code footprint} columns
      * square from the node (the body stands at node + footprint / 2 on each axis,
-     * {@link ClearanceBox#nodeCentre}). For the Gallimimus (footprint 2): 4 of 4 columns grounded is
+     * {@link ProbeGrid#nodeCentre}). For the Gallimimus (footprint 2): 4 of 4 columns grounded is
      * {@link Edge#FULL}, 2 or 3 a {@link Edge#RIM}, 1 a {@link Edge#HANG}, 0 {@link Edge#NONE}. A one-column
      * footprint is FULL or NONE: the body lies inside its column.
      */

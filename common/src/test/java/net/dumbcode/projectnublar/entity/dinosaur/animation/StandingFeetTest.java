@@ -1,0 +1,1591 @@
+package net.dumbcode.projectnublar.entity.dinosaur.animation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.geckolib.animatable.GeoAnimatable;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.AnimationProcessor;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.LoopType;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.animation.state.ControllerState;
+import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BoneAnimation;
+import com.geckolib.cache.animation.Keyframe;
+import com.geckolib.cache.animation.KeyframeStack;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.loading.definition.animation.ActorAnimations;
+import com.geckolib.loading.definition.geometry.Geometry;
+import com.geckolib.loading.math.MathParser;
+import com.geckolib.loading.math.value.Constant;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.util.RenderUtil;
+import com.google.gson.Gson;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.DoubleStream;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs.Leg;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The way of each foot over the ground when an adult of each species stops, stands and starts, from
+ * the model and clip files: real GeckoLib controllers, put together as {@link DinoAnimator} does,
+ * and the bones as the game draws them.
+ */
+class StandingFeetTest {
+    /** The ticks after which something cuts the blend of a start. */
+    private static final int[] CUTS = {1, 4, 8, 12};
+
+    /** The adults: render scale, walk in blocks per tick, and the ticks from rest to it. */
+    private static final List<Adult> ADULTS =
+            List.of(
+                    new Adult("velociraptor", 0.6, 0.11, 6),
+                    new Adult("gallimimus", 1, 0.14, 6),
+                    new Adult("dilophosaurus", 0.84, 0.115, 8),
+                    new Adult("tyrannosaurus_rex", 1, 0.11, 20),
+                    new Adult("triceratops", 1.32, 0.07, 20),
+                    new Adult("brachiosaurus", 1.61, 0.065, 30));
+
+    /** The stops of a species are spread over its walk cycle. */
+    private static final int STOPS = 12;
+
+    /**
+     * With no stance the feet slide by 0.7 to 2.3 blocks in a stop, all feet of the animal
+     * together, and by 0.3 to 2.3 in a start. No species may keep more than a third of it.
+     */
+    @Test
+    void theFeetStayWhereTheyAreWhenAnAnimalStopsAndWalksOn() {
+        for (Adult adult : ADULTS) {
+            Slides before = slides(adult, false);
+            Slides after = slides(adult, true);
+            String numbers = adult.species + ": before " + before + ", after " + after;
+            assertTrue(before.stop > 0.6, numbers);
+            assertTrue(after.stop < before.stop / 3, numbers);
+            double most = adult.scale < 1 ? 0.6 : 0.4;
+            assertTrue(after.start < most * before.start, numbers);
+        }
+    }
+
+    /**
+     * An animal that stands on takes one step with each leg, and then stands as it does with no
+     * stance. The feet slide by less than a third of what they slid in a blend to that pose. The
+     * step is quiet: a foot comes up by some pixels only and goes straight to its place, and the
+     * body does not move for it.
+     */
+    @Test
+    void theLegsGoBackToTheDefaultPoseInQuietSteps() {
+        List<Adult> adults = new ArrayList<>(ADULTS);
+        adults.add(new Adult("tyrannosaurus_rex_male", 1, 0.11, 20));
+        for (Adult adult : adults) {
+            Slides before = slides(adult, false);
+            Return back = wayBack(adult);
+            String numbers = adult.species + ": blend " + before.stop + ", steps " + back;
+            double pixel = adult.scale / 16;
+            // One tick of the blend of the stop is in it.
+            assertTrue(back.standing < 0.1, numbers);
+            assertTrue(back.slide < before.stop / 3, numbers);
+            assertTrue(back.lowestLift > pixel, numbers);
+            assertTrue(back.highestLift() < 4.5 * pixel, numbers);
+            assertTrue(back.offTheLine < 3 * pixel, numbers);
+            assertEquals(0, back.bodyWay, 0.0001, numbers);
+            assertEquals(0, back.farthestFromDefault, 0.001, numbers);
+        }
+    }
+
+    static Return wayBack(Adult adult) {
+        double standing = 0;
+        double slide = 0;
+        double worst = 0;
+        double[] feet = new double[Rig.of(adult.species).feet.size()];
+        double[] lifts = new double[feet.length];
+        double lowestLift = Double.MAX_VALUE;
+        double offTheLine = 0;
+        double bodyWay = 0;
+        double gap = 0;
+        Walk rest = new Walk(adult, false);
+        rest.standStill();
+        rest.play(0, 1);
+        for (int stop = 0; stop < STOPS; stop++) {
+            Walk walk = new Walk(adult, true);
+            int stopTick = walk.walkAndStop(stop);
+            walk.standStill();
+            // The blend of the stop, and the time for which the animal stands as it stopped.
+            walk.play(0, 65);
+            standing = Math.max(standing, walk.slideSince(stopTick + 10));
+            int begin = walk.tick;
+            List<Vector3f> from = walk.lastFeet;
+            walk.clearFeet();
+            for (int tick = 0; tick < 200; tick++) {
+                walk.play(0, 1);
+                for (int foot = 0; foot < feet.length; foot++) {
+                    Vector3f place = walk.lastFeet.get(foot);
+                    double off = offTheLine(from.get(foot), rest.lastFeet.get(foot), place);
+                    offTheLine = Math.max(offTheLine, off);
+                }
+            }
+            double way = walk.slideSince(begin);
+            slide += way / STOPS;
+            worst = Math.max(worst, way);
+            bodyWay = Math.max(bodyWay, walk.bodyWay);
+            for (int foot = 0; foot < feet.length; foot++) {
+                feet[foot] += walk.footSlides[foot] / STOPS;
+                lifts[foot] = Math.max(lifts[foot], walk.footLifts[foot]);
+                lowestLift = Math.min(lowestLift, walk.footLifts[foot]);
+                double left = walk.lastFeet.get(foot).distance(rest.lastFeet.get(foot));
+                gap = Math.max(gap, left);
+            }
+        }
+        return new Return(
+                standing, slide, worst, feet, lowestLift, lifts, offTheLine, bodyWay, gap);
+    }
+
+    /** How far a foot is over the ground from the straight way between two places. */
+    private static double offTheLine(Vector3f from, Vector3f to, Vector3f place) {
+        double wayX = to.x - from.x;
+        double wayZ = to.z - from.z;
+        double length = Math.max(1.0E-6, wayX * wayX + wayZ * wayZ);
+        double share = ((place.x - from.x) * wayX + (place.z - from.z) * wayZ) / length;
+        double onWay = Math.clamp(share, 0, 1);
+        return Math.hypot(place.x - from.x - onWay * wayX, place.z - from.z - onWay * wayZ);
+    }
+
+    /**
+     * Blocks, for the way from the stance to the default pose.
+     *
+     * @param standing the slide of all feet before it
+     * @param slide the slide of all feet, in the mean of all stops
+     * @param worst the slide of all feet in the worst stop
+     * @param feet the slide of each foot, in the mean of all stops
+     * @param lowestLift how high the foot goes that is lifted least
+     * @param lifts how high each foot goes, in the highest of all stops
+     * @param offTheLine how far a foot is at most from the straight way to its place
+     * @param bodyWay how far a bone of the body is from its default pose, in pixels and radians
+     * @param farthestFromDefault how far a foot is from its place in the default pose at the end
+     */
+    record Return(
+            double standing,
+            double slide,
+            double worst,
+            double[] feet,
+            double lowestLift,
+            double[] lifts,
+            double offTheLine,
+            double bodyWay,
+            double farthestFromDefault) {
+        double highestLift() {
+            return Arrays.stream(this.lifts).max().orElseThrow();
+        }
+
+        @Override
+        public String toString() {
+            return "slide %.2f, worst stop %.2f, per foot %s, lift %.2f to %s, "
+                            .formatted(
+                                    this.slide,
+                                    this.worst,
+                                    two(this.feet),
+                                    this.lowestLift,
+                                    two(this.lifts))
+                    + "off the line %.2f, body %.4f, at the end %.4f off, before %.3f"
+                            .formatted(
+                                    this.offTheLine,
+                                    this.bodyWay,
+                                    this.farthestFromDefault,
+                                    this.standing);
+        }
+
+        private static List<String> two(double[] numbers) {
+            return Arrays.stream(numbers).mapToObj("%.2f"::formatted).toList();
+        }
+    }
+
+    /**
+     * The legs move smoothly: in the stop and on the way back the speed of a foot and of a leg bone
+     * changes from one frame to the next by a small part of what it does in the walk clip itself.
+     */
+    @Test
+    void theSpeedOfALegHasNoCorner() {
+        for (Adult adult : ADULTS) {
+            double stopFoot = 0;
+            double stopBone = 0;
+            double backFoot = 0;
+            double backBone = 0;
+            for (int stop = 0; stop < STOPS; stop++) {
+                Motion ofStop = new Walk(adult, true).stopMotion(stop);
+                stopFoot += ofStop.footJerk() / STOPS;
+                stopBone += ofStop.boneJerk() / STOPS;
+                Walk walk = new Walk(adult, true);
+                walk.standStill();
+                walk.walkAndStop(stop);
+                walk.play(0, 45);
+                Motion ofWayBack = walk.measure();
+                walk.play(0, 110);
+                backFoot += ofWayBack.footJerk() / STOPS;
+                backBone += ofWayBack.boneJerk() / STOPS;
+            }
+            String numbers =
+                    "%s: stop %.2f and %.0f, way back %.2f and %.0f"
+                            .formatted(adult.species, stopFoot, stopBone, backFoot, backBone);
+            assertTrue(stopFoot < 0.4, numbers);
+            assertTrue(stopBone < 40, numbers);
+            assertTrue(backFoot < 0.35, numbers);
+            assertTrue(backBone < 25, numbers);
+        }
+    }
+
+    /** The animals of a herd that stops do not step at the same time. */
+    @Test
+    void theLegsOfAHerdGoBackAtDifferentTimes() {
+        for (int id = 1; id <= 200; id++) {
+            double seconds = StanceController.standsSeconds(id);
+            assertTrue(seconds >= 3 && seconds <= 5, id + ": " + seconds);
+            for (int other = id + 1; other <= id + 6; other++) {
+                double apart = Math.abs(seconds - StanceController.standsSeconds(other));
+                assertTrue(apart > 0.15, id + " and " + other + ": " + apart);
+            }
+        }
+    }
+
+    /** The table names the uppermost bone of each leg and the bone of the body above it. */
+    @Test
+    void theBodyCarriesTheLegsAtTheHipsOfTheTable() {
+        for (Adult adult : ADULTS) {
+            WalkLegs legs = Objects.requireNonNull(WalkLegs.of(adult.species));
+            legs.hips()
+                    .forEach((top, carrier) -> {
+                        GeoBone parent = Rig.of(adult.species).bones.get(top).parent();
+                        String name = Objects.requireNonNull(parent).name();
+                        assertEquals(carrier, name, adult.species);
+                    });
+        }
+    }
+
+    /**
+     * The whole clips of the files, with their arms, necks and tails. Only a clip that moves the
+     * legs or the body below them ends the stance; an arm of a biped does not.
+     */
+    @Test
+    void theClipsOfAStandingAnimalKeepTheStance() {
+        Map<String, List<String>> clips =
+                Map.of(
+                        "velociraptor", List.of("sniffair", "attack1", "roar", "startled"),
+                        "gallimimus", List.of("attack1", "startled"),
+                        "dilophosaurus", List.of("sniffair", "attack1", "call"),
+                        "tyrannosaurus_rex", List.of("sniffair", "eat2", "attack1", "call"),
+                        "tyrannosaurus_rex_male", List.of("attack1"),
+                        "triceratops", List.of("call", "attack1", "attack2"),
+                        "brachiosaurus", List.of("eat1", "call"));
+        clips.forEach((species, names) -> {
+            assertTrue(keepsStance(species, "misc.idle"), species);
+            for (String name : names) {
+                assertTrue(keepsStance(species, name), species + ": " + name);
+            }
+        });
+        assertFalse(keepsStance("velociraptor", "rest"));
+        assertFalse(keepsStance("brachiosaurus", "sniffground"));
+    }
+
+    static boolean keepsStance(String species, String name) {
+        WalkLegs legs = Objects.requireNonNull(WalkLegs.of(species.replace("_male", "")));
+        Animation clip = Objects.requireNonNull(Rig.of(species).wholeClips.get(name), name);
+        return legs.canStandIn(AnimationPoint.createFor(clip, null, LoopType.LOOP, 0));
+    }
+
+    /** A hit or a rest cuts the way back: the legs blend out from where they are. */
+    @Test
+    void noFootJumpsWhenAnActionCutsTheWayBack() {
+        for (Adult adult : ADULTS) {
+            double usual = farthestStepIntoAction(adult, true, 20);
+            for (int ticks = 62; ticks < 250; ticks += 11) {
+                double farthest = farthestStepIntoAction(adult, true, ticks);
+                String numbers = adult.species + " after " + ticks + " ticks: " + farthest;
+                assertTrue(farthest < 1.2 * usual + 0.02, numbers + ", usual " + usual);
+            }
+        }
+    }
+
+    /**
+     * Before its first walk, and after it stood for a while, an animal has its legs in the default
+     * pose. Its walk begins in the phase of the table with some legs in the air, and those are
+     * lifted. The way that every foot goes under one pixel is less than from the first frame of the
+     * clip, also that of a foot which the clip swings so low.
+     */
+    @Test
+    void noFootDragsMoreThanBeforeInAStartFromTheDefaultPose() {
+        for (Adult adult : ADULTS) {
+            Start before = new Walk(adult, false).startFromDefault();
+            Start after = new Walk(adult, true).startFromDefault();
+            String numbers = adult.species + ": before " + before + ", after " + after;
+            Drags most = adult.mostOfOldStart();
+            assertTrue(after.inTheBlend < most.first * before.inTheBlend, numbers);
+            assertTrue(after.whole < most.whole * before.whole, numbers);
+            // The limit of the way back to the default pose.
+            assertTrue(after.highest < 0.25, numbers);
+            assertTrue(after.farthestInOneFrame < adult.mostInOneFrame(), numbers);
+        }
+    }
+
+    /**
+     * The whole body goes softly into the walk: in no tick of a start do its bones turn more, all
+     * together, than in the steady walk. With a blend of 5 ticks it was twice as much for a
+     * Tyrannosaurus and a Brachiosaurus.
+     */
+    @Test
+    void theBodyGoesSoftlyIntoTheWalk() {
+        for (Adult adult : ADULTS) {
+            Walk walk = new Walk(adult, true);
+            walk.play(0, 12);
+            walk.fastestPose = 0;
+            walk.play(adult.pace, 20);
+            double start = walk.fastestPose;
+            walk.play(adult.pace, 40);
+            walk.fastestPose = 0;
+            walk.play(adult.pace, 60);
+            double steady = walk.fastestPose;
+            assertTrue(start < 1.1 * steady, adult.species + ": " + start + " of " + steady);
+        }
+    }
+
+    /** The same after a stop, when the legs still stand as the last walk left them. */
+    @Test
+    void theBodyGoesSoftlyOnFromTheHeldStance() {
+        for (Adult adult : ADULTS) {
+            double start = 0;
+            double steady = 0;
+            for (int stop = 0; stop < STOPS; stop++) {
+                Walk walk = new Walk(adult, true);
+                walk.walkAndStop(stop);
+                walk.play(0, 30);
+                walk.fastestPose = 0;
+                walk.play(adult.pace, 20);
+                start = Math.max(start, walk.fastestPose);
+                walk.play(adult.pace, 40);
+                walk.fastestPose = 0;
+                walk.play(adult.pace, 60);
+                steady = Math.max(steady, walk.fastestPose);
+            }
+            assertTrue(start < 1.3 * steady, adult.species + ": " + start + " of " + steady);
+        }
+    }
+
+    /**
+     * An animal in a crowd makes one short step after the other, and each cuts the blend of the
+     * last one. The old pose is made of numbers then: a pose that asks the one before it would cost
+     * more with each step.
+     */
+    @Test
+    void manyShortStepsKeepTheOldPoseAsNumbers() {
+        for (Adult adult : ADULTS) {
+            Walk walk = new Walk(adult, true);
+            walk.standStill();
+            walk.play(0, 12);
+            for (int step = 1; step <= 12; step++) {
+                walk.turn(MovementGait.HOLD_TICKS);
+                walk.play(0, 2);
+                assertEquals(0, walk.askingKeys, adult.species + ", step " + step);
+            }
+            assertTrue(walk.numberKeys > 0, adult.species);
+        }
+    }
+
+    /** A chase that begins inside the soft start: the run takes over from the pose that shows. */
+    @Test
+    void noFootJumpsWhenTheRunBeginsInTheBlend() {
+        for (Adult adult : ADULTS) {
+            for (int ticks : CUTS) {
+                for (boolean isFromDefault : new boolean[] {true, false}) {
+                    Walk walk = startedWalk(adult, isFromDefault, ticks);
+                    walk.runs = true;
+                    walk.play(adult.pace, 1);
+                    // The frame of the switch and the one after it; then the run itself is quicker.
+                    String numbers = adult.species + " after " + ticks + ": " + walk.farthestStep;
+                    assertTrue(walk.farthestStep < adult.mostInOneFrame(), numbers);
+                }
+            }
+        }
+    }
+
+    /** The run clip that the game plays for a species: not each file calls it "run". */
+    private static String runOf(String species) {
+        for (int i = 0; i < AnimationChoice.RUN.size(); i++) {
+            String name = AnimationChoice.RUN.name(i);
+            if (Rig.of(species).clips.containsKey(name)) {
+                return name;
+            }
+        }
+        throw new IllegalArgumentException(species + " has no run clip");
+    }
+
+    /** A drink that begins inside the soft start. It bends the legs of all six species. */
+    @Test
+    void noFootJumpsWhenAnActionBeginsInTheBlend() {
+        for (Adult adult : ADULTS) {
+            for (int ticks : CUTS) {
+                for (boolean isFromDefault : new boolean[] {true, false}) {
+                    Walk walk = startedWalk(adult, isFromDefault, ticks);
+                    walk.act("drink");
+                    walk.actsOnTheWay = true;
+                    walk.play(adult.pace, 1);
+                    String numbers = adult.species + " after " + ticks + ": " + walk.farthestStep;
+                    assertTrue(walk.farthestStep < adult.mostInOneFrame(), numbers);
+                }
+            }
+        }
+    }
+
+    /** The lift of a start is for a walk alone: an action has its own legs. */
+    @Test
+    void noLiftPlaysUnderAnAction() {
+        for (Adult adult : ADULTS) {
+            Walk alone = startedWalk(adult, true, 3);
+            assertTrue(alone.stanceController.isAnimatingBones(), adult.species);
+            alone.act("attack1");
+            alone.actsOnTheWay = true;
+            alone.play(adult.pace, DinoAnimator.WALK_START_TICKS + 1);
+            assertFalse(alone.stanceController.isAnimatingBones(), adult.species + ", cut");
+
+            Walk walk = new Walk(adult, true);
+            walk.play(0, 12);
+            walk.act("attack1");
+            walk.actsOnTheWay = true;
+            for (int tick = 0; tick < DinoAnimator.WALK_START_TICKS; tick++) {
+                walk.play(adult.pace, 1);
+                assertFalse(walk.stanceController.isAnimatingBones(), adult.species);
+            }
+        }
+    }
+
+    /** An animal that walks for some ticks, from the default pose or from the held stance. */
+    private static Walk startedWalk(Adult adult, boolean isFromDefault, int ticks) {
+        Walk walk = new Walk(adult, true);
+        if (isFromDefault) {
+            walk.play(0, 12);
+        } else {
+            walk.walkAndStop(5);
+            walk.play(0, 30);
+        }
+        walk.play(adult.pace, ticks);
+        walk.farthestStep = 0;
+        return walk;
+    }
+
+    /** At a quick pace the blend and its lift go with the legs, but take 5 ticks at least. */
+    @Test
+    void aQuickStartBlendsFaster() {
+        assertEquals(1, RestartableAnimationController.blendSpeed(0.3, 13));
+        assertEquals(2, RestartableAnimationController.blendSpeed(2, 13));
+        assertEquals(2.6, RestartableAnimationController.blendSpeed(6, 13), 1e-9);
+        assertEquals(1, RestartableAnimationController.blendSpeed(6, 5));
+    }
+
+    /**
+     * What the feet do in a start, in blocks.
+     *
+     * @param inTheBlend the way of all feet under one pixel in the ticks of the blend and one more
+     * @param whole the same in 14 ticks
+     * @param feet the same for each foot
+     * @param highest how high a foot goes in the ticks of the lift
+     * @param farthestInOneFrame the farthest way of a foot in one frame
+     */
+    record Start(
+            double inTheBlend,
+            double whole,
+            List<Double> feet,
+            double highest,
+            double farthestInOneFrame) {
+        @Override
+        public String toString() {
+            return ("%.2f in the blend, %.2f in 14 ticks, per foot %s, "
+                            + "highest %.2f, in one frame %.2f")
+                    .formatted(
+                            this.inTheBlend,
+                            this.whole,
+                            this.feet.stream().map("%.2f"::formatted).toList(),
+                            this.highest,
+                            this.farthestInOneFrame);
+        }
+    }
+
+    /** A walk that starts while the legs go back: they go on from where they are. */
+    @Test
+    void noFootJumpsWhenAWalkStartsWhileTheLegsGoBack() {
+        for (Adult adult : ADULTS) {
+            for (int ticks = 62; ticks < 200; ticks += 9) {
+                double farthest = farthestStepInTheReturn(adult, ticks);
+                String numbers = adult.species + " after " + ticks + " ticks: " + farthest;
+                assertTrue(farthest < adult.mostInOneFrame(), numbers);
+            }
+        }
+    }
+
+    static double farthestStepInTheReturn(Adult adult, int ticks) {
+        double farthest = 0;
+        for (int stop = 0; stop < STOPS; stop++) {
+            Walk walk = new Walk(adult, true);
+            walk.walkAndStop(stop);
+            walk.play(0, ticks);
+            walk.farthestStep = 0;
+            walk.play(adult.pace, 7);
+            farthest = Math.max(farthest, walk.farthestStep);
+        }
+        return farthest;
+    }
+
+    /**
+     * A turn that starts 1 to 4 ticks after a stop, and one that starts so soon after the last one:
+     * the old walk still blends out. A walk after a turn is the same to the legs.
+     */
+    @Test
+    void noFootJumpsWhenTheLegsStepOnBeforeTheLastWalkIsGone() {
+        for (Adult adult : ADULTS) {
+            for (int ticks = 1; ticks <= 4; ticks++) {
+                for (boolean isAfterTurn : new boolean[] {false, true}) {
+                    double farthest = farthestStepIntoTurn(adult, isAfterTurn, ticks);
+                    String numbers =
+                            "%s, %d ticks after a %s: %.3f"
+                                    .formatted(
+                                            adult.species,
+                                            ticks,
+                                            isAfterTurn ? "turn" : "walk",
+                                            farthest);
+                    assertTrue(farthest < adult.mostInOneFrame(), numbers);
+                }
+            }
+        }
+    }
+
+    /** Short walks from the default pose, also those that end while the walk still blends in. */
+    @Test
+    void noFootJumpsWhenAShortWalkFromTheDefaultPoseEnds() {
+        for (Adult adult : ADULTS) {
+            for (int ticks = MovementGait.HOLD_TICKS; ticks <= 15; ticks++) {
+                Walk walk = new Walk(adult, true);
+                walk.play(0, 12);
+                walk.farthestStep = 0;
+                walk.turn(ticks);
+                walk.play(0, 12);
+                String numbers = adult.species + " after " + ticks + ": " + walk.farthestStep;
+                assertTrue(walk.farthestStep < adult.mostInOneFrame(), numbers);
+            }
+        }
+    }
+
+    /** The farthest way of a foot in one frame when a turn starts, of all stops. */
+    static double farthestStepIntoTurn(Adult adult, boolean isAfterTurn, int ticks) {
+        double farthest = 0;
+        for (int stop = 0; stop < STOPS; stop++) {
+            Walk walk = new Walk(adult, true);
+            if (isAfterTurn) {
+                walk.play(0, 12);
+                walk.turn(10 + 3 * stop);
+            } else {
+                walk.walkAndStop(stop);
+            }
+            walk.play(0, ticks);
+            walk.farthestStep = 0;
+            walk.turn(8);
+            farthest = Math.max(farthest, walk.farthestStep);
+        }
+        return farthest;
+    }
+
+    /** Each clip that lifts a leg is there, also in the files of the male Tyrannosaurus. */
+    @Test
+    void everySpeciesHasTheClipsThatLiftItsLegs() {
+        List<String> all = new ArrayList<>(ADULTS.stream().map(Adult::species).toList());
+        all.add("tyrannosaurus_rex_male");
+        for (String species : all) {
+            WalkLegs legs = Objects.requireNonNull(WalkLegs.of(species.replace("_male", "")));
+            for (WalkLegs.Step step : legs.steps().values()) {
+                String clip = step.lift().clip();
+                assertTrue(Rig.of(species).clips.containsKey(clip), species + ": " + clip);
+            }
+        }
+    }
+
+    /** The male Tyrannosaurus has clip files of its own, and the same legs. */
+    @Test
+    void theTableHoldsForTheMaleTyrannosaurus() {
+        Adult male = new Adult("tyrannosaurus_rex_male", 1, 0.11, 20);
+        double before = slides(male, false).stop;
+        assertTrue(slides(male, true).stop < before / 3, "before " + before);
+    }
+
+    /** An animal that comes into view stands in its default pose: only its idle clip moves it. */
+    @Test
+    void anAnimalThatComesIntoViewDoesNotShiftItsFeet() {
+        for (Adult adult : ADULTS) {
+            Walk walk = new Walk(adult, true);
+            Walk alone = new Walk(adult, false);
+            walk.play(0, 10);
+            alone.play(0, 10);
+            double idle = alone.slideSince(0);
+            double slide = walk.slideSince(0);
+            assertTrue(slide <= 2.1 * idle, adult.species + ": " + slide + ", idle " + idle);
+        }
+    }
+
+    /**
+     * Every foot of a standing animal is on the ground, in whatever phase its walk ended and in
+     * every clip that an animal plays while it stands. A clip that moves the legs too far for that
+     * ends the stance, and may be as far off as it is alone.
+     */
+    @Test
+    void noFootStandsInTheAirOrInTheGroundInAnyClip() {
+        for (Adult adult : ADULTS) {
+            for (String clip : clipsWhileStanding(adult)) {
+                double alone = height(new Walk(adult, false), clip, 0);
+                for (int i = 0; i < STOPS; i++) {
+                    double height = height(new Walk(adult, true), clip, i);
+                    assertTrue(
+                            height < Math.max(0.25, alone + 0.05),
+                            "%s, %s after stop %d: %.2f, alone %.2f"
+                                    .formatted(adult.species, clip, i, height, alone));
+                }
+            }
+        }
+    }
+
+    private static Set<String> clipsWhileStanding(Adult adult) {
+        Set<String> names = new TreeSet<>();
+        EnumSet<AnimationChoice> moving =
+                EnumSet.of(AnimationChoice.WALK, AnimationChoice.RUN, AnimationChoice.SWIM);
+        for (AnimationChoice choice : EnumSet.complementOf(moving)) {
+            for (int i = 0; i < choice.size(); i++) {
+                if (Rig.of(adult.species).clips.containsKey(choice.name(i))) {
+                    names.add(choice.name(i));
+                }
+            }
+        }
+        return names;
+    }
+
+    private static double height(Walk walk, String clip, int stop) {
+        walk.walkAndStop(stop);
+        walk.play(0, 10);
+        walk.act(clip);
+        walk.play(0, 8);
+        walk.farthestFromGround = 0;
+        walk.play(0, 80);
+        return walk.farthestFromGround;
+    }
+
+    /** These clips leave the legs alone: the animal eats, bites or calls in the stride it has. */
+    @Test
+    void anActionThatDoesNotMoveTheLegsKeepsTheStance() {
+        Map<String, List<String>> actions =
+                Map.of(
+                        "velociraptor", List.of("attack1", "roar", "startled"),
+                        "gallimimus", List.of("attack1", "startled"),
+                        "dilophosaurus", List.of("attack1", "call"),
+                        "tyrannosaurus_rex", List.of("eat2", "attack1", "call"),
+                        "triceratops", List.of("call", "attack1", "attack2"),
+                        "brachiosaurus", List.of("eat1", "call"));
+        for (Adult adult : ADULTS) {
+            for (String action : actions.get(adult.species)) {
+                double alone = slideInAction(adult, false, action);
+                double slide = slideInAction(adult, true, action);
+                String numbers = adult.species + ", " + action + ": " + slide + ", alone " + alone;
+                // The idle clip of a Brachiosaurus has keys on its legs, and goes in and out here.
+                assertTrue(slide < 2.1 * alone + 0.1, numbers);
+            }
+        }
+    }
+
+    /**
+     * The slide from the start of an action to some time after its end, in the mean of all stops.
+     */
+    private static double slideInAction(Adult adult, boolean keepsStance, String action) {
+        double slide = 0;
+        for (int stop = 0; stop < STOPS; stop++) {
+            slide += slideInAction(new Walk(adult, keepsStance), stop, action) / STOPS;
+        }
+        return slide;
+    }
+
+    private static double slideInAction(Walk walk, int stop, String action) {
+        walk.walkAndStop(stop);
+        walk.play(0, 10);
+        int begin = walk.tick;
+        walk.act(action);
+        walk.play(0, 20);
+        walk.act("misc.idle");
+        walk.play(0, 20);
+        return walk.slideSince(begin);
+    }
+
+    /** Lying down and dying move the legs far: the stance is gone in the clip. */
+    @Test
+    void anActionThatMovesTheLegsEndsTheStance() {
+        for (Adult adult : List.of(ADULTS.get(0), ADULTS.get(3), ADULTS.get(4), ADULTS.get(5))) {
+            Walk stands = new Walk(adult, true);
+            Walk alone = new Walk(adult, false);
+            for (Walk walk : List.of(stands, alone)) {
+                walk.walkAndStop(5);
+                walk.play(0, 10);
+                walk.act("rest");
+                walk.play(0, 10);
+            }
+            for (int i = 0; i < alone.lastFeet.size(); i++) {
+                float gap = alone.lastFeet.get(i).distance(stands.lastFeet.get(i));
+                assertEquals(0, gap, 0.001, adult.species);
+            }
+        }
+    }
+
+    /**
+     * An action soon after a stop, and a walk soon after an action: the blend turns round where it
+     * is, and no foot jumps. After a stop the walk and the stance both blend out, so the legs may
+     * go twice as fast as with whole blends. The idle clip of a Brachiosaurus has keys on its legs,
+     * and GeckoLib leaves it with a jump of its own when an action cuts its blend.
+     */
+    @Test
+    void noFootJumpsWhenABlendTurnsRound() {
+        for (Adult adult : ADULTS) {
+            double wholeAction = farthestStepIntoAction(adult, true, 20);
+            double wholeWalk = farthestStepIntoWalk(adult, 20);
+            for (int ticks = 1; ticks <= 4; ticks++) {
+                String when = adult.species + " after " + ticks + " ticks: ";
+                double alone = farthestStepIntoAction(adult, false, ticks);
+                double action = farthestStepIntoAction(adult, true, ticks);
+                assertTrue(
+                        action < Math.max(2.1 * wholeAction, alone + 0.01),
+                        when + "an action, " + action + ", with no stance " + alone);
+                double walk = farthestStepIntoWalk(adult, ticks);
+                assertTrue(walk < wholeWalk + 0.07, when + "a walk, " + walk);
+                double back = farthestStepInShortAction(adult, ticks);
+                assertTrue(back < 1.5 * wholeAction, when + "the end of an action, " + back);
+            }
+        }
+    }
+
+    /** The farthest way of a foot in one frame, of all stops. */
+    static double farthestStepIntoAction(Adult adult, boolean keepsStance, int ticksAfterStop) {
+        double farthest = 0;
+        for (int stop = 0; stop < STOPS; stop++) {
+            Walk walk = new Walk(adult, keepsStance);
+            walk.walkAndStop(stop);
+            walk.play(0, ticksAfterStop);
+            walk.farthestStep = 0;
+            walk.act(Rig.BENT);
+            walk.play(0, 10);
+            farthest = Math.max(farthest, walk.farthestStep);
+        }
+        return farthest;
+    }
+
+    private static double farthestStepInShortAction(Adult adult, int ticks) {
+        double farthest = 0;
+        for (int stop = 0; stop < STOPS; stop++) {
+            Walk walk = new Walk(adult, true);
+            walk.walkAndStop(stop);
+            walk.play(0, 10);
+            walk.farthestStep = 0;
+            walk.act(Rig.BENT);
+            walk.play(0, ticks);
+            walk.act("misc.idle");
+            walk.play(0, 10);
+            farthest = Math.max(farthest, walk.farthestStep);
+        }
+        return farthest;
+    }
+
+    static double farthestStepIntoWalk(Adult adult, int ticksAfterAction) {
+        double farthest = 0;
+        for (int stop = 0; stop < STOPS; stop++) {
+            Walk walk = new Walk(adult, true);
+            walk.walkAndStop(stop);
+            walk.play(0, 10);
+            walk.act(Rig.BENT);
+            walk.play(0, 10);
+            walk.act("misc.idle");
+            walk.play(0, ticksAfterAction);
+            walk.farthestStep = 0;
+            walk.play(adult.pace, 7);
+            farthest = Math.max(farthest, walk.farthestStep);
+        }
+        return farthest;
+    }
+
+    @Test
+    void everyFootOfAModelBelongsToALegOfTheTable() {
+        for (Adult adult : ADULTS) {
+            WalkLegs legs = Objects.requireNonNull(WalkLegs.of(adult.species));
+            List<Leg> feet =
+                    Rig.of(adult.species).feet.stream()
+                            .map(foot -> Leg.ofBone(foot.name()))
+                            .toList();
+            assertEquals(legs.steps().keySet(), Set.copyOf(feet), adult.species);
+        }
+    }
+
+    static Slides slides(Adult adult, boolean keepsStance) {
+        double stop = 0;
+        double worstStop = 0;
+        double start = 0;
+        for (int i = 0; i < STOPS; i++) {
+            Walk walk = new Walk(adult, keepsStance);
+            int stopTick = walk.walkAndStop(i);
+            walk.play(0, 30);
+            double slide = walk.slideInStopFrom(stopTick);
+            stop += slide / STOPS;
+            worstStop = Math.max(worstStop, slide);
+            start += walk.start().inTheBlend / STOPS;
+        }
+        return new Slides(stop, worstStop, start);
+    }
+
+    /**
+     * Blocks over the ground, all feet of the animal together.
+     *
+     * @param stop in the mean of all stops
+     * @param worstStop in the worst stop
+     * @param start in the mean of the starts after them
+     */
+    record Slides(double stop, double worstStop, double start) {
+        @Override
+        public String toString() {
+            return "stop %.2f, worst stop %.2f, next start %.2f"
+                    .formatted(this.stop, this.worstStop, this.start);
+        }
+    }
+
+    /**
+     * The way of all feet under one pixel in a start: a share of the start with no stance.
+     *
+     * @param first in the first 6 ticks
+     * @param whole in 14 ticks
+     */
+    record Drags(double first, double whole) {}
+
+    record Adult(String species, double scale, double pace, int startTicks) {
+        /** The most that a start from the default pose may keep of the old one. */
+        Drags mostOfOldStart() {
+            return switch (this.species) {
+                case "velociraptor" -> new Drags(0.2, 0.4);
+                case "gallimimus" -> new Drags(0.25, 0.7);
+                case "dilophosaurus" -> new Drags(0.28, 0.97);
+                case "tyrannosaurus_rex" -> new Drags(0.15, 0.3);
+                case "triceratops" -> new Drags(0.26, 0.4);
+                case "brachiosaurus" -> new Drags(0.24, 0.55);
+                default -> throw new IllegalArgumentException(this.species);
+            };
+        }
+
+        /** The farthest that a foot may go in one frame of a blend into a walk, in blocks. */
+        double mostInOneFrame() {
+            return switch (this.species) {
+                case "velociraptor", "triceratops" -> 0.21;
+                case "gallimimus" -> 0.23;
+                case "dilophosaurus" -> 0.19;
+                case "tyrannosaurus_rex" -> 0.25;
+                case "brachiosaurus" -> 0.3;
+                default -> throw new IllegalArgumentException(this.species);
+            };
+        }
+    }
+
+    /** One animal, tick by tick and frame by frame. */
+    static final class Walk implements GeoAnimatable {
+        private static final RawAnimation WALK = RawAnimation.begin().thenLoop("move.walk");
+        private static final int FRAMES_PER_TICK = 2;
+
+        /** The frames that this animal draws in a tick. */
+        private int framesPerTick = FRAMES_PER_TICK;
+
+        /** What moves on each frame, or {@code null} when nobody asks. */
+        private @Nullable Motion motion;
+
+        /** The motion from the last tick of the walk on, when {@link #measuresStop}. */
+        private @Nullable Motion stopMotion;
+
+        private boolean measuresStop;
+
+        /** Whether the animal turns on the spot. */
+        private boolean turns;
+
+        /** Whether its legs run, and whether its main controller plays while they move. */
+        private boolean runs;
+
+        private boolean actsOnTheWay;
+
+        /**
+         * The keys of the poses from which the legs and the main clip blended: those that ask
+         * another pose, and those that are plain numbers.
+         */
+        private int askingKeys;
+
+        private int numberKeys;
+
+        /** The part of the motion that friction leaves. */
+        private static final double KEPT = 0.546;
+
+        private static final double ATTRIBUTE = 0.25;
+
+        private final Adult adult;
+        private final Rig rig;
+        private final RawAnimation run;
+        private final WalkLegs walkLegs;
+        private final boolean keepsStance;
+        private final Stance stance;
+        private final LegClip clip;
+        private final MovementGait gait = new MovementGait();
+        private final LegClock clock = new LegClock();
+        private final RestartableAnimationController<Walk> movementController =
+                new RestartableAnimationController<>("movement", 5, this::movement);
+        private final RestartableAnimationController<Walk> mainController =
+                new RestartableAnimationController<>("main", 5, this::main);
+        private final StanceController<Walk> stanceController =
+                new StanceController<>("stance", 5, this::stance, 3);
+
+        private RawAnimation action = RawAnimation.begin().thenLoop("misc.idle");
+        private double speed;
+        private double wanted;
+        private double place;
+        private int tick;
+        private List<Vector3f> lastFeet;
+        private double lastPlace;
+        private final List<Double> slidesPerTick = new ArrayList<>();
+
+        /** The pose at the start of the last tick. */
+        private @Nullable Map<String, BoneSnapshot> lastPose;
+
+        /** The most that all bones together turned in one tick, in degrees. */
+        private double fastestPose;
+
+        /** The farthest way of a foot on the model in one frame, in blocks. */
+        private double farthestStep;
+
+        /** The way over the ground and the greatest height of each foot, in blocks. */
+        private final double[] footSlides;
+
+        private final double[] footLifts;
+
+        /**
+         * As {@link #footSlides}, with every foot under one pixel, also in a low swing of the clip.
+         */
+        private final double[] footDrags;
+
+        /** The farthest that a bone of the body is from its default pose, in pixels and radians. */
+        private double bodyWay;
+
+        /** The height of a foot over or under the ground, in blocks. */
+        private double farthestFromGround;
+
+        /**
+         * @param keepsStance whether it has a stance; without, it stands with its legs side by side
+         *     and its walk begins at the first frame of the clip and blends in over 5 ticks
+         */
+        Walk(Adult adult, boolean keepsStance) {
+            this.adult = adult;
+            this.rig = Rig.of(adult.species);
+            this.run = RawAnimation.begin().thenLoop(runOf(adult.species));
+            this.footSlides = new double[this.rig.feet.size()];
+            this.footLifts = new double[this.rig.feet.size()];
+            this.footDrags = new double[this.rig.feet.size()];
+            this.walkLegs = WalkLegs.of(adult.species.replace("_male", ""));
+            this.keepsStance = keepsStance;
+            this.stance = new Stance(keepsStance ? this.walkLegs : null);
+            int cycleTicks = (int) Math.ceil(this.rig.clips.get("move.walk").length() * 20 - 0.001);
+            MovementGait.Strides strides = MovementGait.strides(adult.species.replace("_male", ""));
+            this.clip = LegClip.of(strides.walk(), adult.scale, cycleTicks);
+        }
+
+        /** The first start, after the animal stood for a while. */
+        Start startFromDefault() {
+            play(0, 12);
+            return start();
+        }
+
+        /** A start on this tick. */
+        Start start() {
+            clearFeet();
+            this.farthestStep = 0;
+            play(this.adult.pace, 6);
+            double inTheBlend = Arrays.stream(this.footDrags).sum();
+            play(this.adult.pace, 2);
+            double highest = Arrays.stream(this.footLifts).max().orElseThrow();
+            play(this.adult.pace, 6);
+            List<Double> feet = Arrays.stream(this.footDrags).boxed().toList();
+            double whole = Arrays.stream(this.footDrags).sum();
+            return new Start(inTheBlend, whole, feet, highest, this.farthestStep);
+        }
+
+        /**
+         * Stands, walks and stops, up to the tick in which the walk clip ends.
+         *
+         * @param stop where in the walk cycle it stops, 0 to {@link #STOPS} - 1
+         * @return that tick
+         */
+        int walkAndStop(int stop) {
+            play(0, 12);
+            double cycle = this.clip.authoredSpeed() * this.clip.cycleTicks() / this.adult.pace;
+            int steadyTicks = (int) Math.round(cycle * (1 + (double) stop / STOPS));
+            play(this.adult.pace, this.adult.startTicks + steadyTicks);
+            while (this.gait.moving()) {
+                if (this.measuresStop) {
+                    this.stopMotion = measure();
+                }
+                play(0, 1);
+            }
+            return this.tick - 1;
+        }
+
+        /** Plays a clip that moves no foot: the idle clip of a Brachiosaurus does. */
+        void standStill() {
+            act(Rig.STILL);
+        }
+
+        /** Walks and stops, and returns the motion from the last tick of the walk to the stance. */
+        Motion stopMotion(int stop) {
+            standStill();
+            this.measuresStop = true;
+            walkAndStop(stop);
+            play(0, 20);
+            return Objects.requireNonNull(this.stopMotion);
+        }
+
+        /** Draws 60 frames per second and measures the motion of the legs from now on. */
+        Motion measure() {
+            this.framesPerTick = Motion.FRAMES_PER_SECOND / 20;
+            this.motion = new Motion(this.walkLegs.steps().keySet());
+            return this.motion;
+        }
+
+        /** Counts the way and the height of each foot from now on. */
+        void clearFeet() {
+            Arrays.fill(this.footSlides, 0);
+            Arrays.fill(this.footLifts, 0);
+            Arrays.fill(this.footDrags, 0);
+            this.bodyWay = 0;
+        }
+
+        /** Plays another clip of the main controller. */
+        void act(String clip) {
+            this.action = RawAnimation.begin().thenLoop(clip);
+        }
+
+        /** As in {@link DinoAnimator}: for the gait, or for a turn on the spot. */
+        private boolean legsMove() {
+            return this.gait.moving() || this.turns;
+        }
+
+        /** Steps on the spot for some ticks. A turn does not wait for the hold of the gait. */
+        void turn(int ticks) {
+            this.turns = true;
+            play(0, ticks);
+            this.turns = false;
+        }
+
+        /** Goes to a speed as the speed step does, and then the friction works on it. */
+        void play(double pace, int ticks) {
+            double step = this.adult.pace / this.adult.startTicks;
+            for (int i = 0; i < ticks; i++) {
+                this.wanted =
+                        this.wanted < pace
+                                ? Math.min(pace, this.wanted + step)
+                                : Math.max(pace, this.wanted - 1.5 * step);
+                this.speed = KEPT * this.speed + (1 - KEPT) * this.wanted;
+                // Vanilla takes a slower motion for none.
+                if (this.wanted == 0 && this.speed * KEPT < 0.003) {
+                    this.speed = 0;
+                }
+                playTick();
+            }
+        }
+
+        private void playTick() {
+            this.gait.tick(this.speed, ATTRIBUTE, this.clip, this.clip);
+            // A turn on the spot steps at three quarters of the walk.
+            double turnRate = 0.75 * this.adult.pace / this.clip.authoredSpeed();
+            this.clock.tick(this.turns ? turnRate : this.gait.animationSpeed());
+            double slide = 0;
+            for (int i = 0; i < this.framesPerTick; i++) {
+                float partialTick = (float) i / this.framesPerTick;
+                double drawn = this.place + this.speed * partialTick;
+                Map<String, BoneSnapshot> pose =
+                        draw(new FrameState(this.tick + (double) partialTick));
+                if (i == 0) {
+                    this.fastestPose = Math.max(this.fastestPose, turnSinceLastTick(pose));
+                }
+                List<Vector3f> feet = this.rig.feet(pose, this.adult.scale);
+                if (this.motion != null) {
+                    this.motion.add(feet, pose, drawn);
+                }
+                if (this.lastFeet != null) {
+                    slide += slide(feet, drawn);
+                }
+                for (int foot = 0; foot < feet.size(); foot++) {
+                    double height = feet.get(foot).y - this.rig.floor(this.adult.scale);
+                    this.farthestFromGround = Math.max(this.farthestFromGround, Math.abs(height));
+                    this.footLifts[foot] = Math.max(this.footLifts[foot], height);
+                    if (this.lastFeet != null) {
+                        double step = feet.get(foot).distance(this.lastFeet.get(foot));
+                        this.farthestStep = Math.max(this.farthestStep, step);
+                    }
+                }
+                this.lastFeet = feet;
+                this.lastPlace = drawn;
+            }
+            this.slidesPerTick.add(slide);
+            this.place += this.speed;
+            this.tick++;
+        }
+
+        private double turnSinceLastTick(Map<String, BoneSnapshot> pose) {
+            Map<String, BoneSnapshot> last = this.lastPose;
+            this.lastPose = pose;
+            if (last == null) {
+                return 0;
+            }
+            double turn = 0;
+            for (Map.Entry<String, BoneSnapshot> bone : pose.entrySet()) {
+                BoneSnapshot from = last.get(bone.getKey());
+                BoneSnapshot to = bone.getValue();
+                double x = to.getRotX() - from.getRotX();
+                double y = to.getRotY() - from.getRotY();
+                double z = to.getRotZ() - from.getRotZ();
+                turn += Math.toDegrees(Math.sqrt(x * x + y * y + z * z));
+            }
+            return turn;
+        }
+
+        /**
+         * The way over the ground of the feet that are on it, since the last frame. A foot that the
+         * walk swings to the front is in a step, however low the clip lifts it.
+         */
+        private double slide(List<Vector3f> feet, double drawn) {
+            double highest = this.rig.floor(this.adult.scale) + this.adult.scale / 16;
+            double way = 0;
+            for (int i = 0; i < feet.size(); i++) {
+                Vector3f from = this.lastFeet.get(i);
+                Vector3f to = feet.get(i);
+                if (from.y < highest && to.y < highest) {
+                    // The model looks to the negative z.
+                    double step =
+                            Math.hypot(to.x - from.x, drawn - this.lastPlace - (to.z - from.z));
+                    this.footDrags[i] += step;
+                    if (!swings(this.rig.feet.get(i))) {
+                        this.footSlides[i] += step;
+                        way += step;
+                    }
+                }
+            }
+            return way;
+        }
+
+        private boolean swings(GeoBone foot) {
+            double phase =
+                    this.movementController.getCurrentAnimationTime()
+                            / this.rig.clips.get("move.walk").length();
+            return legsMove()
+                    && !this.walkLegs.steps().get(Leg.ofBone(foot.name())).isOnGround(phase);
+        }
+
+        /**
+         * The slide in the ticks in which a foot is put down and the body settles, and one more.
+         */
+        double slideInStopFrom(int first) {
+            return this.slidesPerTick.subList(first, first + 10).stream()
+                    .mapToDouble(slide -> slide)
+                    .sum();
+        }
+
+        double slideSince(int first) {
+            return this.slidesPerTick.subList(first, this.tick).stream()
+                    .mapToDouble(slide -> slide)
+                    .sum();
+        }
+
+        private Map<String, BoneSnapshot> draw(GeoRenderState frame) {
+            Map<String, BoneSnapshot> bones = new HashMap<>();
+            this.rig.bones.forEach((name, bone) -> bones.put(name, BoneSnapshot.create(bone)));
+            for (AnimationController<Walk> controller :
+                    List.of(this.movementController, this.mainController, this.stanceController)) {
+                ControllerState state =
+                        controller.extractControllerState(
+                                this, frame, null, null, this.rig.clipsOfWalk);
+                if (state != null) {
+                    if (controller != this.stanceController) {
+                        countKeys(state.prevAnimationPoint());
+                    }
+                    AnimationProcessor.createBoneSnapshots(
+                            state, name -> Optional.ofNullable(bones.get(name)));
+                }
+            }
+            for (String name : this.walkLegs.bodyBones()) {
+                BoneSnapshot bone = bones.get(name);
+                BoneSnapshot rest = BoneSnapshot.create(this.rig.bones.get(name));
+                double turn =
+                        Math.abs(bone.getRotX() - rest.getRotX())
+                                + Math.abs(bone.getRotY() - rest.getRotY())
+                                + Math.abs(bone.getRotZ() - rest.getRotZ());
+                double way =
+                        Math.abs(bone.getTranslateX())
+                                + Math.abs(bone.getTranslateY())
+                                + Math.abs(bone.getTranslateZ());
+                this.bodyWay = Math.max(this.bodyWay, turn + way);
+            }
+            return bones;
+        }
+
+        private void countKeys(@Nullable AnimationPoint oldPose) {
+            if (oldPose == null) {
+                return;
+            }
+            for (BoneAnimation bone : oldPose.animation().boneAnimations()) {
+                for (KeyframeStack keys :
+                        List.of(bone.rotationKeyFrames(), bone.positionKeyFrames())) {
+                    for (Keyframe[] axis :
+                            List.of(keys.xKeyframes(), keys.yKeyframes(), keys.zKeyframes())) {
+                        for (Keyframe key : axis) {
+                            // A key from a clip file is GeckoLib's own and asks no pose.
+                            Class<?> kind = key.startValue().getClass();
+                            if (kind == Constant.class) {
+                                this.numberKeys++;
+                            } else if (!kind.getName().startsWith("com.geckolib.")) {
+                                this.askingKeys++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // The three handlers, as in DinoAnimator.
+
+        private PlayState movement(AnimationTest<Walk> test) {
+            if (!legsMove()) {
+                this.stance.stops(this.movementController);
+                return DinoAnimator.blendToRest(test);
+            }
+            this.movementController.followLegs(
+                    this.clock, this.stance.walks(!this.runs, this.clock.rate()));
+            this.movementController.setTransitionTicks(
+                    this.keepsStance && this.movementController.isAtRest()
+                            ? this.stance.blendTicks()
+                            : DinoAnimator.MOVEMENT_TRANSITION_TICKS);
+            return DinoAnimator.playGait(
+                    test, this.runs ? this.run : WALK, this.clock.rate(), this.mainController);
+        }
+
+        private PlayState main(AnimationTest<Walk> test) {
+            return legsMove() && !this.actsOnTheWay
+                    ? DinoAnimator.stopController(test)
+                    : DinoAnimator.playMain(test, this.action, this.movementController);
+        }
+
+        private PlayState stance(AnimationTest<Walk> test) {
+            return this.stance.play(this.stanceController, WALK, !legsMove(), this.mainController);
+        }
+
+        @Override
+        public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {}
+
+        @Override
+        public @Nullable AnimatableInstanceCache getAnimatableInstanceCache() {
+            return null;
+        }
+    }
+
+    /**
+     * The way of the feet and the turn of the leg bones, frame by frame, at 60 frames per second.
+     */
+    static class Motion {
+        static final int FRAMES_PER_SECOND = 60;
+
+        private final Set<Leg> legs;
+        private final List<double[]> places = new ArrayList<>();
+        private final List<double[]> turns = new ArrayList<>();
+
+        /**
+         * @param legs the legs of the animal: the arms of a biped are none
+         */
+        Motion(Set<Leg> legs) {
+            this.legs = legs;
+        }
+
+        void add(List<Vector3f> feet, Map<String, BoneSnapshot> pose, double drawn) {
+            double[] place = new double[feet.size() * 3];
+            for (int i = 0; i < feet.size(); i++) {
+                Vector3f foot = feet.get(i);
+                place[3 * i] = foot.x;
+                place[3 * i + 1] = foot.y;
+                place[3 * i + 2] = drawn - foot.z;
+            }
+            this.places.add(place);
+            double[] turn =
+                    pose.entrySet().stream()
+                            .filter(bone -> this.legs.contains(Leg.ofBone(bone.getKey())))
+                            .sorted(Map.Entry.comparingByKey())
+                            .flatMapToDouble(bone ->
+                                    DoubleStream.of(
+                                            Math.toDegrees(bone.getValue().getRotX()),
+                                            Math.toDegrees(bone.getValue().getRotY()),
+                                            Math.toDegrees(bone.getValue().getRotZ())))
+                            .toArray();
+            this.turns.add(turn);
+        }
+
+        /** The largest change of the speed of a foot from one frame to the next, in blocks/s. */
+        double footJerk() {
+            return largestChangeOfSpeed(this.places);
+        }
+
+        /**
+         * The largest change of the speed of a leg bone from one frame to the next, in degrees/s.
+         */
+        double boneJerk() {
+            return largestChangeOfSpeed(this.turns);
+        }
+
+        private static double largestChangeOfSpeed(List<double[]> frames) {
+            double largest = 0;
+            for (int i = 2; i < frames.size(); i++) {
+                double[] a = frames.get(i - 2);
+                double[] b = frames.get(i - 1);
+                double[] c = frames.get(i);
+                for (int point = 0; point < a.length; point += 3) {
+                    double change = 0;
+                    for (int axis = point; axis < point + 3; axis++) {
+                        double way = c[axis] - 2 * b[axis] + a[axis];
+                        change += way * way;
+                    }
+                    largest = Math.max(largest, Math.sqrt(change));
+                }
+            }
+            return largest * FRAMES_PER_SECOND;
+        }
+    }
+
+    private record FrameState(double time) implements GeoRenderState {
+        /** In the game GeckoLib gives each state its data. */
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return Map.of();
+        }
+
+        @Override
+        public float getPartialTick() {
+            return (float) (this.time - Math.floor(this.time));
+        }
+
+        @Override
+        public double getAnimatableAge() {
+            return this.time;
+        }
+    }
+
+    /** The bones of a species and the bones of its legs in the clips. */
+    private static final class Rig {
+        /** A clip that bends the legs, but no bone of the model: only the stance moves the feet. */
+        static final String BENT = "bent";
+
+        /** A clip that moves no bone. */
+        static final String STILL = "still";
+
+        private static final Map<String, Rig> RIGS = new HashMap<>();
+
+        private final Map<String, GeoBone> bones = new HashMap<>();
+
+        /** The clips with the bones of the legs, the arms and the body below them. */
+        private final Map<String, Animation> clips = new HashMap<>();
+
+        /** The clips as they are in the file. */
+        private final Map<String, Animation> wholeClips = new HashMap<>();
+
+        private final List<GeoBone> feet = new ArrayList<>();
+        private final GeoModel<Walk> clipsOfWalk = new Clips(this.clips);
+
+        private Rig(String species) {
+            Identifier id = Identifier.fromNamespaceAndPath("projectnublar", species);
+            BakedGeoModel model =
+                    read("models/entity/" + species + ".geo.json", Geometry.GSON, Geometry.class)
+                            .bake(id);
+            Arrays.stream(model.topLevelBones()).forEach(this::add);
+            WalkLegs legs = Objects.requireNonNull(WalkLegs.of(species.replace("_male", "")));
+            String file = "animations/entity/" + species + ".animation.json";
+            Map<String, Animation> baked =
+                    read(file, ActorAnimations.GSON, ActorAnimations.class)
+                            .bake(id, MathParser.create())
+                            .animations();
+            baked.forEach((name, clip) -> {
+                this.wholeClips.put(name, clip);
+                // The tail of a Brachiosaurus asks for a drawn animal.
+                BoneAnimation[] legBones =
+                        Arrays.stream(clip.boneAnimations())
+                                .filter(bone ->
+                                        legs.bodyBones().contains(bone.boneName())
+                                                || Leg.ofBone(bone.boneName()) != null)
+                                .toArray(BoneAnimation[]::new);
+                this.clips.put(name, clipOf(name, clip.length(), clip.loopType(), legBones));
+            });
+            this.clips.put(BENT, clipOf(BENT, 1, LoopType.LOOP, bent()));
+            this.clips.put(STILL, clipOf(STILL, 1, LoopType.LOOP, new BoneAnimation[0]));
+        }
+
+        private static Animation clipOf(
+                String name, double length, LoopType loop, BoneAnimation[] bones) {
+            return Animation.create(name, length, loop, bones, Animation.KeyframeMarkers.EMPTY);
+        }
+
+        /** One bone that the model does not have, bent by a right angle. */
+        private static BoneAnimation[] bent() {
+            Keyframe[] key = {new Keyframe(0, 0, new Constant(1.57), new Constant(1.57))};
+            return new BoneAnimation[] {
+                new BoneAnimation(
+                        "thighLeftOfNoModel",
+                        new KeyframeStack(key, key, key),
+                        KeyframeStack.EMPTY,
+                        KeyframeStack.EMPTY)
+            };
+        }
+
+        static Rig of(String species) {
+            return RIGS.computeIfAbsent(species, Rig::new);
+        }
+
+        private static <T> T read(String file, Gson gson, Class<T> type) {
+            String path = "/assets/projectnublar/geckolib/" + file;
+            try (Reader reader =
+                    new InputStreamReader(
+                            Objects.requireNonNull(
+                                    StandingFeetTest.class.getResourceAsStream(path), path),
+                            StandardCharsets.UTF_8)) {
+                return gson.fromJson(reader, type);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        }
+
+        private void add(GeoBone bone) {
+            this.bones.put(bone.name(), bone);
+            if (bone.name().startsWith("foot")
+                    && bone instanceof CuboidGeoBone foot
+                    && foot.cubes.length > 0) {
+                this.feet.add(bone);
+            }
+            Arrays.stream(bone.children()).forEach(this::add);
+        }
+
+        /** The height of the lowest foot when no clip plays. */
+        float floor(double scale) {
+            Map<String, BoneSnapshot> rest = new HashMap<>();
+            this.bones.forEach((name, bone) -> rest.put(name, BoneSnapshot.create(bone)));
+            return (float)
+                    feet(rest, scale).stream().mapToDouble(foot -> foot.y).min().orElseThrow();
+        }
+
+        /** Returns the middle of each foot, at its lowest height, in blocks. */
+        List<Vector3f> feet(Map<String, BoneSnapshot> pose, double scale) {
+            pose.values().forEach(BoneSnapshot::apply);
+            List<Vector3f> places = new ArrayList<>();
+            for (GeoBone foot : this.feet) {
+                PoseStack stack = new PoseStack();
+                prepare(stack, foot);
+                places.add(middle(stack, (CuboidGeoBone) foot).mul((float) scale));
+            }
+            pose.values().forEach(BoneSnapshot::cleanup);
+            return places;
+        }
+
+        private static void prepare(PoseStack stack, GeoBone bone) {
+            if (bone.parent() != null) {
+                prepare(stack, bone.parent());
+            }
+            RenderUtil.prepMatrixForBone(stack, bone);
+        }
+
+        private static Vector3f middle(PoseStack stack, CuboidGeoBone foot) {
+            float lowest = Float.POSITIVE_INFINITY;
+            Vector3f sum = new Vector3f();
+            int count = 0;
+            for (GeoCube cube : foot.cubes) {
+                stack.pushPose();
+                cube.translateToPivotPoint(stack);
+                cube.rotate(stack);
+                cube.translateAwayFromPivotPoint(stack);
+                for (GeoQuad quad : cube.quads()) {
+                    if (quad == null) {
+                        continue;
+                    }
+                    for (GeoVertex vertex : quad.vertices()) {
+                        Vector3f corner =
+                                stack.last()
+                                        .pose()
+                                        .transformPosition(
+                                                vertex.posX(),
+                                                vertex.posY(),
+                                                vertex.posZ(),
+                                                new Vector3f());
+                        lowest = Math.min(lowest, corner.y);
+                        sum.add(corner);
+                        count++;
+                    }
+                }
+                stack.popPose();
+            }
+            sum.div(count);
+            return new Vector3f(sum.x, lowest, sum.z);
+        }
+    }
+
+    private static final class Clips extends GeoModel<Walk> {
+        private final Map<String, Animation> clips;
+
+        Clips(Map<String, Animation> clips) {
+            this.clips = clips;
+        }
+
+        @Override
+        public @Nullable Identifier getModelResource(GeoRenderState renderState) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Identifier getTextureResource(GeoRenderState renderState) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Identifier getAnimationResource(Walk animatable) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Animation getBakedAnimation(Walk animatable, String name) {
+            return this.clips.get(name);
+        }
+    }
+}

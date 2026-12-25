@@ -402,7 +402,7 @@ public final class SkinSetGameTests {
                                     Constants.modLoc("velociraptor"),
                                     "its model");
                             assertNear(helper, BodyMass.heightBlocks(loaded), 2.1, "its height");
-                            assertNear(helper, loaded.getBbHeight(), 2.1, "its box");
+                            assertNear(helper, loaded.bodyBox().height(), 2.1, "its box");
                             assertNear(helper, speedOf(loaded), 0.223473, "its movement attribute");
                             Dinosaur again =
                                     GrowthGameTests.load(
@@ -511,7 +511,7 @@ public final class SkinSetGameTests {
     private static void assertFitsItsBox(
             GameTestHelper helper, Dinosaur raptor, double modelHeight, String who) {
         assertNear(helper, BodyMass.heightBlocks(raptor), 3.15, "the height in use of " + who);
-        assertNear(helper, raptor.getBbHeight(), 2.1, "the box of " + who);
+        assertNear(helper, raptor.bodyBox().height(), 2.1, "the box of " + who);
         GrowthGameTests.assertNear(
                 helper, modelHeight * raptor.scaleFactor(), 2.1, 0.01, "the model of " + who);
     }

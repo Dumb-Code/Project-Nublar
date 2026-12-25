@@ -5,10 +5,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -49,15 +48,21 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
 
         //Check for feeder first before starting hunt
-        if(BrainUtil.hasMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get())){
-            BlockEntity block = level.getBlockEntity(BrainUtil.getMemory(entity,MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()));
-            if(block instanceof DinosaurFeederBlockEntity fbe){
-                // Plants in a feeder do not keep a meat-eater from its hunt.
-                return !(fbe.shouldDisplayFood && fbe.holdsFoodFor(entity));
-            }
-        }
+        return !knowsFeederWithFood(level, entity);
+    }
 
-        return !BrainUtil.hasMemory(entity, MemoryModuleTypeInit.HUNTING.get());
+    /**
+     * Returns whether the feeder that an animal remembers holds food of its diet. Plants in a feeder do not keep a
+     * meat-eater from its hunt. It loads no chunk.
+     *
+     * @param level the level of the animal
+     * @param animal the animal
+     */
+    public static boolean knowsFeederWithFood(ServerLevel level, Dinosaur animal) {
+        BlockPos feeder = BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
+        return feeder != null && level.isLoaded(feeder)
+                && level.getBlockEntity(feeder) instanceof DinosaurFeederBlockEntity block
+                && block.shouldDisplayFood && block.holdsFoodFor(animal);
     }
 
     @Override

@@ -1,0 +1,5 @@
+f22_leaves_wall: gallimimus at 11.362 -60.000 12.500, height 2.600, yaw -90.0, body -90.0, swims false, clips [move.walk]
+f22_leaves_floor: gallimimus at 22.282 -60.000 12.500, height 2.600, yaw -90.0, body -90.0, swims false, clips [move.walk]
+  the Gallimimus was at most 0.000 above the grass
+f22_wood_run: tyrannosaurus_rex at 22.422 -60.000 100.500, height 4.000, yaw -90.0, body -90.0, swims false, clips [run]
+  the run broke 144 of 720 leaves, 0 particles before it and at most 450, 7 drops

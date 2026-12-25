@@ -14,14 +14,17 @@
     "thirst": 140
   },
   "group": {
-    "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today.",
+    "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today. band_limit and band_size: D1112. band_gap_blocks: D1113, a start value for the playtest. pitch_open_blocks and pitch_tight_blocks absent: the bodies of the animals give them (F2.2).",
     "group_size_min": 3,
     "group_size_max": 5,
     "dominance_weights": {
       "age": 0.5,
       "size": 0.3,
       "aggression": 0.2
-    }
+    },
+    "band_limit": 5,
+    "band_size": 5,
+    "band_gap_blocks": 16
   },
   "breeding": {
     "_basis": "egg_clutch_min and egg_clutch_max: the clutch draft, answered as D79. hatch_success: D79. lab_hatch_success: D147. incubation_minutes: backlog M0.B00, 30 for every Beta species.",
@@ -41,10 +44,21 @@
     }
   },
   "body": {
-    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the top of the back at the shoulders is about 0.2 blocks above the water, 0.1 to 0.33 in the main idle and 0.2 to 0.6 in the swim clip. acceleration_ticks and wade_share absent: the values of the class (D758).",
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the top of the back at the shoulders is about 0.2 blocks above the water, 0.1 to 0.33 in the main idle and 0.2 to 0.6 in the swim clip. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
     "weight_class": "titanic",
     "adult_mass_kg": 56400,
-    "waterline": 0.42
+    "waterline": 0.42,
+    "spine": {
+      "nose_reach": 3.45,
+      "chest_reach": 3.08,
+      "hip_reach": 2.47,
+      "tail_reach": 7.51,
+      "half_width": 1.185,
+      "trunk": [
+        { "ahead": 1.69, "side": 2.77, "bottom": 1.72, "top": 5.74 },
+        { "ahead": -1.09, "side": 2.77, "bottom": 1.72, "top": 5.74 }
+      ]
+    }
   },
   "behaviour": {
     "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
@@ -64,10 +78,19 @@
     "lead_snap_distance": 12
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3).",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. walk_turn_radius_blocks: the lead's choice of 2026-12-24 from a moving picture (F2.2), a wide curve for this species alone: a half turn at its walk takes about 7 seconds. path_node_cap: 200 for all six species, the start value of F2.2. adult_step_height_blocks: the ruling of 2026-12-23 (F2.2); the movement box alone would give 1.5, and with 2.5 it climbs a bank of 2 blocks. leaves: D1103 (the growth from which it breaks them) and D1105 (only while it runs or charges). breaks_logs_on_charge: F2.2, one of the three heavy species.",
     "walk_speed": 1.3,
     "run_speed": 2.9,
-    "hatchling_turn_rate_deg_per_tick": 12
+    "hatchling_turn_rate_deg_per_tick": 12,
+    "turn_radius_blocks": 6,
+    "walk_turn_radius_blocks": 3.1,
+    "adult_step_height_blocks": 2.5,
+    "path_node_cap": 200,
+    "leaves": {
+      "mode": "break",
+      "break_from_growth": 0.5
+    },
+    "breaks_logs_on_charge": true
   },
   "diet": {
     "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/brachiosaurus.json; it replaces the 1.20.1 diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",

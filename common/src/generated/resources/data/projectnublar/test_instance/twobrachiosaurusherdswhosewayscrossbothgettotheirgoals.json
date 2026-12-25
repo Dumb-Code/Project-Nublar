@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twobrachiosaurusherdswhosewayscrossbothgettotheirgoals",
+  "function": "projectnublar:twobrachiosaurusherdswhosewayscrossbothgettotheirgoals",
+  "max_ticks": 3600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

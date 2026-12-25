@@ -9,20 +9,25 @@ public class GallimimusEntity extends HerbivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code GallimimusRenderer}). */
     public static final float ADULT_SCALE_OFFSET = 1F;
     /**
-     * Adult box width, in blocks: the herd box, the same as the {@code sized()} value of the entity type.
-     * Used in both size modes.
+     * Adult body box width, in blocks: the size that a player hits, and the width for the distances in a herd.
      */
     private static final float BOX_WIDTH = 1.2F;
     /**
-     * Adult box height, in blocks: the herd box, the same as the {@code sized()} value of the entity type.
-     * Used in both size modes. This is not the animal's height for mass and water: that is the
-     * {@code base_height_blocks} of its species file, 3.3.
+     * Adult body box height, in blocks: the size that a player hits. This is not the animal's height for mass and
+     * water: that is the {@code base_height_blocks} of its species file, 3.3.
      */
     private static final float BOX_HEIGHT = 2.6F;
+    /** Adult movement box width, in blocks: the lead's value (torso and legs measure 0.77 blocks across). */
+    private static final float MOVEMENT_BOX_WIDTH = 0.80F;
+    /** Adult movement box height, in blocks: the top of the torso, without neck and head (measured, F2.2). */
+    private static final float MOVEMENT_BOX_HEIGHT = 2.39F;
+    /** {@link #adultBodyBox()}: built once, as herd code reads it in each tick. */
+    private static final EntityDimensions BODY_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+    /** {@link #correctedBaseBox()}: built once, as each change of size and the render path read it. */
+    private static final EntityDimensions MOVEMENT_BOX =
+            movementBox(MOVEMENT_BOX_WIDTH, MOVEMENT_BOX_HEIGHT, BODY_BOX);
     /** The height of an adult of the size of {@link #BOX_HEIGHT}, in blocks: its head is above the box. */
     private static final float ADULT_HEIGHT = 3.3F;
-    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
-    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code gallimimus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -44,12 +49,17 @@ public class GallimimusEntity extends HerbivoreDinosaur {
     }
 
     /**
-     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * The adult movement box, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
      * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return BASE_BOX;
+        return MOVEMENT_BOX;
+    }
+
+    @Override
+    public EntityDimensions adultBodyBox() {
+        return BODY_BOX;
     }
 
     @Override

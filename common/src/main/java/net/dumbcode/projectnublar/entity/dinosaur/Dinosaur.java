@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DeathRules;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
@@ -40,6 +41,7 @@ import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
@@ -57,6 +59,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimation
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
 import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -92,17 +95,21 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
@@ -119,19 +126,23 @@ import net.tslat.smartbrainlib.api.SmartBrainOwner;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfFollow;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ChallengeGroupLeader;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Companion;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.FollowFormation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdLeading;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.NewcomerLook;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.PassingMates;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnCircle;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.YoungGuard;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
@@ -145,6 +156,7 @@ import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.custom.NearbyBlocksSensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearbyLivingEntitySensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearestItemSensor;
+import net.tslat.smartbrainlib.library.object.SquareRadius;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
@@ -179,6 +191,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** The smallest width of the click target ({@link #getPickRadius}), in blocks (start value). */
     private static final float MIN_PICK_WIDTH = 0.25F;
 
+    /**
+     * How far a hunter walks to look for prey, in blocks, across and up or down. Only a few up or
+     * down, as in vanilla's random stroll: a target 40 blocks up or down is in the air or
+     * underground, has no path, and the walk ends after a few steps.
+     */
+    private static final double PREY_WALK_BLOCKS = 40;
+
+    private static final double PREY_WALK_BLOCKS_UP = 7;
+
     /** The old gender gene's numbers, given by {@link #getDinoGender()}: 2.0 male, 1.0 female. */
     private static final double MALE_GENE_VALUE = 2.0;
     private static final double FEMALE_GENE_VALUE = 1.0;
@@ -206,6 +227,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * share of the body's, and its height in blocks.
      */
     private static final double IN_WALL_WIDTH_SHARE = 0.8;
+    /** Vanilla's eye height, as a share of the height of the box ({@code EntityDimensions}). */
+    private static final double VANILLA_EYE_SHARE = 0.85;
     private static final double IN_WALL_HEIGHT = 1.0E-6;
     /** The name of the base pass's colour layer. */
     private static final String BASE_LAYER = "base";
@@ -233,6 +256,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public static final double FOOD_ITEM_RANGE = 20;
 
+    /** The ticks between two scans of an animal for water, a feeder, food on the ground and other animals. */
+    private static final int SCAN_TICKS = 20;
+
+    /** How far a starving animal looks for electric fences, and any other. */
+    private static final SquareRadius FENCE_RADIUS = new SquareRadius(10, 10);
+    private static final SquareRadius NO_RADIUS = new SquareRadius(0, 0);
+
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
     // order they are defined here, from DINO_DATA down to REVERSING, and the server and every client
@@ -259,10 +289,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Boolean> HERD_TRAVELS = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
      * The animal's size mode, fixed once per animal (D-g, P28): true when the {@code SCALE} attribute sets its model
-     * and box size ({@link #updateScale}), false for the {@code sized()} boxes and the renderer's hand scale.
+     * and box size ({@link #updateScale}), false when the box takes the size ratio itself and the renderer scales the
+     * model by hand. The boxes are the same in both modes.
      * The server
      * reads {@link NublarConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
-     * server read this value, never the config, so both pick the same box and render path.
+     * server read this value, never the config, so both pick the same render path.
      */
     public static final EntityDataAccessor<Boolean> SCALE_MODE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
@@ -386,6 +417,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** The reach of a bite, in widths of the animal. */
     private static final double BITE_REACH_WIDTHS = 3;
 
+    /**
+     * An animal that turns by this much in a tick while it stands steps through the turn, in degrees (start value).
+     * Half of the 1 degree that no animal may turn with still legs, so the slow start and end of a turn step too.
+     */
+    static final float TURN_STEP_DEGREES = 0.5F;
+
+    /** The legs step on for so long after the last part of a turn, in ticks: a turn does not stutter. */
+    private static final int TURN_INTENT_TICKS = 5;
+
+    /** So long after the last change of the yaw the body has caught up with it, in ticks ({@link TurnEasing#bodyStep}). */
+    private static final int BODY_SETTLE_TICKS = 10;
+
     /** Client: chooses the animations (fix P10). Before {@link #cache}: the controllers refer to it. */
     private final DinoAnimator animator = new DinoAnimator(this);
     public final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -412,6 +455,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * saved.
      */
     private boolean seeksBank;
+    /** Server: the way of a herd leader on a roaming journey ({@link #legSearch}). */
+    private final LeaderJourney.LegSearch legSearch = new LeaderJourney.LegSearch();
+    /** Server: the last jump away from its young of an animal with no herd ({@link #youngGuard}). */
+    private final YoungGuard youngGuard = new YoungGuard();
+    /** Server: the newcomers of its herd at which this animal still has to look (D732). It is not saved. */
+    private final NewcomerLook newcomerLook = new NewcomerLook();
+    /** Server: the other young animal at whose side this one walks and lies down ({@link #companion}). */
+    private final Companion companion = new Companion(this);
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
     private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
     /** Client: the starts and ends of a walk backward, for effects ({@link #reverseEdge}). */
@@ -447,6 +498,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private @Nullable EffectStamp effectStamp;
     /** The hidden colour of each layer, beside the genome ({@link #hiddenColours()}). */
     private HiddenColours hiddenColours = HiddenColours.NONE;
+    /** {@link #bodyBox()} and the {@link #SIZE_RATIO} that it was made for; null before the first call. */
+    private @Nullable EntityDimensions bodyBox;
+    private float bodyBoxRatio;
+    /** {@link #bodySpine()} and the species record that it is from; null before the first call. */
+    private @Nullable BodySpine bodySpine;
+    private @Nullable SpeciesData bodySpineSource;
+    /** Both sides: the parts that fill the body box ({@link DinosaurPart#follow}). */
+    private final List<DinosaurPart> bodyParts = new ArrayList<>();
+    /** Both sides: what meets the body box outside the movement box. */
+    private final BodyHits bodyHits = new BodyHits(this);
+    /** Server: {@link #isCharging}. */
+    private boolean charging;
+    /** Server: what blocks are for the body ({@link #blockFilter()}). */
+    private final BlockFilter.OfAnimal blockFilter = new BlockFilter.OfAnimal(this);
+    /** Server: the leaves and logs that the body breaks on its way. */
+    private final BodyBreaks bodyBreaks = new BodyBreaks(this);
     /**
      * Server: the game time of the next natural heal ({@link GenomeEffects#tickRegen}, D922), or
      * {@link GenomeEffects#REGEN_NOT_SET}. Not saved: after a load the first heal comes one
@@ -523,6 +590,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Server, eased turning: the rate and the yaw the current tick's turn started from. */
     private float turnRateIn;
     private float turnYawIn;
+    /** Server: the tick of the last part of a turn that the animal made where it stands ({@link #updateTurnIntent}). */
+    private int turnStepTick;
     /** Server: {@link #SCALE_MODE} is fixed, from the save or from the config on the first tick in the level. */
     private boolean scaleModeFixed;
     public DinosaurPart[] subEntities;
@@ -551,6 +620,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 DinoAnimator.MOVEMENT_TRANSITION_TICKS, this.animator::movement)));
         controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("dino_controller",
                 DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)));
+        // Last: they add the turn pose and the stance to what the others play.
+        controllers.add(this.animator.newTurnPoseController());
+        controllers.add(this.animator.newStanceController());
     }
 
     /**
@@ -642,12 +714,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The experience of this animal, by its width, its growth and its species ({@link DeathRules#deathXp}, D967).
+     * The experience of this animal, by the width of its body, its growth and its species
+     * ({@link DeathRules#deathXp}, D967).
      * Vanilla asks for it at the death, only after a player's hit, and gives it.
      */
     @Override
     protected int getBaseExperienceReward(ServerLevel level) {
-        return DeathRules.deathXp(this.getBbWidth(), this.getGrowthFraction(),
+        return DeathRules.deathXp(this.bodyBox().width(), this.getGrowthFraction(),
                 this.getSpeciesData().growth().growthDays(), this instanceof CarnivoreDinosaur,
                 NublarConfig.species().deathXpCap());
     }
@@ -690,8 +763,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Rebuilds the multipart hit parts. Nothing calls it yet (activation is B26/B27); a part takes the sizes given
-     * here unscaled and follows the parent's {@link #getScale()} itself ({@link PartEntity}).
+     * Rebuilds the multipart hit parts of a species, such as the head of the Tyrannosaurus. Nothing calls it yet
+     * (activation is B26/B27); a part takes the sizes given here unscaled and follows the parent's
+     * {@link #getScale()} itself ({@link PartEntity}). The parts of the body box are apart from these
+     * ({@link DinosaurPart#follow}).
      */
     public void resetParts(float scale) {}
     public void removeParts() {}
@@ -721,14 +796,122 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The species' corrected adult box, used when {@link #SCALE_MODE} is true ({@link #getDefaultDimensions}): the
-     * {@code SCALE} attribute holds the size ratio, which is 1 for an adult of the species' base height.
+     * The movement box of an adult of the species' base height, in both size modes: the torso and the legs, with
+     * which the animal meets blocks and other entities and for which its paths are planned. Its eyes and its name tag
+     * are at the heights of the body box ({@link #adultBodyBox()}), so the eyes can be above it.
      */
     public abstract EntityDimensions correctedBaseBox();
 
-    /** The box of an adult of the species' base height in this animal's size mode, before the size ratio. */
-    EntityDimensions adultBox() {
-        return this.entityData.get(SCALE_MODE) ? this.correctedBaseBox() : this.getType().getDimensions();
+    /**
+     * Returns the body box of an adult of the species' base height, the same in both size modes: the size that a
+     * player hits and clicks. The same object on every call. A species with one box for both does not override it.
+     */
+    public EntityDimensions adultBodyBox() {
+        return this.correctedBaseBox();
+    }
+
+    /**
+     * Makes the movement box of a species ({@link #correctedBaseBox()}).
+     *
+     * @param width  the width, in blocks
+     * @param height the height of the torso, in blocks
+     * @param body   the body box, which gives the height of the eyes and of the name tag
+     */
+    protected static EntityDimensions movementBox(float width, float height, EntityDimensions body) {
+        return EntityDimensions.scalable(width, height)
+                .withEyeHeight(body.eyeHeight())
+                .withAttachments(EntityAttachments.builder()
+                        .attach(EntityAttachment.NAME_TAG, 0F, body.height(), 0F));
+    }
+
+    /**
+     * Returns the body box at the size of this animal: with its neck and its head. A player hits and clicks it, and
+     * its carcass, its experience and its bite have their size from it. For the box that meets blocks see
+     * {@link #getBbWidth()}. An animal with no size yet has the box of an adult. The same object until the size
+     * changes, so tick code may call it. Both sides.
+     */
+    public EntityDimensions bodyBox() {
+        float ratio = this.entityData.get(SIZE_RATIO);
+        if (this.bodyBox == null || Float.compare(ratio, this.bodyBoxRatio) != 0) {
+            this.bodyBoxRatio = ratio;
+            this.bodyBox = this.adultBodyBox().scale(Float.isNaN(ratio) ? 1.0F : ratio);
+        }
+        return this.bodyBox;
+    }
+
+    /**
+     * Returns {@link #bodyBox()} at the place of this animal, for a distance to food or to another animal. Makes a new
+     * object on every call.
+     */
+    public AABB bodyBoxInWorld() {
+        return this.bodyBox().makeBoundingBox(this.position());
+    }
+
+    /**
+     * Returns the one width for the distances between animals, in blocks: in a herd, between two herds and to a
+     * parent. It is the width of the movement box.
+     */
+    public double spacingWidth() {
+        return this.getBbWidth();
+    }
+
+    /**
+     * Returns the reaches and the trunk of an adult of this species ({@code body.spine}), for a size ratio of 1: a
+     * reader multiplies by {@link BodyMass#sizeRatio}. A species with none in its file has a trunk as large as its
+     * movement box, and no reach. The same object between two reloads, so tick code may call it. The server's only,
+     * as {@link #getSpeciesData()} is.
+     */
+    public BodySpine bodySpine() {
+        SpeciesData data = this.getSpeciesData();
+        if (this.bodySpine == null || this.bodySpineSource != data) {
+            this.bodySpineSource = data;
+            this.bodySpine = data.body().flatMap(SpeciesData.Body::spine).orElseGet(this::spineOfBox);
+        }
+        return this.bodySpine;
+    }
+
+    private BodySpine spineOfBox() {
+        EntityDimensions box = this.correctedBaseBox();
+        return BodySpine.ofBox(box.width(), box.height());
+    }
+
+    /**
+     * Returns whether this animal charges now. No animal does in play yet; a test sets it ({@link ChargeFlag}). The
+     * server's only.
+     */
+    public boolean isCharging() {
+        return this.charging;
+    }
+
+    /**
+     * Returns what blocks are for the body of this animal now: leaves that it passes or breaks, and logs that a charge
+     * breaks. The same object until its growth, its pace, its species record or the game rule changes, so tick code may
+     * call it. The server's only.
+     */
+    public BlockFilter blockFilter() {
+        return this.blockFilter.now();
+    }
+
+    /** {@link ChargeFlag}: sets whether this animal charges. */
+    void setCharging(boolean charging) {
+        this.charging = charging;
+    }
+
+    /** {@link DinosaurPart}: the parts that fill the body box of this animal, the list itself. */
+    List<DinosaurPart> bodyParts() {
+        return this.bodyParts;
+    }
+
+    /** {@link DinosaurPart}: takes what meets the body box outside the movement box. */
+    BodyHits bodyHits() {
+        return this.bodyHits;
+    }
+
+    /** Client: a part of the body box tells its animal that it is in the world. */
+    void addBodyPart(DinosaurPart part) {
+        if (!this.bodyParts.contains(part)) {
+            this.bodyParts.add(part);
+        }
     }
 
     /**
@@ -921,36 +1104,26 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The box before vanilla's {@code LivingEntity.getDimensions(Pose)} (final on 26.2) scales it by
-     * {@link #getScale()} (the {@code SCALE} attribute). The box in use is the adult box times the size ratio in both
-     * modes. With {@link #SCALE_MODE} true this is {@link #correctedBaseBox()} times the part of the ratio that the
-     * attribute cannot hold (1 above a sixteenth of the adult size). With it false the attribute is 1 and this is
-     * vanilla's own box, the {@code sized()} value times {@link #getAgeScale()}, which is the ratio.
-     *
-     * <p>The eyes are at one height in both modes, that of {@link #correctedBaseBox()}: the
-     * waterline counts from the height of the species too. So with the mode off they can be above
-     * the box.
+     * {@link #getScale()} (the {@code SCALE} attribute): the movement box, {@link #correctedBaseBox()}, times the part
+     * of the size ratio that the attribute does not hold ({@link #getAgeScale()}). So the box in use is the adult box
+     * times the ratio in both size modes, and so is the height of the eyes, which can be above it.
      */
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        if (this.entityData.get(SCALE_MODE)) {
-            return this.correctedBaseBox().scale(this.restScale());
-        }
-        return super.getDefaultDimensions(pose)
-                .withEyeHeight(this.correctedBaseBox().eyeHeight() * this.getAgeScale());
+        return this.correctedBaseBox().scale(this.getAgeScale());
     }
 
     /**
      * Vanilla looks for water at the eyes only inside this box. So it goes up to eyes that are above
-     * the hitbox ({@link #getDefaultDimensions}): else an animal with the size mode off would not
-     * drown. But it does so only when one fluid reaches from the hitbox up to the eyes: vanilla also
-     * takes from this box whether the animal is in water or lava, and a lake over the ceiling of a
-     * tunnel does not touch an animal in the tunnel.
+     * the hitbox ({@link #getDefaultDimensions}): else a Velociraptor, a Dilophosaurus and a
+     * Brachiosaurus would not drown. But it does so only when one fluid reaches from the hitbox up
+     * to the eyes: vanilla also takes from this box whether the animal is in water or lava, and a
+     * lake over the ceiling of a tunnel does not touch an animal in the tunnel.
      */
     @Override
     public @Nullable AABB getFluidInteractionBox() {
         AABB box = super.getFluidInteractionBox();
         double eyeY = this.getEyeY();
-        // With the size mode on the eyes are in the hitbox, so this ends at the compare.
         if (box == null || eyeY <= box.maxY || !this.isOneFluidBetween(box.maxY, eyeY)) {
             return box;
         }
@@ -989,8 +1162,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return super.isInWall();
         }
         double width = this.getBbWidth() * IN_WALL_WIDTH_SHARE;
-        float eyeHeight = super.getDefaultDimensions(this.getPose()).eyeHeight();
-        Vec3 eyes = this.position().add(0, eyeHeight, 0);
+        Vec3 eyes = this.position().add(0, this.getBbHeight() * VANILLA_EYE_SHARE, 0);
         AABB eyeBox = AABB.ofSize(eyes, width, IN_WALL_HEIGHT, width);
         return this.level().collidesWithSuffocatingBlock(this, eyeBox);
     }
@@ -1002,7 +1174,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * {@code Attributes.SCALE} is client-syncable, {@code LivingEntity.getScale()} reads it,
      * {@code getDimensions(Pose)} scales the box by it, {@code onAttributeUpdated} refreshes the dimensions, and the
      * base value is saved and restored with the entity's attributes. Only {@link #commitSize} calls this. It does not
-     * call {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts before B26/B27.
+     * call {@link #resetParts}: those parts follow the parent's scale themselves, and nothing creates them before
+     * B26/B27. The parts of the body box take the new size at the end of the tick ({@link DinosaurPart#follow}).
      */
     void updateScale() {
         DinoNeedsUtils.setBaseValue(this, Attributes.SCALE, this.entityData.get(SCALE_MODE)
@@ -1046,6 +1219,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     protected void onGrowthStep() {
         PathCosts.invalidate(this);
+        this.blockFilter.forget();
     }
 
     /**
@@ -1116,7 +1290,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
      * them, and an animal with a thirst bar below its maximum is thirsty again
      * ({@link #restoreThirstyFlag}), one that wants food is hungry again, and one with little
-     * stamina is tired again ({@link #restoreTiredFlag}).
+     * stamina is tired again ({@link #restoreTiredFlag}). An animal that was in a herd is back in
+     * it ({@link GroupManager#returnToHerd}).
      */
     private void onFirstServerTick() {
         this.fixScaleMode();
@@ -1134,6 +1309,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // from a carcass before it lies down.
         DinoNeedsUtils.updateHungryFlag(this);
         this.restoreTiredFlag();
+        // After the growth pass, because a young is no member of a herd.
+        GroupManager.returnToHerd(this);
     }
 
     /**
@@ -1374,6 +1551,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
+    /**
+     * Each move of the body, also a push. The control settles whether it may step up. A charge takes the logs in its
+     * way away before both look at the blocks, and the leaves that the body touches break after the move ({@link
+     * BodyBreaks}).
+     */
+    @Override
+    public void move(MoverType type, Vec3 motion) {
+        this.bodyBreaks.beforeMove(type, motion);
+        HerdMoveControl control = this.ownMoveControl();
+        boolean refusedBefore = control.beginMove(type, motion);
+        try {
+            super.move(type, motion);
+        } finally {
+            control.endMove(refusedBefore);
+        }
+        this.bodyBreaks.afterMove(type);
+    }
+
     /** This animal's own control. {@link #getMoveControl} gives that of a mob that it rides. */
     private HerdMoveControl ownMoveControl() {
         return (HerdMoveControl) this.moveControl;
@@ -1386,11 +1581,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The step height of this animal. Only while a swim step moves it, at most up to the surface of
-     * the water.
+     * the water. Only while it walks into a fence, a wall or a block with a gap, 0 ({@link
+     * HerdMoveControl#beginMove}).
      */
     @Override
     public float maxUpStep() {
-        return (float) Math.min(super.maxUpStep(), this.water.stepLimit());
+        double limit = this.ownMoveControl().refusesStep() ? 0 : this.water.stepLimit();
+        return (float) Math.min(super.maxUpStep(), limit);
     }
 
     /** Whether the climb out of the water moves this animal now. It still swims until it is out. */
@@ -1426,11 +1623,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Stops the jump of the move control at its input. The two loaders have different methods for a
      * jump in water, so an override of vanilla's {@code jumpInLiquid} does nothing on NeoForge. The
-     * jump control calls this in each tick, before vanilla reads the flag.
+     * jump control calls this in each tick, before vanilla reads the flag. It also stops the hop
+     * that vanilla asks for in leaves that the animal walks through.
      */
     @Override
     public void setJumping(boolean jump) {
-        super.setJumping(jump && !this.isHeightTaken());
+        super.setJumping(jump && !this.isHeightTaken() && !LeafShapes.isNeedlessHop(this));
+    }
+
+    /** Vanilla's test, but the look goes through leaves, and each leaf block shortens it. */
+    @Override
+    public boolean hasLineOfSight(
+            Entity target, ClipContext.Block blocks, ClipContext.Fluid fluids, double targetY) {
+        return LeafShapes.hasLineOfSight(this, target, blocks, fluids, targetY);
     }
 
     /**
@@ -1452,6 +1657,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public boolean hasPassenger(Entity other) {
         return super.hasPassenger(other) || SwimTravel.pushesPast(this, other);
+    }
+
+    /**
+     * Vanilla's rule, but no animal rides a boat that is not wider than its body. A boat picks up what touches it by
+     * the width of the movement box, which would let a larger Gallimimus in.
+     */
+    @Override
+    protected boolean canRide(Entity vehicle) {
+        return !(vehicle instanceof AbstractBoat boat && SwimTravel.isTooWideFor(this, boat)) && super.canRide(vehicle);
     }
 
     // REVERSE
@@ -1491,6 +1705,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(REVERSING, false);
         this.nextReverseTime =
                 this.level().getGameTime() + NublarConfig.species().reverseCooldownTicks();
+    }
+
+    /**
+     * Server: ends the time until the next reverse at once, for an animal that backs out of a lane
+     * in more than one reverse. Only the turn gate of the move control calls it.
+     */
+    public void skipReverseWait() {
+        this.nextReverseTime = 0;
     }
 
     // GROWTH
@@ -1616,12 +1838,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Vanilla's rule with a least distance ({@link CullingMemory#drawDistance}): by its box alone a hatchling would
-     * vanish a few blocks away.
+     * Vanilla's rule for the body box, with a least distance ({@link CullingMemory#drawDistance}): by its box alone a
+     * hatchling would vanish a few blocks away.
      */
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
-        double limit = CullingMemory.drawDistance(this.getBoundingBox().getSize(), getViewScale());
+        EntityDimensions box = this.bodyBox();
+        // The mean of the three sides, as AABB.getSize has it.
+        double meanSide = (2.0 * box.width() + box.height()) / 3;
+        double limit = CullingMemory.drawDistance(meanSide, getViewScale());
         return distance < limit * limit;
     }
 
@@ -1861,6 +2086,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.saveContainer.put(DIED_COOKED_KEY, Codec.BOOL, this.diedCooked ? true : null);
         this.saveContainer.put(
                 SWIMMING_KEY, Codec.BOOL, this.entityData.get(IS_SWIMMING_STATE) ? true : null);
+        GroupManager.saveHerdSize(this);
         this.saveContainer.write(output);
 
         // UUIDUtil.CODEC is the int-array form that 1.20.1's putUUID wrote.
@@ -1915,6 +2141,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));
 
         this.saveContainer.read(input);
+        if (this.freshSpawn && this.tickCount == 0) {
+            // The data of a spawn egg can be that of another animal: the new one is no member of its herd.
+            GroupManager.forgetSavedHerd(this);
+        }
+        this.companion.load();
         this.diedCooked = this.saveContainer.get(DIED_COOKED_KEY, Codec.BOOL).orElse(false);
         this.entityData.set(
                 IS_SWIMMING_STATE,
@@ -2299,6 +2530,62 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_DRINKING.get());
     }
 
+    /** Returns whether this animal knows water in reach: its water memory holds a place, at most 20 blocks away. */
+    public boolean hasWaterInReach() {
+        return BrainUtil.hasMemory(this, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+    }
+
+    /**
+     * Returns whether this animal knows food in reach: possible prey among the animals that it sees, a feeder that it
+     * remembers and that holds its food, or a carcass with meat within {@link #FOOD_ITEM_RANGE} blocks. It costs one
+     * entity query when it knows no other food. The server's only.
+     */
+    public boolean hasFoodInReach() {
+        return this.remembersFood() || this.level() instanceof ServerLevel level && EatCarcass.isMeatInRange(level, this);
+    }
+
+    /** Returns the part of {@link #hasFoodInReach} that the memories hold: it makes no search in the level. */
+    public boolean remembersFood() {
+        NearestVisibleLivingEntities visible = BrainUtil.getMemory(this, MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
+        return visible != null && visible.contains(this::isHuntTarget)
+                || this.level() instanceof ServerLevel level && SetHunting.knowsFeederWithFood(level, this);
+    }
+
+    /**
+     * Returns whether the land within {@link #FOOD_ITEM_RANGE} blocks is all loaded. Where it is not, this animal cannot
+     * know what lies there, so nothing counts as missing. It reads no block.
+     */
+    public boolean reachIsLoaded() {
+        int range = (int) FOOD_ITEM_RANGE;
+        BlockPos here = this.blockPosition();
+        return this.level().hasChunksAt(here.offset(-range, 0, -range), here.offset(range, 0, range));
+    }
+
+    /** Returns the search of this animal for the next leg while it leads a herd on a roaming journey. The server's only. */
+    public LeaderJourney.LegSearch legSearch() {
+        return this.legSearch;
+    }
+
+    /** Returns what this animal does for its young while it has no herd. The server's only. */
+    public YoungGuard youngGuard() {
+        return this.youngGuard;
+    }
+
+    /** Returns the looks that this animal still has to give to the newcomers of its herd. The server's only. */
+    public NewcomerLook newcomerLook() {
+        return this.newcomerLook;
+    }
+
+    /** Returns the newcomer of its herd at which this animal looks in this tick, or null for none. The server's only. */
+    public @Nullable Dinosaur newcomerToLookAt() {
+        return this.newcomerLook.current(this, this.level().getGameTime());
+    }
+
+    /** Returns the companion of this animal while it is young, and what it does beside it. The server's only. */
+    public Companion companion() {
+        return this.companion;
+    }
+
     public boolean canTargetFeeder(BlockState target){
         return target.getBlock() instanceof DinosaurFeederBlock;
     }
@@ -2360,8 +2647,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Eased turning (playtest 4 fix P12b, motion cause 3): on the server every yaw change ramps in and out
-     * ({@link TurnEasing#yawStep}), at most {@link #maxTurnDegrees} per tick, instead of a constant 10
-     * degrees per tick that started and stopped hard. Several calls in one tick all start from the yaw and the
+     * ({@link TurnEasing#yawStep}), instead of a constant 10 degrees per tick that started and stopped hard. How far
+     * the animal turns per tick follows from its length and its speed ({@link TurnCircle}): it walks its turns, and on
+     * the spot it turns slowly. Several calls in one tick all start from the yaw and the
      * rate the tick began with, so they do not add up. The client takes the yaw as given: it only lerps toward
      * the server's eased yaw, and a clamp there cut merged lerp steps (motion report, section 7). Before the
      * first tick (spawn, load from disk) the yaw is set as given.
@@ -2379,8 +2667,124 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.turnTick = this.tickCount;
         }
         this.turnRate = TurnEasing.yawStep(Mth.wrapDegrees(yRot - this.turnYawIn), this.turnRateIn,
-                this.maxTurnDegrees());
+                this.allowedTurnDegrees());
         super.setYRot(this.turnYawIn + this.turnRate);
+    }
+
+    /**
+     * Server: a turn on the spot begins from the way that the body faces, as a walk backward does ({@link
+     * #startReverse}). The look of a standing animal turns its body with no change of the yaw, and a turn from the old
+     * yaw would first swing the body back. It changes nothing while the animal walks or turns. Only the move
+     * control and the look at a newcomer ({@link NewcomerLook#turnTo}) call it.
+     */
+    public void turnFromBody() {
+        if ((long) this.tickCount - this.turnTick > BODY_SETTLE_TICKS) {
+            super.setYRot(this.yBodyRot);
+            // The way back to the body is no part of the turn: it gives no turn intent.
+            this.yRotO = this.yBodyRot;
+        }
+    }
+
+    /**
+     * Returns the most that this animal turns in this tick, by the way that it went in the last one. A swimmer has
+     * no turning circle: it turns at its top rate.
+     */
+    private double allowedTurnDegrees() {
+        if (this.waterMode() == WaterMotion.Mode.SWIM) {
+            return this.maxTurnDegrees();
+        }
+        return this.turnCircle().turnDegrees(this.getKnownSpeed().horizontalDistance());
+    }
+
+    /** Whether this animal has a part of its turn to its next point left, on a curve or on the spot. The server's only. */
+    public boolean isInTurn() {
+        return this.moveControl instanceof HerdMoveControl control && control.isInTurn();
+    }
+
+    /**
+     * Whether this animal would go on over an edge or into a hazard, such as water, before it comes to rest. The
+     * server's only.
+     */
+    public boolean rollsOffLand() {
+        return this.navigation instanceof FenceAwareNavigation own && own.rollsOffLand();
+    }
+
+    /**
+     * Returns how far this animal turns in one tick at each speed: with its species, its size, its genes and its
+     * effects, and the speed that its walk asks for now ({@link TurnCircle#withEffort}). A swimmer has no legs on the
+     * ground, so only the circle of its run limits it. The server's only.
+     */
+    public TurnCircle turnCircle() {
+        double topRate = this.maxTurnDegrees();
+        double ratio = BodyMass.sizeRatio(this);
+        BodySpine spine = this.bodySpine();
+        double bodyBlocks = (spine.noseReach() + spine.tailReach()) * (Double.isNaN(ratio) ? 1 : ratio);
+        boolean swims = this.waterMode() == WaterMotion.Mode.SWIM;
+        double slowRate = swims ? topRate : TurnCircle.slowTurnDegrees(topRate, bodyBlocks);
+        double walk = this.walkBlocksPerTick();
+        double run = this.runBlocksPerTick();
+        double walkRadius = swims
+                ? 0 : this.getSpeciesData().movement().walkTurnRadiusBlocks() * (Double.isNaN(ratio) ? 1 : ratio);
+        TurnCircle calm = new TurnCircle(walk, run, this.turnRadiusBlocks(), walkRadius, topRate, slowRate, 0);
+        return this.moveControl instanceof HerdMoveControl control
+                ? calm.withEffort(control.wantedPace(), this.getTarget() != null) : calm;
+    }
+
+    /**
+     * Returns the radius of the smallest circle on which this animal turns at its run, in blocks: that of an adult of
+     * its species ({@code movement.turn_radius_blocks}), at the size of this animal. 0 for a species with no such
+     * circle. The one reader of the species value. The server's only.
+     */
+    public double turnRadiusBlocks() {
+        double ratio = BodyMass.sizeRatio(this);
+        return this.getSpeciesData().movement().turnRadiusBlocks() * (Double.isNaN(ratio) ? 1 : ratio);
+    }
+
+    /**
+     * Returns the ground speed of this animal at its walk, in blocks per tick, with its age, its genes and its effects.
+     * This and {@link #runBlocksPerTick} are the one reader for its turning circle, its start and its braking.
+     */
+    public double walkBlocksPerTick() {
+        return GroundSpeed.groundSpeed(1, this.getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
+    /** Returns the ground speed of this animal at its run, in blocks per tick. The server's only. */
+    public double runBlocksPerTick() {
+        return GroundSpeed.groundSpeed(this.runModifier(), this.getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
+    /**
+     * Returns whether this animal turns where it stands now, and to which side. The server sets it at the end of its
+     * tick, and it reaches the clients with the yaw of that tick. Both sides.
+     */
+    public TurnIntent getTurnIntent() {
+        return TurnIntent.ofFlags(this.entityData.get(TURNING_LEFT_STATE), this.entityData.get(TURNING_RIGHT_STATE));
+    }
+
+    /**
+     * Server, at the end of the tick: makes the legs step while the animal turns and does not walk, whatever turned
+     * it: its way, the guard that holds it at a wall, or its look. The intent ends {@link #TURN_INTENT_TICKS} after
+     * the last part of the turn. The drawn body counts before the yaw, because it is what a player sees; the body of
+     * a standing animal turns after its head with no change of the yaw.
+     */
+    private void updateTurnIntent() {
+        float bodyTurn = Mth.wrapDegrees(this.yBodyRot - this.yBodyRotO);
+        float turn = Math.abs(bodyTurn) >= TURN_STEP_DEGREES ? bodyTurn : Mth.wrapDegrees(this.getYRot() - this.yRotO);
+        boolean isOnFeet = this.waterMode() != WaterMotion.Mode.SWIM && !this.isSitting() && !this.isResting()
+                && !this.isPassenger() && !this.isDeadOrDying();
+        if (isOnFeet && Math.abs(turn) >= TURN_STEP_DEGREES
+                && !GroundSpeed.isWalk(this.getX() - this.xo, this.getZ() - this.zo)) {
+            this.turnStepTick = this.tickCount;
+            this.setTurnIntent(TurnIntent.ofYawChange(turn));
+        } else if (!isOnFeet || this.tickCount - this.turnStepTick >= TURN_INTENT_TICKS) {
+            this.setTurnIntent(TurnIntent.NONE);
+        }
+    }
+
+    /** Vanilla sends a flag only when it changes. */
+    private void setTurnIntent(TurnIntent intent) {
+        this.entityData.set(TURNING_LEFT_STATE, intent == TurnIntent.LEFT);
+        this.entityData.set(TURNING_RIGHT_STATE, intent == TurnIntent.RIGHT);
     }
 
     /**
@@ -2419,16 +2823,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.isWithinBiteReach(target, 0);
     }
 
+    /** A mob without a reach of its own, such as a zombie or a wolf, bites the body box and not only the legs. */
+    @Override
+    public AABB getHitbox() {
+        return this.bodyBoxInWorld().setMinY(super.getHitbox().minY);
+    }
+
     /**
      * Returns whether a bite of this animal reaches a target: the distance to the target's position is at most the
-     * square root of (3 x this width)^2 + the target's width, and the blocks added to it.
+     * square root of (3 x this width)^2 + the target's width, and the blocks added to it. The width of a dinosaur is
+     * that of its body box.
      *
      * @param target the target of the bite
      * @param extraBlocks how far beyond the reach the target may be, in blocks, 0 or more
      */
     public boolean isWithinBiteReach(LivingEntity target, double extraBlocks) {
-        double ownReach = this.getBbWidth() * BITE_REACH_WIDTHS;
-        double reach = Math.sqrt(ownReach * ownReach + target.getBbWidth()) + extraBlocks;
+        double ownReach = this.bodyBox().width() * BITE_REACH_WIDTHS;
+        float targetWidth = target instanceof Dinosaur other ? other.bodyBox().width() : target.getBbWidth();
+        double reach = Math.sqrt(ownReach * ownReach + targetWidth) + extraBlocks;
         return this.distanceToSqr(target.position()) <= reach * reach;
     }
 
@@ -2455,9 +2867,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         SwimEffort.tick(this);
         // Before the brain: no behaviour starts from the walk of a leader that lost or took the lead (L1, L2).
         HerdLeading.settleLeaderChange(this);
+        // Before the brain: the walk of this tick goes to the side of the companion that it has now.
+        this.companion.tick(level.getGameTime());
         // SmartBrainLib 2 ticks the brain after this method returns, so the steps below read last tick's brain result.
         // Stamina drains only while the animal moves under its own power: a navigation path, a wanted
-        // position in the move control or herd steering, and the body actually moving (playtest 2 fix P8a: a
+        // position in the move control, herd steering or a hunter that keeps up beside its prey, and the body actually moving (playtest 2 fix P8a: a
         // member the guard holds in a jam, speed 0, does not tire and lie down there). Not velocity alone: a
         // shove from a herd mate is velocity too. The server owns stamina, so it decides here; the animation
         // predicate runs on the client only.
@@ -2473,8 +2887,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // P13b (ruling 3b): after the leader's tick, so a journey that starts or ends this tick shows at once.
         // One group look-up per animal per tick (two hash look-ups, no allocation); the value is sent only when
         // it changes.
-        DinoGroup group = GroupManager.groupOf(this);
-        this.entityData.set(HERD_TRAVELS, group != null && group.state() == HerdState.TRAVEL);
+        this.entityData.set(HERD_TRAVELS, HerdNeeds.travels(this));
         // Last, because the activity reads the flags above. A value is sent only when it changes.
         this.entityData.set(URGENT_NEED, DinoStatus.needOf(this).id());
         this.entityData.set(ACTIVITY, DinoStatus.activityOf(this).id());
@@ -2485,23 +2898,29 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         NearestWaterSourceSensor<Dinosaur> waterSourceSensor = new NearestWaterSourceSensor<>();
         waterSourceSensor.setPredicate((dinosaur, block) -> dinosaur.canTargetWaterSource(block));
         waterSourceSensor.setRadius(20);
+        waterSourceSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         NearestFeederSensor<Dinosaur> feederSensor = new NearestFeederSensor<>();
         feederSensor.setPredicate((dinosaur, block) -> dinosaur.canTargetFeeder(block));
         feederSensor.setRadius(20);
+        feederSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         NearbyBlocksSensor<Dinosaur> fenceProximinitySensor = new NearbyBlocksSensor<>();
-        fenceProximinitySensor.detectionRadius(10.0);
+        // Only a starving animal breaks fences. The small scan of any other finds none and clears the memory.
+        fenceProximinitySensor.detectionRadius(dinosaur ->
+                DinoNeedsUtils.starving(dinosaur) ? FENCE_RADIUS : NO_RADIUS);
         // SmartBrainLib 2 scans blocks every 30 ticks by default; the server file's 20 is the
         // 1.x rate. The function runs at each scan, in the server brain tick, so it reads the
         // server file only while a server runs; getSensors also runs on the client, where that
         // file may be unloaded.
-        fenceProximinitySensor.scanRate(dinosaur -> NublarConfig.fenceSensorScanIntervalTicks());
+        fenceProximinitySensor.scanRate(SensorSpread.every(NublarConfig::fenceSensorScanIntervalTicks));
         fenceProximinitySensor.setPredicate((dinosaur, block) -> block.getSecond().is(BlockInit.ELECTRIC_FENCE.get()) && DinoNeedsUtils.starving(dinosaur));
         NearestItemSensor<Dinosaur> foodItemSensor = new NearestItemSensor<>();
         // Not outside the home of a lone lab hatchling: a nearer item there would hide one inside.
         foodItemSensor.setPredicate((dinosaur, item) -> dinosaur.canTargetFoodItem(item)
                 && LabHatchling.mayGoTo(dinosaur, item.getX(), item.getZ()));
         foodItemSensor.setRadius(FOOD_ITEM_RANGE);
+        foodItemSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         NearbyLivingEntitySensor<Dinosaur> nearbyLivingEntitySensor = new NearbyLivingEntitySensor<>();
+        nearbyLivingEntitySensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         return List.of(
                 waterSourceSensor,
                 feederSensor,
@@ -2518,14 +2937,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return List.of(
                 // Before all others: the bank comes before the needs of a tired swimmer.
                 new SeekBank<>(),
-                new DinosaurLookAtTarget<>().stopIf((entity) -> (entity instanceof Dinosaur dinosaur) && (dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying())),
+                // Also while the animal lies awake: a newcomer of the herd gets a look (D732).
+                new DinosaurLookAtTarget<>().stopIf(dinosaur -> !NewcomerLook.mayLook(dinosaur)),
                 new ChaseWalk().stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
-                // Lead decision 8: a travelling follower leaves the line only for a critical need (HerdNeeds).
-                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkForNeeds),
+                // D36: on a journey an animal leaves the line only for a need that is critical (HerdNeeds.mayLeaveFor).
+                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkToWater),
                 // Its own close-enough of 0: the walk ends in eating reach, not 3 blocks out (Task 41).
-                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkForNeeds),
-                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkForNeeds),
+                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkToFood),
+                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkToFood),
                 new CalfFollow().startCondition(calf -> !calf.seeksBank()),
                 new JoinGroup<>(),
                 new ThreatDisplay<>(34),
@@ -2533,33 +2953,47 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         );
     }
 
-    /** Whether a walk to food or water may start: the way of a tired swimmer to a bank comes first. */
-    private static boolean mayWalkForNeeds(Dinosaur dinosaur) {
-        return !dinosaur.seeksBank() && HerdNeeds.mayLeaveForNeeds(dinosaur);
+    /** Whether a walk to water may start: the way of a tired swimmer to a bank comes first. */
+    private static boolean mayWalkToWater(Dinosaur dinosaur) {
+        return !dinosaur.seeksBank() && mayDrink(dinosaur);
+    }
+
+    /** Whether a walk to a feeder or to food on the ground may start, by the rule of {@link #mayWalkToWater}. */
+    private static boolean mayWalkToFood(Dinosaur dinosaur) {
+        return !dinosaur.seeksBank() && mayEat(dinosaur);
+    }
+
+    /** Also for water in reach: a young that wants to sleep goes to its companion first. */
+    private static boolean mayDrink(Dinosaur dinosaur) {
+        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.WATER) && !dinosaur.companion.goesToRestFirst();
+    }
+
+    private static boolean mayEat(Dinosaur dinosaur) {
+        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD) && !dinosaur.companion.goesToRestFirst();
     }
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         return List.of(
                 new FirstApplicableBehaviour<Dinosaur>(
-                        // Before all others: a swimmer with no path leaves the water first.
-                        new ClimbOutOfWater<>(),
+                        // Before all others: a swimmer with no path leaves the water first, unless it swims with its herd.
+                        new ClimbOutOfWater<>().startCondition(dinosaur -> !HerdLeading.swimsWithHerd(dinosaur)).stopIf(HerdLeading::swimsWithHerd),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
-                        // Lead decision 8: a travelling follower stops to drink or eat only for a critical need (HerdNeeds).
-                        new Drink<>(100).startCondition(HerdNeeds::mayLeaveForNeeds)
+                        // D36: on a journey an animal stops to drink or eat only for that need, when it is critical (HerdNeeds.mayLeaveFor).
+                        new Drink<>(100).startCondition(Dinosaur::mayDrink)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"drink",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"drink",false)),
-                        new EatFromMeatFeeder<>(20).startCondition(HerdNeeds::mayLeaveForNeeds)
+                        new EatFromMeatFeeder<>(20).startCondition(Dinosaur::mayEat)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
-                        new Eat<>(69).startCondition(HerdNeeds::mayLeaveForNeeds)
+                        new Eat<>(69).startCondition(Dinosaur::mayEat)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
                         // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.
                         new EatCarcass<>().startCondition(
-                                dinosaur -> HerdNeeds.mayLeaveForNeeds(dinosaur) && !HerdNeeds.isDown(dinosaur)),
+                                dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur)),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
                         new Rest<>(69).startCondition(HerdNeeds::mayRest)
@@ -2574,11 +3008,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
                                 .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur),
-                        // 40 blocks out, but only 7 up or down (vanilla's random stroll): a target 40 blocks up
-                        // or down is in the air or underground, has no path, and the walk ends after a few steps.
-                        new SoloHuntRoamBehaviour<>()
+                        new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
-                                .setRadius(40.0D, 7.0D)
+                                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
+                                // A15: a pack on its roaming journey, or due for one, looks for prey by that journey.
+                                .startCondition(LeaderJourney::mayRoamForPrey)
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
                 new ChallengeGroupLeader<>(),
                 // The leader grazes in short moves and sets off on journeys every few minutes (LeaderJourney);
@@ -2586,9 +3020,27 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 new LeaderJourney<>(),
                 // Animals without a group wander on their own, as before. Followers move with FollowFormation.
                 new SetRandomWalkTarget<Dinosaur>().dontAvoidWater().setRadius(10, 4)
-                        .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get()))
-                        .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup())
+                        // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
+                        .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
+                                && YoungGuard.mayStrollTo(dinosaur, pos))
+                        .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup() && dinosaur.youngGuard().mayStroll()
+                                && !dinosaur.companion.walksToRest())
                 ));
+    }
+
+    /**
+     * Whether this animal on its herd path stands too near to a mate that it walks through, and has more room at the
+     * end of its path. Then its walk does not end here.
+     */
+    public boolean walksOnPastMate() {
+        return PassingMates.shouldGoOn(this);
+    }
+
+    /** Returns the walk of a hunter that looks for prey, with no start condition, for a GameTest. */
+    public static BehaviorControl<? super Dinosaur> lookForPrey() {
+        return new SoloHuntRoamBehaviour<Dinosaur>()
+                .dontAvoidWater()
+                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP);
     }
 
     /** The fight activity: SmartBrainLib runs it while the attack target is set and clears the target when it ends. */
@@ -2636,6 +3088,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.animator.clientTick();
         } else {
             this.oneShots.serverTick();
+            this.updateTurnIntent();
         }
 
         if(!level().isClientSide() && !this.isDeadOrDying()) {
@@ -2665,6 +3118,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
             }
         }
+        // Last: the animal has moved, and it may have grown or gone.
+        DinosaurPart.follow(this, this.bodyParts);
+        if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
+            this.bodyHits.tick(serverLevel);
+        }
+    }
+
+    /** A vehicle moves its passenger after the passenger's tick, so the parts follow once more. */
+    @Override
+    public void rideTick() {
+        super.rideTick();
+        DinosaurPart.follow(this, this.bodyParts);
     }
 
     /**
@@ -2972,6 +3437,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public boolean isIdle(){return !this.isDrinking() && !this.isEating() && !this.isResting() && !this.isRoaring() && !this.isAttacking();}
 
     /**
+     * Returns whether something keeps this animal at its place on purpose, so that it is not stuck: it eats, drinks,
+     * attacks, breaks a fence (which has the pose of an attack), sits, rests or gets up, a move operation has its
+     * body, or it waits at a gap until another herd is through. The server's only.
+     */
+    public boolean isStandingOnPurpose() {
+        return this.isEating() || this.isDrinking() || this.isAttacking()
+                || this.ownMoveControl().moveOperation() != MoveOperation.NONE
+                || HerdNeeds.isDown(this) || HerdLeading.waitsAtGap(this);
+    }
+
+    /**
      * Returns whether the animal is male, by {@link DinoData#gender()}: the rolled gender, else the
      * old gene value 2.0 for male; with neither it is female.
      *
@@ -3091,9 +3567,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The part of the size ratio that {@link #getScale()} does not hold, so vanilla's product of the
-     * two is the ratio in both size modes. With {@link #SCALE_MODE} false it is the whole ratio, and
-     * vanilla scales the {@code sized()} box by it ({@code LivingEntity.getDefaultDimensions}). 1 for
-     * an animal with no size yet.
+     * two is the ratio in both size modes. With {@link #SCALE_MODE} false it is the whole ratio. 1
+     * for an animal with no size yet.
      */
     @Override
     public float getAgeScale() {
@@ -3224,6 +3699,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public void die(DamageSource source) {
         DeathMessageHandler.onLivingDeath(this, source);
         GroupManager.leave(this);
+        this.withdrawPathRequest();
         if (!this.dead) {
             this.diedCooked = this.diesCooked(source);
             if (!this.level().isClientSide()) {
@@ -3235,12 +3711,38 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         super.die(source);
     }
 
+    /** Vanilla makes the copy that arrives in another dimension with this. The herd stays behind. */
     @Override
-    public void remove(RemovalReason reason) {
-        if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
-            GroupManager.leave(this);
+    public void restoreFrom(Entity oldEntity) {
+        super.restoreFrom(oldEntity);
+        GroupManager.forgetSavedHerd(this);
+    }
+
+    /**
+     * The parts of the body box go with the animal, and one that does not come back leaves its herd. Vanilla does not
+     * call {@link #remove} for an animal whose chunk unloads or that changes the dimension, but it calls this for each
+     * removal. A client keeps what the server still shows it: a part with no animal there takes no click.
+     */
+    @Override
+    public void onRemoval(RemovalReason reason) {
+        super.onRemoval(reason);
+        if (this.level().isClientSide()) {
+            this.bodyParts.clear();
+        } else {
+            DinosaurPart.discardAll(this.bodyParts);
+            this.withdrawPathRequest();
+            // An animal that unloads keeps its herd. The level is still the old one after a trip.
+            if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
+                GroupManager.leave(this);
+            }
         }
-        super.remove(reason);
+    }
+
+    /** Gives up a path search that waits: an animal that is gone must hold back nobody in a line. */
+    private void withdrawPathRequest() {
+        if (this.navigation instanceof SearchControl search) {
+            search.withdrawRequest();
+        }
     }
 
     @Override
@@ -3421,6 +3923,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         float taken = GenomeEffects.fireDamage(
                 damage, this.geneFactors.factor(GeneInit.HEAT_RESISTANCE.get()));
         return taken > 0 && super.hurtServer(level, source, taken);
+    }
+
+    /** The stab of a spear meets this animal and its parts together, and counts once. */
+    @Override
+    public boolean skipAttackInteraction(Entity source) {
+        if (source instanceof Player player && !this.bodyHits.isNewStab(player)) {
+            return true;
+        }
+        return super.skipAttackInteraction(source);
+    }
+
+    /** An arrow hits this animal once, though it can meet its box and each of its parts. */
+    @Override
+    public ProjectileDeflection deflection(Projectile projectile) {
+        ProjectileDeflection own = super.deflection(projectile);
+        if (own == ProjectileDeflection.NONE && !this.bodyHits.isNewHit(projectile)) {
+            return BodyHits.TAKEN;
+        }
+        return own;
     }
 
     /** The thorns of a berry bush do not get through the hide of a dinosaur (D793). */

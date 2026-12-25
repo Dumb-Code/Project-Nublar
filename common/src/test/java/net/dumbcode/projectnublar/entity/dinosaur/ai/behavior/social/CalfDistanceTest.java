@@ -15,15 +15,13 @@ class CalfDistanceTest {
     /** The growth of the calf in each value of a row. */
     private static final double[] GROWTH = {0, 0.25, 0.5, 0.75};
 
-    // The adult hitboxes with SCALE_MODE on (the default), and two of the entity types with it off.
-    private static final Adult TYRANNOSAURUS = new Adult("tyrannosaurus_rex", 1.56, 4.0);
-    private static final Adult VELOCIRAPTOR = new Adult("velociraptor", 0.67, 2.1);
-    private static final Adult DILOPHOSAURUS = new Adult("dilophosaurus", 0.94, 3.01);
-    private static final Adult GALLIMIMUS = new Adult("gallimimus", 1.2, 2.6);
-    private static final Adult TRICERATOPS = new Adult("triceratops", 1.45, 3.0);
-    private static final Adult BRACHIOSAURUS = new Adult("brachiosaurus", 2.37, 12.43);
-    private static final Adult TYRANNOSAURUS_MODE_OFF = new Adult("tyrannosaurus_rex", 1, 3);
-    private static final Adult BRACHIOSAURUS_MODE_OFF = new Adult("brachiosaurus", 2, 3);
+    // The widths of the adult movement boxes, the same in both size modes.
+    private static final Adult TYRANNOSAURUS = new Adult("tyrannosaurus_rex", 1.56);
+    private static final Adult VELOCIRAPTOR = new Adult("velociraptor", 0.67);
+    private static final Adult DILOPHOSAURUS = new Adult("dilophosaurus", 0.94);
+    private static final Adult GALLIMIMUS = new Adult("gallimimus", 0.8);
+    private static final Adult TRICERATOPS = new Adult("triceratops", 1.45);
+    private static final Adult BRACHIOSAURUS = new Adult("brachiosaurus", 2.37);
 
     @Test
     void theStopDistanceOfEachSpeciesAsTheCalfGrows() {
@@ -31,11 +29,9 @@ class CalfDistanceTest {
                 () -> assertStops(TYRANNOSAURUS, 1, 3, 4, 4, 4),
                 () -> assertStops(VELOCIRAPTOR, 1, 3, 3, 3, 3),
                 () -> assertStops(DILOPHOSAURUS, 1, 3, 3, 3, 3),
-                () -> assertStops(GALLIMIMUS, 1, 3, 3, 3, 4),
-                () -> assertStops(TRICERATOPS, 1, 4, 4, 5, 5),
-                () -> assertStops(BRACHIOSAURUS, 1, 4, 5, 5, 6),
-                () -> assertStops(TYRANNOSAURUS_MODE_OFF, 1, 3, 3, 4, 4),
-                () -> assertStops(BRACHIOSAURUS_MODE_OFF, 1, 4, 4, 5, 5));
+                () -> assertStops(GALLIMIMUS, 1, 3, 3, 3, 3),
+                () -> assertStops(TRICERATOPS, 1, 3, 3, 4, 4),
+                () -> assertStops(BRACHIOSAURUS, 1, 4, 5, 5, 6));
     }
 
     @Test
@@ -84,10 +80,22 @@ class CalfDistanceTest {
         assertFalse(tooNear(boxAt(0, 0.85, 2.19), 1.88, 0));
     }
 
-    /** An adult Tyrannosaurus (clearance width 1.75) beside a half-grown one (1.0). */
+    /** It stops in time: with 0.6 blocks to rest it needs 1.1 blocks of room, not 0.5. */
+    @Test
+    void theWayToRestIsAPartOfTheRoom() {
+        AABB calf = boxAt(0, 0.85, 2.19);
+        assertTrue(tooNear(calf, 2.47, 0, 0.6));
+        assertFalse(tooNear(calf, 2.48, 0, 0.6));
+    }
+
+    /** Beside an adult Tyrannosaurus a half-grown one, with widths of 1.75 and 1 blocks. */
     private static boolean tooNear(AABB calf, double parentX, double parentY) {
+        return tooNear(calf, parentX, parentY, 0);
+    }
+
+    private static boolean tooNear(AABB calf, double parentX, double parentY, double rollBlocks) {
         AABB parent = boxAt(parentX, 1.56, 4).move(0, parentY, 0);
-        return CalfDistance.tooNear(calf, parent, 1.75, 1);
+        return CalfDistance.tooNear(calf, parent, 1.75, 1, rollBlocks);
     }
 
     private static AABB boxAt(double x, double width, double height) {
@@ -104,14 +112,11 @@ class CalfDistanceTest {
         assertArrayEquals(expected, stops, species.toString());
     }
 
-    /** The hitbox of an adult. */
-    private record Adult(String species, double boxWidth, double boxHeight) {
-        /** The width of the clearance box, with the size shares of the species files. */
+    /** The movement box of an adult. */
+    private record Adult(String species, double boxWidth) {
+        /** The width of the box, with the size shares of the species files. */
         double width(double growth, double sizeFactor) {
-            double ratio = GrowthCurve.sizeShare(growth, 0.08, 0.32, 0.25) * sizeFactor;
-            return ClearanceBox.of(
-                            this.species, this.boxWidth * ratio, this.boxHeight * ratio, ratio)
-                    .width();
+            return this.boxWidth * GrowthCurve.sizeShare(growth, 0.08, 0.32, 0.25) * sizeFactor;
         }
     }
 }

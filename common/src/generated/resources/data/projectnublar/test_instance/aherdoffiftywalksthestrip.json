@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aherdoffiftywalksthestrip",
+  "function": "projectnublar:aherdoffiftywalksthestrip",
+  "max_ticks": 11900,
+  "padding": 64,
+  "sky_access": true,
+  "structure": "projectnublar:herd_strip"
+}

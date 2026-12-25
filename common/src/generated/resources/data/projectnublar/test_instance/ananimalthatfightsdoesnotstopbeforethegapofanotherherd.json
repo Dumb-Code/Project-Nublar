@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ananimalthatfightsdoesnotstopbeforethegapofanotherherd",
+  "function": "projectnublar:ananimalthatfightsdoesnotstopbeforethegapofanotherherd",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

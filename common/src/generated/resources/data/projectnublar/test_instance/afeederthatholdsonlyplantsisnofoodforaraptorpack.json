@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:afeederthatholdsonlyplantsisnofoodforaraptorpack",
+  "function": "projectnublar:afeederthatholdsonlyplantsisnofoodforaraptorpack",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

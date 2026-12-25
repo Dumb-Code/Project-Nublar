@@ -67,7 +67,7 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
      * ({@link FoodWay}).
      */
     public static boolean inReach(Dinosaur dinosaur, BlockPos feeder) {
-        double reach = REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.getBbWidth()) - 1);
+        double reach = REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.bodyBox().width()) - 1);
         return reaches(dinosaur, feeder, reach * reach);
     }
 
@@ -77,7 +77,7 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
     }
 
     private static boolean reaches(Dinosaur dinosaur, BlockPos feeder, double reachSqr) {
-        return dinosaur.getBoundingBox().distanceToSqr(Vec3.atCenterOf(feeder)) <= reachSqr
+        return dinosaur.bodyBoxInWorld().distanceToSqr(Vec3.atCenterOf(feeder)) <= reachSqr
                 && FoodWay.isFreeToBlock(dinosaur, feeder);
     }
 

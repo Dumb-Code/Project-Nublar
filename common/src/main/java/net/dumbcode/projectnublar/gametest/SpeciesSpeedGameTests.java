@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
@@ -14,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.level.pathfinder.Path;
@@ -37,6 +39,9 @@ public final class SpeciesSpeedGameTests {
 
     private static final double MODIFIER_TOLERANCE = 0.001;
 
+    /** Two speeds this near are equal, in blocks per tick. */
+    private static final double SPEED_TOLERANCE = 1.0E-5;
+
     /** The pace of a graze walk, of a leader that waits and of a fallback path. */
     private static final float SLOW_PACE = 0.6F;
 
@@ -53,7 +58,12 @@ public final class SpeciesSpeedGameTests {
      */
     private static final int JOURNEY_TICKS = 2_100;
 
-    private static final double SLOT_DISTANCE = 4.98;
+    /**
+     * How far the two slots of the first row lie from the leader for adult Triceratops: 5.88 blocks
+     * behind it, with the chest at the tail tip, and 2.225 beside its way, half of a lane gap of
+     * 4.45.
+     */
+    private static final double SLOT_DISTANCE = 6.29;
 
     /** A follower stops up to half a block before or behind its slot. */
     private static final double SLOT_TOLERANCE = 1;
@@ -141,9 +151,10 @@ public final class SpeciesSpeedGameTests {
     }
 
     /**
-     * Every span of steady walking of a grazing herd is fast enough for the walk clip. The third
-     * animal starts 14 blocks from the two others and the herd area reaches 6.4 blocks, so whoever
-     * leads, a follower has a way to walk.
+     * Every span of steady walking of a grazing herd is fast enough for the walk clip, and each
+     * animal wants its floor or more, or it wants to stand. The third animal starts 14 blocks from
+     * the two others and the herd area reaches 6.4 blocks, so whoever leads, a follower has a way
+     * to walk.
      */
     public static void aGrazingBrachiosaurusWalksAtItsFloorOrStands(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
@@ -165,6 +176,7 @@ public final class SpeciesSpeedGameTests {
                             groupOf(helper, herd).pinGraze(true);
                             for (int i = 0; i < herd.size(); i++) {
                                 double speed = strides.get(i).record(herd.get(i));
+                                assertWantsFloorOrRest(helper, herd.get(i));
                                 if (!Double.isNaN(speed)) {
                                     judged[0]++;
                                     helper.assertTrue(
@@ -176,6 +188,24 @@ public final class SpeciesSpeedGameTests {
                 .thenExecute(() -> helper.assertTrue(judged[0] > 0, "no member walked"))
                 .thenExecute(() -> herd.forEach(Dinosaur::discard))
                 .thenSucceed();
+    }
+
+    /**
+     * The walk floor holds for the wanted speed. The speed of a tick may be under it, while the
+     * animal starts or stops.
+     */
+    private static void assertWantsFloorOrRest(GameTestHelper helper, Dinosaur animal) {
+        double wanted = wantedSpeed(animal);
+        helper.assertTrue(
+                wanted == 0 || wanted >= GroundSpeed.MIN_WALK_BLOCKS_PER_TICK - SPEED_TOLERANCE,
+                "a member wants " + wanted + " blocks per tick");
+    }
+
+    /** The speed that the animal wants, or wanted when it last had a goal, in blocks per tick. */
+    private static double wantedSpeed(Dinosaur animal) {
+        return GroundSpeed.groundSpeed(
+                animal.getMoveControl().getSpeedModifier(),
+                animal.getAttributeValue(Attributes.MOVEMENT_SPEED));
     }
 
     /** Both get the same walk target; only the slow one is lifted to its floor. */
@@ -251,6 +281,7 @@ public final class SpeciesSpeedGameTests {
                         LandPathGameTests.STAND_TICKS,
                         () -> {
                             Vec3 goal = Vec3.atBottomCenterOf(new BlockPos(56, FLOOR_Y, 12));
+                            JourneyScenes.openGround(leader);
                             helper.assertTrue(
                                     LeaderJourney.beginRoam(leader, helper.absoluteVec(goal)),
                                     "the leader starts no journey");
@@ -282,7 +313,7 @@ public final class SpeciesSpeedGameTests {
         DinoGroup group = groupOf(helper, herd);
         Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
         Dinosaur follower = herd.getFirst() == leader ? herd.getLast() : herd.getFirst();
-        BlockPos goal = helper.relativePos(follower.blockPosition()).east(16);
+        BlockPos goal = BlockPos.containing(helper.relativeVec(follower.position())).east(16);
         Stride stride = new Stride();
         helper.startSequence()
                 .thenExecuteAfter(
@@ -333,7 +364,8 @@ public final class SpeciesSpeedGameTests {
                                 LandPathGameTests.STAND_TICKS,
                                 () -> {
                                     for (Dinosaur animal : animals) {
-                                        BlockPos start = helper.relativePos(animal.blockPosition());
+                                        Vec3 feet = helper.relativeVec(animal.position());
+                                        BlockPos start = BlockPos.containing(feet);
                                         LandPathGameTests.findPath(helper, animal, start.east(25));
                                         animal.getNavigation().setSpeedModifier(0.45);
                                     }
@@ -376,11 +408,12 @@ public final class SpeciesSpeedGameTests {
     /**
      * The checks of the Gallimimus journey, but at its end the slots in place of the herd area,
      * which reaches only 5.07 blocks for three: the two followers walk side by side in the first
-     * row, whose slots are 4.98 blocks from the leader for a body 1.45 wide.
+     * row, whose slots are {@link #SLOT_DISTANCE} from the leader.
      *
-     * <p>The most aggressive one leads, and the two others start in their slots behind it. A
-     * follower that starts beside the leader takes a path to the trail and may bunch up with the
-     * other one there, which is a matter of joining and not of keeping a formation.
+     * <p>The most aggressive one leads, and the two others start near their slots behind it: their
+     * trunks have room also while they face each other. A follower that starts beside the leader
+     * takes a path to the trail and may bunch up with the other one there, which is a matter of
+     * joining and not of keeping a formation.
      */
     public static void aHerdOfThreeTriceratopsKeepsItsFormationOnAJourneyOf40Blocks(
             GameTestHelper helper) {
@@ -390,13 +423,14 @@ public final class SpeciesSpeedGameTests {
         List<Dinosaur> herd =
                 List.of(
                         HerdGameTests.hatch(helper, type, front, 50),
-                        HerdGameTests.hatch(helper, type, front.offset(-4, 0, -2), 0),
-                        HerdGameTests.hatch(helper, type, front.offset(-4, 0, 2), 0));
+                        HerdGameTests.hatch(helper, type, front.offset(-6, 0, -3), 0),
+                        HerdGameTests.hatch(helper, type, front.offset(-6, 0, 3), 0));
         joinHerd(helper, herd);
         BlockPos goal = front.east(40);
         int[][] close = new int[herd.size()][herd.size()];
         boolean[] travelled = new boolean[1];
         double[] farthest = new double[1];
+        ChunkLoadWatch.guard(helper);
         HerdGameTests.runJourney(
                 helper,
                 herd,
@@ -493,8 +527,10 @@ public final class SpeciesSpeedGameTests {
     }
 
     /**
-     * The steps of one animal since it last stood. It judges spans of {@link #SPAN_TICKS} that have
-     * {@link #EDGE_TICKS} of walking before and after them, so no start and no stop is in a span.
+     * The steps of one animal since it last stood, started or stopped. A Brachiosaurus starts over
+     * 30 ticks and stops over 20, and it is slower than its floor in that time. It judges spans of
+     * {@link #SPAN_TICKS} that have {@link #EDGE_TICKS} of walking before and after them, so the
+     * body has the speed of its step in the whole span.
      */
     private static final class Stride {
         private static final int SPAN_TICKS = 20;
@@ -517,7 +553,7 @@ public final class SpeciesSpeedGameTests {
             Vec3 now = animal.position();
             double step = this.last == null ? 0 : now.subtract(this.last).horizontalDistance();
             this.last = now;
-            if (step < STANDS_BELOW) {
+            if (step < STANDS_BELOW || isStartingOrStopping(animal)) {
                 this.walkedTicks = 0;
                 return Double.NaN;
             }
@@ -531,6 +567,14 @@ public final class SpeciesSpeedGameTests {
                 sum += this.steps[(this.walkedTicks + i) % KEPT_TICKS];
             }
             return sum / SPAN_TICKS;
+        }
+
+        /** Whether the speed of this tick is still under the one that the animal wants or had. */
+        private static boolean isStartingOrStopping(Dinosaur animal) {
+            double attribute = animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            double speed = GroundSpeed.groundSpeed(animal.getSpeed() / attribute, attribute);
+            double wanted = wantedSpeed(animal);
+            return wanted == 0 || speed < wanted - SPEED_TOLERANCE;
         }
     }
 }

@@ -220,6 +220,23 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
+| `attention.newcomer_radius` | `28.0` | double, 0..48 (blocks) | 11.10 | F2.2 |
+| `attention.newcomer_scan_max` | `8` | int, 0..64 (animals; 0 turns the looks off) | 11.10 | F2.2 |
+| `companion.pick_radius` | `16.0` | double, 4..48 (blocks) | 11.10 | F2.2 |
+| `companion.together_radius` | `16.0` | double, 4..48 (blocks) | 11.10 | F2.2 |
+| `companion.pick_candidates` | `8` | int, 1..64 (animals) | 11.10 | F2.2 |
+| `companion.pick_interval_ticks` | `200` | int, 20..2400 | 11.10 | F2.2 |
+| `companion.apart_ticks` | `24000` | int, 0..2400000 (ticks apart before the bond ends) | 11.10 | F2.2 |
+| `ai.path_budget_per_tick` | `4` | int, 1..1000 (path searches per dimension and tick) | 11.10 | F2.2 |
+| `ai.path.invalidate_range_blocks` | `8.0` | double, 0..16 (blocks; 0 turns it off) | 11.10 | F2.2 |
+| `ai.path.gate_lookahead_nodes` | `4` | int, 0..16 (path points; 0 turns the line-up off) | 11.10 | F2.2 |
+| `ai.path.gate_align_blocks` | `3.0` | double, 0.5..8 (blocks) | 11.10 | F2.2 |
+| `ai.path.gate_lateral_blocks` | `1.0` | double, 0.1..4 (blocks) | 11.10 | F2.2 |
+| `ai.stuck.snap_reach_blocks` | `1.5` | double, 0..4 (blocks) | 11.10 | F2.2 |
+| `room.fill_cells_per_tick` | `1024` | int, 16..16384 (blocks of ground per dimension and tick) | 11.10 | F2.2 |
+| `room.refill_gap_ticks` | `200` | int, 20..2400 | 11.10 | F2.2 |
+| `room.share_per_adult` | `0.25` | double, 0..4 (part of the first adult's room; not used until F2.17) | 11.10 | F2.2 |
+| `room.herd_cap_factor` | `4.0` | double, 1..16 (times the first adult's room; not used until F2.17) | 11.10 | F2.2 |
 | `pigment.common.show_chance` | `0.01` | double, 0..1 (chance that a lab clone shows one given common condition) | 11.6 | F2.4 |
 | `pigment.common.carrier_chance` | `0.125` | double, 0..1 (chance that a lab clone carries one given common condition unseen) | 11.6 | F2.4 |
 | `pigment.uncommon.show_chance` | `0.00303` | double, 0..1 (chance that a lab clone shows one given uncommon condition) | 11.6 | F2.4 |
@@ -445,6 +462,15 @@ Notes:
 - `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
 - `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
+- The `attention.*`, `companion.*`, `ai.*` and `room.*` keys of the server file set how dinosaurs travel and live together (F2.2). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
+- `attention.newcomer_radius` and `attention.newcomer_scan_max` set how the animals of a herd look at a newcomer (D732): how far away an animal notices it, and how many newcomers one animal looks for when more than one joins at once. At 0 newcomers no animal looks.
+- `companion.*` sets how two young dinosaurs become companions (D736). `companion.pick_radius`, `companion.pick_candidates` and `companion.pick_interval_ticks` set how far a young animal looks, how many animals it checks and how often it looks. The bond ends when the two are more than `companion.together_radius` blocks apart for `companion.apart_ticks`. The default of 24000 ticks is one in-game day. A young animal looks among the animals that its senses find, up to 35 blocks away, so a larger `companion.pick_radius` finds no more.
+- `ai.path_budget_per_tick` sets how many path searches all dinosaurs of one dimension start in one tick. A dinosaur that gets no search waits for its turn. A higher value makes large groups react faster and costs more server time.
+- `ai.path.invalidate_range_blocks`: when a block changes this near to the rest of its path, a dinosaur looks for a new path. At 0 a changed block starts no new search.
+- `ai.path.gate_*` sets how a dinosaur lines up with an open gate (BD-33): how many path points ahead it looks for the gate, from what distance it walks straight at the middle, and how far to the side of the middle it may be. At 0 path points it does not line up.
+- `ai.stuck.snap_reach_blocks` sets how far a stuck dinosaur is moved to a free place when all else failed (BD-37). The place is at most 1.5 blocks above its feet, whatever the key says.
+- `room.fill_cells_per_tick` and `room.refill_gap_ticks` set how fast the game measures the pens of one dimension, and the least time before it measures a changed pen again (BD-25).
+- `room.share_per_adult` and `room.herd_cap_factor` set how much more room a bigger herd needs (D774): the part of the first adult's room for each further adult, and the limit for the whole herd as a multiple of the first adult's room. Until F2.17 the game does not use these two keys.
 - The `pigment.*` keys set how often a dinosaur hatches with a pigment condition, such as albino, melanistic or piebald, and how strong it looks (F2.4). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
 - `pigment.<rarity>.show_chance` is the chance that a lab clone shows one given condition of that rarity. `pigment.<rarity>.carrier_chance` is the chance that it carries the condition but does not show it. A young can get the condition from such parents.
 - `pigment.biome_pull` sets how much fossils from a fitting kind of biome raise a condition. At 0.5, a condition is half as likely again when all of the DNA is from there. At 0 the biome changes nothing.

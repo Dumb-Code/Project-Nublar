@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acrowdedstartofonehundredwalksthestrip",
+  "function": "projectnublar:acrowdedstartofonehundredwalksthestrip",
+  "max_ticks": 11900,
+  "padding": 64,
+  "required": false,
+  "sky_access": true,
+  "structure": "projectnublar:herd_strip"
+}

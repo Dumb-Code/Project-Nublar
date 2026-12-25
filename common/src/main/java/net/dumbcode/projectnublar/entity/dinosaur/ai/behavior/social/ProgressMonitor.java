@@ -7,7 +7,8 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  * gets on: the arc on the trail in travel, minus the distance to the spot in graze. Waiting (held back on
  * purpose, or yielding to members) restarts the window. Reports once per window. A stuck report restarts
  * the window but does not count as progress: {@link #lastProgressTick()} keeps the tick of the last real
- * progress, wait or reset, so a member that stays stuck is visible to checks. Pure; one per follower.
+ * progress, wait or reset, so a member that stays stuck is visible to checks. All times are game time, never a
+ * count of calls: a member that ticks with gaps is judged by the time that passed. Pure; one per follower.
  */
 final class ProgressMonitor {
 
@@ -21,6 +22,8 @@ final class ProgressMonitor {
 
     private double baseline = Double.NaN;
     private long baselineTick;
+    /** The ticks of this window in which the animal turned ({@link #holdForTurn}). */
+    private int turnTicks;
     private long lastProgressTick;
 
     /**
@@ -40,7 +43,19 @@ final class ProgressMonitor {
     void reset(double measure, long now) {
         this.baseline = measure;
         this.baselineTick = now;
+        this.turnTicks = 0;
         this.lastProgressTick = now;
+    }
+
+    /**
+     * Stops the window for this tick, because the animal turns and gets no further. At most
+     * {@link TurnGate#HALF_TURN_TICKS} in one window: an animal that turns to and fro is stuck all the same.
+     */
+    void holdForTurn() {
+        if (this.turnTicks < TurnGate.HALF_TURN_TICKS) {
+            this.turnTicks++;
+            this.baselineTick++;
+        }
     }
 
     /**
@@ -55,6 +70,7 @@ final class ProgressMonitor {
         if (now - this.baselineTick >= windowTicks) {
             this.baseline = measure;
             this.baselineTick = now;
+            this.turnTicks = 0;
             return true;
         }
         return false;

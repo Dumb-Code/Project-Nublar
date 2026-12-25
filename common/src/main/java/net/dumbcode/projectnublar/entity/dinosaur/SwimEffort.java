@@ -8,7 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -19,7 +19,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
@@ -172,6 +171,7 @@ public final class SwimEffort {
         private final ServerLevel level;
         private final BlockPos middle;
         private final Predicate<BlockState> readAsAir;
+        private final BlockFilter filter;
         private final double height;
         private final double entryDepth;
         private final double exitDepth;
@@ -189,6 +189,7 @@ public final class SwimEffort {
             this.level = (ServerLevel) animal.level();
             this.middle = middle;
             this.readAsAir = ThinCover.readAsAir(animal);
+            this.filter = animal.blockFilter();
             this.height = BodyMass.heightBlocks(animal);
             BodyProfile body = BodyMass.profile(animal);
             this.entryDepth = WaterMotion.swimEntryDepth(body.wadeShare(), this.height);
@@ -232,7 +233,7 @@ public final class SwimEffort {
         }
 
         private boolean isOpen(BlockPos pos) {
-            return this.level.getBlockState(pos).getCollisionShape(this.level, pos).isEmpty();
+            return Double.isNaN(BlockReads.groundTop(this.level, pos, this.filter));
         }
 
         /**
@@ -240,13 +241,11 @@ public final class SwimEffort {
          * below the highest water block lies behind a wall, as in {@code LedgeSearch}.
          */
         private boolean canStandOn(BlockPos ground) {
-            VoxelShape shape =
-                    this.level.getBlockState(ground).getCollisionShape(this.level, ground);
-            double floor = ground.getY() + shape.max(Direction.Axis.Y);
+            double floor = BlockReads.groundTop(this.level, ground, this.filter);
             double x = ground.getX() + 0.5;
             double z = ground.getZ() + 0.5;
             if (floor > this.highestGround
-                    || BodyFit.isFenceLike(this.level, ground)
+                    || BlockReads.isFenceLike(this.level, ground)
                     || !LabHatchling.mayGoTo(this.animal, x, z)) {
                 return false;
             }
@@ -256,7 +255,7 @@ public final class SwimEffort {
                 // For the hazard test water is one as well.
                 case LAND ->
                         floor >= this.waterTop - 1
-                                && !BodyFit.touchesHazard(this.level, body)
+                                && !BlockReads.touchesHazard(this.level, body, this.filter)
                                 && this.hasRoom(body);
                 case WADE -> this.hasRoom(body);
                 case SWIM, UNSET -> false;
@@ -264,7 +263,7 @@ public final class SwimEffort {
         }
 
         private boolean hasRoom(AABB body) {
-            return BodyFit.isFree(this.level, this.animal, body, this.readAsAir);
+            return BlockReads.isFreeFor(this.level, this.animal, body, this.readAsAir, this.filter);
         }
 
         /** What the mode of the swimmer becomes when it stands on a block. */
@@ -275,7 +274,8 @@ public final class SwimEffort {
                             ground.above(),
                             this.entryDepth,
                             this.height,
-                            this.readAsAir);
+                            this.readAsAir,
+                            this.filter);
             return WaterMotion.nextMode(
                     Mode.SWIM, water, this.entryDepth, this.exitDepth, true, this.height);
         }

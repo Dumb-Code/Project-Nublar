@@ -68,6 +68,21 @@ class ProgressMonitorTest {
     }
 
     @Test
+    void aMemberThatTicksWithGapsIsJudgedByTheTimeThatPassed() {
+        ProgressMonitor monitor = new ProgressMonitor();
+        monitor.reset(0D, 100L);
+        // Three calls in 39 ticks, and the fourth when the window of 40 ticks is over.
+        assertFalse(monitor.update(0.1D, false, 113L, ProgressMonitor.WINDOW_TICKS));
+        assertFalse(monitor.update(0.2D, false, 126L, ProgressMonitor.WINDOW_TICKS));
+        assertFalse(monitor.update(0.3D, false, 139L, ProgressMonitor.WINDOW_TICKS));
+        assertTrue(monitor.update(0.4D, false, 140L, ProgressMonitor.WINDOW_TICKS));
+        // One call after a long gap is enough, and progress in the gap counts.
+        assertTrue(monitor.update(0.4D, false, 500L, ProgressMonitor.WINDOW_TICKS));
+        assertFalse(monitor.update(0.9D, false, 900L, ProgressMonitor.WINDOW_TICKS));
+        assertEquals(900L, monitor.lastProgressTick());
+    }
+
+    @Test
     void theWindowFollowsTheOwnPaceOfTheAnimal() {
         assertEquals(40, ProgressMonitor.windowTicks(0.25D));
         assertEquals(40, ProgressMonitor.windowTicks(0.252111D), "Gallimimus");

@@ -53,7 +53,9 @@ public final class DebugWatchCommand {
         CommandSourceStack source = context.getSource();
         ServerPlayer operator = source.getPlayerOrException();
         Entity entity = EntityArgument.getEntity(context, ENTITY_ARGUMENT);
-        if (!(entity instanceof Dinosaur animal)) {
+        // The entity in sight can be a part of the body of an animal.
+        Dinosaur animal = PresetCommand.dinosaurOf(entity);
+        if (animal == null) {
             source.sendFailure(Component.translatable(NOT_DINOSAUR_KEY, entity.getDisplayName()));
             return 0;
         }

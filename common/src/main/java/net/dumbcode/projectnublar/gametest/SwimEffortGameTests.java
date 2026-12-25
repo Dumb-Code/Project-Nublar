@@ -2,9 +2,11 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
@@ -70,6 +72,9 @@ public final class SwimEffortGameTests {
 
     private static final float TIRED_SHARE = 0.3F;
     private static final double RESTED_SHARE = 0.67;
+
+    /** In 24 runs the last of four swimmers got out at one exit after 480 to 1,278 ticks. */
+    private static final int SAME_EXIT_TICKS = 2_000;
 
     private SwimEffortGameTests() {
         throw new AssertionError("No SwimEffortGameTests instances");
@@ -630,17 +635,13 @@ public final class SwimEffortGameTests {
                 .thenSucceed();
     }
 
-    /**
-     * The tank has no bank. It looks again {@value #RETRY_TICKS} ticks later. No water of the tank
-     * is 12 blocks away from it: its search goes on to a wall so far away when a block of the arena
-     * of an earlier test, beyond that wall, looks like a bank.
-     */
+    /** The tank has no bank. It looks again {@value #RETRY_TICKS} ticks later. */
     public static void afterAFailedSearchAThirstySwimmerMayWalkToItsWater(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        SwimLake lake = SwimLake.tank(helper, 5, 18, 5, 18);
-        TestSwimmer swimmer = lake.add(TestSwimmer.withNeeds(helper), 1, 9, MIDDLE);
+        SwimLake lake = SwimLake.tank(helper, 3, 20, 3, 20);
+        TestSwimmer swimmer = lake.add(TestSwimmer.withNeeds(helper), 1, 5, MIDDLE);
         BlockPos water =
-                helper.absolutePos(new BlockPos(18, FLOOR_Y + SwimLake.TANK_DEPTH - 1, MIDDLE));
+                helper.absolutePos(new BlockPos(20, FLOOR_Y + SwimLake.TANK_DEPTH - 1, MIDDLE));
         lake.setStamina(swimmer, TIRED_SHARE);
         helper.startSequence()
                 .thenWaitUntil(
@@ -814,7 +815,12 @@ public final class SwimEffortGameTests {
                 .thenSucceed();
     }
 
-    /** The exit is one block wide. Mates stand in it for up to 2,400 ticks, and nobody gives up. */
+    /**
+     * The exit is one block wide, and a tired animal lies down in it as soon as it is out. No rule
+     * of the game is made for that. The push between bodies holds a mate back in the water, and it
+     * also moves the lying one on until there is room. The scene watches that this goes on working:
+     * each of the four gets out. A rested one may swim again, so they need not be out together.
+     */
     public static void fourTiredSwimmersGetOutAtTheSameExit(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
         SwimLake lake = SwimLake.pit(helper, 5, 18, 5, 18, DEEP);
@@ -827,9 +833,18 @@ public final class SwimEffortGameTests {
             lake.setStamina(swimmer, TIRED_SHARE);
             swimmers.add(swimmer);
         }
+        Set<Dinosaur> gotOut = new HashSet<>();
+        helper.onEachTick(() -> {
+            swimmers.stream().filter(each -> each.waterMode() == Mode.LAND).forEach(gotOut::add);
+            helper.assertTrue(
+                    gotOut.size() == swimmers.size() || helper.getTick() <= SAME_EXIT_TICKS,
+                    "only " + gotOut.size() + " of them got out");
+        });
         helper.startSequence()
                 .thenWaitUntil(() -> swimmers.forEach(each -> lake.assertMode(each, Mode.SWIM)))
-                .thenWaitUntil(() -> swimmers.forEach(each -> lake.assertMode(each, Mode.LAND)))
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                gotOut.size(), swimmers.size(), "the animals that got out"))
                 .thenExecute(() -> lake.end(swimmers.toArray(Entity[]::new)))
                 .thenSucceed();
     }

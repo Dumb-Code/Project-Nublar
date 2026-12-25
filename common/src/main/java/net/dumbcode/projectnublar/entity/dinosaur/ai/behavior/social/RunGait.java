@@ -32,6 +32,15 @@ public final class RunGait {
     static final double WALK_DRAIN_FACTOR = 0.75D;
     /** A run drains this multiple of the species' stamina drain (as before P13b). */
     static final double RUN_DRAIN_FACTOR = 2D;
+    /** Below this share of its stamina an animal is tired and does not begin to run (D525, D969). */
+    static final double TIRED_SHARE = 1D / 3D;
+    /** The setting at which each species walks: a wanted pace up to it is no run. */
+    static final double WALK_MODIFIER = 1D;
+    /**
+     * The walk of a tired animal that wants to run. It is below {@link #EXIT_MODIFIER}, so an animal that ran a moment
+     * ago shows a walk too, and not a run in slow motion.
+     */
+    static final double TIRED_MODIFIER = 0.9D;
 
     private RunGait() {
     }
@@ -61,5 +70,31 @@ public final class RunGait {
      */
     public static double staminaDrain(double perSecond, boolean running) {
         return perSecond * (running ? RUN_DRAIN_FACTOR : WALK_DRAIN_FACTOR);
+    }
+
+    /**
+     * Returns the pace that the stamina of an animal allows (D525, D969): a tired one walks, whatever pace it wants, also
+     * to catch up with its herd. Only a chase that has started goes on at a run, and it ends with the stamina.
+     *
+     * @param modifier     the wanted speed modifier
+     * @param staminaShare the stamina, as a share of its maximum
+     * @param runsInChase  {@link #runsInChase} for this tick
+     * @return the wanted modifier, or the walk of a tired animal
+     */
+    public static double allowedPace(double modifier, double staminaShare, boolean runsInChase) {
+        boolean mayRun = staminaShare >= TIRED_SHARE || runsInChase && staminaShare > 0D;
+        return mayRun || modifier <= WALK_MODIFIER ? modifier : TIRED_MODIFIER;
+    }
+
+    /**
+     * Returns whether an animal is in a chase that tiredness does not slow: it has an attack target, and it was not
+     * tired in at least one tick since it got one. A tired animal does not begin a chase at a run.
+     *
+     * @param ranBefore    the answer of the last tick
+     * @param hasTarget    the animal has an attack target now
+     * @param staminaShare the stamina, as a share of its maximum
+     */
+    public static boolean runsInChase(boolean ranBefore, boolean hasTarget, double staminaShare) {
+        return hasTarget && (ranBefore || staminaShare >= TIRED_SHARE);
     }
 }

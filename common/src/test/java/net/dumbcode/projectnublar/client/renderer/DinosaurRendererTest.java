@@ -48,11 +48,11 @@ class DinosaurRendererTest {
     }
 
     @Test
-    void theAnimalRegistersTwoControllers() throws IOException {
+    void theAnimalRegistersItsFourControllers() throws IOException {
         List<AnimationController<?>> added = new ArrayList<>();
         BareDinosaur.make().registerControllers(new AnimatableManager.ControllerRegistrar(added));
         assertEquals(
-                List.of("movement", "dino_controller"),
+                List.of("movement", "dino_controller", "turn_pose", "stance"),
                 added.stream().map(AnimationController::getName).toList());
 
         try (Stream<Path> files = Files.walk(RepositoryFiles.resolve(SOURCES))) {
@@ -92,7 +92,10 @@ class DinosaurRendererTest {
                     "bones.throats().sway(snapshots, seconds, strength);",
                     "FarPose.decide(drawn, animal.getId(), Math.sqrt(state.distanceToCameraSq),",
                     "this.entityRenderDispatcher.camera.getFov(),",
-                    "FarPose.largestSide(animal.correctedBaseBox(), BodyMass.sizeRatio(animal)),",
+                    "FarPose.largestSide(animal.adultBodyBox(), BodyMass.sizeRatio(animal)),",
+                    "renderState.addGeckolibData(BODY_HEIGHT, animatable.bodyBox().height());",
+                    "renderState.getGeckolibData(BODY_HEIGHT) + CROWN_GAP",
+                    "aimedAt instanceof DinosaurPart part",
                     "state.addGeckolibData(FarPose.DRAWN, drawn);",
                     "drawn.view() == DrawnSkin.View.BACK",
                     "state.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);",

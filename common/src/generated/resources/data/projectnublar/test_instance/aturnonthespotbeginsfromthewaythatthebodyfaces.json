@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aturnonthespotbeginsfromthewaythatthebodyfaces",
+  "function": "projectnublar:aturnonthespotbeginsfromthewaythatthebodyfaces",
+  "max_ticks": 260,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.HitRule;
@@ -367,10 +368,17 @@ public final class VehicleContacts {
             LivingEntity animal, VehicleEntity parked, PushClass.Limits limits) {
         return PushClass.of(
                 resistance(animal),
-                animal.getBbWidth(),
+                bodyWidth(animal),
                 animal.is(VehicleInit.MOVES_PARKED_TRUCK),
                 parked.kind() == VehicleKind.TRUCK,
                 limits);
+    }
+
+    /** The box that a dinosaur walks with is narrower than its body. */
+    private static float bodyWidth(LivingEntity animal) {
+        return animal instanceof Dinosaur dinosaur
+                ? dinosaur.bodyBox().width()
+                : animal.getBbWidth();
     }
 
     /** An animal that the vehicle holds still walks: it is on a path. */

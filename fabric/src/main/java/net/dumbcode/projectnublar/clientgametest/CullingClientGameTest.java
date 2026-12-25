@@ -87,7 +87,7 @@ public final class CullingClientGameTest implements FabricClientGameTest {
 
     private static void aHatchlingIsDrawnAtThirtyBlocks(AnimalScene scene) {
         UUID id = spawnStill(scene, EntityInit.VELOCIRAPTOR.get(), 0, HATCHLING);
-        double height = scene.onClient(id, animal -> (double) animal.getBbHeight());
+        double height = scene.onClient(id, animal -> (double) animal.bodyBox().height());
         Vec3 middle = HATCHLING.add(0, height / 2, 0);
         double back =
                 Math.sqrt(

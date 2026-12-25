@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theherdkeepsitsspotswhileitsleaderisinthenextpaddock",
+  "function": "projectnublar:theherdkeepsitsspotswhileitsleaderisinthenextpaddock",
+  "max_ticks": 6000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

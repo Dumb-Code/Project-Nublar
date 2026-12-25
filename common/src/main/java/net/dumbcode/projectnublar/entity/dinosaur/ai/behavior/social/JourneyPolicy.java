@@ -1,10 +1,13 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.DoubleSupplier;
 
 /**
  * The leader's timing and rules (spec "Leader", lead decisions 2 and 3). Pure: {@link LeaderJourney} and
@@ -15,8 +18,12 @@ import java.util.UUID;
  *   <li>Roaming journey every 2400-6000 ticks: {@link #JOURNEY_MIN}-{@link #JOURNEY_MAX} (156-314) blocks at
  *       {@link #JOURNEY_SPEED}; a try that finds no target is tried again after {@link #JOURNEY_RETRY_TICKS}. Needs (water, food) also start journeys:
  *       those are urgent. A roaming journey starts only outside the rest hours (the species' sleep window,
- *       {@link #restHours}) and with at least {@link #JOURNEY_MIN_STAMINA_FRACTION} of the maximum stamina
- *       ({@link #roamMayStart}, P13a rulings Q2 and Q3); otherwise the try fails and is retried as usual.</li>
+ *       {@link #restHours}), not after sunset for a day-active species ({@link #afterSunset}), and with at least
+ *       {@link #JOURNEY_MIN_STAMINA_FRACTION} of the maximum stamina ({@link #roamMayStart}, P13a rulings Q2 and
+ *       Q3); otherwise the try fails and is retried as usual.</li>
+ *   <li>Packs (A15, F2.2): a species that does not roam freely starts a roaming journey only when its home area
+ *       lacks food or water ({@link PackCheck}), and ends it where it finds what was missing. After each check
+ *       the next one comes a normal interval later.</li>
  *   <li>Legs (playtest fix P11): the roaming target is a heading and a distance; the leader walks toward it in
  *       legs of at most {@link #LEG_LENGTH}, each resolved only when it is needed ({@link #chooseLeg}). The pick
  *       reads only the first leg's points (loaded and entity-ticking chunks only), never the target. No usable
@@ -25,7 +32,11 @@ import java.util.UUID;
  *       reaches at most the follow range (35 blocks) and runs 150-249 ticks, so on a roaming journey the
  *       leader re-sets its walk target each time a walk ends while it has moved at least
  *       {@link #REISSUE_PROGRESS} since the previous end ({@code DinoGroup.pathEnded}); a walk that ends
- *       twice in one place is the arrival. Then {@link #SETTLE_TICKS} more in TRAVEL before GRAZE.</li>
+ *       twice in one place is the arrival. Then the herd closes up (D478, F2.2): TRAVEL lasts at least
+ *       {@link #SETTLE_TICKS} more, and until every loaded member stands at its slot ({@link #hasArrived}), at
+ *       most {@link #CLOSE_UP_TICKS}.</li>
+ *   <li>Deep water (A10, F2.2): a leg is dry first. When the leader had to swim, it walks on inland and waits
+ *       there until the herd is across, at most {@link #GATHER_TICKS}.</li>
  *   <li>Pause (roaming only, P13a): a leader that is down (sits down, rests, gets up) pauses the journey
  *       ({@link #pause}): no path end, no leg, no wait. When it is up it walks the next leg toward the same
  *       target. The herd keeps its slots in a rest outside the rest hours up to {@link #SHORT_REST_PAUSE_TICKS};
@@ -82,6 +93,12 @@ final class JourneyPolicy {
         URGENT_WALK_END,
         /** A drag journey: the leader stood still for {@link #DRAG_SETTLE_TICKS}. */
         DRAG_SETTLED,
+        /** The journey of a pack: what its home area lacked is in reach now (A15). */
+        FOUND_WHAT_WAS_MISSING,
+        /** The leader of a pack took prey: the hunt comes first (A15). */
+        HUNT,
+        /** Not every animal came across deep water within {@link #GATHER_TICKS} (A10). */
+        GATHER_TIME_OVER,
         /** The lead changed hands. */
         LEADER_CHANGE,
         /** A new journey started over this one (a GameTest's {@code beginRoam}). */
@@ -157,7 +174,45 @@ final class JourneyPolicy {
     static final double ARRIVE_DISTANCE = 3.0D;
     /** A walk that ends at least this far from the previous end counts as progress: the walk target is set again. */
     static final double REISSUE_PROGRESS = 0.5D;
+    /**
+     * A leader that other animals hold on its way tries for so many ticks without getting nearer to its target. Then
+     * its journey ends there. Measured with two crossing herds of Brachiosaurus: knots of both herds open by
+     * themselves after 530 to 820 ticks.
+     */
+    static final int HELD_LEADER_TICKS = 1200;
+    /** A walk ended by a hold if another animal held the leader in the last so many ticks of it (start value). */
+    static final int HELD_END_TICKS = 5;
+    /**
+     * So many body lengths from its target, or less, a held leader goes straight on: the one that holds it can stand
+     * at the target, and then the herd settles beside it (start value).
+     */
+    static final double STRAIGHT_BODY_LENGTHS = 2.0D;
+    /** The least time that a herd closes up behind its leader at the end of a journey. */
     static final int SETTLE_TICKS = 100;
+    /** The herd grazes after this time also when a member is not at its slot yet (D478, start value). */
+    static final int CLOSE_UP_TICKS = 400;
+    /**
+     * While an adult is on its way back to a young, the close-up lasts at most so long (start
+     * value, a guess). After a journey the next roaming one waits at most so long for late members.
+     */
+    static final int GUARD_WAY_TICKS = 600;
+    /** A member has arrived when it is at most this far from its slot, in blocks (D478). */
+    static final double ARRIVED_BLOCKS = 1.0D;
+    /** So long the leader waits on the far bank for the animals that are still behind it (A10, start value). */
+    static final int GATHER_TICKS = 1200;
+    /**
+     * The land behind the last slot of a herd that came out of the water, in blocks: one to stand on, and one more,
+     * because a single file on a narrow bank can grow by a block while the leader waits.
+     */
+    static final double BLOCKS_BEHIND_LAST_SLOT = 2.0D;
+    /** So many body lengths the leader walks inland before it waits on the far bank (A10, start value). */
+    static final double INLAND_BODY_LENGTHS = 2.0D;
+    /** A look of a pack that found something missing is asked again after so many ticks: two scans of a sensor. */
+    static final int SECOND_LOOK_TICKS = 40;
+    /** A first look that is older than this says nothing any more: the leader can be at another place. */
+    static final int FIRST_LOOK_KEPT_TICKS = 200;
+    /** The day time at which the sun sets. */
+    static final int SUNSET = 12_000;
     static final double GATHERED_FRACTION = 0.75D;
     static final double STRAGGLER_IGNORE_DISTANCE = 48.0D;
     /**
@@ -187,6 +242,10 @@ final class JourneyPolicy {
     /** Ruling Q3: a roaming journey starts only with at least this fraction of the maximum stamina (150 of 200 for Gallimimus). */
     static final double JOURNEY_MIN_STAMINA_FRACTION = 0.75D;
     static final int OUTSIDE_RECENTRE_TICKS = 100;
+    /** After so many ticks with no try to get home a leader counts its tries anew (start value). */
+    static final int HOMECOMING_PAUSE_TICKS = 400;
+    /** The tick of a try that never was: long before each other tick. */
+    static final long NO_TRY = Long.MIN_VALUE / 2;
     /**
      * A leader beyond the herd area (plus {@link #DRAG_EDGE_MARGIN}) that moved at least this far since its
      * previous tick, with no walk of its own, is dragged ({@link #dragStarts}). Above
@@ -248,13 +307,18 @@ final class JourneyPolicy {
         return started ? nextJourney(now, unit) : now + JOURNEY_RETRY_TICKS;
     }
 
+    /**
+     * The next journey tick of a pack after a check of its home area: a normal interval, whether a journey
+     * started, none was needed, or none could start. The short retry of a herd does not hold for a pack: in a pen
+     * that lacks something it would make a chain of journeys.
+     */
+    static long nextJourneyAfterPackCheck(long now, double unit) {
+        return nextJourney(now, unit);
+    }
+
     /** Lead ruling 14: a leg point's feet height {@code y} is within {@link #JOURNEY_MAX_HEIGHT_DIFF} of the leader's {@code fromY}. */
     static boolean withinJourneyHeight(double y, double fromY) {
         return Math.abs(y - fromY) <= JOURNEY_MAX_HEIGHT_DIFF;
-    }
-
-    static boolean isJourneyDistance(double distance) {
-        return distance >= JOURNEY_MIN && distance <= JOURNEY_MAX;
     }
 
     /** The ground height where the leader's clearance box stands at (x, z), or NaN if the point is not usable. */
@@ -266,9 +330,10 @@ final class JourneyPolicy {
     /**
      * The walk target of one leg.
      *
-     * @param last the leg ends at the journey target (the target was within {@link #LEG_LENGTH})
+     * @param last    the leg ends at the journey target (the target was within {@link #LEG_LENGTH})
+     * @param attempt the number of its try: with no turn that is the number of its heading ({@link #legOffset})
      */
-    record Leg(double x, double y, double z, boolean last) {
+    record Leg(double x, double y, double z, boolean last, int attempt) {
     }
 
     /**
@@ -314,21 +379,83 @@ final class JourneyPolicy {
      * @param fromY the leader's feet height, for the height limit
      * @param stand the leader's ground height at a point, NaN where it cannot stand or the chunk is not loaded
      */
-    static Leg chooseLeg(double fromX, double fromY, double fromZ, double targetX, double targetZ, double knownTargetY, StandHeight stand) {
-        if (!Double.isNaN(knownTargetY)) {
-            return new Leg(targetX, knownTargetY, targetZ, true);
+    static @Nullable Leg chooseLeg(double fromX, double fromY, double fromZ, double targetX, double targetZ, double knownTargetY, StandHeight stand) {
+        return chooseLeg(fromX, fromY, fromZ, targetX, targetZ, knownTargetY, stand, 0);
+    }
+
+    /**
+     * {@link #chooseLeg(double, double, double, double, double, double, StandHeight)} from a heading on: the
+     * headings before it had no dry way (A10). A target whose height is known has one heading only.
+     *
+     * @param firstAttempt the number of the first heading that is tried
+     */
+    static @Nullable Leg chooseLeg(double fromX, double fromY, double fromZ, double targetX, double targetZ, double knownTargetY,
+                                   StandHeight stand, int firstAttempt) {
+        return chooseLeg(fromX, fromY, fromZ, targetX, targetZ, knownTargetY, stand, firstAttempt, 0);
+    }
+
+    /**
+     * The same for a leader that another animal held on its way ({@link #nextTurn}): it begins with another heading,
+     * and the headings before that one come last. A point beside the target is a way round the other animal then and
+     * never the end of the journey, so the next leg leads to the target again.
+     *
+     * @param turn the number of the heading that comes first ({@link #legOffset}); 0 for a leader that nobody held
+     */
+    static @Nullable Leg chooseLeg(double fromX, double fromY, double fromZ, double targetX, double targetZ, double knownTargetY,
+                                   StandHeight stand, int firstAttempt, int turn) {
+        boolean isKnown = !Double.isNaN(knownTargetY);
+        if (isKnown && turn == 0) {
+            return firstAttempt == 0 ? new Leg(targetX, knownTargetY, targetZ, true, 0) : null;
         }
         double dx = targetX - fromX;
         double dz = targetZ - fromZ;
         boolean last = dx * dx + dz * dz <= LEG_LENGTH * LEG_LENGTH;
-        for (int attempt = 0; attempt < LEG_TRIES; attempt++) {
-            HerdArea.Point point = legPoint(fromX, fromZ, targetX, targetZ, attempt);
+        for (int attempt = firstAttempt; attempt < LEG_TRIES; attempt++) {
+            int heading = (attempt + turn) % LEG_TRIES;
+            if (isKnown && heading == 0) {
+                return new Leg(targetX, knownTargetY, targetZ, true, attempt);
+            }
+            HerdArea.Point point = legPoint(fromX, fromZ, targetX, targetZ, heading);
             double y = stand.at(point.x(), point.z());
             if (!Double.isNaN(y) && withinJourneyHeight(y, fromY)) {
-                return new Leg(point.x(), y, point.z(), last);
+                return new Leg(point.x(), y, point.z(), last && (turn == 0 || heading == 0), attempt);
             }
         }
         return null;
+    }
+
+    /**
+     * Picks where a roaming journey in open ground goes: a random place {@link #JOURNEY_MIN} to {@link #JOURNEY_MAX}
+     * blocks away whose first leg is usable. It is a heading and a distance only: nothing is read there.
+     *
+     * @param random gives numbers from 0 to 1
+     * @param stand  the leader's ground height at a point, as for {@link #chooseLeg}; only the points of the first leg
+     * @return {@code null} when none of {@link #JOURNEY_ATTEMPTS} places has such a leg
+     */
+    static HerdArea.@Nullable Point farTarget(double fromX, double fromY, double fromZ, DoubleSupplier random, StandHeight stand) {
+        for (int attempt = 0; attempt < JOURNEY_ATTEMPTS; attempt++) {
+            HerdArea.Point target = HerdArea.sampleRing(fromX, fromZ, JOURNEY_MIN, JOURNEY_MAX,
+                    random.getAsDouble(), random.getAsDouble());
+            // The target is at least JOURNEY_MIN away, so this probes first-leg points only (never the target).
+            if (chooseLeg(fromX, fromY, fromZ, target.x(), target.z(), Double.NaN, stand) != null) {
+                return target;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The first heading of the next leg after a walk that ended while another animal held the leader. The same way
+     * again would press against the same animal, so it is the next heading. A leader that got nearer to its target on
+     * another heading goes straight on again.
+     */
+    static int nextTurn(int turn, boolean isNearer) {
+        return isNearer && turn > 0 ? 0 : (turn + 1) % LEG_TRIES;
+    }
+
+    /** Whether a leader that another animal held may begin with another heading so far from its target. */
+    static boolean mayTurn(double distanceToTarget, double bodyLength) {
+        return distanceToTarget > STRAIGHT_BODY_LENGTHS * bodyLength;
     }
 
     /** @param pathEndedWithoutProgress the walk ended and the leader had not moved since the previous end */
@@ -434,9 +561,127 @@ final class JourneyPolicy {
         return species.inSleepWindow(dayTime);
     }
 
-    /** P13a rulings Q2 and Q3: a roaming journey may start only outside the rest hours and with enough stamina. */
-    static boolean roamMayStart(boolean restHours, float stamina, float maxStamina) {
-        return !restHours && stamina >= maxStamina * JOURNEY_MIN_STAMINA_FRACTION;
+    /**
+     * {@code true} from sunset to morning for a day-active species: it starts no roaming journey then (F2.2). It is
+     * no part of {@link #restHours}: the herd lies down in its sleep window only, which begins later. A species with
+     * another activity window has its sleep window alone.
+     */
+    static boolean afterSunset(long dayTime, SpeciesData species) {
+        return species.behaviour().activityWindow() == ActivityWindow.DIURNAL
+                && Math.floorMod(dayTime, SleepWindow.DAY_TICKS) >= SUNSET;
+    }
+
+    /**
+     * A roaming journey may start only outside the rest hours (P13a ruling Q2), not after sunset for a day-active
+     * species (F2.2), and with enough stamina (ruling Q3).
+     */
+    static boolean roamMayStart(boolean restHours, boolean afterSunset, float stamina, float maxStamina) {
+        return !restHours && !afterSunset && stamina >= maxStamina * JOURNEY_MIN_STAMINA_FRACTION;
+    }
+
+    /**
+     * What the home area of a pack lacks (A15): the things that the leader does not have in reach of its senses.
+     */
+    record Missing(boolean water, boolean food) {
+
+        static final Missing NOTHING = new Missing(false, false);
+
+        /**
+         * What one look finds missing. Where the land in reach is not all loaded, nothing counts as missing: the
+         * leader cannot know it.
+         */
+        static Missing of(boolean reachIsLoaded, boolean hasWater, boolean hasFood) {
+            return reachIsLoaded && !(hasWater && hasFood) ? new Missing(!hasWater, !hasFood) : NOTHING;
+        }
+
+        boolean isAny() {
+            return this.water || this.food;
+        }
+
+        /** What is missing both here and in {@code other}. */
+        Missing and(Missing other) {
+            return new Missing(this.water && other.water, this.food && other.food);
+        }
+
+        /** Whether one of these things is still missing. */
+        boolean isStillMissing(boolean hasWater, boolean hasFood) {
+            return this.water && !hasWater || this.food && !hasFood;
+        }
+    }
+
+    /**
+     * The check of a pack at the time a journey is due (A15): does its home area lack food or water? A memory is
+     * empty for up to {@link #SECOND_LOOK_TICKS} ticks after the animal used it or was loaded, so a thing is missing
+     * only when a second look does not find it either. Until then there is no answer, and the journey stays due.
+     */
+    static final class PackCheck {
+
+        private Missing first = Missing.NOTHING;
+        private long firstLook;
+
+        /**
+         * Takes one look into account.
+         *
+         * @return what is missing, {@link Missing#NOTHING} when the pack stays; {@code null} while there is no answer
+         */
+        @Nullable Missing look(long now, Missing seen) {
+            if (!seen.isAny()) {
+                this.first = Missing.NOTHING;
+                return Missing.NOTHING;
+            }
+            long age = now - this.firstLook;
+            if (this.first.isAny() && age < SECOND_LOOK_TICKS) {
+                return null;
+            }
+            Missing missing = age > FIRST_LOOK_KEPT_TICKS ? Missing.NOTHING : this.first.and(seen);
+            if (missing.isAny()) {
+                this.first = Missing.NOTHING;
+                return missing;
+            }
+            // Each thing gets a second look of its own.
+            this.first = seen;
+            this.firstLook = now;
+            return null;
+        }
+    }
+
+    /**
+     * {@code true} if a member stands at its slot (D478). A member that stands still somewhere else has not
+     * arrived. The slot of a rear member can lie behind the start of the trail, when the journey was shorter than the
+     * herd: then it has arrived when it is no farther from the head of the trail than its slot is.
+     *
+     * @param blocksFromSlot from the member to its slot; NaN when that is not on the trail
+     * @param blocksFromHead from the member to the head of the trail, where the leader stopped
+     * @param slotDistance   from the head of the trail to the slot; NaN for a member with no slot, which has nowhere to go
+     */
+    static boolean hasArrived(double blocksFromSlot, double blocksFromHead, double slotDistance) {
+        if (Double.isNaN(blocksFromSlot)) {
+            return Double.isNaN(slotDistance) || blocksFromHead <= slotDistance + ARRIVED_BLOCKS;
+        }
+        return blocksFromSlot <= ARRIVED_BLOCKS;
+    }
+
+    /** {@code true} when the herd grazes now: after the least time once nobody is late, and after the longest in any case. */
+    static boolean closeUpIsOver(long settledTicks, int late) {
+        return settledTicks >= SETTLE_TICKS && late == 0 || settledTicks >= CLOSE_UP_TICKS;
+    }
+
+    /**
+     * How far the leader walks from the water before it waits for the herd (A10): {@link #INLAND_BODY_LENGTHS}
+     * body lengths at least, and on until the last slot of the herd lies {@link #BLOCKS_BEHIND_LAST_SLOT} blocks from
+     * the edge. Else the last rows of a large herd would have their slots in the river, and nobody would stand there.
+     *
+     * @param inland     blocks that the leader walked since it came out of the water
+     * @param bodyLength the length of the leader, in blocks
+     * @param herdDepth  how far the last slot lies behind the leader, in blocks
+     */
+    static boolean isFarEnoughInland(double inland, double bodyLength, double herdDepth) {
+        return blocksToWalkInland(inland, bodyLength, herdDepth) <= 0;
+    }
+
+    /** How much farther the leader has to walk until {@link #isFarEnoughInland}, in blocks; 0 or less when it is there. */
+    static double blocksToWalkInland(double inland, double bodyLength, double herdDepth) {
+        return Math.max(INLAND_BODY_LENGTHS * bodyLength, herdDepth + BLOCKS_BEHIND_LAST_SLOT) - inland;
     }
 
     /**
@@ -468,6 +713,17 @@ final class JourneyPolicy {
         return !leaderRising && (restHours || stamina < maxStamina);
     }
 
+    /**
+     * The tick from which the tries of a leader to get home count. It tries once per second or after a walk home of at
+     * most 249 ticks. A longer pause was a night, a fight or a lost lead, and the count begins anew after it.
+     *
+     * @param start   the tick from which they counted until now
+     * @param lastTry the tick of the last try; {@link #NO_TRY} with none
+     */
+    static long homecomingStart(long start, long lastTry, long now) {
+        return now - lastTry > HOMECOMING_PAUSE_TICKS ? now : start;
+    }
+
     static boolean shouldRecentre(int outsideTicks) {
         return outsideTicks >= OUTSIDE_RECENTRE_TICKS;
     }
@@ -486,6 +742,20 @@ final class JourneyPolicy {
      */
     static boolean dragStarts(double distanceFromCentre, double radius, boolean ownWalk, double step) {
         return distanceFromCentre > radius + DRAG_EDGE_MARGIN && !ownWalk && step >= DRAG_MIN_STEP;
+    }
+
+    /**
+     * Whether the walk of a grazing leader takes the herd along on an urgent trip: it goes to a place outside the herd
+     * area. The leader's own graze move never does. Its spot lies inside, but a walk goes to the middle of the block of
+     * its spot, and near the edge that can lie just outside.
+     *
+     * @param grazeSpot the spot that the leader has reserved; {@code null} for none
+     */
+    static boolean leadsOutOfArea(double centreX, double centreZ, double radius, double goalX, double goalZ,
+                                  HerdArea.@Nullable Point grazeSpot) {
+        boolean isGrazeMove = grazeSpot != null && Math.floor(grazeSpot.x()) == Math.floor(goalX)
+                && Math.floor(grazeSpot.z()) == Math.floor(goalZ);
+        return !isGrazeMove && !HerdArea.inside(centreX, centreZ, radius, goalX, goalZ);
     }
 
     /** {@code true} if a dragged leader is farther than {@link #DRAG_STILL_RADIUS} from where it stopped (dx, dz from there). */

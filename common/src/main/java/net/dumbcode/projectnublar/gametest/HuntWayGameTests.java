@@ -8,6 +8,8 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -29,6 +31,12 @@ public final class HuntWayGameTests {
 
     /** The run of an animal with the best speed gene, as a factor of its species' run. */
     private static final double BEST_GENE = 1.3;
+
+    /** Hungry (below 75 of 100), and far from starving. */
+    private static final float HUNGRY = 50;
+
+    /** Resistance IV: a bite takes a fifth. Prey that dies is meat, and that ends the next hunt. */
+    private static final int PREY_RESISTANCE = 3;
 
     private HuntWayGameTests() {
         throw new AssertionError("No HuntWayGameTests instances");
@@ -159,6 +167,61 @@ public final class HuntWayGameTests {
                 .thenWaitUntil(run::assertArrives)
                 .thenExecute(run::end)
                 .thenSucceed();
+    }
+
+    /**
+     * Two hunters of one herd, first the leader and then the other one: the one that is hungry goes
+     * to the prey and bites it, and the fed one does not hunt with it.
+     *
+     * <p>No {@link ChunkLoadWatch}: a hunter that sees no prey picks a random place up to 40 blocks
+     * away, and vanilla's pick reads a block there, also in land that is not loaded.
+     */
+    public static void aVelociraptorWithAGroupMateStillHunts(GameTestHelper helper) {
+        JourneyScenes.Scene pack =
+                JourneyScenes.Scene.onTrack(helper, EntityInit.VELOCIRAPTOR.get(), 2);
+        GameTestSequence sequence = helper.startSequence().thenWaitUntil(pack::join);
+        for (Dinosaur hunter : List.of(pack.leader(), pack.follower(0))) {
+            Dinosaur mate = hunter == pack.leader() ? pack.follower(0) : pack.leader();
+            Cow[] prey = new Cow[1];
+            sequence.thenExecute(
+                            () -> {
+                                prey[0] = spawnToughCow(helper);
+                                pack.always(() -> {
+                                    HerdScenes.assertOneHerd(helper, pack.animalList);
+                                    helper.assertTrue(
+                                            BrainUtil.getTargetOfEntity(mate) == null,
+                                            "the fed mate hunts");
+                                });
+                                pack.setBars(hunter, HUNGRY, JourneyScenes.FULL);
+                            })
+                    .thenWaitUntil(() ->
+                            helper.assertTrue(
+                                    prey[0].getLastHurtByMob() == hunter,
+                                    (hunter == pack.leader() ? "the leader" : "the follower")
+                                            + " has not bitten the prey, it is at "
+                                            + LandPathGameTests.relative(helper, hunter)))
+                    .thenExecute(() -> {
+                        prey[0].discard();
+                        pack.setBars(hunter, JourneyScenes.FULL, JourneyScenes.FULL);
+                    })
+                    .thenWaitUntil(() ->
+                            helper.assertTrue(
+                                    BrainUtil.getTargetOfEntity(hunter) == null,
+                                    "it still hunts the prey that is gone"));
+        }
+        sequence.thenExecute(pack::end).thenSucceed();
+    }
+
+    private static Cow spawnToughCow(GameTestHelper helper) {
+        Cow cow = helper.spawn(EntityTypes.COW, new BlockPos(22, FLOOR_Y, 12));
+        cow.setNoAi(true);
+        // Not more health: a hunter leaves prey alone that is stronger than it is.
+        cow.addEffect(
+                new MobEffectInstance(
+                        MobEffects.RESISTANCE,
+                        MobEffectInstance.INFINITE_DURATION,
+                        PREY_RESISTANCE));
+        return cow;
     }
 
     /**

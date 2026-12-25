@@ -5,6 +5,8 @@
     "mixins": [
         "EntityTypeTrackingMixin",
         "ItemEntityMixin",
+        "LeavesBlockMixin",
+        "ServerLevelBlockChangeMixin",
         "VehicleDismountMixin",
         "VehicleItemPickupMixin",
         "VehicleMovePacketMixin",

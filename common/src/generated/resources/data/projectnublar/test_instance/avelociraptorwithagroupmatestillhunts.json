@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:avelociraptorwithagroupmatestillhunts",
+  "function": "projectnublar:avelociraptorwithagroupmatestillhunts",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

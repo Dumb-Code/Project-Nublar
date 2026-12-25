@@ -139,11 +139,13 @@ public final class ClimbOut implements BodyMove {
         return kick != null && control.request(MoveOperation.CLIMB_OUT, new ClimbOut(kick));
     }
 
+    /** The body climbs with its neck and its head, but it stands by the width of its hitbox. */
     private static @Nullable Kick plan(Dinosaur animal, double highestFeet, Vec3 aim) {
+        AABB hitbox = animal.getBoundingBox();
         return plan(
                 animal.level(),
                 animal,
-                animal.getBoundingBox(),
+                hitbox.setMaxY(hitbox.minY + animal.bodyBox().height()),
                 highestFeet,
                 directionTo(animal, aim),
                 ThinCover.readAsAir(animal));

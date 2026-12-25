@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:fiveherdsoftwentywalkinopenground",
+  "function": "projectnublar:fiveherdsoftwentywalkinopenground",
+  "max_ticks": 5200,
+  "padding": 128,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

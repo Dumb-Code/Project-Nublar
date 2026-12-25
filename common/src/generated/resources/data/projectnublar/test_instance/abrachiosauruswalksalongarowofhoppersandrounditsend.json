@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrachiosauruswalksalongarowofhoppersandrounditsend",
+  "function": "projectnublar:abrachiosauruswalksalongarowofhoppersandrounditsend",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

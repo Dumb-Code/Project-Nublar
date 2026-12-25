@@ -18,13 +18,13 @@ An adult with no gene for size, speed or strength. The test `SpeciesPagesTest` c
 | --- | --- | --- |
 | Health | 40 (20 hearts) | `stats.max_health` |
 | Attack damage | 6 (3 hearts) | `stats.attack_damage` |
-| Hitbox (width × height) | 0.94 × 3.01 blocks | `DilophosaurusEntity.correctedBaseBox` |
+| Hitbox (width × height) | 0.94 × 3.01 blocks | `DilophosaurusEntity`: `BOX_WIDTH`, `BOX_HEIGHT` |
 | Walk speed | 2.3 blocks per second | `movement.walk_speed` |
 | Run speed | 6.3 blocks per second | `movement.run_speed` |
 | Group size | 1 to 3 animals | `group.group_size_min`, `group.group_size_max` |
 | Growth | 31 in-game days | `growth.growth_days` |
 | Adult mass | 400 kg | `body.adult_mass_kg` |
-| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of the hitbox height |
+| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of `MOVEMENT_BOX_HEIGHT`, or `movement.adult_step_height_blocks` when the file has it |
 | Fence height that its jump needs | no jump | `movement.two_block_jump` |
 | Unpowered fences that it breaks | Low Security only | D536 |
 

@@ -49,6 +49,7 @@ class SpeciesPagesTest {
     private static final String BODY_FENCE = "Fence height that its body needs";
     private static final String JUMP_FENCE = "Fence height that its jump needs";
     private static final String BREAKS = "Unpowered fences that it breaks";
+    private static final String ADULT_STEP = "adult_step_height_blocks";
 
     private static final Map<String, Class<? extends Dinosaur>> SPECIES =
             Map.of(
@@ -138,7 +139,10 @@ class SpeciesPagesTest {
         }
     }
 
-    /** The step height, the two-block jump of D754 and the fences of D536. */
+    /**
+     * The step height, the two-block jump of D754 and the fences of D536. The step comes from the
+     * species file, or from the movement box of a species with none there.
+     */
     @Test
     void theFenceRowsFollowD536() throws ReflectiveOperationException, IOException {
         Map<String, String> breaks =
@@ -154,10 +158,14 @@ class SpeciesPagesTest {
             Map<String, String> box = statBox(species);
             assertRow(species, box, BREAKS, breaks.get(species));
 
-            double step = species.equals("brachiosaurus") ? 3.5 : 1;
+            double step = species.equals("brachiosaurus") ? 2.5 : 1;
+            JsonObject movement = file(species).getAsJsonObject("movement");
+            double boxHeight = boxSide(entry.getValue(), "MOVEMENT_BOX_HEIGHT");
             assertEquals(
                     step,
-                    MassRules.stepHeight(boxSide(entry.getValue(), "BOX_HEIGHT")),
+                    movement.has(ADULT_STEP)
+                            ? MassRules.speciesStepHeight(movement.get(ADULT_STEP).getAsDouble(), 1)
+                            : MassRules.stepHeight(boxHeight),
                     species + ": the step height of the code");
             assertRow(
                     species,
@@ -165,9 +173,7 @@ class SpeciesPagesTest {
                     BODY_FENCE,
                     "above " + number(step) + (step == 1 ? " block" : " blocks"));
 
-            boolean jumps =
-                    GsonHelper.getAsBoolean(
-                            file(species).getAsJsonObject("movement"), "two_block_jump", false);
+            boolean jumps = GsonHelper.getAsBoolean(movement, "two_block_jump", false);
             assertEquals(
                     species.equals("velociraptor") || species.equals("gallimimus"),
                     jumps,
@@ -195,7 +201,7 @@ class SpeciesPagesTest {
         return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value);
     }
 
-    /** The adult box is made of two constants; an animal, which has the method, needs a level. */
+    /** An adult box is made of two constants; an animal, which has the method, needs a level. */
     private static double boxSide(Class<? extends Dinosaur> type, String constant)
             throws ReflectiveOperationException {
         var side = type.getDeclaredField(constant);

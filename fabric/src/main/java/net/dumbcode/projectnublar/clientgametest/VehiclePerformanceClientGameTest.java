@@ -128,11 +128,7 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
             scene.settle();
             try (FramePerformance frames = timer()) {
                 frames.settled(
-                        "the empty road",
-                        WARM_UP_FRAMES,
-                        STANDING_FRAMES,
-                        0,
-                        FramePerformance::serverTicks);
+                        "the empty road", WARM_UP_FRAMES, STANDING_FRAMES, 0, ServerPace::text);
             }
             picture("empty");
         }
@@ -145,7 +141,7 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
                         WARM_UP_FRAMES,
                         STANDING_FRAMES,
                         0,
-                        FramePerformance::serverTicks);
+                        ServerPace::text);
             }
             picture("standing");
             clear(cars);
@@ -215,7 +211,8 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
             });
             try (FramePerformance frames = timer()) {
                 scene.context.waitTicks(START_TICKS);
-                frames.moving(name, DRIVE_FRAMES, 0, FramePerformance::serverTicks);
+                scene.context.runOnClient(_ -> ServerPace.restart());
+                frames.moving(name, (_, count) -> count >= DRIVE_FRAMES, 0, ServerPace::text);
                 picture(name.replaceAll("[^a-z0-9]+", "_"));
             } finally {
                 isOver.set(true);
@@ -290,6 +287,7 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
         }
 
         private FramePerformance timer() {
+            scene.context.runOnClient(_ -> ServerPace.restart());
             List<EntityType<?>> animals =
                     List.of(Body.GALLIMIMUS.type(), Body.DILOPHOSAURUS.type());
             return FramePerformance.start(scene.context, animals);

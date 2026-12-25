@@ -42,6 +42,9 @@ import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.IdAliases;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
+import net.dumbcode.projectnublar.util.DebugFlags;
+import net.dumbcode.projectnublar.world.ChunkLoads;
+import net.dumbcode.projectnublar.world.LevelWork;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -49,6 +52,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -77,8 +81,8 @@ import net.neoforged.fml.config.ModConfig;
  * Sequencer's view and answer hooks and the count of the server file's loads, the growth clock's
  * tick and join sync, the hook of each server data load, the reset of the weight classes at each
  * server stop, the vehicles with their packets and the join, leave and damage hooks of their
- * riders, plus the Fabric-only
- * Team Reborn Energy switch. The client entry point is
+ * riders, the work queue of each server level, the path budget of the GameTest server and its
+ * chunk load hook, plus the Fabric-only Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
@@ -206,14 +210,23 @@ public class ProjectNublarFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
+        // The path budget of the GameTest server; it does nothing on any other server.
+        ServerLifecycleEvents.SERVER_STARTED.register(GameTestInit::onServerStarted);
+        // A GameTest can listen to the chunk loads; in play nobody does.
+        ServerChunkEvents.CHUNK_LOAD.register(
+                (level, chunk, isNew) -> ChunkLoads.loaded(level, chunk.getPos()));
         ServerLifecycleEvents.SERVER_STARTING.register(ProjectNublarFabric::calmGameTestWorld);
         // At the stop, not at a start: the next world's data load runs before its server starts.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WeightClassReloadListener.forget());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> DebugFlags.forgetServer());
         // The power network manager of each server level runs at the end of the level's tick.
         ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
         // The growth clock looks at the overworld's day time only; it skips the other levels.
         ServerTickEvents.END_LEVEL_TICK.register(
                 level -> GrowthClock.get(level.getServer()).tick(level));
+        // Each tick some units of the work queue; at the stop, before the last save, all of them.
+        ServerTickEvents.END_LEVEL_TICK.register(LevelWork::endLevelTick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(LevelWork::finishAll);
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
     }
 

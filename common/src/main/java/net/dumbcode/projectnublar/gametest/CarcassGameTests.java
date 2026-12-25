@@ -46,6 +46,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -104,8 +105,6 @@ public final class CarcassGameTests {
     /** A Triceratops has 67 hunger, so its carcass holds 67 points; the dead animal is gone. */
     public static void aKilledTriceratopsLeavesOneCarcassAfterItsDeathClip(GameTestHelper helper) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), 1);
-        float width = animal.getBbWidth();
-        float height = animal.getBbHeight();
         kill(helper, animal);
         helper.assertTrue(carcasses(helper).isEmpty(), "a carcass before the death clip");
         helper.startSequence()
@@ -113,8 +112,8 @@ public final class CarcassGameTests {
                 .thenExecute(() -> {
                     CarcassEntity carcass = onlyCarcass(helper);
                     assertPool(helper, carcass, 67, 4);
-                    assertNear(helper, carcass.getBbWidth(), width, "the width");
-                    assertNear(helper, carcass.getBbHeight(), height, "the height");
+                    assertNear(helper, carcass.getBbWidth(), 1.45, "the width");
+                    assertNear(helper, carcass.getBbHeight(), 3.0, "the height");
                     helper.assertTrue(
                             carcass.species() == EntityInit.TRICERATOPS.get(), "the species");
                     helper.assertTrue(
@@ -712,13 +711,9 @@ public final class CarcassGameTests {
                                     loaded.sizeRatio(),
                                     BodyMass.sizeRatio(animal),
                                     "the size ratio");
-                            assertNear(
-                                    helper, loaded.getBbWidth(), animal.getBbWidth(), "the width");
-                            assertNear(
-                                    helper,
-                                    loaded.getBbHeight(),
-                                    animal.getBbHeight(),
-                                    "the height");
+                            EntityDimensions body = animal.bodyBox();
+                            assertNear(helper, loaded.getBbWidth(), body.width(), "the width");
+                            assertNear(helper, loaded.getBbHeight(), body.height(), "the height");
                             assertNear(helper, loaded.pool(), carcass.pool(), "the pool");
                             helper.assertTrue(
                                     loaded.pool() < 64, "the pool is full: " + loaded.pool());

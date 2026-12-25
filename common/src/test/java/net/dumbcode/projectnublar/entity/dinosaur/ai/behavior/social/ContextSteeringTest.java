@@ -37,7 +37,6 @@ class ContextSteeringTest {
         assertEquals(1D, ContextSteering.dirZ(0), EPSILON);
         assertEquals(-1D, ContextSteering.dirX(3), EPSILON);
         assertEquals(0D, ContextSteering.dirZ(3), EPSILON);
-        assertEquals(90F, ContextSteering.yawOf(3), 0F);
     }
 
     @Test
@@ -121,20 +120,53 @@ class ContextSteeringTest {
     }
 
     @Test
+    void aSolidTailCellAddsDangerToThatHeading() {
+        // Heading 0 lies straight at the target, but the tail would turn into a block there: 1 - 0.5 is less than
+        // the 0.866 of the heading beside it.
+        double[] danger = calm();
+        danger[0] += ContextSteering.spineDanger(false, true);
+        assertEquals(1, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, open(), danger, ADULT_TURN));
+        assertEquals(0.5D, ContextSteering.spineDanger(false, true), EPSILON);
+        assertEquals(0.5D, ContextSteering.spineDanger(true, false), EPSILON);
+        assertEquals(0.5D, ContextSteering.spineDanger(true, true), EPSILON);
+        assertEquals(0D, ContextSteering.spineDanger(false, false), EPSILON);
+        // The only open heading stays a way, also when it is blocked 3 blocks ahead: the animal does not stop.
+        boolean[] masked = allMasked();
+        masked[0] = false;
+        danger[0] += ContextSteering.DANGER_BLOCKED_FAR;
+        assertEquals(0, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, danger, ADULT_TURN));
+    }
+
+    @Test
     void speedSlowsOnArrivalAndNearBlocks() {
         assertEquals(1D, ContextSteering.speedFactor(10D, 10D), EPSILON);
         assertEquals(0.5D, ContextSteering.speedFactor(1.5D, 10D), EPSILON);
         assertEquals(ContextSteering.MIN_ARRIVAL_FACTOR, ContextSteering.speedFactor(0D, 10D), EPSILON);
-        // The free-distance slow-down is the last FREE_SLOW_DISTANCE before the hard minimum (1 block).
+        // The free-distance slow-down is the last FREE_SLOW_DISTANCE of the free distance (1 block).
         assertEquals(0.5D, ContextSteering.speedFactor(10D, 0.5D), EPSILON);
         assertEquals(ContextSteering.MIN_FREE_FACTOR, ContextSteering.speedFactor(10D, 0D), EPSILON);
     }
 
     @Test
     void tightTravelSlotLiesOutsideTheSlowDownZone() {
-        // A follower in a tight slot stands TIGHT_MARGIN past the member ahead's hard minimum (free
-        // distance 1). It must not be slowed there, or it cannot hold the slot at the leader's pace.
-        assertEquals(1D, ContextSteering.speedFactor(10D, TravelOrder.TIGHT_MARGIN), EPSILON);
+        // A follower in its slot has 1 block of the free distance left, with each of the two pitches of two adult
+        // Gallimimus: the tight one of 2.8 blocks and the open one of 4.18. It must not be slowed there, or it cannot
+        // hold the slot at the leader's pace.
+        for (double pitch : new double[]{2.8D, 4.18D}) {
+            assertEquals(1D, freeBehindMate(pitch, pitch), 1.0E-9D, "pitch " + pitch);
+            assertEquals(1D, ContextSteering.speedFactor(10D, freeBehindMate(pitch, pitch) + EPSILON), EPSILON);
+            double journey = GroundSpeed.groundSpeed(JourneyPolicy.JOURNEY_SPEED, ATTRIBUTE);
+            assertEquals(journey, ContextSteering.matchedSpeed(1D, journey, freeBehindMate(pitch, pitch), FLOOR), EPSILON);
+            // Nearer than the slot it slows down.
+            assertTrue(ContextSteering.speedFactor(10D, freeBehindMate(pitch - 0.1D, pitch)) < 0.95D);
+        }
+    }
+
+    /** How far a Gallimimus is free to go behind a mate that is {@code distance} ahead, in a slot with this pitch. */
+    private static double freeBehindMate(double distance, double pitch) {
+        LevelBodies.Body follower = TrunkGapTest.gallimimus(1, 0D, 0D, 0F);
+        LevelBodies.Body mate = TrunkGapTest.gallimimus(2, 0D, distance, 0F);
+        return HerdSpacing.freeBehind(follower, mate, HerdSpacing.Trunk.of(follower), HerdSpacing.Trunk.of(mate), pitch);
     }
 
     /** Every heading masked: by blocks, or (those also in {@code crowded}) by a member. */
@@ -157,7 +189,7 @@ class ContextSteeringTest {
         // Target straight ahead; heading 0 is open to blocks but a member masks it, every other heading is
         // blocked: the member alone stopped the walker (lead decision 14: waiting, not stuck).
         boolean[] crowded = crowdedAt(0);
-        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
+        assertEquals(0, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
@@ -165,13 +197,13 @@ class ContextSteeringTest {
         // Dead end: only the heading back the way it came (6) is open to blocks, and a member masks it.
         // The walker would not have turned round anyway (its interest is under STOP_SCORE): blocks stopped it.
         boolean[] crowded = crowdedAt(6);
-        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
+        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
     void stoppedWithNoMemberMaskIsNotYielding() {
         boolean[] crowded = open();
-        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
+        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
@@ -180,12 +212,12 @@ class ContextSteeringTest {
         boolean[] crowded = crowdedAt(0);
         boolean[] masked = allMasked();
         masked[1] = false;
-        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, calm(), ADULT_TURN));
+        assertEquals(0, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, masked, calm(), ADULT_TURN));
         // Heading 11 (0.866) is crowded, heading 0 (1) is open: the member cost the walker nothing.
         crowded = crowdedAt(11);
         masked = allMasked();
         masked[0] = false;
-        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, calm(), ADULT_TURN));
+        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, masked, calm(), ADULT_TURN));
     }
 
     @Test
@@ -211,7 +243,7 @@ class ContextSteeringTest {
         masked[0] = false;
         double[] danger = calm();
         danger[0] = ContextSteering.DANGER_BLOCKED_FAR;
-        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, danger, ADULT_TURN));
+        assertEquals(1, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, masked, danger, ADULT_TURN));
     }
 
     @Test
@@ -224,16 +256,16 @@ class ContextSteeringTest {
 
     @Test
     void maxWaitOutlastsAGrazingHerdMateCrossingTheWalkersPath() {
-        // The longest legitimate yield, from the constants: a Gallimimus (width 1.2) crossing at the graze
-        // speed must carry its body through the walker's hard minimum zone (2 x personal space) and clear it
-        // (plus its own width): 5.6 blocks at 0.050 blocks per tick, about 113 ticks. The time-out must leave
-        // a margin above that (a crosser must never time the walker out just as it clears), yet not sit on a
-        // deadlock for more than twice as long.
-        double width = 1.2D;
-        double crossing = 2D * HerdSpacing.personalSpace(width, width) + width;
-        double graze = GroundSpeed.groundSpeed(FollowFormation.GRAZE_SPEED, Dinosaur.BASE_MOVEMENT_SPEED);
+        // The longest legitimate yield, from the constants: a Gallimimus (width 0.8, trunk 1.63 long) crossing at
+        // the graze speed must carry its trunk through the walker's hard minimum zone (its width and the gap on
+        // both sides): 4.43 blocks at 0.050 blocks per tick, about 89 ticks. The time-out must leave a margin above
+        // that (a crosser must never time the walker out just as it clears), yet not sit on a deadlock for more
+        // than twice as long.
+        double width = 0.8D;
+        double crossing = width + 2D * HerdSpacing.GAP + TrunkGapTest.GALLIMIMUS.trunkLength();
+        double graze = GroundSpeed.groundSpeed(GrazeFollow.GRAZE_SPEED, Dinosaur.BASE_MOVEMENT_SPEED);
         double crossingTicks = crossing / graze;
-        assertTrue(crossingTicks > 100D && crossingTicks < 130D, "crossing ticks " + crossingTicks);
+        assertTrue(crossingTicks > 80D && crossingTicks < 100D, "crossing ticks " + crossingTicks);
         assertTrue(ContextSteering.MAX_WAIT_TICKS >= crossingTicks + ProgressMonitor.WINDOW_TICKS,
                 "MAX_WAIT_TICKS " + ContextSteering.MAX_WAIT_TICKS + " leaves no window above " + crossingTicks);
         assertTrue(ContextSteering.MAX_WAIT_TICKS <= 2D * crossingTicks);
@@ -279,13 +311,6 @@ class ContextSteeringTest {
         assertTrue(ContextSteering.facesDirection(170F, 0D, 0D, 45D), "no direction counts as faced");
     }
 
-    @Test
-    void nearestHeadingRoundsYaw() {
-        assertEquals(9, ContextSteering.nearestHeading(-90F));
-        assertEquals(3, ContextSteering.nearestHeading(95F));
-        assertEquals(0, ContextSteering.nearestHeading(359F));
-    }
-
     private static final double ATTRIBUTE = Dinosaur.BASE_MOVEMENT_SPEED;
     private static final double FLOOR = GroundSpeed.groundSpeed(GroundSpeed.MIN_WALK_MODIFIER, ATTRIBUTE);
 
@@ -311,23 +336,30 @@ class ContextSteeringTest {
         // ran at full speed into the member mask (1.08) and the guard (0.6) and stopped dead or zigzagged.
         double catchUp = GroundSpeed.groundSpeed(TravelOrder.CATCH_UP_SPEED, ATTRIBUTE);
         double ahead = GroundSpeed.groundSpeed(JourneyPolicy.JOURNEY_SPEED, ATTRIBUTE);
-        double minimum = HerdSpacing.hardMinimum(1.2D, 1.2D, false, false);
-        double free = ContextSteering.MATCH_RANGE;
-        double previous = catchUp;
-        double least = free;
-        double speed = catchUp;
-        for (int tick = 0; tick < 400; tick++) {
-            speed = walked(ContextSteering.matchedSpeed(catchUp, ahead, free, FLOOR));
-            assertFalse(HerdSpacing.wouldCrowd(0D, 0D, 0D, speed, 0D, minimum + free, 0D, ahead, minimum, HerdBodies.PREDICT_TICKS),
-                    "the member mask fires at free " + free);
-            assertTrue(Math.abs(speed - previous) < 0.01D, "speed jumps at free " + free);
-            previous = speed;
-            free -= speed - ahead;
-            least = Math.min(least, free);
+        // In the slot of each of the two pitches: 2.8 blocks behind the mate, and 4.18.
+        for (double pitch : new double[]{2.8D, 4.18D}) {
+            double distance = pitch - ContextSteering.MATCH_SETTLE_FREE + ContextSteering.MATCH_RANGE;
+            double previous = catchUp;
+            double speed = catchUp;
+            for (int tick = 0; tick < 400; tick++) {
+                double free = freeBehindMate(distance, pitch);
+                speed = walked(ContextSteering.matchedSpeed(catchUp, ahead, free, FLOOR));
+                String where = "pitch " + pitch + ", distance " + distance;
+                HerdSpacing.Trunk own = HerdSpacing.Trunk.of(TrunkGapTest.gallimimus(1, 0D, 0D, 0F));
+                HerdSpacing.Trunk mate = own.movedBy(0D, distance);
+                assertFalse(HerdSpacing.wouldCrowd(own, 0D, speed, mate, 0D, ahead, HerdSpacing.GAP, HerdBodies.PREDICT_TICKS),
+                        "the mask fires: " + where);
+                double ticks = HerdMoveControl.GUARD_AHEAD / speed;
+                assertFalse(HerdSpacing.stepCrowds(own, 0D, HerdMoveControl.GUARD_AHEAD - ahead * ticks, mate, HerdSpacing.GAP),
+                        "the guard fires: " + where);
+                assertTrue(Math.abs(speed - previous) < 0.01D, "speed jumps: " + where);
+                previous = speed;
+                distance -= speed - ahead;
+                assertTrue(distance >= pitch - EPSILON, "nearer than the slot: " + where);
+            }
+            assertEquals(pitch, distance, 0.05D, "it settles at the slot");
+            assertEquals(ahead, speed, 1.0E-3D, "matches the mate's speed");
         }
-        assertTrue(least >= ContextSteering.MATCH_SETTLE_FREE - EPSILON, "closer than the settle distance: " + least);
-        assertTrue(least > HerdMoveControl.GUARD_AHEAD, "inside the guard distance");
-        assertEquals(ahead, speed, 1.0E-3D, "matches the mate's speed");
     }
 
     @Test

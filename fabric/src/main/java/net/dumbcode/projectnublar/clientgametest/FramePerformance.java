@@ -47,6 +47,7 @@ import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -322,9 +323,17 @@ final class FramePerformance implements AutoCloseable {
     /**
      * Waits for all chunks round the place of a player to be sent. It breaks off with the state of
      * the wait when the server gets no further for a minute. Server thread only.
+     *
+     * <p>When a player crosses the border of a chunk and comes back within a few ticks, the
+     * outermost chunks can stay away until he has gone farther. Nobody sees them, so the wait ends
+     * without them after a few seconds.
      */
     private static final class ChunkWait {
         private static final int STALLED_TICKS = 1200;
+        private static final int EDGE_TICKS = 100;
+
+        /** The chunks at the edge: the outermost ones of the distance, and the ring round it. */
+        private static final int EDGE_CHUNKS = 2;
 
         private final int distance;
         private int fewestMissing = Integer.MAX_VALUE;
@@ -336,6 +345,8 @@ final class FramePerformance implements AutoCloseable {
 
         private boolean isOver(ServerPlayer player) {
             int[] missing = {0, 0};
+            boolean[] isNearMissing = {false};
+            ChunkPos middle = player.chunkPosition();
             boolean isInPlace =
                     player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view
                             && view.viewDistance() == this.distance
@@ -344,8 +355,14 @@ final class FramePerformance implements AutoCloseable {
             player.getChunkTrackingView()
                     .forEach(place -> {
                         long key = place.pack();
-                        missing[0] += chunks.getChunkToSend(key) == null ? 1 : 0;
-                        missing[1] += player.connection.chunkSender.isPending(key) ? 1 : 0;
+                        boolean isReady = chunks.getChunkToSend(key) != null;
+                        boolean isPending = player.connection.chunkSender.isPending(key);
+                        missing[0] += isReady ? 0 : 1;
+                        missing[1] += isPending ? 1 : 0;
+                        isNearMissing[0] |=
+                                (!isReady || isPending)
+                                        && middle.getChessboardDistance(place)
+                                                <= this.distance - EDGE_CHUNKS;
                     });
             int allMissing = missing[0] + missing[1];
             if (isInPlace && allMissing == 0) {
@@ -353,6 +370,10 @@ final class FramePerformance implements AutoCloseable {
             }
             this.ticksWithNoGain = allMissing < this.fewestMissing ? 0 : this.ticksWithNoGain + 1;
             this.fewestMissing = Math.min(this.fewestMissing, allMissing);
+            if (isInPlace && !isNearMissing[0] && this.ticksWithNoGain >= EDGE_TICKS) {
+                Constants.LOG.info("Playtest: {} chunks at the edge stay away", allMissing);
+                return true;
+            }
             require(
                     this.ticksWithNoGain < STALLED_TICKS,
                     "The chunks do not come: %d not ready, %d not sent, view %s, %d chunks wanted, player in chunk %s, rides %s"
@@ -412,20 +433,6 @@ final class FramePerformance implements AutoCloseable {
                     options.mipmapLevels().get(),
                     options.textureFiltering().get());
         });
-    }
-
-    /**
-     * What the last 100 ticks of the server took. Above 50 ms the server falls behind, and the
-     * animals move in jerks however fast the frames are.
-     */
-    static String serverTicks() {
-        long[] nanos = Minecraft.getInstance().getSingleplayerServer().getTickTimesNanos().clone();
-        Arrays.sort(nanos);
-        return "a server tick takes %.1f / %.1f / %.1f ms (median / 95 %% / longest)"
-                .formatted(
-                        nanos[nanos.length / 2] / 1e6,
-                        nanos[nanos.length * 95 / 100] / 1e6,
-                        nanos[nanos.length - 1] / 1e6);
     }
 
     // The stages.
@@ -552,12 +559,12 @@ final class FramePerformance implements AutoCloseable {
     /**
      * Times a view in which the animals move, so that no two frames need to draw the same passes.
      *
-     * @param frames the timed frames
+     * @param over says when there are enough frames
      * @param fewest how many of the timed animals each frame must draw at least
      */
-    void moving(String name, int frames, int fewest, Supplier<String> more) {
+    void moving(String name, Check over, int fewest, Supplier<String> more) {
         begin(name);
-        until((_, count) -> count >= frames);
+        until(over);
         this.context.runOnClient(_ ->
                 require(
                         this.stage.fewestAnimals >= fewest,

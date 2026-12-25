@@ -45,6 +45,8 @@ sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
 
 test {
     useJUnitPlatform()
+    // The clips and the skins of all species are in memory at once.
+    maxHeapSize = '1g'
     testLogging { events "failed"; exceptionFormat = "full" }
     // Minecraft's log4j2.xml writes logs/ relative to the working directory, so run the tests in build output.
     workingDir = layout.buildDirectory.dir("test-run")
@@ -60,6 +62,11 @@ test {
             rootProject.file('neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftMixin.java'),
             rootProject.file('neoforge/src/main/resources/projectnublar.neoforge.mixins.json'))
             .withPropertyName('skinHooks')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    // LoaderStopTest reads what the entry point of each loader does at the stop of a server.
+    inputs.files(rootProject.file('fabric/src/main/java/net/dumbcode/projectnublar/ProjectNublarFabric.java'),
+            rootProject.file('neoforge/src/main/java/net/dumbcode/projectnublar/event/NeoForgeGameEvents.java'))
+            .withPropertyName('loaderEntryPoints')
             .withPathSensitivity(PathSensitivity.RELATIVE)
     // ArchitectureTest's frozen violations: the ones in the code when a rule was added, which do not
     // fail. A new one fails. A normal run removes the entries the code no longer has; commit the
