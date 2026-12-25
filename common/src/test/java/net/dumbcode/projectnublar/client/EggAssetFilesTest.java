@@ -44,6 +44,7 @@ final class EggAssetFilesTest {
 
     /** The width of the code in texels: 25 squares and a clear border of 4 on each side. */
     private static final int CODE_WITH_BORDER = 33 * 8;
+
     private static final double CRACK_OFFSET = 0.02;
     private static final double EPSILON = 1.0E-6;
     private static final int PIECES = 7;
