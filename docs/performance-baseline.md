@@ -210,7 +210,9 @@ With every setting at its most, the regular world with no dinosaur takes 39 ms a
 - "Before" covers the last 100 ticks of a walk, "now" all 600.
 - The fps are of one run. A flight recording ran in the regular world, and other work ran on the PC in a part of the flat run. The run before the new search had 111 to 123 fps for 140 walking animals on Fancy, with 75 % of them on their way at most.
 - An action of a player waits 72 ms or less in 95 % of the ticks on Fancy, and 112 ms with every setting at its most. This is worked out from the tick lengths (`ServerPace`).
-- The tick in which a whole herd wakes takes 20 to 123 ms: there all animals search at once.
+- The two block searches take 0.4 % of the time of the server now, before 64 %. The rest of the brain takes 14 %, collisions 19 %, all chunk ticks 28 %.
+- The tick in which a whole herd wakes takes 20 to 123 ms. The recording shows path searches there: all animals ask for a path at once. The path budget of F2.13 spreads them.
+- The tick of 566 ms is an autosave of the world, with slow writes to the disk. The tick of 149 ms has a pause of the Java memory clean-up in it and a PC at 82 to 99 % load; the rest of it is not explained.
 - The dearest search possible, which reads all 68,921 blocks, takes 0.8 ms.
 - 140 animals in one view are a stress test. In a park they stand in several paddocks, and most are out of view.
 

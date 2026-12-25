@@ -134,3 +134,11 @@ Report: `.cache/codex-launch/herd-code-review.last.md`. It found no fault in the
 | 4. No test sees whether the sensors use the spread | Fixed: `eachAnimalKeepsATickOfItsOwnToScan` ticks the real sensors, with a stop |
 | 5. Search tests miss edges | Fixed: all three axes, all six sides, both height limits, a refused nearest block, the feeder in the first tick |
 | 6. Wet or much edited land can still cost much | Open until measured. The constant objects are made once |
+
+## Result (2026-12-24)
+
+- Unit tests: 6,045 of 6,045. Required GameTests: 2,158 of 2,158 on Fabric, 2,159 of 2,159 on NeoForge.
+- Numbers: `docs/performance-baseline.md`, "The server while they walk". Report of the timed runs: `.cache/codex-launch/herd-timing.last.md`.
+- The gate for 100 walking animals on Fancy is met in both worlds. With 140, the server keeps 20 ticks per second and 22 ms at 95 %, but the frame rate is 71 (regular) and 93 (flat), one tick took 149 ms, and the tick after a stop took 123 ms.
+- The lead, 2026-12-24: 140 animals in one small view are rare, a park has them in several paddocks, and a fix that gives a real gain may go in. So the change is accepted with these numbers.
+- Left for F2.13: the path budget (path searches of a herd that wakes together), the first scan after a gap, claims, queue and feeder registry.

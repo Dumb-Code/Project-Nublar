@@ -2946,6 +2946,7 @@ net.dumbcode.projectnublar.client.sequencer.screen.EditPreviewTest#theStaticShow
 net.dumbcode.projectnublar.client.sequencer.screen.EditPreviewTest#theTextsGrowOnlyOnceTheBoxIsWideAgain
 net.dumbcode.projectnublar.client.sequencer.screen.EditPreviewTest#theZoomedGroupStaysInsideTheDrawnDepth
 net.dumbcode.projectnublar.client.sequencer.screen.EditPreviewTest#whileAPanelIsOpenTheZoomCentresOnTheNarrowBox
+net.dumbcode.projectnublar.client.sequencer.screen.EditViewTest#aScreenThatComesBackToItsOpenMenuHasTheLastView
 net.dumbcode.projectnublar.client.sequencer.screen.EditViewTest#aViewCountsOnceThePageHasShownIt
 net.dumbcode.projectnublar.client.sequencer.screen.EditViewTest#aViewOfAnotherMenuIsNotTaken
 net.dumbcode.projectnublar.client.sequencer.screen.EditViewTest#anAnswerReachesOnlyThePageOfItsMenu
@@ -4161,6 +4162,10 @@ net.dumbcode.projectnublar.entity.dinosaur.WaterProbeTest#theTopOfAStairIsTheOne
 net.dumbcode.projectnublar.entity.dinosaur.WaterProbeTest#theWaterTopIsTheBlockTopOfTheHighestWaterCell
 net.dumbcode.projectnublar.entity.dinosaur.WaterProbeTest#waterBehindAStoneCellIsNotRead
 net.dumbcode.projectnublar.entity.dinosaur.WaterProbeTest#waterToTheEndOfTheScanIsSubmerged
+net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpreadTest#aMissedTickLosesNoScan
+net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpreadTest#aScanComesOneTickBeforeTheLeaderLooks
+net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpreadTest#afterTheFirstScanAHerdScansFiveAtATime
+net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpreadTest#theWaitIsOneTickToOnePeriod
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfDistanceTest#aCalfTwoBlocksLowerIsTooNear
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfDistanceTest#aCalfUnderACliffIsNot
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfDistanceTest#aCalfWithHalfABlockOfRoomIsNotTooNear
