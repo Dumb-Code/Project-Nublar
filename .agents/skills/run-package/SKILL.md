@@ -64,6 +64,7 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 ## Plan
 - Fable writes the task plan, effort high (lead, 2026-12-21). It tags every task with its builder effort (xhigh, high or medium) by the rule in "Models and efforts". A task that ports old code (from the 1.12 repo, or to a new Minecraft version) is marked as a port task.
 - `codex exec` (GPT-6.3 Astra, effort high) reviews the plan before the lead sees it. Its brief says: read and report, edit nothing. Fixes go back to Fable.
+- Every task plan has a "Performance and size" part: what the package adds to a frame, to a server tick and to the jars, the limit of each, and the test that measures it. The review sends back a plan without it.
 - Stop once for the lead's go. For "plan <package>", stop here.
 
 ## Build each task
@@ -94,6 +95,14 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 
 ## Verify
 - Sonnet: both loaders, unit tests, GameTests, the dedicated server, and every client GameTest (on a hidden desktop, see "Agent playtest" → Run).
+
+## Performance and size
+The lead's standing order (2026-12-25): optimization is a key part of every package, and the lead never has to ask for a performance test or find a bloated jar. Tools hold these limits, not memory. Never go round one of them.
+- The limits: 100 fps or more at 2560 x 1440, 20 server ticks in a second and next to no lag, in a flat and in a regular world.
+- The jars: the build writes them small and stops above `max_jar_mb_<loader>` in `gradle.properties`. Each jar build logs the size of code, skins, sounds, animations and the rest. At hand back, name both sizes and what grew since the last build. When the limit stops a build, take out waste first. Never cut quality, content or a feature for it. Raise the limit only with the reason in the commit message, and tell the lead.
+- The round: after the merge of the packages of a test build, on the exact commit of the jars, one client round of `CrowdFlatWorldClientGameTest`, `CrowdRegularWorldClientGameTest`, `HerdTravelCostClientGameTest` and `VehiclePerformanceClientGameTest`, with `NUBLAR_REGULAR` set. These tests are opt-in: a round that does not name them measures nothing. Numbers of the single packages do not count for the merged build. A package that adds something heavy to draw or to tick adds its own scene to the round and to `TESTS` in the gate.
+- The gate: `python tools/perf-gate/perf_gate.py record <version> <client log>`, then commit `docs/performance/<version>.json`. `tools/discord/post.py build` sends no jar without a record that passes, and a shipped file that changes after the round makes the record void. The same check holds for a jar that goes to the lead in chat.
+- A miss is a fault to fix before the build goes out. Only the lead can take one: ask with the number, the cause and what is possible, and write their words into the record.
 
 ## Final reviews
 - Run `codex review --base <base branch>` as a background command.
@@ -137,7 +146,7 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - `pictures`: agent playtest screenshots that both judges passed, and mock-ups or renders (animation, VFX, GUI) when they go to the lead. One caption line for each picture. Pick the 10 or fewer that show the most. For an HTML page, attach the file or give its link with `--url`. A claude.ai page is private until the lead shares it, so attach the file or a picture of the page as well.
 - `done`: at hand back. What a player can now do, the tasks in short groups, the test results, and what still waits for the lead's check in game. Say "built, waits for the in-game check" until the lead accepts the package.
 - `checklist`: the playtest checklist in the post, one line for each check. Attach the full file if it is longer.
-- `build`: the jars, with the version, what is new, and which loader testers may use. If Discord refuses a jar for its size, tell the lead. Never upload it to another host.
+- `build`: the jars, after the gate of "Performance and size", with the version, what is new, and which loader testers may use. If Discord refuses a jar for its size, tell the lead. Never upload it to another host.
 - `progress`: after each plan status update that reaches the main checkout. The script counts the numbers and stays silent when they did not change.
 - Write for testers: short, in-game effect first, no session ids, local paths, model names or token counts. Post each event once. Only the controller posts, never a subagent or Codex, so that nothing arrives twice.
 - Exit code 1 means that the post or a file did not arrive. Name it in the decisions list and go on: a failed post never stops a package.

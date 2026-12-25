@@ -8,6 +8,7 @@
     python tools/discord/post.py progress
 
 --url adds a link to the title. --dry-run prints the post and sends nothing.
+"build" sends a jar only when tools/perf-gate says that its version holds the performance limits.
 "progress" takes its numbers from tools/plan-tracker in the main checkout, also when it is run
 from a worktree. It posts only when the whole percent or the count of finished packages changed
 since the last progress post.
@@ -20,6 +21,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -148,6 +150,13 @@ def progress_text(tasks, packages):
     return "\n".join(lines), f"{100 * done // len(tasks)}% {finished}"
 
 
+def may_go_out(files):
+    """Whether each mod jar has a performance round that passed. The gate prints why not."""
+    versions = {found[1] for f in files if (found := re.search(r"projectnublar-.*-(\d+\.\d+\.\d+)\.jar$", f.name))}
+    gate = Path(__file__).resolve().parents[1] / "perf-gate" / "perf_gate.py"
+    return all(subprocess.run([sys.executable, str(gate), "check", version]).returncode == 0 for version in sorted(versions))
+
+
 def read_progress():
     root = main_checkout()
     with tempfile.TemporaryDirectory() as out:
@@ -189,6 +198,10 @@ def main():
     for f in a.file:
         if not f.is_file() or f.suffix.lower() not in FILE_TYPES:
             ap.error(f"missing file or file type not allowed: {f}")
+
+    if a.kind == "build" and not may_go_out(a.file):
+        print("NOT SENT: the performance gate stops this build.")
+        return 1
 
     errors = post(a.kind, title, body, a.url, a.file, a.dry_run)
     if errors:
