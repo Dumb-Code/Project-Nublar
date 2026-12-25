@@ -309,8 +309,8 @@ final class FramePerformance implements AutoCloseable {
             ClientGameTestContext context, TestSingleplayerContext world, int timeoutTicks) {
         var connection = world.getConnection();
         int distance = context.computeOnClient(client -> client.options.renderDistance().get());
-        world.getServer()
-                .waitFor(_ -> hasEveryChunk(connection.getServerPlayer(), distance), timeoutTicks);
+        ChunkWait wait = new ChunkWait(distance);
+        world.getServer().waitFor(_ -> wait.isOver(connection.getServerPlayer()), timeoutTicks);
         connection.waitForClientboundPackets();
         connection.waitForChunksRender(false, timeoutTicks);
         int chunks =
@@ -319,22 +319,52 @@ final class FramePerformance implements AutoCloseable {
         Constants.LOG.info("Playtest: the client has {} chunks", chunks);
     }
 
-    /** Whether the server has sent all chunks round the place of a player. Server thread only. */
-    private static boolean hasEveryChunk(ServerPlayer player, int distance) {
-        if (!(player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view)
-                || view.viewDistance() != distance
-                || !view.center().equals(player.chunkPosition())) {
+    /**
+     * Waits for all chunks round the place of a player to be sent. It breaks off with the state of
+     * the wait when the server gets no further for a minute. Server thread only.
+     */
+    private static final class ChunkWait {
+        private static final int STALLED_TICKS = 1200;
+
+        private final int distance;
+        private int fewestMissing = Integer.MAX_VALUE;
+        private int ticksWithNoGain;
+
+        private ChunkWait(int distance) {
+            this.distance = distance;
+        }
+
+        private boolean isOver(ServerPlayer player) {
+            int[] missing = {0, 0};
+            boolean isInPlace =
+                    player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view
+                            && view.viewDistance() == this.distance
+                            && view.center().equals(player.chunkPosition());
+            var chunks = player.level().getChunkSource().chunkMap;
+            player.getChunkTrackingView()
+                    .forEach(place -> {
+                        long key = place.pack();
+                        missing[0] += chunks.getChunkToSend(key) == null ? 1 : 0;
+                        missing[1] += player.connection.chunkSender.isPending(key) ? 1 : 0;
+                    });
+            int allMissing = missing[0] + missing[1];
+            if (isInPlace && allMissing == 0) {
+                return true;
+            }
+            this.ticksWithNoGain = allMissing < this.fewestMissing ? 0 : this.ticksWithNoGain + 1;
+            this.fewestMissing = Math.min(this.fewestMissing, allMissing);
+            require(
+                    this.ticksWithNoGain < STALLED_TICKS,
+                    "The chunks do not come: %d not ready, %d not sent, view %s, %d chunks wanted, player in chunk %s, rides %s"
+                            .formatted(
+                                    missing[0],
+                                    missing[1],
+                                    player.getChunkTrackingView(),
+                                    this.distance,
+                                    player.chunkPosition(),
+                                    player.getVehicle()));
             return false;
         }
-        var chunks = player.level().getChunkSource().chunkMap;
-        boolean[] isMissing = {false};
-        view.forEach(place -> {
-            long key = place.pack();
-            isMissing[0] |=
-                    chunks.getChunkToSend(key) == null
-                            || player.connection.chunkSender.isPending(key);
-        });
-        return !isMissing[0];
     }
 
     private static <T> Runnable kept(OptionInstance<T> option) {
