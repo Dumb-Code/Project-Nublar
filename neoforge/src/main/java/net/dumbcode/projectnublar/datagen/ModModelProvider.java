@@ -15,20 +15,24 @@ import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.client.color.item.ItemTintSource;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ModelProvider;
@@ -45,13 +49,16 @@ import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.renderer.item.SelectItemModel;
+import net.minecraft.client.renderer.item.properties.select.ComponentContents;
 import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
@@ -63,6 +70,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -138,8 +146,15 @@ public class ModModelProvider extends ModelProvider {
         incubatorItems(itemModels);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.LARGE_GENERATOR.get(), MACHINE_PARTICLE);
-        existingItemModel(itemModels, BlockInit.LARGE_GENERATOR.get().asItem());
+        particleOnlyBlock(blockModels, BlockInit.ADVANCED_GENERATOR.get(), MACHINE_PARTICLE);
+        existingItemModel(itemModels, BlockInit.ADVANCED_GENERATOR.get().asItem());
+        for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
+            if (part.get() == ItemInit.ADVANCED_GENERATOR_CHASSIS.get()) {
+                dyedCuboidItem(itemModels, part.get(), DataComponentInit.BODY_DYE.get());
+            } else {
+                existingItemModel(itemModels, part.get());
+            }
+        }
         powerConduit(blockModels, itemModels, BlockInit.POWER_CONDUIT.get(),
                 COPPER_CONDUIT_TEXTURE);
         powerConduit(blockModels, itemModels, BlockInit.GOLD_POWER_CONDUIT.get(),
@@ -287,13 +302,55 @@ public class ModModelProvider extends ModelProvider {
             itemModels.generateFlatItem(sequencer.partItems().get(part).get(),
                     ModelTemplates.FLAT_ITEM);
         }
-        List<Item> plain = List.of(sequencer.partItems().get(SequencerMachine.BASE).get(),
-                sequencer.assembledItem().get(), sequencer.maxUpgradedItem().get());
-        for (Item item : plain) {
-            Identifier model = flatModel(itemModels, ModelLocationUtils.getModelLocation(item),
-                    "item/" + SequencerMachine.NAME);
+        String sprite = "item/" + SequencerMachine.NAME;
+        Item base = sequencer.partItems().get(SequencerMachine.BASE).get();
+        dyedFlatItem(itemModels, base, DataComponentInit.BODY_DYE.get(),
+                ModelLocationUtils.getModelLocation(base), texture(sprite));
+        for (Item item : List.of(sequencer.assembledItem().get(),
+                sequencer.maxUpgradedItem().get())) {
+            Identifier model = flatModel(itemModels,
+                    ModelLocationUtils.getModelLocation(item), sprite);
             itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
         }
+    }
+
+    /** A stack without the component draws only the original model. */
+    private static void dyedItem(ItemModelGenerators items, Item item,
+            DataComponentType<DyeColor> component, ItemModel.Unbaked plain,
+            Function<ItemTintSource, ItemModel.Unbaked> dyed) {
+        List<SelectItemModel.SwitchCase<DyeColor>> cases = new ArrayList<>();
+        for (DyeColor colour : DyeColor.VALUES) {
+            // The window texture carries the glass opacity. Every item tint stays opaque.
+            int tint = component == DataComponentInit.GLASS_DYE.get()
+                    ? colour.getTextureDiffuseColor()
+                    : MachineDyeTint.bodyTint(colour, false, 1.0F);
+            cases.add(ItemModelUtils.when(colour, dyed.apply(ItemModelUtils.constantTint(tint))));
+        }
+        items.itemModelOutput.accept(item,
+                ItemModelUtils.select(new ComponentContents<>(component), plain, cases));
+    }
+
+    private static void dyedFlatItem(ItemModelGenerators items, Item item,
+            DataComponentType<DyeColor> component, Identifier plain, Material sprite) {
+        ModelTemplates.FLAT_ITEM.create(plain, TextureMapping.layer0(sprite), items.modelOutput);
+        String suffix = component == DataComponentInit.GLASS_DYE.get()
+                ? "_glass_mask" : "_dye_mask";
+        Material mask = new Material(ModelLocationUtils.getModelLocation(item, suffix));
+        Identifier model = ModelTemplates.TWO_LAYERED_ITEM.create(
+                ModelLocationUtils.getModelLocation(item, "_dyed"),
+                TextureMapping.layered(sprite, mask), items.modelOutput);
+        dyedItem(items, item, component, ItemModelUtils.plainModel(plain),
+                tint -> ItemModelUtils.tintedModel(model, ItemModelUtils.constantTint(-1), tint));
+    }
+
+    private static void dyedCuboidItem(ItemModelGenerators items, Item item,
+            DataComponentType<DyeColor> component) {
+        Identifier model = ModelLocationUtils.getModelLocation(item);
+        ItemModel.Unbaked plain = ItemModelUtils.plainModel(model);
+        String suffix = component == DataComponentInit.GLASS_DYE.get() ? "_glass" : "_dye";
+        Identifier mask = model.withSuffix(suffix);
+        dyedItem(items, item, component, plain,
+                tint -> ItemModelUtils.composite(plain, ItemModelUtils.tintedModel(mask, tint)));
     }
 
     /** The vehicle parts and the Wrench: flat items with the textures {@code item/<id>}. */
@@ -532,25 +589,26 @@ public class ModModelProvider extends ModelProvider {
                 BlockModelGenerators.plainVariant(model)));
     }
 
-    /**
-     * Both lit states use the dyeable frame turned to each facing. The item keeps the original
-     * model because an item without a tint would show the mask in white.
-     */
+    /** Only a painted frame carries the mask, with or without a fire. */
     private static void basicGenerator(
             BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         Block block = BlockInit.BASIC_GENERATOR.get();
-        MultiVariant model = BlockModelGenerators.plainVariant(
-                ModelLocationUtils.getModelLocation(block, "_dyeable"));
+        Identifier dyeable = ModelLocationUtils.getModelLocation(block, "_dyeable");
+        MultiVariant plain =
+                BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(block));
+        MultiVariant painted = BlockModelGenerators.plainVariant(dyeable);
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
-                PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT)
-                        .generate((facing, lit) -> model.with(switch (facing) {
+                PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT,
+                        GeneratorBlock.DYED).generate((facing, lit, dyed) ->
+                        (dyed ? painted : plain).with(switch (facing) {
                             case EAST -> BlockModelGenerators.Y_ROT_90;
                             case SOUTH -> BlockModelGenerators.Y_ROT_180;
                             case WEST -> BlockModelGenerators.Y_ROT_270;
                             default -> BlockModelGenerators.NOP;
                         }))));
-        itemModels.itemModelOutput.accept(block.asItem(),
-                ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(block)));
+        dyedItem(itemModels, block.asItem(), DataComponentInit.BODY_DYE.get(),
+                ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(block)),
+                tint -> ItemModelUtils.tintedModel(dyeable, tint));
     }
 
     /**
@@ -725,8 +783,14 @@ public class ModModelProvider extends ModelProvider {
 
     private static void eggPrinterItems(ItemModelGenerators items) {
         var machine = BlockInit.EGG_PRINTER;
+        Item base = machine.partItems().get(EggPrinterMachine.BASE).get();
+        Item body = machine.partItems().get(EggPrinterMachine.BODY).get();
+        dyedCuboidItem(items, base, DataComponentInit.BODY_DYE.get());
+        dyedCuboidItem(items, body, DataComponentInit.GLASS_DYE.get());
         for (var part : machine.partItems()) {
-            existingItemModel(items, part.get());
+            if (part.get() != base && part.get() != body) {
+                existingItemModel(items, part.get());
+            }
         }
         Identifier model = flatModel(items, Constants.modLoc("item/egg_printer"), "item/egg_printer");
         for (Item item : List.of(machine.assembledItem().get(), machine.maxUpgradedItem().get())) {
@@ -742,14 +806,18 @@ public class ModModelProvider extends ModelProvider {
     private static void incubatorItems(ItemModelGenerators items) {
         MachineRegistration<?> incubator = BlockInit.INCUBATOR;
         Item base = incubator.partItems().get(IncubatorMachine.BASE).get();
+        Item lid = incubator.partItems().get(IncubatorMachine.LID).get();
         for (var part : incubator.partItems()) {
-            if (part.get() != base) {
+            if (part.get() != base && part.get() != lid) {
                 items.generateFlatItem(part.get(), ModelTemplates.FLAT_ITEM);
             }
         }
-        String texture = "item/" + IncubatorMachine.NAME;
-        Identifier model = flatModel(items, Constants.modLoc(texture), texture);
-        for (Item item : List.of(base, incubator.assembledItem().get(),
+        Identifier lidModel = ModelLocationUtils.getModelLocation(lid);
+        dyedFlatItem(items, lid, DataComponentInit.GLASS_DYE.get(),
+                lidModel, new Material(lidModel));
+        Identifier model = Constants.modLoc("item/" + IncubatorMachine.NAME);
+        dyedFlatItem(items, base, DataComponentInit.BODY_DYE.get(), model, new Material(model));
+        for (Item item : List.of(incubator.assembledItem().get(),
                 incubator.maxUpgradedItem().get())) {
             items.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
         }
@@ -768,9 +836,11 @@ public class ModModelProvider extends ModelProvider {
     private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
         var machine = BlockInit.PROCESSOR_MACHINE;
         particleOnlyMachine(blocks, machine);
+        Item base = machine.partItems().get(ProcessorMachine.BASE).get();
+        dyedCuboidItem(items, base, DataComponentInit.BODY_DYE.get());
         Item tanks = machine.partItems().get(ProcessorMachine.TANKS).get();
         for (var part : machine.partItems()) {
-            if (part.get() != tanks) {
+            if (part.get() != base && part.get() != tanks) {
                 existingItemModel(items, part.get());
             }
         }

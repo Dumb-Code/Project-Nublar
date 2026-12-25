@@ -51,6 +51,75 @@ class AnimalCardReloadListenerTest {
     }
 
     @Test
+    void aCardWithColorsGivesOneLineWithTheFileAndTheWordAndKeepsItsDiet() {
+        List<String> warnings = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        var files =
+                Map.of(
+                        COW,
+                        json(
+                                """
+                                {"diet":"herbivore", "colors":[1,2,3], "colour":7, "_note":"ignored"}
+                                """));
+        var cards =
+                AnimalCardReloadListener.readAll(
+                        files, Map.of(COW, "farm"), errors::add, warnings::add);
+
+        assertEquals(Map.of(COW, HERBIVORE), cards);
+        assertEquals(List.of(), errors);
+        assertEquals(
+                List.of(
+                        "Animal card file minecraft:cow (data pack farm)"
+                                + " has unknown keys: colors, colour"),
+                warnings);
+    }
+
+    @Test
+    void aRightCardGivesNoLine() {
+        List<String> log = new ArrayList<>();
+        var files =
+                Map.of(
+                        COW,
+                        json(
+                                """
+                                {"diet":"herbivore", "colours":[1,2,3], "_note":"ignored",
+                                 "fabric:load_conditions":[], "neoforge:conditions":[]}
+                                """));
+        var cards =
+                AnimalCardReloadListener.readAll(files, Map.of(COW, "farm"), log::add, log::add);
+
+        assertEquals(Diet.HERBIVORE, cards.get(COW).diet());
+        assertEquals(List.of(), log);
+    }
+
+    @Test
+    void twoPacksHoldTheSameFileAndTheLineNamesThePackThatWins() {
+        checkBrokenFile("{\"diet\":\"grass\"}");
+    }
+
+    @Test
+    void aFileThatIsNotJsonIsNamedWithItsPack() {
+        checkBrokenFile("{");
+    }
+
+    private static void checkBrokenFile(String broken) {
+        var before = AnimalCard.loaded();
+        try {
+            WeightClassReloadTest.assertPackError(
+                    "animal_card",
+                    COW,
+                    "{\"diet\":\"herbivore\"}",
+                    broken,
+                    (files, packs) ->
+                            new AnimalCardReloadListener()
+                                    .apply(files, packs, InactiveProfiler.INSTANCE));
+            assertEquals(Map.of(), AnimalCard.loaded());
+        } finally {
+            AnimalCard.publishLoaded(before);
+        }
+    }
+
+    @Test
     void aGoodFileGivesItsDietUnderItsFileId() {
         List<String> log = new ArrayList<>();
 

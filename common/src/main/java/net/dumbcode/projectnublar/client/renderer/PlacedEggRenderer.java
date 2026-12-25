@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
+import org.joml.Matrix4f;
 
 /**
  * A placed egg that rocks about the base of its printed item model. Render thread only.
@@ -42,6 +43,7 @@ public final class PlacedEggRenderer
         this.itemModelResolver.updateForNonLiving(
                 state.item, egg.lookStack(), ItemDisplayContext.NONE, egg);
         state.turnRadians = EggShellEntity.modelTurn(egg.getYRot());
+        state.eggScale = egg.eggScale();
         state.rockDegrees = egg.rockDegrees(partialTick);
     }
 
@@ -54,16 +56,12 @@ public final class PlacedEggRenderer
         }
         poses.pushPose();
         try {
-            // The bounds already include NONE's half-block shift. Centre the base before rocking.
-            AABB bounds = state.item.getModelBoundingBox();
             poses.mulPose(Axis.YP.rotation(state.turnRadians));
             if (state.rockDegrees != 0) {
                 poses.mulPose(Axis.ZP.rotationDegrees(state.rockDegrees));
             }
-            poses.translate(
-                    -(bounds.minX + bounds.maxX) / 2,
-                    -bounds.minY,
-                    -(bounds.minZ + bounds.maxZ) / 2);
+            // Positive uniform scale commutes with both turns and leaves the normals alone.
+            placeShell(poses.last().pose(), state.item.getModelBoundingBox(), state.eggScale);
             state.item.submit(
                     poses,
                     collector,
@@ -75,9 +73,19 @@ public final class PlacedEggRenderer
         }
     }
 
+    /** Centres the intact item on its base and applies its positive scale in the turned frame. */
+    static void placeShell(Matrix4f pose, AABB bounds, float scale) {
+        pose.scale(scale)
+                .translate(
+                        (float) (-(bounds.minX + bounds.maxX) / 2),
+                        (float) -bounds.minY,
+                        (float) (-(bounds.minZ + bounds.maxZ) / 2));
+    }
+
     static final class State extends EntityRenderState {
         private final ItemStackRenderState item = new ItemStackRenderState();
         private float turnRadians;
+        private float eggScale;
         private float rockDegrees;
     }
 }

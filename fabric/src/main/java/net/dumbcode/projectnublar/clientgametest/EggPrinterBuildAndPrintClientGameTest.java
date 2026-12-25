@@ -26,7 +26,6 @@ import net.dumbcode.projectnublar.registry.SoundInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -41,9 +40,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * <ul>
  *   <li>{@code f17_p02_parts_<mask>_front} and {@code _back}: the base alone (1), then with the
- *       needle on its rail (3), the platform (7) and the body with the lid (15). The copper cable
- *       port shows only with the body. {@code f17_p02_sheet_port}: the approved back with its port,
- *       and the game's.
+ *       needle on its rail (3), the platform (7) and the body with the lid (15). The unfinished
+ *       printers are dark. The copper cable port shows only with the body. {@code
+ *       f17_p02_sheet_port}: the approved back with its port, and the game's.
  *   <li>{@code f17_p02_gallimimus_0}, {@code _40}, {@code _100}: no egg, then an egg on the
  *       platform with a flat cream top, then a whole egg; the needle is over it.
  *   <li>{@code f17_p02_sheet_tyrannosaurus}: the middle column of the approved sheet, and the
@@ -61,14 +60,15 @@ import net.minecraft.world.phys.Vec3;
  *       both side handles and ghost are equal.
  *   <li>{@code f17_p02_ghost_open_1} to {@code _3} and {@code _shut_1} to {@code _3}: the first
  *       ticks after the block model gives the printer to the renderer and after it takes it back.
- *       The ghost may be missing or drawn twice here. {@code f17_p02_ghost_change.txt} has a line
- *       for each. In {@code _open_settled} and {@code _shut_settled} there is exactly one ghost.
+ *       There is exactly one ghost in each, equally solid, as in {@code _open_settled} and {@code
+ *       _shut_settled}. {@code f17_p02_ghost_change.txt} says for each who draws the body.
  * </ul>
  *
  * <p>Code checks, besides the pairs of {@link EggPrinterScene#comparePair}: the port's copper with
- * the body only; the egg's sprites and its growth; the needle's move; the two lids; one ghost after
- * each change (the picture stays the same when the client builds every chunk section again); the
- * print sound starts once with the work, still plays 60 ticks later and stops with the print.
+ * the body only; the egg's sprites and its growth; the needle's move; the two lids; one ghost in
+ * each tick after a change (and the picture stays the same when the client builds every chunk
+ * section again); the print sound starts once with the work, still plays 60 ticks later and stops
+ * after the print, when it has faded.
  */
 public final class EggPrinterBuildAndPrintClientGameTest implements FabricClientGameTest {
     private static final WindowSize WINDOW = new WindowSize(1280, 960, 2);
@@ -93,6 +93,12 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
     private static final int FIRST_TICKS = 3;
     private static final int SOUND_TIMEOUT_TICKS = 60;
     private static final int SOUND_HOLD_TICKS = 60;
+
+    /** The fade of the loop is 40 ticks, and the client looks for work every 10. */
+    private static final int SOUND_END_TIMEOUT_TICKS = 100;
+
+    /** More than the ticks for which the renderer draws on after the block model is back. */
+    private static final int HANDOVER_TICKS = 12;
 
     /** The approved picture of the back with the cable port, right of the back without it. */
     private static final PixelBox PORT_TILE = new PixelBox(812, 0, 1612, 636);
@@ -184,10 +190,7 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
         scene.look(EggPrinterScene.CLOSED_BOX, EggPrinterScene.ABOVE);
         try (Restore _ = scene.frames.freeze()) {
             RunClock clock = scene.clock();
-            long start = ScreenFrames.runTime(clock, 0);
-            require(sprites(scene, start).isEmpty(), "An egg shows at 0 %");
-            scene.pictureAt("f17_p02_gallimimus_0", start);
-
+            // 40 % first: a drawn print never goes a few ticks back, and goes far back at once.
             long part = ScreenFrames.runTime(clock, 40);
             require(
                     sprites(scene, part).contains(PRINT_CAP),
@@ -195,26 +198,30 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
             int partHeight = eggHeight(scene, part);
             scene.pictureAt("f17_p02_gallimimus_40", part);
 
+            long start = ScreenFrames.runTime(clock, 0);
+            require(sprites(scene, start).isEmpty(), "An egg shows at 0 %");
+            scene.pictureAt("f17_p02_gallimimus_0", start);
+
             long end = ScreenFrames.runTime(clock, 100);
             int wholeHeight = eggHeight(scene, end);
             require(
                     wholeHeight > partHeight,
                     "The egg did not grow: " + partHeight + " then " + wholeHeight + " pixels");
             scene.pictureAt("f17_p02_gallimimus_100", end);
-            showNeedle(scene, part);
+            showNeedle(scene, start, part);
         }
     }
 
     private static Set<Identifier> sprites(EggPrinterScene scene, long shownTime) {
         return scene.context.computeOnClient(client -> {
-            client.level.setTimeFromServer(shownTime - 1);
+            ClientTime.set(client.level, shownTime - 1);
             return Pictures.submittedItemSprites(client, MASTER);
         });
     }
 
     private static int eggHeight(EggPrinterScene scene, long shownTime) {
         return scene.context.computeOnClient(client -> {
-            client.level.setTimeFromServer(shownTime - 1);
+            ClientTime.set(client.level, shownTime - 1);
             PixelBox egg =
                     Pictures.submittedItemBox(
                             client,
@@ -225,12 +232,13 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
         });
     }
 
-    /** Two frames of the frozen print: the needle at one side, then 5 ticks later in the middle. */
-    private static void showNeedle(EggPrinterScene scene, long after) {
-        long side =
-                Math.ceilDiv(after, PrinterPose.RASTER_X_PERIOD_TICKS)
-                                * PrinterPose.RASTER_X_PERIOD_TICKS
-                        + NEEDLE_STEP_TICKS;
+    /**
+     * Two frames of the frozen print: the needle at one side, then 5 ticks later in the middle. The
+     * needle's way begins with the print, so the ticks count from {@code start}.
+     */
+    private static void showNeedle(EggPrinterScene scene, long start, long after) {
+        long rounds = Math.ceilDiv(after - start, PrinterPose.RASTER_X_PERIOD_TICKS);
+        long side = start + rounds * PrinterPose.RASTER_X_PERIOD_TICKS + NEEDLE_STEP_TICKS;
         Path first = scene.pictureAt("f17_p02_needle_a", side);
         Path second = scene.pictureAt("f17_p02_needle_b", side + NEEDLE_STEP_TICKS);
         PixelBox room = scene.boxOf(NEEDLE_ROOM);
@@ -277,7 +285,7 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
             scene.awaitOpenLid();
             scene.picture("f17_p02_lid_screen");
         }
-        scene.await(printer -> !EggPrinterScene.animated(printer));
+        scene.awaitBlockModel();
     }
 
     private static void showGhost(EggPrinterScene scene) {
@@ -291,34 +299,30 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
     }
 
     /**
-     * Follows the ghost from the block model to the renderer, when a player opens the screen of the
-     * idle printer, and back, when the lid has shut again. The world is stopped and runs one tick
-     * at a time, so that the pictures show the first ticks after each change.
+     * Follows the ghost while the block model gives the printer to the renderer, when a player
+     * opens the screen of the idle printer, and back, when the lid has shut again. The world is
+     * stopped and runs one tick at a time, so that the pictures show the first ticks after each
+     * change. The renderer must draw the same one ghost in each of them.
      */
     private static void followGhost(EggPrinterScene scene) {
         scene.loadIdle(true, MachineDye.NONE);
         scene.look(EggPrinterScene.OPEN_BOX, EggPrinterScene.FRONT);
         Path before = scene.picture("f17_p02_ghost_before");
+        int faces = scene.context.computeOnClient(EggPrinterScene::ghostFaces);
         List<String> notes = new ArrayList<>();
         try (Restore _ = scene.frames.freeze();
                 Restore _ = scene.hiddenHud()) {
             Path opened;
             try (Restore _ = scene.openBehindWorld()) {
                 stepUntilAnimated(scene, true);
-                firstTicks(scene, "open", notes);
+                firstTicks(scene, "open", faces, notes);
                 scene.frames.step(LID_TICKS);
-                opened = settled(scene, "open", notes);
-                scene.context.runOnClient(client ->
-                        require(
-                                Pictures.submittedItemSprites(client, MASTER)
-                                        .equals(Set.of(EggPrinterScene.GHOST_SPRITE)),
-                                "The renderer does not draw the ghost under the open lid"));
+                opened = settled(scene, "open", faces, notes);
             }
             stepUntilAnimated(scene, false);
-            firstTicks(scene, "shut", notes);
-            // The renderer draws on for the handover ticks after the block model is back.
-            scene.frames.step(FIRST_TICKS);
-            Path shut = settled(scene, "shut", notes);
+            firstTicks(scene, "shut", faces, notes);
+            scene.frames.step(HANDOVER_TICKS);
+            Path shut = settled(scene, "shut", faces, notes);
             scene.context.runOnClient(EggPrinterScene::requireBlockModel);
             scene.compare("the ghost before and after the screen", before, shut);
             PictureSheet.notes(opened, "f17_p02_ghost_change", notes);
@@ -334,10 +338,11 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
     }
 
     /** Pictures of the first ticks after a change, with no wait for the chunk sections. */
-    private static void firstTicks(EggPrinterScene scene, String change, List<String> notes) {
+    private static void firstTicks(
+            EggPrinterScene scene, String change, int faces, List<String> notes) {
         for (int tick = 1; tick <= FIRST_TICKS; tick++) {
             String name = "f17_p02_ghost_" + change + "_" + tick;
-            notes.add(name + ": " + scene.context.computeOnClient(client -> drawers(client)));
+            notes.add(drawers(scene, name, faces));
             scene.processor.capture(name);
             scene.frames.step(1);
         }
@@ -347,11 +352,12 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
      * Waits for the chunk sections and takes the picture that must show one ghost: it stays the
      * same after the client has built every section again, so no old block model is left in it.
      */
-    private static Path settled(EggPrinterScene scene, String change, List<String> notes) {
+    private static Path settled(
+            EggPrinterScene scene, String change, int faces, List<String> notes) {
         scene.settleChunks();
         String name = "f17_p02_ghost_" + change + "_settled";
         Path picture = scene.processor.capture(name);
-        notes.add(name + ": " + scene.context.computeOnClient(client -> drawers(client)));
+        notes.add(drawers(scene, name, faces));
         scene.context.runOnClient(client -> client.levelExtractor.allChanged());
         scene.settleChunks();
         Path rebuilt = scene.processor.capture(name + "_rebuilt");
@@ -359,19 +365,22 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
         return picture;
     }
 
-    /** Says who draws the ghost in the frame that the client would draw now. */
-    private static String drawers(Minecraft client) {
-        boolean renderer =
-                Pictures.submittedItemSprites(client, MASTER)
-                        .contains(EggPrinterScene.GHOST_SPRITE);
-        boolean animated = EggPrinterScene.animated(EggPrinterScene.printer(client.level));
-        boolean built = client.levelRenderer.hasRenderedAllSections();
-        return "the renderer draws "
-                + (renderer ? "one ghost" : "no ghost")
-                + "; the block state asks for "
-                + (animated ? "no ghost" : "one ghost")
-                + " in the chunk section, which is "
-                + (built ? "built" : "still in the build queue");
+    /** Requires one ghost in the frame that the client would draw now; says who draws the body. */
+    private static String drawers(EggPrinterScene scene, String name, int faces) {
+        return scene.context.computeOnClient(client -> {
+            int now = EggPrinterScene.ghostFaces(client);
+            require(now == faces, name + ": the ghost has " + now + " faces, not " + faces);
+            boolean renderer = Pictures.rendererDrawsBody(client, MASTER);
+            boolean animated = EggPrinterScene.animated(EggPrinterScene.printer(client.level));
+            boolean built = client.levelRenderer.hasRenderedAllSections();
+            return name
+                    + ": one ghost; the renderer draws "
+                    + (renderer ? "the body" : "no body")
+                    + "; the block state asks for "
+                    + (animated ? "no body" : "the body")
+                    + " in the chunk section, which is "
+                    + (built ? "built" : "still in the build queue");
+        });
     }
 
     private static void listenToPrint(EggPrinterScene scene) {
@@ -393,7 +402,7 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
                                     + " starts"));
             scene.change(
                     printer -> printer.setItem(EggPrinterMachine.SLOT_SYRINGE, ItemStack.EMPTY));
-            scene.context.waitFor(client -> !sound.playing(client), SOUND_TIMEOUT_TICKS);
+            scene.context.waitFor(client -> !sound.playing(client), SOUND_END_TIMEOUT_TICKS);
             scene.context.runOnClient(client ->
                     require(sound.starts() == 1, "The print sound started again at the end"));
         }

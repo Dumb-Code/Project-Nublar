@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest.power;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -112,7 +113,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     }
 
     /**
-     * Sets the {@code powered} flag; the power network sets it through {@link #powerChanged}.
+     * Sets the saved flag. The power network sets it through {@link #powerLineChanged}.
      *
      * @param powered the new flag
      */
@@ -153,8 +154,8 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
 
     /** Sets the saved flag ({@link #setPowered}). */
     @Override
-    public void powerChanged(boolean powered) {
-        setPowered(powered);
+    public void powerLineChanged(PowerLine line) {
+        setPowered(line == PowerLine.LIT);
     }
 
     /**

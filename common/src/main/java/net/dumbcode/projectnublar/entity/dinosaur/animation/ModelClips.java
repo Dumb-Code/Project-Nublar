@@ -77,10 +77,7 @@ final class ModelClips {
     /** What the main controller was last asked to play; null after it stopped. */
     private @Nullable RawAnimation playing;
 
-    /**
-     * Plays from its start even if it plays already (a new attack, a new one-shot, a repeated
-     * idle).
-     */
+    /** Plays from its start even if it plays already (a new attack, a repeated idle). */
     private @Nullable RawAnimation restartTarget;
 
     private @Nullable RawAnimation idlePick;
@@ -283,11 +280,6 @@ final class ModelClips {
                     && this.first(AnimationChoice.SIT) != null;
         }
         return this.first(state) != null;
-    }
-
-    /** A one-shot starts: its clip plays from its first frame, also when it plays already. */
-    void startOneShot(AnimationChoice choice) {
-        this.restartTarget = this.first(choice);
     }
 
     /**

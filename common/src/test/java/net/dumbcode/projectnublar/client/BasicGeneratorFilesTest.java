@@ -48,19 +48,22 @@ final class BasicGeneratorFilesTest {
     }
 
     @Test
-    void everyFacingAndLitValueTurnsTheOneModel() throws IOException {
+    void everyFacingAndLitValueTurnsTheModelForItsDye() throws IOException {
         JsonObject variants =
                 read(GENERATED.resolve("blockstates/basic_generator.json"))
                         .getAsJsonObject("variants");
         Set<String> expected = new HashSet<>();
         for (var facing : Y_ROTATION.entrySet()) {
             for (String lit : new String[] {"false", "true"}) {
-                String key = "facing=" + facing.getKey() + ",lit=" + lit;
-                expected.add(key);
-                JsonObject variant = variants.getAsJsonObject(key);
-                assertEquals(BLOCK_MODEL, variant.get("model").getAsString(), key);
-                JsonElement y = variant.get("y");
-                assertEquals(facing.getValue(), y == null ? 0 : y.getAsInt(), key);
+                for (boolean dyed : new boolean[] {false, true}) {
+                    String key = "dyed=" + dyed + ",facing=" + facing.getKey() + ",lit=" + lit;
+                    expected.add(key);
+                    JsonObject variant = variants.getAsJsonObject(key);
+                    assertEquals(
+                            dyed ? BLOCK_MODEL : MODEL, variant.get("model").getAsString(), key);
+                    JsonElement y = variant.get("y");
+                    assertEquals(facing.getValue(), y == null ? 0 : y.getAsInt(), key);
+                }
             }
         }
         assertEquals(expected, variants.keySet());
@@ -69,7 +72,9 @@ final class BasicGeneratorFilesTest {
     @Test
     void theItemShowsTheBlockModel() throws IOException {
         JsonObject item =
-                read(GENERATED.resolve("items/basic_generator.json")).getAsJsonObject("model");
+                read(GENERATED.resolve("items/basic_generator.json"))
+                        .getAsJsonObject("model")
+                        .getAsJsonObject("fallback");
         assertEquals("minecraft:model", item.get("type").getAsString());
         assertEquals(MODEL, item.get("model").getAsString());
     }

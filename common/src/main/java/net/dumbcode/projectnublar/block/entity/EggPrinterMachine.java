@@ -94,6 +94,7 @@ public final class EggPrinterMachine {
                     .part(new MachinePart("needle", "rail", 1 << BASE, shape(NEEDLE)))
                     .part(new MachinePart("platform", "Panel", 1 << BASE, shape(PLATFORM)))
                     .part(new MachinePart("body", "Body", 1 << BASE, shape(BODY)))
+                    .glassPart(BODY)
                     .layout(LAYOUT)
                     .upgrade(CHIP)
                     .upgrade(SENSOR)
@@ -132,6 +133,7 @@ public final class EggPrinterMachine {
                 .inventoryAt(8, 148)
                 .slot(
                         slot(
+                                "syringe",
                                 SLOT_SYRINGE,
                                 15,
                                 110,
@@ -139,21 +141,37 @@ public final class EggPrinterMachine {
                                 EggPrinterBlockEntity::takesSyringe))
                 .slot(
                         slot(
+                                "bone_meal",
                                 SLOT_BONE_MEAL,
                                 15,
                                 80,
                                 SlotRole.INPUT,
                                 stack -> stack.is(TagInit.BONE_MATTER)))
-                .slot(slot(SLOT_EGG_OUTPUT, 148, 60, SlotRole.OUTPUT, stack -> false))
-                .slot(slot(SLOT_SYRINGE_OUTPUT, 148, 110, SlotRole.OUTPUT, stack -> false))
-                .slot(slot(SLOT_CHIP, 61, 104, SlotRole.ENVIRONMENT, CHIP::accepts))
-                .slot(slot(SLOT_SENSOR, 99, 104, SlotRole.ENVIRONMENT, SENSOR::accepts))
+                .slot(slot("egg_output", SLOT_EGG_OUTPUT, 148, 60, SlotRole.OUTPUT, stack -> false))
+                .slot(
+                        slot(
+                                "syringe_output",
+                                SLOT_SYRINGE_OUTPUT,
+                                148,
+                                110,
+                                SlotRole.OUTPUT,
+                                stack -> false))
+                .slot(slot(CHIP.name(), SLOT_CHIP, 61, 104, SlotRole.ENVIRONMENT, CHIP::accepts))
+                .slot(
+                        slot(
+                                SENSOR.name(),
+                                SLOT_SENSOR,
+                                99,
+                                104,
+                                SlotRole.ENVIRONMENT,
+                                SENSOR::accepts))
                 .build();
     }
 
     private static SlotEntry slot(
-            int index, int x, int y, SlotRole role, Predicate<ItemStack> accepts) {
+            String id, int index, int x, int y, SlotRole role, Predicate<ItemStack> accepts) {
         return new SlotEntry(
+                id,
                 index,
                 x,
                 y,

@@ -5,16 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -22,9 +27,12 @@ import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.item.EggTooltip.EggKind;
+import net.dumbcode.projectnublar.item.EggTooltip.Shown;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,7 +45,190 @@ class EggTooltipTest {
 
     @BeforeAll
     static void bootstrap() {
-        TestBootstrap.ensure();
+        TestBootstrap.ensureItems();
+    }
+
+    @Test
+    void shareGivesEachListAtLeastOneEntry() {
+        assertEquals(new Shown(1, 1, 1), EggTooltip.share(6, 15, 10, 6));
+        assertEquals(new Shown(2, 1, 1), EggTooltip.share(7, 15, 10, 6));
+        assertEquals(new Shown(2, 2, 1), EggTooltip.share(8, 15, 10, 6));
+        assertEquals(new Shown(0, 1, 1), EggTooltip.share(3, 0, 1, 6));
+    }
+
+    @Test
+    void shareNeverPassesTheRoom() {
+        for (int edits = 0; edits <= 15; edits++) {
+            for (int colours = 0; colours <= 10; colours++) {
+                for (int donors = 0; donors <= 6; donors++) {
+                    for (int room = 6; room <= 16; room++) {
+                        Shown shown = EggTooltip.share(room, edits, colours, donors);
+                        int used =
+                                linesUsed(shown.edits(), edits)
+                                        + linesUsed(shown.colours(), colours)
+                                        + linesUsed(shown.donors(), donors);
+                        assertEquals(Math.min(room, edits + colours + donors), used);
+                    }
+                }
+            }
+        }
+    }
+
+    private static int linesUsed(int shown, int total) {
+        assertTrue(shown >= Math.min(1, total) && shown <= total);
+        return shown == total ? shown : shown + 1;
+    }
+
+    @Test
+    void aListThatFitsPaysNoCountLine() {
+        assertEquals(new Shown(4, 3, 2), EggTooltip.share(9, 4, 3, 2));
+        assertEquals(new Shown(2, 3, 2), EggTooltip.share(9, 2, 10, 6));
+        assertEquals(new Shown(0, 0, 6), EggTooltip.share(6, 0, 0, 6));
+    }
+
+    @Test
+    void anEggWith15Edits10ColoursAnd6DonorsHasItsNameItsFixedLinesAndAtMost16DetailLines() {
+        DinoData genome = editedEgg();
+        String key = "item.projectnublar.incubated_egg";
+        assertEquals(
+                Component.translatable(key, EntityTypes.COW.getDescription()),
+                EggTooltip.genomeName(genome, key));
+        var incubated = lines(genome, EggKind.INCUBATED);
+        assertEquals(16, incubated.size());
+        assertEquals(
+                List.of(
+                        Component.translatable(GENDER + "female"),
+                        Component.translatable(EGG + "hatch_chance", 76L),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00")),
+                incubated.subList(0, 4));
+
+        var unincubated = lines(genome, EggKind.UNINCUBATED);
+        assertEquals(16, unincubated.size());
+        // The 15 genes, colour and sure gender use 17 slots. With 25% donors, failure is 40.25%.
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(GENDER + "female"),
+                        Component.translatable(EGG + "incubation_failure", 40L),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00")),
+                unincubated.subList(0, 5));
+        var shift = incubatingLines(genome, 40, 21_600, true);
+        assertEquals(unincubated.subList(5, 16), shift.subList(5, shift.size()));
+
+        var syringe = new ArrayList<Component>();
+        syringe.add(Component.translatable("dna_state.projectnublar.full"));
+        EggTooltip.appendGenome(genome, syringe::add, EggKind.UNINCUBATED, Double.NaN);
+        assertEquals(16, syringe.size());
+        assertEquals(unincubated.subList(0, 5), syringe.subList(1, 6));
+    }
+
+    @Test
+    void eachCutListEndsWithItsRightCount() {
+        var lines = lines(editedEgg(), EggKind.UNINCUBATED);
+        assertEquals(16, lines.size());
+        assertEquals(Component.translatable(EGG + "more", 12), lines.get(8));
+        assertEquals(Component.translatable(EGG + "more", 7), lines.get(12));
+        assertEquals(Component.translatable(EGG + "more", 4), lines.get(15));
+    }
+
+    @Test
+    void theLargestEditsAndTheLargestDonorsAreTheOnesShown() {
+        var lines = lines(editedEgg(), EggKind.UNINCUBATED);
+        assertEquals(
+                List.of(edit("tamability", -30), edit("heat_resistance", 26), edit("agility", -20)),
+                lines.subList(5, 8));
+        assertEquals(
+                // A cow has no colour layers, so the names give the order.
+                List.of(colour("a", "A"), colour("b", "B"), colour("belly", "Belly")),
+                lines.subList(9, 12));
+        assertEquals(
+                List.of(
+                        Component.translatable(
+                                EGG + "donor", EntityTypes.TURTLE.getDescription(), 10L),
+                        Component.translatable(
+                                EGG + "donor", EntityTypes.SHEEP.getDescription(), 6L)),
+                lines.subList(13, 15));
+    }
+
+    @Test
+    void theColoursFollowTheListOfTheSequencer() {
+        var genome = editedEgg();
+        var known = new ArrayList<BaseSpecies.ColourLayer>();
+        for (String id : List.of("belly", "dot", "stripe")) {
+            known.add(new BaseSpecies.ColourLayer(VariantLayer.ownSet(id), null));
+        }
+        var species = new BaseSpecies(true, false, false, List.of(""), known);
+        var layers = EggTooltip.sortedLayers(genome, species);
+        assertEquals(
+                List.of("stripe", "belly", "dot", "a", "b", "c", "d", "e", "f", "g"),
+                layers.stream().map(VariantLayer::layer).toList());
+    }
+
+    private static Component edit(String gene, long value) {
+        var name = Component.translatable("gene.projectnublar." + gene);
+        return Component.translatable(EGG + "edit", name, value);
+    }
+
+    private static Component colour(String layer, String fallback) {
+        var name =
+                Component.translatableWithFallback(
+                        "gui.projectnublar.sequencer.edit.advanced.id." + layer, fallback);
+        return Component.translatable(EGG + "colour", name, "ABCDEF");
+    }
+
+    private static DinoData editedEgg() {
+        var colours = new HashMap<VariantLayer, LayerColour>();
+        var order = new ArrayList<VariantLayer>();
+        for (String id : List.of("stripe", "belly", "dot", "a", "b", "c", "d", "e", "f", "g")) {
+            var layer = VariantLayer.ownSet(id);
+            order.add(layer);
+            colours.put(layer, LayerColour.of(0xABCDEF));
+        }
+        var look = Phenotype.NONE.withLayers(new LayerPicks(Map.of(), order));
+        var choices = new LookChoices(look, Optional.empty(), Optional.empty(), List.of());
+        var genome = genome().withGenderChoice(GenderChoice.FEMALE, true).withLookChoices(choices);
+        genome.setLayerColours(colours);
+        for (String id :
+                List.of(
+                        "aggression",
+                        "defense",
+                        "eat_rate",
+                        "health",
+                        "health_regen",
+                        "social",
+                        "immunity",
+                        "intelligence",
+                        "nocturnal",
+                        "fertility",
+                        "size",
+                        "speed")) {
+            genome.setGeneValue(Genes.byName(id), -5);
+        }
+        genome.setGeneValue(Genes.byName("tamability"), -30);
+        genome.setGeneValue(Genes.byName("heat_resistance"), 26);
+        genome.setGeneValue(Genes.byName("agility"), -20);
+        genome.setBasePercentage(75);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.FROG, null), 1);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.PIG, null), 4);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.SHEEP, null), 6);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.CHICKEN, null), 1);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 10);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.RABBIT, null), 3);
+        genome.setIncubationProgress(0.4);
+        genome.setIncubationTimeLeft(21_600);
+        return genome;
+    }
+
+    @Test
+    void aPlainEggIsAsToday() {
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(GENDER + "random"),
+                        Component.translatable(EGG + "incubation_failure", 0L)),
+                lines(genome(), EggKind.UNINCUBATED));
     }
 
     @Test
@@ -48,10 +239,10 @@ class EggTooltipTest {
         assertEquals(
                 List.of(
                         EntityTypes.COW.getDescription(),
-                        Component.translatable(
-                                EGG + "donor", EntityTypes.FROG.getDescription(), 25L),
                         Component.translatable(GENDER + "random"),
-                        Component.translatable(EGG + "incubation_failure", 6L)),
+                        Component.translatable(EGG + "incubation_failure", 6L),
+                        Component.translatable(
+                                EGG + "donor", EntityTypes.FROG.getDescription(), 25L)),
                 lines(genome, EggKind.UNINCUBATED));
     }
 
@@ -115,13 +306,13 @@ class EggTooltipTest {
         var frogLine = Component.translatable(EGG + "donor", EntityTypes.FROG.getDescription(), 5L);
         var turtleLine =
                 Component.translatable(EGG + "donor", EntityTypes.TURTLE.getDescription(), 20L);
-        assertEquals(List.of(turtleLine, frogLine), lines(genome, EggKind.INCUBATED).subList(0, 2));
+        assertEquals(List.of(turtleLine, frogLine), lines(genome, EggKind.INCUBATED).subList(2, 4));
 
         genome.addEntity(frog, 20);
         var tiedFrog =
                 Component.translatable(EGG + "donor", EntityTypes.FROG.getDescription(), 20L);
         assertEquals(
-                List.of(tiedFrog, turtleLine), lines(genome, EggKind.UNINCUBATED).subList(1, 3));
+                List.of(tiedFrog, turtleLine), lines(genome, EggKind.UNINCUBATED).subList(3, 5));
     }
 
     @Test
@@ -207,9 +398,10 @@ class EggTooltipTest {
             var lines = lines(genome, kind);
             assertEquals(kind == EggKind.UNINCUBATED ? 8 : 7, lines.size());
             assertTrue(lines.contains(Component.translatable(EGG + "colour", stripes, "ABCDEF")));
+            int progress = kind == EggKind.UNINCUBATED ? 3 : 2;
+            assertEquals(Component.translatable(EGG + "progress", 46L), lines.get(progress));
             assertEquals(
-                    Component.translatable(EGG + "progress", 46L), lines.get(lines.size() - 2));
-            assertEquals(Component.translatable(EGG + "time_left", "01:02"), lines.getLast());
+                    Component.translatable(EGG + "time_left", "01:02"), lines.get(progress + 1));
             lines.forEach(EggTooltipTest::assertTranslated);
         }
     }
@@ -236,6 +428,26 @@ class EggTooltipTest {
                     Component.translatable(EGG + "hatch_chance", 76L),
                     lines(genome, EggKind.INCUBATED).getLast());
         }
+    }
+
+    @Test
+    void theEggInAnOpenIncubatorHasItsTimeLeftInTheItemsOwnLines() {
+        ItemStack egg = new ItemStack(Items.EGG);
+        var live = incubatingLines(genome(), 40, 21_600, false);
+        var lines = new ArrayList<Component>();
+        EggTooltip.openIncubator(stack -> stack == egg ? live : List.of());
+        try {
+            EggTooltip.append(egg, lines::add, EggKind.UNINCUBATED);
+        } finally {
+            EggTooltip.closeIncubator();
+        }
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00"),
+                        Component.translatable(EGG + "dna_prompt")),
+                lines);
     }
 
     @Test
@@ -277,11 +489,11 @@ class EggTooltipTest {
                         EntityTypes.COW.getDescription(),
                         Component.translatable(EGG + "progress", 40L),
                         Component.translatable(EGG + "time_left", "18:00"),
-                        Component.translatable(
-                                EGG + "donor", EntityTypes.FROG.getDescription(), 25L),
-                        Component.translatable(EGG + "colour", base, "ABCDEF"),
                         Component.translatable(GENDER + "random"),
-                        Component.translatable(EGG + "incubation_failure", 8L)),
+                        Component.translatable(EGG + "incubation_failure", 8L),
+                        Component.translatable(EGG + "colour", base, "ABCDEF"),
+                        Component.translatable(
+                                EGG + "donor", EntityTypes.FROG.getDescription(), 25L)),
                 incubatingLines(genome, 40, 21_600, true));
     }
 
@@ -315,7 +527,7 @@ class EggTooltipTest {
 
     private static List<Component> lines(DinoData genome, EggKind kind) {
         var lines = new ArrayList<Component>();
-        EggTooltip.appendGenome(genome, lines::add, kind, 0.756);
+        EggTooltip.appendGenome(genome, lines::add, kind, 0.756, 0);
         return List.copyOf(lines);
     }
 }

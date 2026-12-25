@@ -129,7 +129,7 @@ public final class GeneratorScreenGameTests {
     }
 
     /** One shift-click fills a single destination range and leaves any excess at its source. */
-    public static void largeGeneratorBaseShiftClickStopsAfterOneMove(GameTestHelper helper) {
+    public static void advancedGeneratorBaseShiftClickStopsAfterOneMove(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
         ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
         player.openMenu(generator);
@@ -166,7 +166,7 @@ public final class GeneratorScreenGameTests {
     }
 
     /** All four fuel slots belong to the same destination range for one shift-click. */
-    public static void largeGeneratorBaseShiftClickFillsSeveralFuelSlots(GameTestHelper helper) {
+    public static void advancedGeneratorBaseShiftClickFillsSeveralFuelSlots(GameTestHelper helper) {
         ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
         GeneratorMenu menu = new FourSlotMenu(player);
         menu.getSlot(0).setByPlayer(new ItemStack(Items.COAL, 32));
@@ -179,7 +179,7 @@ public final class GeneratorScreenGameTests {
         helper.succeed();
     }
 
-    /** Exercises the base menu's four-slot layout before the Large Generator has a block. */
+    /** Exercises the base menu's four-slot layout before the Advanced Generator has a block. */
     private static final class FourSlotMenu extends GeneratorMenu {
         FourSlotMenu(ServerPlayer player) {
             super(
@@ -206,7 +206,7 @@ public final class GeneratorScreenGameTests {
             GeneratorMenu menu) {
         // The network shows its load once a second; this shows it now.
         generator.showLoad(SHOWN_DEMAND_FE_PER_TICK, OUTPUT_FE_PER_TICK);
-        EnergyStorage storage = generator.getEnergyStorage();
+        EnergyStorage storage = generator.buffer();
         helper.assertTrue(
                 storage.getEnergy() > 0 && generator.burnTicksLeft() > 0,
                 "the generator did not burn: "
@@ -236,7 +236,7 @@ public final class GeneratorScreenGameTests {
             ServerPlayer player,
             GeneratorMenu menu) {
         creative.showLoad(SHOWN_DEMAND_FE_PER_TICK, CREATIVE_OUTPUT_FE_PER_TICK);
-        EnergyStorage storage = creative.getEnergyStorage();
+        EnergyStorage storage = creative.buffer();
         helper.assertTrue(
                 storage.getEnergy() > Short.MAX_VALUE && storage.getCapacity() > Short.MAX_VALUE,
                 "the Creative Generator holds "

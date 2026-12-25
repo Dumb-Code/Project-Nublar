@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Map;
+import net.dumbcode.projectnublar.api.util.WholeNumber;
 import net.dumbcode.projectnublar.registry.GeneInit;
 
 /**
@@ -22,7 +23,7 @@ public record GeneData(Map<Genes.Gene, Double> genes, Map<String, List<Integer>>
                     GeneInit.geneValuesCodec()
                             .fieldOf("genes")
                             .forGetter(GeneData::genes),
-                    Codec.unboundedMap(Codec.STRING, Codec.INT.listOf())
+                    Codec.unboundedMap(Codec.STRING, WholeNumber.CODEC.listOf())
                             .fieldOf("colors")
                             .forGetter(GeneData::colors)
             ).apply(instance, GeneData::new)

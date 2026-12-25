@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.client.machine.FocusTip;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.minecraft.client.gui.Font;
@@ -128,6 +129,7 @@ final class DonorRowWidget extends AbstractButton {
     private int detailWidth;
     private int pickOneWidth;
     private @Nullable Component cutText;
+    private @Nullable FocusTip lastTip;
 
     /** "Remove Wolf" of a donor row; null for every other row, which has no ×. */
     private @Nullable Component removeText;
@@ -316,6 +318,17 @@ final class DonorRowWidget extends AbstractButton {
     @Nullable
     Component tooltip(int mouseX, int mouseY) {
         return isOnCross(mouseX, mouseY) ? this.removeText : cutText();
+    }
+
+    /** Returns the full row text at the focused button, away from the remove mark. */
+    @Nullable
+    FocusTip focusTip() {
+        Component text = isActive() && isFocused() ? cutText() : null;
+        if (text == null) {
+            return null;
+        }
+        this.lastTip = FocusTip.at(this.lastTip, text, getX(), getY(), getWidth(), getHeight());
+        return this.lastTip;
     }
 
     /**

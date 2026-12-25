@@ -8,11 +8,13 @@ import static net.dumbcode.projectnublar.clientgametest.ScreenFrames.TOLERANCE;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.client.sequencer.screens.MeterLook;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
@@ -22,10 +24,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -87,6 +92,11 @@ import net.minecraft.world.phys.Vec3;
  *       green over about 6 or 7 of 13 pixels and the left column over about half of its 3.
  *   <li>{@code f12_p5_no_power}: both screens are black glass; no lamp shines; the housing is only
  *       a little darker than with power.
+ *   <li>{@code f114_helix_no_sample}: the open screen of the stopped machine on its Sequence tab.
+ *       The machine keeps half a run, but the sample slot is empty, so the DNA helix at the bottom
+ *       is dark along its whole length, with no light, glow or read head (P20).
+ *   <li>{@code f114_helix_sample}: the same with the sample back in its slot: the left half of the
+ *       helix or a little more is lit.
  * </ul>
  */
 public final class SequencerScreensClientGameTest implements FabricClientGameTest {
@@ -111,6 +121,9 @@ public final class SequencerScreensClientGameTest implements FabricClientGameTes
 
     private static final int SYNC_TIMEOUT_TICKS = 80;
 
+    /** The lit part of the helix on the Sequence tab: the page draws the dark one. */
+    private static final Identifier HELIX = Constants.modLoc("textures/gui/dna_spiral.png");
+
     /** The field of view of the close pictures: about 2.2 times larger than the default 70. */
     private static final int CLOSE_UP_FOV = 35;
 
@@ -133,6 +146,7 @@ public final class SequencerScreensClientGameTest implements FabricClientGameTes
                 showIdleRenderer(scene, frames);
                 showWork(scene, frames);
                 showStopped(scene, frames);
+                showHelix(scene);
                 showNoPower(frames);
             }
         }
@@ -413,6 +427,55 @@ public final class SequencerScreensClientGameTest implements FabricClientGameTes
                                         .getValue(MachineBlock.ANIMATED),
                                 "A held job must keep the renderer"));
         frames.captureStill("f12_p5_stopped");
+    }
+
+    /**
+     * P20: the helix of the Sequence tab without a sample and with it. The stopped machine holds
+     * progress in both, so only the missing sample can make the helix dark.
+     */
+    private static void showHelix(ProcessorScene scene) {
+        Fixture fixture = scene.scene.machines;
+        SequencerFaultChipClientGameTest.open(fixture);
+        scene.context.waitTicks(SETTLE_TICKS);
+        scene.context.runOnClient(client -> {
+            var menu = SequencerFaultChipClientGameTest.screen(client).getMenu();
+            require(
+                    menu.dnaInputDisplaySlot.isActive()
+                            && menu.dnaInputSlot.getItem().isEmpty()
+                            && sequencer(client.level).clock(SEQUENCE_TASK).ticksAtEdge() > 0,
+                    "Expected the Sequence tab of a machine with progress and no sample");
+            require(helix(client).isEmpty(), "The helix is lit with no sample");
+            var state = SynthesisScene.frame(client);
+            for (String light : List.of("helix_light", "helix_read_head")) {
+                require(
+                        !GuiProbe.hasSprite(client, state, Constants.modLoc("sequencer/" + light)),
+                        "The helix draws " + light + " with no sample");
+            }
+        });
+        scene.capture("f114_helix_no_sample");
+        world(scene)
+                .runOnServer(server ->
+                        sequencer(server.overworld())
+                                .setItem(SLOT_DNA_INPUT, SequencerMachine.rigSample()));
+        scene.context.waitFor(
+                client ->
+                        !SequencerFaultChipClientGameTest.screen(client)
+                                        .getMenu()
+                                        .dnaInputSlot
+                                        .getItem()
+                                        .isEmpty()
+                                && !helix(client).isEmpty(),
+                SYNC_TIMEOUT_TICKS);
+        scene.capture("f114_helix_sample");
+        world(scene)
+                .runOnServer(server ->
+                        sequencer(server.overworld()).setItem(SLOT_DNA_INPUT, ItemStack.EMPTY));
+        scene.close();
+    }
+
+    /** Returns the lit part of the helix in a new frame of the open Sequencer screen. */
+    private static List<BlitRenderState> helix(Minecraft client) {
+        return SynthesisScene.textureBlits(client, SynthesisScene.frame(client), HELIX);
     }
 
     private static void showNoPower(ScreenFrames frames) {

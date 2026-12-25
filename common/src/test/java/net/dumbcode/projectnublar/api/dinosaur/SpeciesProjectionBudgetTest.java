@@ -71,7 +71,7 @@ class SpeciesProjectionBudgetTest {
     }
 
     /**
-     * 10,182 bytes without the skin data; then 1 for the count of the sets, 182 for the base set,
+     * 10,186 bytes without the skin data; then 1 for the count of the sets, 182 for the base set,
      * 214 for each of the 16 others and 13 for the eyeshine; and 17 for the size weights of the two
      * sexes. The medians are not in it: 8 bytes each, and all species together have at most 1,024.
      */
@@ -83,9 +83,9 @@ class SpeciesProjectionBudgetTest {
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
         assertEquals(17, projection.skins().sets().size());
-        assertEquals(13_819, buf.readableBytes());
-        assertEquals(13_819, projection.encodedBytes());
-        assertEquals(13_803, projection.withSizeWeights(Optional.empty()).encodedBytes());
+        assertEquals(13_823, buf.readableBytes());
+        assertEquals(13_823, projection.encodedBytes());
+        assertEquals(13_807, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 
@@ -114,7 +114,7 @@ class SpeciesProjectionBudgetTest {
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
 
         assertEquals(17, skins.sets().size());
-        assertEquals(14_322, largest.encodedBytes());
+        assertEquals(14_326, largest.encodedBytes());
         assertEquals(1, payloads.size());
         RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
         assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
@@ -326,6 +326,7 @@ class SpeciesProjectionBudgetTest {
                 10F,
                 15F,
                 3_820F,
+                1.5F,
                 skins,
                 Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)));
     }

@@ -141,7 +141,7 @@ class SpeciesDataCodecTest {
                                         Optional.of(new Palette.Median(28.7F, 33.5F))),
                                 new Palette.Layer(VariantLayer.ownSet("outline"), List.of(),
                                         Optional.of(new Palette.Offset("body", -10, 0, -8)))),
-                        1.6),
+                        1.6, List.of(), List.of(), List.of(), 1.5F),
                 new SpeciesData.CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, true, 50, 100, 100, 80,
                         10, 100, 10),
                 Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
@@ -411,6 +411,27 @@ class SpeciesDataCodecTest {
             }
         }
         return records;
+    }
+
+    @Test
+    void aSpeciesWithNoEggScaleKeepsItsEgg() {
+        JsonObject json = toJson(full());
+        JsonObject look = json.getAsJsonObject("look");
+        assertEquals(1.5F, look.remove("egg_scale").getAsFloat());
+        assertEquals(1F, parse(json).getOrThrow().look().eggScale());
+        assertEquals(1F, SpeciesData.Look.NONE.eggScale());
+        for (float scale : new float[] {0.5F, 1.5F, 2F}) {
+            look.addProperty("egg_scale", scale);
+            SpeciesData data = parse(json).getOrThrow();
+            assertEquals(scale, data.look().eggScale());
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
+        }
+        for (float scale : new float[] {0.49F, 2.01F}) {
+            look.addProperty("egg_scale", scale);
+            List<String> errors = SpeciesValidation.ruleBreaks(parse(json).getOrThrow());
+            assertEquals(1, errors.size());
+            assertTrue(errors.getFirst().contains("field=look.egg_scale"));
+        }
     }
 
     @Test

@@ -1,8 +1,10 @@
 package net.dumbcode.projectnublar.machine.layout;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -11,6 +13,9 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The slot layout of one machine. One record drives the menu, the screen, the item handler and
  * any recipe viewer. Build one with {@link #builder(String)}.
+ * <p>
+ * A save identifies each slot by its index. Add new slots only at the end of the list.
+ * Never change a slot's id or move it to another index.
  *
  * @param name       the layout's name, for warnings and the debug command
  * @param width      the screen width in GUI pixels
@@ -31,10 +36,10 @@ public record MachineLayout(String name, int width, int height, List<SlotEntry> 
     public static final int DEFAULT_INVENTORY_Y = 84;
 
     /**
-     * Copies the slot list and checks the index rule.
+     * Copies the slot list and checks the indices and ids.
      *
-     * @throws IllegalArgumentException when entry i does not have index i, or when the screen
-     *                                  size is below 1 pixel
+     * @throws IllegalArgumentException when entry i does not have index i, two ids are the same
+     *                                  or the screen size is below 1 pixel
      */
     public MachineLayout {
         Objects.requireNonNull(name, "name");
@@ -43,11 +48,17 @@ public record MachineLayout(String name, int width, int height, List<SlotEntry> 
             throw new IllegalArgumentException(
                     "layout " + name + ": screen size " + width + " x " + height);
         }
+        Set<String> ids = HashSet.newHashSet(slots.size());
         for (int i = 0; i < slots.size(); i++) {
-            int index = slots.get(i).index();
+            SlotEntry slot = slots.get(i);
+            int index = slot.index();
             if (index != i) {
                 throw new IllegalArgumentException(
                         "layout " + name + ": entry " + i + " has index " + index);
+            }
+            if (!ids.add(slot.id())) {
+                throw new IllegalArgumentException(
+                        "layout " + name + ": duplicate slot id " + slot.id());
             }
         }
     }
@@ -64,9 +75,25 @@ public record MachineLayout(String name, int width, int height, List<SlotEntry> 
     }
 
     /**
-     * Fits a saved inventory to this layout. The result has one stack per slot of the layout. When
-     * the saved list has another size, the stacks of the first slots are kept, the rest are lost
-     * or empty, and {@code warn} gets one message with the layout name and both counts. The stacks
+     * Returns the nonempty stacks past the last slot, in saved order.
+     *
+     * @param saved the inventory as it was saved
+     * @return an unmodifiable list of the original stacks to drop
+     */
+    public List<ItemStack> beyond(NonNullList<ItemStack> saved) {
+        int size = this.slots.size();
+        if (saved.size() <= size) {
+            return List.of();
+        }
+        return saved.subList(size, saved.size()).stream()
+                .filter(stack -> !stack.isEmpty())
+                .toList();
+    }
+
+    /**
+     * Fits a saved inventory to this layout. The result has one stack per slot of the layout.
+     * Use {@link #beyond} to keep any extra stacks. Missing slots start empty. If the counts
+     * differ, {@code warn} gets one message with the layout name and both counts. The stacks
      * are not copied.
      *
      * @param saved the inventory as it was saved
@@ -187,7 +214,7 @@ public record MachineLayout(String name, int width, int height, List<SlotEntry> 
          * Builds the layout.
          *
          * @return the layout
-         * @throws IllegalArgumentException when a slot breaks the index rule (see the record)
+         * @throws IllegalArgumentException when a slot breaks the index or id rule
          */
         public MachineLayout build() {
             return new MachineLayout(this.name, this.width, this.height, this.slots,

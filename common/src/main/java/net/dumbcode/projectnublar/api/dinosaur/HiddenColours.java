@@ -14,8 +14,6 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * The hidden colour of each colour layer of a genome (D799): the colour that the layer showed
@@ -203,32 +201,20 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
         return shown;
     }
 
-    /**
-     * The compound {@code projectnublar} at the root of a Sequencer's save, where each saved key
-     * goes that a build adds later (BD-39): the hidden colours of the Edit data, under {@code
-     * hidden_colours}, those of the synthesis run, under {@code run_hidden_colours}, and an
-     * unchanged copy of each key that this build does not know, so the data of a newer build stay.
-     * Immutable.
-     */
+    /** The saved hidden colours of the Sequencer's Edit data and synthesis run. Immutable. */
     public static final class SavedCompound {
-        /** No hidden colour and no other key: a save without the compound. */
-        public static final SavedCompound EMPTY = new SavedCompound(NONE, NONE, new CompoundTag());
+        /** No hidden colours for either the Edit data or the run. */
+        public static final SavedCompound EMPTY = new SavedCompound(NONE, NONE);
 
-        private static final String KEY = Constants.MODID;
         private static final String COLOURS_KEY = "hidden_colours";
         private static final String RUN_COLOURS_KEY = "run_hidden_colours";
 
         private final HiddenColours colours;
         private final HiddenColours runColours;
 
-        /** The keys that this build does not know; never changed and never given out. */
-        private final CompoundTag unknown;
-
-        private SavedCompound(
-                HiddenColours colours, HiddenColours runColours, CompoundTag unknown) {
+        private SavedCompound(HiddenColours colours, HiddenColours runColours) {
             this.colours = Objects.requireNonNull(colours, "colours");
             this.runColours = Objects.requireNonNull(runColours, "runColours");
-            this.unknown = unknown;
         }
 
         /** Returns the hidden colours of the Edit data. */
@@ -247,7 +233,7 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
          * @param newColours the hidden colours
          */
         public SavedCompound with(HiddenColours newColours) {
-            return new SavedCompound(newColours, runColours, unknown);
+            return new SavedCompound(newColours, runColours);
         }
 
         /**
@@ -256,44 +242,35 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
          * @param newRunColours the hidden colours; {@link HiddenColours#NONE} when the run ends
          */
         public SavedCompound withRun(HiddenColours newRunColours) {
-            return new SavedCompound(colours, newRunColours, unknown);
+            return new SavedCompound(colours, newRunColours);
         }
 
         /**
-         * Reads the compound of a save.
+         * Reads only the two hidden colour keys. A missing key gives no colours.
          *
-         * @param input the root of the save
-         * @return the compound; {@link #EMPTY} for a save without it
+         * @param added the machine's shared save compound
          */
-        public static SavedCompound load(ValueInput input) {
-            CompoundTag saved = input.read(KEY, CompoundTag.CODEC).orElse(null);
-            if (saved == null) {
-                return EMPTY;
-            }
-            CompoundTag unknown = saved.copy();
-            unknown.remove(COLOURS_KEY);
-            unknown.remove(RUN_COLOURS_KEY);
+        public static SavedCompound load(CompoundTag added) {
+            Objects.requireNonNull(added, "added");
             return new SavedCompound(
-                    saved.read(COLOURS_KEY, CODEC).orElse(NONE),
-                    saved.read(RUN_COLOURS_KEY, CODEC).orElse(NONE),
-                    unknown);
+                    added.read(COLOURS_KEY, CODEC).orElse(NONE),
+                    added.read(RUN_COLOURS_KEY, CODEC).orElse(NONE));
         }
 
         /**
-         * Writes the compound; nothing when it is empty.
+         * Updates the two hidden colour keys and removes each key that has no colours.
          *
-         * @param output the root of the save
+         * @param added the machine's shared save compound
          */
-        public void save(ValueOutput output) {
-            CompoundTag saved = unknown.copy();
+        public void saveInto(CompoundTag added) {
+            Objects.requireNonNull(added, "added");
+            added.remove(COLOURS_KEY);
+            added.remove(RUN_COLOURS_KEY);
             if (!colours.isEmpty()) {
-                saved.store(COLOURS_KEY, CODEC, colours);
+                added.store(COLOURS_KEY, CODEC, colours);
             }
             if (!runColours.isEmpty()) {
-                saved.store(RUN_COLOURS_KEY, CODEC, runColours);
-            }
-            if (!saved.isEmpty()) {
-                output.store(KEY, CompoundTag.CODEC, saved);
+                added.store(RUN_COLOURS_KEY, CODEC, runColours);
             }
         }
     }

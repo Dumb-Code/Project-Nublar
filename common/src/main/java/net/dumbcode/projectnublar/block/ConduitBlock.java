@@ -35,12 +35,15 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -57,9 +60,9 @@ import org.jetbrains.annotations.Nullable;
  * PowerHooks#connects} names (another conduit, a generator, a machine cell or another energy block
  * of the mod). The network itself follows the blocks in the world, not the arms.
  *
- * <p>On each side one more property, {@link #GENERATOR_BY_DIRECTION}, marks an arm toward a Basic
- * Generator or any cell of a Large Generator. The model extends that arm into the generator's block
- * (D555). The conduit's shape stays inside its own block.
+ * <p>On each side one more property, {@link #GENERATOR_BY_DIRECTION}, extends an arm into the inset
+ * body of a Basic Generator (D555). A plain arm meets an Advanced Generator socket at the block
+ * face. The conduit's shape stays inside its own block.
  *
  * <p>It uses vanilla's pipe properties ({@code PipeBlock.NORTH} and the others) but not {@code
  * PipeBlock} itself: that class builds one shape for each of its states, and the generator
@@ -81,22 +84,22 @@ public final class ConduitBlock extends Block implements EntityBlock {
      */
     public static final float THICKNESS_PIXELS = 4.0F;
 
-    /** True while the north arm points at a Basic or Large Generator. */
+    /** True while the north arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_NORTH = BooleanProperty.create("generator_north");
 
-    /** True while the east arm points at a Basic or Large Generator. */
+    /** True while the east arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_EAST = BooleanProperty.create("generator_east");
 
-    /** True while the south arm points at a Basic or Large Generator. */
+    /** True while the south arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_SOUTH = BooleanProperty.create("generator_south");
 
-    /** True while the west arm points at a Basic or Large Generator. */
+    /** True while the west arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_WEST = BooleanProperty.create("generator_west");
 
-    /** True while the upward arm points at a Basic or Large Generator. */
+    /** True while the upward arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_UP = BooleanProperty.create("generator_up");
 
-    /** True while the downward arm points at a Basic or Large Generator. */
+    /** True while the downward arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_DOWN = BooleanProperty.create("generator_down");
 
     /** The generator property of each side. */
@@ -176,6 +179,11 @@ public final class ConduitBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+        return false;
+    }
+
+    @Override
     protected MapCodec<ConduitBlock> codec() {
         return CODEC;
     }
@@ -245,6 +253,37 @@ public final class ConduitBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return turn(state, Mirror.NONE, rotation);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return turn(state, mirror, Rotation.NONE);
+    }
+
+    // Jigsaw pieces can omit shape updates. Move both properties from the original state.
+    static BlockState turn(BlockState state, Mirror mirror, Rotation rotation) {
+        if (mirror == Mirror.NONE && rotation == Rotation.NONE) {
+            return state;
+        }
+        BlockState turned = state;
+        for (Direction side : DIRECTIONS) {
+            Direction target = rotation.rotate(mirror.mirror(side));
+            if (target != side) {
+                turned =
+                        turned.setValue(
+                                        PROPERTY_BY_DIRECTION.get(target),
+                                        state.getValue(PROPERTY_BY_DIRECTION.get(side)))
+                                .setValue(
+                                        GENERATOR_BY_DIRECTION.get(target),
+                                        state.getValue(GENERATOR_BY_DIRECTION.get(side)));
+            }
+        }
+        return turned;
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, EAST, SOUTH, WEST, UP, DOWN);
         builder.add(
@@ -304,7 +343,7 @@ public final class ConduitBlock extends Block implements EntityBlock {
 
     /**
      * Returns the state with the arm toward {@code side} set for this neighbour: an arm when the
-     * neighbour connects, and the generator property for a Basic or Large Generator.
+     * neighbour connects, and the extension only for a Basic Generator.
      */
     private static BlockState withArm(
             BlockState state,
@@ -312,7 +351,8 @@ public final class ConduitBlock extends Block implements EntityBlock {
             LevelReader level,
             BlockPos neighbour,
             BlockState neighbourState) {
-        boolean connected = PowerHooks.connects(level, neighbour, neighbourState);
+        boolean connected =
+                PowerHooks.connects(level, neighbour, neighbourState, side.getOpposite());
         return state.setValue(PROPERTY_BY_DIRECTION.get(side), connected)
                 .setValue(
                         GENERATOR_BY_DIRECTION.get(side),
@@ -321,18 +361,19 @@ public final class ConduitBlock extends Block implements EntityBlock {
 
     private static boolean needsExtendedArm(BlockState state) {
         return state.getBlock() instanceof GeneratorBlock generator
-                && (generator.kind() == GeneratorBlock.Kind.BASIC
-                        || generator.kind() == GeneratorBlock.Kind.LARGE);
+                && generator.kind() == GeneratorBlock.Kind.BASIC;
     }
 
     /**
-     * Returns true for a conductor of a power network: a conduit or a generator. Conductors join
-     * networks and carry power onward; every other member is an endpoint.
+     * Returns true for a cable or a complete generator. An unfinished generator is off the grid.
      *
      * @param state any block state
      */
     public static boolean isConductor(BlockState state) {
         Block block = state.getBlock();
+        if (block instanceof AdvancedGeneratorBlock) {
+            return AdvancedGeneratorBlock.isComplete(state);
+        }
         return block instanceof ConduitBlock || block instanceof GeneratorBlock;
     }
 

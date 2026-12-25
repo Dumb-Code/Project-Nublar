@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
@@ -38,8 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * builds a line again and measures the panel only when the line's percent or the top issue
  * changes. It draws its sprites as quads from the PNG files
  * ({@code MachineSprites.*_TEXTURE}), because the GUI sprite atlas is not bound in the world
- * (T14). At full size there are 40 panel pixels to a block. The panel shrinks about its bottom
- * centre near the camera and fades over the last quarter of its range.
+ * (T14). Between two and ten blocks the text keeps its size on screen. The panel scales
+ * about its bottom centre and fades over the last quarter of its range.
  * <p>
  * The panel draws at full brightness, so it reads at night, and in layers a small depth step
  * apart (frame, track, fill, then the dot and the text) so that no two layers fight.
@@ -50,18 +51,30 @@ public final class StatusDisplay {
     /** The language key of a task line: the task's name, then its progress in percent. */
     public static final String TASK_KEY = "gui.projectnublar.status_display.task";
 
-    /** The size of one panel pixel at full size, in blocks: vanilla's name tag scale. */
-    private static final float BLOCKS_PER_PIXEL = 0.025F;
+    private static final double READABLE_FROM = 2;
+    private static final double READABLE_TO = 10;
+    private static final int REFERENCE_HEIGHT = 480;
+    private static final int SMALL_LETTER_HEIGHT = 5;
+    /** Start value. The height of a small letter in an 854 by 480 window, in pixels. */
+    private static final int LETTER_PIXELS = 6;
+    // Round only the box up to the next scale. The last three sizes cover FOV effects
+    // above the 110 degree setting. Camera movement must not allocate a new box.
+    private static final float[] boxScales = {
+            0, .005F, .010F, .015F, .020F, .025F, .030F, .035F, .040F, .045F, .050F,
+            .055F, .060F, .065F, .070F, .075F, .080F, .085F, .090F, .095F, .100F,
+            .200F, .400F, .800F
+    };
     /** The fraction of the display range at which the panel starts to fade (G5). */
     private static final double FADE_START_FRACTION = 0.75;
-    /** The distance from the camera, in blocks, at which the panel reaches full size (G5). */
-    private static final double FULL_SIZE_DISTANCE_BLOCKS = 6.0;
-    /** The exponent applied to the fraction of the full-size distance to scale the panel (G5). */
-    private static final double SIZE_EXPONENT = 1.5;
-    /** The distance from the camera, in blocks, below which the panel stops shrinking (G5). */
-    private static final double MIN_SIZE_DISTANCE_BLOCKS = 1.5;
     /** How far above the machine's top the panel's bottom edge floats, in blocks. */
     private static final double LIFT_BLOCKS = 0.5;
+    /**
+     * How far the panel draws nearer to the camera than its place, in blocks. It is smaller by the
+     * same share, so the picture stays the same, and seen from the front the fault smoke of a row
+     * of machines is behind the panels. Not more than 1: a wall right before the machine still
+     * hides it.
+     */
+    private static final double NEARER_BLOCKS = 1;
     /** The visible ring of the {@code status_panel} frame: its outline and its edge row. */
     private static final int FRAME_RING_PIXELS = 2;
     /** The space between the frame's ring and the content. */
@@ -89,6 +102,7 @@ public final class StatusDisplay {
     private static final long NEVER = Long.MIN_VALUE;
 
     private final Font font;
+    private final AABB[] boxes = new AABB[boxScales.length];
     private final RenderType frameType = RenderTypes.text(MachineSprites.STATUS_PANEL_TEXTURE);
     private final RenderType trackType = RenderTypes.text(MachineSprites.PANEL_BAR_TRACK_TEXTURE);
     private final RenderType fillType = RenderTypes.text(MachineSprites.PANEL_BAR_FILL_TEXTURE);
@@ -165,13 +179,50 @@ public final class StatusDisplay {
         return (float) Math.clamp((rangeBlocks - distanceBlocks) / fadeBlocks, 0.0, 1.0);
     }
 
-    /** Returns the panel's world scale relative to full size, with a floor near the camera. */
-    static float sizeFactor(double distanceBlocks) {
-        if (distanceBlocks >= FULL_SIZE_DISTANCE_BLOCKS) {
-            return 1.0F;
+    /** Returns the share of the way to the camera that the panel draws nearer, at most a half. */
+    static double nearerShare(double distanceBlocks) {
+        return Math.min(NEARER_BLOCKS / distanceBlocks, 0.5);
+    }
+
+    /** Converts font pixels to blocks at the depth of the panel, facing the camera. */
+    float scale(BlockPos master, CameraRenderState camera, double distanceBlocks) {
+        double x = master.getX() - camera.pos.x;
+        double y = master.getY() - camera.pos.y;
+        double z = master.getZ() - camera.pos.z;
+        double ax = x + this.anchorX;
+        double ay = y + this.anchorY;
+        double az = z + this.anchorZ;
+        var view = camera.viewRotationMatrix;
+        double depth = -(view.m02() * ax + view.m12() * ay + view.m22() * az);
+        double projection = Math.abs(camera.projectionMatrix.m11());
+        if (depth <= 0 || projection == 0) {
+            return 0;
         }
-        double distance = Math.max(distanceBlocks, MIN_SIZE_DISTANCE_BLOCKS);
-        return (float) Math.pow(distance / FULL_SIZE_DISTANCE_BLOCKS, SIZE_EXPONENT);
+        double distance = Math.clamp(distanceBlocks, READABLE_FROM, READABLE_TO);
+        if (distance != distanceBlocks) {
+            // Hold the size at the end of the walk. The panel is above and to one side
+            // of the master. Keep the eye height, approach direction and viewing angle.
+            double end = anchorDistance(x + .5, y + .5, z + .5, distance);
+            depth *= end / Math.sqrt(ax * ax + ay * ay + az * az);
+        }
+        return (float) (2 * LETTER_PIXELS * depth
+                / (SMALL_LETTER_HEIGHT * REFERENCE_HEIGHT * projection));
+    }
+
+    private double anchorDistance(double x, double y, double z, double distance) {
+        double across = Math.sqrt(x * x + z * z);
+        if (across == 0) {
+            y = Math.copySign(distance, y);
+        } else {
+            y = Math.clamp(y, -distance, distance);
+            double factor = Math.sqrt(distance * distance - y * y) / across;
+            x *= factor;
+            z *= factor;
+        }
+        x += this.anchorX - .5;
+        y += this.anchorY - .5;
+        z += this.anchorZ - .5;
+        return Math.sqrt(x * x + y * y + z * z);
     }
 
     /**
@@ -256,23 +307,34 @@ public final class StatusDisplay {
         return measure(widest, contentHeight);
     }
 
-    /**
-     * Returns the box that the panel can cover in the world, whichever way it faces the camera.
-     * The panel turns about its bottom centre: its width stays level, and its height leans toward
-     * or away from the camera, so the box reaches half the width plus the height to each side
-     * and the height up. The renderer joins it to the machine's render box when the panel's size
-     * or place changes.
-     *
-     * @param master the machine's master cell
-     * @return a new box in world coordinates
-     */
-    AABB bounds(BlockPos master) {
-        double reach = (this.width / 2.0 + this.height) * BLOCKS_PER_PIXEL;
+    /** Joins the model to the panel at each scale when its size or place changes. */
+    void buildBounds(BlockPos master, AABB model) {
+        // The farthest corner is half a width across and one height above the pivot.
+        // The two axes stay perpendicular when the camera tilts.
+        double radius = Math.hypot(this.width / 2.0, this.height);
         double x = master.getX() + this.anchorX;
         double y = master.getY() + this.anchorY;
         double z = master.getZ() + this.anchorZ;
-        return new AABB(x - reach, y, z - reach, x + reach,
-                y + this.height * BLOCKS_PER_PIXEL, z + reach);
+        this.boxes[0] = model;
+        for (int i = 1; i < boxScales.length; i++) {
+            double scale = boxScales[i];
+            double reach = radius * scale;
+            this.boxes[i] = new AABB(Math.min(model.minX, x - reach), Math.min(model.minY, y),
+                    Math.min(model.minZ, z - reach), Math.max(model.maxX, x + reach),
+                    Math.max(model.maxY, y + this.height * scale), Math.max(model.maxZ, z + reach));
+        }
+    }
+
+    /** Returns the smallest cached box that holds the panel at this frame's scale. */
+    AABB bounds(BlockPos master, CameraRenderState camera, int rangeBlocks, boolean enabled,
+            boolean assembled) {
+        double distanceSqr = master.distToCenterSqr(camera.pos);
+        if (!visible(distanceSqr, rangeBlocks, enabled, assembled)) {
+            return this.boxes[0];
+        }
+        float scale = scale(master, camera, Math.sqrt(distanceSqr));
+        int index = Arrays.binarySearch(boxScales, scale);
+        return this.boxes[index >= 0 ? index : Math.min(-index - 1, this.boxes.length - 1)];
     }
 
     /** Returns a task's name, which it makes at the first call. */
@@ -304,19 +366,30 @@ public final class StatusDisplay {
      * @param poseStack      the pose at the master cell's corner
      * @param collector      the frame's collector
      * @param camera         the camera of the frame
+     * @param master         the machine's master cell
      * @param distanceBlocks the distance from the camera to the master cell's centre
      * @param rangeBlocks    the configured range of the panel
      */
     void submit(PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera,
-            double distanceBlocks, int rangeBlocks) {
+            BlockPos master, double distanceBlocks, int rangeBlocks) {
         int alpha = ARGB.as8BitChannel(opacity(distanceBlocks, rangeBlocks));
         if (alpha == 0) {
             return;
         }
+        float scale = scale(master, camera, distanceBlocks);
+        if (scale <= 0) {
+            return;
+        }
+        double toCameraX = camera.pos.x - master.getX() - this.anchorX;
+        double toCameraY = camera.pos.y - master.getY() - this.anchorY;
+        double toCameraZ = camera.pos.z - master.getZ() - this.anchorZ;
+        double nearer = nearerShare(Math.sqrt(toCameraX * toCameraX + toCameraY * toCameraY
+                + toCameraZ * toCameraZ));
+        scale *= (float) (1 - nearer);
         this.panelColour = ARGB.white(alpha);
-        float scale = BLOCKS_PER_PIXEL * sizeFactor(distanceBlocks);
         poseStack.pushPose();
-        poseStack.translate(this.anchorX, this.anchorY, this.anchorZ);
+        poseStack.translate(this.anchorX + toCameraX * nearer, this.anchorY + toCameraY * nearer,
+                this.anchorZ + toCameraZ * nearer);
         poseStack.mulPose(camera.orientation);
         // As vanilla's name tags: x to the right and y down, in panel pixels.
         poseStack.scale(scale, -scale, scale);

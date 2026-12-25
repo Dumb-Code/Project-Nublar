@@ -4,21 +4,45 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.loading.definition.geometry.Geometry;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.client.machine.LitPass;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.processor.rule.WaterGauge;
 import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.CardinalLighting;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class ProcessorScreensTest {
     private static final double EPSILON = 1e-7;
     private static final RunClock RUN = new RunClock(0, 0, 200, true);
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
 
     @Test
     void theProgressMeterReadsTheRun() {
@@ -244,6 +268,125 @@ class ProcessorScreensTest {
         // Vanilla's entity shader drops a pixel below a tenth.
         assertTrue(ghost > .1f && ghost < .75f);
         assertEquals(0, ProcessorScreens.skullAlpha(true));
+    }
+
+    @Test
+    void theLeftPaperCoversTheFossilAndClearsTheFrame() throws IOException {
+        String path = "/assets/projectnublar/geckolib/models/block/processor.geo.json";
+        var file = Objects.requireNonNull(getClass().getResourceAsStream(path));
+        Geometry geometry;
+        try (var reader = new InputStreamReader(file, StandardCharsets.UTF_8)) {
+            geometry = Geometry.GSON.fromJson(reader, Geometry.class);
+        }
+        var model = geometry.bake(Identifier.withDefaultNamespace("processor"));
+        var pass = new LitPass(new PoseStack(), model, CardinalLighting.DEFAULT, true);
+        var screens = new ProcessorScreens();
+        sample(screens, 0, RunClock.STOPPED, 0);
+        var tasks = new SubmitNodeStorage();
+        screens.submit(pass, tasks, 0);
+
+        var paper = new PaperCorners();
+        tasks.drainPhases(phase ->
+                phase.sortInto((submit, _) -> {
+                    var draw = (CustomFeatureRenderer.Submit) submit;
+                    draw.customGeometryRenderer().render(draw.pose(), paper);
+                }));
+        assertEquals(4, paper.corners.size());
+
+        var body = (CuboidGeoBone) model.getBone("body").orElseThrow();
+        var min = new Vector3f(Float.POSITIVE_INFINITY);
+        var max = new Vector3f(Float.NEGATIVE_INFINITY);
+        for (var corner : north(body.cubes[0]).vertices()) {
+            var point = new Vector3f(corner.posX(), corner.posY(), corner.posZ());
+            min.min(point);
+            max.max(point);
+        }
+        for (var point : paper.corners) {
+            assertTrue(point.x > min.x && point.x < max.x);
+            assertTrue(point.y > min.y && point.y < max.y);
+            assertTrue(point.z < min.z, "paper behind the frame");
+        }
+
+        // Extend each fossil corner away from the centre before the glass tilts.
+        var fossil = body.cubes[5];
+        var face = north(fossil);
+        var centre = new Vector3f();
+        for (var corner : face.vertices()) {
+            centre.add(corner.posX(), corner.posY(), corner.posZ());
+        }
+        centre.div(4);
+        var turn = new PoseStack();
+        fossil.translateToPivotPoint(turn);
+        fossil.rotate(turn);
+        fossil.translateAwayFromPivotPoint(turn);
+        for (var corner : face.vertices()) {
+            float dx = Math.copySign(.04f / 16, corner.posX() - centre.x);
+            float dy = Math.copySign(.04f / 16, corner.posY() - centre.y);
+            var expected = new Vector3f(corner.posX(), corner.posY(), corner.posZ());
+            turn.last().pose().transformPosition(expected.add(dx, dy, -.01f / 16));
+            assertTrue(
+                    paper.corners.stream().anyMatch(point -> point.distance(expected) < 1e-6),
+                    expected::toString);
+        }
+    }
+
+    private static GeoQuad north(GeoCube cube) {
+        for (var face : cube.quads()) {
+            if (face != null && face.direction() == Direction.NORTH) {
+                return face;
+            }
+        }
+        throw new AssertionError("Missing north face on " + cube);
+    }
+
+    /** Records the left paper by its texture corners, independently of submission order. */
+    private static final class PaperCorners implements VertexConsumer {
+        private final List<Vector3f> corners = new ArrayList<>();
+        private final Vector3f position = new Vector3f();
+
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            this.position.set(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            if ((u * 128 == 84 || u * 128 == 94) && (v * 128 == 8 || v * 128 == 16)) {
+                this.corners.add(new Vector3f(this.position));
+            }
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int argb) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            return this;
+        }
     }
 
     @Test

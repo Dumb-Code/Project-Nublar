@@ -612,22 +612,38 @@ class EditPreviewTest {
         assertEquals(INSPECT.right(), WIDE.hitRight(true, true, INSPECT.right()));
     }
 
-    /** "Brachiosaurus · 100% DNA" takes 144 px of the test font and the name alone 78. */
     @Test
-    void besideTheColourWindowTheNameShowsWholeWithoutThePercent() {
+    void besideTheColourWindowTheNameIsCutAndThePercentStaysWhole() {
         var font = new EditNarrowLayoutTest.TestFont();
         Component name = Component.literal("Brachiosaurus");
-        Component text = Component.literal("Brachiosaurus · 100% DNA");
+        Component suffix = Component.literal(" · 100%");
+        FittedText title = EditPreview.fitTitle(name, suffix, 82, font);
+        assertEquals("Brach… · 100%", title.shown().getString());
+        assertEquals(78, title.width());
+        assertTrue(title.cut());
+        assertEquals("Brachiosaurus · 100%", title.full().getString());
+    }
 
-        FittedText both = EditPreview.nameBeforePercent(text, name, 144, font);
-        FittedText nameOnly = EditPreview.nameBeforePercent(text, name, 143, font);
-
-        assertEquals("Brachiosaurus · 100% DNA", both.shown().getString());
-        assertFalse(both.cut());
-        assertEquals("Brachiosaurus", nameOnly.shown().getString());
-        assertEquals(78, nameOnly.width());
-        assertTrue(nameOnly.cut(), "the whole text does not show on hover");
-        assertEquals(text, nameOnly.full());
+    @Test
+    void aClickOnALayerMakesThePreviewAgainWithTheSameEditModel() {
+        var animals = new StandInAnimals();
+        var subject = new PreviewSubject<>(animals);
+        var window = new ColourTry();
+        EditModel model =
+                ColourControlTest.model(ColourControlTest.genome(), ColourControlTest.SPECIES);
+        subject.makesNewAnimal(EntityTypes.HORSE);
+        assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, null));
+        window.select(VariantLayer.ownSet("stripes"));
+        Gender sex = ColourRules.layerGender(model, window.selected());
+        assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, sex));
+        subject.showGenome(model.candidate(), model.sources());
+        assertNotNull(animals.genome);
+        assertEquals(Gender.MALE, animals.genome.gender());
+        assertFalse(subject.showsAgain(model, DRIVE, CENSOR_BELOW, sex));
+        assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, null));
+        subject.showGenome(model.candidate(), model.sources());
+        assertNotNull(animals.genome);
+        assertEquals(Gender.FEMALE, animals.genome.gender());
     }
 
     @Test
@@ -782,7 +798,7 @@ class EditPreviewTest {
     void eachStepOfThePreviewMakesItsAnimalOlder() {
         PreviewRig rig = new PreviewRig();
         EditPreview preview = editPreview(rig);
-        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0, null);
 
         preview.step(0.25);
         preview.step(0.5);
@@ -801,7 +817,7 @@ class EditPreviewTest {
         PreviewRig rig = new PreviewRig();
         BakerRig bakes = rig.looks.bakes;
         EditPreview preview = editPreview(rig);
-        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0, null);
         Dinosaur before = rig.made();
         bakes.frame(() -> askPatched(bakes, before, 1));
         bakes.background.runAll();
@@ -812,7 +828,7 @@ class EditPreviewTest {
         double turned = preview.view().degrees();
 
         preview.letGoOfDrive();
-        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0, null);
 
         assertNotSame(before, rig.made());
         assertNull(askPatched(bakes, rig.made(), 2), "the look of the old drive shows");
@@ -821,7 +837,7 @@ class EditPreviewTest {
 
         // The same drive with another edit keeps its animal.
         Dinosaur now = rig.made();
-        preview.follow(modelOf(0x4DB34D), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0x4DB34D), DriveData.EMPTY, 0, null);
         assertSame(now, rig.made());
     }
 
@@ -829,12 +845,12 @@ class EditPreviewTest {
     @Test
     void anotherDinosaurStartsWithNoZoomAndTheStartTurn() {
         EditPreview preview = zoomedPreview();
-        preview.follow(modelOf(0xB34D4D, EntityTypes.COW), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D, EntityTypes.COW), DriveData.EMPTY, 0, null);
         assertViewIsNew(preview);
 
         EditPreview swapped = zoomedPreview();
         swapped.letGoOfDrive();
-        swapped.follow(modelOf(0xB34D4D, EntityTypes.COW), DriveData.EMPTY, 0);
+        swapped.follow(modelOf(0xB34D4D, EntityTypes.COW), DriveData.EMPTY, 0, null);
         assertViewIsNew(swapped);
     }
 
@@ -843,19 +859,19 @@ class EditPreviewTest {
     void aDriveWithNoDinosaurLeavesNoZoom() {
         EditPreview preview = zoomedPreview();
         preview.letGoOfDrive();
-        preview.follow(modelOf(0xB34D4D, null), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D, null), DriveData.EMPTY, 0, null);
         assertViewIsNew(preview);
 
         // The dinosaur of the first drive comes back: it is a new one to the view too.
         preview.view().drag(70);
-        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0, null);
         assertViewIsNew(preview);
     }
 
     /** A preview of the rig's dinosaur that the player zoomed and turned. */
     private static EditPreview zoomedPreview() {
         EditPreview preview = editPreview(new PreviewRig());
-        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0, null);
         zoomAt(preview.view(), 4, 150, 50, EditLayout.previewBox(false));
         preview.view().drag(70);
         assertEquals(2, preview.view().zoom(), "the player's zoom");

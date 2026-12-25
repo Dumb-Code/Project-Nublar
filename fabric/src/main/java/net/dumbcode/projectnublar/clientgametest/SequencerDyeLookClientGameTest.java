@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
@@ -25,21 +27,23 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>{@code f14_t9_undyed_idle_powered}: a powered idle Sequencer with no colour, drawn by the lit
  * idle block model; its dye faces must draw nothing, so it looks as {@code f14_t7_idle_powered}.
- * {@code f14_t9_red_idle_powered}: a player has used a red dye on it; the block tint colours the
- * blue paint (D539): the roof, the stripes and the trim take the dye, and the screens, the vents,
- * the lights, the "PN" logo and the hazard stripes keep their colours. {@code
- * f14_t9_blue_idle_powered}: a blue dye over the previous colour, which rebuilds the chunk. {@code
- * f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the unlit idle block
- * model, the dye only a little darker, as the housing of the dark texture (D540). {@code
+ * {@code f14_t9_red_idle_powered}: a player has used a red dye on it. A dyed Sequencer at rest is
+ * drawn by its renderer, and only the renderer paints: the roof, the stripes and the trim take the
+ * dye (D539), and the screens, the vents, the lights, the "PN" logo and the hazard stripes keep
+ * their colours. {@code f14_t9_blue_idle_powered}: a blue dye over the previous colour. {@code
+ * f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the renderer with the
+ * dark texture, the dye only a little darker, as the housing (D540); the screens are black. {@code
  * f14_t9_blue_working}: rigged and working beside a Creative Generator, drawn by the renderer with
  * its tint pass and its glow. Each name ends in {@code _front} or {@code _corner}. The other dyes
  * use the same pair of pictures, named {@code f14_t9_<dye>_idle_powered_front} and {@code _corner}.
  * The roof, stripes and trim take the named dye, and the screens, vents, lamps, logo and hazard
  * stripes keep their colours in both views.
  *
- * <p>At each look the test also checks the client's dye cache, which the idle model's block tint
- * reads: it holds the colour of each dye at the master (the client's block entity writes it when
- * the sync arrives), and nothing once the Sequencer is broken (the removed block entity clears it).
+ * <p>At each look the test also checks who draws the machine: the block model with no colour, the
+ * renderer with one ({@code ANIMATED}), with the lit or the dark texture, after the motion of the
+ * screens has ended. It also checks the client's dye cache: it holds the colour of each dye at the
+ * master (the client's block entity writes it when the sync arrives), and nothing once the
+ * Sequencer is broken (the removed block entity clears it).
  */
 public final class SequencerDyeLookClientGameTest implements FabricClientGameTest {
     /** The master cell; the cells reach west, south and up, so the front faces north. */
@@ -143,8 +147,9 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
     }
 
     /**
-     * Waits until the server and the client show the idle Sequencer drawn by its block model with
-     * the given power look and colour, and the changed chunk is drawn again.
+     * Waits until the server and the client show the idle Sequencer with the given power look and
+     * colour, drawn by its block model with no colour and by its renderer with one, and the changed
+     * chunk is drawn again.
      */
     private static void waitForIdleLook(
             Fixture fixture, boolean powered, @Nullable DyeColor colour) {
@@ -153,13 +158,21 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                 .waitFor(server -> showsIdleLook(server.overworld(), powered, colour));
         fixture.context.waitFor(client -> showsIdleLook(client.level, powered, colour));
         fixture.world.getConnection().waitForChunksRender();
+        fixture.context.runOnClient(client ->
+                require(
+                        MachineAssemblyClientGameTest.isLit(client, MASTER) == powered,
+                        "The Sequencer with the colour "
+                                + colour
+                                + " does not draw its "
+                                + (powered ? "lit" : "dark")
+                                + " look"));
     }
 
-    private static boolean showsIdleLook(
-            BlockGetter level, boolean powered, @Nullable DyeColor colour) {
+    private static boolean showsIdleLook(Level level, boolean powered, @Nullable DyeColor colour) {
         return level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
-                && !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
-                && sequencer.getBlockState().getValue(MachineBlock.POWERED) == powered
+                && sequencer.getBlockState().getValue(MachineBlock.ANIMATED) == (colour != null)
+                && !ScreenTimes.inPowerMotion(
+                        powered, sequencer.powerFlipGameTime(), level.getGameTime())
                 && sequencer.isPowered() == powered
                 && !sequencer.isDark()
                 && sequencer.dye().body() == colour;

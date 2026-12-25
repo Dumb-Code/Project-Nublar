@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:turnedlabplainnorotation",
+  "function": "projectnublar:turnedlabplainnorotation",
+  "max_ticks": 180,
+  "structure": "projectnublar:herd_arena"
+}

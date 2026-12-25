@@ -16,6 +16,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.dumbcode.projectnublar.power.ConduitPaths.Start;
 import net.dumbcode.projectnublar.power.rule.ConduitLoss;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 /** Lines of packed positions with no level, block entities or loaded config. */
@@ -24,10 +25,48 @@ class ConduitPathsTest {
 
     private final LongArrayList conductors = new LongArrayList();
     private final ByteArrayList tiers = new ByteArrayList();
+    private final ByteArrayList links = new ByteArrayList();
     private final LongArrayList sources = new LongArrayList();
     private final BooleanArrayList starts = new BooleanArrayList();
     private final Long2LongOpenHashMap contacts = new Long2LongOpenHashMap();
     private final Long2IntOpenHashMap losses = new Long2IntOpenHashMap();
+
+    @Test
+    void aCableRoundTheHousingPaysForItsWholeWay() {
+        start(0);
+        conductor(pos(1), GENERATOR_CELL);
+        conductor(BlockPos.asLong(1, 0, 1), COPPER);
+        conductor(BlockPos.asLong(0, 0, 1), COPPER);
+        long load = BlockPos.asLong(0, 0, 2);
+        contact(load, load);
+        compute(DEFAULTS);
+        assertEquals(25, losses.get(load));
+
+        // Only the cell at x=1 has a socket to the south.
+        close(0, Direction.SOUTH);
+        close(3, Direction.NORTH);
+        compute(DEFAULTS);
+        assertEquals(50, losses.get(load));
+    }
+
+    @Test
+    void aContactTakesNoLossThroughAFaceWithNoLink() {
+        start(0);
+        conductor(pos(1), GENERATOR_CELL);
+        conductor(BlockPos.asLong(1, 0, 1), COPPER);
+        long load = BlockPos.asLong(0, 0, 1);
+        contact(load, load);
+        compute(DEFAULTS);
+        assertEquals(0, losses.get(load));
+
+        close(0, Direction.SOUTH);
+        compute(DEFAULTS);
+        assertEquals(25, losses.get(load));
+    }
+
+    private void close(int index, Direction side) {
+        links.set(index, (byte) (links.getByte(index) & ~(1 << side.get3DDataValue())));
+    }
 
     @Test
     void aMachineBesideTheGeneratorLosesNothing() {
@@ -245,7 +284,7 @@ class ConduitPathsTest {
     }
 
     private void compute(ConduitPaths.Rates rates) {
-        ConduitPaths.compute(conductors, tiers, sources, starts, contacts, rates, losses);
+        ConduitPaths.compute(conductors, tiers, links, sources, starts, contacts, rates, losses);
     }
 
     private static long pos(int x) {
@@ -255,6 +294,7 @@ class ConduitPathsTest {
     private void conductor(long position, byte tier) {
         conductors.add(position);
         tiers.add(tier);
+        links.add((byte) 0b11_1111);
     }
 
     private void start(int x) {

@@ -45,8 +45,9 @@ sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
 
 test {
     useJUnitPlatform()
-    // The clips and the skins of all species are in memory at once.
-    maxHeapSize = '1g'
+    // The looks of the six species, their skins and their clips stay in static maps for all tests.
+    // Gradle's own 512 MB ran out when F1.14 and F2.4 came together.
+    maxHeapSize = '2g'
     testLogging { events "failed"; exceptionFormat = "full" }
     // Minecraft's log4j2.xml writes logs/ relative to the working directory, so run the tests in build output.
     workingDir = layout.buildDirectory.dir("test-run")
@@ -62,6 +63,11 @@ test {
             rootProject.file('neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftMixin.java'),
             rootProject.file('neoforge/src/main/resources/projectnublar.neoforge.mixins.json'))
             .withPropertyName('skinHooks')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ConfigMigrationTest reads the call that moves an owner's settings on NeoForge.
+    inputs.files(rootProject.file(
+            'neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftServerMixin.java'))
+            .withPropertyName('settingsHook')
             .withPathSensitivity(PathSensitivity.RELATIVE)
     // LoaderStopTest reads what the entry point of each loader does at the stop of a server.
     inputs.files(rootProject.file('fabric/src/main/java/net/dumbcode/projectnublar/ProjectNublarFabric.java'),

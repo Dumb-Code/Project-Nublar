@@ -3,6 +3,7 @@
     "shell": "projectnublar:item/egg/round_shell",
     "stamp": "projectnublar:item/egg/round_stamp",
     "crack_2": "projectnublar:item/egg/round_crack_2",
+    "crack_2_highlight": "projectnublar:item/egg/round_crack_2_highlight",
     "inner": "projectnublar:item/egg/round_inner",
     "particle": "projectnublar:item/egg/round_shell"
   },
@@ -45,6 +46,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            2.0546875,
+            1.89130435,
+            3.0,
+            2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        6.08,
+        -0.02,
+        6.08
+      ],
+      "to": [
+        8.5,
+        0.38,
+        6.08
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             2.0546875,
             1.89130435,
@@ -93,10 +118,10 @@
         "north": {
           "texture": "#stamp",
           "uv": [
-            9.6,
-            12.8,
-            0.0,
-            0.0
+            6.4,
+            3.2,
+            16.0,
+            16.0
           ]
         }
       }
@@ -115,6 +140,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            7.99801587,
+            4.49404762,
+            6.5,
+            2.5
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        5.48,
+        0.38,
+        5.48
+      ],
+      "to": [
+        8.5,
+        4.4,
+        5.48
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             7.99801587,
             4.49404762,
@@ -163,10 +212,10 @@
         "north": {
           "texture": "#stamp",
           "uv": [
-            12.8,
-            14.4,
-            9.6,
-            3.2
+            3.2,
+            1.6,
+            6.4,
+            12.8
           ]
         }
       }
@@ -185,6 +234,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            8.49404762,
+            4.74206349,
+            7.99801587,
+            3.00595238
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        8.5,
+        1.4,
+        5.48
+      ],
+      "to": [
+        9.5,
+        4.9,
+        5.48
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             8.49404762,
             4.74206349,
@@ -233,10 +306,10 @@
         "north": {
           "texture": "#stamp",
           "uv": [
-            9.6,
-            14.4,
-            3.2,
-            12.8
+            6.4,
+            1.6,
+            12.8,
+            3.2
           ]
         }
       }
@@ -255,6 +328,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            7.99801587,
+            4.74206349,
+            7.00595238,
+            4.49404762
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        4.4,
+        5.48
+      ],
+      "to": [
+        8.5,
+        4.9,
+        5.48
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             7.99801587,
             4.74206349,
@@ -715,6 +812,30 @@
             1.89130435,
             3.75,
             2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        6.08,
+        -0.02,
+        6.08
+      ],
+      "to": [
+        6.08,
+        0.38,
+        8.0
+      ],
+      "faces": {
+        "west": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            3.0,
+            1.89130435,
+            3.75,
+            2.0
           ]
         }
       }
@@ -762,6 +883,30 @@
             3.00595238,
             5.25,
             2.5
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        5.48,
+        0.38,
+        5.48
+      ],
+      "to": [
+        5.48,
+        1.4,
+        8.0
+      ],
+      "faces": {
+        "west": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            6.5,
+            3.00595238,
+            5.25,
+            2.5
           ]
         }
       }
@@ -804,6 +949,30 @@
       "faces": {
         "west": {
           "texture": "#crack_2",
+          "uv": [
+            6.5,
+            4.49404762,
+            5.49801587,
+            3.00595238
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        5.48,
+        1.4,
+        5.48
+      ],
+      "to": [
+        5.48,
+        4.4,
+        7.5
+      ],
+      "faces": {
+        "west": {
+          "texture": "#crack_2_highlight",
           "uv": [
             6.5,
             4.49404762,
@@ -1048,6 +1217,30 @@
             0.75,
             3.5546875,
             1.5
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        6.08,
+        -0.02,
+        6.08
+      ],
+      "to": [
+        8.5,
+        -0.02,
+        8.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            4.5,
+            0.75,
+            3.5546875,
+            1.5
           ]
         }
       }
@@ -1095,6 +1288,30 @@
             2.20238095,
             7.99801587,
             2.5
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        5.48,
+        0.38,
+        5.48
+      ],
+      "to": [
+        8.5,
+        0.38,
+        6.08
+      ],
+      "faces": {
+        "down": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            6.5,
+            2.20238095,
+            7.99801587,
+            2.5
           ]
         }
       }
@@ -1137,6 +1354,30 @@
       "faces": {
         "down": {
           "texture": "#crack_2",
+          "uv": [
+            6.5,
+            1.25,
+            6.79761905,
+            2.20238095
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        5.48,
+        0.38,
+        6.08
+      ],
+      "to": [
+        6.08,
+        0.38,
+        8.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#crack_2_highlight",
           "uv": [
             6.5,
             1.25,

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.minecraft.resources.Identifier;
@@ -47,15 +49,6 @@ class SequencerIdleModelTest {
 
     /** The glow mask's texture as the block model names it. */
     private static final String GLOW_TEXTURE = "projectnublar:block/sequencer_glow";
-
-    /** The dye mask's texture as the block model names it. */
-    private static final String DYE_TEXTURE = "projectnublar:block/sequencer_dye_mask";
-
-    /**
-     * The tint index of the dye faces: the first block tint of the Sequencer, the dye colour
-     * ({@code MachineDyeTint}).
-     */
-    private static final int DYE_TINT_INDEX = 0;
 
     /** The dark texture as the block model names it. */
     private static final String DARK_TEXTURE = "projectnublar:block/sequencer_dark";
@@ -90,11 +83,11 @@ class SequencerIdleModelTest {
 
     /**
      * GeckoLib mirrors a geo cube's x ({@code GeometryCube.bake}: x becomes -(x + width)), so the
-     * base element of each geo cube spans x from 8 - (x + width) to 8 - x, with one element per
-     * cube.
+     * base element of each geo cube spans x from 8 - (x + width) to 8 - x. Only the roof has
+     * separate faces. They must cover its top once, with no gap.
      */
     @Test
-    void theIdleModelHasOneElementPerCubeOfTheGeoModel() throws IOException {
+    void theIdleModelKeepsEveryGeoBoxAndSplitsOnlyTheRoofTop() throws IOException {
         List<double[]> geoBoxes = new ArrayList<>();
         JsonObject geometry =
                 read(GEO_MODEL).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
@@ -119,9 +112,26 @@ class SequencerIdleModelTest {
         }
 
         List<double[]> idleBoxes = new ArrayList<>(geoBoxes.size());
+        int nextZ = 6;
         for (JsonObject element : elementsWithSlot(read(IDLE_MODEL), TEXTURE_SLOT)) {
-            idleBoxes.add(box(element));
+            String name = element.get("name").getAsString();
+            var faces = element.getAsJsonObject("faces");
+            if (name.equals("mainBody 2")) {
+                assertEquals(Set.of("east", "west", "south", "down"), faces.keySet());
+            }
+            if (!name.startsWith("mainBody 2 top ")) {
+                idleBoxes.add(box(element));
+                continue;
+            }
+            assertEquals(Set.of("up"), faces.keySet());
+            assertFalse(element.has("rotation"));
+            double[] bounds = box(element);
+            int endZ = (int) bounds[5];
+            assertTrue(endZ > nextZ);
+            assertArrayEquals(new double[] {-16, 27, nextZ, 0, 27, endZ}, bounds, EPSILON);
+            nextZ = endZ;
         }
+        assertEquals(28, nextZ, "end of roof");
         // The idle model keeps the original file order. The chip bones now follow the last rack.
         geoBoxes.sort(java.util.Arrays::compare);
         idleBoxes.sort(java.util.Arrays::compare);
@@ -186,83 +196,41 @@ class SequencerIdleModelTest {
         }
     }
 
-    /**
-     * Without power the idle Sequencer shows the unlit look: the base elements of the lit look,
-     * with the dark texture, then its dye elements (the block tint darkens the dye without power,
-     * as the renderer does), and no glow face, as the renderer draws an assembled Sequencer with no
-     * power.
-     */
+    /** The unpowered model has only the plain base, with the dark texture. */
     @Test
     void theUnlitIdleModelIsTheBaseWithTheDarkTextureAndNoGlow() throws IOException {
         JsonObject unlit = read(UNLIT_IDLE_MODEL);
         assertEquals(DARK_TEXTURE, unlit.getAsJsonObject("textures").get("texture").getAsString());
-        assertEquals(
-                unlit.getAsJsonObject("textures").get("dye"),
-                read(IDLE_MODEL).getAsJsonObject("textures").get("dye"),
-                "the unlit look names the dye mask as the lit look does");
+        assertFalse(unlit.getAsJsonObject("textures").has("dye"));
         assertTrue(
                 unlit.has("ambientocclusion") && !unlit.get("ambientocclusion").getAsBoolean(),
                 "the unlit idle model sets \"ambientocclusion\": false");
         JsonObject lit = read(IDLE_MODEL);
         List<JsonObject> litBase = elementsWithSlot(lit, TEXTURE_SLOT);
-        List<JsonObject> litDye = elementsWithSlot(lit, DYE_SLOT);
         JsonArray elements = unlit.getAsJsonArray("elements");
-        assertEquals(
-                litBase.size() + litDye.size(),
-                elements.size(),
-                "the unlit look has only base and dye elements");
+        assertEquals(litBase.size(), elements.size());
         for (int i = 0; i < litBase.size(); i++) {
             assertEquals(litBase.get(i), elements.get(i), "unlit element " + i);
-        }
-        for (int i = 0; i < litDye.size(); i++) {
-            assertEquals(litDye.get(i), elements.get(litBase.size() + i), "unlit dye element " + i);
         }
         assertEquals(
                 textureFile(Identifier.parse(DARK_TEXTURE)), SequencerRenderer.LOOK.darkTexture());
     }
 
-    /**
-     * Each idle model shows the dye: one more element on the box and rotation of a base element for
-     * each cube with a face that holds dye mask pixels, every face of it on the dye mask with the
-     * dye's tint index, and no light emission. The dye mask is forced translucent, so a tint with
-     * no alpha (a Sequencer with no colour) draws nothing on the blue paint. No base or glow face
-     * takes a tint.
-     */
     @Test
-    void theDyeElementsNameTheDyeMaskWithTheTintAndLieOnBaseElements() throws IOException {
-        JsonObject model = read(IDLE_MODEL);
-        JsonObject dyeTexture = model.getAsJsonObject("textures").getAsJsonObject("dye");
-        assertNotNull(dyeTexture, "the idle model names no dye texture");
-        assertEquals(DYE_TEXTURE, dyeTexture.get("sprite").getAsString());
-        assertTrue(
-                dyeTexture.get("force_translucent").getAsBoolean(),
-                "the dye mask is not forced translucent");
-        List<JsonObject> base = elementsWithSlot(model, TEXTURE_SLOT);
-        List<JsonObject> dye = elementsWithSlot(model, DYE_SLOT);
-        assertFalse(dye.isEmpty(), "the idle model has no dye face");
-        for (JsonObject element : dye) {
-            assertFalse(element.has("light_emission"), "a dye element glows: " + element);
-            assertTrue(
-                    hasMatchingBase(element, base), "a dye element on no base element: " + element);
-            for (Map.Entry<String, JsonElement> face :
-                    element.getAsJsonObject("faces").entrySet()) {
-                JsonObject faceObject = face.getValue().getAsJsonObject();
-                assertTrue(faceObject.has("tintindex"), "an untinted dye face: " + element);
-                assertEquals(DYE_TINT_INDEX, faceObject.get("tintindex").getAsInt(), "" + element);
-            }
-        }
-        for (JsonElement element : model.getAsJsonArray("elements")) {
-            JsonObject cube = element.getAsJsonObject();
-            for (Map.Entry<String, JsonElement> face : cube.getAsJsonObject("faces").entrySet()) {
-                JsonObject faceObject = face.getValue().getAsJsonObject();
-                if (!DYE_SLOT.equals(faceObject.get("texture").getAsString())) {
-                    assertFalse(faceObject.has("tintindex"), "a tinted face off the dye: " + cube);
+    void bothIdleModelsLeaveAllDyeToTheRenderer() throws IOException {
+        for (String path : List.of(IDLE_MODEL, UNLIT_IDLE_MODEL)) {
+            var model = read(path);
+            assertFalse(model.getAsJsonObject("textures").has("dye"));
+            assertTrue(elementsWithSlot(model, DYE_SLOT).isEmpty());
+            for (var element : model.getAsJsonArray("elements")) {
+                var faces = element.getAsJsonObject().getAsJsonObject("faces");
+                for (var face : faces.entrySet()) {
+                    assertFalse(face.getValue().getAsJsonObject().has("tintindex"));
                 }
             }
         }
     }
 
-    /** The renderer's glow and dye layers and the idle model draw the same masks. */
     @Test
     void theRendererAndTheIdleModelUseTheSameLooks() throws IOException {
         Map<String, JsonElement> textures = read(IDLE_MODEL).getAsJsonObject("textures").asMap();
@@ -277,9 +245,7 @@ class SequencerIdleModelTest {
                         "projectnublar", "textures/block/sequencer_dark.png"),
                 SequencerRenderer.LOOK.darkTexture());
         assertEquals(
-                textureFile(
-                        Identifier.parse(
-                                textures.get("dye").getAsJsonObject().get("sprite").getAsString())),
+                Identifier.parse("projectnublar:textures/block/sequencer_dye_mask.png"),
                 SequencerRenderer.DYE_MASK);
     }
 

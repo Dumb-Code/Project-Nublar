@@ -8,9 +8,11 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -18,7 +20,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * P11. The kit, placement, rig, turbo and one completed job.
+ * P11. The kit, placement, rig, turbo and one completed job. The kit gives the parts of the lab's
+ * machines, and a base from it places its machine. It has no part of the test machine (F1.14 P13),
+ * so the scene brings those two parts itself.
  * <p>
  * {@code f110_p11_first_stone}: the Test Machine screen with one stone in the output slot and
  * remaining cobblestone in the input slot.
@@ -32,11 +36,11 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
         try (TestSingleplayerContext world = Fixture.createWorld(context)) {
             Fixture fixture = new Fixture(context, world);
             fixture.command("execute as @p at @s run projectnublar machine kit");
-            selectKitPart(fixture, partStack(TestMachine.BASE).getItem());
-            fixture.click(Fixture.MASTER.below(), Direction.UP);
+            requireNoTestParts(fixture);
+            placeKitBase(fixture);
+            fixture.placeBase(partStack(TestMachine.BASE));
             fixture.requireParts(1, false);
-            selectKitPart(fixture, partStack(TestMachine.TOP).getItem());
-            fixture.click(Fixture.MASTER, Direction.NORTH);
+            fixture.placeTop(partStack(TestMachine.TOP));
             fixture.requireParts(3, true);
             fixture.hold(ItemStack.EMPTY);
             fixture.open(Fixture.MASTER);
@@ -49,11 +53,33 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
         }
     }
 
+    private static void requireNoTestParts(Fixture fixture) {
+        fixture.world.getServer().runOnServer(server -> {
+            var inventory = fixture.world.getConnection().getServerPlayer().getInventory();
+            for (int part : new int[] {TestMachine.BASE, TestMachine.TOP}) {
+                Item item = partStack(part).getItem();
+                require(inventory.countItem(item) == 0, "The kit gave a part for tests: " + item);
+            }
+        });
+    }
+
+    /** Places the kit's Sequencer Base on the floor, then takes the machine away again. */
+    private static void placeKitBase(Fixture fixture) {
+        selectKitPart(fixture, BlockInit.SEQUENCER.partItems().getFirst().get());
+        fixture.click(Fixture.MASTER.below(), Direction.UP);
+        Fixture.waitForMachine(
+                fixture.context, Fixture.MASTER, BlockInit.SEQUENCER.block().get(), 1);
+        fixture.world.getServer().runOnServer(server ->
+                server.overworld().destroyBlock(Fixture.MASTER, false));
+        fixture.context.waitFor(client -> BlockPos.betweenClosedStream(
+                Fixture.MASTER, Fixture.MASTER.offset(-1, 1, 1))
+                .allMatch(pos -> client.level.getBlockState(pos).isAir()));
+    }
+
     /**
      * Selects the kit's one {@code part} in the hotbar. The kit gives the parts of every framework
-     * machine in registration order, and the test machine registers last, so its parts can land
-     * past the hotbar; such a part is swapped into the selected hotbar slot, as a player's
-     * number-key swap in the inventory screen does.
+     * machine in registration order, so a part can land past the hotbar; such a part is swapped
+     * into the selected hotbar slot, as a player's number-key swap in the inventory screen does.
      */
     private static void selectKitPart(Fixture fixture, Item part) {
         int slot = fixture.world.getServer().computeOnServer(server -> {

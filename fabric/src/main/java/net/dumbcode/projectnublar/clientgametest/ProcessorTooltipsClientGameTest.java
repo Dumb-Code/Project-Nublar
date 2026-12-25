@@ -40,11 +40,11 @@ import net.minecraft.world.level.material.Fluids;
  * own part.
  *
  * <p>Every picture shows the running screen: a cyan "Processing" chip with the time left ("2m 0s"
- * until a chip upgrade is in), the upper half of the arrow light with a soft cyan glow, some water
- * at the bottom of the gauge and the filter at the top left. Under the filter is its wear bar: a
- * yellow line over about half of a black line. The Nublar hover frame is a dark blue box with a
- * cyan border and white text; the vanilla frame is near black with a purple border. The screenshot
- * does not draw the mouse arrow.
+ * and "1m 30s" with the iron chip), the upper half of the arrow light with a soft cyan glow, some
+ * water at the bottom of the gauge and the filter at the top left. Under the filter is its wear
+ * bar: a yellow line over about half of a black line. The Nublar hover frame is a dark blue box
+ * with a cyan border and white text; the vanilla frame is near black with a purple border. The
+ * screenshot does not draw the mouse arrow.
  *
  * <ul>
  *   <li>{@code f13_p04_arrow.png}: the mouse is on the arrow at the top middle. There is no box or
@@ -68,6 +68,10 @@ public final class ProcessorTooltipsClientGameTest implements FabricClientGameTe
     private static final int CARRIED_ITEM = 9;
     private static final int HALF_WORN = 75;
     private static final int HALF_RUN = 2400;
+
+    /** One tick past the middle of the shorter run with the iron chip. */
+    private static final int CHIP_RUN = 1801;
+
     private static final int HALF_ARROW_ROWS = 10;
     private static final int FULL_WEAR_BAR = 13;
 
@@ -167,6 +171,8 @@ public final class ProcessorTooltipsClientGameTest implements FabricClientGameTe
                 "f13_p04_tank_installed",
                 TANK_TEXT);
         install(scene, SLOT_CHIP_UPGRADE, ItemInit.IRON_COMPUTER_CHIP.get());
+        // The chip counts from the next paid tick. The share of the work stays.
+        scene.advanceRunTo(CHIP_RUN);
         hoverSlot(
                 scene,
                 SLOT_CHIP_UPGRADE,

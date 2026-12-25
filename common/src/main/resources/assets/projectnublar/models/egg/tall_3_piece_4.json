@@ -3,6 +3,7 @@
     "shell": "projectnublar:item/egg/tall_3_shell",
     "stamp": "projectnublar:item/egg/tall_3_stamp",
     "crack_2": "projectnublar:item/egg/tall_3_crack_2",
+    "crack_2_highlight": "projectnublar:item/egg/tall_3_crack_2_highlight",
     "inner": "projectnublar:item/egg/tall_3_inner",
     "particle": "projectnublar:item/egg/tall_3_shell"
   },
@@ -45,6 +46,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            1.5,
+            1.66346154,
+            2.25,
+            2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        8.0,
+        -0.02,
+        6.48
+      ],
+      "to": [
+        9.52,
+        0.68,
+        6.48
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             1.5,
             1.66346154,
@@ -93,10 +118,10 @@
         "north": {
           "texture": "#stamp",
           "uv": [
-            16.0,
-            6.85714286,
+            0.0,
+            9.14285714,
             8.0,
-            0.0
+            16.0
           ]
         }
       }
@@ -115,6 +140,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            8.0,
+            3.50142045,
+            7.0,
+            2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        8.0,
+        0.68,
+        5.98
+      ],
+      "to": [
+        10.02,
+        3.7,
+        5.98
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             8.0,
             3.50142045,
@@ -164,9 +213,9 @@
           "texture": "#stamp",
           "uv": [
             8.0,
-            4.57142857,
-            6.0,
-            1.14285714
+            11.42857143,
+            10.0,
+            14.85714286
           ]
         }
       }
@@ -185,6 +234,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            7.0,
+            3.00426136,
+            6.75247525,
+            2.25852273
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        7.5,
+        1.2,
+        5.98
+      ],
+      "to": [
+        8.0,
+        2.7,
+        5.98
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             7.0,
             3.00426136,
@@ -233,10 +306,10 @@
         "north": {
           "texture": "#stamp",
           "uv": [
-            16.0,
+            0.0,
             8.0,
-            10.0,
-            6.85714286
+            6.0,
+            9.14285714
           ]
         }
       }
@@ -255,6 +328,30 @@
       "faces": {
         "north": {
           "texture": "#crack_2",
+          "uv": [
+            8.0,
+            3.75,
+            7.24752475,
+            3.50142045
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        8.5,
+        3.7,
+        5.98
+      ],
+      "to": [
+        10.02,
+        4.2,
+        5.98
+      ],
+      "faces": {
+        "north": {
+          "texture": "#crack_2_highlight",
           "uv": [
             8.0,
             3.75,
@@ -571,6 +668,30 @@
             1.66346154,
             1.5,
             2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        9.52,
+        -0.02,
+        6.48
+      ],
+      "to": [
+        9.52,
+        0.68,
+        8.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            0.75,
+            1.66346154,
+            1.5,
+            2.0
           ]
         }
       }
@@ -613,6 +734,30 @@
       "faces": {
         "east": {
           "texture": "#crack_2",
+          "uv": [
+            9.0,
+            3.25284091,
+            8.0,
+            2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        10.02,
+        0.68,
+        5.98
+      ],
+      "to": [
+        10.02,
+        3.2,
+        8.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#crack_2_highlight",
           "uv": [
             9.0,
             3.25284091,
@@ -665,6 +810,30 @@
             3.00426136,
             9.0,
             2.25852273
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        10.02,
+        1.2,
+        8.0
+      ],
+      "to": [
+        10.02,
+        2.7,
+        8.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            9.24752475,
+            3.00426136,
+            9.0,
+            2.25852273
           ]
         }
       }
@@ -707,6 +876,30 @@
       "faces": {
         "east": {
           "texture": "#crack_2",
+          "uv": [
+            8.24752475,
+            3.75,
+            8.0,
+            3.25284091
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        10.02,
+        3.2,
+        5.98
+      ],
+      "to": [
+        10.02,
+        4.2,
+        6.48
+      ],
+      "faces": {
+        "east": {
+          "texture": "#crack_2_highlight",
           "uv": [
             8.24752475,
             3.75,
@@ -1191,6 +1384,30 @@
             0.75,
             3.0,
             1.5
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        8.0,
+        -0.02,
+        6.48
+      ],
+      "to": [
+        9.52,
+        -0.02,
+        8.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            3.75,
+            0.75,
+            3.0,
+            1.5
           ]
         }
       }
@@ -1238,6 +1455,30 @@
             1.75247525,
             8.0,
             2.0
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        8.0,
+        0.68,
+        5.98
+      ],
+      "to": [
+        10.02,
+        0.68,
+        6.48
+      ],
+      "faces": {
+        "down": {
+          "texture": "#crack_2_highlight",
+          "uv": [
+            7.0,
+            1.75247525,
+            8.0,
+            2.0
           ]
         }
       }
@@ -1280,6 +1521,30 @@
       "faces": {
         "down": {
           "texture": "#crack_2",
+          "uv": [
+            7.75247525,
+            1.0,
+            8.0,
+            1.75247525
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        9.52,
+        0.68,
+        6.48
+      ],
+      "to": [
+        10.02,
+        0.68,
+        8.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#crack_2_highlight",
           "uv": [
             7.75247525,
             1.0,

@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.client.sequencer.SequencerScreenState;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
@@ -394,7 +395,7 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
             return machine.isPowered()
                     && !machine.isDark()
                     && !machine.screenOpen()
-                    && !machine.getBlockState().getValue(MachineBlock.ANIMATED)
+                    && hasRestLook(machine, dye)
                     && machine.dye().body() == dye
                     && MachineDyeCache.client().dye(MASTER).body() == dye;
         });
@@ -430,10 +431,12 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
             closed.compare(after, prefix + "after");
         }
         context.waitFor(client ->
-                !sequencer(client.level).screenOpen()
-                        && !sequencer(client.level)
-                                .getBlockState()
-                                .getValue(MachineBlock.ANIMATED));
+                !sequencer(client.level).screenOpen() && hasRestLook(sequencer(client.level), dye));
+    }
+
+    /** At rest a plain Sequencer is its block model, and a dyed one is drawn by its renderer. */
+    private static boolean hasRestLook(SequencerBlockEntity machine, @Nullable DyeColor dye) {
+        return machine.getBlockState().getValue(MachineBlock.ANIMATED) == (dye != null);
     }
 
     private static Colour door(
@@ -445,7 +448,7 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
             String name) {
         fixture.context.runOnClient(client -> {
             var machine = sequencer(client.level);
-            client.level.setTimeFromServer(machine.screenFlipGameTime() + ticks - 1);
+            ClientTime.set(client.level, machine.screenFlipGameTime() + ticks - 1);
             GeneratorLookClientGameTest.requireInView(client, MASTER);
             var state =
                     client.getBlockEntityRenderDispatcher()

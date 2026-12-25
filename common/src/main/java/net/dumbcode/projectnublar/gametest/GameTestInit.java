@@ -29,6 +29,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
+import net.dumbcode.projectnublar.gametest.machine.DyedLookGameTests;
+import net.dumbcode.projectnublar.gametest.machine.LabSpeedGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineKitGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
 
 /**
  * Registers every GameTest body as a vanilla test function ({@code projectnublar:<id>}). A test
@@ -1044,20 +1051,20 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
         TEST_FUNCTIONS.register("eachgeneratorstateplaysitsownsoundevent",
                 () -> GeneratorGameTests::eachGeneratorStatePlaysItsOwnSoundEvent);
-        TEST_FUNCTIONS.register("largegeneratorbaseloadsanf111save",
-                () -> GeneratorGameTests::largeGeneratorBaseLoadsAnF111Save);
-        TEST_FUNCTIONS.register("largegeneratorbasekeepsunknowncompoundkeys",
-                () -> GeneratorGameTests::largeGeneratorBaseKeepsUnknownCompoundKeys);
-        TEST_FUNCTIONS.register("largegeneratorbasesyncsthelititemtimesandnofuelstack",
-                () -> GeneratorGameTests::largeGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack);
-        TEST_FUNCTIONS.register("largegeneratorbasesyncswhenthenextsameitemlights",
-                () -> GeneratorGameTests::largeGeneratorBaseSyncsWhenTheNextSameItemLights);
-        TEST_FUNCTIONS.register("largegeneratorbaseplaysitssoundsatitsblock",
-                () -> GeneratorGameTests::largeGeneratorBasePlaysItsSoundsAtItsBlock);
-        TEST_FUNCTIONS.register("largegeneratorbasefeedsanewcablewithin20ticks",
-                () -> GeneratorGameTests::largeGeneratorBaseFeedsANewCableWithin20Ticks);
-        TEST_FUNCTIONS.register("largegeneratorbasesavespastanunencodablefuelstack",
-                () -> GeneratorGameTests::largeGeneratorBaseSavesPastAnUnencodableFuelStack);
+        TEST_FUNCTIONS.register("advancedgeneratorbaseloadsanf111save",
+                () -> GeneratorGameTests::advancedGeneratorBaseLoadsAnF111Save);
+        TEST_FUNCTIONS.register("advancedgeneratorbasekeepsunknowncompoundkeys",
+                () -> GeneratorGameTests::advancedGeneratorBaseKeepsUnknownCompoundKeys);
+        TEST_FUNCTIONS.register("advancedgeneratorbasesyncsthelititemtimesandnofuelstack",
+                () -> GeneratorGameTests::advancedGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack);
+        TEST_FUNCTIONS.register("advancedgeneratorbasesyncswhenthenextsameitemlights",
+                () -> GeneratorGameTests::advancedGeneratorBaseSyncsWhenTheNextSameItemLights);
+        TEST_FUNCTIONS.register("advancedgeneratorbaseplaysitssoundsatitsblock",
+                () -> GeneratorGameTests::advancedGeneratorBasePlaysItsSoundsAtItsBlock);
+        TEST_FUNCTIONS.register("advancedgeneratorbasefeedsanewcablewithin20ticks",
+                () -> GeneratorGameTests::advancedGeneratorBaseFeedsANewCableWithin20Ticks);
+        TEST_FUNCTIONS.register("advancedgeneratorbasesavespastanunencodablefuelstack",
+                () -> GeneratorGameTests::advancedGeneratorBaseSavesPastAnUnencodableFuelStack);
         // The "screen open" flag and the Sequencer's door (F1.4 Task 5).
         TEST_FUNCTIONS.register("anopenmenusetstheflagandasecondplayerkeepsit",
                 () -> MachineScreenFlagGameTests::anOpenMenuSetsTheFlagAndASecondPlayerKeepsIt);
@@ -2993,6 +3000,186 @@ public final class GameTestInit {
                 () -> JumpGameTests::aJumpEndsInTheTickInWhichTheBodyRisesIntoWater);
         TEST_FUNCTIONS.register("ajumpbesidewatergoeson",
                 () -> JumpGameTests::aJumpBesideWaterGoesOn);
+        TEST_FUNCTIONS.register("everyitemblockanimalandtabofthemodhasanenglishline",
+                () -> LanguageGameTests::everyItemBlockAnimalAndTabOfTheModHasAnEnglishLine);
+        TEST_FUNCTIONS.register("eachlabblockhasthemachinevalues",
+                () -> SolidBlockGameTests::eachLabBlockHasTheMachineValues);
+        TEST_FUNCTIONS.register("eachcablehasthecablevalues",
+                () -> SolidBlockGameTests::eachCableHasTheCableValues);
+        TEST_FUNCTIONS.register("fencepostsandwiresstillhavezero",
+                () -> SolidBlockGameTests::fencePostsAndWiresStillHaveZero);
+        TEST_FUNCTIONS.register("everyblockofthemodhasitsexpectedmapcolour",
+                () -> SolidBlockGameTests::everyBlockOfTheModHasItsExpectedMapColour);
+        TEST_FUNCTIONS.register("everystateofthelabblocksisclosedforlandpaths",
+                () -> SolidBlockGameTests::everyStateOfTheLabBlocksIsClosedForLandPaths);
+        TEST_FUNCTIONS.register("oneattacktickleavesasequencerstanding",
+                () -> SolidBlockGameTests::oneAttackTickLeavesASequencerStanding);
+        TEST_FUNCTIONS.register("apickaxebreaksasequencerfasterthanahandandbothdropeverypart",
+                () -> SolidBlockGameTests::aPickaxeBreaksASequencerFasterThanAHandAndBothDropEveryPart);
+        TEST_FUNCTIONS.register("abucketofwaterdoesnotreplaceacable",
+                () -> SolidBlockGameTests::aBucketOfWaterDoesNotReplaceACable);
+        TEST_FUNCTIONS.register("avillagerreachesabedbehindasequenceracablerowandanincubator",
+                () -> SolidBlockGameTests::aVillagerReachesABedBehindASequencerACableRowAndAnIncubator);
+        TEST_FUNCTIONS.register("theclimbposeofapartialtickistheposeofitsoneclockread",
+                () -> EggOpeningGameTests::theClimbPoseOfAPartialTickIsThePoseOfItsOneClockRead);
+        TEST_FUNCTIONS.register("abiomeonlyiniscavegivestheforestgroupunderaforest",
+                () -> FossilGameTests::aBiomeOnlyInIsCaveGivesTheForestGroupUnderAForest);
+        TEST_FUNCTIONS.register("abiomeonlyiniscavegivesnoneunderajungle",
+                () -> FossilGameTests::aBiomeOnlyInIsCaveGivesNoneUnderAJungle);
+        TEST_FUNCTIONS.register("foreveryvanillabiomethenewrulegivesthegroupoftheoldrule",
+                () -> FossilGameTests::forEveryVanillaBiomeTheNewRuleGivesTheGroupOfTheOldRule);
+        TEST_FUNCTIONS.register("lushcavesstillgivethecavegroup",
+                () -> FossilGameTests::lushCavesStillGiveTheCaveGroup);
+        TEST_FUNCTIONS.register("thedeepdarkgivesnogroup",
+                () -> FossilGameTests::theDeepDarkGivesNoGroup);
+        TEST_FUNCTIONS.register("anamberblockinamodcavestoresthegroupofthelandabove",
+                () -> FossilGameTests::anAmberBlockInAModCaveStoresTheGroupOfTheLandAbove);
+        TEST_FUNCTIONS.register("aprocessorsavewithoneslotmoredropsthatitematitsfirsttick",
+                () -> MachineFrameworkGameTests::aProcessorSaveWithOneSlotMoreDropsThatItemAtItsFirstTick);
+        TEST_FUNCTIONS.register("asecondsaveandloaddropsnothingmore",
+                () -> MachineFrameworkGameTests::aSecondSaveAndLoadDropsNothingMore);
+        TEST_FUNCTIONS.register("aloadandsavewithnotickkeepsthelostitem",
+                () -> MachineFrameworkGameTests::aLoadAndSaveWithNoTickKeepsTheLostItem);
+        TEST_FUNCTIONS.register("amachinebrokenbeforeitsfirsttickdropsthelostitem",
+                () -> MachineFrameworkGameTests::aMachineBrokenBeforeItsFirstTickDropsTheLostItem);
+        TEST_FUNCTIONS.register("asaveoftodayloadsandsaveswitheverykey",
+                () -> MachineFrameworkGameTests::aSaveOfTodayLoadsAndSavesWithEveryKey);
+        TEST_FUNCTIONS.register("anunknownaddedkeysurvivesaloadandasave",
+                () -> MachineFrameworkGameTests::anUnknownAddedKeySurvivesALoadAndASave);
+        TEST_FUNCTIONS.register("agoldchipreplacesanironchipinasequencerandtheironchipisintheinventory",
+                () -> MachineClickGameTests::aGoldChipReplacesAnIronChipInASequencerAndTheIronChipIsInTheInventory);
+        TEST_FUNCTIONS.register("thesamewithafullinventory",
+                () -> MachineClickGameTests::theSameWithAFullInventory);
+        TEST_FUNCTIONS.register("agoldchipfromastackof2inafullinventorymovesnothing",
+                () -> MachineClickGameTests::aGoldChipFromAStackOf2InAFullInventoryMovesNothing);
+        TEST_FUNCTIONS.register("anequalchipdoesnothing",
+                () -> MachineClickGameTests::anEqualChipDoesNothing);
+        TEST_FUNCTIONS.register("oneclickswapsonce",
+                () -> MachineClickGameTests::oneClickSwapsOnce);
+        TEST_FUNCTIONS.register("foreverymachinescreeneverykindofclickoneveryslotkeepseveryitem",
+                () -> MachineClickGameTests::forEveryMachineScreenEveryKindOfClickOnEverySlotKeepsEveryItem);
+        TEST_FUNCTIONS.register("acreativecloneaddsexactlytheclonedstack",
+                () -> MachineClickGameTests::aCreativeCloneAddsExactlyTheClonedStack);
+        TEST_FUNCTIONS.register("afossilblockinamodcavestoresthegroupofthelandabove",
+                () -> FossilGameTests::aFossilBlockInAModCaveStoresTheGroupOfTheLandAbove);
+        TEST_FUNCTIONS.register("ahopperunderabasicgeneratorwithcoaltakesnothing",
+                () -> GeneratorGameTests::aHopperUnderABasicGeneratorWithCoalTakesNothing);
+        TEST_FUNCTIONS.register("afteralavabucketburnedthehoppertakestheemptybucket",
+                () -> GeneratorGameTests::afterALavaBucketBurnedTheHopperTakesTheEmptyBucket);
+        TEST_FUNCTIONS.register("asurvivalbreakofeachcellgiveseverypartandeveryslotonce",
+                () -> MachineDropGameTests::aSurvivalBreakOfEachCellGivesEveryPartAndEverySlotOnce);
+        TEST_FUNCTIONS.register("anexplosionoverseveralcellsgiveseverypartandeveryslotonce",
+                () -> MachineDropGameTests::anExplosionOverSeveralCellsGivesEveryPartAndEverySlotOnce);
+        TEST_FUNCTIONS.register("aquestionforthedropsthenaremovalgiveseverypartandeveryslotonce",
+                () -> MachineDropGameTests::aQuestionForTheDropsThenARemovalGivesEveryPartAndEverySlotOnce);
+        TEST_FUNCTIONS.register("aquestionforthedropsalonechangesnothing",
+                () -> MachineDropGameTests::aQuestionForTheDropsAloneChangesNothing);
+        TEST_FUNCTIONS.register("amachineacrossachunkbordergiveseverypartonce",
+                () -> MachineDropGameTests::aMachineAcrossAChunkBorderGivesEveryPartOnce);
+        TEST_FUNCTIONS.register("aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime",
+                () -> ProcessorGameTests::aProcessorAt25PercentWithADiamondChipEndsAfter75PercentOfTheDiamondTime);
+        TEST_FUNCTIONS.register("ahundredchipswapsandasavegivenomoreprogressthantheticksthatpassed",
+                () -> ProcessorGameTests::aHundredChipSwapsAndASaveGiveNoMoreProgressThanTheTicksThatPassed);
+        TEST_FUNCTIONS.register("synthesisat25percentneeds75percentofthenewtime",
+                () -> SynthesisRunGameTests::synthesisAt25PercentNeeds75PercentOfTheNewTime);
+        TEST_FUNCTIONS.register("ahundredsynthesischipswapsandasavekeeponlypaidwork",
+                () -> SynthesisRunGameTests::aHundredSynthesisChipSwapsAndASaveKeepOnlyPaidWork);
+        TEST_FUNCTIONS.register("achangeddrivestillrestartssequencing",
+                () -> SynthesisRunGameTests::aChangedDriveStillRestartsSequencing);
+        TEST_FUNCTIONS.register("aprintat25percentneeds75percentofthenewtime",
+                () -> EggPrinterGameTests::aPrintAt25PercentNeeds75PercentOfTheNewTime);
+        TEST_FUNCTIONS.register("ahundredprinterchipswapsandasavekeeponlypaidwork",
+                () -> EggPrinterGameTests::aHundredPrinterChipSwapsAndASaveKeepOnlyPaidWork);
+        TEST_FUNCTIONS.register("aneggat25percentneeds75percentofthenewtime",
+                () -> IncubatorRunGameTests::anEggAt25PercentNeeds75PercentOfTheNewTime);
+        TEST_FUNCTIONS.register("ahundredbulbswapsandasavekeeponlypaidwork",
+                () -> IncubatorRunGameTests::aHundredBulbSwapsAndASaveKeepOnlyPaidWork);
+        TEST_FUNCTIONS.register("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone",
+                () -> IncubatorRunGameTests::manySwapsWithASaveAndALoadAtHalfATickGiveNoProgressAndLoseNone);
+        TEST_FUNCTIONS.register("aclientcopyrecoverstheheadturncompletedwhileculled",
+                () -> BodyRuleGameTests::aClientCopyRecoversTheHeadTurnCompletedWhileCulled);
+        TEST_FUNCTIONS.register("aredbodycomesbackafterabreakandarebuild",
+                () -> DyedItemGameTests::aRedBodyComesBackAfterABreakAndARebuild);
+        TEST_FUNCTIONS.register("ablueglasscomesbackwithitsglasspart",
+                () -> DyedItemGameTests::aBlueGlassComesBackWithItsGlassPart);
+        TEST_FUNCTIONS.register("abasewitharedbodyandalidfromablueglassmachinegiveredandblue",
+                () -> DyedItemGameTests::aBaseWithARedBodyAndALidFromABlueGlassMachineGiveRedAndBlue);
+        TEST_FUNCTIONS.register("aplainmachinegivesabasewithnocomponent",
+                () -> DyedItemGameTests::aPlainMachineGivesABaseWithNoComponent);
+        TEST_FUNCTIONS.register("adyedbasedoesnotstackwithaplainone",
+                () -> DyedItemGameTests::aDyedBaseDoesNotStackWithAPlainOne);
+        TEST_FUNCTIONS.register("aglasspartwithonlyaglasscolourhasglassdyeandthebasehasnone",
+                () -> DyedItemGameTests::aGlassPartWithOnlyAGlassColourHasGlassDyeAndTheBaseHasNone);
+        TEST_FUNCTIONS.register("abreakatapartcellandanexplosionkeepthecolours",
+                () -> DyedItemGameTests::aBreakAtAPartCellAndAnExplosionKeepTheColours);
+        TEST_FUNCTIONS.register("acreativemachineitemandpickblockareplain",
+                () -> DyedItemGameTests::aCreativeMachineItemAndPickBlockArePlain);
+        TEST_FUNCTIONS.register("thecontentsstilldroponce",
+                () -> DyedItemGameTests::theContentsStillDropOnce);
+        TEST_FUNCTIONS.register("abasicgeneratornamednorthfencekeepsitsdyeanditsname",
+                () -> GeneratorGameTests::aBasicGeneratorNamedNorthFenceKeepsItsDyeAndItsName);
+        TEST_FUNCTIONS.register("aplainbasicgeneratorgivesaplainitem",
+                () -> GeneratorGameTests::aPlainBasicGeneratorGivesAPlainItem);
+        TEST_FUNCTIONS.register("eachmachineendsaruninitstimedividedbythefactor",
+                () -> LabSpeedGameTests::eachMachineEndsARunInItsTimeDividedByTheFactor);
+        TEST_FUNCTIONS.register("eachmachineusesthesameenergyperrun",
+                () -> LabSpeedGameTests::eachMachineUsesTheSameEnergyPerRun);
+        TEST_FUNCTIONS.register("theincubatorusesthesameplantmatterperrun",
+                () -> LabSpeedGameTests::theIncubatorUsesTheSamePlantMatterPerRun);
+        TEST_FUNCTIONS.register("withtoolittlepoweramachineslowsdownasbefore",
+                () -> LabSpeedGameTests::withTooLittlePowerAMachineSlowsDownAsBefore);
+        TEST_FUNCTIONS.register("asequenceratfactor10paysitswholedraw",
+                () -> LabSpeedGameTests::aSequencerAtFactor10PaysItsWholeDraw);
+        TEST_FUNCTIONS.register("aprocessorrunof48000ticksshowsitstimeleft",
+                () -> LabSpeedGameTests::aProcessorRunOf48000TicksShowsItsTimeLeft);
+        TEST_FUNCTIONS.register("theprocessorsticksleftholdthefactor",
+                () -> LabSpeedGameTests::theProcessorsTicksLeftHoldTheFactor);
+        TEST_FUNCTIONS.register("energyabovealoweredbufferstaysthroughasaveandaload",
+                () -> LabSpeedGameTests::energyAboveALoweredBufferStaysThroughASaveAndALoad);
+        TEST_FUNCTIONS.register("atthetopplantmatterrateandfactor10eachticktakes10units",
+                () -> LabSpeedGameTests::atTheTopPlantMatterRateAndFactor10EachTickTakes10Units);
+        TEST_FUNCTIONS.register("asavewithonlytheolddrainkeyloadsitsshare",
+                () -> IncubatorSupplyGameTests::aSaveWithOnlyTheOldDrainKeyLoadsItsShare);
+        TEST_FUNCTIONS.register("adestroyedpouchwith3stacksdropsexactlythese3stacksonceandnopouch",
+                () -> FossilGameTests::aDestroyedPouchWith3StacksDropsExactlyThese3StacksOnceAndNoPouch);
+        TEST_FUNCTIONS.register("amoveduringaturnsendstheshownangleandaremovaldoesnot",
+                () -> IncubatorArmGameTests::aMoveDuringATurnSendsTheShownAngleAndARemovalDoesNot);
+        TEST_FUNCTIONS.register("thekitholdseveryupgradethatamachinetakes",
+                () -> MachineKitGameTests::theKitHoldsEveryUpgradeThatAMachineTakes);
+        TEST_FUNCTIONS.register("thekitholdstheironthegoldandthediamondfilter",
+                () -> MachineKitGameTests::theKitHoldsTheIronTheGoldAndTheDiamondFilter);
+        TEST_FUNCTIONS.register("thekitholdsnodevitem",
+                () -> MachineKitGameTests::theKitHoldsNoDevItem);
+        TEST_FUNCTIONS.register("thekitholdsnopartofthetestmachine",
+                () -> MachineKitGameTests::theKitHoldsNoPartOfTheTestMachine);
+        TEST_FUNCTIONS.register("everynublarblockwithablockentityisintherelocationtag",
+                () -> RelocationTagGameTests::everyNublarBlockWithABlockEntityIsInTheRelocationTag);
+        TEST_FUNCTIONS.register("bothoresareinthecommonoretag",
+                () -> RelocationTagGameTests::bothOresAreInTheCommonOreTag);
+        TEST_FUNCTIONS.register("adyedsequencerandeggprinterkeeptheirrendereratrest",
+                () -> DyedLookGameTests::aDyedSequencerAndEggPrinterKeepTheirRendererAtRest);
+        TEST_FUNCTIONS.register("amachinewithnodyegoestoitsidlemodel",
+                () -> DyedLookGameTests::aMachineWithNoDyeGoesToItsIdleModel);
+        TEST_FUNCTIONS.register("awetspongebringstheidlemodelback",
+                () -> DyedLookGameTests::aWetSpongeBringsTheIdleModelBack);
+        TEST_FUNCTIONS.register("abasicgeneratorsetsandclearsdyedwithitsdye",
+                () -> DyedLookGameTests::aBasicGeneratorSetsAndClearsDyedWithItsDye);
+        TEST_FUNCTIONS.register("adyedbasicgeneratoritemplacesadyedblock",
+                () -> DyedLookGameTests::aDyedBasicGeneratorItemPlacesADyedBlock);
+        TEST_FUNCTIONS.register("theplatformblendstartsagainwhenaprintends",
+                () -> EggPrinterGameTests::thePlatformBlendStartsAgainWhenAPrintEnds);
+        TEST_FUNCTIONS.register("apausedprintkeepsitsneedleflag",
+                () -> EggPrinterGameTests::aPausedPrintKeepsItsNeedleFlag);
+        TEST_FUNCTIONS.register("thehitboxissetbeforethecheckoftheplaceandafterasync",
+                () -> PlacedEggGameTests::theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync);
+        TEST_FUNCTIONS.register("amalerexclimbsoutusingthemalebounds",
+                () -> PlacedEggGameTests::aMaleRexClimbsOutUsingTheMaleBounds);
+        TEST_FUNCTIONS.register("abrokenplacedeggsendsbitswiththetintofitsspecies",
+                () -> PlacedEggGameTests::aBrokenPlacedEggSendsBitsWithTheTintOfItsSpecies);
+        TEST_FUNCTIONS.register("twospecieswithoneeggmodelsendtwotints",
+                () -> PlacedEggGameTests::twoSpeciesWithOneEggModelSendTwoTints);
+        TEST_FUNCTIONS.register("abrokenprintsendsbitswiththetintofitsspecies",
+                () -> EggPrinterGameTests::aBrokenPrintSendsBitsWithTheTintOfItsSpecies);
         // The test tools of F2.2 and the feeder scan at the edge of the loaded land.
         TEST_FUNCTIONS.register("thegametestserverrunswithapathbudgetofonethousand",
                 () -> TestToolGameTests::theGameTestServerRunsWithAPathBudgetOfOneThousand);
@@ -3550,6 +3737,9 @@ public final class GameTestInit {
 
     /** Hands the test functions to the loader's registry; {@code ProjectNublar.init()} calls it. */
     public static void loadClass() {
+        TEST_FUNCTIONS.register(
+                "astackofplantmatterpaysfor32ticksatdoublespeed",
+                () -> LabSpeedGameTests::aStackOfPlantMatterPaysFor32TicksAtDoubleSpeed);
         TEST_FUNCTIONS.register();
         // F2.2: the path searches and the capacity of a herd.
         TEST_FUNCTIONS.register("afarmemberwithgapsofuptotwentyticksbetweenasksstillgetsitsfallbackpath",

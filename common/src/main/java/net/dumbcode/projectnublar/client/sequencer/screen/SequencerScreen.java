@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.machine.FocusTip;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.container.CloneDisplaySlot;
 import net.dumbcode.projectnublar.gui.TextFit;
@@ -139,6 +141,9 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     /** The mouse button whose release belongs to a click that only closed the pop-up. */
     private int swallowedButton = NO_BUTTON;
 
+    /** Mouse motion alone does not change Minecraft's last input type. */
+    private boolean keyboardTips;
+
     private int currentTab = TAB_SEQUENCE;
     private boolean narrow;
     private int frameX;
@@ -199,6 +204,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     @Override
     protected void init() {
         super.init();
+        this.keyboardTips = isLastInputKeyboard();
         this.pageWidgets.clear();
         this.covered.uncover();
         this.narrow = SequencerFrameLayout.isNarrow(this.width);
@@ -439,6 +445,16 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         this.marker.extract(graphics);
     }
 
+    @Override
+    protected @Nullable FocusTip contentFocusTip() {
+        if (!this.keyboardTips || showInventory()) {
+            return null;
+        }
+        return getFocused() instanceof ScrollingRows<?> list
+                ? list.focusTip()
+                : this.pages.get(this.currentTab).focusTip();
+    }
+
     /**
      * Returns the full name of a tab whose name is cut, else the shown page's text. An open slot
      * pop-up covers both, so there is no text then.
@@ -598,12 +614,19 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         }
     }
 
+    @Override
+    public void mouseMoved(double x, double y) {
+        this.keyboardTips = false;
+        super.mouseMoved(x, y);
+    }
+
     /**
      * Gives a click to the open pop-up first ({@link #endsAtPopup}). With no pop-up open, the shown
      * page and the widgets take the click, and a widget under a right press holds its drag.
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        this.keyboardTips = false;
         // A new press of the button: the release of the last one never came (a loading overlay).
         this.rightDrag.press(event, null);
         if (event.button() == this.swallowedButton) {
@@ -635,10 +658,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 return false;
             }
             case OPEN_TAB -> selectTab(tab);
-            case CLOSE, CLOSE_AND_PASS -> {
-                closePopup();
-                this.pages.get(this.currentTab).onShown();
-            }
+            case CLOSE, CLOSE_AND_PASS -> dismissPopup();
         }
         if (click == SequencerFrameLayout.PopupClick.CLOSE_AND_PASS) {
             return false;
@@ -663,10 +683,37 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         this.popup.close(this.frameSeconds);
     }
 
-    /** Gives a key to the shown page first: vanilla's Esc would close the screen at once. */
+    private void dismissPopup() {
+        closePopup();
+        this.pages.get(this.currentTab).onShown();
+    }
+
+    /** Returns true for Escape or the player's inventory key. */
+    static boolean isCloseKey(KeyEvent event) {
+        return isCloseKey(event, key -> Minecraft.getInstance().options.keyInventory.matches(key));
+    }
+
+    static boolean isCloseKey(KeyEvent event, Predicate<KeyEvent> inventoryKey) {
+        return event.isEscape() || inventoryKey.test(event);
+    }
+
+    /** Closes only the top window, even when a focused widget also uses the inventory key. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return this.pages.get(this.currentTab).keyPressed(event) || super.keyPressed(event);
+        this.keyboardTips = true;
+        boolean closeKey = isCloseKey(event);
+        if (closeKey && showInventory()) {
+            dismissPopup();
+            return true;
+        }
+        if (this.pages.get(this.currentTab).keyPressed(event)) {
+            return true;
+        }
+        if (closeKey) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
     }
 
     @Override
@@ -702,6 +749,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        this.keyboardTips = false;
         Optional<GuiEventListener> child = getChildAt(mouseX, mouseY);
         return child.isPresent()
                 ? child.get().mouseScrolled(mouseX, mouseY, scrollX, scrollY)

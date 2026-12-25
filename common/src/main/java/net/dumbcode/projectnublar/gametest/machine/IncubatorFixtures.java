@@ -517,8 +517,7 @@ public final class IncubatorFixtures {
 
     /** Sets the plant matter use so that the next unit goes after this many paid ticks. */
     static void setTicksToUnit(GameTestHelper helper, IncubatorBlockEntity incubator, int ticks) {
-        // Each paid tick counts the two units per minute, and a unit goes at 1,200.
-        setNumber(helper, incubator, "drain", 1200 - 2 * ticks);
+        setNumber(helper, incubator, "drain_milli", 1_200_000 - 2000 * ticks);
     }
 
     /** Sets a count of one egg: {@code stall} or {@code turn_wait}. */
@@ -569,25 +568,33 @@ public final class IncubatorFixtures {
     }
 
     /**
-     * Changes whole numbers of the server file as an edit of the file does, runs the checks and
-     * puts the old values back, all in this tick. Each change wakes every machine, so such a test
-     * has a batch of its own: others count the checks of a machine that sleeps.
+     * Changes numbers of the server file as an edit of the file does, runs the checks and puts the
+     * old values back, all in this tick. Each change wakes every machine, so such a test has a
+     * batch of its own: others count the checks of a machine that sleeps.
      *
      * @param values the new values by their path in the file
      */
-    static void withServerValues(Map<String, Integer> values, Runnable checks) {
-        Map<ModConfigSpec.IntValue, Integer> before = new HashMap<>();
+    static void withServerValues(Map<String, ? extends Number> values, Runnable checks) {
+        List<Runnable> resets = new ArrayList<>();
         try {
             for (var change : values.entrySet()) {
-                ModConfigSpec.IntValue value =
-                        NublarConfig.SERVER_SPEC.getValues().get(change.getKey());
-                before.put(value, value.getAsInt());
-                value.set(change.getValue());
+                Object entry = NublarConfig.SERVER_SPEC.getValues().get(change.getKey());
+                if (entry instanceof ModConfigSpec.DoubleValue value) {
+                    double before = value.getAsDouble();
+                    resets.add(() -> value.set(before));
+                    value.set(change.getValue().doubleValue());
+                } else if (entry instanceof ModConfigSpec.IntValue value) {
+                    int before = value.getAsInt();
+                    resets.add(() -> value.set(before));
+                    value.set(change.getValue().intValue());
+                } else {
+                    throw new IllegalArgumentException("No number at " + change.getKey());
+                }
             }
             RuleReloads.changed();
             checks.run();
         } finally {
-            before.forEach((value, old) -> value.set(old));
+            resets.forEach(Runnable::run);
             RuleReloads.changed();
         }
     }

@@ -6,13 +6,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Counts the loads and reloads of the rules that a Sequencer's Edit tab reads (F1.5b Task 16,
- * D927): the server config file, the species data and the gene data. Each loader calls {@link
- * #changed} at each load and reload of the server file; {@code SpeciesRegistry.replace} and the
- * gene data load call it too. No value is compared: a reload is rare, and each one counts. The
- * count only grows, so a Sequencer adds it to its view version and keeps no "last seen" value. Each
- * machine compares it with the count at its last rules check, so that a changed server file also
- * reaches a machine that sleeps.
+ * Counts each load and reload of the server and common config files, species data and gene data.
+ * Both loaders call {@link #changed} once per file event, even when the values stay the same. The
+ * common file can load before the server file and the species data.
+ *
+ * <p>Each machine compares this count with its last rules check. A sleeping machine can then start
+ * as soon as it has enough supplies under a new rule. The Sequencer also adds the count to its Edit
+ * view version (D927).
  *
  * <p>Thread-safe: a config reload can come from the file watcher's thread, and the server thread
  * reads the count. The listeners run on the thread that calls {@link #changed}, after the count has

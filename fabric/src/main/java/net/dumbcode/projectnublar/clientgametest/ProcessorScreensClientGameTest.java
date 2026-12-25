@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_FILTER;
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_INPUT;
+import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_TANK_UPGRADE;
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_TEST_TUBE;
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.WATER_STEPS;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
@@ -17,6 +18,7 @@ import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.clientgametest.Pictures.Pixel;
 import net.dumbcode.projectnublar.clientgametest.Pictures.PixelBox;
@@ -36,6 +38,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -112,6 +115,18 @@ import net.minecraft.world.phys.Vec3;
  *       glass of the left screen, in place of the painted skull.
  *   <li>{@code f14c_p12_left_screen_skull_again}: the painted skull back, equal to the first.
  * </ul>
+ *
+ * <p>F1.14:
+ *
+ * <ul>
+ *   <li>{@code f114_p33_side_east} and {@code f114_p33_side_west}: the two sides of a Processor
+ *       with no tank upgrade. No thin plate hangs loose in the air beside the housing (P33). In
+ *       code: no corner of the drawn model is where the spout of the Diamond tanks is, and with a
+ *       Diamond Tank Upgrade some are.
+ *   <li>{@code f114_p34_screens}: the left and the right screen from near, idle with power. The
+ *       pictures fill their frames, with no light edge of the housing that shines through (P34).
+ *       Thin black lines at the edges are known and stay open.
+ * </ul>
  */
 public final class ProcessorScreensClientGameTest implements FabricClientGameTest {
     /** The meter indexes of {@code ProcessorScreens}: progress, then water. */
@@ -174,6 +189,21 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
     /** The picture pixels added round the glass for the soft edge of a drawn face. */
     private static final int EDGE_PIXELS = 2;
 
+    /** How far the camera of the side pictures stands from the west end of the master cell. */
+    private static final double SIDE_VIEW_BLOCKS = 4.5;
+
+    /** The share of the way from the screens to the close camera, for a nearer one. */
+    private static final double NEAR_SHARE = 0.6;
+
+    /**
+     * The spout in processor.geo.json, at the model's x 17.5 to 23.5, y 10 to 14 and z 12.975 to
+     * 13, on either side of the master cell and from its corner. No other cube has a corner here.
+     */
+    private static final List<AABB> SPOUT =
+            List.of(
+                    new AABB(-0.99, 0.61, 1.295, -0.57, 0.89, 1.325),
+                    new AABB(1.57, 0.61, 1.295, 1.99, 0.89, 1.325));
+
     /** The field of view of the close pictures, the least that the game allows. */
     private static final int CLOSE_UP_FOV = 30;
 
@@ -186,17 +216,71 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
             ProcessorScene scene = new ProcessorScene(context, world);
             ScreenFrames frames = frames(scene);
             scene.place(MASTER);
+            try (Restore _ = scene.hideReadouts()) {
+                // Before the Creative Generator, which stands in the view from the east.
+                showBaseSides(scene);
+            }
             scene.power(MASTER);
             try (Restore _ = scene.hideReadouts();
                     Restore _ = closeUp(frames)) {
                 showIdle(scene, frames, WATER_STEPS / 2, "f12_p8_idle_half_tank");
                 showIdle(scene, frames, WATER_STEPS, "f12_p8_idle_full_tank");
+                showScreensFromNear(scene);
                 showFossilOnScreen(scene, frames);
                 showWork(scene, frames);
                 showStopped(scene, frames);
                 showNoPower(scene, frames);
             }
         }
+    }
+
+    /** P33: the spout of the Diamond tanks shows only with them. */
+    private static void showBaseSides(ProcessorScene scene) {
+        for (String side : List.of("east", "west")) {
+            double away = side.equals("east") ? SIDE_VIEW_BLOCKS : 1 - SIDE_VIEW_BLOCKS;
+            scene.scene.view(
+                    MASTER.getX() + away,
+                    MASTER.getY() + 0.5,
+                    MASTER.getZ() + 0.5,
+                    MASTER.getX() + 0.5,
+                    MASTER.getY() + 0.5,
+                    MASTER.getZ() + 1.0);
+            scene.context.waitTicks(SETTLE_TICKS);
+            requireSpout(scene, false);
+            scene.capture("f114_p33_side_" + side);
+        }
+        setTank(scene, new ItemStack(ItemInit.DIAMOND_TANK_UPGRADE.get()), 3);
+        requireSpout(scene, true);
+        setTank(scene, ItemStack.EMPTY, 0);
+        requireSpout(scene, false);
+    }
+
+    private static void setTank(ProcessorScene scene, ItemStack upgrade, int tier) {
+        scene.change(machine -> machine.setItem(SLOT_TANK_UPGRADE, upgrade));
+        scene.context.waitFor(
+                client -> processor(client.level).tier(ProcessorMachine.TANK_UPGRADE) == tier,
+                SYNC_TIMEOUT_TICKS);
+        scene.context.waitTicks(2);
+    }
+
+    private static void requireSpout(ProcessorScene scene, boolean expected) {
+        int corners =
+                scene.context.computeOnClient(client -> {
+                    DrawnMachine drawn = DrawnMachine.of(client, MASTER);
+                    return SPOUT.stream().mapToInt(box -> drawn.cornersIn(box).length).sum();
+                });
+        require(
+                corners > 0 == expected,
+                "The spout of the Diamond tanks has " + corners + " drawn corners");
+    }
+
+    /** P34: both screens from near. */
+    private static void showScreensFromNear(ProcessorScene scene) {
+        Vec3 eye = CLOSE_UP_TARGET.lerp(CLOSE_UP_EYE, NEAR_SHARE);
+        scene.scene.view(
+                eye.x, eye.y, eye.z, CLOSE_UP_TARGET.x, CLOSE_UP_TARGET.y, CLOSE_UP_TARGET.z);
+        scene.context.waitTicks(SETTLE_TICKS);
+        scene.capture("f114_p34_screens");
     }
 
     /** Returns the frames of the Processor at {@code MASTER}, with its whole front in view. */

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "projectnublar:basic_generator",
+    "I": "#c:ingots/iron",
+    "O": "#c:ingots/gold",
+    "X": "#c:storage_blocks/redstone"
+  },
+  "pattern": [
+    "OOO",
+    "BXB",
+    "III"
+  ],
+  "result": {
+    "id": "projectnublar:advanced_generator"
+  }
+}

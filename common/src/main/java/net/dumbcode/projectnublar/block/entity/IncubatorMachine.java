@@ -97,6 +97,7 @@ public final class IncubatorMachine {
                     .part(new MachinePart("lid", "cover", 1 << NEST, shape(LID)))
                     .part(new MachinePart("arm_base", "arm_base", 1 << LID, shape(ARM_BASE)))
                     .part(new MachinePart("arm", "RoboticHand1", 1 << ARM_BASE, shape(ARM)))
+                    .glassPart(LID)
                     .layout(LAYOUT)
                     .upgrade(BULB)
                     .upgrade(CONTAINER)
@@ -137,6 +138,7 @@ public final class IncubatorMachine {
             // An egg goes on the bed by a click on the bed, never through its slot.
             builder.slot(
                     new SlotEntry(
+                            "egg_" + (place + 1),
                             SLOT_FIRST_EGG + place,
                             BED_CORNER,
                             BED_CORNER,
@@ -148,6 +150,7 @@ public final class IncubatorMachine {
         }
         return builder.slot(
                         new SlotEntry(
+                                "plant_matter",
                                 SLOT_PLANT_MATTER,
                                 7,
                                 110,
@@ -163,6 +166,7 @@ public final class IncubatorMachine {
 
     private static SlotEntry upgradeSlot(UpgradeSlot upgrade, int x) {
         return new SlotEntry(
+                upgrade.name(),
                 upgrade.slot(),
                 x,
                 109,
@@ -217,12 +221,13 @@ public final class IncubatorMachine {
                             Shapes.box(-1.0625, 1.5625, -0.0625, 0.0625, 1.8125, 1.0625),
                             Shapes.box(-0.8125, 1.8125, 0.1875, -0.1875, 1.9375, 0.8125));
             case ARM_BASE ->
-                    // The last two follow the brace that leans from the tower to the pedestal.
+                    // Two boxes follow the brace. The screen uses the existing grid planes.
                     List.of(
                             Shapes.box(-0.0625, 0, 0.25, 0.8125, 0.25, 0.75),
                             Shapes.box(0.4375, 0.25, 0.3125, 0.75, 1.1875, 0.6875),
                             Shapes.box(0.125, 0.25, 0.3125, 0.4375, 0.5625, 0.6875),
-                            Shapes.box(0.3125, 0.5625, 0.3125, 0.4375, 1, 0.6875));
+                            Shapes.box(0.3125, 0.5625, 0.3125, 0.4375, 1, 0.6875),
+                            Shapes.box(0.4375, 0.5625, 0.0625, 0.75, 1.0625, 0.3125));
             case ARM ->
                     List.of(
                             Shapes.box(0.4375, 1.1875, 0.25, 0.75, 1.4375, 0.875),

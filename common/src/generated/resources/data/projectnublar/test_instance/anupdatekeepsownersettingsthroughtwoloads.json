@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anupdatekeepsownersettingsthroughtwoloads",
+  "function": "projectnublar:anupdatekeepsownersettingsthroughtwoloads",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

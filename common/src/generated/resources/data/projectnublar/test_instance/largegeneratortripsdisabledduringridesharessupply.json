@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:largegeneratortripsdisabledduringridesharessupply",
-  "function": "projectnublar:largegeneratortripsdisabledduringridesharessupply",
-  "max_ticks": 6,
-  "structure": "projectnublar:herd_arena"
-}

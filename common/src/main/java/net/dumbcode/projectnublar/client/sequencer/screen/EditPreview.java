@@ -5,6 +5,7 @@ import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -18,7 +19,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -258,22 +258,16 @@ final class EditPreview {
         return Math.floorMod((long) Math.floor(nowSeconds / STATIC_FRAME_SECONDS), STATIC_FRAMES);
     }
 
-    /**
-     * Fits the species chip beside the colour window: the whole text, or the name alone when the
-     * DNA percent does not fit too. The whole text then shows on hover, as for a cut text.
-     *
-     * @param text the name with the DNA percent
-     * @param name the species' name
-     * @param maxWidth the room of the text in GUI pixels
-     * @param font the font that draws the text
-     */
-    static FittedText nameBeforePercent(Component text, Component name, int maxWidth, Font font) {
-        FittedText whole = FittedText.of(text, maxWidth, font, false);
-        if (!whole.cut()) {
-            return whole;
-        }
-        FittedText alone = FittedText.of(name, maxWidth, font, false);
-        return new FittedText(text, alone.shown(), alone.width(), true);
+    /** Keeps the separator and the percent together, even when only the ellipsis fits before it. */
+    static Component percent(int dnaPercent) {
+        return Component.translatableWithFallback(KEY + "percent", " · %s%%", dnaPercent);
+    }
+
+    static FittedText fitTitle(Component name, Component suffix, int room, Font font) {
+        FittedText fitted = FittedText.of(name, room - font.width(suffix), font, false);
+        Component shown = fitted.shown().copy().append(suffix);
+        Component full = fitted.cut() ? name.copy().append(suffix) : shown;
+        return new FittedText(full, shown, font.width(shown), fitted.cut());
     }
 
     /** Places the preview on the page at its left top corner. Call it on open and on resize. */
@@ -322,9 +316,9 @@ final class EditPreview {
         refitTexts();
     }
 
-    /** Takes Esc while the Inspect view is open, closes the view and returns true; else false. */
-    boolean keyPressed(KeyEvent event) {
-        if (this.inspecting && event.isEscape()) {
+    /** Takes a close key only while Inspect covers the page. */
+    boolean keyPressed(boolean closeKey) {
+        if (this.inspecting && closeKey) {
             setInspecting(false);
             return true;
         }
@@ -352,16 +346,18 @@ final class EditPreview {
 
     /**
      * Shows the animal of a model from this frame on: the base dinosaur with the candidate genome,
-     * censored below the DNA that the drive allows. A new model, drive or censor value shows again;
-     * a new gene table (a {@code /reload}) rebuilds the animal's size, which no tick of this animal
-     * would do. A new base, or none, starts a new view. Allocates nothing while nothing changes.
+     * censored below the DNA that the drive allows. A new model, drive, layer sex or censor value
+     * shows again. A new gene table (a {@code /reload}) rebuilds the animal's size, which no tick
+     * of this animal would do. A new base, or none, starts a new view. Allocates nothing while
+     * nothing changes.
      *
      * @param model the page's model of the candidate
      * @param drive the drive in the slot
      * @param censorBelow the value of {@code editing.preview_censor_below}
+     * @param layerGender the sex of a layer of one sex on Random, otherwise null
      */
-    void follow(EditModel model, DriveData drive, int censorBelow) {
-        if (this.subject.showsAgain(model, drive, censorBelow)) {
+    void follow(EditModel model, DriveData drive, int censorBelow, @Nullable Gender layerGender) {
+        if (this.subject.showsAgain(model, drive, censorBelow, layerGender)) {
             show(model, drive, censorBelow);
         }
         if (this.subject.followsGeneTable()) {
@@ -455,9 +451,18 @@ final class EditPreview {
                                 this.font,
                                 false)
                         : FittedText.EMPTY;
-        int zoomRoom = zoomed ? zoomChipWidth() + CHIP_GAP : 0;
         int chipRoom = roomWidth - chipInset() - SWATCH_CHIP_TEXT_X - CHIP_TEXT_X - CHIP_INSET;
-        this.chip = this.subject.base() == null ? FittedText.EMPTY : fitChip(chipRoom - zoomRoom);
+        if (this.subject.base() == null) {
+            this.chip = FittedText.EMPTY;
+        } else {
+            Component suffix = percent(this.dnaPercent);
+            int room = chipRoom - (zoomed ? zoomChipWidth() + CHIP_GAP : 0);
+            this.chip = fitTitle(this.species, suffix, room, this.font);
+            if (zoomed && this.chip.width() > room) {
+                this.zoomChip = FittedText.EMPTY;
+                this.chip = fitTitle(this.species, suffix, chipRoom, this.font);
+            }
+        }
         this.hint =
                 FittedText.of(
                         this.inspecting ? INSPECT_HINT : HINT,
@@ -466,17 +471,6 @@ final class EditPreview {
                         false);
         this.hand.setMessage(this.chip.full());
         this.hand.setUsage(this.hint.full());
-    }
-
-    private FittedText fitChip(int room) {
-        if (this.inspecting) {
-            Component text = Component.translatable(KEY + "inspect_chip", this.species);
-            return FittedText.of(text, room, this.font, false);
-        }
-        Component text = Component.translatable(KEY + "chip", this.species, this.dnaPercent);
-        return this.colourOpen.getAsBoolean()
-                ? nameBeforePercent(text, this.species, room, this.font)
-                : FittedText.of(text, room, this.font, false);
     }
 
     /** Returns the room that the buttons take from the hint; the pause button keeps its place. */

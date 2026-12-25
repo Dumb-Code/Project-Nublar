@@ -89,6 +89,9 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
     private static final double MAX_HATCH_OFFSET_BLOCKS = 0.5;
     private static final double SPEED_PERCENT = 30;
 
+    /** Makes each Brachiosaurus hatchling higher than one block. */
+    private static final double SIZE_PERCENT = 30;
+
     private static final float WALK_SPEED = 0.8F;
     private static final double WALK_BLOCKS = 4;
     private static final int WALK_TIMEOUT_TICKS = 300;
@@ -179,7 +182,11 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         Set<Identifier> sprites =
                 crack == null
                         ? Set.of(egg.sprite("shell"), egg.sprite("stamp"))
-                        : Set.of(egg.sprite("shell"), egg.sprite("stamp"), egg.sprite(crack));
+                        : Set.of(
+                                egg.sprite("shell"),
+                                egg.sprite("stamp"),
+                                egg.sprite(crack),
+                                egg.sprite(crack + "_highlight"));
         scene.faces(List.of(egg)).getFirst().requireSprites(sprites);
     }
 
@@ -405,7 +412,17 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
 
     /** P14: under a block the egg waits and says so; with the block gone, it hatches. */
     private static void noRoom(EggScene scene) {
-        Egg egg = scene.sure(scene.place(Species.BRACHIOSAURUS, SPOT));
+        // The hatchling of a plain egg is 0.99 blocks high, more or less by its rolled size.
+        DinoData genome =
+                DefaultBase.cleanGenome(Species.BRACHIOSAURUS.type())
+                        .withGenderChoice(GenderChoice.MALE, true);
+        genome.setGeneValue(GeneInit.SIZE.get(), SIZE_PERCENT);
+        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        genome.saveTo(stack);
+        UUID placed =
+                scene.onServer(
+                        level -> PlacedEggEntity.place(level, SPOT, stack).orElseThrow().getUUID());
+        Egg egg = scene.sure(scene.await(placed, Species.BRACHIOSAURUS));
         BlockPos roof = FLOOR.above(2);
         scene.onServer(level -> level.setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState()));
         scene.input.gameMode(GameType.CREATIVE);

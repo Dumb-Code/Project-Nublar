@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -50,6 +51,7 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.minecraft.client.InputType;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -126,6 +128,45 @@ class ChoiceListTest {
         GeneTable.publishLoaded(this.loadedBefore);
         EditView.clear();
         SpeciesRegistry.clearProjections();
+    }
+
+    private ChoiceList.Layers focusedLayers() {
+        ChoiceList.Layers layers = shownLayers(model(genome(), drive(100, Map.of()), VARIANTS));
+        layers.setFocused(true);
+        layers.updateKeyboardFocus(InputType.KEYBOARD_ARROW);
+        layers.fitRows(text -> 100 * text.length());
+        // The Pigment row stands between Variant and Base and has a tip of its own.
+        int base = rowNames(layers).indexOf(label(BaseSpecies.BASE_LAYER));
+        for (int i = 0; i < base && layers.keyboardRow() != layers.rows().get(base); i++) {
+            assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+        }
+        return layers;
+    }
+
+    @Test
+    void theKeyboardRowIsTheRowOfTheCursor() {
+        ChoiceList.Layers layers = focusedLayers();
+        int baseIndex = rowNames(layers).indexOf(label(BaseSpecies.BASE_LAYER));
+        assertTrue(baseIndex > 0);
+        assertSame(layers.rows().get(baseIndex), layers.keyboardRow());
+        assertNotNull(layers.focusTip());
+        assertSame(layers.rows().get(baseIndex).cutText(), layers.focusTip().text());
+    }
+
+    @Test
+    void aRowThatIsNotCutGivesNoFocusTip() {
+        ChoiceList.Layers layers = focusedLayers();
+        assertNotNull(layers.focusTip());
+        layers.fitRows(text -> 1);
+        assertNull(layers.focusTip());
+    }
+
+    @Test
+    void withTheMouseAsLastInputThereIsNoFocusTip() {
+        ChoiceList.Layers layers = focusedLayers();
+        assertNotNull(layers.focusTip());
+        layers.updateKeyboardFocus(InputType.MOUSE);
+        assertNull(layers.focusTip());
     }
 
     /**

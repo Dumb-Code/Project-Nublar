@@ -455,9 +455,10 @@ final class SequencePage implements SequencerPage {
         double now = this.screen.frameSeconds();
         this.stepSeconds = now - this.nowSeconds;
         this.nowSeconds = now;
-        updateGuidance();
+        SequenceTabRules.Sample sample = sampleInSlot();
+        updateGuidance(sample);
         extractPageArt(graphics);
-        extractHelix(graphics);
+        extractHelix(graphics, sample);
         Font font = this.screen.getFont();
         if (this.card.isInspecting()) {
             // With no animal left, the card closes its Inspect view before anything draws.
@@ -534,15 +535,12 @@ final class SequencePage implements SequencerPage {
         }
     }
 
-    private void extractHelix(GuiGraphicsExtractor graphics) {
-        if (this.shownChip == SequenceTabRules.Chip.DONE) {
-            this.helix.step(this.nowSeconds, 1, HelixTrack.Run.DONE);
-        } else {
-            this.helix.step(
-                    this.nowSeconds,
-                    progress(),
-                    this.sampleRuns ? HelixTrack.Run.RUNNING : HelixTrack.Run.NONE);
+    private void extractHelix(GuiGraphicsExtractor graphics, SequenceTabRules.Sample sample) {
+        HelixTrack.Run run = this.sampleRuns ? HelixTrack.Run.RUNNING : HelixTrack.Run.NONE;
+        if (sample == SequenceTabRules.Sample.MISSING) {
+            run = HelixTrack.Run.EMPTY;
         }
+        this.helix.step(this.nowSeconds, progress(), run);
         this.helix.extract(graphics, this.screen.pageArtColour());
     }
 
@@ -709,10 +707,9 @@ final class SequencePage implements SequencerPage {
      * Works out the input needed next and moves the glow to it, then gives the chip a new text when
      * its state, its percent or the issues changed. No allocation while nothing changes.
      */
-    private void updateGuidance() {
+    private void updateGuidance(SequenceTabRules.Sample sample) {
         int issues = this.menu.data(MachineMenu.DATA_ISSUES);
         boolean waitsForRoom = (issues & (1 << MachineIssue.OUTPUT_FULL.bit())) != 0;
-        SequenceTabRules.Sample sample = sampleInSlot();
         this.nextInput =
                 SequenceTabRules.nextInput(
                         !this.menu.storageSlot.getItem().isEmpty(), sample, waitsForRoom);

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachmachineendsaruninitstimedividedbythefactor",
+  "function": "projectnublar:eachmachineendsaruninitstimedividedbythefactor",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

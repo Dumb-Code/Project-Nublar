@@ -2,10 +2,12 @@ package net.dumbcode.projectnublar.gametest.machine;
 
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_PLANT_MATTER;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.RIGHT_PX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECOND;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertKind;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.client;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.count;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.editSave;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBed;
@@ -579,6 +581,81 @@ public final class IncubatorArmGameTests {
         assertReturnsNow(helper, incubator.armEvent(), turn);
         assertSpin(helper, incubator, 0, 0);
         assertWait(helper, incubator, 0, 0);
+    }
+
+    /** A drag keeps the shown spin in the update tag. Taking the egg out clears it at once. */
+    public static void aMoveDuringATurnSendsTheShownAngleAndARemovalDoesNot(GameTestHelper helper) {
+        var moved = withEggs(helper, MASTER, DUE);
+        var taken = withEggs(helper, SECOND, DUE);
+        var player = makeMenuPlayer(helper, MASTER);
+        var sequence = helper.startSequence();
+        // Round the two quarter turns up to the next whole server tick.
+        int[] ticks = {100, 108, 120, 133, 140};
+        double[] shown = {18, 46.8, 90, 136.8, 162};
+        for (int i = 0; i < ticks.length; i++) {
+            int tick = ticks[i];
+            double degrees = shown[i];
+            int x = i % 2 == 0 ? RIGHT_PX : MID_PX;
+            sequence.thenWaitUntil(() -> reach(helper, moved, TURN, 1, tick))
+                    .thenExecute(() -> {
+                        ArmEvent turn = moved.armEvent();
+                        helper.assertTrue(moved.moveEgg(player, 0, x, MID_PY), "drag failed");
+                        var copy = client(helper, moved);
+                        ArmEvent back = copy.armEvent();
+                        assertReturnsNow(helper, back, turn);
+                        helper.assertTrue(back.movedEgg(), "the move was lost");
+                        helper.assertValueEqual(back.to(), turn.to(), "the old grip");
+                        helper.assertFalse(
+                                ArmSolver.grip(copy.eggSpot(0)).equals(turn.to()), "same grip");
+                        assertNear(helper, back.spinAtStart(), degrees, "shown spin");
+                        assertSpin(helper, copy, 0, 0);
+                        checkSettlingEgg(helper, copy, degrees);
+                        if (tick == 100) {
+                            helper.assertValueEqual(taken.armEvent().kind(), TURN, "other arm");
+                            checkRemoval(helper, taken);
+                        }
+                    });
+        }
+        sequence.thenExecute(() -> checkRemoval(helper, moved)).thenSucceed();
+    }
+
+    /** Sample the update at each tick, with the direction that this drag actually got. */
+    private static void checkSettlingEgg(
+            GameTestHelper helper, IncubatorBlockEntity copy, double degrees) {
+        ArmEvent back = copy.armEvent();
+        var spot = copy.eggSpot(0);
+        var lean = new ArmTimeline.EggLean();
+        double lastTilt = Math.acos(-back.to().dirY());
+        double lastSide = Math.atan2(back.to().dirX(), -back.to().dirZ());
+        for (int tick = 0; tick <= 65; tick++) {
+            long time = back.startGameTime() + tick;
+            double spin = ArmTimeline.returnSpin(back, copy.eggSpin(0), time, 0);
+            assertNear(helper, spin, Math.max(0, degrees - tick * 3.6), "spin at " + tick);
+            lean.set(spot, back, 0, time, 0);
+            double yaw = Math.IEEEremainder(lean.sideRadians() - lastSide, 2 * Math.PI);
+            double step = Math.hypot(yaw, lean.tiltRadians() - lastTilt);
+            helper.assertTrue(
+                    Math.toDegrees(step) <= (tick == 0 ? 0.01 : 3.601), "lean at " + tick);
+            lastSide = lean.sideRadians();
+            lastTilt = lean.tiltRadians();
+        }
+        assertNear(helper, Math.cos(lastTilt), spot.dirY(), "tilt at rest");
+        assertNear(helper, -Math.sin(lastSide) * Math.sin(lastTilt), spot.dirX(), "x at rest");
+        assertNear(helper, Math.cos(lastSide) * Math.sin(lastTilt), spot.dirZ(), "z at rest");
+    }
+
+    private static void checkRemoval(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        helper.assertFalse(incubator.removeItem(0, 1).isEmpty(), "no egg to take");
+        helper.assertTrue(incubator.getItem(0).isEmpty(), "the old egg stayed");
+        ArmEvent back = client(helper, incubator).armEvent();
+        helper.assertValueEqual(back.kind(), RETURN, "return after removal");
+        helper.assertFalse(back.movedEgg(), "the removed egg still turns");
+        assertNear(helper, back.spinAtStart(), 0, "removed spin");
+        putEgg(helper, incubator);
+        var copy = client(helper, incubator);
+        assertKind(helper, copy, 0, EggKind.INCUBATING);
+        assertSpin(helper, copy, 0, 0);
+        helper.assertFalse(copy.armEvent().movedEgg(), "the new egg inherited a turn");
     }
 
     /** The moved egg keeps its wait, so the arm comes again for it, to the new spot. */

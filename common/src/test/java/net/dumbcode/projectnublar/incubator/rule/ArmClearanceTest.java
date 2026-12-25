@@ -174,6 +174,17 @@ class ArmClearanceTest {
     }
 
     @Test
+    void theElbowNeedsOnePixelBesideTheTowerWhenItReturns() {
+        // At 53 degrees the smallest gap to the side glass is 1.017 px. At 52 it is 0.892 px.
+        EggSpot clear = EggSpot.of(10.5F, -2.5F, 53, 0, EggShapes.TALL_3);
+        EggSpot close = EggSpot.of(10.5F, -2.5F, 52, 0, EggShapes.TALL_3);
+        assertTrue(fitsAlone(clear));
+        assertTrue(ArmClearance.eggFits(close, EMPTY_BED, 0));
+        assertFalse(ArmClearance.armFits(close, EMPTY_BED, 0));
+        assertFalse(fitsAlone(close));
+    }
+
+    @Test
     void anEggBesideAnotherIsRefusedWhenItsClawWouldCutIt() {
         EggSpot first = EggSpot.of(16.5F, -0.9F, 80, 0, EggShapes.TYRANNOSAURUS);
         EggSpot second = EggSpot.of(16.5F, 2.6F, 80, 0, EggShapes.TYRANNOSAURUS);

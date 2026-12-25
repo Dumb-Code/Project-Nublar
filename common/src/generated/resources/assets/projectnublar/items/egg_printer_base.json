@@ -1,6 +1,365 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "projectnublar:item/egg_printer_base"
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -393218
+                }
+              ]
+            }
+          ]
+        },
+        "when": "white"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -425955
+                }
+              ]
+            }
+          ]
+        },
+        "when": "orange"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -3715395
+                }
+              ]
+            }
+          ]
+        },
+        "when": "magenta"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -12930086
+                }
+              ]
+            }
+          ]
+        },
+        "when": "light_blue"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -75715
+                }
+              ]
+            }
+          ]
+        },
+        "when": "yellow"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -8337633
+                }
+              ]
+            }
+          ]
+        },
+        "when": "lime"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -816214
+                }
+              ]
+            }
+          ]
+        },
+        "when": "pink"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -12103854
+                }
+              ]
+            }
+          ]
+        },
+        "when": "gray"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -6447721
+                }
+              ]
+            }
+          ]
+        },
+        "when": "light_gray"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -15295332
+                }
+              ]
+            }
+          ]
+        },
+        "when": "cyan"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -7785800
+                }
+              ]
+            }
+          ]
+        },
+        "when": "purple"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -12827478
+                }
+              ]
+            }
+          ]
+        },
+        "when": "blue"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -8170446
+                }
+              ]
+            }
+          ]
+        },
+        "when": "brown"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -10585066
+                }
+              ]
+            }
+          ]
+        },
+        "when": "green"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -5231066
+                }
+              ]
+            }
+          ]
+        },
+        "when": "red"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base"
+            },
+            {
+              "type": "minecraft:model",
+              "model": "projectnublar:item/egg_printer_base_dye",
+              "tints": [
+                {
+                  "type": "minecraft:constant",
+                  "value": -14869215
+                }
+              ]
+            }
+          ]
+        },
+        "when": "black"
+      }
+    ],
+    "component": "projectnublar:body_dye",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "projectnublar:item/egg_printer_base"
+    },
+    "property": "minecraft:component"
   }
 }

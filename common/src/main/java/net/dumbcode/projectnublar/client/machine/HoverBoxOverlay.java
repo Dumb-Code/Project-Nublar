@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -82,7 +83,7 @@ public final class HoverBoxOverlay {
             lines.clear();
             return;
         }
-        long gameTime = level.getGameTime();
+        long gameTime = ClientClock.ticks(level, 0);
         long key = provider.hoverLinesKey(gameTime);
         if (lines.isEmpty() || key != linesKey) {
             lines.clear();

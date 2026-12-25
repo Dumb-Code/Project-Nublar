@@ -4,9 +4,7 @@ from random import Random
 
 from PIL import Image
 
-NAMES = {'normal': ('gallimimus', 107), 'round': ('brachiosaurus', 223),
-         'tall_3': ('triceratops', 317), 'tyrannosaurus': ('tyrannosaurus_rex', 431),
-         'velociraptor': ('velociraptor', 557)}
+SEEDS = {'normal': 107, 'round': 223, 'tall_3': 317, 'tyrannosaurus': 431, 'velociraptor': 557}
 SIDES = ('north', 'east', 'south', 'west')
 
 
@@ -57,9 +55,9 @@ def profile(name, boxes, rng):
     return dict(ring = [round(base+y*.5, 4) for y in rows], split = xz, hit = hit)
 
 
-def make(name, boxes, stamp, shell, qr, tint):
-    """Return both style B layers and the same profile used to draw them."""
-    rng = Random(NAMES[name][1])
+def make(name, boxes, stamp, shell, qr):
+    """Return dark and highlight pictures for each style B stage and the cut profile."""
+    rng = Random(SEEDS[name])
     plan = profile(name, boxes, rng)
     ring, split = plan['ring'], plan['split']
 
@@ -81,18 +79,22 @@ def make(name, boxes, stamp, shell, qr, tint):
         face = SIDES[(side+col//w)%4]
         return pixel(i, face, 1-(col%w+.5)/w, 1-(row+.5)/h)
 
-    protected = set()
-    for e in stamp:
-        i = min(range(len(boxes)), key=lambda j: sum(abs(a-b) for a, b in zip(e['from'], boxes[j]['from'])))
-        for face, f in e['faces'].items():
-            a, b, c, d = f['uv']
-            w, h = size(i, face)
-            for u in range(w):
-                for v in range(h):
-                    x, right = sorted(round(qr.width*(a+(c-a)*k/w)/16) for k in (u, u+1))
-                    y, bottom = sorted(round(qr.height*(b+(d-b)*k/h)/16) for k in (v, v+1))
-                    if qr.crop((x, y, right, bottom)).getbbox():
-                        protected.add(pixel(i, face, (u+.5)/w, (v+.5)/h))
+    # The stamp covers one full face. Keep ink and chips off the clear border of
+    # four squares too, even where a crack texel covers only part of a square.
+    layer, = stamp
+    face, = layer['faces']
+    if layer['faces'][face]['uv'] != [0, 0, 16, 16]:
+        raise ValueError("Expected full-face stamp UVs")
+    i = max(range(len(boxes)), key=lambda j: boxes[j]['to'][0] - boxes[j]['from'][0])
+    w, h = size(i, face)
+    left, top, right, bottom = qr.getchannel('A').getbbox()
+    border = 4*(right-left)//25
+    left, top, right, bottom = left-border, top-border, right+border, bottom+border
+    protected = {
+        pixel(i, face, (u+.5)/w, (v+.5)/h)
+        for u in range(w) if u*qr.width < right*w and (u+1)*qr.width > left*w
+        for v in range(h) if v*qr.height < bottom*h and (v+1)*qr.height > top*h
+    }
 
     ink, first, rim, chips = {}, set(), set(), []
 
@@ -199,35 +201,30 @@ def make(name, boxes, stamp, shell, qr, tint):
     chips.extend([cell(i, 0, c+2, j), cell(i, 0, c+3, max(0, j-1))])
 
     # Style B loses neighbouring flecks without widening the main dark line.
-    def colour(p, factor):
-        rgb = shell.getpixel(p)
-        assert rgb[3] == 255
-        return tuple(min(255, max(5, round(rgb[k] * tint[k] / 255 * factor)))
-                     for k in range(3)) + (255, )
-
-    early = Image.new("RGBA", shell.size)
-    for p in first:
-        early.putpixel(p, colour(p, ink[p]))
+    early = {p: ink[p] for p in first}
     highlights = rim - protected - ink.keys()
     for p in highlights:
         if any(abs(p[0] - u) + abs(p[1] - v) == 1 for u, v in first):
-            early.putpixel(p, colour(p, 1.12))
+            early[p] = 1.12
     if origin not in protected | first:
-        early.putpixel(origin, colour(origin, .19))
+        early[origin] = .19
 
-    final = early.copy()
-    for p, factor in ink.items():
-        if not early.getpixel(p)[3]:
-            final.putpixel(p, colour(p, factor))
-    for p in highlights:
-        if not early.getpixel(p)[3]:
-            final.putpixel(p, colour(p, 1.13))
+    final = ink | {p: 1.13 for p in highlights}
     for p in [origin] + chips:
-        if p not in protected | ink.keys() and not early.getpixel(p)[3]:
-            final.putpixel(p, colour(p, .18))
+        if p not in protected and p not in ink:
+            final[p] = .18
+    final.update(early)
 
-    for layer in (early, final):
-        assert set(layer.getchannel("A").getdata()) == {0, 255}
-        assert not any(layer.getpixel(p)[3] for p in protected)
-    assert all(not a[3] or a == b for a, b in zip(early.getdata(), final.getdata()))
-    return early, final, plan
+    def pictures(shades):
+        dark = Image.new("RGBA", shell.size)
+        light = Image.new("RGBA", shell.size)
+        assert protected.isdisjoint(shades)
+        for p, factor in shades.items():
+            rgb = shell.getpixel(p)
+            assert rgb[3] == 255
+            colour = tuple(min(255, max(5, round(c * factor))) for c in rgb[:3])
+            layer = light if factor > 1 else dark
+            layer.putpixel(p, colour + (255,))
+        return dark, light
+
+    return (pictures(early), pictures(final)), plan

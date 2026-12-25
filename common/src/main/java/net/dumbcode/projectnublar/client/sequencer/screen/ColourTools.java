@@ -27,21 +27,21 @@ final class ColourTools {
     /** The three percents under the wheel, in the order of the window. */
     static final List<ColourRules.Setting> SETTINGS = List.of(ColourRules.Setting.values());
 
-    /** The rows of the sliders, each a name over its track. */
+    /** Each name and track must fit above the notes row. */
     static final int SLIDER_PITCH = 13;
 
     private static final int WHEEL_SIZE = 82;
     private static final int STRIP_WIDTH = 3;
     private static final int SLIDER_WIDTH = 68;
 
-    /** The track's middle 11 px under its name's top, as in C5 B; the handle reaches under it. */
-    private static final int SLIDER_DOWN = 6;
+    /** Leave the full line of the name and its shadow above the handle. */
+    private static final int SLIDER_DOWN = 9;
 
-    /**
-     * The height of a slider's click room: from its top to the next name, so the rows of a name and
-     * of a slider never share a pixel. The handle draws 3 px further down.
-     */
-    static final int SLIDER_HIT = SLIDER_PITCH - SLIDER_DOWN;
+    /** The handle ends 1 px above the next name, else it looks like a part of that name. */
+    private static final int SLIDER_HEIGHT = SLIDER_PITCH - SLIDER_DOWN - 1;
+
+    /** The last three rows of the name give the 4 px track a 7 px grab area. */
+    private static final int SLIDER_GRAB_ABOVE = 3;
 
     /**
      * The room of a slider's name, from the slider's left edge: it ends 1 px left of the handle at
@@ -86,19 +86,21 @@ final class ColourTools {
         for (int i = 0; i < SETTINGS.size(); i++) {
             ColourRules.Setting setting = SETTINGS.get(i);
             int index = i;
-            made.add(
+            ShareSlider slider =
                     new ShareSlider(
                             SequencerWidgetLooks.shareSlider(contrast),
                             setting.label(),
                             percent -> percentChanged(index, setting, percent),
-                            ignored -> {}));
+                            ignored -> {});
+            slider.setGrabMargin(SLIDER_GRAB_ABOVE, 1, 0);
+            made.add(slider);
             this.values[i] = Component.empty();
         }
         this.sliders = List.copyOf(made);
     }
 
     /**
-     * Returns true when a height is in a slider's click room ({@link #SLIDER_HIT}).
+     * Returns true on the rows where the track and handle are drawn.
      *
      * @param y the height from the top of the first slider's name
      */
@@ -108,8 +110,7 @@ final class ColourTools {
     }
 
     /**
-     * Returns the slider whose name is at a height, or -1: a name's room is its rows above its
-     * slider's click room, so a name never shares a row with a slider.
+     * Returns the slider whose name is at this height, or -1. The name includes the grab margin.
      *
      * @param y the height from the top of the first slider's name
      */
@@ -167,7 +168,7 @@ final class ColourTools {
         this.strip.setRectangle(STRIP_WIDTH, WHEEL_SIZE, stripX, wheelY);
         for (int i = 0; i < this.sliders.size(); i++) {
             int sliderY = labelY + i * SLIDER_PITCH + SLIDER_DOWN;
-            this.sliders.get(i).setRectangle(SLIDER_WIDTH, SLIDER_HIT, sliderX, sliderY);
+            this.sliders.get(i).setRectangle(SLIDER_WIDTH, SLIDER_HEIGHT, sliderX, sliderY);
         }
     }
 

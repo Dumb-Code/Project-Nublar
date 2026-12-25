@@ -8,14 +8,14 @@ import static net.dumbcode.projectnublar.block.entity.EggPrinterMachine.SLOT_SYR
 import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
+import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.printer.rule.Blend;
@@ -32,10 +32,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -43,7 +40,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -67,7 +63,6 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     private static final float[] NO_ROLLS = new float[0];
 
     private final PrintTask task = new PrintTask(this);
-    private CompoundTag added = new CompoundTag();
     private int gauge;
     private PrintFacts checked = new PrintFacts(false, 0, 0, 1, EggOutput.EMPTY, true);
     private ItemStack runSyringe = ItemStack.EMPTY;
@@ -134,8 +129,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     }
 
     private int drawAt(int chipTier) {
-        return Math.min(NublarConfig.printerDrawFePerTick(chipTier),
-                getEnergyStorage().getCapacity());
+        return limitedDraw(NublarConfig.printerDrawFePerTick(chipTier));
     }
 
     @Override
@@ -260,9 +254,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     }
 
     private void breakEgg(ServerLevel server, ItemStack syringe) {
-        var model = Dinosaur.serverEggModel(speciesOf(syringe));
-        var bits = new ItemParticleOption(ParticleTypes.ITEM,
-                ItemStackTemplate.fromNonEmptyStack(EggVisual.shellStack(model)));
+        var bits = PlacedEggEntity.shellBits(speciesOf(syringe));
         var side = getBlockState().getValue(MachineBlock.FACING).getCounterClockWise();
         double x = worldPosition.getX() + 0.5 + side.getStepX() * 0.5;
         double y = worldPosition.getY() + BURST_HEIGHT;
@@ -382,9 +374,23 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     }
 
     private float drop(long now) {
-        float progress = lastClock.fractionAt(now, 0);
-        float target = PrinterPose.platformTargetPx(platform.active(), show, progress);
-        return platform.value(target, now, 0);
+        float cut = scaledCutPx(show, species, lastClock, now);
+        return PrinterPose.dropPx(platform, show, lastClock, cut, now, 0);
+    }
+
+    private static float scaledCutPx(EggShow egg, @Nullable EntityType<?> type,
+            RunClock clock, long now) {
+        if (egg != EggShow.PRINTING) {
+            return 0;
+        }
+        float height = EggModels.heightPx(Dinosaur.serverEggModel(type));
+        return PrinterPose.printCutPx(clock, height, now, 0)
+                * PrinterPose.eggScale(height, PlacedEggEntity.serverEggScale(type));
+    }
+
+    /** Returns the server's model height before the printer scales the egg. */
+    public float eggHeightPx() {
+        return EggModels.heightPx(Dinosaur.serverEggModel(species));
     }
 
     /** Returns the platform's synced display kind. */
@@ -418,6 +424,12 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
                 && (task.progressTicks() > 0 || task.running() && PrintRules.canRun(checked));
     }
 
+    /** Only the plain shell with clear glass can use the idle block model. */
+    @Override
+    protected boolean hasStaticModel() {
+        return dye().isNone();
+    }
+
     /** Keeps the renderer through power changes and while a powered print holds progress. */
     @Override
     protected boolean hasScreens() {
@@ -426,6 +438,9 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
 
     @Override
     protected boolean holdsPose() {
+        if (isDark()) {
+            return show == EggShow.READY || task.progressTicks() > 0;
+        }
         return outputOccupied || (live() && !lastClock.running());
     }
 
@@ -449,20 +464,34 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
             case NONE, GHOST -> null;
         };
         boolean down = printing || outputOccupied;
-        boolean moving = printing && clock.running();
         boolean open = screenOpen() || next == EggShow.READY;
         if (!poseReady) {
-            float target = PrinterPose.platformTargetPx(down, next, clock.fractionAt(now, 0));
-            platform = Blend.settled(down, target);
-            needle = Blend.settled(moving, moving ? 1 : 0);
+            // A newly placed printer can already have inputs on its first work tick.
+            if (printing && clock.ticksAtEdge() == (clock.running() ? 1 : 0)) {
+                platform = Blend.REST.flipped(true, now, 0);
+                needle = Blend.REST.flipped(true, now, 0);
+            } else {
+                float cut = scaledCutPx(next, type, clock, now);
+                platform = Blend.settled(down, PrinterPose.platformTargetPx(down, next, cut));
+                needle = Blend.settled(printing, printing ? 1 : 0);
+            }
             lid = Blend.settled(open, open ? PrinterPose.LID_OPEN_DEGREES : 0);
             poseReady = true;
             markSyncDue();
         } else if (!platform.equals(lastPlatform) || platform.active() != down
-                || needle.active() != moving || lid.active() != open || show != next
+                || needle.active() != printing || lid.active() != open || show != next
                 || species != type) {
-            platform = platform.flipped(down, now, drop(now));
-            needle = needle.flipped(moving, now, needle.value(needle.active() ? 1 : 0, now, 0));
+            if (show == EggShow.PRINTING && outputOccupied) {
+                // The task has reset its clock. Start from the last layer of the old species.
+                float height = eggHeightPx();
+                float full = height
+                        * PrinterPose.eggScale(height, PlacedEggEntity.serverEggScale(species));
+                platform = platform.restarted(true, now,
+                        PrinterPose.platformTargetPx(true, EggShow.PRINTING, full));
+            } else if (platform.active() != down) {
+                platform = platform.flipped(down, now, drop(now));
+            }
+            needle = needle.flipped(printing, now, needle.value(needle.active() ? 1 : 0, now, 0));
             if (lid.active() != open) {
                 float angle = lid.value(lid.active() ? PrinterPose.LID_OPEN_DEGREES : 0, now, 0);
                 lid = lid.flipped(open, now, angle);
@@ -515,16 +544,14 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void saveMachine(ValueOutput output) {
-        added.putInt(GAUGE, gauge);
-        dye().save(added);
-        AddedSave.save(output, added);
+        added().putInt(GAUGE, gauge);
+        dye().save(added());
     }
 
     @Override
     protected void loadMachine(ValueInput input) {
-        added = AddedSave.load(input);
-        gauge = Math.clamp(added.getIntOr(GAUGE, 0), 0, PrintRules.GAUGE_UNITS);
-        setDye(MachineDye.load(added));
+        gauge = Math.clamp(added().getIntOr(GAUGE, 0), 0, PrintRules.GAUGE_UNITS);
+        setDye(MachineDye.load(added()));
         runSyringe = getItem(SLOT_SYRINGE).copy();
         outputOccupied = !getItem(SLOT_EGG_OUTPUT).isEmpty();
         platformBeforePickup = null;

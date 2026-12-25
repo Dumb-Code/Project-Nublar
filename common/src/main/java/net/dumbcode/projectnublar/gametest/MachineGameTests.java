@@ -75,7 +75,7 @@ import java.util.List;
  * egg.</li>
  * <li>{@code generatoronpartfillseachmachine} checks that generators connected to the far cells
  * of the Egg Printer and Incubator fill both buffers.</li>
- * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
+ * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch is always off
  * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
  * <li>Four Egg Printer tests cover chip swaps and repeated clicks with chips and leveling
  * sensors. Two Incubator tests cover shift-click transfers into and out of the machine.</li>
@@ -116,7 +116,7 @@ public final class MachineGameTests {
     private static final double QUARTER = 0.25;
     /** A recipe with no load condition: it always loads. */
     private static final Identifier SYRINGE_RECIPE = Constants.modLoc("syringe");
-    /** The recipe probe of {@link #loadConditionFollowsFeatureSwitch}; its switch never exists. */
+    /** The recipe probe of {@link #loadConditionFollowsFeatureSwitch}. Its switch is always off. */
     private static final Identifier FEATURE_OFF_PROBE_RECIPE =
             Constants.modLoc("gametest/feature_off_probe");
     /** The loot table probe of {@link #loadConditionFollowsFeatureSwitch}; it names breeding. */
@@ -193,7 +193,7 @@ public final class MachineGameTests {
      * {@code neoforge:conditions} and {@code fabric:load_conditions}:
      * <ul>
      * <li>the recipe {@code projectnublar:gametest/feature_off_probe} names the switch
-     * {@code gametest_never}, which does not exist, so it must not load;</li>
+     * {@link NublarFeatures#NEVER_ON}, which is always off, so it must not load;</li>
      * <li>the loot table {@code projectnublar:gametest/feature_on_probe} names {@code breeding},
      * so it must load exactly when {@link NublarFeatures#breeding()} is on in the test server
      * (the default of {@code features.breeding} is on). With the switch on, its load also shows
@@ -222,8 +222,10 @@ public final class MachineGameTests {
                 .reloadableRegistries().lookup().lookupOrThrow(Registries.LOOT_TABLE);
         helper.assertTrue(recipes.byKey(recipeKey(SYRINGE_RECIPE)).isPresent(),
                 "no " + SYRINGE_RECIPE + " recipe, so no recipe loaded");
+        helper.assertTrue(NublarFeatures.checkName(NublarFeatures.NEVER_ON).isSuccess(),
+                "The probe must name a known feature");
         helper.assertTrue(recipes.byKey(recipeKey(FEATURE_OFF_PROBE_RECIPE)).isEmpty(),
-                FEATURE_OFF_PROBE_RECIPE + " loaded, but its feature switch does not exist");
+                FEATURE_OFF_PROBE_RECIPE + " loaded, but its feature switch is always off");
         boolean breeding = NublarFeatures.breeding();
         helper.assertTrue(
                 lootTables.get(lootTableKey(FEATURE_ON_PROBE_LOOT_TABLE)).isPresent() == breeding,

@@ -173,7 +173,7 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
             return List.copyOf(lines);
         }
 
-        private static DrawnText drawnText(GuiTextRenderState state) {
+        static DrawnText drawnText(GuiTextRenderState state) {
             try {
                 var glyphs = (FormattedCharSequence) GLYPHS.get(state);
                 return new DrawnText(string(glyphs), TEXT_X.getInt(state), TEXT_Y.getInt(state),

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Map;
 import java.util.Objects;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
@@ -21,6 +22,7 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
@@ -40,19 +42,24 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Basic and Creative Generators and the base for the Large Generator ({@link Kind}). The
+ * The Basic and Creative Generators and the base for the Advanced Generator ({@link Kind}). The
  * block entity ({@link GeneratorBlockEntity}) makes and holds the energy. A generator with
  * several cells identifies its core through {@link #isSource}.
  *
- * <p>Only the Basic Generator has {@link #LIT} and {@link #FACING}: it faces the player who placed
- * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
- * burning edge only. The Creative Generator has neither property and gives no light.
+ * <p>Only the Basic Generator has {@link #LIT}, {@link #FACING} and {@link #DYED}. It faces
+ * the player who placed it and gives light {@link #LIT_LIGHT} while it burns fuel. The block
+ * entity changes the model when the fire starts or stops, or the frame gains or loses paint.
+ * The Creative Generator has none of these properties and gives no light.
  *
- * <p>A Basic or Large Generator takes a dye or wet sponge before any switch, pump or screen.
+ * <p>A Basic or Advanced Generator takes a dye or wet sponge before any switch, pump or screen.
  * A sneaking player with empty hands switches the generator on or off and opens nothing.
  * With an item in either hand, the game gives a sneaking use to the item and never reaches
  * the block ({@code ServerPlayerGameMode.useItemOn}).
@@ -65,18 +72,22 @@ public class GeneratorBlock extends BaseEntityBlock {
             .apply(i, GeneratorBlock::new));
     /** True while a Basic Generator burns fuel; only the Basic Generator has it. */
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    /** True only for a Basic Generator with paint on its frame. */
+    public static final BooleanProperty DYED = BooleanProperty.create("dyed");
     /** The side that faces the player who placed a Basic Generator; only it has the property. */
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     /** The light level of a burning Basic Generator, as a lit furnace's (spec F1.11). */
     public static final int LIT_LIGHT = 13;
 
+    private static final Map<Direction, VoxelShape> basicShapes =
+            Shapes.rotateHorizontal(Block.box(1, 0, 3.5, 15, 10.7, 12.5));
+
     private final Kind kind;
 
     /**
-     * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #FACING}
-     * and its light; its default state faces north and is not lit. Its model fills less than its
-     * cell, so it hides no neighbour's face and lets light through; its collision shape stays one
-     * full block.
+     * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #DYED}
+     * and {@link #FACING}. It starts plain, unlit and facing north. Its model fills less than its
+     * cell, so it hides no neighbour's face and lets light through.
      *
      * @param properties the block properties
      * @param kind which generator this is
@@ -92,8 +103,25 @@ public class GeneratorBlock extends BaseEntityBlock {
         if (kind == Kind.BASIC) {
             registerDefaultState(this.stateDefinition.any()
                     .setValue(FACING, Direction.NORTH)
-                    .setValue(LIT, false));
+                    .setValue(LIT, false)
+                    .setValue(DYED, false));
         }
+    }
+
+    @Override
+    protected VoxelShape getShape(
+            BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        // Vanilla uses this same shape for collision. The Creative Generator fills its block.
+        return kind == Kind.BASIC ? basicShape(state.getValue(FACING)) : Shapes.block();
+    }
+
+    static VoxelShape basicShape(Direction facing) {
+        return basicShapes.get(facing);
+    }
+
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+        return false;
     }
 
     @Override
@@ -119,7 +147,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         if (this.kind == Kind.BASIC) {
-            builder.add(FACING, LIT);
+            builder.add(FACING, LIT, DYED);
         }
     }
 
@@ -147,7 +175,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     private static boolean takesDye(Kind kind) {
-        return kind == Kind.BASIC || kind == Kind.LARGE;
+        return kind == Kind.BASIC || kind == Kind.ADVANCED;
     }
 
     /**
@@ -267,8 +295,8 @@ public class GeneratorBlock extends BaseEntityBlock {
         BASIC("basic"),
         /** The Creative Generator: full every tick; no facing and no light. */
         CREATIVE("creative"),
-        /** The Large Generator has one source and fifteen other conducting cells. */
-        LARGE("large");
+        /** The Advanced Generator has one source and fifteen other conducting cells. */
+        ADVANCED("advanced");
 
         /** The codec of a kind, by its name. */
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);

@@ -9,7 +9,7 @@ import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
-import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.flag.FeatureFlags;
@@ -39,10 +39,10 @@ public class MenuTypeInit {
             MENU_TYPES.register("incubator",
                     () -> Services.PLATFORM.createPositionedMenuType(IncubatorMenu::new));
     public static DeferredSupplier<MenuType<GeneratorMenu>> GENERATOR_MENU = MENU_TYPES.register("generator", ()-> new MenuType<>(GeneratorMenu::new, FeatureFlags.VANILLA_SET));
-    /** The four-slot Large Generator menu. */
-    public static final DeferredSupplier<MenuType<LargeGeneratorMenu>> LARGE_GENERATOR_MENU =
-            MENU_TYPES.register("large_generator",
-                    () -> new MenuType<>(LargeGeneratorMenu::new, FeatureFlags.VANILLA_SET));
+    /** The four-slot Advanced Generator menu. */
+    public static final DeferredSupplier<MenuType<AdvancedGeneratorMenu>> ADVANCED_GENERATOR_MENU =
+            MENU_TYPES.register("advanced_generator",
+                    () -> new MenuType<>(AdvancedGeneratorMenu::new, FeatureFlags.VANILLA_SET));
 
     public static void loadClass() {
         MENU_TYPES.register();

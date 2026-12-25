@@ -241,16 +241,23 @@ final class ColourRows {
         }
 
         @Override
+        protected @Nullable LayerRow keyboardRow() {
+            for (int i = 0; i < rows().size(); i++) {
+                LayerRow row = rows().get(i);
+                if (row.selected()) {
+                    return row;
+                }
+            }
+            return null;
+        }
+
+        @Override
         public boolean keyPressed(KeyEvent event) {
             if (!isActive() || !(event.isUp() || event.isDown())) {
                 return false;
             }
-            int current = 0;
-            for (int i = 0; i < rows().size(); i++) {
-                if (rows().get(i).selected()) {
-                    current = i;
-                }
-            }
+            LayerRow selected = keyboardRow();
+            int current = selected == null ? 0 : rows().indexOf(selected);
             int next = current + (event.isDown() ? 1 : -1);
             if (next < 0 || next >= rows().size()) {
                 return false;
@@ -286,12 +293,11 @@ final class ColourRows {
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             output.add(NarratedElementType.TITLE, getMessage());
-            for (LayerRow row : rows()) {
-                if (row.selected()) {
-                    output.add(
-                            NarratedElementType.HINT,
-                            CommonComponents.joinForNarration(row.narration(), this.notes));
-                }
+            LayerRow row = keyboardRow();
+            if (row != null) {
+                output.add(
+                        NarratedElementType.HINT,
+                        CommonComponents.joinForNarration(row.narration(), this.notes));
             }
         }
     }

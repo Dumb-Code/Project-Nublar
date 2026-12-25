@@ -20,6 +20,19 @@
     "projectnublar:deepslate_triceratops_fossil",
     "projectnublar:stone_brachiosaurus_fossil",
     "projectnublar:sandstone_brachiosaurus_fossil",
-    "projectnublar:deepslate_brachiosaurus_fossil"
+    "projectnublar:deepslate_brachiosaurus_fossil",
+    "projectnublar:processor",
+    "projectnublar:processor_part",
+    "projectnublar:sequencer",
+    "projectnublar:sequencer_part",
+    "projectnublar:egg_printer",
+    "projectnublar:egg_printer_part",
+    "projectnublar:incubator",
+    "projectnublar:incubator_part",
+    "projectnublar:basic_generator",
+    "projectnublar:creative_generator",
+    "projectnublar:advanced_generator",
+    "projectnublar:power_cable",
+    "projectnublar:gold_power_cable"
   ]
 }

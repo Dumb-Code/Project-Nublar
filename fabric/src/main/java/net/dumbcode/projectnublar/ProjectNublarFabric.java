@@ -2,11 +2,14 @@ package net.dumbcode.projectnublar;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import fuzs.forgeconfigapiport.fabric.impl.config.ForgeConfigApiPortConfig;
+import fuzs.forgeconfigapiport.fabric.impl.handler.ServerLifecycleHandler;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
+import net.dumbcode.projectnublar.config.ConfigFiles;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
@@ -19,10 +22,14 @@ import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
+import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
@@ -60,6 +67,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestServer;
@@ -71,6 +79,7 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.config.ModConfig;
 
 /**
@@ -124,12 +133,62 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_EXTRACT_ID, () -> helper ->
                 IncubatorRunGameTests.aPipeTakesNothingOutOfTheIncubator(
                         helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.WRONG_NAME, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBredingGivesOneLineWithTheRecipeAndTheName(
+                        helper, new FabricConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
+                        helper, new FabricConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("abridgethatisoffgivesnothingatasocket",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::aBridgeThatIsOffGivesNothingAtASocket);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::aTransferThatIsTakenBackAfterTheCoreWasReplacedLosesNoEnergyAndFillsNoOtherBuffer);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbacklosesnoenergy",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::aTransferThatIsTakenBackLosesNoEnergy);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptatasocketfollowsaremovedandareplacedcore",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptbeforethelastpartgivesenergyafterit",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt);
+        GameTestInit.TEST_FUNCTIONS.register("aquestionwithnosidegivesnothingateachofthe16cells",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::aQuestionWithNoSideGivesNothingAtEachOfThe16Cells);
+        GameTestInit.TEST_FUNCTIONS.register("asocketgivesenergyandnootherofthe40facesdoes",
+                () -> FabricAdvancedGeneratorBridgeGameTest ::aSocketGivesEnergyAndNoOtherOfThe40FacesDoes);
+        GameTestInit.TEST_FUNCTIONS.register("apipeputsfuelinateachofthe40outsideplaces", () -> helper ->
+                AdvancedGeneratorBlockGameTests.aPipePutsFuelInAtEachOfThe40OutsidePlaces(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
+                () -> FabricConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
+        GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
+                () -> FabricConfigReloadGameTest::aReloadWithNoChangeStartsNothingAndCostsOneCheck);
+        GameTestInit.TEST_FUNCTIONS.register("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed",
+                () -> FabricConfigReloadGameTest::aPrinterThatWaitsForBoneMealStartsWhenTheCommonFileLowersTheNeed);
+        GameTestInit.TEST_FUNCTIONS.register("aprocessorthatwaitsfor250mbstartswhentheneedgoesdownto200",
+                () -> FabricConfigReloadGameTest::aProcessorThatWaitsFor250MbStartsWhenTheNeedGoesDownTo200);
+        GameTestInit.TEST_FUNCTIONS.register("apipewithnosidefollowsthesamerule", () -> helper ->
+                GeneratorGameTests.aPipeWithNoSideFollowsTheSameRule(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("fromaadvancedgeneratorwithcoalandanemptybucketonlythebucketcomesout", () -> helper ->
+                GeneratorGameTests.fromAAdvancedGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", () -> helper ->
+                GeneratorGameTests.aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("theincubatortakesplantmatterfromapipeandgivesnothingout", () -> helper ->
+                MachinePipeGameTests.theIncubatorTakesPlantMatterFromAPipeAndGivesNothingOut(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackchangesnothing", () -> helper ->
+                MachinePipeGameTests.aTransferThatIsTakenBackChangesNothing(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("achipatankupgradeandtheinputofarunstay", () -> helper ->
+                MachinePipeGameTests.aChipATankUpgradeAndTheInputOfARunStay(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("themachinesowninputsgoinanditsoutputcomesout", () -> helper ->
+                MachinePipeGameTests.theMachinesOwnInputsGoInAndItsOutputComesOut(
+                        helper, FabricItemPipe::move));
         MachineFluidStorage.register();
         MachineItemLookup.register();
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> FabricProcessorPipeGameTest::checkPipeWater);
-        GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
-                () -> FabricLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> FabricSequencerPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",
@@ -160,6 +219,13 @@ public class ProjectNublarFabric implements ModInitializer {
         // Each load and reload of the server file counts as a reload of the Sequencer's rules.
         ModConfigEvents.loading(Constants.MODID).register(ProjectNublarFabric::countRules);
         ModConfigEvents.reloading(Constants.MODID).register(ProjectNublarFabric::countRules);
+        ConfigFiles.migrateCommonAndServer(FabricLoader.getInstance().getConfigDir(),
+                ForgeConfigApiPortConfig.getDefaultConfigsDirectory());
+        var migrateSettings = Constants.modLoc("migrate_settings");
+        ServerLifecycleEvents.SERVER_STARTING.addPhaseOrdering(migrateSettings,
+                ServerLifecycleHandler.BEFORE_PHASE);
+        ServerLifecycleEvents.SERVER_STARTING.register(migrateSettings,
+                server -> ConfigFiles.migrateWorld(server.getWorldPath(LevelResource.ROOT)));
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.COMMON,
                 NublarConfig.COMMON_SPEC, NublarConfig.COMMON_FILE);
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.SERVER,
@@ -242,16 +308,16 @@ public class ProjectNublarFabric implements ModInitializer {
     }
 
     /**
-     * Counts a load or a reload of the server config file as a reload of the Sequencer's rules
-     * ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab. Before
-     * that it logs the wrong values of the file ({@code SpeciesCoreConfig.logWrongValues}), once
-     * per load.
+     * Wakes machines once per load or reload of the server or common file. Only the server
+     * file holds species settings. Log invalid values there before the listeners run.
      */
     private static void countRules(ModConfig config) {
         if (config.getSpec() == NublarConfig.SERVER_SPEC) {
             NublarConfig.species().logWrongValues();
-            RuleReloads.changed();
+        } else if (config.getSpec() != NublarConfig.COMMON_SPEC) {
+            return;
         }
+        RuleReloads.changed();
     }
 
     /**

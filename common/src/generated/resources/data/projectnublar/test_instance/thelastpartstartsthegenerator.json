@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:thelastpartstartsthegenerator",
+  "max_ticks": 90,
+  "structure": "projectnublar:herd_arena"
+}

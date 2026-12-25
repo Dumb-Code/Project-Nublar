@@ -41,13 +41,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>Registered on both loaders through {@code NublarReloadListeners}.
  */
 public class GeneDataReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
-    private static final String FOLDER_PATH = "gene_data";
+    private static final FileToIdConverter FILES = FileToIdConverter.json("gene_data");
     private static final Consumer<String> ERROR_LOG = message -> Constants.LOG.error("{}", message);
     private static final Consumer<String> WARN_LOG = message -> Constants.LOG.warn("{}", message);
 
     /** Creates the listener of the {@code gene_data} folder. */
     public GeneDataReloadListener() {
-        super(ExtraCodecs.JSON, FileToIdConverter.json(FOLDER_PATH));
+        super(ExtraCodecs.JSON, FILES);
     }
 
     @Override
@@ -55,7 +55,8 @@ public class GeneDataReloadListener extends SimpleJsonResourceReloadListener<Jso
             Map<Identifier, JsonElement> elements,
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
-        GeneTable.publishLoaded(readAll(elements, ERROR_LOG));
+        var listed = PackNames.list(elements, resourceManager, FILES);
+        GeneTable.publishLoaded(readAll(listed.json(), listed.packs(), ERROR_LOG));
         RuleReloads.changed();
     }
 
@@ -65,17 +66,32 @@ public class GeneDataReloadListener extends SimpleJsonResourceReloadListener<Jso
      */
     static Map<EntityType<?>, GeneData> readAll(
             Map<Identifier, JsonElement> files, Consumer<String> errorLog) {
+        return readAll(files, Map.of(), errorLog);
+    }
+
+    static Map<EntityType<?>, GeneData> readAll(
+            Map<Identifier, JsonElement> files,
+            Map<Identifier, String> packs,
+            Consumer<String> errorLog) {
         Map<EntityType<?>, GeneData> animals = HashMap.newHashMap(files.size());
-        files.forEach((fileId, file) -> {
+        for (var entry : files.entrySet()) {
+            Identifier fileId = entry.getKey();
+            JsonElement file = entry.getValue();
+            if (file.isJsonNull()) {
+                errorLog.accept("Gene data file " + PackNames.describe(fileId, packs)
+                        + " left out: it is not a JSON object");
+                continue;
+            }
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(fileId).orElse(null);
             if (type != null) {
                 GeneData.CODEC.parse(JsonOps.INSTANCE, file)
                         .flatMap(GeneDataReloadListener::checkSize)
                         .ifSuccess(data -> animals.put(type, data))
                         .ifError(error -> errorLog.accept(
-                                "Gene data file " + fileId + " left out: " + error.message()));
+                                "Gene data file " + PackNames.describe(fileId, packs)
+                                        + " left out: " + error.message()));
             }
-        });
+        }
         return animals;
     }
 

@@ -6,6 +6,7 @@ import static net.dumbcode.projectnublar.client.incubator.EggsInNest.Drawing.WHO
 import static net.dumbcode.projectnublar.client.incubator.EggsInNest.drawing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonElement;
@@ -14,9 +15,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.incubator.EggsInNest.PlacedEgg;
@@ -30,6 +33,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -229,6 +233,53 @@ final class EggsInNestTest {
     }
 
     @Test
+    void theDistantEggKeepsItsSpotAndStoredSpinWhileTheNearEggTurns() {
+        var egg = placedEgg(new ArrayList<>());
+        var items = new EggItems(List.of(new double[] {0, 0, 0}, new double[] {5, 10, 5}));
+        var event = turn(EGG, 0, 1, 180);
+        egg.show(WHOLE, EGG, null);
+        egg.pose(ArmEvent.AT_REST, 0, 180, false, SEED, 0, 0, true);
+        var resting = submit(egg, items).getFirst();
+        egg.pose(event, 0, 180, false, SEED, 120, 0, true);
+        assertNotEquals(resting, submit(egg, items).getFirst());
+        egg.pose(event, 0, 180, true, SEED, 120, 0, false);
+        assertEquals(resting, submit(egg, items).getFirst());
+        // The free egg rocks by four degrees at this tick.
+        egg.pose(ArmEvent.AT_REST, 0, 180, true, SEED, 7415, 0, true);
+        assertNotEquals(resting, submit(egg, items).getFirst());
+        egg.pose(ArmEvent.AT_REST, 0, 180, true, SEED, 7415, 0, false);
+        assertEquals(resting, submit(egg, items).getFirst());
+    }
+
+    @Test
+    void theStampShellAndCracksUseTheSolidItemPassBeforeGlass() throws IOException {
+        for (String model : MODELS) {
+            for (String layer : List.of("", "_stamp", "_crack_1", "_crack_2")) {
+                var file =
+                        BakedIncubator.read(
+                                "/assets/projectnublar/models/egg/" + model + layer + ".json");
+                var sprite = file.getAsJsonObject("textures").get("texture");
+                // A plain sprite has no force_translucent flag. Any intermediate alpha
+                // sends the entire layer to translucentBlocksAndItems, after the glass.
+                assertTrue(sprite.isJsonPrimitive());
+                String path =
+                        "/assets/projectnublar/textures/"
+                                + sprite.getAsString().substring("projectnublar:".length())
+                                + ".png";
+                try (var stream = EggsInNestTest.class.getResourceAsStream(path)) {
+                    var image = ImageIO.read(stream);
+                    for (int y = 0; y < image.getHeight(); y++) {
+                        for (int x = 0; x < image.getWidth(); x++) {
+                            int alpha = image.getRGB(x, y) >>> 24;
+                            assertTrue(alpha == 0 || alpha == 255, path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void theActiveEggTakesItsSpinFromTheTimeline() {
         ArmEvent event = turn(EggSpot.of(13.5F, 0, 80, 0, EggShapes.NORMAL), 3, 1, 180);
         // The turn of 180 degrees goes from tick 95 to tick 145.
@@ -241,6 +292,67 @@ final class EggsInNestTest {
                 new ArmEvent(ArmEvent.Kind.RETURN, 3, 0, 1, event.from(), event.to(), 15.9F, 90, 0);
         assertEquals(180, EggsInNest.spin(back, 3, 180, 5, 0));
         assertEquals(0, EggsInNest.spin(ArmEvent.AT_REST, 3, 0, 5, 0));
+    }
+
+    @Test
+    void anEggThatIsMovedDuringATurnNeverStepsByMoreThanTheTurnsSpeed() {
+        EggSpot old = EggSpot.of(13.5F, 0, 80, 0, EggShapes.ROUND);
+        EggSpot moved = EggSpot.of(16.5F, 0, 50, 0, EggShapes.ROUND);
+        ArmEvent turn = turn(old, 0, 1, 180);
+        for (int percent : new int[] {10, 25, 50, 75, 90}) {
+            // A quarter and three quarters of the spin fall between server ticks.
+            int tick = 95 + percent / 2;
+            float partial = percent % 2 * 0.5F;
+            ArmFrame hand = new ArmFrame();
+            ArmTimeline.pose(turn, tick, partial, hand);
+            float shown = EggsInNest.spin(turn, 0, 180, tick, partial);
+            ArmEvent back =
+                    new ArmEvent(
+                            ArmEvent.Kind.RETURN,
+                            0,
+                            tick,
+                            1,
+                            hand.toHandPose(),
+                            turn.to(),
+                            turn.gripDegrees(),
+                            shown,
+                            0,
+                            true);
+            assertEquals(180 + 1.8 * percent, shown, 0.001);
+            var lean = new ArmTimeline.EggLean();
+            double lastTilt = 10;
+            for (int elapsed = 0; elapsed <= 65; elapsed++) {
+                float spin = EggsInNest.spin(back, 0, 180, tick + elapsed, 0);
+                assertEquals(180 + Math.max(0, percent * 1.8 - elapsed * 3.6), spin, 0.001);
+                assertTrue(Math.abs(spin - shown) <= 3.601);
+                lean.set(moved, back, 0, tick + elapsed, 0);
+                double tilt = Math.toDegrees(lean.tiltRadians());
+                assertTrue(tilt >= lastTilt - 0.001 && tilt <= lastTilt + 3.601);
+                assertTrue(tilt <= 40.001);
+                assertEquals(180, EggsInNest.spin(back, 1, 180, tick + elapsed, 0));
+                lastTilt = tilt;
+                shown = spin;
+            }
+            assertEquals(40, lastTilt, 0.001);
+        }
+    }
+
+    @Test
+    void aNewEggInThePlaceOfARemovedOneStartsAtRest() {
+        ArmEvent turn = turn(EGG, 0, 1, 180);
+        ArmFrame hand = new ArmFrame();
+        ArmTimeline.pose(turn, 120, 0, hand);
+        ArmEvent moved = turn.startReturn(120, hand.toHandPose(), true);
+        assertEquals(270, EggsInNest.spin(moved, 0, 180, 120, 0), 0.001);
+        ArmEvent removed = moved.withoutMovedEgg();
+        assertEquals(0, removed.spinAtStart());
+        var lean = new ArmTimeline.EggLean();
+        EggSpot replacement = EggSpot.of(16.5F, 0, 60, 0, EggShapes.NORMAL);
+        for (int tick = 120; tick <= 185; tick++) {
+            assertEquals(0, EggsInNest.spin(removed, 0, 0, tick, 0));
+            lean.set(replacement, removed, 0, tick, 0);
+            assertEquals(30, Math.toDegrees(lean.tiltRadians()), 0.001);
+        }
     }
 
     private static ArmEvent turn(EggSpot spot, int place, int chainStep, float spin) {
@@ -317,6 +429,25 @@ final class EggsInNestTest {
         }
     }
 
+    @Test
+    void theEggInTheNestAndTheItemKeepTheirSize() throws IOException {
+        SpeciesProjection large = species(EggModels.ROUND, 0xDDE8D0, 1.5F);
+        List<double[]> corners = eggCorners(EggShapes.ROUND);
+        List<EggLook> looks = new ArrayList<>();
+        List<Matrix4f> poses = draw(placedEgg(looks), new EggItems(corners), WHOLE, EGG, large);
+        assertEquals(1, poses.size());
+        assertEquals(Constants.modLoc("egg/round"), EggVisual.itemModel(looks.getFirst()));
+        assertEquals(9, IncubatorRules.EGG_PLACES);
+
+        double bottom = corners.stream().mapToDouble(point -> point[1]).min().orElseThrow();
+        double top = corners.stream().mapToDouble(point -> point[1]).max().orElseThrow();
+        assertEquals(6.4, top - bottom, 1.0E-6);
+
+        // The egg leans in the nest. Measure along its own axis in the submitted pose.
+        var axis = new Vector3f(0, (float) (top - bottom) / 16, 0);
+        assertEquals(3.2, poses.getFirst().transformDirection(axis).length() * 16, TOLERANCE_PX);
+    }
+
     /** The item model goes to the collector with its base centre on the spot, at half its size. */
     @Test
     void theSubmittedItemStandsOnItsBaseCentre() throws IOException {
@@ -350,6 +481,10 @@ final class EggsInNestTest {
     }
 
     private static SpeciesProjection species(Identifier eggModel, int tint) {
+        return species(eggModel, tint, 1F);
+    }
+
+    private static SpeciesProjection species(Identifier eggModel, int tint, float eggScale) {
         return new SpeciesProjection(
                 Constants.modLoc("test"),
                 1,
@@ -361,7 +496,8 @@ final class EggsInNestTest {
                 1,
                 10,
                 10,
-                1);
+                1,
+                eggScale);
     }
 
     private static List<Matrix4f> draw(
@@ -370,7 +506,8 @@ final class EggsInNestTest {
             EggsInNest.Drawing drawing,
             EggSpot spot,
             @Nullable SpeciesProjection species) {
-        egg.show(drawing, spot, species, 0, 0);
+        egg.show(drawing, spot, species);
+        egg.pose(ArmEvent.AT_REST, 0, 0, false, SEED, 0, 0, false);
         return submit(egg, items);
     }
 
@@ -542,7 +679,9 @@ final class EggsInNestTest {
     /** Returns where a point of an egg model is drawn, from its base centre in item pixels. */
     private static double[] inNest(EggSpot spot, float spin, float wobble, double[] point) {
         PoseStack poses = new PoseStack();
-        EggsInNest.place(poses, spot, spin, wobble, new Quaternionf());
+        var lean = new ArmTimeline.EggLean();
+        lean.set(spot, ArmEvent.AT_REST, 0, 0, 0);
+        EggsInNest.place(poses, spot, lean, spin, wobble, new Quaternionf());
         // The egg is an item, so its x is not mirrored on the way in.
         Vector3f item = new Vector3f((float) point[0], (float) point[1], (float) point[2]);
         return BakedIncubator.toFile(poses, item.div(16));

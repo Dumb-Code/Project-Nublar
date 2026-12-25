@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:advancedgeneratorandbasicpay1000and200andtriptogether",
+  "max_ticks": 400,
+  "structure": "projectnublar:herd_arena"
+}

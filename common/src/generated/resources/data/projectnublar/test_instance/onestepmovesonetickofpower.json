@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:onestepmovesonetickofpower",
+  "function": "projectnublar:onestepmovesonetickofpower",
+  "max_ticks": 10,
+  "structure": "projectnublar:herd_arena"
+}

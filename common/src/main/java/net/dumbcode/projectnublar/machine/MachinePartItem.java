@@ -1,14 +1,20 @@
 package net.dumbcode.projectnublar.machine;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.machine.rule.PlacementCells;
+import net.dumbcode.projectnublar.machine.rule.PlacementCells.Cell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
@@ -18,6 +24,8 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The item of one machine part. Part 0 places the machine: a use on the top face of a block puts
@@ -29,8 +37,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * count.
  */
 public class MachinePartItem extends Item {
+    /** The paint on a machine base or a generator item. */
+    public static final DataComponentType<DyeColor> BODY_DYE = dyeComponent();
+    /** The colour of an Egg Printer Body window or an Incubator Lid. */
+    public static final DataComponentType<DyeColor> GLASS_DYE = dyeComponent();
+
     /** The {@code PARTS} value of a machine that only its base part (part 0) placed. */
     private static final int BASE_ONLY = 1;
+
+    /** Set and called on the client thread only. */
+    private static Consumer<List<Cell>> clientBlocked = cells -> {};
 
     private final Supplier<MachineBlock> machine;
     private final int part;
@@ -52,6 +68,16 @@ public class MachinePartItem extends Item {
         this.part = part;
     }
 
+    private static DataComponentType<DyeColor> dyeComponent() {
+        return DataComponentType.<DyeColor>builder().persistent(DyeColor.CODEC)
+                .networkSynchronized(DyeColor.STREAM_CODEC).build();
+    }
+
+    /** Sets the client listener for the cells of a machine that did not fit. */
+    public static void setClientBlockedListener(Consumer<List<Cell>> listener) {
+        clientBlocked = Objects.requireNonNull(listener);
+    }
+
     /** Returns the master block of this part's machine. */
     public MachineBlock machine() {
         return this.machine.get();
@@ -68,14 +94,31 @@ public class MachinePartItem extends Item {
             return addPart(context);
         }
         return placeMachine(context, machine(), BASE_ONLY,
-                masterPos -> context.getItemInHand().consume(1, context.getPlayer()));
+                masterPos -> finishBase(context, masterPos));
+    }
+
+    private static void finishBase(UseOnContext context, BlockPos masterPos) {
+        if (context.getLevel().getBlockEntity(masterPos) instanceof MachineBlockEntity owner) {
+            applyDye(owner, MachineDye.Zone.BODY, context.getItemInHand().get(BODY_DYE));
+        }
+        context.getItemInHand().consume(1, context.getPlayer());
+    }
+
+    private static void applyDye(MachineBlockEntity owner, MachineDye.Zone zone,
+            @Nullable DyeColor colour) {
+        if (colour == null) {
+            return;
+        }
+        owner.setDye(owner.dye().with(zone, colour));
+        owner.markSyncDirty();
+        owner.setChanged();
     }
 
     /**
      * Places the master and the part cells of a machine, as {@code MultiBlockItem.placeBlock}
      * places a multiblock: only on a top face, and only when every cell can be replaced. The
      * machine faces the player. On the server it plays the block's place sound and then calls
-     * {@code placed}; the client changes nothing. The base part's item and the creative machine
+     * {@code placed}. The client marks blocked cells on failure. The base and creative machine
      * items ({@link AssembledMachineItem}) place a machine through here.
      *
      * @param context   the item's use
@@ -96,8 +139,15 @@ public class MachinePartItem extends Item {
         BlockState masterState = master.defaultBlockState()
                 .setValue(MachineBlock.FACING, facing)
                 .setValue(MachineBlock.PARTS, partsMask);
-        if (!canPlace(level, master, masterPos, facing)
-                || !level.isUnobstructed(masterState, masterPos, collisionContext(context))) {
+        List<Cell> cells = PlacementCells.check(master.definition().cellCount(),
+                cell -> master.cellPos(masterPos, facing, cell),
+                (cell, pos) -> PlacementCells.isFree(level, pos));
+        VoxelShape shape = masterState.getCollisionShape(level, masterPos, collisionContext(context))
+                .move(masterPos);
+        if (!PlacementCells.canPlace(cells, shape, whole -> level.isUnobstructed(null, whole))) {
+            if (level.isClientSide()) {
+                clientBlocked.accept(PlacementCells.blocked(level, cells, shape));
+            }
             return InteractionResult.FAIL;
         }
         if (!level.isClientSide()) {
@@ -105,8 +155,8 @@ public class MachinePartItem extends Item {
             level.setBlock(masterPos, masterState, Block.UPDATE_ALL_IMMEDIATE);
             BlockState cellState = master.registration().partBlock().get().defaultBlockState()
                     .setValue(MachinePartBlock.FACING, facing);
-            for (int cell = 1; cell < master.definition().cellCount(); cell++) {
-                level.setBlock(master.cellPos(masterPos, facing, cell),
+            for (int cell = 1; cell < cells.size(); cell++) {
+                level.setBlock(cells.get(cell).pos(),
                         cellState.setValue(MachinePartBlock.CELL, cell),
                         Block.UPDATE_ALL_IMMEDIATE);
             }
@@ -116,18 +166,6 @@ public class MachinePartItem extends Item {
             placed.accept(masterPos);
         }
         return InteractionResult.SUCCESS;
-    }
-
-    /** Returns true when every cell is inside the world and can be replaced. */
-    private static boolean canPlace(Level level, MachineBlock master, BlockPos masterPos,
-            Direction facing) {
-        for (int cell = 0; cell < master.definition().cellCount(); cell++) {
-            BlockPos cellPos = master.cellPos(masterPos, facing, cell);
-            if (!level.isInValidBounds(cellPos) || !level.getBlockState(cellPos).canBeReplaced()) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static CollisionContext collisionContext(UseOnContext context) {
@@ -180,6 +218,10 @@ public class MachinePartItem extends Item {
             level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS, withPart),
                     Block.UPDATE_ALL);
             if (level.getBlockEntity(masterPos) instanceof MachineBlockEntity machineEntity) {
+                if (this.part == master.definition().glassPart()) {
+                    applyDye(machineEntity, MachineDye.Zone.GLASS,
+                            context.getItemInHand().get(GLASS_DYE));
+                }
                 machineEntity.playPlaceSound();
             }
             context.getItemInHand().consume(1, context.getPlayer());

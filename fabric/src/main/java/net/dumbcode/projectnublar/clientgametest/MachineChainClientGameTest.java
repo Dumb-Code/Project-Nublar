@@ -88,7 +88,8 @@ import org.jetbrains.annotations.Nullable;
  * still (reduced motion).</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
  * the selected Tyrannosaurus row at 100% and its green bar in the list on the left, its card with
- * the still animal on the right, and the full helix under them. The frame shows the brighter
+ * the still animal on the right, and under them the dark helix of an empty sample slot (P20): the
+ * runs used up the samples. The frame shows the brighter
  * Sequence tab with its bold name and the cyan line under it, and the still rings (reduced
  * motion). The "Done" chip, the first row of the list, and the row of the input slot with its glow,
  * the helix and the leftover slot are also compared on their own.</li>
@@ -230,6 +231,14 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
      * @return the Sequencer's master block entity
      */
     static SequencerBlockEntity placeSequencer(ServerLevel level, BlockPos master) {
+        SequencerBlockEntity machine = placeSequencerOnly(level, master);
+        level.setBlockAndUpdate(master.east(),
+                BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+        return machine;
+    }
+
+    /** Places just the assembled Sequencer for a lab with its own power. Server thread only. */
+    static SequencerBlockEntity placeSequencerOnly(ServerLevel level, BlockPos master) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
         float yaw = player.getYRot();
         ItemStack held = player.getMainHandItem();
@@ -243,7 +252,6 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         player.setYRot(yaw);
         require(level.getBlockEntity(master) instanceof SequencerBlockEntity,
                 "Missing the Sequencer at " + master);
-        level.setBlockAndUpdate(master.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         return (SequencerBlockEntity) level.getBlockEntity(master);
     }
 

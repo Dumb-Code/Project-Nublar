@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import net.dumbcode.projectnublar.api.util.WholeNumber;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.Mth;

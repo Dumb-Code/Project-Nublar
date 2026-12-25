@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -88,7 +89,7 @@ public final class IncubatorFaultsAndCostClientGameTest implements FabricClientG
         scene.context.runOnClient(client ->
                 require(
                         ProcessorScene.particles(client) > 0,
-                        "No smoke over the stalled Incubator"));
+                        "No smoke beside the stalled Incubator"));
         scene.picture("f18_i05_smoke");
         IncubatorLooksClientGameTest.waitForLight(scene, 0);
         scene.picture("f18_i05_dark");
@@ -116,7 +117,7 @@ public final class IncubatorFaultsAndCostClientGameTest implements FabricClientG
                 scene,
                 client ->
                         !client.lid().up()
-                                && !client.lid().moving(client.getLevel().getGameTime()));
+                                && !client.lid().moving(ClientClock.ticks(client.getLevel(), 0)));
         scene.picture("f18_i05_before_stall_death");
         stall(scene);
         cracked(scene, "stall");

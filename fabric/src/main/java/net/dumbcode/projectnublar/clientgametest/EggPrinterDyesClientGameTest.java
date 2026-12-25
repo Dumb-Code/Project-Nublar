@@ -37,9 +37,9 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f17_p03_lights_<dye>_idle} and {@code _printing}: red, yellow, green, light blue and
  *       cyan. The light that would vanish in the shell has its other shade: light orange, dark
  *       amber, bright green and royal blue (two times).
- *   <li>{@code f17_p03_dyed_pair_front} and {@code _above}: an orange printer with blue glass as
- *       the block model on the left and drawn by the renderer at rest on the right. The colours are
- *       the same and the glass is equally solid.
+ *   <li>{@code f17_p03_dyed_pair_front} and {@code _above}: an orange printer with blue glass, idle
+ *       on the left and at rest after a stopped print on the right. The renderer draws both. The
+ *       colours are the same and the glass is equally solid.
  *   <li>{@code f17_p03_dyed_screen}: that printer with its screen open: the lid is up over the
  *       ghost egg.
  *   <li>{@code f17_p03_dyed_egg_printing} and {@code _waiting}: the printed egg behind the blue
@@ -233,7 +233,8 @@ public final class EggPrinterDyesClientGameTest implements FabricClientGameTest 
             requireBrightGreen(scene, picture, METER, METER_GREEN * light);
             requireBrightGreen(scene, picture, GREEN_LAMP, LAMP_GREEN * light);
         }
-        scene.await(printer -> !EggPrinterScene.animated(printer));
+        // A dyed printer never goes to the block model, also with no power.
+        scene.await(printer -> !printer.isPowered() && EggPrinterScene.animated(printer));
     }
 
     private static double housingLight(EggPrinterScene scene, long flip, int age) {

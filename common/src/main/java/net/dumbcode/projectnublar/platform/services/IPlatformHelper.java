@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.platform.services;
 
 import com.google.gson.JsonElement;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataSerializer;
@@ -14,6 +15,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3fc;
 
 /** The loader-specific services that common code calls through {@code Services.PLATFORM}. */
 public interface IPlatformHelper {
@@ -170,6 +172,18 @@ public interface IPlatformHelper {
      * @return true for the blend, false for the nearest face
      */
     boolean blendsSlopedFaceShade();
+
+    /**
+     * Client: returns the corners of a block that an entity's renderer submitted in the loader's own
+     * form, in the space of the submit. Fabric's renderer hands over a carried block, such as a
+     * mooshroom's mushroom, as a mesh and not as vanilla's block submit.
+     *
+     * @param submit the submitted node; an {@code Object}, because a server has no client classes
+     * @return the corners, empty for any other node
+     */
+    default List<Vector3fc> loaderBlockCorners(Object submit) {
+        return List.of();
+    }
 
     /**
      * Asks the other mods whether a player may break a block that he does not break by hand, such

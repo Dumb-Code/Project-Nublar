@@ -19,11 +19,13 @@ import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineUpgrade;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.rule.LabSpeed;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
@@ -52,7 +54,12 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
     private final UpgradeTooltip tankTooltip =
             new UpgradeTooltip(UpgradeKind.TANK, NublarConfig::processorTankMb);
     private final UpgradeTooltip chipTooltip =
-            new UpgradeTooltip(UpgradeKind.CHIP, NublarConfig::processorRunTimeTicks);
+            new UpgradeTooltip(
+                    UpgradeKind.CHIP,
+                    tier ->
+                            LabSpeed.runTicks(
+                                    NublarConfig.processorRunTimeTicks(tier),
+                                    NublarConfig.labSpeed()));
     private final ProcessorMessages messages =
             new ProcessorMessages(
                     ProcessorWidgetLooks.SLIDE.motion().inSeconds(),
@@ -169,13 +176,18 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
         float progress = this.menu.data(ProcessorMenu.DATA_FIRST_TASK) / PER_MILLE;
         this.gauge.update(
                 this.menu.waterMb(), this.menu.tankMb(), this.menu.waterPerRunMb(), progress, now);
-        extractArrow(graphics, working, progress, now);
         extractStatus(graphics, working, now);
+        extractArrow(graphics, showsArrowGlow(working, this.shownKind), progress, now);
+    }
+
+    /** The last paid tick can already show Done. Only the output glows then. */
+    static boolean showsArrowGlow(boolean working, @Nullable Kind status) {
+        return working && status != Kind.DONE;
     }
 
     private void extractArrow(
-            GuiGraphicsExtractor graphics, boolean working, float progress, double now) {
-        if (working) {
+            GuiGraphicsExtractor graphics, boolean glow, float progress, double now) {
+        if (glow) {
             this.arrowGlow.extract(graphics, now);
         }
         int rows = Mth.ceil(ProcessorScreenPlaces.ARROW_HEIGHT * progress);
@@ -274,7 +286,7 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
         Component name =
                 sample.getState() == DnaState.UNIDENTIFIED
                         ? Component.translatable("dna_state.projectnublar.unidentified")
-                        : sample.getFormattedType();
+                        : sample.getDonorLabel();
         Component text =
                 ProcessorWidgetLooks.tubeMessage(
                         name,
@@ -284,8 +296,16 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
         this.message.show(text, ProcessorWidgetLooks.OK_BAR, now);
     }
 
+    private int ticksLeft() {
+        var machine = this.menu.machine();
+        var clock = machine.clock(0);
+        var level = machine.getLevel();
+        long now = level == null ? clock.edgeGameTime() : ClientClock.ticks(level, 0);
+        return clock.runTimeTicks() - clock.ticksAt(now);
+    }
+
     private void updateChip(Kind kind) {
-        int ticks = kind == Kind.PROCESSING ? this.menu.ticksLeft() : 0;
+        int ticks = kind == Kind.PROCESSING ? ticksLeft() : 0;
         int minutes = ProcessorStatus.minutesLeft(ticks);
         int seconds = ProcessorStatus.secondsLeft(ticks);
         if (kind == this.shownKind

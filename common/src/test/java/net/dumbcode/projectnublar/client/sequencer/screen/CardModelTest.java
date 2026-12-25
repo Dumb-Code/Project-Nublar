@@ -116,7 +116,7 @@ class CardModelTest {
     void aNewLayoutGetsANewStillPicture() {
         Object before = this.card.pictureKey();
 
-        this.card.setArea(CardModel.Area.NARROW);
+        this.card.setArea(CardModel.Area.NARROW, InfoCardTextTest.placed(true).animalRoom());
 
         assertNotSame(before, this.card.pictureKey());
     }
@@ -172,10 +172,10 @@ class CardModelTest {
         assertEquals(2, this.view.zoom());
         assertEquals(2 * plain.scale(), zoomed.scale(), TOLERANCE);
         assertEquals(plain.bounds(), zoomed.bounds());
-        // 1 px inside the model area on each side, as the Edit tab's picture.
+        // The name keeps its own row at every zoom.
         assertEquals(
                 new ScreenRectangle(
-                        AREA.left() + 1, AREA.top() + 1, AREA.width() - 2, AREA.height() - 2),
+                        AREA.left() + 1, AREA.top() + 16, AREA.width() - 2, AREA.height() - 17),
                 zoomed.bounds());
         int middleX = AREA.left() + AREA.width() / 2;
         int middleY = AREA.top() + AREA.height() / 2;
@@ -404,7 +404,8 @@ class CardModelTest {
         scene.card.show(rowOf(PreviewRig.DINOSAUR), 2);
         assertEquals(40 / (1.5 * 4.195), scene.frame().scale(), TOLERANCE);
 
-        scene.card.setArea(CardModel.Area.WIDE_INSPECT);
+        scene.card.setArea(
+                CardModel.Area.WIDE_INSPECT, InfoCard.animalRoom(AREA, AREA.top() + 2, true));
         assertEquals(332 / (1.5 * 2 * 6.745), scene.frame().scale(), TOLERANCE);
     }
 
@@ -572,6 +573,7 @@ class CardModelTest {
     }
 
     private GuiEntityGroupRenderState group() {
+        this.card.setArea(CardModel.Area.WIDE, InfoCard.animalRoom(AREA, AREA.top() + 2, false));
         return this.card.group(new EntityRenderState(), AREA.left(), AREA.top(), 0, null);
     }
 

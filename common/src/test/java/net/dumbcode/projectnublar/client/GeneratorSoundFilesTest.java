@@ -32,9 +32,11 @@ final class GeneratorSoundFilesTest {
                     GeneratorSounds.IGNITE_ID,
                     GeneratorSounds.RUN_ID,
                     GeneratorSounds.FUEL_OUT_ID,
-                    GeneratorSounds.LARGE.ignite(),
-                    GeneratorSounds.LARGE.run(),
-                    GeneratorSounds.LARGE.fuelOut());
+                    GeneratorSounds.ADVANCED.ignite(),
+                    GeneratorSounds.ADVANCED.run(),
+                    GeneratorSounds.ADVANCED.fuelOut(),
+                    GeneratorSounds.OVERLOAD_ID,
+                    GeneratorSounds.TRIP_ID);
 
     @Test
     void soundsJsonHasEachGeneratorEventAsABlockSound() throws IOException {
@@ -47,21 +49,23 @@ final class GeneratorSoundFilesTest {
                     GeneratorSounds.subtitleKey(event),
                     entry.get("subtitle").getAsString(),
                     event.toString());
-            if (!GeneratorSounds.LARGE.run().equals(event)) {
+            if (!GeneratorSounds.ADVANCED.run().equals(event)) {
                 assertTrue(entry.getAsJsonArray("sounds").isEmpty(), event.toString());
             }
         }
     }
 
     @Test
-    void theLargeRunLoopHasItsOneFileAndTheFileExists()
+    void theAdvancedRunLoopHasItsOneFileAndTheFileExists()
             throws IOException, NoSuchAlgorithmException {
         JsonArray files =
-                read(SOUNDS).getAsJsonObject("block.large_generator.run").getAsJsonArray("sounds");
+                read(SOUNDS)
+                        .getAsJsonObject("block.advanced_generator.run")
+                        .getAsJsonArray("sounds");
         assertEquals(1, files.size());
-        assertEquals(new JsonPrimitive("projectnublar:block/large_generator/run"), files.get(0));
+        assertEquals(new JsonPrimitive("projectnublar:block/advanced_generator/run"), files.get(0));
 
-        Path loop = SOUNDS.resolveSibling("sounds/block/large_generator/run.ogg");
+        Path loop = SOUNDS.resolveSibling("sounds/block/advanced_generator/run.ogg");
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(loop));
         assertEquals(
                 "c01f157f4dad0f30f1751fad15b90383cb72d371fc7714cc1a62dbdb9fba581e",
@@ -70,12 +74,14 @@ final class GeneratorSoundFilesTest {
     }
 
     @Test
-    void theLargeGeneratorHasItsOwnSubtitles() throws IOException {
+    void theAdvancedGeneratorHasItsOwnSubtitles() throws IOException {
         JsonObject lang = read(LANG);
-        GeneratorSounds.Events events = GeneratorSounds.LARGE;
-        assertSubtitle(lang, events.ignite(), "Large Generator starts");
-        assertSubtitle(lang, events.run(), "Large Generator runs");
-        assertSubtitle(lang, events.fuelOut(), "Large Generator stops");
+        GeneratorSounds.Events events = GeneratorSounds.ADVANCED;
+        assertSubtitle(lang, events.ignite(), "Advanced Generator starts");
+        assertSubtitle(lang, events.run(), "Advanced Generator runs");
+        assertSubtitle(lang, events.fuelOut(), "Advanced Generator stops");
+        assertSubtitle(lang, GeneratorSounds.OVERLOAD_ID, "Generator overload warning");
+        assertSubtitle(lang, GeneratorSounds.TRIP_ID, "Breaker trips");
     }
 
     private static void assertSubtitle(JsonObject lang, Identifier event, String expected) {

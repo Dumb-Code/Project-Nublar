@@ -52,6 +52,7 @@ import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.minecraft.client.InputType;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
@@ -82,6 +83,8 @@ class ColourControlTest {
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
     private static final VariantLayer STRIPES = VariantLayer.ownSet("stripes");
+    private static final VariantLayer FEET = VariantLayer.ownSet("feet");
+    private static final VariantLayer YELLOW = VariantLayer.ownSet("yellow");
     private static final int TURTLE_GREEN = 0x4E9E40;
     private static final int TURTLE_OLIVE = 0x8FA84A;
     private static final int RED = 0xFF0000;
@@ -238,11 +241,9 @@ class ColourControlTest {
         assertFalse(ColourRules.closesAt(panel, window.left() + 40, window.top() + 40, rested));
         assertTrue(ColourRules.closesAt(panel, window.right() + 4, window.top() + 40, rested));
         assertTrue(ColourRules.closesAt(panel, window.right() - 9, window.top() + 6, rested));
-        // The page's key rule: Esc closes the picked colour bar's window, other keys do not.
-        KeyEvent esc = new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-        assertTrue(ColourRules.closesOnKey(esc, colourBar()));
-        assertFalse(ColourRules.closesOnKey(esc, null));
-        assertFalse(ColourRules.closesOnKey(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0), colourBar()));
+        assertTrue(ColourRules.closesOnKey(true, colourBar()));
+        assertFalse(ColourRules.closesOnKey(true, null));
+        assertFalse(ColourRules.closesOnKey(false, colourBar()));
     }
 
     @Test
@@ -278,6 +279,45 @@ class ColourControlTest {
         }
         assertEquals(colour.left(), PreviewFit.edge(1, wide.left(), colour.left()));
         assertEquals(wide.left(), PreviewFit.edge(0, wide.left(), colour.left()));
+    }
+
+    private static ColourRows.LayerList focusedLayers() {
+        ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
+        list.show(
+                List.of(BASE, BELLY),
+                Map.of(),
+                BELLY,
+                new ColourNotes(new TestFont(), -1),
+                text -> 100 * text.length());
+        list.visible = true;
+        list.setFocused(true);
+        list.updateKeyboardFocus(InputType.KEYBOARD_TAB);
+        return list;
+    }
+
+    @Test
+    void theKeyboardRowIsTheRowOfTheCursor() {
+        ColourRows.LayerList list = focusedLayers();
+        assertSame(list.rows().get(1), list.keyboardRow());
+        assertNotNull(list.focusTip());
+        assertEquals(ColourRules.layerName(BELLY), list.focusTip().text());
+        assertEquals(new ScreenRectangle(0, 11, 81, 11), list.focusTip().row());
+    }
+
+    @Test
+    void aRowThatIsNotCutGivesNoFocusTip() {
+        ColourRows.LayerList list = focusedLayers();
+        assertNotNull(list.focusTip());
+        list.fitRows(text -> 1);
+        assertNull(list.focusTip());
+    }
+
+    @Test
+    void withTheMouseAsLastInputThereIsNoFocusTip() {
+        ColourRows.LayerList list = focusedLayers();
+        assertNotNull(list.focusTip());
+        list.updateKeyboardFocus(InputType.MOUSE);
+        assertNull(list.focusTip());
     }
 
     @Test
@@ -473,6 +513,80 @@ class ColourControlTest {
         assertEquals(ColourRules.hsv(PAINTED).hue(), tools.wheel().hue(), 1e-6);
         assertEquals(ColourRules.hsv(PAINTED).value(), tools.strip().brightness(), 1e-6);
         assertEquals(ARGB.opaque(PAINTED), tools.fill().top());
+    }
+
+    /** The Tyrannosaurus layers on the stand-in animal. */
+    private static EditModel tyrannosaurus() {
+        BaseSpecies species =
+                new BaseSpecies(
+                        true,
+                        false,
+                        false,
+                        List.of(VariantLayer.OWN_SET),
+                        List.of(
+                                new BaseSpecies.ColourLayer(BASE, null),
+                                new BaseSpecies.ColourLayer(FEET, Gender.MALE),
+                                new BaseSpecies.ColourLayer(YELLOW, Gender.MALE)));
+        return model(horse(0), species);
+    }
+
+    @Test
+    void aLayerOfOneSexShowsThatSexOnRandom() {
+        EditModel random = tyrannosaurus();
+        List<SpeciesProjection> before = List.copyOf(SpeciesRegistry.projections().values());
+        var projection =
+                new SpeciesProjection(
+                        EntityType.getKey(EntityTypes.HORSE),
+                        1.6F,
+                        "",
+                        List.of(
+                                painted(FEET, Gender.MALE, PAINTED),
+                                painted(FEET, Gender.FEMALE, RED),
+                                painted(YELLOW, Gender.MALE, TURTLE_OLIVE),
+                                painted(YELLOW, Gender.FEMALE, RED)));
+        try {
+            SpeciesRegistry.acceptProjections(List.of(projection));
+            ColourControl.LayerTools tools = layerTools(100, changes -> {});
+            for (VariantLayer key : List.of(FEET, YELLOW)) {
+                assertTrue(ColourRules.layers(random).contains(key));
+                tools.follow(random, key, LayerColour.UNSET, null);
+                assertEquals(Gender.MALE, tools.previewGender(true));
+                int expected = key.equals(FEET) ? PAINTED : TURTLE_OLIVE;
+                assertEquals(expected, ColourRules.startRgb(random, key));
+                assertEquals(ARGB.opaque(expected), tools.widgets.fill().top());
+            }
+        } finally {
+            SpeciesRegistry.acceptProjections(before);
+        }
+    }
+
+    @Test
+    void aSharedLayerAndAClosedWindowShowThePreviewAsToday() {
+        EditModel random = tyrannosaurus();
+        ColourControl.LayerTools tools = layerTools(100, changes -> {});
+        tools.follow(random, FEET, LayerColour.UNSET, null);
+        assertEquals(Gender.MALE, tools.previewGender(true));
+        assertNull(tools.previewGender(false));
+        tools.follow(random, BASE, LayerColour.UNSET, null);
+        assertNull(tools.previewGender(true));
+        EditModel female =
+                model(
+                        horse(0).withGenderChoice(GenderChoice.FEMALE, true),
+                        random.sources().base());
+        assertNull(ColourRules.layerGender(female, FEET));
+    }
+
+    @Test
+    void theGenderChoiceStaysRandom() {
+        EditModel model = tyrannosaurus();
+        DinoData candidate = model.candidate();
+        Gender sex = ColourRules.layerGender(model, FEET);
+        DinoData shown = PreviewSubject.shownGenome(candidate, model.sources(), sex);
+        assertEquals(Gender.MALE, shown.gender());
+        assertEquals(GenderChoice.RANDOM, shown.genderChoice());
+        assertFalse(candidate.isGenderRolled());
+        assertEquals(GenderChoice.RANDOM, candidate.genderChoice());
+        assertEquals(candidate, model.candidate());
     }
 
     /** The sexes are painted differently, and the layers of both show while the sex is Random. */
@@ -905,6 +1019,34 @@ class ColourControlTest {
     }
 
     @Test
+    void noSliderHandleTouchesALabel() {
+        ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes -> {});
+        tools.place(0, 0, 90, 4, 101);
+        tools.show(true, true);
+        // Window rows of the three names and the "Hidden" note below the last track.
+        int[] textTops = {101, 114, 127, 141};
+        for (int index = 0; index < ColourTools.SETTINGS.size(); index++) {
+            ShareSlider slider = tools.slider(index);
+            for (int percent : List.of(0, 100)) {
+                slider.setValue(percent);
+                int left = ShareSlider.handleLeft(slider.getWidth(), percent);
+                assertTrue(left >= 0 && left + 2 <= slider.getWidth());
+                assertEquals(textTops[index] + 9, slider.getY());
+                assertEquals(3, slider.handleHeight());
+                int bottom = slider.getY() + slider.handleHeight();
+                assertTrue(bottom < textTops[index + 1], "text below slider " + index);
+                int grabEnd = bottom + 1;
+                int x = slider.getX() + left;
+                assertFalse(slider.isMouseOver(x, grabEnd - 8));
+                for (int y = grabEnd - 7; y < grabEnd; y++) {
+                    assertTrue(slider.isMouseOver(x, y), "grab row " + y);
+                }
+                assertFalse(slider.isMouseOver(x, grabEnd));
+            }
+        }
+    }
+
+    @Test
     void aSliderNameTakesNoRowOfASlider() {
         int names = 0;
         for (int y = -2; y < 3 * ColourTools.SLIDER_PITCH + 10; y++) {
@@ -915,7 +1057,7 @@ class ColourControlTest {
         assertEquals(0, ColourTools.nameAt(0));
         assertEquals(1, ColourTools.nameAt(ColourTools.SLIDER_PITCH + 4));
         assertEquals(2, ColourTools.nameAt(2 * ColourTools.SLIDER_PITCH + 4));
-        assertTrue(names >= 3 * 3, "each name keeps rows of its own");
+        assertEquals(3 * 9, names, "each name has nine rows above its track");
         // A click on the second name, just under the first slider, does not move that slider.
         List<LayerColour> changes = new ArrayList<>();
         ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes::add);
@@ -968,10 +1110,20 @@ class ColourControlTest {
         assertNull(tools.tooltip(keys.size() * ColourTools.SLIDER_PITCH));
 
         ColourControl.LayerTools narrow = layerTools(12, changes -> {});
+        narrow.widgets.place(0, 0, 90, 4, 101);
+        narrow.widgets.show(true, true);
         for (int i = 0; i < keys.size(); i++) {
             Component name = ColourTools.SETTINGS.get(i).label();
-            assertRowsShow(CommonComponents.joinLines(name, tips.get(i)), narrow, i);
+            Component fullTip = CommonComponents.joinLines(name, tips.get(i));
+            assertTrue(narrow.names.get(i).cut());
+            assertRowsShow(fullTip, narrow, i);
+            ShareSlider slider = narrow.widgets.slider(i);
+            for (int y = slider.getY() - 3; y < slider.getY(); y++) {
+                assertTrue(slider.isMouseOver(5, y));
+                assertEquals(fullTip, narrow.tooltip(y - 101), "name in grab margin at " + y);
+            }
         }
+        assertNull(narrow.tooltip(141 - 101), "the notes row has its own tooltip");
         tools.follow(BELLY, LayerColour.of(RED), PAINTED, ColourRules.NO_SLOT);
         for (int i = 0; i < keys.size(); i++) {
             Component locked = CommonComponents.joinLines(tips.get(i), ColourRules.NO_SLOT);

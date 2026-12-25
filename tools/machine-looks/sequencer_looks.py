@@ -1,4 +1,4 @@
-"""Make the Sequencer's glow, dark, lights-off and dye textures (D474, D483, D518, D539-D540, D551).
+"""Make the Sequencer idle models and textures (D474, D483, D518, D539-D540, D551).
 
 Usage, from the repository root:
     python tools/machine-looks/sequencer_looks.py
@@ -47,6 +47,7 @@ to 255) is near the range of vanilla's sheep wool (212 to 255).
 """
 
 import json
+import sys
 from colorsys import rgb_to_hsv
 
 from pathlib import Path
@@ -243,6 +244,49 @@ def dye_mask(texture, lit_map):
     return mask
 
 
+def split_roof_top(elements, parts):
+    """Keep all top pixels inside the blue 16 x 16 area through mip 4."""
+    # The original top runs from row 67 at the door to row 46 at the back.
+    # Rows 67..64 match 48..51. Rows 47..46 match the side band turned by 90 degrees.
+    # Outside rows 48..63, the larger mip levels mix grey into the blue.
+    del parts["mainBody 2"]["up"]
+    band = {"uv": [2, 6, 2.25, 8], "texture": "#texture", "rotation": 90}
+    parts["Door 0"]["up"] = band
+    tops = []
+    for name, start, end, face in (
+            ("front", 6, 10, {"uv": [4, 6, 2, 6.5], "texture": "#texture"}),
+            ("middle", 10, 26, {"uv": [4, 8, 2, 6], "texture": "#texture"}),
+            ("back", 26, 28, band)):
+        tops.append({"name": "mainBody 2 top " + name, "from": [-16, 27, start],
+                     "to": [0, 27, end], "faces": {"up": face}})
+    after = next(i + 1 for i, part in enumerate(elements) if part["name"] == "mainBody 2")
+    elements[after:after] = tops
+
+
+def idle_models():
+    """Build the plain shell and powered glow. The renderer draws all painted machines."""
+    sys.path.insert(0, str(ROOT / "tools/dcm2bb"))
+    try:
+        import geo2blockmodel as block
+    finally:
+        sys.path.pop(0)
+
+    texture = "projectnublar:block/sequencer"
+    glow = (BLOCK / "sequencer_glow.png", texture + "_glow")
+    for suffix, dark in (("", ""), ("_unlit", "_dark")):
+        model, _, _, _ = block.convert(GEO, texture + dark, None if dark else glow, None,
+                                        "minecraft:block/block")
+        parts = {element["name"]: element["faces"] for element in model["elements"]}
+        # The door is shut. The roof front lies inside the door, and the wall tops
+        # lie inside the roof. Their dark edges can show through at a grazing angle.
+        del parts["mainBody 2"]["north"]
+        for wall in ("mainBody 0", "mainBody 1", "mainBody 4"):
+            del parts[wall]["up"]
+        split_roof_top(model["elements"], parts)
+        output = BLOCK.parents[1] / f"models/block/sequencer_idle{suffix}.json"
+        output.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
 def main():
     with Image.open(BLOCK / "sequencer.png") as png:
         texture = np.array(png.convert("RGBA"))
@@ -261,6 +305,7 @@ def main():
     Image.fromarray(dark).save(BLOCK / "sequencer_dark.png")
     Image.fromarray(lights_off).save(BLOCK / "sequencer_lights_off.png")
     Image.fromarray(dye).save(BLOCK / "sequencer_dye_mask.png")
+    idle_models()
     print(f"{int((lit_map[:, :, 3] > 0).sum())} light pixels, "
           f"{int((dye[:, :, 3] > 0).sum())} dye pixels; "
           f"BODY {BODY} times NO_POWER_STEP {NO_POWER_STEP}; LAMP_OFF {LAMP_OFF}, PAINT_HUE "

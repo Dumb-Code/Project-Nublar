@@ -27,8 +27,8 @@ public final class MachineTurbo {
     }
 
     /**
-     * Turns turbo on or off. A run in progress keeps its progress and finishes when the progress
-     * reaches the new run time.
+     * Turns turbo on or off. Each run keeps its share of completed work. Only the rest of the
+     * run goes at turbo speed when turbo is on.
      *
      * @param on true to turn turbo on
      */

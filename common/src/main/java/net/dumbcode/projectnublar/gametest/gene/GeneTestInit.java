@@ -1,10 +1,24 @@
 package net.dumbcode.projectnublar.gametest.gene;
 
 import dev.architectury.registry.registries.DeferredRegister;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.PacketGateGameTests;
+import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
+import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 
 /**
  * Registers the GameTest functions of this package (the gene data sync, the stat rebuild with an
@@ -331,10 +345,55 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "debugpresetchangesnothingandneedslevel2",
                 () -> PresetCommandGameTests::debugPresetChangesNothingAndNeedsLevel2);
+        var gates =
+                new PacketGateGameTests(
+                        NublarPayloads.SERVERBOUND.stream()
+                                .collect(
+                                        Collectors.toUnmodifiableMap(
+                                                entry -> entry.type(), entry -> entry.handler())),
+                        GeneTestInit::insertGateDrive,
+                        (pos, version) ->
+                                new UpdateEditInfoPacket(
+                                        EditCheckGameTests.rexWish(), pos, version, 1),
+                        (id, version) ->
+                                new SaveColourPresetPacket(
+                                        id,
+                                        EntityInit.TYRANNOSAURUS_REX.get(),
+                                        Map.of(
+                                                VariantLayer.ownSet("base"),
+                                                LayerColour.of(0x3A5F2B)),
+                                        version,
+                                        1));
+        TEST_FUNCTIONS.register(
+                "everyclientpackethasanentry", () -> gates::everyClientPacketHasAnEntry);
+        TEST_FUNCTIONS.register(
+                "onlyanopensequenceracceptsanedit", () -> gates::onlyAnOpenSequencerAcceptsAnEdit);
+        TEST_FUNCTIONS.register(
+                "onlyanopensequencersavesapreset", () -> gates::onlyAnOpenSequencerSavesAPreset);
+        TEST_FUNCTIONS.register(
+                "onlyanopensequencertakesabase", () -> gates::onlyAnOpenSequencerTakesABase);
+        TEST_FUNCTIONS.register(
+                "onlyanopensequenceranswersacolourbutton",
+                () -> gates::onlyAnOpenSequencerAnswersAColourButton);
+        TEST_FUNCTIONS.register(
+                "onlyanopenincubatortakesanegg", () -> gates::onlyAnOpenIncubatorTakesAnEgg);
+        TEST_FUNCTIONS.register(
+                "onlyanopenincubatormovesanegg", () -> gates::onlyAnOpenIncubatorMovesAnEgg);
+        TEST_FUNCTIONS.register(
+                "onlyavalidmenucanswitchmachines", () -> gates::onlyAValidMenuCanSwitchMachines);
     }
 
     private GeneTestInit() {
         throw new AssertionError("No instances");
+    }
+
+    /** Puts a drive that takes every colour preset into the Sequencer, for the packet tests. */
+    private static void insertGateDrive(SequencerBlockEntity machine) {
+        var fish = EditCheckGameTests.fullSample(EntityTypes.TROPICAL_FISH);
+        fish.setAllVariants(
+                EditRules.colourNeeds().stream().map(DyeColor::getSerializedName).toList());
+        EditCheckGameTests.insertDrive(
+                machine, EditCheckGameTests.rexDrive(UUID.randomUUID()).withSample(fish));
     }
 
     /**

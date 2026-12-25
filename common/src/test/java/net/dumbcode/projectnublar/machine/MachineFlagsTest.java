@@ -73,15 +73,20 @@ class MachineFlagsTest {
 
     @Test
     void aMachineThatNeedsATickKeepsItsEdgePending() {
-        assertTrue(MachineBlockEntity.staysAwake(false, false, false, true));
+        assertTrue(MachineBlockEntity.staysAwake(false, false, false, true, false));
+    }
+
+    @Test
+    void aCountToDarkKeepsTheMachineAwake() {
+        assertTrue(MachineBlockEntity.staysAwake(false, false, false, false, true));
     }
 
     @Test
     void aMachineThatNeedsNoTickSleepsAsToday() {
-        assertFalse(MachineBlockEntity.staysAwake(false, false, false, false));
-        assertTrue(MachineBlockEntity.staysAwake(true, false, false, false), "a pending sync");
-        assertTrue(MachineBlockEntity.staysAwake(false, true, false, false), "a moving look");
-        assertTrue(MachineBlockEntity.staysAwake(false, false, true, false), "a puff to come");
+        assertFalse(MachineBlockEntity.staysAwake(false, false, false, false, false));
+        assertTrue(MachineBlockEntity.staysAwake(true, false, false, false, false), "pending sync");
+        assertTrue(MachineBlockEntity.staysAwake(false, true, false, false, false), "moving look");
+        assertTrue(MachineBlockEntity.staysAwake(false, false, true, false, false), "puff due");
     }
 
     @Test

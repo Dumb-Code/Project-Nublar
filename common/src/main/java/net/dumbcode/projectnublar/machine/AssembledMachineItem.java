@@ -66,7 +66,8 @@ public class AssembledMachineItem extends Item {
             return;
         }
         MachineDefinition definition = placed.definition();
-        placed.getEnergyStorage().setEnergy(definition.energyCapacityFe());
+        var buffer = placed.getEnergyStorage();
+        buffer.setEnergy(buffer.getCapacity());
         if (this.variant == Variant.MAX_UPGRADED) {
             List<UpgradeSlot> upgrades = definition.upgrades();
             List<Supplier<Item>> best = definition.bestUpgrades();

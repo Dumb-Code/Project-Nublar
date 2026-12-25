@@ -114,7 +114,8 @@ class IncubatorMachineTest {
                         Shapes.box(-0.0625, 0, 0.25, 0.8125, 0.25, 0.75),
                         Shapes.box(0.4375, 0.25, 0.3125, 0.75, 1.1875, 0.6875),
                         Shapes.box(0.125, 0.25, 0.3125, 0.4375, 0.5625, 0.6875),
-                        Shapes.box(0.3125, 0.5625, 0.3125, 0.4375, 1, 0.6875)));
+                        Shapes.box(0.3125, 0.5625, 0.3125, 0.4375, 1, 0.6875),
+                        Shapes.box(0.4375, 0.5625, 0.0625, 0.75, 1.0625, 0.3125)));
         checkPart(
                 4,
                 List.of(
@@ -154,6 +155,36 @@ class IncubatorMachineTest {
             double y = -along * Math.sin(angle) - 2.5 * Math.cos(angle);
             Vec3 local = local(pivot.get(0).getAsDouble() + x, pivot.get(1).getAsDouble() + y, 0);
             assertTrue(holds(shape, local), "no box at " + along + " px of the brace, " + local);
+        }
+    }
+
+    @Test
+    void theOutlineHoldsTheScreenPlate() throws IOException {
+        JsonObject plate = cube(bones(), "arm_base", 4);
+        JsonArray origin = plate.getAsJsonArray("origin");
+        JsonArray size = plate.getAsJsonArray("size");
+        JsonArray pivot = plate.getAsJsonArray("pivot");
+        double angle = Math.toRadians(plate.getAsJsonArray("rotation").get(0).getAsDouble());
+        assertEquals(-17.5, Math.toDegrees(angle), TOLERANCE);
+        double pivotY = pivot.get(1).getAsDouble();
+        double pivotZ = pivot.get(2).getAsDouble();
+        VoxelShape shape = DEFINITION.parts().get(IncubatorMachine.ARM_BASE).shape();
+        // AABB.contains excludes the high face. Sample just inside each corner.
+        for (int corner = 0; corner < 8; corner++) {
+            double[] point = new double[3];
+            for (int axis = 0; axis < 3; axis++) {
+                double width = size.get(axis).getAsDouble();
+                double inset = (corner & (1 << axis)) == 0 ? TOLERANCE : width - TOLERANCE;
+                point[axis] = origin.get(axis).getAsDouble() + inset;
+            }
+            double up = point[1] - pivotY;
+            double back = point[2] - pivotZ;
+            Vec3 at =
+                    local(
+                            point[0],
+                            pivotY + up * Math.cos(angle) + back * Math.sin(angle),
+                            pivotZ + back * Math.cos(angle) - up * Math.sin(angle));
+            assertTrue(holds(shape, at), "screen corner " + corner + " at " + at);
         }
     }
 

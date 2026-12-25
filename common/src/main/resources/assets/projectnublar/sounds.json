@@ -114,24 +114,38 @@
     "sounds": []
   },
 
-  "block.large_generator.ignite":
+  "block.advanced_generator.ignite":
   {
     "category": "block",
-    "subtitle": "subtitles.projectnublar.block.large_generator.ignite",
+    "subtitle": "subtitles.projectnublar.block.advanced_generator.ignite",
     "sounds": []
   },
 
-  "block.large_generator.run":
+  "block.advanced_generator.run":
   {
     "category": "block",
-    "subtitle": "subtitles.projectnublar.block.large_generator.run",
-    "sounds": ["projectnublar:block/large_generator/run"]
+    "subtitle": "subtitles.projectnublar.block.advanced_generator.run",
+    "sounds": ["projectnublar:block/advanced_generator/run"]
   },
 
-  "block.large_generator.fuel_out":
+  "block.advanced_generator.fuel_out":
   {
     "category": "block",
-    "subtitle": "subtitles.projectnublar.block.large_generator.fuel_out",
+    "subtitle": "subtitles.projectnublar.block.advanced_generator.fuel_out",
+    "sounds": []
+  },
+
+  "block.advanced_generator.overload":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.advanced_generator.overload",
+    "sounds": []
+  },
+
+  "block.advanced_generator.trip":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.advanced_generator.trip",
     "sounds": []
   },
 
@@ -234,8 +248,7 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.egg_printer.print",
     "sounds": [
-      "projectnublar:block/egg_printer/print_1",
-      "projectnublar:block/egg_printer/print_2"
+      "projectnublar:block/egg_printer/print"
     ]
   },
 

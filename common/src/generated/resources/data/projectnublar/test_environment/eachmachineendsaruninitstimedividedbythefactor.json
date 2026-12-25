@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "machines.speed_factor",
+  "value": "0.5"
+}

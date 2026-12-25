@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "processor.run_time_ticks.diamond",
+  "value": "8"
+}

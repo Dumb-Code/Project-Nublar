@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.printer.rule.PrintRules;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
@@ -93,7 +94,7 @@ final class EggPrinterScene {
     static final WindowSize SHEET_WINDOW =
             new WindowSize(3 * PictureSheet.TILE_WIDTH, 3 * PictureSheet.TILE_HEIGHT, 2);
 
-    /** The sprite of the ghost egg, in the idle block model and in the renderer. */
+    /** The sprite of the ghost egg, which only the renderer draws. */
     static final Identifier GHOST_SPRITE = Constants.modLoc("block/egg_printer_ghost");
 
     /** A texel of the cable port's copper: the recess at the back of the master cell. */
@@ -261,17 +262,45 @@ final class EggPrinterScene {
                 SYNC_TIMEOUT_TICKS);
     }
 
-    /** Loads an idle printer and waits until the block model shows it, ghost egg and all. */
+    /**
+     * Loads an idle printer and waits until its picture stands still. The block model shows a
+     * printer with no dye, and the renderer adds the ghost egg. The renderer draws all of a dyed
+     * printer.
+     */
     void loadIdle(boolean powered, MachineDye dye) {
         load(Contents.idle(powered).dyed(dye));
-        await(printer ->
-                !animated(printer)
-                        && printer.getBlockState().getValue(MachineBlock.POWERED) == powered
-                        && printer.isPowered() == powered
-                        && printer.eggShow() == EggShow.GHOST
-                        && printer.dye().equals(dye)
-                        && MachineDyeCache.client().dye(MASTER).equals(dye));
+        await(printer -> isIdle(printer, powered, dye));
+        if (dye.isNone()) {
+            awaitBlockModel();
+        }
         settleChunks();
+    }
+
+    private static boolean isIdle(EggPrinterBlockEntity printer, boolean powered, MachineDye dye) {
+        if (printer.isPowered() != powered
+                || printer.eggShow() != EggShow.GHOST
+                || !printer.dye().equals(dye)
+                || !MachineDyeCache.client().dye(MASTER).equals(dye)) {
+            return false;
+        }
+        // The renderer reads live power. Only the still model updates the block's power flag.
+        if (!dye.isNone()) {
+            return animated(printer);
+        }
+        return !animated(printer)
+                && printer.getBlockState().getValue(MachineBlock.POWERED) == powered;
+    }
+
+    /**
+     * Waits until the block model alone draws the printer's body. The renderer draws it on for some
+     * ticks after the block model has it back.
+     */
+    void awaitBlockModel() {
+        this.context.waitFor(
+                client ->
+                        !animated(printer(client.level))
+                                && !Pictures.rendererDrawsBody(client, MASTER),
+                SYNC_TIMEOUT_TICKS);
     }
 
     /** Loads a print and waits until the client's renderer shows it at work. */
@@ -306,7 +335,7 @@ final class EggPrinterScene {
         await(printer ->
                 animated(printer)
                         && printer.lidBlend().active()
-                        && !printer.lidBlend().moving(printer.getLevel().getGameTime()));
+                        && !printer.lidBlend().moving(ClientClock.ticks(printer.getLevel(), 0)));
     }
 
     /** Returns true when the renderer and not the block model draws the printer. */
@@ -345,7 +374,12 @@ final class EggPrinterScene {
      */
     Path pictureAt(String name, long shownTime) {
         try (Restore _ = hiddenHud()) {
-            this.context.runOnClient(client -> client.level.setTimeFromServer(shownTime - 1));
+            this.context.runOnClient(client -> {
+                ClientTime.set(client.level, shownTime - 1);
+                // Show the time once. The clock then keeps it, also when the server's packet with
+                // the frozen time comes before the picture.
+                ClientClock.now(client.level, 1);
+            });
             return this.processor.capture(name);
         }
     }
@@ -519,23 +553,30 @@ final class EggPrinterScene {
     /**
      * Photographs the idle printer from the front and from above, once as the block model and once
      * drawn by the renderer at rest, each two with one camera, and compares each two ({@link
-     * #compare}).
+     * #compare}). The renderer always draws a dyed printer, so there the first picture is the
+     * renderer's own before any work.
      *
      * <p>The renderer at rest: a print starts, its syringe is taken out after {@value
      * #STARTED_TICKS} ticks, and from {@value #REST_FROM_TICKS} to {@value #REST_UNTIL_TICKS} ticks
      * after that the renderer still draws the printer with its lid shut, its needle in the middle
      * and its platform up. The two pictures are taken in the stopped world of the first of these
-     * ticks, and the checks run again at the last. Saves {@code <prefix>_block_<view>}, {@code
-     * <prefix>_renderer_<view>} and both beside each other as {@code <prefix>_pair_<view>}.
+     * ticks, and the checks run again at the last. Saves {@code <prefix>_block_<view>} ({@code
+     * <prefix>_idle_<view>} of a dyed printer), {@code <prefix>_renderer_<view>} and both beside
+     * each other as {@code <prefix>_pair_<view>}.
      */
     void comparePair(String prefix, MachineDye dye) {
         loadIdle(true, dye);
         List<View> views = List.of(new View("front", FRONT), new View("above", ABOVE));
-        List<Path> block = new ArrayList<>();
+        List<Path> idle = new ArrayList<>();
         for (View view : views) {
             look(CLOSED_BOX, view.direction());
-            this.context.runOnClient(EggPrinterScene::requireBlockModel);
-            block.add(picture(prefix + "_block_" + view.name()));
+            if (dye.isNone()) {
+                this.context.runOnClient(EggPrinterScene::requireBlockModel);
+            } else {
+                this.context.runOnClient(EggPrinterScene::requireRendererAtRest);
+            }
+            String drawer = dye.isNone() ? "_block_" : "_idle_";
+            idle.add(picture(prefix + drawer + view.name()));
         }
         long stopped = startAndStopPrint();
         this.world
@@ -550,16 +591,18 @@ final class EggPrinterScene {
                 PictureSheet.beside(
                         renderer,
                         prefix + "_pair_" + view.name(),
-                        Pictures.read(block.get(i)),
+                        Pictures.read(idle.get(i)),
                         Pictures.read(renderer));
-                compare(prefix + " " + view.name(), block.get(i), renderer);
+                compare(prefix + " " + view.name(), idle.get(i), renderer);
             }
             int left = (int) (stopped + REST_UNTIL_TICKS - this.frames.gameTime());
             require(left > 0, "The pair pictures began " + -left + " ticks too late");
             this.frames.step(left);
             this.context.runOnClient(EggPrinterScene::requireRendererAtRest);
         }
-        await(printer -> !animated(printer));
+        if (dye.isNone()) {
+            awaitBlockModel();
+        }
         settleChunks();
     }
 
@@ -582,23 +625,40 @@ final class EggPrinterScene {
         });
     }
 
-    /** Requires that the block model alone draws the printer, with the ghost. Client thread. */
+    /**
+     * Requires that the block model alone draws the printer's body, with no egg of its own, and
+     * that the renderer draws the ghost egg and nothing else. Client thread.
+     */
     static void requireBlockModel(Minecraft client) {
-        require(!animated(printer(client.level)), "The renderer still draws the idle printer");
         require(
-                GeneratorLookClientGameTest.requireTexturedModel(client, MASTER)
+                !animated(printer(client.level)) && !Pictures.rendererDrawsBody(client, MASTER),
+                "The renderer still draws the idle printer");
+        require(
+                !GeneratorLookClientGameTest.requireTexturedModel(client, MASTER)
                         .contains(GHOST_SPRITE),
-                "The idle block model has no ghost egg");
+                "The idle block model has a ghost egg of its own beside the renderer's");
+        Set<Identifier> egg = Pictures.submittedItemSprites(client, MASTER);
         require(
-                Pictures.submittedItemSprites(client, MASTER).isEmpty(),
-                "The renderer draws an egg over the idle block model");
+                egg.equals(Set.of(GHOST_SPRITE)),
+                "The renderer draws " + egg + " on the idle block model, not the ghost egg");
+    }
+
+    /** Returns the number of faces of the ghost egg; fails when anything else shows. */
+    static int ghostFaces(Minecraft client) {
+        Set<Identifier> egg = Pictures.submittedItemSprites(client, MASTER);
+        require(
+                egg.equals(Set.of(GHOST_SPRITE)),
+                "The renderer draws " + egg + " in place of the ghost egg");
+        return Pictures.submittedItemFaces(client, MASTER);
     }
 
     /** Requires that the renderer draws the printer at rest, with the ghost. Client thread. */
     static void requireRendererAtRest(Minecraft client) {
         EggPrinterBlockEntity printer = printer(client.level);
         long now = client.level.getGameTime();
-        require(animated(printer), "The renderer stopped before the end of the working look");
+        require(
+                animated(printer) && Pictures.rendererDrawsBody(client, MASTER),
+                "The renderer stopped before the end of the working look");
         require(
                 printer.eggShow() == EggShow.GHOST
                         && !printer.clock(EggPrinterMachine.PRINT_TASK).running(),

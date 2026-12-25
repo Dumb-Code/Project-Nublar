@@ -1,5 +1,8 @@
 package net.dumbcode.projectnublar.power;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
@@ -37,6 +40,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>Game-thread only: it reads the world.
  */
 final class PowerMembers {
+    private static final int OUTSIDE = -1;
+    private static final byte[][][] adjacentCells = buildAdjacentCells();
 
     private PowerMembers() {
         throw new AssertionError("No instances");
@@ -64,18 +69,72 @@ final class PowerMembers {
         return ConduitPaths.GENERATOR;
     }
 
-    /**
-     * Returns true when the conductor reaches toward {@code side}: a conduit when it has an arm on
-     * that side, a generator on every side.
-     */
-    static boolean pointsAt(BlockState conductor, Direction side) {
-        return !(conductor.getBlock() instanceof ConduitBlock)
-                || conductor.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side));
+    // Use the placement footprint once. A flood then needs no position objects for a link.
+    private static byte[][][] buildAdjacentCells() {
+        Direction[] sides = Direction.values();
+        int count = AdvancedGeneratorCells.CELLS;
+        byte[][][] cells = new byte[Direction.Plane.HORIZONTAL.length()][count][sides.length];
+        LongArrayList positions = new LongArrayList(count);
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            positions.clear();
+            for (int i = 0; i < count; i++) {
+                positions.add(AdvancedGeneratorCells.cellPos(BlockPos.ZERO, facing, i).asLong());
+            }
+            for (int i = 0; i < count; i++) {
+                byte[] neighbours = cells[facing.get2DDataValue()][i];
+                for (Direction side : sides) {
+                    long next = BlockPos.offset(positions.getLong(i), side);
+                    neighbours[side.get3DDataValue()] = (byte) positions.indexOf(next);
+                }
+            }
+        }
+        return cells;
     }
 
-    /** Returns true when a conduit connects to the block {@code state} at {@code pos}. */
+    /**
+     * Checks both faces of a possible link. The caller checks membership separately. A cable's arms
+     * follow these links, so an arm is only a condition at an unloaded neighbour (null).
+     */
+    static boolean joins(BlockState conductor, Direction side, @Nullable BlockState neighbour) {
+        if (neighbour == null) {
+            return conductor.getBlock() instanceof ConduitBlock
+                    ? conductor.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))
+                    : accepts(conductor, side, null, true);
+        }
+        return accepts(conductor, side, neighbour, false)
+                && accepts(neighbour, side.getOpposite(), conductor, false);
+    }
+
+    // Only a missing chunk can hide a matching cell. A cable always needs an outside face.
+    private static boolean accepts(
+            BlockState state, Direction side, @Nullable BlockState other, boolean unloaded) {
+        if (!state.hasProperty(AdvancedGeneratorBlock.CELL)) {
+            return true;
+        }
+        if (!AdvancedGeneratorBlock.isComplete(state)) {
+            return false;
+        }
+        Direction facing = state.getValue(AdvancedGeneratorBlock.FACING);
+        int cell = state.getValue(AdvancedGeneratorBlock.CELL);
+        int next = adjacentCells[facing.get2DDataValue()][cell][side.get3DDataValue()];
+        if (next == OUTSIDE) {
+            return AdvancedGeneratorCells.socketFace(facing, cell) == side;
+        }
+        return unloaded
+                || (other != null
+                        && other.getBlock() == state.getBlock()
+                        && other.getValue(AdvancedGeneratorBlock.FACING) == facing
+                        && other.getValue(AdvancedGeneratorBlock.CELL) == next);
+    }
+
+    /** Returns whether the block belongs to the mod's network, independent of the face. */
     static boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
         return isConductor(state) || isEndpointBlock(level, pos, state);
+    }
+
+    /** Returns whether a cable can touch this face of a member. */
+    static boolean connects(BlockGetter level, BlockPos pos, BlockState state, Direction face) {
+        return connects(level, pos, state) && accepts(state, face, null, false);
     }
 
     /**
@@ -137,6 +196,9 @@ final class PowerMembers {
 
     private static boolean isEndpointBlock(BlockGetter level, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
+        if (block instanceof AdvancedGeneratorBlock) {
+            return false;
+        }
         return block instanceof MachineBlock
                 || block instanceof MachinePartBlock
                 || block instanceof MultiEntityBlock

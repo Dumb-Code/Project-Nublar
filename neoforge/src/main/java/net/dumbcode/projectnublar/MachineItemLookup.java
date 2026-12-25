@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar;
 
 import net.blay09.mods.balm.world.BalmContainerProvider;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.Direction;
 import net.minecraft.world.WorldlyContainer;
@@ -14,11 +15,11 @@ import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * NeoForge's item lookup with no face at a machine's cells. NeoForge's own wrapper then asks
- * nothing before an extract, so a pipe could empty each slot. This lookup answers as at a face.
+ * Applies the face rules to machine and generator lookups without a face. NeoForge's wrapper skips
+ * the extraction check when the face is null.
  */
 final class MachineItemLookup {
-    /** Any face does: each slot of a machine is open on every face or on none. */
+    /** Each slot has the same rules on all six faces. */
     private static final Direction ANY_FACE = Direction.UP;
 
     private MachineItemLookup() {
@@ -27,10 +28,13 @@ final class MachineItemLookup {
 
     /** Adds the lookup before Balm's, which registers its own at the lowest event priority. */
     static void register(RegisterCapabilitiesEvent event) {
-        for (var machine : BlockInit.FACE_RULES_FOR_EVERY_PIPE) {
+        for (var machine : MachineDefinitions.all()) {
             register(event, machine.masterType().get());
             register(event, machine.partType().get());
         }
+        register(event, BlockInit.GENERATOR.get());
+        register(event, BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get());
+        register(event, BlockInit.ADVANCED_GENERATOR_PART_BLOCK_ENTITY.get());
     }
 
     private static void register(RegisterCapabilitiesEvent event, BlockEntityType<?> type) {

@@ -135,7 +135,7 @@ final class ScreenFrames {
     /** Puts the client clock back on the server's, after frames at set times. */
     void restoreClock() {
         long now = gameTime();
-        this.scene.context.runOnClient(client -> client.level.setTimeFromServer(now));
+        this.scene.context.runOnClient(client -> ClientTime.set(client.level, now));
     }
 
     /** Returns the server's game time. */
@@ -284,7 +284,7 @@ final class ScreenFrames {
      */
     <T> T frame(long gameTime, BiFunction<MachineBlockEntity, ScreenState, T> reading) {
         return this.scene.context.computeOnClient(client -> {
-            client.level.setTimeFromServer(gameTime);
+            ClientTime.set(client.level, gameTime);
             return read(client, FROZEN_PARTIAL_TICK, reading);
         });
     }

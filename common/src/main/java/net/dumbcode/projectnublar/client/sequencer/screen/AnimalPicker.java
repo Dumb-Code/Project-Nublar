@@ -730,7 +730,7 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                     ROW_WIDTH,
                     ROW_HEIGHT);
         }
-        if (row == hovered() || (showsKeyboardFocus() && isKeyRow(row))) {
+        if (row == hovered() || (showsKeyboardFocus() && row == keyboardRow())) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     SequencerSprites.ROW_HOVER,
@@ -759,8 +759,9 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                 true);
     }
 
-    private boolean isKeyRow(Row row) {
-        return this.keyRow >= 0 && this.keyRow < rows().size() && rows().get(this.keyRow) == row;
+    @Override
+    protected @Nullable Row keyboardRow() {
+        return this.keyRow >= 0 && this.keyRow < rows().size() ? rows().get(this.keyRow) : null;
     }
 
     /**
@@ -784,6 +785,15 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
         }
         this.onPick.accept(row.choice());
         return true;
+    }
+
+    /** The inventory key can also be Space or an arrow. Close before acting on the row. */
+    boolean keyPressed(KeyEvent event, boolean closeKey) {
+        if (closeKey) {
+            close();
+            return true;
+        }
+        return keyPressed(event);
     }
 
     /**
@@ -827,8 +837,8 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     protected void updateWidgetNarration(NarrationElementOutput output) {
         output.add(NarratedElementType.TITLE, this.fullTitle);
         Row row = hovered();
-        if (row == null && this.keyRow >= 0 && this.keyRow < rows().size()) {
-            row = rows().get(this.keyRow);
+        if (row == null) {
+            row = keyboardRow();
         }
         if (row != null) {
             output.add(

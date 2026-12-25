@@ -229,25 +229,43 @@ public final class SequencerMachine {
                     .inventoryAt(INVENTORY_X, INVENTORY_Y)
                     .slot(
                             insertSlot(
+                                    "drive",
                                     SLOT_STORAGE,
                                     SlotRole.STORAGE,
                                     stack -> stack.getItem() instanceof DiskStorageItem))
-                    .slot(insertSlot(SLOT_DNA_INPUT, SlotRole.INPUT, SequencerMachine::isSample))
-                    .slot(extractSlot(SLOT_EMPTY_VIAL_OUTPUT, SlotRole.OUTPUT))
+                    .slot(
+                            insertSlot(
+                                    "dna_input",
+                                    SLOT_DNA_INPUT,
+                                    SlotRole.INPUT,
+                                    SequencerMachine::isSample))
+                    .slot(extractSlot("empty_vial_output", SLOT_EMPTY_VIAL_OUTPUT, SlotRole.OUTPUT))
                     .slot(waterSlot())
                     .slot(
                             insertSlot(
+                                    "bone_matter",
                                     SLOT_BONE_MATTER,
                                     SlotRole.INPUT,
                                     SequencerMachine::isBoneMatter))
-                    .slot(insertSlot(SLOT_SUGAR, SlotRole.INPUT, stack -> stack.is(TagInit.SUGAR)))
                     .slot(
                             insertSlot(
+                                    "sugar",
+                                    SLOT_SUGAR,
+                                    SlotRole.INPUT,
+                                    stack -> stack.is(TagInit.SUGAR)))
+                    .slot(
+                            insertSlot(
+                                    "plant_matter",
                                     SLOT_PLANT_MATTER,
                                     SlotRole.INPUT,
                                     stack -> stack.is(TagInit.PLANT_MATTER)))
-                    .slot(insertSlot(SLOT_EMBRYO_INPUT, SlotRole.INPUT, DNADataItem::isBirdEmbryo))
-                    .slot(extractSlot(SLOT_SYNTHESIS_OUTPUT, SlotRole.RESULT))
+                    .slot(
+                            insertSlot(
+                                    "embryo_input",
+                                    SLOT_EMBRYO_INPUT,
+                                    SlotRole.INPUT,
+                                    DNADataItem::isBirdEmbryo))
+                    .slot(extractSlot("synthesis_output", SLOT_SYNTHESIS_OUTPUT, SlotRole.RESULT))
                     .slot(upgradeSlot(CHIP_SLOT))
                     .slot(upgradeSlot(TANK_SLOT))
                     .build();
@@ -366,7 +384,7 @@ public final class SequencerMachine {
         machine.setItem(SLOT_STORAGE, new ItemStack(ItemInit.HARD_DRIVE.get()));
         machine.setItem(SLOT_DNA_INPUT, rigSample());
         putSynthesisInputs(machine);
-        machine.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+        machine.getEnergyStorage().setEnergy(machine.getEnergyStorage().getCapacity());
     }
 
     /**
@@ -389,7 +407,7 @@ public final class SequencerMachine {
         sequencer.setItem(SLOT_DNA_INPUT, ItemStack.EMPTY);
         putSynthesisInputs(sequencer);
         sequencer.setItem(SLOT_SYNTHESIS_OUTPUT, ItemStack.EMPTY);
-        sequencer.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+        sequencer.getEnergyStorage().setEnergy(sequencer.getEnergyStorage().getCapacity());
     }
 
     /**
@@ -408,9 +426,18 @@ public final class SequencerMachine {
     }
 
     /** Returns a slot that a hopper may fill on every face. */
-    private static SlotEntry insertSlot(int index, SlotRole role, Predicate<ItemStack> accepts) {
+    private static SlotEntry insertSlot(
+            String id, int index, SlotRole role, Predicate<ItemStack> accepts) {
         return new SlotEntry(
-                index, POPUP_SLOT_X, POPUP_SLOT_Y, role, accepts, true, false, SlotEntry.ALL_SIDES);
+                id,
+                index,
+                POPUP_SLOT_X,
+                POPUP_SLOT_Y,
+                role,
+                accepts,
+                true,
+                false,
+                SlotEntry.ALL_SIDES);
     }
 
     /**
@@ -419,6 +446,7 @@ public final class SequencerMachine {
      */
     private static SlotEntry waterSlot() {
         return new SlotEntry(
+                "water",
                 SLOT_WATER,
                 POPUP_SLOT_X,
                 POPUP_SLOT_Y,
@@ -430,8 +458,9 @@ public final class SequencerMachine {
     }
 
     /** Returns a slot that a hopper may empty on every face; nothing goes in. */
-    private static SlotEntry extractSlot(int index, SlotRole role) {
+    private static SlotEntry extractSlot(String id, int index, SlotRole role) {
         return new SlotEntry(
+                id,
                 index,
                 POPUP_SLOT_X,
                 POPUP_SLOT_Y,
@@ -445,6 +474,7 @@ public final class SequencerMachine {
     /** Returns the slot of an upgrade, which only a player fills. */
     private static SlotEntry upgradeSlot(UpgradeSlot upgrade) {
         return new SlotEntry(
+                upgrade.name(),
                 upgrade.slot(),
                 POPUP_SLOT_X,
                 POPUP_SLOT_Y,

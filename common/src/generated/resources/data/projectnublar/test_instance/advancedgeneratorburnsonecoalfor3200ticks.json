@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:advancedgeneratorburnsonecoalfor3200ticks",
+  "max_ticks": 6,
+  "structure": "projectnublar:herd_arena"
+}

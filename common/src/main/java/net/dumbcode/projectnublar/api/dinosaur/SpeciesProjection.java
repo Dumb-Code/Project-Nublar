@@ -49,6 +49,7 @@ import org.jetbrains.annotations.Nullable;
  * @param turnRateDegPerTick the top turn rate of an adult, in degrees per tick
  * @param hatchlingTurnRateDegPerTick the top turn rate at hatch, in degrees per tick
  * @param adultMassKg      the mass of an adult of the base height, in kilograms
+ * @param eggScale         the shell scale for placed eggs and the printer
  * @param skins            the skin sets, the base set first, and the eyeshine
  * @param genderSizeWeights {@code growth.gender_size_weights} of the species record; empty when both
  *                         sexes have one size
@@ -57,8 +58,9 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                                 List<LayerMedian> layers, Optional<Identifier> eggModel,
                                 int eggTint, double labHatchSuccess, int growthDays,
                                 float turnRateDegPerTick, float hatchlingTurnRateDegPerTick,
-                                float adultMassKg, SkinData skins,
-                                Optional<SpeciesData.GenderSizeWeights> genderSizeWeights) {
+                                float adultMassKg, float eggScale, SkinData skins,
+                                Optional<SpeciesData.GenderSizeWeights> genderSizeWeights)
+        implements SpeciesData.EggAppearance {
     /** The most UTF-8 bytes of the entity type id. */
     public static final int MAX_TYPE_BYTES = 64;
 
@@ -80,8 +82,8 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
     public static final int MAX_MEDIANS = DinoData.MAX_LAYER_COLOURS;
 
-    /** Every value but the size weights: a composite codec has room for 12. */
-    private static final StreamCodec<ByteBuf, SpeciesProjection> WITH_NO_SIZE_WEIGHTS =
+    /** Every value but the skin sets and the size weights: a composite codec has room for 12. */
+    private static final StreamCodec<ByteBuf, SpeciesProjection> WITH_NO_SKIN_SETS =
             StreamCodec.composite(
                     id(MAX_TYPE_BYTES), SpeciesProjection::entityType,
                     ByteBufCodecs.FLOAT, SpeciesProjection::baseHeightBlocks,
@@ -95,7 +97,7 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                     ByteBufCodecs.FLOAT, SpeciesProjection::turnRateDegPerTick,
                     ByteBufCodecs.FLOAT, SpeciesProjection::hatchlingTurnRateDegPerTick,
                     ByteBufCodecs.FLOAT, SpeciesProjection::adultMassKg,
-                    SkinData.STREAM_CODEC, SpeciesProjection::skins,
+                    ByteBufCodecs.FLOAT, SpeciesProjection::eggScale,
                     SpeciesProjection::new);
 
     /** The weight of the males and the one of the females, as doubles. */
@@ -108,21 +110,23 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /**
      * The entity type id, the height as a 4-byte float, the period, then the layers, optional egg
      * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, the two
-     * turn rates and the adult mass as 4-byte floats, the {@link SkinData}, and the optional size
-     * weights as two doubles. The decode refuses more than {@link #MAX_MEDIANS} layers and a text
-     * over its byte bound before it reads them, and size weights that no species file may have.
+     * turn rates, the adult mass and the egg scale as 4-byte floats, the {@link SkinData}, and the
+     * optional size weights as two doubles. The decode refuses more than {@link #MAX_MEDIANS}
+     * layers and a text over its byte bound before it reads them, and size weights that no species
+     * file may have.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
-                    WITH_NO_SIZE_WEIGHTS, projection -> projection,
+                    WITH_NO_SKIN_SETS, projection -> projection,
+                    SkinData.STREAM_CODEC, SpeciesProjection::skins,
                     ByteBufCodecs.optional(SIZE_WEIGHTS), SpeciesProjection::genderSizeWeights,
-                    SpeciesProjection::withDecodedSizeWeights);
+                    SpeciesProjection::withDecodedSkins);
 
     /**
      * Copies the layer entries and checks the projection.
      *
      * @throws NullPointerException     if a component or a layer entry is null
-     * @throws IllegalArgumentException if there are more than {@link #MAX_MEDIANS} layer entries
+     * @throws IllegalArgumentException for too many layers or an invalid egg scale
      */
     public SpeciesProjection {
         layers = List.copyOf(layers);
@@ -131,20 +135,24 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         Objects.requireNonNull(eggModel, "eggModel");
         Objects.requireNonNull(skins, "skins");
         Objects.requireNonNull(genderSizeWeights, "genderSizeWeights");
+        if (!(eggScale >= SpeciesData.Look.MIN_EGG_SCALE
+                && eggScale <= SpeciesData.Look.MAX_EGG_SCALE)) {
+            throw new IllegalArgumentException("Invalid egg scale " + eggScale);
+        }
         if (layers.size() > MAX_MEDIANS) {
             throw new IllegalArgumentException(
                     "At most " + MAX_MEDIANS + " layers, not " + layers.size());
         }
     }
 
-    /** A projection of a species whose two sexes have one size. */
+    /** A projection of a species with sexes of one size and an egg of the original size. */
     public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                              List<LayerMedian> layers, Optional<Identifier> eggModel, int eggTint,
                              double labHatchSuccess, int growthDays, float turnRateDegPerTick,
                              float hatchlingTurnRateDegPerTick, float adultMassKg, SkinData skins) {
         this(entityType, baseHeightBlocks, period, layers, eggModel, eggTint, labHatchSuccess,
-                growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg, skins,
-                Optional.empty());
+                growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg,
+                SpeciesData.Look.DEFAULT_EGG_SCALE, skins, Optional.empty());
     }
 
     /**
@@ -154,11 +162,21 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                              List<LayerMedian> layers, Optional<Identifier> eggModel, int eggTint,
                              double labHatchSuccess, int growthDays, float turnRateDegPerTick,
+                             float hatchlingTurnRateDegPerTick, float adultMassKg, float eggScale) {
+        this(entityType, baseHeightBlocks, period, layers, eggModel, eggTint, labHatchSuccess,
+                growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg, eggScale,
+                SkinData.baseOnly(new SkinNumbers(baseHeightBlocks, 0, 0, turnRateDegPerTick,
+                        hatchlingTurnRateDegPerTick)), Optional.empty());
+    }
+
+    /** A projection with no known skin set and an egg of the original size. */
+    public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
+                             List<LayerMedian> layers, Optional<Identifier> eggModel, int eggTint,
+                             double labHatchSuccess, int growthDays, float turnRateDegPerTick,
                              float hatchlingTurnRateDegPerTick, float adultMassKg) {
         this(entityType, baseHeightBlocks, period, layers, eggModel, eggTint, labHatchSuccess,
                 growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg,
-                SkinData.baseOnly(new SkinNumbers(baseHeightBlocks, 0, 0, turnRateDegPerTick,
-                        hatchlingTurnRateDegPerTick)));
+                SpeciesData.Look.DEFAULT_EGG_SCALE);
     }
 
     /**
@@ -190,22 +208,27 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
 
     /** Returns this projection with other size weights, empty for none. */
     public SpeciesProjection withSizeWeights(Optional<SpeciesData.GenderSizeWeights> weights) {
+        return withSkins(skins, weights);
+    }
+
+    private SpeciesProjection withSkins(SkinData sets,
+                                        Optional<SpeciesData.GenderSizeWeights> weights) {
         return new SpeciesProjection(entityType, baseHeightBlocks, period, layers, eggModel, eggTint,
                 labHatchSuccess, growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick,
-                adultMassKg, skins, weights);
+                adultMassKg, eggScale, sets, weights);
     }
 
     /** Asks the server's own rule with its own height, so weights that a server loads always decode. */
-    private SpeciesProjection withDecodedSizeWeights(
-            Optional<SpeciesData.GenderSizeWeights> weights) {
-        double heightBlocks = skins.sets().getFirst().set().numbers().adultHeightBlocks();
+    private SpeciesProjection withDecodedSkins(
+            SkinData sets, Optional<SpeciesData.GenderSizeWeights> weights) {
+        double heightBlocks = sets.sets().getFirst().set().numbers().adultHeightBlocks();
         List<String> breaks = weights
                 .map(read -> SpeciesValidation.sizeWeightBreaks(read, heightBlocks))
                 .orElse(List.of());
         if (!breaks.isEmpty()) {
             throw new DecoderException("Bad size weights of " + entityType + ": " + breaks);
         }
-        return withSizeWeights(weights);
+        return withSkins(sets, weights);
     }
 
     /**

@@ -195,8 +195,14 @@ public final class SynthesisRunGameTests {
             int ticks = runTicks[tier];
             sequence.thenExecute(
                             () -> {
-                                machine[0] = loadRun(helper, ready[0], ticks - 2);
-                                machine[0].setItem(SequencerMachine.SLOT_CHIP, chip);
+                                var setup = load(helper, ready[0]);
+                                setup.setItem(SequencerMachine.SLOT_CHIP, chip);
+                                CompoundTag old = save(helper, setup);
+                                // An old save needs the tier of the chip already in its slot.
+                                CompoundTag added = old.getCompoundOrEmpty("projectnublar");
+                                added.remove("task_run_ticks");
+                                added.remove("task_share");
+                                machine[0] = loadRun(helper, old, ticks - 2);
                                 helper.assertValueEqual(
                                         value(machine[0], SequencerBlockEntity.DATA_MAX_SYNTH_TIME),
                                         ticks,
@@ -374,16 +380,14 @@ public final class SynthesisRunGameTests {
         whenReadySave(helper, machine[0], ready)
                 .thenExecute(() -> {
                     machine[0] = loadRun(helper, ready[0], FIFTY_SEVEN_PERCENT_TICKS);
+                    assertProgress(helper, machine[0], FIFTY_SEVEN_PERCENT_TICKS);
                     cancelAndCheck(helper, machine[0], 715, 12);
                 })
                 .thenExecuteAfter(RULES_TICKS, () -> assertCancelled(helper, machine[0], 715, 12))
                 .thenSucceed();
     }
 
-    /**
-     * The used share follows the percent that the screen shows. The 6,840 ticks of a run with no
-     * chip are 100 % with a diamond chip, so a Cancel after the swap takes a whole use.
-     */
+    /** Cancel still takes 57 % after a change from 6840 base ticks to 1368 diamond ticks. */
     public static void aChipSwapBeforeCancelChangesTheUsedShare(GameTestHelper helper) {
         SequencerBlockEntity rigged = placeWithGenerator(helper, MASTER);
         CompoundTag[] ready = new CompoundTag[1];
@@ -395,8 +399,9 @@ public final class SynthesisRunGameTests {
                     loaded.setItem(
                             SequencerMachine.SLOT_CHIP,
                             new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
-                    assertShown(helper, loaded, 500, 8, "with the diamond chip");
-                    cancelAndCheck(helper, loaded, 500, 8);
+                    assertProgress(helper, loaded, 1368);
+                    assertShown(helper, loaded, 715, 12, "with the diamond chip");
+                    cancelAndCheck(helper, loaded, 715, 12);
                 })
                 .thenSucceed();
     }
@@ -404,7 +409,6 @@ public final class SynthesisRunGameTests {
     private static void cancelAndCheck(
             GameTestHelper helper, SequencerBlockEntity sequencer, int waterMb, int matter) {
         assertSwitch(helper, sequencer, true);
-        assertProgress(helper, sequencer, FIFTY_SEVEN_PERCENT_TICKS);
         assertStored(helper, sequencer, 1_000, 16, "before the Cancel");
         ItemStack driveBefore = sequencer.getItem(SequencerMachine.SLOT_STORAGE).copy();
 
@@ -544,15 +548,12 @@ public final class SynthesisRunGameTests {
                 .thenSucceed();
     }
 
-    /**
-     * A diamond chip in a run with no chip keeps the 2,392 ticks, which are nearly all of its
-     * 2,400. The run ends 8 ticks later and takes exactly one use.
-     */
+    /** A swap at 11,960 of 12,000 ticks leaves eight diamond ticks and costs one use. */
     public static void aSwappedChipKeepsTheTicksAndTheRunStillTakesOneUse(GameTestHelper helper) {
         SequencerBlockEntity[] machine = {placeWithGenerator(helper, MASTER)};
         CompoundTag[] ready = new CompoundTag[1];
         whenReadySave(helper, machine[0], ready)
-                .thenExecute(() -> machine[0] = loadRun(helper, ready[0], 2_390))
+                .thenExecute(() -> machine[0] = loadRun(helper, ready[0], 11_958))
                 .thenExecuteAfter(
                         2,
                         () -> {
@@ -575,6 +576,78 @@ public final class SynthesisRunGameTests {
                             assertEmbryosLeft(helper, machine[0], 0);
                             assertStored(helper, machine[0], 500, 8, "after the run");
                         })
+                .thenSucceed();
+    }
+
+    /** A quarter run shows 600 diamond ticks and needs eight more ticks on the dev chip. */
+    public static void synthesisAt25PercentNeeds75PercentOfTheNewTime(GameTestHelper helper) {
+        SequencerBlockEntity[] machine = {placeWithGenerator(helper, MASTER)};
+        CompoundTag[] ready = new CompoundTag[1];
+        whenReadySave(helper, machine[0], ready)
+                .thenExecute(() -> {
+                    machine[0] = loadRun(helper, ready[0], 3000);
+                    machine[0].setItem(SequencerMachine.SLOT_CHIP, chipsByTier().get(3));
+                    assertProgress(helper, machine[0], 600);
+                    putDevChip(machine[0]);
+                    assertProgress(helper, machine[0], 3);
+                })
+                .thenExecuteAfter(7, () -> assertOutputEmpty(helper, machine[0]))
+                .thenExecuteAfter(1, () -> assertDinoEmbryo(helper, machine[0]))
+                .thenSucceed();
+    }
+
+    /** A save after 49 swaps keeps the fraction of a diamond tick that two base ticks bought. */
+    public static void aHundredSynthesisChipSwapsAndASaveKeepOnlyPaidWork(GameTestHelper helper) {
+        SequencerBlockEntity[] machine = {SequencerGameTests.placeAssembled(helper, MASTER)};
+        SequencerMachine.rigSynthesis(machine[0]);
+        SequencerGameTests.beginWhenReady(helper, machine[0])
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            assertProgress(helper, machine[0], 2);
+                            swapChips(machine[0], 0, 49);
+                            assertProgress(helper, machine[0], 0);
+                            machine[0] = load(helper, save(helper, machine[0]));
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            swapChips(machine[0], 49, 100);
+                            assertProgress(helper, machine[0], 12);
+                            assertEnergy(helper, machine[0], 1000 - 2 * 20 - 2 * 115);
+                            assertOutputEmpty(helper, machine[0]);
+                        })
+                .thenSucceed();
+    }
+
+    private static void swapChips(SequencerBlockEntity machine, int from, int to) {
+        var chips = chipsByTier();
+        for (int swap = from; swap < to; swap++) {
+            machine.setItem(SequencerMachine.SLOT_CHIP, chips.get(swap % 2 == 0 ? 3 : 0));
+        }
+    }
+
+    /** A different drive starts sequencing again even when synthesis on the same machine runs. */
+    public static void aChangedDriveStillRestartsSequencing(GameTestHelper helper) {
+        var sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        SequencerMachine.rigSynthesis(sequencer);
+        var task = sequencer.tasks().get(SequencerMachine.SEQUENCE_TASK);
+        SequencerGameTests.beginWhenReady(helper, sequencer)
+                .thenExecute(() ->
+                        sequencer.setItem(
+                                SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigOtherSample()))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertValueEqual(task.progressTicks(), 2, "Hard Drive ticks");
+                            sequencer.setItem(
+                                    SequencerMachine.SLOT_STORAGE,
+                                    new ItemStack(ItemInit.SSD.get()));
+                            helper.assertValueEqual(task.progressTicks(), 0, "changed drive");
+                            assertProgress(helper, sequencer, 2);
+                        })
+                .thenExecuteAfter(
+                        1, () -> helper.assertValueEqual(task.progressTicks(), 1, "first SSD tick"))
                 .thenSucceed();
     }
 

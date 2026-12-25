@@ -42,6 +42,7 @@ import static net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures.too
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.use;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
@@ -59,6 +60,7 @@ import net.dumbcode.projectnublar.printer.rule.PrintState;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -67,7 +69,9 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -76,6 +80,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /** Assembly, printing, poses and menu behaviour on the two loaders. */
@@ -237,6 +242,53 @@ public final class EggPrinterGameTests {
                     times[index++],
                     "print ticks");
         }
+        helper.succeed();
+    }
+
+    /** At 25 % the printer shows 1200 diamond ticks and needs eight more dev ticks. */
+    public static void aPrintAt25PercentNeeds75PercentOfTheNewTime(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_CHIP, ItemStack.EMPTY);
+        var registries = helper.getLevel().registryAccess();
+        var save = printer.saveWithFullMetadata(registries);
+        save.putIntArray("task_progress", new int[] {3000});
+        printer.loadWithComponents(
+                TagValueInput.create(ProblemReporter.DISCARDING, registries, save));
+        printer.queueRolls(new float[] {0.8F});
+        printer.setItem(SLOT_CHIP, chips().get(3));
+        helper.assertValueEqual(progress(printer), 1200, "diamond ticks");
+        printer.setItem(SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        helper.assertValueEqual(progress(printer), 3, "two and a half dev ticks");
+        for (int i = 0; i < 7; i++) {
+            tick(helper, printer);
+        }
+        helper.assertTrue(printer.getItem(SLOT_EGG_OUTPUT).isEmpty(), "early egg");
+        tick(helper, printer);
+        stack(helper, printer.getItem(SLOT_EGG_OUTPUT), ItemInit.UNINCUBATED_EGG.get(), 1);
+        plainSyringe(helper, printer);
+        energy(helper, printer, 1000 - 8 * 58);
+        helper.succeed();
+    }
+
+    /** One base tick and two diamond ticks give six base ticks, even across a reload. */
+    public static void aHundredPrinterChipSwapsAndASaveKeepOnlyPaidWork(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_CHIP, ItemStack.EMPTY);
+        tick(helper, printer);
+        helper.assertValueEqual(progress(printer), 1, "first base tick");
+        var diamond = chips().get(3);
+        for (int swap = 0; swap < 100; swap++) {
+            printer.setItem(SLOT_CHIP, swap % 2 == 0 ? diamond : ItemStack.EMPTY);
+            if (swap == 48) {
+                helper.assertValueEqual(progress(printer), 0, "less than half a diamond tick");
+                printer = reload(helper, printer);
+                tick(helper, printer);
+                tick(helper, printer);
+            }
+        }
+        helper.assertValueEqual(progress(printer), 6, "base ticks after the swaps");
+        energy(helper, printer, 1000 - 20 - 2 * 58);
+        helper.assertTrue(printer.getItem(SLOT_EGG_OUTPUT).isEmpty(), "early egg");
         helper.succeed();
     }
 
@@ -534,7 +586,7 @@ public final class EggPrinterGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(progress(half), 5, "half run"))
                 .thenExecute(() -> {
                     swap(helper, half);
-                    helper.assertValueEqual(half.platformBlend().valueAtFlip(), 0.25F, "half drop");
+                    helper.assertValueEqual(half.platformBlend().valueAtFlip(), -5F, "half rise");
                 })
                 .thenExecuteAfter(1, () -> newClock(helper, half))
                 .thenSucceed();
@@ -561,15 +613,17 @@ public final class EggPrinterGameTests {
                             long now = helper.getLevel().getGameTime();
                             helper.assertTrue(
                                     printer.platformBlend().moving(now), "rise ended early");
-                            helper.assertValueEqual(frame(printer, now).dropPx, 0.375F, "halfway");
+                            helper.assertValueEqual(frame(printer, now).dropPx, -4.75F, "halfway");
                         })
                 .thenExecuteAfter(
                         5,
-                        () ->
-                                helper.assertFalse(
-                                        printer.platformBlend()
-                                                .moving(helper.getLevel().getGameTime()),
-                                        "still rising"))
+                        () -> {
+                            long now = helper.getLevel().getGameTime();
+                            helper.assertValueEqual(printer.eggShow(), EggShow.READY, "next egg");
+                            helper.assertValueEqual(frame(printer, now).dropPx, 0.5F, "end drop");
+                            helper.assertValueEqual(
+                                    printer.platformBlend().flipGameTime(), now, "new descent");
+                        })
                 .thenSucceed();
     }
 
@@ -654,9 +708,38 @@ public final class EggPrinterGameTests {
                         () -> {
                             helper.assertValueEqual(progress(printer), 2, "held ticks");
                             helper.assertTrue(
-                                    printer.isDark() && !printer.needleBlend().active(),
-                                    "unpaid motion");
+                                    printer.isDark() && printer.needleBlend().active(),
+                                    "lost paused print");
+                            var held = frame(printer, helper.getLevel().getGameTime());
+                            helper.assertValueEqual(held.dropPx, -2F, "held rise");
+                            helper.assertValueEqual(held.needleXPx, 0F, "needle during rise");
                             issue(helper, printer, MachineIssue.NO_POWER);
+                        })
+                .thenSucceed();
+    }
+
+    /** Losing power after the rise stops the clock and keeps the live needle. */
+    public static void aPausedPrintKeepsItsNeedleFlag(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_CHIP, ItemStack.EMPTY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(progress(printer), 15, "live print"))
+                .thenExecute(() -> printer.getEnergyStorage().setEnergy(0))
+                .thenWaitUntil(() -> helper.assertFalse(printer.clock(0).running(), "still paid"))
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            var copy = client(helper, printer);
+                            helper.assertTrue(copy.needleBlend().active(), "needle flag cleared");
+                            helper.assertValueEqual(copy.clock(0).ticksAtEdge(), 15, "paid ticks");
+                            var held = frame(copy, helper.getLevel().getGameTime());
+                            helper.assertTrue(held.needleXPx < 0 && held.railZPx < 0, "centred");
+                            helper.assertValueEqual(held.eggCutPx, 0.015625F, "first layer");
+                            var removed = printer.removeItem(SLOT_SYRINGE, 1);
+                            helper.assertTrue(ItemStack.matches(removed, syringe()), "input");
+                            helper.assertTrue(printer.getItem(SLOT_SYRINGE).isEmpty(), "slot");
+                            helper.assertValueEqual(
+                                    printer.platformBlend().valueAtFlip(), held.dropPx, "cancel");
                         })
                 .thenSucceed();
     }
@@ -755,11 +838,31 @@ public final class EggPrinterGameTests {
 
     /** The shell bits have the look of the species from the server's own record. */
     public static void aFailedPrintThrowsTheShellOfItsSpecies(GameTestHelper helper) {
+        var bits = failedPrintBits(helper, EntityInit.VELOCIRAPTOR.get());
+        helper.assertValueEqual(
+                String.valueOf(bits.getItem().get(DataComponents.ITEM_MODEL)),
+                "projectnublar:egg/velociraptor_shell",
+                "shell bits");
+        helper.succeed();
+    }
+
+    /** A failed Dilophosaurus print uses its own colour on the Velociraptor shell. */
+    public static void aBrokenPrintSendsBitsWithTheTintOfItsSpecies(GameTestHelper helper) {
+        var bits = failedPrintBits(helper, EntityInit.DILOPHOSAURUS.get());
+        helper.assertTrue(bits.getType() == ParticleInit.EGG_SHELL_BIT.get(), "bit type");
+        var data = bits.getItem().get(DataComponents.CUSTOM_MODEL_DATA);
+        helper.assertTrue(
+                data != null && data.colors().equals(List.of(0xD8E8DC)),
+                "Dilophosaurus shell tint in " + data);
+        helper.succeed();
+    }
+
+    private static ItemParticleOption failedPrintBits(
+            GameTestHelper helper, EntityType<?> species) {
         var player = makeMenuPlayer(helper, MASTER);
         var players = helper.getLevel().players();
         var printer = ready(helper, MASTER, 1);
-        printer.setItem(
-                SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(EntityInit.VELOCIRAPTOR.get()));
+        printer.setItem(SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(species));
         printer.queueRolls(new float[] {0});
         players.add(player);
         try {
@@ -767,7 +870,8 @@ public final class EggPrinterGameTests {
         } finally {
             players.remove(player);
         }
-        String bits = "";
+        stack(helper, printer.getItem(SLOT_EGG_OUTPUT), ItemInit.CRACKED_ARTIFICIAL_EGG.get(), 1);
+        List<ItemParticleOption> bits = new ArrayList<>();
         var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
         for (var packet : connection.sent()) {
             // Other tests can send bits to the same player. Take only this printer's burst.
@@ -776,11 +880,11 @@ public final class EggPrinterGameTests {
                     && printer.getBlockPos()
                             .closerToCenterThan(
                                     new Vec3(burst.getX(), burst.getY(), burst.getZ()), 1.5)) {
-                bits += shell.getItem().get(DataComponents.ITEM_MODEL);
+                bits.add(shell);
             }
         }
-        helper.assertValueEqual(bits, "projectnublar:egg/velociraptor_shell", "shell bits");
-        helper.succeed();
+        helper.assertValueEqual(bits.size(), 1, "shell bursts");
+        return bits.getFirst();
     }
 
     /** Checks a non-default value of every printer field on a fresh client. */
@@ -858,8 +962,7 @@ public final class EggPrinterGameTests {
             // Other tests can send smoke to the same player. Count only this printer's puffs.
             if (packet instanceof ClientboundLevelParticlesPacket puff
                     && puff.getParticle() == ParticleTypes.LARGE_SMOKE
-                    && Math.abs(puff.getX() - master.getX() - 0.5) <= 0.5
-                    && Math.abs(puff.getZ() - master.getZ() - 0.5) <= 0.5) {
+                    && EggPrinterFixtures.smokesBeside(puff, master)) {
                 count++;
             }
         }
@@ -1240,6 +1343,25 @@ public final class EggPrinterGameTests {
         helper.succeed();
     }
 
+    /** A shorter egg descends with the platform while the output keeps it active. */
+    public static void thePlatformBlendStartsAgainWhenAPrintEnds(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(
+                SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(EntityInit.TRICERATOPS.get()));
+        finish(helper, printer);
+        var end = printer.platformBlend();
+        long now = helper.getLevel().getGameTime();
+        helper.assertTrue(end.active() && end.moving(now), "no new descent");
+        helper.assertValueEqual(end.flipGameTime(), now, "finish tick");
+        helper.assertTrue(Math.abs(end.valueAtFlip() + 0.1F) < 0.00001F, "last layer");
+        var copy = client(helper, printer);
+        helper.assertValueEqual(frame(copy, now).eggCutPx, 9.9F, "Triceratops egg height");
+        helper.assertTrue(Math.abs(frame(copy, now).dropPx + 0.1F) < 0.00001F, "start of descent");
+        helper.assertTrue(Math.abs(frame(copy, now + 5).dropPx - 0.2F) < 0.00001F, "halfway");
+        helper.assertValueEqual(frame(copy, now + 10).dropPx, 0.5F, "end of descent");
+        helper.succeed();
+    }
+
     /** Both outcomes hold the platform down. Only the good egg opens the lid. */
     public static void thePlatformStaysDownForAnEggAndForACrackedEgg(GameTestHelper helper) {
         var good = ready(helper, MASTER, 1);
@@ -1344,13 +1466,13 @@ public final class EggPrinterGameTests {
                         () -> {
                             issue(helper, copy, MachineIssue.NO_POWER);
                             helper.assertValueEqual(progress(copy), 2, "paused progress");
-                            helper.assertFalse(
-                                    copy.needleBlend().active() || copy.clock(0).running(),
-                                    "motion");
+                            helper.assertTrue(
+                                    copy.needleBlend().active() && !copy.clock(0).running(),
+                                    "paused needle");
                             helper.assertValueEqual(
                                     frame(copy, helper.getLevel().getGameTime()).dropPx,
-                                    0.1F,
-                                    "held drop");
+                                    -10F,
+                                    "settled raised platform");
                             helper.assertTrue(copy.syncsSent() <= 1, "repeat updates after load");
                             settled(helper, copy);
                         })

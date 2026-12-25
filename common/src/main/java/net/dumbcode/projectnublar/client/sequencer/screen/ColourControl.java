@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu.ColourButton;
@@ -277,6 +278,12 @@ final class ColourControl {
         return this.panel.isOpen();
     }
 
+    /** The sex required by the selected layer, only while the window is open. */
+    @Nullable
+    Gender previewGender() {
+        return this.layerTools.previewGender(isOpen());
+    }
+
     /**
      * Opens the window in this frame; it slides in.
      *
@@ -414,8 +421,7 @@ final class ColourControl {
         // The notes are of the shown dinosaur alone: the server's view can be of another one.
         this.notes.follow(this.page.candidate().viewOf(candidate), layer, this.locked);
         showRows(shown);
-        int startRgb = ColourRules.startRgb(shown, layer);
-        this.layerTools.follow(layer, selectedColour(), startRgb, this.notes.lock());
+        this.layerTools.follow(shown, layer, selectedColour(), this.notes.lock());
         place(this.slide);
         updateVisibility();
     }
@@ -475,8 +481,7 @@ final class ColourControl {
         this.notes.follow(this.notes.view(), key, this.locked);
         EditModel shown = this.model;
         if (shown != null) {
-            int startRgb = ColourRules.startRgb(shown, key);
-            this.layerTools.follow(key, selectedColour(), startRgb, this.notes.lock());
+            this.layerTools.follow(shown, key, selectedColour(), this.notes.lock());
         }
         updateVisibility();
     }
@@ -750,7 +755,7 @@ final class ColourControl {
         this.tools.strip().extractRenderState(graphics, mouseX, mouseY, 0);
     }
 
-    /** Draws the sliders first and their texts over them, so a handle covers no text. */
+    /** Draws each name and value above its track and the notes below the last track. */
     private void extractSliders(
             GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         int count = ColourTools.SETTINGS.size();
@@ -927,6 +932,7 @@ final class ColourControl {
         private List<Component> tips;
 
         private LayerColour stored = LayerColour.UNSET;
+        private @Nullable Gender layerGender;
         private boolean onBase;
         private @Nullable Component lock;
 
@@ -939,6 +945,21 @@ final class ColourControl {
                             .toList();
             this.onChange = onChange;
             this.tips = makeTips();
+        }
+
+        /** Only a layer selection or a new model has to check the sexes of the layer. */
+        void follow(
+                EditModel shown,
+                @Nullable VariantLayer layer,
+                LayerColour colour,
+                @Nullable Component lock) {
+            this.layerGender = ColourRules.layerGender(shown, layer);
+            follow(layer, colour, ColourRules.startRgb(shown, layer, this.layerGender), lock);
+        }
+
+        @Nullable
+        Gender previewGender(boolean open) {
+            return open ? this.layerGender : null;
         }
 
         /** Shows the colour of the selected layer; {@code lock} says why it is locked, or null. */
@@ -970,7 +991,7 @@ final class ColourControl {
                     : colour;
         }
 
-        /** Returns the text of the slider at a height from the first name's top, or null. */
+        /** The name and track share a tooltip, including the grab margin on the name. */
         @Nullable
         Component tooltip(int y) {
             boolean onSliders = y >= 0 && y < this.tips.size() * ColourTools.SLIDER_PITCH;

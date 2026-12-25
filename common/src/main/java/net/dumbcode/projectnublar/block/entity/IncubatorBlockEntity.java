@@ -25,7 +25,6 @@ import net.dumbcode.projectnublar.incubator.rule.IncubatorState;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -65,7 +64,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     static final int INTAKE_COUNT_WRAP = 30_000;
 
     private static final String GAUGE = "plant_matter";
-    private static final String DRAIN = "drain";
+    private static final String OLD_DRAIN = "drain";
+    private static final String DRAIN_MILLI = "drain_milli";
     private static final String RUN_TICKS = "run_ticks";
     private static final String EGGS = "eggs";
     private static final String SLOT = "slot";
@@ -81,8 +81,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String LID = "lid";
     private static final String LID_UP = "lid_up";
 
-    /** The drain rate is in units per minute, so one unit goes at each minute of ticks. */
-    private static final int DRAIN_PER_UNIT = 1200;
+    private static final int MILLI = 1000;
+
+    /** Each paid tick adds the rate per minute in thousandths. */
+    private static final int DRAIN_PER_UNIT = 1200 * MILLI;
+
+    /** At 1200 units per minute and speed 10 a final partial payment can owe under ten units. */
+    private static final int MAX_DRAIN = 10 * DRAIN_PER_UNIT - 1;
 
     private static final int NO_PLACE = -1;
     private static final int NO_SHAPE = -1;
@@ -105,18 +110,17 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** False until the first check after a load, which shows the lid with no motion. */
     private boolean lidReady;
 
-    private CompoundTag added = new CompoundTag();
     private int gauge;
     private boolean bedded;
     private int drain;
 
-    /** The run time that the progress of each task counts against; 0 before the first check. */
+    /** The last duration used for the time left on the eggs, or 0 before the first check. */
     private int runTicks;
 
     private IncubatorFacts facts = new IncubatorFacts(0, 0, 0, false, 0, 0);
     private int intakeCount;
 
-    /** Whether this tick has taken its plant matter item. */
+    /** Whether the slot has already supplied plant matter this tick. */
     private boolean tookPlantMatter;
 
     private int intakeItem;
@@ -240,15 +244,14 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     private int drawAt(int lampTier) {
-        return Math.min(
-                NublarConfig.incubatorDrawFePerTick(lampTier), getEnergyStorage().getCapacity());
+        return limitedDraw(NublarConfig.incubatorDrawFePerTick(lampTier));
     }
 
     // The plant matter.
 
     @Override
     protected void prepareInputs() {
-        keepShares();
+        refreshEggTimes();
         takePlantMatter();
     }
 
@@ -259,18 +262,32 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Moves one plant matter item from the slot into the gauge, if it fits. {@link #beforeEdges}
-     * asks for the next one, so a stack goes in at one item per tick.
+     * Pays any shortfall from the last tick before putting one item into the gauge. An empty
+     * bed cannot advance another egg until that payment is complete.
      */
     private void takePlantMatter() {
         if (tookPlantMatter || !plantMatterFits()) {
             return;
         }
+        int owed = drain / DRAIN_PER_UNIT;
+        int taken = takeFromSlot(owed + 1);
+        drain -= Math.min(owed, taken) * DRAIN_PER_UNIT;
+        if (taken > owed) {
+            setGauge(gauge + 1);
+        }
+    }
+
+    private int takeFromSlot(int requested) {
+        ItemStack stack = getItem(SLOT_PLANT_MATTER);
+        if (!stack.is(TagInit.PLANT_MATTER)) {
+            return 0;
+        }
+        int taken = Math.min(requested, stack.getCount());
         tookPlantMatter = true;
-        intakeCount = (intakeCount + 1) % INTAKE_COUNT_WRAP;
-        intakeItem = BuiltInRegistries.ITEM.getId(getItem(SLOT_PLANT_MATTER).getItem());
-        setGauge(gauge + 1);
-        removeItem(SLOT_PLANT_MATTER, 1);
+        intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
+        intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
+        removeItem(SLOT_PLANT_MATTER, taken);
+        return taken;
     }
 
     private void setGauge(int units) {
@@ -285,10 +302,17 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     /** Counts one tick of use. One egg and nine eggs use the same. */
     private void drainPlantMatter() {
-        drain += NublarConfig.incubationPlantMatterPerMinute();
+        int rate = NublarConfig.incubationPlantMatterPerMinute();
+        drain += (int) Math.round(rate * workSpeed() * MILLI);
         if (drain >= DRAIN_PER_UNIT) {
-            drain -= DRAIN_PER_UNIT;
-            setGauge(Math.max(0, gauge - 1));
+            int due = drain / DRAIN_PER_UNIT;
+            int paid = Math.min(gauge, due);
+            setGauge(gauge - paid);
+            // A fast run can use more than the one item that normally enters the gauge.
+            if (paid < due) {
+                paid += takeFromSlot(due - paid);
+            }
+            drain -= paid * DRAIN_PER_UNIT;
             takePlantMatter();
         }
     }
@@ -336,12 +360,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private void stackChanged(int place, long gameTime) {
         // First: the arm lets go of the egg that was there, not of the one that comes.
         arm.placeChanged(place, gameTime);
-        // Before the place knows its new egg: a bulb that went in this tick must not scale it.
-        keepShares();
+        // Update the other eggs before this place knows its new egg.
+        refreshEggTimes();
         readStack(place);
         if (bed[place].kind == EggKind.INCUBATING) {
-            incubations[place].setProgress(
-                    IncubatorRules.startTicks(shareOf(eggStack(place)), runTicks));
+            IncubateTask task = incubations[place];
+            int time = task.currentRunTimeTicks();
+            task.setProgress(IncubatorRules.startTicks(shareOf(eggStack(place)), time));
         } else {
             incubations[place].clearProgress();
         }
@@ -440,7 +465,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         if (spot == null) {
             return false;
         }
-        arm.placeChanged(place, player.level().getGameTime());
+        arm.eggMoved(place, player.level().getGameTime());
         bed[place].spot = spot;
         markSyncDirty();
         player.level().blockEntityChanged(worldPosition);
@@ -556,19 +581,14 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return bed[place].kind == EggKind.INCUBATING;
     }
 
-    /**
-     * Keeps the share of each egg when a bulb or a config value changed the run time, so a swapped
-     * bulb gives no progress and takes none. Nothing is marked for saving: an older save has the
-     * old run time too, so its load does the same again.
-     */
-    private void keepShares() {
-        int newRunTicks = incubations[0].runTimeTicks();
+    /** Updates the time left on the eggs when the duration changes. */
+    private void refreshEggTimes() {
+        int newRunTicks = incubations[0].currentRunTimeTicks();
         if (newRunTicks == runTicks) {
             return;
         }
         if (runTicks > 0) {
             for (int place = 0; place < EGG_PLACES; place++) {
-                incubations[place].keepShare(runTicks, newRunTicks);
                 renewTicksLeft(place);
             }
         }
@@ -593,9 +613,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     @Override
     protected void taskAdvanced(int taskIndex) {
         if (advancedPlaces == 0) {
-            // A config file can change the run time between two rules checks. The first advance
-            // of this tick would end a run whose old progress is above the new run time.
-            keepShares();
+            // The duration can change between two rules checks.
+            refreshEggTimes();
         }
         advancedPlaces |= 1 << taskIndex;
     }
@@ -893,8 +912,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     @Override
     protected void saveMachine(ValueOutput output) {
         SaveVersion.write(output);
+        CompoundTag added = added();
         added.putInt(GAUGE, gauge);
-        added.putInt(DRAIN, drain);
+        added.remove(OLD_DRAIN);
+        added.putInt(DRAIN_MILLI, drain);
         added.putInt(RUN_TICKS, runTicks);
         ListTag eggs = new ListTag();
         for (int place = 0; place < EGG_PLACES; place++) {
@@ -906,7 +927,6 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         added.store(ARM, ArmEvent.CODEC, arm.event());
         added.putBoolean(LID_UP, lid.up());
         dye().save(added);
-        AddedSave.save(output, added);
     }
 
     private CompoundTag saveEgg(int place) {
@@ -923,10 +943,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void loadMachine(ValueInput input) {
-        added = AddedSave.load(input);
+        CompoundTag added = added();
         gauge = Math.max(0, added.getIntOr(GAUGE, 0));
         bedded = gauge > 0;
-        drain = Math.clamp(added.getIntOr(DRAIN, 0), 0, DRAIN_PER_UNIT - 1);
+        int oldDrain = Math.clamp(added.getIntOr(OLD_DRAIN, 0), 0, DRAIN_PER_UNIT / MILLI - 1);
+        drain = Math.clamp(added.getIntOr(DRAIN_MILLI, oldDrain * MILLI), 0, MAX_DRAIN);
         runTicks = Math.max(0, added.getIntOr(RUN_TICKS, 0));
         setDye(MachineDye.load(added));
         for (int place = 0; place < EGG_PLACES; place++) {

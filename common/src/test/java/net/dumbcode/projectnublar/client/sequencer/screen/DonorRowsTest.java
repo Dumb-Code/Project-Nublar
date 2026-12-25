@@ -536,6 +536,19 @@ class DonorRowsTest {
         });
     }
 
+    @Test
+    void aFocusedDonorRowWithALongNameGivesItsFullName() {
+        String name = EntityTypes.TURTLE.getDescription().getString();
+        DonorRows rows = placedRows(mix(10, 0), Map.of(name, 71));
+        DonorRowWidget donor = row(rows, 1);
+        donor.setFocused(true);
+        assertTrue(donor.focusTip().text().getString().startsWith(name));
+        assertSame(rows.tooltip(NAME_X, DONOR_Y), donor.focusTip().text());
+        assertEquals(donor.getRectangle(), donor.focusTip().row());
+        donor.setFocused(false);
+        assertNull(donor.focusTip());
+    }
+
     /** The widest names that fit are 78 px for the base and 70 px for a donor. */
     @Test
     void aNameThatIsTooLongIsCutAndShowsWholeInTheTooltip() {

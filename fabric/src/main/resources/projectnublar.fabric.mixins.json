@@ -17,6 +17,7 @@
         "AvatarRendererMixin",
         "CameraMixin",
         "ClientLanguageMixin",
+        "ClientLevelMixin",
         "ClientPacketListenerMixin",
         "HudMixin",
         "HumanoidModelMixin",

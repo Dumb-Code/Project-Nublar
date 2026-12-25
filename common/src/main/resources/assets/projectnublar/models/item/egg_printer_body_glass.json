@@ -1,0 +1,124 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "texture": {
+      "sprite": "projectnublar:block/egg_printer_glass_item_mask",
+      "force_translucent": true
+    },
+    "particle": "#texture"
+  },
+  "elements": [
+    {
+      "from": [
+        4.3077,
+        4.9231,
+        3.2462
+      ],
+      "to": [
+        11.6923,
+        7.2923,
+        3.2615
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.0,
+            0.0,
+            9.5,
+            0.5
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "south": {
+          "uv": [
+            8.0,
+            0.5,
+            9.5,
+            1.0
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        4.2923,
+        8.9231,
+        2.0615
+      ],
+      "to": [
+        11.7077,
+        8.9385,
+        4.0308
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            9.625,
+            6.875,
+            8.125,
+            6.5
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            9.625,
+            6.875,
+            8.125,
+            7.25
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      },
+      "rotation": {
+        "origin": [
+          3.0769,
+          9.2308,
+          4.1846
+        ],
+        "axis": "x",
+        "angle": -56.25
+      }
+    },
+    {
+      "from": [
+        4.3077,
+        8.9077,
+        4.3538
+      ],
+      "to": [
+        11.6923,
+        8.9231,
+        12.1846
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3.75,
+            6.875,
+            2.25,
+            5.25
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            7.25,
+            1.25,
+            5.75,
+            2.875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

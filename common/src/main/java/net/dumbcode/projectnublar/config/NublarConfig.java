@@ -27,9 +27,9 @@ import org.jetbrains.annotations.Nullable;
  *       mode and the worldgen switches. Both sides load it at game start; the server does not
  *       send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval, the
- *       Incubator settings, the Processor settings and how the vehicles drive. The loader loads it
- *       before the server levels load and unloads it when the server stops. The server sends it to
- *       each client that joins.</li>
+ *       lab speed, Incubator settings, Processor settings and how the vehicles drive. The loader
+ *       loads it before the server levels load and unloads it when the server stops. The server
+ *       sends it to each client that joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
  *       settings, the species name form, the motion and contrast of machine screens, how dinosaurs
  *       are drawn, and the looks of the vehicles. Only the physical client loads this file.</li>
@@ -38,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the Incubator, Processor, fossil yield,
+ * throws it while no server runs, except the lab speed, Incubator, Processor, fossil yield,
  * {@link #species()}, {@link #appearance()} and {@link #vehicles()} getters, which return their
  * defaults. Worldgen
  * workers also read the fossil generation settings.
@@ -53,10 +53,15 @@ import org.jetbrains.annotations.Nullable;
  * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
  * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
  * one for each tier from 1 to 3. An invalid list takes the full default list on load. The lab
- * power keys set the Basic Generator's output and buffer, the Large Generator's multipliers
+ * power keys set the Basic Generator's output and buffer, the Advanced Generator's multipliers
  * and buffer, the overload trip and how long a machine runs on its own charge.
  */
 public final class NublarConfig {
+
+    /** The current version of each of the three settings files. */
+    public static final int CONFIG_VERSION = 3;
+
+    static final String VERSION_KEY = "config_version";
 
     /** The file name of {@link #COMMON_SPEC}, in the {@code config} folder. */
     public static final String COMMON_FILE = "projectnublar-common.toml";
@@ -75,6 +80,8 @@ public final class NublarConfig {
 
     /** The name of the worldgen switch for amber ore in new chunks. */
     public static final String AMBER_ORE_SWITCH = "amber_ore";
+
+    private static final double LAB_SPEED_DEFAULT = 1.0;
 
     /**
      * The default of {@code processor.base_run_time_ticks}, 4 minutes; an {@code int}, so the
@@ -140,6 +147,11 @@ public final class NublarConfig {
 
     private NublarConfig() {
         throw new AssertionError("No instances");
+    }
+
+    private static void defineVersion(ModConfigSpec.Builder builder) {
+        builder.comment("Nublar uses this number to update your settings. Do not change it.")
+                .define(VERSION_KEY, CONFIG_VERSION, Integer.valueOf(CONFIG_VERSION)::equals);
     }
 
     /**
@@ -466,19 +478,19 @@ public final class NublarConfig {
         return common.basicBufferFe.getAsInt();
     }
 
-    /** Returns the Basic Generator's output times {@code power.large_output_multiplier}. */
-    public static int largeOutputFePerTick() {
-        return basicOutputFePerTick() * common.largeOutputMultiplier.getAsInt();
+    /** Returns the Basic Generator's output times {@code power.advanced_output_multiplier}. */
+    public static int advancedOutputFePerTick() {
+        return basicOutputFePerTick() * common.advancedOutputMultiplier.getAsInt();
     }
 
-    /** Returns the factor applied to furnace burn times in a Large Generator. */
-    public static int largeFuelMultiplier() {
-        return common.largeFuelMultiplier.getAsInt();
+    /** Returns the factor applied to furnace burn times in a Advanced Generator. */
+    public static int advancedFuelMultiplier() {
+        return common.advancedFuelMultiplier.getAsInt();
     }
 
-    /** Returns the Large Generator's buffer capacity in FE, including zero for no storage. */
-    public static int largeBufferFe() {
-        return common.largeBufferFe.getAsInt();
+    /** Returns the Advanced Generator's buffer capacity in FE, including zero for no storage. */
+    public static int advancedBufferFe() {
+        return common.advancedBufferFe.getAsInt();
     }
 
     /**
@@ -627,8 +639,13 @@ public final class NublarConfig {
         return USE_SCALE_ATTRIBUTE.getAsBoolean();
     }
 
+    /** Returns the lab speed factor, or 1.0 before the server file loads. */
+    public static double labSpeed() {
+        return SERVER_SPEC.isLoaded() ? server.labSpeed.getAsDouble() : LAB_SPEED_DEFAULT;
+    }
+
     /**
-     * The ticks one Processor run takes with no computer chip
+     * The ticks one Processor run takes at normal lab speed with no computer chip
      * ({@code processor.base_run_time_ticks} in the server file). A chip sets its own run time
      * instead.
      *
@@ -636,11 +653,6 @@ public final class NublarConfig {
      * and time left use the server's value. While the server file is not loaded
      * ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's default, 4800,
      * and does not throw.
-     *
-     * <p>The top of the range is 32767 because the Processor screen gets the run time and the
-     * progress through {@code ContainerData}, which 26.2 sends as a signed 16-bit short
-     * ({@code ClientboundContainerSetDataPacket}). A larger value arrives wrong, so the progress
-     * arrow and the time left would be wrong for the whole run.
      *
      * @return the server file's run time in ticks, 1 to 32767; the default while that file is not
      *         loaded
@@ -984,9 +996,9 @@ public final class NublarConfig {
         private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
-        private final ModConfigSpec.IntValue largeOutputMultiplier;
-        private final ModConfigSpec.IntValue largeFuelMultiplier;
-        private final ModConfigSpec.IntValue largeBufferFe;
+        private final ModConfigSpec.IntValue advancedOutputMultiplier;
+        private final ModConfigSpec.IntValue advancedFuelMultiplier;
+        private final ModConfigSpec.IntValue advancedBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
         private final ModConfigSpec.IntValue copperConduitLoss;
         private final ModConfigSpec.IntValue goldConduitLoss;
@@ -996,6 +1008,7 @@ public final class NublarConfig {
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
 
         private Common(ModConfigSpec.Builder builder) {
+            defineVersion(builder);
             builder.push("features");
             breeding = builder.comment("Whether the breeding feature is on.")
                     .define("breeding", true);
@@ -1049,7 +1062,7 @@ public final class NublarConfig {
                     defineOre(builder, "single_ore", 1.593, 1),
                     defineOre(builder, "small_cluster", 0.791, 4),
                     defineOre(builder, "skeleton_cluster", 0.395, 15),
-                    defineOre(builder, "amber", 0.2625, 3));
+                    defineOre(builder, "amber", 0.525, 3));
             builder.pop();
 
             builder.push("power");
@@ -1103,18 +1116,18 @@ public final class NublarConfig {
                     .comment("The energy in FE that a Basic Generator's buffer holds. The",
                             "default is 5 s of full output.")
                     .defineInRange("basic_buffer_fe", 20_000, 0, 10_000_000);
-            largeOutputMultiplier = builder
-                    .comment("A Large Generator makes the Basic Generator's FE per tick",
+            advancedOutputMultiplier = builder
+                    .comment("A Advanced Generator makes the Basic Generator's FE per tick",
                             "times this factor while it burns fuel.")
-                    .defineInRange("large_output_multiplier", 4, 1, 64);
-            largeFuelMultiplier = builder
+                    .defineInRange("advanced_output_multiplier", 4, 1, 64);
+            advancedFuelMultiplier = builder
                     .comment("Multiply the furnace burn time of each fuel item by this",
-                            "factor in a Large Generator.")
-                    .defineInRange("large_fuel_multiplier", 2, 1, 64);
-            largeBufferFe = builder
-                    .comment("The energy in FE that a Large Generator's buffer holds.",
+                            "factor in a Advanced Generator.")
+                    .defineInRange("advanced_fuel_multiplier", 2, 1, 64);
+            advancedBufferFe = builder
+                    .comment("The energy in FE that a Advanced Generator's buffer holds.",
                             "At zero it burns fuel but stores and supplies no energy.")
-                    .defineInRange("large_buffer_fe", 80_000, 0, 10_000_000);
+                    .defineInRange("advanced_buffer_fe", 80_000, 0, 10_000_000);
             overloadTrips = builder
                     .comment("When true, a network whose demand is more than the supply of",
                             "its burning generators trips every generator on it. When false,",
@@ -1247,8 +1260,7 @@ public final class NublarConfig {
         private static ModConfigSpec.IntValue defineSynthesisMinutes(ModConfigSpec.Builder builder,
                 String chip, int minutes) {
             return builder.comment("The minutes that one synthesis run takes.",
-                            "Chip: " + chip + " (base = no chip). 27 minutes (32,400 ticks) is the",
-                            "most that the menu's 16-bit run time holds.")
+                            "Chip: " + chip + " (base = no chip). The lab speed divides this time.")
                     .defineInRange("synthesis_minutes." + chip, minutes, 1, 27);
         }
 
@@ -1339,6 +1351,7 @@ public final class NublarConfig {
 
     /** The values of the server file; the static block builds the one instance. */
     private static final class Server {
+        private final ModConfigSpec.DoubleValue labSpeed;
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
@@ -1373,6 +1386,17 @@ public final class NublarConfig {
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
+            defineVersion(builder);
+            builder.push("machines");
+            labSpeed = builder
+                    .comment("This factor divides the run time of each lab machine.",
+                            "It multiplies the power per tick and the plant matter that the",
+                            "Incubator uses per minute. Above 1, the energy buffer grows",
+                            "by the same factor. Each tick costs a whole number of FE.",
+                            "Below 0.5, a run can cost up to about 20 % more or less.")
+                    .defineInRange("speed_factor", LAB_SPEED_DEFAULT, 0.1, 10.0);
+            builder.pop();
+
             builder.push("fossils");
             qualities = Map.ofEntries(
                     defineYield(builder, "fragmented", 5.0),
@@ -1441,7 +1465,7 @@ public final class NublarConfig {
             processorBaseRunTimeTicks = builder
                     .comment("The ticks one Processor run takes with no computer chip",
                             "(4800 = 4 minutes). A computer chip sets its own run time.",
-                            "At most 32767: the screen gets the value as a 16-bit number.")
+                            "The lab speed divides this time.")
                     .defineInRange("base_run_time_ticks", PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT, 1,
                             Short.MAX_VALUE);
             rounding = builder
@@ -1508,7 +1532,7 @@ public final class NublarConfig {
         private static ServerInt defineChipTime(ModConfigSpec.Builder builder, String tier,
                 int ticks) {
             builder.comment("Ticks per Processor run with the " + tier + " computer chip.",
-                    "At most 32767: the screen receives the run time as a signed 16-bit number.");
+                    "The lab speed divides this time.");
             return ServerInt.define(builder, "run_time_ticks." + tier, ticks, 1, Short.MAX_VALUE);
         }
 
@@ -1563,6 +1587,7 @@ public final class NublarConfig {
         private final VehicleConfig.Looks vehicleLooks;
 
         private Client(ModConfigSpec.Builder builder) {
+            defineVersion(builder);
             builder.push("machines");
             rendererViewDistance = builder
                     .comment("How far away, in blocks, a working lab machine moves its",

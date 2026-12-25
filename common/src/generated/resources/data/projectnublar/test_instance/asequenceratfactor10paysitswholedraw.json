@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asequenceratfactor10paysitswholedraw",
+  "function": "projectnublar:asequenceratfactor10paysitswholedraw",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

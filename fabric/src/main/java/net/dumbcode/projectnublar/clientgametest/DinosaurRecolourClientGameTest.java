@@ -1,16 +1,42 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.RaptorRecolourScene.Setup.NORTH;
 import static net.dumbcode.projectnublar.clientgametest.RaptorRecolourScene.Setup.SOUTH;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A hatched clone shows its rolled natural colour (F1.5 Task 8c, D587), in the scene of {@link
@@ -39,6 +65,23 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * RaptorRecolourScene.Setup#SOUTH}). The camera now looks north. The same flank still faces the
  * camera with the head on the right. Against {@code f15_raptor_south_removed}, the outline must
  * still match {@code f15_raptor_silhouette.png}.
+ *
+ * <p>F1.14, in a second world ({@link StillAnimalScene}):
+ *
+ * <ul>
+ *   <li>{@code f114_p14_natural_backs}: ten male Velociraptors from above, in two rows of five.
+ *       Each has colours of its own from the Natural button. The yellow backs of several of them
+ *       are clearly lighter, darker or greyer than the others (P14). In code: the finished skin of
+ *       each is made with the colour that was rolled for its back.
+ *   <li>{@code f114_p44_mouth_right} and {@code _left}: the head of a Velociraptor from each side.
+ *       The cheek and the lower teeth each show one clean surface, with no stripes or specks where
+ *       two surfaces lie in one plane (P44).
+ *   <li>{@code f114_p45_frill_back} and {@code _front}: the head of a Triceratops from above, from
+ *       behind and from before it. The feet of the spikes on the frill show no such stripes (P45).
+ * </ul>
+ *
+ * <p>{@code ModelFaultsTest} measures the surfaces of P44 and P45. Here only the picture shows a
+ * flicker.
  */
 public final class DinosaurRecolourClientGameTest implements FabricClientGameTest {
     private static final String UNEDITED = "f15_raptor_unedited";
@@ -86,6 +129,19 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
      */
     private static final double MIN_DETAIL_SHARE = 0.35;
 
+    private static final int ROLLS = 10;
+    private static final int ROLL_SEED = 14;
+    private static final double ROLL_SPACING_X = 6.6;
+    private static final double ROLL_SPACING_Z = 1.8;
+
+    /** Six of ten rolls look different. Before P14 it was fewer than one, so 3 of 10 are enough. */
+    private static final int MIN_CHANGED_BACKS = 3;
+
+    /** The layer whose name on the screen is Back. */
+    private static final VariantLayer BACK = VariantLayer.ownSet("yellow");
+
+    private static final String BACK_FILE = "velociraptor/male/yellow.png";
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (ClientGameTestSelection.shouldRun(getClass())) {
@@ -95,6 +151,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
             context.runOnClient(client -> client.options.entityShadows().set(false));
             try {
                 photograph(context);
+                photographFixedFaults(context);
             } finally {
                 context.runOnClient(client -> client.options.entityShadows().set(before));
             }
@@ -145,6 +202,122 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                 throw new IllegalStateException("The far blue does not show: " + farCounts);
             }
         }
+    }
+
+    /** P14, P44 and P45. */
+    private static void photographFixedFaults(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            StillAnimalScene scene = new StillAnimalScene(context, world);
+            try (Restore _ = scene.eggs.narrowView();
+                    Restore _ = scene.noHud()) {
+                naturalBacks(scene);
+                Vec3 right = new Vec3(0, 0, -1);
+                head(scene, Body.VELOCIRAPTOR, 0.75, "f114_p44_mouth_right", right);
+                head(scene, Body.VELOCIRAPTOR, 0.75, "f114_p44_mouth_left", right.reverse());
+                head(scene, Body.TRICERATOPS, 1.8, "f114_p45_frill_back", new Vec3(1, 0.8, -0.4));
+                head(scene, Body.TRICERATOPS, 1.8, "f114_p45_frill_front", new Vec3(-1, 0.8, -0.4));
+            }
+        }
+    }
+
+    /** P14: ten rolls of the Natural button on a male Velociraptor. */
+    private static void naturalBacks(StillAnimalScene scene) {
+        RandomSource random = RandomSource.create(ROLL_SEED);
+        List<UUID> raptors = new ArrayList<>();
+        List<LayerColour> rolled = new ArrayList<>();
+        AABB shown = null;
+        for (int index = 0; index < ROLLS; index++) {
+            Vec3 feet =
+                    StillAnimalScene.SPOT.add(
+                            (index % 2 - 0.5) * ROLL_SPACING_X,
+                            0,
+                            (index / 2 - 2) * ROLL_SPACING_Z);
+            Map<VariantLayer, LayerColour> colours =
+                    scene.eggs.onServer(level ->
+                            CloneRoll.rollNatural(
+                                    SpeciesRegistry.records().get(Body.VELOCIRAPTOR.type()),
+                                    Gender.MALE,
+                                    random));
+            raptors.add(scene.spawn(Body.VELOCIRAPTOR, male(colours), 1, feet));
+            rolled.add(colours.get(BACK));
+            AABB box = Body.VELOCIRAPTOR.sideView(feet, 1);
+            shown = shown == null ? box : shown.minmax(box);
+        }
+        scene.eggs.look(shown, new Vec3(0, 1, -0.8));
+        raptors.forEach(raptor -> BakedSkins.await(scene.eggs.context, raptor));
+        Set<Integer> backs = new HashSet<>();
+        for (int index = 0; index < ROLLS; index++) {
+            LayerColour colour = rolled.get(index);
+            backs.add(
+                    scene.onClient(raptors.get(index), (_, animal) -> requireBack(animal, colour)));
+        }
+        long changed =
+                rolled.stream().filter(DinosaurRecolourClientGameTest::isAwayFromTheMiddle).count();
+        require(
+                changed >= MIN_CHANGED_BACKS && backs.size() >= MIN_CHANGED_BACKS,
+                changed + " of 10 backs are away from the middle colour, drawn in " + backs.size());
+        scene.picture("f114_p14_natural_backs");
+        raptors.forEach(scene::discard);
+    }
+
+    /**
+     * Requires the finished skin of an animal to have the rolled colour on its back; returns that
+     * colour, as the skin is baked in it. Client thread only.
+     */
+    private static int requireBack(Dinosaur animal, LayerColour rolled) {
+        Identifier skin = BakedSkins.finishedSkinOf(animal);
+        require(skin != null, "The skin of " + animal + " is not finished");
+        List<Integer> drawn =
+                SkinBaker.get().keyOf(skin).layers().stream()
+                        .filter(layer -> layer.texture().getPath().endsWith(BACK_FILE))
+                        .map(BakeLayer::packedColour)
+                        .toList();
+        var species = Dinosaur.speciesProjection(animal.getType());
+        require(species != null, "The client has no data of the Velociraptor");
+        int wanted = LayerTint.pack(rolled, species.medianOf(BACK, Gender.MALE), false);
+        require(
+                drawn.equals(List.of(wanted)),
+                "The skin has the back in " + drawn + ", and " + wanted + " was rolled");
+        return wanted;
+    }
+
+    /** Returns the rule of {@code CloneRollTest} for a back that looks different. */
+    private static boolean isAwayFromTheMiddle(LayerColour back) {
+        float red = ARGB.redFloat(back.rgb());
+        float green = ARGB.greenFloat(back.rgb());
+        float blue = ARGB.blueFloat(back.rgb());
+        double most = Math.max(red, Math.max(green, blue));
+        double least = Math.min(red, Math.min(green, blue));
+        double lightness = (most + least) / 2;
+        double saturation = (most - least) / (1 - Math.abs(2 * lightness - 1));
+        return lightness <= 0.53 || lightness >= 0.6 || saturation <= 0.49 || saturation >= 0.54;
+    }
+
+    private static DinoData male(Map<VariantLayer, LayerColour> colours) {
+        return DefaultBase.cleanGenome(Body.VELOCIRAPTOR.type())
+                .withVariation(
+                        new CloneVariation(
+                                Map.of(),
+                                1,
+                                Optional.of(Gender.MALE),
+                                RiskBehaviour.NONE,
+                                Map.of(),
+                                colours));
+    }
+
+    /** Pictures the head of a still adult, which looks west, from near. */
+    private static void head(
+            StillAnimalScene scene, Body body, double blocks, String name, Vec3 direction) {
+        UUID id = scene.spawn(body, 1, StillAnimalScene.SPOT);
+        AABB head =
+                scene.onClient(
+                        id,
+                        (client, animal) ->
+                                DrawnAnimal.of(client, animal).westEnd(animal.position(), blocks));
+        scene.eggs.look(head, direction);
+        BakedSkins.await(scene.eggs.context, id);
+        scene.picture(name);
+        scene.discard(id);
     }
 
     /**

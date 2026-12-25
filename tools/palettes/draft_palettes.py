@@ -81,6 +81,10 @@ GREY_SATURATION = 12
 # grey animal red. The game scales a roll's distance from the median by look.colour_range (Palette.scaled), so a
 # factor above 1 narrows the range by it. SpeciesPalettesTest uses the same number.
 GREY_REACH = 2
+# Common hue endpoints and split in degrees, saturation and lightness in percent.
+OWN_COMMON = {
+    ("velociraptor", "male", "yellow"): ((34, 37, 40), (47, 56), (50, 67)),
+}
 BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range"
          " inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4), the base"
          " without the texels that a layer repeats; weights"
@@ -312,6 +316,11 @@ def draft(path, species, sex, colour_range, above=()):
     hue_common, sat_common = around(hue_mid, *hue_range, COMMON_SHARE), around(sat_mid, *sat_range, COMMON_SHARE)
     hue_uncommon = around(hue_mid, *hue_range, UNCOMMON_SHARE)
     sat_uncommon = around(sat_mid, *sat_range, UNCOMMON_SHARE)
+    own = OWN_COMMON.get((species, sex, path.stem))
+    if own:
+        (low, middle, high), sat_common, common = own
+        hue_common = (low - start, high - start)
+        hue_mid = middle - start
     palettes = [
         ([(hue_common[0], hue_mid), sat_common, common], COMMON_WEIGHT),
         ([(hue_mid, hue_common[1]), sat_common, common], COMMON_WEIGHT),
@@ -384,6 +393,14 @@ def main():
     print("\n".join(report))
 
 
+def basis(species):
+    """look._basis of a species: how its palettes were drafted, and its exceptions."""
+    if species == "velociraptor":
+        return BASIS + (" P14 exception: the two common palettes of the male yellow layer are wider"
+                        " so Natural changes the Back visibly at colour_range 0.6.")
+    return BASIS
+
+
 def entry_lines(entry, nl):
     """One entry of look.palettes as text: a line per palette."""
     start = (f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}",'
@@ -411,7 +428,8 @@ def write_palettes(species_file, entries):
     body = ("," + nl).join([entry_lines(entry, nl) for entry in entries] + kept)
     text = text[:start] + body + text[end:]
     old = json.dumps(json.loads(text)["look"]["_basis"], ensure_ascii=False)
-    species_file.write_bytes(text.replace(old, json.dumps(BASIS, ensure_ascii=False), 1).encode("utf-8"))
+    new = json.dumps(basis(species_file.stem), ensure_ascii=False)
+    species_file.write_bytes(text.replace(old, new, 1).encode("utf-8"))
 
 
 if __name__ == "__main__":

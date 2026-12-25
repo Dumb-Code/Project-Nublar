@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.minecraft.core.Holder;
@@ -77,6 +80,18 @@ class MachineMenuSlotsTest {
                 slots.get(TestMachine.SLOT_TANK).getMaxStackSize());
         assertEquals(Item.ABSOLUTE_MAX_STACK_SIZE,
                 slots.get(TestMachine.SLOT_INPUT).getMaxStackSize());
+    }
+
+    @Test
+    void aChipIsAnUpgradeButAFilterAndADriveAreNot() {
+        assertTrue(MachineMenu.isUpgradeSlot(ProcessorMachine.DEFINITION,
+                ProcessorBlockEntity.SLOT_CHIP_UPGRADE));
+        assertFalse(MachineMenu.isUpgradeSlot(ProcessorMachine.DEFINITION,
+                ProcessorBlockEntity.SLOT_FILTER));
+        assertTrue(MachineMenu.isUpgradeSlot(SequencerMachine.DEFINITION,
+                SequencerMachine.SLOT_CHIP));
+        assertFalse(MachineMenu.isUpgradeSlot(SequencerMachine.DEFINITION,
+                SequencerMachine.SLOT_STORAGE));
     }
 
     @Test

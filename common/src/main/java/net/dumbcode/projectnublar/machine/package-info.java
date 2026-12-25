@@ -48,9 +48,12 @@
  * <p>Any cell that touches a conduit or generator connects the master as an endpoint. The master
  * implements {@link net.dumbcode.projectnublar.power.api.PowerConsumer}. It reports rated draw
  * and accepts energy through its buffer. It reports changes through
- * {@link net.dumbcode.projectnublar.power.api.PowerHooks}. A network power change requests a
- * rules check. Each working tick still uses the machine's own buffer. The machine saves the
- * count of working ticks on its own charge, and a real fill resets it.
+ * {@link net.dumbcode.projectnublar.power.api.PowerHooks}. The master saves its last line state,
+ * the outside feed flag and one count for work on stored charge and idle ticks on a dark line.
+ * An outside feed lets the machine use its charge as if no Nublar line reached it. After the
+ * grace expires a waiting job keeps its rated draw but sleeps until a change wakes it. The
+ * Incubator still counts stalled eggs. After 60 dark ticks the Sequencer and Egg Printer use
+ * their still models unless the printer needs to show an egg.
  *
  * <p>A dye colours the selected area of a finished machine. A wet sponge clears that colour.
  * Override {@code takesDye()} to accept these tools. Override {@code dyeZone()} to select the

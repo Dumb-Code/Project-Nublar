@@ -10,8 +10,6 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.MachineTurbo;
-import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ByproductTable;
@@ -24,7 +22,6 @@ import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -68,8 +65,6 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             new ItemStack(Items.GRAVEL), new ItemStack(Items.IRON_NUGGET),
             new ItemStack(Items.GOLD_NUGGET), new ItemStack(Items.DIAMOND));
     private final WaterTank tank = new WaterTank();
-    // Preserve unknown fields when the Processor saves the colour.
-    private CompoundTag added = new CompoundTag();
     // The progress belongs to this fossil or amber, regardless of its stack size.
     private ItemStack runInput = ItemStack.EMPTY;
     private ItemStack shownInput = ItemStack.EMPTY;
@@ -185,8 +180,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     /** Returns the ticks still required at the current speed. */
     public int ticksLeft() {
-        int duration = MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS : runTime();
-        return Math.max(0, duration - tasks().getFirst().progressTicks());
+        MachineTask task = tasks().getFirst();
+        return Math.max(0, task.currentRunTimeTicks() - task.progressTicks());
     }
 
     private int runTime() {
@@ -466,8 +461,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     @Override
     protected void saveMachine(ValueOutput output) {
         this.tank.serialize(output.child(TANK_TAG));
-        dye().save(this.added);
-        AddedSave.save(output, this.added);
+        dye().save(added());
     }
 
     @Override
@@ -475,8 +469,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
         this.runInput = getItem(SLOT_INPUT).copy();
         updateShownInput(this.runInput);
         this.tank.deserialize(input.childOrEmpty(TANK_TAG));
-        this.added = AddedSave.load(input);
-        setDye(MachineDye.load(this.added));
+        setDye(MachineDye.load(added()));
         refreshCompatibleOutputs();
     }
 

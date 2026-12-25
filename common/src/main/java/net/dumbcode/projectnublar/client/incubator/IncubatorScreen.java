@@ -41,6 +41,7 @@ import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -202,6 +203,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 leftPos + imageWidth / 2,
                 topPos + MESSAGE_TOP + IncubatorWidgetLooks.SLIDE.insets().top());
         updateUpgrades();
+        EggTooltip.openIncubator(this::incubatingLines);
     }
 
     private Status placeStatus(Chip rule) {
@@ -224,7 +226,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     private long gameTime() {
         Level level = menu.incubator().getLevel();
-        return level == null ? 0 : level.getGameTime();
+        return level == null ? 0 : ClientClock.ticks(level, 0);
     }
 
     // The drawing.
@@ -311,6 +313,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     @Override
     public void removed() {
+        EggTooltip.closeIncubator();
         super.removed();
         closePlantBed();
     }
@@ -536,14 +539,28 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         super.extractTooltip(graphics, mouseX, mouseY);
     }
 
-    /** Gives an egg that incubates its percent and its time left; other items keep their lines. */
+    /** Shows the species first, without the item name that vanilla normally adds above it. */
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         Slot slot = hoveredSlot;
         if (slot == null || slot.index >= EGG_PLACES || !canMove(slot.index)) {
             return super.getTooltipFromContainerItem(stack);
         }
-        RunClock clock = menu.incubator().clock(slot.index);
+        return linesAt(stack, slot.index);
+    }
+
+    /** Matches the stack itself so two eggs with the same genome keep their own clocks. */
+    private List<Component> incubatingLines(ItemStack stack) {
+        for (int place = 0; place < EGG_PLACES; place++) {
+            if (menu.getSlot(place).getItem() == stack && canMove(place)) {
+                return linesAt(stack, place);
+            }
+        }
+        return List.of();
+    }
+
+    private List<Component> linesAt(ItemStack stack, int place) {
+        RunClock clock = menu.incubator().clock(place);
         int done = clock.ticksAt(gameTime());
         int total = clock.runTimeTicks();
         boolean withGenome = minecraft.hasShiftDown();

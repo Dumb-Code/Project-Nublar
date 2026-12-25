@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.power;
 
 import com.mojang.serialization.MapCodec;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongCollection;
@@ -19,6 +20,7 @@ import net.dumbcode.projectnublar.machine.MachineDefinitions;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -75,9 +77,9 @@ import org.jetbrains.annotations.Nullable;
  * applies the overload rule: too much demand trips every generator on it. Each network shows its
  * cached load to its generators every {@value PowerNetwork#LOAD_REFRESH_TICKS} ticks, for their
  * hover box. After every network fed, each network whose flag or members changed tells its
- * consumers the flag ({@link #isEndpointPowered}): a consumer on two networks is powered while
- * either is. A consumer that a rebuild pass leaves on no network hears once that it is not powered,
- * unless a block next to it lies in a chunk that is not loaded: then it keeps its flag.
+ * consumers the combined state ({@link #lineAt}). A consumer on two networks has power while either
+ * does. A consumer on no network keeps its last state until every cell and its neighbours are
+ * loaded.
  *
  * <p><b>Grid memory.</b> Before its sums and its feed, each network checks its generators ({@link
  * PowerNetwork#updateGridMemory}): a network that is open or has a generator that is away (its
@@ -126,15 +128,16 @@ public final class PowerNetworkManager extends SavedData {
     /** The conductors to flood from in this tick's pass; empty between ticks. */
     private final LongArrayList seeds = new LongArrayList();
 
-    /**
-     * The endpoints of the networks that this tick's pass dropped; after the pass, each one that is
-     * on no network any more and not next to a chunk that is not loaded hears that it is not
-     * powered ({@link #tellOrphans}). Empty between ticks.
-     */
+    /** Endpoints to check after this pass, including blocks that loaded without their cable. */
     private final LongArrayList droppedEndpoints = new LongArrayList();
+
+    /** A missing chunk can hide the last connection. Check again at the heartbeat. */
+    private final LongOpenHashSet deferredEndpoints = new LongOpenHashSet();
 
     private final Long2ObjectOpenHashMap<PowerNetwork> networkByConductor =
             new Long2ObjectOpenHashMap<>();
+    // The slot in the owner's tier and link lists. A new neighbour can update it in place.
+    private final Long2IntOpenHashMap conductorSlots = new Long2IntOpenHashMap();
     private final List<PowerNetwork> networks = new ArrayList<>();
     private final Set<PowerNetwork> invalid = new ReferenceOpenHashSet<>();
 
@@ -216,6 +219,9 @@ public final class PowerNetworkManager extends SavedData {
      * @param level this manager's level
      */
     public void tick(ServerLevel level) {
+        if (!level.tickRateManager().runsNormally()) {
+            return;
+        }
         checkHeartbeats(level);
         if (!this.queued.isEmpty() || !this.invalid.isEmpty()) {
             updateMembership(level);
@@ -226,12 +232,12 @@ public final class PowerNetworkManager extends SavedData {
     /** Takes the queue once and runs one rebuild pass when anything changed. */
     private void updateMembership(ServerLevel level) {
         takeQueue(level);
-        if (this.seeds.isEmpty() && this.invalid.isEmpty()) {
-            return;
+        if (!this.seeds.isEmpty() || !this.invalid.isEmpty()) {
+            rebuild(level);
+            this.seeds.clear();
+            this.rebuildPasses++;
         }
-        rebuild(level);
-        this.seeds.clear();
-        this.rebuildPasses++;
+        tellOrphans(level);
     }
 
     /**
@@ -257,19 +263,23 @@ public final class PowerNetworkManager extends SavedData {
     }
 
     /**
-     * Returns true while any network that has the endpoint at {@code pos} is powered; a network in
-     * grid memory counts with its last flag. It reads no block.
+     * Returns the combined state without reading a block. A network in grid memory counts with its
+     * last flag.
      *
-     * @param pos the packed position of an endpoint: a consumer, or a machine's master cell
+     * @param endpoint the packed position of a consumer or a machine's master cell
      */
-    boolean isEndpointPowered(long pos) {
+    PowerLine lineAt(long endpoint) {
+        PowerLine line = PowerLine.NONE;
         for (int i = 0; i < this.networks.size(); i++) {
             PowerNetwork network = this.networks.get(i);
-            if (network.isPowered() && network.hasEndpoint(pos)) {
-                return true;
+            if (network.hasEndpoint(endpoint)) {
+                if (network.isPowered()) {
+                    return PowerLine.LIT;
+                }
+                line = PowerLine.DARK;
             }
         }
-        return false;
+        return line;
     }
 
     /**
@@ -387,6 +397,13 @@ public final class PowerNetworkManager extends SavedData {
 
     private void checkHeartbeats(ServerLevel level) {
         long gameTime = level.getGameTime();
+        if (!this.deferredEndpoints.isEmpty() && gameTime % HEARTBEAT_TICKS == 0) {
+            LongIterator iterator = this.deferredEndpoints.iterator();
+            while (iterator.hasNext()) {
+                queue(iterator.nextLong());
+            }
+            this.deferredEndpoints.clear();
+        }
         for (int i = 0; i < this.networks.size(); i++) {
             PowerNetwork network = this.networks.get(i);
             if (Math.floorMod(gameTime + network.id(), HEARTBEAT_TICKS) == 0
@@ -468,32 +485,60 @@ public final class PowerNetworkManager extends SavedData {
         BlockState state = chunk.getBlockState(this.cursor.set(pos));
         if (PowerMembers.isConductor(state)) {
             this.seeds.add(pos);
+            // A conductor can replace a contact before the removal hook is processed.
+            checkContacts(level, pos, state, null);
         } else {
-            checkContacts(level, pos, state);
+            BlockPos endpoint = PowerMembers.endpointOf(level, this.cursor.set(pos), state);
+            checkContacts(level, pos, state, endpoint);
         }
     }
 
     /**
-     * Checks a changed block that is no conductor against each network next to it. The network is
-     * invalid when the block belongs to an endpoint that the network lacks, or when the block was
-     * one of its contacts and belongs to no endpoint now. A block of an endpoint that the network
-     * has becomes a contact. Any other change, a crop or a lit furnace next to a conductor, changes
-     * no network.
+     * Checks for a new contact or a contact that disappeared or changed master. A new contact for a
+     * known endpoint needs only a link. A lost contact needs a fresh flood.
      */
-    private void checkContacts(ServerLevel level, long pos, BlockState state) {
-        BlockPos endpoint = PowerMembers.endpointOf(level, this.cursor.set(pos), state);
+    private void checkContacts(
+            ServerLevel level, long pos, BlockState state, @Nullable BlockPos endpoint) {
         long endpointPos = endpoint == null ? 0L : endpoint.asLong();
+        boolean hasNeighbour = false;
         for (Direction side : DIRECTIONS) {
-            PowerNetwork network = this.networkByConductor.get(BlockPos.offset(pos, side));
+            long adjacent = BlockPos.offset(pos, side);
+            PowerNetwork network = this.networkByConductor.get(adjacent);
             if (network == null) {
                 continue;
             }
-            if (endpoint == null ? network.touches(pos) : !network.hasEndpoint(endpointPos)) {
+            if (endpoint == null) {
+                if (network.touches(pos)) {
+                    this.invalid.add(network);
+                }
+                continue;
+            }
+            Direction face = side.getOpposite();
+            if (!joinsAt(level, adjacent, face, state)) {
+                continue;
+            }
+            hasNeighbour = true;
+            if (!network.hasEndpoint(endpointPos) || network.contactMoved(pos, endpointPos)) {
                 this.invalid.add(network);
-            } else if (endpoint != null) {
+            } else {
+                network.link(this.conductorSlots.get(adjacent), face);
                 network.addContact(pos, endpointPos);
             }
         }
+        // The master also loads when its last cable was removed while it was away.
+        if (!hasNeighbour && endpoint != null && endpointPos == pos) {
+            this.droppedEndpoints.add(pos);
+        }
+    }
+
+    /** Checks the loaded conductor beside a changed contact or a newly loaded end. */
+    private boolean joinsAt(ServerLevel level, long pos, Direction side, BlockState neighbour) {
+        LevelChunk chunk = chunkAt(level, pos);
+        if (chunk == null) {
+            return false;
+        }
+        BlockState state = chunk.getBlockState(this.cursor.set(pos));
+        return PowerMembers.isConductor(state) && PowerMembers.joins(state, side, neighbour);
     }
 
     private void invalidateAround(long pos) {
@@ -508,8 +553,7 @@ public final class PowerNetworkManager extends SavedData {
     /**
      * Drops the invalid networks, then floods out from every seed that is on no network yet: each
      * connected group of conductors joins the networks it touches, or becomes a new network. A new
-     * network that holds a conductor of a dropped network that was powered starts powered. Last, a
-     * consumer of a dropped network that is on no network now hears that it is not powered.
+     * network that holds a conductor of a dropped network that was powered starts powered.
      */
     private void rebuild(ServerLevel level) {
         LongArrayList seeds = this.seeds;
@@ -540,28 +584,32 @@ public final class PowerNetworkManager extends SavedData {
             flood.fill(seed);
             join(level, flood, seeds);
         }
-        tellOrphans(level);
     }
 
     /**
-     * Tells each endpoint of this pass's dropped networks that is on no network now that it is not
-     * powered: no network tells it anything any more, so a consumer that ended up alone does not
-     * keep its saved flag. An endpoint next to a chunk that is not loaded hears nothing: a
-     * conductor there may still link it to its network, which the pass cannot see, so it keeps its
-     * flag as a member of a network in grid memory does. It reads each one through the chunk that
-     * holds it now.
+     * Reports a lost connection only after every network has had a chance to join. If any line
+     * remains, let it report after the feed. A missing chunk can hide a cable at any cell.
      */
     private void tellOrphans(ServerLevel level) {
         for (int i = 0; i < this.droppedEndpoints.size(); i++) {
             long pos = this.droppedEndpoints.getLong(i);
-            if (isOnAnyNetwork(pos) || isNextToMissingChunk(level, pos)) {
+            if (hasRemainingLine(pos)) {
                 continue;
             }
             LevelChunk chunk = chunkAt(level, pos);
-            if (chunk != null
-                    && chunk.getBlockEntity(this.cursor.set(pos))
-                            instanceof PowerConsumer consumer) {
-                consumer.powerChanged(false);
+            if (chunk == null
+                    || !(chunk.getBlockEntity(this.cursor.set(pos))
+                            instanceof PowerConsumer consumer)) {
+                continue;
+            }
+            boolean missing =
+                    consumer instanceof MachineBlockEntity machine
+                            ? machine.anyCell(cell -> isNextToMissingChunk(level, cell.asLong()))
+                            : isNextToMissingChunk(level, pos);
+            if (missing) {
+                this.deferredEndpoints.add(pos);
+            } else {
+                consumer.powerLineChanged(PowerLine.NONE);
             }
         }
         this.droppedEndpoints.clear();
@@ -577,14 +625,17 @@ public final class PowerNetworkManager extends SavedData {
         return false;
     }
 
-    /** Returns true when a network has the endpoint at {@code pos}. */
-    private boolean isOnAnyNetwork(long pos) {
+    /** Asks each remaining line to report, since one of them may be in grid memory. */
+    private boolean hasRemainingLine(long pos) {
+        boolean found = false;
         for (int i = 0; i < this.networks.size(); i++) {
-            if (this.networks.get(i).hasEndpoint(pos)) {
-                return true;
+            PowerNetwork network = this.networks.get(i);
+            if (network.hasEndpoint(pos)) {
+                network.requestConsumerUpdate();
+                found = true;
             }
         }
-        return false;
+        return found;
     }
 
     /** Drops {@code network}; its conductors become seeds of the flood fill. */
@@ -594,6 +645,7 @@ public final class PowerNetworkManager extends SavedData {
         for (int i = 0; i < conductors.size(); i++) {
             long pos = conductors.getLong(i);
             this.networkByConductor.remove(pos);
+            this.conductorSlots.remove(pos);
             seeds.add(pos);
         }
     }
@@ -640,11 +692,14 @@ public final class PowerNetworkManager extends SavedData {
         return largest;
     }
 
-    /** Points the index at {@code owner} for every conductor of {@code from}. */
+    /** Indexes the conductors just appended to the owner, including their new link slots. */
     private void index(PowerNetwork from, PowerNetwork owner) {
         LongList conductors = from.conductors();
+        int first = owner.conductorCount() - conductors.size();
         for (int i = 0; i < conductors.size(); i++) {
-            this.networkByConductor.put(conductors.getLong(i), owner);
+            long pos = conductors.getLong(i);
+            this.networkByConductor.put(pos, owner);
+            this.conductorSlots.put(pos, first + i);
         }
     }
 
@@ -664,20 +719,37 @@ public final class PowerNetworkManager extends SavedData {
             }
             BlockPos at = this.cursor.set(pos);
             BlockState state = chunk.getBlockState(at);
-            if (PowerMembers.isConductor(state)) {
-                PowerNetwork owner = this.networkByConductor.get(pos);
-                if (owner == null) {
-                    seeds.add(pos);
-                } else if (owner != network) {
-                    this.invalid.add(owner);
-                    this.invalid.add(network);
-                }
+            boolean conductor = PowerMembers.isConductor(state);
+            BlockPos endpoint = conductor ? null : PowerMembers.endpointOf(level, at, state);
+            if (!conductor && endpoint == null) {
                 continue;
             }
-            BlockPos endpoint = PowerMembers.endpointOf(level, at, state);
-            if (endpoint != null) {
-                network.addEndpoint(endpoint.asLong());
-                network.addContact(pos, endpoint.asLong());
+            // endpointOf may return the cursor itself. Pack it before the next chunk read.
+            long endpointPos = endpoint == null ? 0L : endpoint.asLong();
+            for (Direction side : DIRECTIONS) {
+                long adjacent = BlockPos.offset(pos, side);
+                Direction face = side.getOpposite();
+                if (this.networkByConductor.get(adjacent) != network
+                        || !joinsAt(level, adjacent, face, state)) {
+                    continue;
+                }
+                if (conductor) {
+                    PowerNetwork owner = this.networkByConductor.get(pos);
+                    if (owner == null) {
+                        seeds.add(pos);
+                        break;
+                    }
+                    if (owner != network) {
+                        this.invalid.add(owner);
+                        this.invalid.add(network);
+                        break;
+                    }
+                    network.link(this.conductorSlots.get(pos), side);
+                } else {
+                    network.addEndpoint(endpointPos);
+                    network.addContact(pos, endpointPos);
+                }
+                network.link(this.conductorSlots.get(adjacent), face);
             }
         }
         network.removeOpenEndsIf(pos -> chunkAt(level, pos) != null);
@@ -728,42 +800,51 @@ public final class PowerNetworkManager extends SavedData {
                 // Every pushed conductor stands in a loaded chunk: visit checked it.
                 LevelChunk chunk = chunkAt(this.level, pos);
                 BlockState state = chunk.getBlockState(cursor.set(pos));
-                this.piece.addConductor(pos, PowerMembers.conductorTier(state));
+                int slot = this.piece.addConductor(pos, PowerMembers.conductorTier(state));
                 if (this.poweredConductors.contains(pos)) {
                     this.piece.inheritPowered();
                 }
                 for (Direction side : DIRECTIONS) {
-                    visit(pos, state, side);
+                    if (visit(pos, state, side)) {
+                        this.piece.link(slot, side);
+                    }
                 }
             }
         }
 
-        /** Looks at the neighbour of the conductor at {@code pos} on {@code side}. */
-        private void visit(long pos, BlockState state, Direction side) {
+        /** Returns whether this side has a loaded link. The other end records its own bit. */
+        private boolean visit(long pos, BlockState state, Direction side) {
             long next = BlockPos.offset(pos, side);
             LevelChunk chunk = chunkAt(this.level, next);
             if (chunk == null) {
-                if (PowerMembers.pointsAt(state, side)) {
+                if (PowerMembers.joins(state, side, null)) {
                     this.piece.addOpenEnd(next);
                 }
-                return;
+                return false;
             }
             BlockPos at = cursor.set(next);
             BlockState nextState = chunk.getBlockState(at);
+            if (!PowerMembers.joins(state, side, nextState)) {
+                return false;
+            }
             if (PowerMembers.isConductor(nextState)) {
                 PowerNetwork other = networkByConductor.get(next);
                 if (other != null) {
+                    // An existing network will be adopted without visiting its conductors.
+                    other.link(conductorSlots.get(next), side.getOpposite());
                     this.touched.add(other);
                 } else if (this.visited.add(next)) {
                     this.stack.add(next);
                 }
-                return;
+                return true;
             }
             BlockPos endpoint = PowerMembers.endpointOf(this.level, at, nextState);
             if (endpoint != null) {
                 this.piece.addEndpoint(endpoint.asLong());
                 this.piece.addContact(next, endpoint.asLong());
+                return true;
             }
+            return false;
         }
     }
 
@@ -798,6 +879,11 @@ public final class PowerNetworkManager extends SavedData {
         @Override
         public boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
             return PowerMembers.connects(level, pos, state);
+        }
+
+        @Override
+        public boolean connects(BlockGetter level, BlockPos pos, BlockState state, Direction face) {
+            return PowerMembers.connects(level, pos, state, face);
         }
     }
 }

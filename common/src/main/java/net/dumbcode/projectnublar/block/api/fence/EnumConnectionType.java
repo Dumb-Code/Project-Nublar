@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.block.api.fence;
 
+import java.util.Locale;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 
@@ -59,13 +60,18 @@ public enum EnumConnectionType implements ConnectionType {
         this.rotationOffset = defaultRotation;
         this.halfSize = halfSize;
         this.lightLevel = lightLevel;
-        this.registryName = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/blocks/" + this.name().toLowerCase() + "_electric_fence_pole.png");
+        this.registryName = registryName(name());
 
         double off = 1D / (amount * 2);
         for (int i = 0; i < amount; i++) {
             this.offsets[i] = (i*2 + 1) * off;
         }
         this.register();
+    }
+
+    static Identifier registryName(String name) {
+        return Identifier.fromNamespaceAndPath(Constants.MODID,
+                "textures/blocks/" + name.toLowerCase(Locale.ROOT) + "_electric_fence_pole.png");
     }
 
     @Override

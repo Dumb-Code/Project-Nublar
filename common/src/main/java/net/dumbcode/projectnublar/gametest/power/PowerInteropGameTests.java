@@ -6,7 +6,10 @@ import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networ
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
 
+import java.util.HashSet;
+import java.util.Set;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
@@ -44,7 +47,8 @@ import net.minecraft.world.item.Items;
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 260 for {@code
  * anoutsidecablepowersamachine} (one 200-tick job from about tick 2, then the buffer fills); 120
- * for {@code runningmachinesgettheirdrawbeforeanoutsidecable} (3 + 100 ticks); 40 for the others (3
+ * for {@code runningmachinesgettheirdrawbeforeanoutsidecable} (3 + 100 ticks), 260 for surplus
+ * recovery (101 ticks to go dark and 111 ticks to prove that work continues), 40 for the others (3
  * + 20 ticks).
  */
 public final class PowerInteropGameTests {
@@ -76,15 +80,150 @@ public final class PowerInteropGameTests {
         throw new AssertionError("No instances");
     }
 
-    /** A cable placed after the first scan receives a push before the next periodic scan. */
-    public static void largeGeneratorBasePushesToANewCableOnTheNextTick(GameTestHelper helper) {
+    /** A real outside transfer wakes a dark machine without losing its saved surplus. */
+    public static void anOutsideCableWakesAMachineAboveItsCapacity(GameTestHelper helper) {
         assertLookupBridged(helper);
-        EnergyStorage basic = placeGenerator(helper, GENERATOR).getEnergyStorage();
+        var machine = PowerNetworkGameTests.placeAssembledTestMachine(helper, MACHINE_MASTER);
+        var buffer = machine.getEnergyStorage();
+        helper.assertValueEqual(buffer.getCapacity(), 6000, "normal capacity");
+        buffer.setEnergy(9000);
+        helper.setBlock(CABLE, BlockInit.POWER_CONDUIT.get());
+        var pos = machine.getBlockPos();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(), "still lit"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(buffer.getEnergy(), 9000, "saved surplus");
+                    helper.assertValueEqual(machine.roomFe(), 0, "room for the Nublar line");
+                    helper.assertValueEqual(machine.fill(1), 0, "network filled above capacity");
+                    helper.assertValueEqual(push(helper, pos, true), 1, "simulated push");
+                    helper.assertValueEqual(buffer.getEnergy(), 9000, "simulation changed FE");
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(machine.isDark(), "simulation woke the machine");
+                            helper.assertValueEqual(push(helper, pos, false), 1, "first push");
+                            helper.assertValueEqual(push(helper, pos, false), 0, "second push");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(machine.isPowered(), "no light after a real fill");
+                            helper.assertValueEqual(buffer.getEnergy(), 9001, "received FE");
+                            machine.setItem(
+                                    TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE));
+                        })
+                .thenExecuteAfter(1, () -> helper.assertTrue(machine.isActive(), "no work"))
+                .thenExecuteFor(
+                        110, () -> helper.assertValueEqual(push(helper, pos, false), 1, "cable FE"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(PowerFlowFixtures.work(machine), 111L, "paid ticks");
+                    helper.assertValueEqual(buffer.getEnergy(), 9001 + 110 - 111 * 20, "FE left");
+                })
+                .thenSucceed();
+    }
+
+    private static int push(GameTestHelper helper, BlockPos pos, boolean simulate) {
+        return Services.PLATFORM.insertEnergy(helper.getLevel(), pos, Direction.EAST, 20, simulate);
+    }
+
+    /** Each receiver has the full offer to itself. A socket cannot starve a wrong face. */
+    public static void theGeneratorPushesOnlyAtItsSockets(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        var placed = AdvancedGeneratorFixtures.charged(helper);
+        BlockPos core = AdvancedGeneratorFixtures.CORE;
+        Set<BlockPos> outside = new HashSet<>();
+        AdvancedGeneratorCells.forEachOutsideNeighbour(
+                core, Direction.NORTH, (pos, face) -> outside.add(pos));
+        helper.assertValueEqual(outside.size(), 40, "outside places");
+        BlockPos left = core.north().west();
+        BlockPos right = core.north().east(2);
+        helper.assertTrue(outside.remove(left) && outside.remove(right), "missing sockets");
+        checkPush(placed, left, 400);
+        checkPush(placed, right, 400);
+        for (BlockPos pos : outside) {
+            checkPush(placed, pos, 0);
+        }
+        helper.succeed();
+    }
+
+    private static void checkPush(AdvancedGeneratorFixtures placed, BlockPos pos, int expected) {
+        var helper = placed.helper();
+        var core = placed.core();
+        placeCable(helper, pos).receiveOnly();
+        core.buffer().setEnergy(400);
+        core.leaveForOutside(400);
+        core.tick(helper.getLevel(), core.getBlockPos(), core.getBlockState(), core);
+        assertPush(helper, pos, expected);
+        placed.assertStored(400 - expected);
+        helper.destroyBlock(pos);
+    }
+
+    /** With the same released charge and cable, only a complete generator can push. */
+    public static void anUnfinishedGeneratorPushesNothing(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        BlockPos pos = AdvancedGeneratorFixtures.CORE.north().west();
+        var working = AdvancedGeneratorFixtures.charged(helper);
+        checkPush(working, pos, 400);
+        helper.getLevel().removeBlock(working.core().getBlockPos(), false);
+        checkPush(AdvancedGeneratorFixtures.unfinished(helper), pos, 0);
+        helper.succeed();
+    }
+
+    /** The same socket and receiver work after the console goes on, with no cable update. */
+    public static void aGeneratorThatTickedUnfinishedPushesAfterItsLastPart(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        var placed = AdvancedGeneratorFixtures.unfinished(helper);
+        BlockPos pos = AdvancedGeneratorFixtures.CORE.north().east(2);
+        placeCable(helper, pos).receiveOnly();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertPush(helper, pos, 0);
+                            placed.assertStored(400);
+                            placed.finishAssembly();
+                        })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertPush(helper, pos, 400);
+                            placed.assertStored(0);
+                        })
+                .thenSucceed();
+    }
+
+    /** A Basic Generator still serves pulls and pushes on each of its six faces. */
+    public static void aBasicGeneratorStillGivesOnAllSides(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        var basic = placeGenerator(helper, GENERATOR);
+        var level = helper.getLevel();
+        for (Direction side : Direction.values()) {
+            BlockPos pos = GENERATOR.relative(side);
+            placeCable(helper, pos).receiveOnly();
+            basic.buffer().setEnergy(200);
+            basic.leaveForOutside(200);
+            int drawn =
+                    Services.PLATFORM.extractEnergy(level, basic.getBlockPos(), side, 100, false);
+            helper.assertValueEqual(drawn, 100, "pull on " + side);
+            helper.assertValueEqual(basic.buffer().getEnergy(), 100, "after pull on " + side);
+            basic.tick(level, basic.getBlockPos(), basic.getBlockState(), basic);
+            assertPush(helper, pos, 100);
+            helper.assertValueEqual(basic.buffer().getEnergy(), 0, "after push on " + side);
+            helper.destroyBlock(pos);
+        }
+        helper.succeed();
+    }
+
+    /** A cable placed after the first scan receives a push before the next periodic scan. */
+    public static void advancedGeneratorBasePushesToANewCableOnTheNextTick(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        EnergyStorage basic = placeGenerator(helper, GENERATOR).buffer();
         basic.setEnergy(5000);
         BlockPos creativePos = GENERATOR.east(4);
         helper.setBlock(creativePos, BlockInit.CREATIVE_GENERATOR.get());
         EnergyStorage creative =
-                helper.getBlockEntity(creativePos, GeneratorBlockEntity.class).getEnergyStorage();
+                helper.getBlockEntity(creativePos, GeneratorBlockEntity.class).buffer();
         BlockPos creativeCable = creativePos.east();
 
         helper.startSequence()
@@ -171,7 +310,7 @@ public final class PowerInteropGameTests {
     public static void anOutsideCableTakesTheFullOutput(GameTestHelper helper) {
         assertLookupBridged(helper);
         GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
-        EnergyStorage buffer = generator.getEnergyStorage();
+        EnergyStorage buffer = generator.buffer();
         buffer.setEnergy(buffer.getCapacity());
         TestCableBlockEntity cable = placeCable(helper, CABLE);
         long[] start = new long[3];
@@ -211,7 +350,7 @@ public final class PowerInteropGameTests {
     public static void anOutsideCableCannotFillAConduitOrAPost(GameTestHelper helper) {
         assertLookupBridged(helper);
         GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
-        EnergyStorage buffer = generator.getEnergyStorage();
+        EnergyStorage buffer = generator.buffer();
         buffer.setEnergy(buffer.getCapacity());
         TestCableBlockEntity cable = placeCable(helper, CABLE);
         BlockPos conduit = CABLE.south();
@@ -310,7 +449,7 @@ public final class PowerInteropGameTests {
         assertLookupBridged(helper);
         GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
         generator.setItem(0, new ItemStack(Items.COAL));
-        EnergyStorage buffer = generator.getEnergyStorage();
+        EnergyStorage buffer = generator.buffer();
         buffer.setEnergy(buffer.getCapacity());
         placeConsumer(helper, GENERATOR.east())
                 .setRatedDrawFePerTick(NublarConfig.basicOutputFePerTick() + 1);

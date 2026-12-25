@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.printer;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
@@ -12,16 +13,17 @@ import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
-import net.dumbcode.projectnublar.machine.MachineBlock;
-import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
-import net.minecraft.client.color.block.BlockTintSource;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 
 /** The installed printer parts and the egg on the moving platform. Client render thread only. */
 public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEntity> {
@@ -39,6 +41,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     private static final float UNLIT_SHADE = 0.835F;
 
     private final ItemModelResolver itemModelResolver;
+    private final RestDraw ghost = this::submitGhost;
 
     /** Uses the shared renderer for the two-cell model. */
     public EggPrinterRenderer(BlockEntityRendererProvider.Context context) {
@@ -46,15 +49,12 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
         itemModelResolver = context.itemModelResolver();
     }
 
-    /** Returns the six tints in the order of both idle models on each loader. */
-    public static List<BlockTintSource> idleTints(MachineDyeCache cache) {
-        return List.of(
-                MachineDyeTint.body(cache, UNLIT_SHADE, MachineBlock.POWERED),
-                MachineDyeTint.glass(cache),
-                EggPrinterShades.LIGHT_ORANGE.tint(cache),
-                EggPrinterShades.DARK_AMBER.tint(cache),
-                EggPrinterShades.BRIGHT_GREEN.tint(cache),
-                EggPrinterShades.ROYAL_BLUE.tint(cache));
+    static int bodyColour(MachineDye dye, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(dye.body(), darkTexture, UNLIT_SHADE);
+    }
+
+    static int windowColour(MachineDye dye) {
+        return MachineDyeTint.glassTint(dye.glass());
     }
 
     /** Leaves the lamps unlit under the glow during a power change. */
@@ -66,7 +66,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     /** Darkens the body dye with the shell. */
     @Override
     protected int tintColour(EggPrinterBlockEntity machine, boolean darkTexture) {
-        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
+        return bodyColour(machine.dye(), darkTexture);
     }
 
     /** Selects the clear parts of the three panes. */
@@ -78,7 +78,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     /** Keeps the glass translucent and independent of the shell colour. */
     @Override
     protected int glassColour(EggPrinterBlockEntity machine) {
-        return MachineDyeTint.glassTint(machine.dye().glass());
+        return windowColour(machine.dye());
     }
 
     /** Changes the shade of lights that would blend into the dyed shell. */
@@ -111,14 +111,17 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
             EggPrinterBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         PrinterView view = (PrinterView) renderState.getGeckolibData(SCREEN_STATE);
         var level = machine.getLevel();
-        view.platform.sample(machine, level == null ? 0 : level.getGameTime(), partialTick);
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
+        float part = ClientClock.part(now);
+        view.platform.sample(machine, gameTime, part);
         view.screens.sample(
                 machine.isPowered(),
                 machine.eggShow(),
                 machine.clock(EggPrinterMachine.PRINT_TASK),
                 machine.dye().body(),
-                level == null ? 0 : level.getGameTime(),
-                partialTick);
+                gameTime,
+                part);
     }
 
     /** Draws the two front panels only during a print. */
@@ -133,7 +136,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     @Override
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
         PrinterView view = (PrinterView) pass.getGeckolibData(SCREEN_STATE);
-        PrinterFrame frame = view.platform.frame;
+        PrinterFrame frame = view.platform.prepare(itemModelResolver);
         if (frame.dropPx != 0) {
             BoneSnapshot panel = snapshots.get("Panel").orElse(null);
             if (panel != null) {
@@ -166,8 +169,27 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     protected void submitInside(
             RenderPassInfo<BlockEntityRenderState> pass, SubmitNodeCollector tasks) {
         PrinterView view = (PrinterView) pass.getGeckolibData(SCREEN_STATE);
-        view.platform.submit(
+        view.platform.submitInside(
                 itemModelResolver, pass.poseStack(), tasks, INSIDE_ORDER, pass.packedLight());
+    }
+
+    /** Keeps the ghost in view when the block draws the shell or the model is too far to move. */
+    @Override
+    protected @Nullable RestDraw restDraw(EggPrinterBlockEntity machine) {
+        return EggOnPlatform.drawing(machine.eggShow(), 0, machine.isAssembled())
+                        == EggOnPlatform.Drawing.GHOST
+                ? ghost
+                : null;
+    }
+
+    private void submitGhost(
+            ScreenState screens,
+            Direction facing,
+            PoseStack poses,
+            SubmitNodeCollector tasks,
+            int light) {
+        PrinterView view = (PrinterView) screens;
+        view.platform.submitAtRest(itemModelResolver, facing, poses, tasks, INSIDE_ORDER, light);
     }
 
     private static final class PrinterView extends ScreenState {

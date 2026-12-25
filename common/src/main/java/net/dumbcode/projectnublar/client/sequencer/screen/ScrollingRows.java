@@ -2,7 +2,9 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.List;
 import java.util.function.ToIntFunction;
+import net.dumbcode.projectnublar.client.machine.FocusTip;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,6 +38,7 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
     private double stepSeconds;
     private float artAlpha = 1;
     private boolean keyboard;
+    private @Nullable FocusTip lastTip;
 
     /**
      * Makes an empty list at the top left corner.
@@ -119,9 +122,52 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         return this.artAlpha;
     }
 
-    /** Returns true while the list has the keyboard focus and the last input was a key. */
+    /** Mouse movement changes the tooltip but leaves the keyboard cursor lit. */
+    final void updateKeyboardFocus(InputType lastInput) {
+        this.keyboard = lastInput.isKeyboard();
+    }
+
+    /** Returns true while the list has focus from Tab or an arrow key. */
     protected final boolean showsKeyboardFocus() {
-        return this.keyboard;
+        return this.keyboard && isFocused();
+    }
+
+    /**
+     * Returns the row at the keyboard cursor, or null. {@link DonorList} and {@link
+     * ColourRows.PresetList} have no row cursor and keep this default.
+     */
+    protected @Nullable R keyboardRow() {
+        return null;
+    }
+
+    /** Anchors the full text to the visible part of the focused row. */
+    final @Nullable FocusTip focusTip() {
+        if (!isActive() || !showsKeyboardFocus()) {
+            return null;
+        }
+        R row = keyboardRow();
+        Component text = row == null ? null : row.cutText();
+        if (text == null) {
+            return null;
+        }
+        int index = this.rows.indexOf(row);
+        if (index < 0) {
+            return null;
+        }
+        int top = Math.max(getY(), getY() + Math.round(this.scroll.rowTop(index)));
+        int bottom = Math.min(getBottom(), getY() + Math.round(this.scroll.rowTop(index + 1)));
+        if (top >= bottom) {
+            return null;
+        }
+        this.lastTip =
+                FocusTip.at(
+                        this.lastTip,
+                        text,
+                        getX() + this.layout.rowX(),
+                        top,
+                        this.layout.rowWidth(),
+                        bottom - top);
+        return this.lastTip;
     }
 
     /** Returns the row under the pointer at the last frame, or null. */
@@ -168,7 +214,7 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
     protected void extractWidgetRenderState(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
-        this.keyboard = isFocused() && minecraft.getLastInputType().isKeyboard();
+        updateKeyboardFocus(minecraft.getLastInputType());
         graphics.enableScissor(getX(), getY(), getRight(), getBottom());
         int end = this.scroll.endOfVisibleRows();
         for (int i = this.scroll.firstVisibleRow(); i < end; i++) {
@@ -198,7 +244,7 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
                 ScrollingButtonListWidget.SCROLL_BAR_WIDTH,
                 this.scroll.trackHeight(),
                 this.artAlpha);
-        boolean inUse = this.draggingBar || (isActive() && (isHovered() || this.keyboard));
+        boolean inUse = this.draggingBar || (isActive() && (isHovered() || showsKeyboardFocus()));
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 inUse

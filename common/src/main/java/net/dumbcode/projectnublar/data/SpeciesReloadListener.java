@@ -67,7 +67,7 @@ import org.jetbrains.annotations.Nullable;
  * have, names an {@code entity_type} that is not registered, or names the same {@code entity_type}
  * as a file that loaded before it. The built-in file goes through the same checks, after every data
  * pack file, so it never takes the entity type of a data pack file that loads. Each broken file
- * logs one error line, with its messages joined by {@code "; "}:
+ * logs one error line. The file id includes its data pack name. Messages are joined by {@code "; "}:
  * <ul>
  *   <li>{@code Species file <file id> is broken: <messages>; its species uses the mod's built-in
  *       file} when the built-in file loads;</li>
@@ -148,13 +148,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             ProfilerFiller profiler) {
         // First, so that an apply that fails leaves no faults of the load before it.
         ReferenceReport.storeSpeciesFaults(ReferenceReport.SpeciesFaults.NONE);
-        Map<Identifier, Resource> listedFiles = new HashMap<>();
-        for (Map.Entry<Identifier, Resource> entry
-                : FILE_TO_ID.listMatchingResources(resourceManager).entrySet()) {
-            listedFiles.put(FILE_TO_ID.fileToId(entry.getKey()), entry.getValue());
-        }
-        load(withUnreadableFiles(files, listedFiles.keySet(),
-                fileId -> wasSkippedByLoadConditions(listedFiles.get(fileId))));
+        loadFiles(PackNames.list(files, resourceManager, FILE_TO_ID));
     }
 
     /**
@@ -164,7 +158,11 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * @param files the species files, by file id
      */
     static void load(Map<Identifier, JsonElement> files) {
-        ColourGates colours = ColourConfigCheck.testForLoad(files.keySet());
+        loadFiles(new PackNames.Files(files, Map.of()));
+    }
+
+    private static void loadFiles(PackNames.Files files) {
+        ColourGates colours = ColourConfigCheck.testForLoad(files.json().keySet());
         Set<String> logged = new HashSet<>();
         earlyLoad.set(NublarConfig.SERVER_SPEC.isLoaded()
                 ? null
@@ -200,19 +198,19 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * Decodes and publishes the files, and stores their bad references for {@link
      * ReferenceReport}; a line that {@code logged} holds is not logged again.
      */
-    private static void publish(Map<Identifier, JsonElement> files, ColourGates colours,
+    private static void publish(PackNames.Files files, ColourGates colours,
                                 Set<String> logged) {
         Consumer<String> warningLog = newLines(logged, WARNING_LOG);
         ReferenceReport.SpeciesCheck references =
                 new ReferenceReport.SpeciesCheck(FossilSetReloadListener.sets().keySet());
-        Map<EntityType<?>, SpeciesData> loaded = decodeAll(files,
+        Map<EntityType<?>, SpeciesData> loaded = decodeFiles(files,
                 SpeciesReloadListener::builtInFile, BuiltInRegistries.ENTITY_TYPE::getOptional,
                 colours, newLines(logged, ERROR_LOG), warningLog,
                 BodySheets.inUse(newLines(logged, INFO_LOG), warningLog), references);
         ReferenceReport.storeSpeciesFaults(references.faults());
         SpeciesRegistry.replace(loaded);
         Constants.LOG.info("Loaded {} species records from {} species files", loaded.size(),
-                files.size());
+                files.json().size());
     }
 
     private static Consumer<String> newLines(Set<String> logged, Consumer<String> log) {
@@ -256,7 +254,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      */
     static boolean wasSkippedByLoadConditions(Resource resource) {
         try (Reader reader = resource.openAsReader()) {
-            return wasSkippedByLoadConditions(reader, Services.PLATFORM::canDecodeLoadConditions);
+            return wasSkippedByLoadConditions(reader,
+                    file -> Services.PLATFORM.canDecodeLoadConditions(file));
         } catch (IOException _) {
             // Vanilla's scan could not open it either and has logged its error already.
             return false;
@@ -392,38 +391,56 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             Consumer<String> warningLog,
             BodySheets bodySheets,
             ReferenceReport.SpeciesCheck references) {
-        List<Identifier> fileIds = new ArrayList<>(files.keySet());
+        return decodeFiles(new PackNames.Files(files, Map.of()), builtInFiles, entityLookup,
+                colours, errorLog, warningLog, bodySheets, references);
+    }
+
+    static Map<EntityType<?>, SpeciesData> decodeFiles(
+            PackNames.Files files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            Function<Identifier, Optional<EntityType<?>>> entityLookup,
+            ColourGates colours,
+            Consumer<String> errorLog,
+            Consumer<String> warningLog,
+            BodySheets bodySheets,
+            ReferenceReport.SpeciesCheck references) {
+        List<Identifier> fileIds = new ArrayList<>(files.json().keySet());
         Collections.sort(fileIds);
         Records records = new Records(builtInFiles, entityLookup, colours, errorLog, warningLog,
                 bodySheets, references);
         Map<Identifier, List<String>> brokenFiles = new LinkedHashMap<>();
         for (Identifier fileId : fileIds) {
-            List<String> problems = records.load(fileId, files.get(fileId), Origin.DATA_PACKS);
+            List<String> problems = records.load(fileId, files.json().get(fileId),
+                    Origin.DATA_PACKS, PackNames.describe(fileId, files.packs()));
             if (!problems.isEmpty()) {
                 brokenFiles.put(fileId, problems);
             }
         }
         for (Map.Entry<Identifier, List<String>> broken : brokenFiles.entrySet()) {
-            errorLog.accept(loadBuiltIn(broken.getKey(), broken.getValue(), builtInFiles, records));
+            Identifier id = broken.getKey();
+            errorLog.accept(loadBuiltIn(id, PackNames.describe(id, files.packs()),
+                    broken.getValue(), builtInFiles, records));
         }
         return Map.copyOf(records.byType);
     }
 
     /** Loads the built-in file of a broken file when it passes every check; returns the line. */
-    private static String loadBuiltIn(Identifier fileId, List<String> problems,
+    private static String loadBuiltIn(Identifier fileId, String name,
+                                      List<String> problems,
                                       Function<Identifier, Optional<JsonElement>> builtInFiles,
                                       Records records) {
         String messages = String.join("; ", problems);
         JsonElement builtIn = builtInFiles.apply(fileId).orElse(null);
         if (builtIn == null) {
-            return "Species file " + fileId + " left out: " + messages;
+            return "Species file " + name + " left out: " + messages;
         }
-        List<String> builtInProblems = records.load(fileId, builtIn, Origin.MOD_JAR);
+        List<String> builtInProblems =
+                records.load(fileId, builtIn, Origin.MOD_JAR, fileId.toString());
         if (builtInProblems.isEmpty()) {
-            return "Species file " + fileId + " is broken: " + messages
+            return "Species file " + name + " is broken: " + messages
                     + "; its species uses the mod's built-in file";
         }
-        return "Species file " + fileId + " left out: " + messages
+        return "Species file " + name + " left out: " + messages
                 + "; the mod's built-in file also failed: " + String.join("; ", builtInProblems);
     }
 
@@ -471,7 +488,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * Returns {@code data} with each palette of a colour layer one time, after one warning for each
      * layer that repeats one.
      */
-    private static SpeciesData withoutRepeatedPalettes(Identifier fileId, SpeciesData data,
+    private static SpeciesData withoutRepeatedPalettes(String fileId, SpeciesData data,
                                                        Consumer<String> warningLog) {
         for (Palette.Layer layer : data.look().palettes()) {
             int repeats = layer.palettes().size() - layer.withoutRepeats().palettes().size();
@@ -490,11 +507,11 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     /**
      * A load that ran before the server config. One thread has it at a time.
      *
-     * @param files  the raw files of the load, by file id; immutable
+     * @param files  the raw files and their winning pack names, by file id
      * @param shades the shade values that the load used
      * @param logged the lines that the load has logged; a second decode adds its own
      */
-    private record EarlyLoad(Map<Identifier, JsonElement> files, ColourConfig.Shades shades,
+    private record EarlyLoad(PackNames.Files files, ColourConfig.Shades shades,
                              Set<String> logged) {
     }
 
@@ -547,7 +564,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         private static final String NAMED_VARIANTS_KEY = "named_variants";
         private static final String OVERRIDES_KEY = "overrides";
 
-        private final Identifier fileId;
+        private final String fileId;
         private final Consumer<String> errorLog;
         private final Consumer<String> warningLog;
         /** The good entries, in file order. */
@@ -556,7 +573,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         /** The places in the list of named variants whose entry left with its skin set. */
         private final Set<Integer> emptyPlaces = new HashSet<>();
 
-        SkinSetEntries(Identifier fileId, Consumer<String> errorLog,
+        SkinSetEntries(String fileId, Consumer<String> errorLog,
                        Consumer<String> warningLog) {
             this.fileId = fileId;
             this.errorLog = errorLog;
@@ -812,7 +829,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         private final BodySheets bodySheets;
         private final ReferenceReport.SpeciesCheck references;
         private final Map<EntityType<?>, SpeciesData> byType = new HashMap<>();
-        private final Map<EntityType<?>, Identifier> fileOf = new HashMap<>();
+        private final Map<EntityType<?>, String> fileOf = new HashMap<>();
 
         Records(Function<Identifier, Optional<JsonElement>> builtInFiles,
                 Function<Identifier, Optional<EntityType<?>>> entityLookup, ColourGates colours,
@@ -831,9 +848,9 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
          * Loads the record of {@code json}, from the file {@code fileId} of {@code origin}, when it
          * passes every check; returns the problems, empty when it loaded.
          */
-        List<String> load(Identifier fileId, JsonElement json, Origin origin) {
+        List<String> load(Identifier fileId, JsonElement json, Origin origin, String name) {
             List<String> problems = new ArrayList<>();
-            SkinSetEntries skinSets = new SkinSetEntries(fileId, errorLog, warningLog);
+            SkinSetEntries skinSets = new SkinSetEntries(name, errorLog, warningLog);
             SpeciesData data = decode(json, colours, skinSets, problems);
             EntityType<?> type = data == null ? null : lookUp(data, entityLookup, problems);
             Optional<BodyProfile> own = data == null
@@ -847,14 +864,14 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
                 }
             }
             if (type != null && problems.isEmpty()) {
-                Identifier firstFile = fileOf.putIfAbsent(type, fileId);
+                String firstFile = fileOf.putIfAbsent(type, name);
                 if (firstFile != null) {
                     problems.add("entity_type " + data.entityType()
                             + " already loaded from species file " + firstFile);
                 } else {
-                    BodyProfile body = own.orElseGet(() -> bodyOfTheMod(fileId, data));
+                    BodyProfile body = own.orElseGet(() -> bodyOfTheMod(name, data));
                     SpeciesData whole = skinSets.finish(data);
-                    byType.put(type, withoutRepeatedPalettes(fileId, whole, warningLog)
+                    byType.put(type, withoutRepeatedPalettes(name, whole, warningLog)
                             .withBodyProfile(body));
                 }
             }
@@ -883,7 +900,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
          * file with no {@code body} block, or the fallback ones, after one line for either. A
          * built-in file has the id of its entity type.
          */
-        private BodyProfile bodyOfTheMod(Identifier fileId, SpeciesData data) {
+        private BodyProfile bodyOfTheMod(String fileId, SpeciesData data) {
             Optional<BodyProfile> builtIn = builtInFiles.apply(data.entityType())
                     .flatMap(file -> SpeciesData.CODEC.parse(JsonOps.INSTANCE, file).result())
                     .flatMap(SpeciesData::body)

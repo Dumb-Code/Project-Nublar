@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
@@ -28,7 +30,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -136,6 +140,9 @@ public final class MachineFrameworkGameTests {
     static final int FLOOR_Y = 1;
     /** How far from a master cell the tests look for dropped items. */
     static final double DROP_RADIUS = 2.5;
+    private static final BlockPos PROCESSOR_POS = new BlockPos(4, FLOOR_Y, 4);
+    /** Slots with a known stack in the version 1 Processor save. */
+    private static final int PROCESSOR_SLOTS_V1 = 15;
     /** The ticks a comparator gets to read the machine; a comparator updates 2 ticks late. */
     private static final int COMPARATOR_TICKS = 10;
     /** A cell index that the 2-cell test machine does not have; a block state can still hold it. */
@@ -289,7 +296,7 @@ public final class MachineFrameworkGameTests {
     /**
      * A survival player breaks one assembled machine at its upper cell and another at its master
      * cell; each holds 5 cobblestone. Each break leaves both cells air and drops exactly 5
-     * cobblestone, 1 {@code base} and 1 {@code top}.
+     * cobblestone at the master and 1 {@code base} and 1 {@code top} at the broken cell.
      */
     public static void breakingAnyPartDropsSlotsOnceAndParts(GameTestHelper helper) {
         BlockPos byUpperCell = new BlockPos(3, FLOOR_Y, 3);
@@ -303,6 +310,12 @@ public final class MachineFrameworkGameTests {
         for (BlockPos master : List.of(byUpperCell, byMasterCell)) {
             assertMachineGone(helper, master);
             assertDrops(helper, master, 5, 1, 1);
+            BlockPos broken = master.equals(byUpperCell) ? master.above() : master;
+            for (ItemEntity drop : helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS)) {
+                BlockPos expected = drop.getItem().is(Items.COBBLESTONE) ? master : broken;
+                helper.assertValueEqual(drop.blockPosition(), helper.absolutePos(expected),
+                        "drop position of " + drop.getItem());
+            }
         }
         helper.succeed();
     }
@@ -329,7 +342,7 @@ public final class MachineFrameworkGameTests {
 
     /**
      * The master cell becomes air with no neighbour update, so the upper cell is left without a
-     * master. One shape update to the upper cell removes it, and nothing drops. A part cell whose
+     * master. One tick after a shape update the cell goes away. Nothing drops. A part cell whose
      * master would stand below the world's bottom (a command can place one) has a gone master
      * too, so it removes itself in the same way.
      */
@@ -346,17 +359,18 @@ public final class MachineFrameworkGameTests {
 
         level.neighborShapeChanged(Direction.DOWN, helper.absolutePos(upper),
                 helper.absolutePos(master), air, Block.UPDATE_ALL, UPDATE_LIMIT);
-
-        helper.assertBlockPresent(Blocks.AIR, upper);
-        List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS);
-        helper.assertTrue(items.isEmpty(), "the orphan part dropped " + items);
+        helper.assertBlockPresent(TestMachineInit.MACHINE.partBlock().get(), upper);
 
         MachinePartBlock part = TestMachineInit.MACHINE.partBlock().get();
         BlockState cellAboveTheMaster = part.defaultBlockState();
         BlockPos bottom = helper.absolutePos(upper).atY(level.getMinY());
         helper.assertTrue(part.isMasterGone(level, bottom, cellAboveTheMaster),
                 "a part cell at the world's bottom has a master below the world that is not gone");
-        helper.succeed();
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            helper.assertBlockPresent(Blocks.AIR, upper);
+            List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS);
+            helper.assertTrue(items.isEmpty(), "the orphan part dropped " + items);
+        }).thenSucceed();
     }
 
     /**
@@ -486,6 +500,222 @@ public final class MachineFrameworkGameTests {
                 "slot 1 is beyond the saved slot count but holds "
                         + loadedMachine.getItem(TestMachine.SLOT_OUTPUT));
         helper.succeed();
+    }
+
+    /** The first tick drops only the extra slot, at the master cell. */
+    public static void aProcessorSaveWithOneSlotMoreDropsThatItemAtItsFirstTick(
+            GameTestHelper helper) {
+        MachineBlockEntity machine = processorWithExtraSlot(helper);
+        assertDiamonds(helper, 0, "on load");
+        tickProcessor(helper, machine);
+
+        assertDiamonds(helper, 5, "first tick");
+        helper.assertValueEqual(countDropped(helper, PROCESSOR_POS, Items.STONE), 0, "kept items");
+        for (ItemEntity drop : helper.getEntities(EntityTypes.ITEM, PROCESSOR_POS, DROP_RADIUS)) {
+            helper.assertValueEqual(drop.blockPosition(), machine.getBlockPos(), "drop position");
+        }
+        for (int i = 0; i < PROCESSOR_SLOTS_V1; i++) {
+            assertStack(helper, machine.getItem(i), Items.STONE, i + 1, "slot " + i);
+        }
+        tickProcessor(helper, machine);
+        assertDiamonds(helper, 5, "second tick");
+        helper.succeed();
+    }
+
+    /** An item that already dropped does not drop again after a save and load. */
+    public static void aSecondSaveAndLoadDropsNothingMore(GameTestHelper helper) {
+        MachineBlockEntity machine = processorWithExtraSlot(helper);
+        tickProcessor(helper, machine);
+        assertDiamonds(helper, 5, "first tick");
+        CompoundTag save = machine.saveWithFullMetadata(helper.getLevel().registryAccess());
+        helper.assertFalse(save.getCompoundOrEmpty("projectnublar").contains("lost_items"),
+                "the dropped items are still in the save");
+        MachineBlockEntity copy = loadProcessor(helper, machine, save);
+        tickProcessor(helper, copy);
+        assertDiamonds(helper, 5, "after load");
+        helper.succeed();
+    }
+
+    /** The smaller save keeps the item until a tick can drop it. */
+    public static void aLoadAndSaveWithNoTickKeepsTheLostItem(GameTestHelper helper) {
+        MachineBlockEntity machine = processorWithExtraSlot(helper);
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        CompoundTag save = machine.saveWithFullMetadata(registries);
+        helper.assertValueEqual(save.getIntOr("slot_count", -1), machine.getContainerSize(),
+                "slot count after resize");
+        helper.assertFalse(save.contains("lost_items"), "lost_items at the save root");
+        CompoundTag added = save.getCompoundOrEmpty("projectnublar");
+        helper.assertValueEqual(added.getListOrEmpty("lost_items").size(), 1, "pending stacks");
+        assertDiamonds(helper, 0, "before tick");
+        MachineBlockEntity copy = loadProcessor(helper, machine, save);
+        assertDiamonds(helper, 0, "on reload");
+        tickProcessor(helper, copy);
+        assertDiamonds(helper, 5, "after load");
+        helper.assertFalse(copy.saveCustomOnly(registries).getCompoundOrEmpty("projectnublar")
+                .contains("lost_items"), "a later save kept the old list");
+        helper.succeed();
+    }
+
+    /** A break before the first tick drops both the saved slots and the extra item once. */
+    public static void aMachineBrokenBeforeItsFirstTickDropsTheLostItem(GameTestHelper helper) {
+        processorWithExtraSlot(helper);
+        assertDiamonds(helper, 0, "on load");
+        breakAs(helper, GameType.SURVIVAL, PROCESSOR_POS);
+        helper.assertBlockPresent(Blocks.AIR, PROCESSOR_POS);
+        assertDiamonds(helper, 5, "extra slot");
+        helper.assertValueEqual(countDropped(helper, PROCESSOR_POS, Items.STONE), 120,
+                "slots 0 to 14");
+        helper.succeed();
+    }
+
+    private static void assertDiamonds(GameTestHelper helper, int expected, String when) {
+        helper.assertValueEqual(countDropped(helper, PROCESSOR_POS, Items.DIAMOND), expected, when);
+    }
+
+    private static MachineBlockEntity processorWithExtraSlot(GameTestHelper helper) {
+        MachineBlockEntity machine = ProcessorFixtures.place(helper, PROCESSOR_POS);
+        for (int i = 0; i < PROCESSOR_SLOTS_V1; i++) {
+            machine.setItem(i, new ItemStack(Items.STONE, i + 1));
+        }
+        CompoundTag save = machine.saveWithFullMetadata(helper.getLevel().registryAccess());
+        addExtraSlot(save, machine.getContainerSize());
+        return loadProcessor(helper, machine, save);
+    }
+
+    private static void addExtraSlot(CompoundTag save, int slot) {
+        save.putInt("slot_count", slot + 1);
+        CompoundTag extra = parseSave("{id:'minecraft:diamond', count:5}");
+        extra.putByte("Slot", (byte) slot);
+        save.getListOrEmpty(ContainerHelper.TAG_ITEMS).add(extra);
+    }
+
+    private static MachineBlockEntity loadProcessor(GameTestHelper helper,
+            MachineBlockEntity machine, CompoundTag save) {
+        ServerLevel level = helper.getLevel();
+        BlockEntity loaded = BlockEntity.loadStatic(machine.getBlockPos(), machine.getBlockState(),
+                save, level.registryAccess());
+        if (!(loaded instanceof MachineBlockEntity copy)) {
+            throw helper.assertionException(Component.literal("the Processor loaded as " + loaded));
+        }
+        level.setBlockEntity(copy);
+        return copy;
+    }
+
+    private static void tickProcessor(GameTestHelper helper, MachineBlockEntity machine) {
+        MachineBlockEntity.serverTick(helper.getLevel(), machine.getBlockPos(),
+                machine.getBlockState(), machine);
+    }
+
+    /** Each machine keeps the keys of a save from before the base owned the compound. */
+    public static void aSaveOfTodayLoadsAndSavesWithEveryKey(GameTestHelper helper) {
+        checkSave(helper, BlockInit.PROCESSOR_MACHINE, """
+                {slot_count:15, Items:[], tank:{}, projectnublar:{dye_color:"blue"}}
+                """);
+        checkSave(helper, BlockInit.SEQUENCER, """
+                {slot_count:11, Items:[], dye_color:"red", projectnublar:{
+                    hidden_colours:[{layer:"base", rgb:1234}],
+                    run_hidden_colours:[{variant:"sorna", layer:"belly", rgb:4321}]}}
+                """);
+        checkSave(helper, BlockInit.EGG_PRINTER, """
+                {slot_count:6, Items:[], projectnublar:{
+                    bone_meal:7, dye_color:"orange", glass_dye_color:"green"}}
+                """);
+        checkSave(helper, BlockInit.INCUBATOR, """
+                {slot_count:12, version:1,
+                 Items:[{Slot:7b, id:"projectnublar:cracked_artificial_egg", count:1}],
+                 projectnublar:{
+                    plant_matter:73, drain:740, run_ticks:30000, lid_up:1b,
+                    dye_color:"orange", glass_dye_color:"light_blue",
+                    eggs:[{slot:7, species:"projectnublar:triceratops",
+                           spot:{x:19.0f,z:5.0f,dir_x:0.0f,dir_y:1.0f,dir_z:0.0f,shape:1},
+                           spin:90.0f, turn_wait:12, stall:3}],
+                    arm:{kind:"return", place:7, chain_step:1, start_game_time:100L,
+                         grip_degrees:16.0f, spin_at_start:90.0f, turned_mask:128,
+                         from:{x:8.0f,y:27.0f,z:4.0f,dir_x:0.0f,dir_y:-1.0f,dir_z:0.0f,
+                               roll:0.0f,claw:16.0f},
+                         to:{x:-1.5f,y:31.5f,z:-12.0125f,dir_x:0.0f,dir_y:0.0f,dir_z:-1.0f,
+                             roll:0.0f,claw:0.0f}}}}
+                """);
+        helper.succeed();
+    }
+
+    private static void checkSave(GameTestHelper helper, MachineRegistration<?> registration,
+            String saved) {
+        CompoundTag root = parseSave(saved);
+        CompoundTag expected = root.getCompoundOrEmpty("projectnublar").copy();
+        CompoundTag result = loadAndSave(helper, registration, root);
+        String name = registration.definition().name();
+        CompoundTag actual = result.getCompoundOrEmpty("projectnublar").copy();
+        int count = registration.definition().taskCount();
+        int[] times = actual.getIntArray("task_run_ticks").orElseThrow();
+        long[] shares = actual.getLongArray("task_share").orElseThrow();
+        helper.assertValueEqual(times.length, count, name + " durations");
+        helper.assertValueEqual(shares.length, count, name + " shares");
+        for (int i = 0; i < count; i++) {
+            helper.assertTrue(times[i] > 0, name + " duration " + i);
+            helper.assertValueEqual(shares[i], 0L, name + " initial share " + i);
+        }
+        actual.remove("task_run_ticks");
+        actual.remove("task_share");
+        helper.assertTrue(actual.getIntOr("parts", 0) > 0, name + " parts");
+        helper.assertValueEqual(actual.getStringOr("power_line", ""), "none", name + " line");
+        helper.assertFalse(actual.getBooleanOr("outside_fed", true), name + " outside feed");
+        List.of("parts", "power_line", "outside_fed").forEach(actual::remove);
+        if (registration == BlockInit.INCUBATOR) {
+            expected.remove("drain");
+            expected.putInt("drain_milli", 740_000);
+        }
+        helper.assertValueEqual(actual, expected, name);
+        helper.assertValueEqual(result.getStringOr("dye_color", ""),
+                root.getStringOr("dye_color", ""), name + " body dye at the root");
+    }
+
+    /** A second resize keeps both pending stacks and the data of a newer build. */
+    public static void anUnknownAddedKeySurvivesALoadAndASave(GameTestHelper helper) {
+        for (MachineRegistration<?> registration : List.of(BlockInit.PROCESSOR_MACHINE,
+                BlockInit.SEQUENCER, BlockInit.EGG_PRINTER, BlockInit.INCUBATOR)) {
+            CompoundTag root = parseSave("""
+                    {Items:[], projectnublar:{future:{value:37}, lost_items:[
+                        {id:"minecraft:iron_pickaxe", count:1, components:{
+                            "minecraft:enchantments":{"minecraft:efficiency":2}}}]}}
+                    """);
+            CompoundTag pick = root.getCompoundOrEmpty("projectnublar")
+                    .getListOrEmpty("lost_items").getCompoundOrEmpty(0).copy();
+            addExtraSlot(root, registration.definition().layout().slots().size());
+            CompoundTag result = loadAndSave(helper, registration, root);
+            CompoundTag added = result.getCompoundOrEmpty("projectnublar");
+            String name = registration.definition().name();
+            helper.assertValueEqual(added.getCompoundOrEmpty("future"), parseSave("{value:37}"),
+                    name + " unknown key");
+            var ops = helper.getLevel().registryAccess()
+                    .createSerializationContext(NbtOps.INSTANCE);
+            List<ItemStack> pending = added.read("lost_items", ItemStack.CODEC.listOf(), ops)
+                    .orElseThrow();
+            helper.assertValueEqual(pending.size(), 2, name + " pending stacks");
+            assertStack(helper, pending.getFirst(), Items.DIAMOND, 5, name + " extra slot");
+            assertStack(helper, pending.getLast(), Items.IRON_PICKAXE, 1, name + " earlier resize");
+            helper.assertValueEqual(added.getListOrEmpty("lost_items").getCompoundOrEmpty(1),
+                    pick, name + " enchantment before the machine has a level");
+        }
+        helper.succeed();
+    }
+
+    private static CompoundTag loadAndSave(GameTestHelper helper,
+            MachineRegistration<?> registration, CompoundTag root) {
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        MachineBlockEntity machine = registration.masterType().get().create(
+                helper.absolutePos(PROCESSOR_POS), registration.block().get().defaultBlockState());
+        machine.loadWithComponents(
+                TagValueInput.create(ProblemReporter.DISCARDING, registries, root));
+        return machine.saveCustomOnly(registries);
+    }
+
+    private static CompoundTag parseSave(String saved) {
+        try {
+            return TagParser.parseCompoundFully(saved);
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException("Invalid machine save " + saved, e);
+        }
     }
 
     /**

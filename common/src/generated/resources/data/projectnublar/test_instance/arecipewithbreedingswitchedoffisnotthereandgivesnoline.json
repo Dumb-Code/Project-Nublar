@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:arecipewithbreedingswitchedoffisnotthereandgivesnoline",
+  "function": "projectnublar:arecipewithbreedingswitchedoffisnotthereandgivesnoline",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

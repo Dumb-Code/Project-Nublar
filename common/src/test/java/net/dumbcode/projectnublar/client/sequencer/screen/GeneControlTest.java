@@ -283,6 +283,60 @@ class GeneControlTest {
     }
 
     @Test
+    void theHornsHeaderIsWhole() throws IOException {
+        Language before = Language.getInstance();
+        try {
+            Language.inject(shippedEnglish());
+            Font font = new GameWidths();
+            int editsWidth = font.width(Component.translatable(GeneGrid.KEY + "edits"));
+            Component usage = Component.literal("2 / 6");
+            for (boolean narrow : new boolean[] {false, true}) {
+                var box = EditLayout.forFrame(narrow).genePanel;
+                var panel =
+                        new RaisedPanel(SequencerWidgetLooks.raisedPanel(ContrastLevel.STANDARD));
+                panel.place(box);
+                var number =
+                        GeneControl.fitHeader(
+                                GeneGridTest.bar("immunity"), box.width(), 6, editsWidth, font);
+                assertTrue(number.showsEdits());
+                assertEquals(5, number.pipCount());
+                assertEquals(usage, number.tooltip(90, usage));
+                assertEquals(1, number.scrollLimit());
+
+                Map<LookChoice, String> horns =
+                        Map.of(
+                                LookChoice.HORN_SET, "Horn set",
+                                LookChoice.HORN_COLOUR, "Horn color",
+                                LookChoice.YELLOW_TIPS, "Yellow tips");
+                for (var horn : horns.entrySet()) {
+                    var bar =
+                            GeneGridLayout.BARS.stream()
+                                    .filter(entry -> entry.look() == horn.getKey())
+                                    .findFirst()
+                                    .orElseThrow();
+                    String expected = horn.getValue();
+                    var header = GeneControl.fitHeader(bar, box.width(), 5, editsWidth, font);
+                    panel.open(header.title().shown(), -1, 0);
+                    assertEquals(expected, panel.title().getString());
+                    assertFalse(header.title().cut());
+                    assertFalse(header.showsEdits());
+                    assertEquals(0, header.pipCount());
+                    assertEquals(header.title().full(), header.tooltip(6, usage));
+                    assertNull(header.tooltip(90, usage));
+                    int last = box.left() + 5 + header.title().width() - 1;
+                    assertFalse(panel.isOnCloseMark(last, box.top() + 6, 1));
+                    assertTrue(panel.isOnCloseMark(box.right() - 11, box.top() + 6, 1));
+                    // A sixth slot would normally make the strip interactive.
+                    var extra = GeneControl.fitHeader(bar, box.width(), 6, editsWidth, font);
+                    assertEquals(0, extra.scrollLimit());
+                }
+            }
+        } finally {
+            Language.inject(before);
+        }
+    }
+
+    @Test
     void hornPicksNeedSeventyFiveAndCostOneWhileTheModelVariantCostsNone() {
         for (LookChoice horn : List.of(LookChoice.HORN_COLOUR, LookChoice.HORN_SET)) {
             assertEquals(genome(), ChoiceList.pick(model(74, genome()), horn, "one"));

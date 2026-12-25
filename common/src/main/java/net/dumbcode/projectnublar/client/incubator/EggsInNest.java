@@ -76,9 +76,11 @@ final class EggsInNest {
     }
 
     /** Works out the lid, the arm and the eggs of this frame from the synced values. */
-    void sample(IncubatorBlockEntity machine, long gameTime, float partialTick) {
+    void sample(IncubatorBlockEntity machine, long gameTime, float partialTick, boolean moving) {
         ArmEvent event = machine.armEvent();
-        samplePose(event, machine.lid(), gameTime, partialTick);
+        if (moving) {
+            samplePose(event, machine.lid(), gameTime, partialTick);
+        }
 
         boolean assembled = machine.isAssembled();
         for (int place = 0; place < EGG_PLACES; place++) {
@@ -89,14 +91,16 @@ final class EggsInNest {
                 continue;
             }
             var type = machine.eggSpecies(place);
-            boolean clockRuns = machine.clock(place).running();
-            long seed = seed(machine.getBlockPos(), place);
-            eggs[place].show(
-                    drawing,
-                    spot,
-                    type == null ? null : Dinosaur.speciesProjection(type),
-                    spin(event, place, machine.eggSpin(place), gameTime, partialTick),
-                    wobble(event, place, spot, clockRuns, seed, gameTime, partialTick));
+            eggs[place].show(drawing, spot, type == null ? null : Dinosaur.speciesProjection(type));
+            eggs[place].pose(
+                    event,
+                    place,
+                    machine.eggSpin(place),
+                    moving && machine.clock(place).running(),
+                    seed(machine.getBlockPos(), place),
+                    gameTime,
+                    partialTick,
+                    moving);
         }
     }
 
@@ -140,11 +144,18 @@ final class EggsInNest {
         };
     }
 
-    /** Returns the turn of an egg about its long axis: with the claw while the arm turns it. */
+    /** Returns the spin in the claw, on the way back to rest after a drag, or at rest. */
     static float spin(
             ArmEvent event, int place, float storedSpin, long gameTime, float partialTick) {
-        boolean inTheClaw = event.kind() == ArmEvent.Kind.TURN && event.place() == place;
-        return inTheClaw ? ArmTimeline.eggSpin(event, gameTime, partialTick) : storedSpin;
+        if (event.place() != place) {
+            return storedSpin;
+        }
+        if (event.kind() == ArmEvent.Kind.TURN) {
+            return ArmTimeline.eggSpin(event, gameTime, partialTick);
+        }
+        return event.movedEgg()
+                ? ArmTimeline.returnSpin(event, storedSpin, gameTime, partialTick)
+                : storedSpin;
     }
 
     /**
@@ -160,6 +171,9 @@ final class EggsInNest {
         float freeTicks;
         if (event.kind() == ArmEvent.Kind.TURN && event.place() == place) {
             freeTicks = (event.chainStep() == 1 ? FIRST_GRIP : NEXT_GRIP) - ticks;
+        } else if (event.movedEgg() && event.place() == place) {
+            // A drag changes the grip point. Keep the egg still until it has settled.
+            freeTicks = ticks - (ArmTimeline.RETURN_TICKS - EASE_TICKS);
         } else if (startsAtGrip(event, spot)) {
             freeTicks = ticks;
         } else {
@@ -257,6 +271,7 @@ final class EggsInNest {
      * Moves the pose from the machine to an egg in the nest: the egg's base centre is at 0, its
      * long axis is +y, and a block of the egg item is {@code EGG_SCALE} of a block.
      *
+     * @param lean the lean and height at this tick
      * @param spinDegrees the turn about the long axis, in the sense of the claw's roll
      * @param wobbleDegrees the lean along the pickup direction on top of the egg's own
      * @param scratch gets the turn of the egg
@@ -264,6 +279,7 @@ final class EggsInNest {
     static void place(
             PoseStack poses,
             EggSpot spot,
+            ArmTimeline.EggLean lean,
             float spinDegrees,
             float wobbleDegrees,
             Quaternionf scratch) {
@@ -271,14 +287,12 @@ final class EggsInNest {
         // sense of the spin.
         poses.translate(
                 -spot.x() / PIXELS_PER_BLOCK,
-                ArmSolver.baseY(spot) / PIXELS_PER_BLOCK,
+                lean.baseY() / PIXELS_PER_BLOCK,
                 spot.z() / PIXELS_PER_BLOCK);
-        double side = Math.atan2(-spot.dirX(), spot.dirZ());
-        double lean = Math.atan2(Math.hypot(spot.dirX(), spot.dirZ()), spot.dirY());
 
         // The egg's x axis stays level, as in the fit rule, so its lowest edge lies on the tray.
-        scratch.rotationY((float) side)
-                .rotateX((float) lean + wobbleDegrees * Mth.DEG_TO_RAD)
+        scratch.rotationY(lean.sideRadians())
+                .rotateX(lean.tiltRadians() + wobbleDegrees * Mth.DEG_TO_RAD)
                 .rotateY(-spinDegrees * Mth.DEG_TO_RAD);
         poses.mulPose(scratch);
         poses.scale(EGG_SCALE, EGG_SCALE, EGG_SCALE);
@@ -289,6 +303,7 @@ final class EggsInNest {
         private final Function<EggLook, ItemStack> stacks;
         private final ItemStackRenderState item = new ItemStackRenderState();
         private final Quaternionf turn = new Quaternionf();
+        private final ArmTimeline.EggLean lean = new ArmTimeline.EggLean();
 
         /** Null for a place that draws nothing. */
         private @Nullable EggSpot spot;
@@ -311,17 +326,29 @@ final class EggsInNest {
             spot = null;
         }
 
-        void show(
-                Drawing newDrawing,
-                EggSpot newSpot,
-                @Nullable SpeciesProjection newSpecies,
-                float spinDegrees,
-                float wobbleDegrees) {
+        void show(Drawing newDrawing, EggSpot newSpot, @Nullable SpeciesProjection newSpecies) {
             drawing = newDrawing;
             spot = newSpot;
             species = newSpecies;
-            spin = spinDegrees;
-            wobble = wobbleDegrees;
+        }
+
+        void pose(
+                ArmEvent event,
+                int place,
+                float storedSpin,
+                boolean clockRuns,
+                long seed,
+                long gameTime,
+                float partialTick,
+                boolean moving) {
+            if (spot == null) {
+                return;
+            }
+            ArmEvent shown = moving ? event : ArmEvent.AT_REST;
+            lean.set(spot, shown, place, gameTime, partialTick);
+            spin = spin(shown, place, storedSpin, gameTime, partialTick);
+            wobble =
+                    moving ? wobble(event, place, spot, clockRuns, seed, gameTime, partialTick) : 0;
         }
 
         void submit(
@@ -333,11 +360,13 @@ final class EggsInNest {
             AABB bounds = item.getModelBoundingBox();
             poses.pushPose();
             try {
-                place(poses, spot, spin, wobble, turn);
+                place(poses, spot, lean, spin, wobble, turn);
                 poses.translate(
                         -(bounds.minX + bounds.maxX) / 2,
                         -bounds.minY,
                         -(bounds.minZ + bounds.maxZ) / 2);
+                // The shell, stamp and cracks all use cutout sprites. The solid item pass
+                // draws them before the glass, independent of the collector's order.
                 item.submit(poses, tasks, light, OverlayTexture.NO_OVERLAY, 0);
             } finally {
                 poses.popPose();

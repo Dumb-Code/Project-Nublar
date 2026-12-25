@@ -108,18 +108,18 @@ public final class DinoEmbryoSyringeGameTests {
                         Component.translatable("dna_state.projectnublar.full"),
                         base.getDescription(),
                         Component.translatable(
-                                EGG + "donor", EntityTypes.COW.getDescription(), 20L),
-                        Component.translatable(
-                                EGG + "donor", EntityTypes.CHICKEN.getDescription(), 5L),
+                                EGG + "may_be_random",
+                                Component.translatable(
+                                        "gui.projectnublar.sequencer.edit.gender.female")),
+                        Component.translatable(EGG + "incubation_failure", 7L),
                         Component.translatable(
                                 EGG + "edit",
                                 Component.translatable("gene.projectnublar.speed"),
                                 20L),
                         Component.translatable(
-                                EGG + "may_be_random",
-                                Component.translatable(
-                                        "gui.projectnublar.sequencer.edit.gender.female")),
-                        Component.translatable(EGG + "incubation_failure", 7L)),
+                                EGG + "donor", EntityTypes.COW.getDescription(), 20L),
+                        Component.translatable(
+                                EGG + "donor", EntityTypes.CHICKEN.getDescription(), 5L)),
                 "tooltip of the dinosaur-embryo syringe");
         helper.succeed();
     }

@@ -63,7 +63,7 @@ class ProcessorGeoBonesTest {
 
     @Test
     void eachPartHasItsBone() {
-        for (var part : Map.of("base", 8, "body", 12, "lid", 1, "tanks", 0).entrySet()) {
+        for (var part : Map.of("base", 7, "body", 12, "lid", 1, "tanks", 0).entrySet()) {
             JsonObject bone = bones.get(part.getKey());
             assertNotNull(bone, part.getKey());
             assertEquals("FossilProcessor", bone.get("parent").getAsString());

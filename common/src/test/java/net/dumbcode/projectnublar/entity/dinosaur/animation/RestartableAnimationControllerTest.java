@@ -329,9 +329,8 @@ class RestartableAnimationControllerTest {
 
     /**
      * Task 56: a slow walk (a grazing Velociraptor, rate 0.25) that stops at the end of the gait's shortest hold
-     * ({@link MovementGait#HOLD_TICKS}) blends to rest from the pose on screen. Its ease-in played at a speed of at
-     * least 1, so it was over after the transition ticks (5, and one frame: {@link DinoAnimator#playGait}), before
-     * the stop.
+     * ({@link MovementGait#HOLD_TICKS}) blends to rest from the pose on screen. Its ease-in played
+     * at speed 1 for five ticks, so it was over before the stop.
      */
     @Test
     void aSlowWalkThatStopsAfterItsHoldBlendsToRestWithoutAJump() {
@@ -372,10 +371,13 @@ class RestartableAnimationControllerTest {
     @Test
     void firstStartBlendsFromRest() {
         this.moving = true;
+        this.gaitRate = GRAZE_RATE;
         ControllerState start = frame();
         assertNotNull(start);
         assertEquals(0D, start.transitionTime());
         assertNotNull(start.prevAnimationPoint());
+        assertEquals(1D, this.controller.getAnimationSpeed(), 1.0E-9D);
+        assertEquals(1D / 60D, frame().transitionTime(), 1.0E-9D);
     }
 
     /** After the blend nothing plays, so a restart needs the rest point as much as a first start does. */

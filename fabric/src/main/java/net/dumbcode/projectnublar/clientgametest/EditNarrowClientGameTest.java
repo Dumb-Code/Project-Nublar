@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -28,7 +29,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * 320 px frame.
  *
  * <p>{@code f15_p11_advanced_320} shows the gene grid, effects, risk and full preview in the same
- * narrow frame.
+ * narrow frame. In both pictures the strip between the left column and the preview is the plain
+ * blue frame down to the panels: no cyan line sticks out left of the preview's top edge under
+ * "Basic / Advanced" (P36).
  *
  * <p>{@code f15_p11_basic_320_high} shows the narrow Basic view with high-contrast tracks and text.
  */
@@ -36,6 +39,15 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
     private static final int FRAME_WIDTH = 320;
     private static final int FRAME_HEIGHT = 199;
     private static final int WIDE_THRESHOLD = 351;
+
+    /** The row of the old line under the view switch: the row of the preview's top edge. */
+    private static final int LINE_Y = 33;
+
+    /** Two columns of the frame between the left column (to x 99) and the preview (from x 105). */
+    private static final List<Integer> GAP_COLUMNS = List.of(100, 101);
+
+    /** A column of the plain frame right of the preview, which ends at x 309. */
+    private static final int PLAIN_X = 314;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -64,10 +76,10 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
             test.context.runOnClient(client -> contrast.set(ContrastLevel.STANDARD.configName()));
             test.openEdit();
             test.check(frame -> checkLayout(frame, false, ContrastLevel.STANDARD));
-            test.capture("f15_p11_basic_320");
+            captureWithNoLine(test, "f15_p11_basic_320");
             test.named("Advanced");
             test.check(frame -> checkLayout(frame, true, ContrastLevel.STANDARD));
-            test.capture("f15_p11_advanced_320");
+            captureWithNoLine(test, "f15_p11_advanced_320");
             test.close();
             test.context.runOnClient(client -> contrast.set(ContrastLevel.HIGH.configName()));
             test.openEdit();
@@ -76,6 +88,52 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
         } finally {
             test.context.runOnClient(client -> contrast.set(before));
         }
+    }
+
+    /**
+     * Saves a picture and requires no line left of the preview (P36). A row of the frame has one
+     * colour from edge to edge, so in the gap it has the colour of its place right of the preview.
+     */
+    private static void captureWithNoLine(Playtest test, String name) {
+        test.fixture.pointAtGui(2, 2);
+        test.context.waitTick();
+        BufferedImage picture =
+                Pictures.read(ClientGameTestScreenshots.capture(test.context, name));
+        var place =
+                test.context.computeOnClient(client -> {
+                    var screen = Playtest.screen(client);
+                    var frame = drawnFrame(Playtest.frame(client).state(), screen.topPos());
+                    int previewLeft =
+                            EditPreviewClientGameTest.preview(Playtest.frame(client)).x0() - 1;
+                    int gapEnd = frame.left() + GAP_COLUMNS.getLast();
+                    require(gapEnd < previewLeft, "The preview covers the gap at x " + gapEnd);
+                    return new int[] {frame.left(), frame.top(), client.getWindow().getGuiScale()};
+                });
+        // One row over the line and one under it, so a line that moved by a pixel is found too. The
+        // ring of the backdrop comes into the gap in the row after them.
+        for (int row = LINE_Y - 1; row <= LINE_Y + 1; row++) {
+            int plain = pixel(picture, place, PLAIN_X, row);
+            for (int column : GAP_COLUMNS) {
+                int found = pixel(picture, place, column, row);
+                require(
+                        !Pictures.differs(found, plain, Pictures.CHANGE),
+                        name
+                                + ": a line at x "
+                                + column
+                                + ", y "
+                                + row
+                                + " of the frame: "
+                                + Integer.toHexString(found)
+                                + " on "
+                                + Integer.toHexString(plain));
+            }
+        }
+    }
+
+    /** Returns the colour at a place of the frame, in GUI pixels from its left top corner. */
+    private static int pixel(BufferedImage picture, int[] place, int x, int y) {
+        int scale = place[2];
+        return picture.getRGB((place[0] + x) * scale, (place[1] + y) * scale) & 0xFF_FF_FF;
     }
 
     private static void checkLayout(

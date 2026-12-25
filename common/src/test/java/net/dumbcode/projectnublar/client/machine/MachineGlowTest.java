@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import org.junit.jupiter.api.BeforeAll;
@@ -171,17 +173,27 @@ class MachineGlowTest {
         }
     }
 
-    /**
-     * The dark texture shows while the machine is dark and while a finished machine has no power,
-     * as the unlit idle block model; a powered or an unfinished machine keeps its texture.
-     */
     @Test
-    void theDarkTextureShowsWhenDarkOrFinishedWithoutPower() {
+    void aFinishedMachineKeepsTheRulesOfTask16() {
         assertTrue(MachineRenderer.showsDarkTexture(ASSEMBLED, UNPOWERED, DARK), "dark");
         assertTrue(MachineRenderer.showsDarkTexture(ASSEMBLED, UNPOWERED, NOT_DARK), "no power");
+        assertTrue(MachineRenderer.showsDarkTexture(ASSEMBLED, POWERED, DARK));
         assertFalse(MachineRenderer.showsDarkTexture(ASSEMBLED, POWERED, NOT_DARK), "powered");
-        assertFalse(
-                MachineRenderer.showsDarkTexture(UNFINISHED, UNPOWERED, NOT_DARK), "unfinished");
+    }
+
+    @Test
+    void aFarIncubatorDrawsItsEggsAtRestAndItsRows() {
+        MachineRenderer<?> renderer =
+                new IncubatorRenderer(
+                        new BlockEntityRendererProvider.Context(
+                                null, null, null, null, null, null, null, null));
+        assertEquals(
+                MachineRenderer.InsidePass.MODEL, renderer.contentsPass(true, 47 * 47, 48, false));
+        for (int distance : new int[] {48, 49, 96}) {
+            assertEquals(
+                    MachineRenderer.InsidePass.STILL_MODEL,
+                    renderer.contentsPass(true, distance * distance, 48, false));
+        }
     }
 
     /** The default brightness, a steady glow, draws the mask as it is: opaque white. */
@@ -251,16 +263,21 @@ class MachineGlowTest {
     }
 
     @Test
-    void anUnfinishedMachineAndALookWithoutScreensKeepTheirPaintedTexture() {
+    void anUnfinishedMachineIsDarkWithAndWithoutPower() {
         Identifier painted = Identifier.parse("test:painted");
         Identifier dark = Identifier.parse("test:dark");
         Identifier lightsOff = Identifier.parse("test:lights_off");
         MachineLook look = new MachineLook(painted, painted, dark, Identifier.parse("test:glow"));
         ScreenState screens = new ScreenState();
-        screens.step(0, false, false, 10);
-        float unfinished = MachineRenderer.housingLight(UNFINISHED, UNPOWERED, NOT_DARK, screens);
-        Identifier glow = MachineRenderer.glowPass(look.glowMask(), UNFINISHED, unfinished);
-        assertEquals(painted, MachineRenderer.baseTexture(look, lightsOff, glow, unfinished));
+        for (boolean powered : new boolean[] {POWERED, UNPOWERED}) {
+            screens.step(0, false, powered, 4);
+            assertTrue(MachineRenderer.showsDarkTexture(UNFINISHED, powered, NOT_DARK));
+            float light = MachineRenderer.housingLight(UNFINISHED, powered, NOT_DARK, screens);
+            assertEquals(0, light);
+            assertFalse(MachineRenderer.showsScreens(UNFINISHED, screens));
+            assertNull(MachineRenderer.glowPass(look.glowMask(), UNFINISHED, light));
+            assertEquals(dark, MachineRenderer.baseTexture(look, lightsOff, null, light));
+        }
         assertEquals(painted, MachineRenderer.baseTexture(look, null, look.glowMask(), 1));
         assertEquals(dark, MachineRenderer.baseTexture(look, null, null, 0));
         MachineLook plain = new MachineLook(painted, painted, null, null);

@@ -17,6 +17,8 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
     private final Pool pool;
     private @Nullable PosedDraw next;
     private @Nullable RenderPassInfo<BlockEntityRenderState> pass;
+    private PoseStack.@Nullable Pose masterPose;
+    private @Nullable VertexConsumer vertices;
     private int colour;
 
     private PosedDraw(Pool pool) {
@@ -43,6 +45,15 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
                 OrderedSubmitNodeCollector tasks,
                 RenderType type,
                 int colour) {
+            submit(pass, tasks, type, colour, null);
+        }
+
+        void submit(
+                RenderPassInfo<BlockEntityRenderState> pass,
+                OrderedSubmitNodeCollector tasks,
+                RenderType type,
+                int colour,
+                PoseStack.@Nullable Pose masterPose) {
             PosedDraw draw = available;
             if (draw == null) {
                 draw = new PosedDraw(this);
@@ -52,6 +63,7 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
             }
             draw.pass = pass;
             draw.colour = colour;
+            draw.masterPose = masterPose;
             tasks.submitCustomGeometry(pass.poseStack(), type, draw);
         }
     }
@@ -63,11 +75,16 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
         stack.pushPose();
         try {
             stack.last().set(pose);
-            pool.lighting.wrap(buffer, frame.getPreRenderMatrixState());
+            vertices =
+                    masterPose == null
+                            ? pool.lighting.wrap(buffer, frame.getPreRenderMatrixState())
+                            : MiningCracks.decal(buffer, masterPose);
             frame.renderPosed(this);
         } finally {
             stack.popPose();
             pass = null;
+            masterPose = null;
+            vertices = null;
             next = pool.available;
             pool.available = this;
         }
@@ -83,17 +100,21 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
             bone.apply();
         }
         try {
-            frame.model()
-                    .render(
-                            frame,
-                            pool.lighting,
-                            frame.packedLight(),
-                            frame.packedOverlay(),
-                            colour);
+            renderModel(frame, Objects.requireNonNull(vertices), colour);
         } finally {
             for (BoneSnapshot bone : pose) {
                 bone.cleanup();
             }
+        }
+    }
+
+    /** Draws a lit model or the same pose through the unmodified crack decal. */
+    static void renderModel(RenderPassInfo<?> frame, VertexConsumer vertices, int colour) {
+        if (vertices instanceof BlockFaceLighting lighting) {
+            lighting.render(frame, colour);
+        } else {
+            frame.model()
+                    .render(frame, vertices, frame.packedLight(), frame.packedOverlay(), colour);
         }
     }
 }

@@ -6,6 +6,17 @@
   "elements": [
     {
       "name": "Egg1B",
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#texture"
+        }
+      },
       "from": [
         5.5,
         0.4,
@@ -15,18 +26,7 @@
         10.5,
         5.4,
         10.49
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            16,
-            16,
-            0,
-            0
-          ],
-          "texture": "#texture"
-        }
-      }
+      ]
     }
   ]
 }

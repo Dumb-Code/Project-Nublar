@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
 import org.joml.Matrix4f;
@@ -35,6 +36,12 @@ public final class EggOpening {
     private static final double CAP_LIFTED = 1.02;
     private static final double PEEK_START = 1.23;
     private static final double MAX_START_SCALE = 0.5;
+    // Leave most of the free space above the horns while the cap turns.
+    private static final double SPACE_BELOW_FEET = 0.125;
+    private static final Identifier MALE_REX = Constants.modLoc("tyrannosaurus_rex_male");
+    // The male mesh reaches 107.44 pixels back and 66.24 up, beyond the base model's box.
+    private static final EntityDimensions MALE_REX_BOUNDS =
+            EntityDimensions.scalable(2 * 6.72F, 4.15F);
     private static final double IMPACT = 1.85;
     private static final double CAP_TWIST = 0.28;
     private static final double CAP_SLIP = 1.93;
@@ -80,6 +87,48 @@ public final class EggOpening {
     public static Identifier pieceItemModel(Identifier eggModel, int piece) {
         Objects.checkIndex(piece, pieceCount(eggModel));
         return EggModels.itemModel(eggModel).withSuffix("_piece_" + piece);
+    }
+
+    /**
+     * Returns the width of the shell in blocks without its crack layer.
+     *
+     * @throws IllegalArgumentException if the model is unknown
+     */
+    static float width(Identifier eggModel, float scale) {
+        Shell shell = Shapes.MODELS.get(eggModel);
+        if (shell == null) {
+            throw new IllegalArgumentException("Unknown egg model " + eggModel);
+        }
+        return (float) (2 * shell.radius() * scale / UNITS);
+    }
+
+    /** Returns the height of the shell in blocks without its crack layer. */
+    static float height(Identifier eggModel, float scale) {
+        return EggModels.heightPx(eggModel) * scale / UNITS;
+    }
+
+    /**
+     * Expands only the sides of the registered box that the shell would cross.
+     *
+     * @throws IllegalArgumentException if the model is unknown
+     */
+    public static EntityDimensions hitBox(Identifier eggModel, float scale, EntityDimensions base) {
+        float width = Math.max(base.width(), width(eggModel, scale));
+        float height = Math.max(base.height(), height(eggModel, scale));
+        return width == base.width() && height == base.height()
+                ? base
+                : EntityDimensions.scalable(width, height);
+    }
+
+    /**
+     * Scales both the piece and its travel about the bottom centre of the egg.
+     *
+     * @throws IllegalArgumentException if the model is unknown or time is not finite
+     * @throws IndexOutOfBoundsException if the piece is outside the model
+     */
+    public static Matrix4f piecePose(Identifier eggModel, int piece, float ticks, float scale) {
+        Matrix4f pose = piecePose(eggModel, piece, ticks);
+        return scale == 1F ? pose : pose.scaleLocal(scale, scale, scale);
     }
 
     /**
@@ -226,7 +275,28 @@ public final class EggOpening {
      * @throws IllegalArgumentException if time is not finite
      */
     public static BabyPose baby(float ticks) {
-        return climb(seconds(ticks), MAX_START_SCALE, 0, 1);
+        return climb(seconds(ticks), MAX_START_SCALE, 0, 1, 1);
+    }
+
+    /**
+     * Returns the box of the mesh that hatches. The tail of the male Tyrannosaurus is longer than
+     * its species' box.
+     *
+     * @param model the name of the model files that the hatchling draws
+     * @param base the bounds that the hatchling gives for this model
+     */
+    public static EntityDimensions hatchlingBounds(Identifier model, EntityDimensions base) {
+        return MALE_REX.equals(model) ? MALE_REX_BOUNDS : base;
+    }
+
+    /**
+     * Fits a hatchling to a shell of the original size.
+     *
+     * @throws IllegalArgumentException for an unknown egg model, nonfinite time or invalid scale
+     */
+    public static BabyPose baby(
+            float ticks, Identifier eggModel, EntityDimensions model, float hatchlingScale) {
+        return baby(ticks, eggModel, 1F, model, hatchlingScale);
     }
 
     /**
@@ -234,32 +304,35 @@ public final class EggOpening {
      *
      * @param ticks elapsed game ticks including the partial tick
      * @param eggModel the shell's resolved model
+     * @param eggScale the shell's scale in the world
      * @param model the unscaled model's turning diameter and height in blocks
      * @param hatchlingScale normal render scale including growth, size edits and clone variation
      * @throws IllegalArgumentException for an unknown egg model, nonfinite time or invalid scale
      */
     public static BabyPose baby(
-            float ticks, Identifier eggModel, EntityDimensions model, float hatchlingScale) {
+            float ticks,
+            Identifier eggModel,
+            float eggScale,
+            EntityDimensions model,
+            float hatchlingScale) {
         double time = seconds(ticks);
-        Shell shell = Shapes.MODELS.get(eggModel);
-        if (shell == null) {
-            throw new IllegalArgumentException("Unknown egg model " + eggModel);
+        if (!(eggScale > 0) || !Float.isFinite(eggScale)) {
+            throw new IllegalArgumentException("Invalid egg scale " + eggScale);
         }
         if (!(hatchlingScale > 0) || !Float.isFinite(hatchlingScale)) {
             throw new IllegalArgumentException("Invalid hatchling scale " + hatchlingScale);
         }
-        // The crown spans the widest ring on all five shells. Exclude the crack overlay.
-        double width = 2 * shell.radius() / UNITS;
-        Mesh cap = shell.cap();
-        double height = (cap.center().y() + cap.halfHeight() - 2 * Mesh.CRACK_OFFSET) / UNITS;
+        double width = width(eggModel, eggScale);
+        double height = height(eggModel, eggScale);
         double babyHeight = model.height() * hatchlingScale;
         double fit = Math.min(width / (model.width() * hatchlingScale), height / babyHeight);
         double start = Math.min(MAX_START_SCALE, fit);
-        double feet = (height - babyHeight * start) / 2;
-        return climb(time, start, feet, ramp(time, CAP_LIFTED, PEEK_START));
+        double feet = (height - babyHeight * start) * SPACE_BELOW_FEET;
+        return climb(time, start, feet, ramp(time, CAP_LIFTED, PEEK_START), eggScale);
     }
 
-    private static BabyPose climb(double time, double start, double feet, double release) {
+    private static BabyPose climb(
+            double time, double start, double feet, double release, double eggScale) {
         if (time >= (double) OPEN_TICKS / TICKS_PER_SECOND) {
             return STANDING;
         }
@@ -281,8 +354,8 @@ public final class EggOpening {
                         + 0.55 * pulse(time, 1.59, 2.12, 2.78);
         return new BabyPose(
                 (float) scale,
-                (float) (release * forward / UNITS),
-                (float) mix(feet, up / UNITS, release),
+                (float) (release * forward * eggScale / UNITS),
+                (float) mix(feet, up * eggScale / UNITS, release),
                 (float) Math.toDegrees(release * angle));
     }
 

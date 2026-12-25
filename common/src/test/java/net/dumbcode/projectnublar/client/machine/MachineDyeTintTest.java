@@ -3,10 +3,8 @@ package net.dumbcode.projectnublar.client.machine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.minecraft.core.BlockPos;
@@ -14,11 +12,10 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The body, glass and light colours of the idle block model and the renderer. */
+/** The generator's opaque block tint and the renderer's optional overlays. */
 class MachineDyeTintTest {
     private static final BlockPos MASTER = new BlockPos(4, -60, 0);
     private static final float HOUSING_SHADE = 0.934F;
@@ -59,40 +56,26 @@ class MachineDyeTintTest {
     @Test
     void theBlockTintReadsTheCache() {
         MachineDyeCache cache = new MachineDyeCache();
-        MachineDyeTint tint =
-                MachineDyeTint.body(cache, HOUSING_SHADE, BlockStateProperties.POWERED);
+        MachineDyeTint tint = MachineDyeTint.body(cache);
         BlockState stone = Blocks.STONE.defaultBlockState();
-        BlockState lever = Blocks.LEVER.defaultBlockState();
-
-        assertEquals(0, tint.colorInWorld(stone, null, MASTER), "no colour yet");
-        cache.put(MASTER, new MachineDye(DyeColor.CYAN, DyeColor.RED));
+        assertEquals(-1, tint.colorInWorld(stone, null, MASTER), "no colour yet");
+        cache.put(MASTER, new MachineDye(DyeColor.CYAN, null));
         int lit = ARGB.opaque(DyeColor.CYAN.getTextureDiffuseColor());
         assertEquals(lit, tint.colorInWorld(stone, null, MASTER.mutable()));
-        assertEquals(ARGB.scaleRGB(lit, HOUSING_SHADE), tint.colorInWorld(lever, null, MASTER));
-        BlockState powered = lever.setValue(BlockStateProperties.POWERED, true);
-        assertEquals(lit, tint.colorInWorld(powered, null, MASTER));
-        assertEquals(0, tint.color(stone), "a machine drawn with no level shows no dye");
+        cache.put(MASTER, MachineDye.NONE);
+        assertEquals(-1, tint.colorInWorld(stone, null, MASTER), "washed");
+        assertEquals(-1, tint.color(stone), "no level");
     }
 
     @Test
     void particlesKeepTheTexture() {
         MachineDyeCache cache = new MachineDyeCache();
-        MachineDyeTint body = MachineDyeTint.body(cache, HOUSING_SHADE, MachineBlock.POWERED);
-        MachineDyeTint glass = MachineDyeTint.glass(cache);
-        cache.put(MASTER, new MachineDye(DyeColor.RED, DyeColor.BLUE));
+        MachineDyeTint body = MachineDyeTint.body(cache);
+        cache.put(MASTER, new MachineDye(DyeColor.RED, null));
         BlockState state = Blocks.STONE.defaultBlockState();
 
         assertEquals(-1, body.colorAsTerrainParticle(state, null, MASTER));
         assertEquals(-1, body.colorAsTerrainParticle(state, null, MASTER.above()));
-        assertEquals(-1, glass.colorAsTerrainParticle(state, null, MASTER));
-        assertEquals(-1, glass.colorAsTerrainParticle(state, null, MASTER.above()));
-    }
-
-    @Test
-    void thePowerValueIsTheTintsOnlyBlockStateInput() {
-        MachineDyeTint tint =
-                MachineDyeTint.body(new MachineDyeCache(), HOUSING_SHADE, MachineBlock.POWERED);
-        assertEquals(Set.of(MachineBlock.POWERED), tint.relevantProperties());
     }
 
     @Test
@@ -108,7 +91,7 @@ class MachineDyeTintTest {
     @Test
     void withNoPoweredPropertyNoPropertyIsRelevant() {
         MachineDyeCache cache = new MachineDyeCache();
-        MachineDyeTint tint = MachineDyeTint.body(cache, HOUSING_SHADE, null);
+        MachineDyeTint tint = MachineDyeTint.body(cache);
         cache.put(MASTER, new MachineDye(DyeColor.RED, null));
 
         assertTrue(tint.relevantProperties().isEmpty());
@@ -119,53 +102,21 @@ class MachineDyeTintTest {
 
     @Test
     void theGlassColourHasThirtyPercentAlpha() {
-        MachineDyeCache cache = new MachineDyeCache();
-        MachineDyeTint glass = MachineDyeTint.glass(cache);
-        cache.put(MASTER, new MachineDye(DyeColor.RED, DyeColor.BLUE));
-
-        int tint = glass.colorInWorld(Blocks.LEVER.defaultBlockState(), null, MASTER);
+        int tint = MachineDyeTint.glassTint(DyeColor.BLUE);
         assertEquals(77, ARGB.alpha(tint));
         assertEquals(ARGB.color(77, DyeColor.BLUE.getTextureDiffuseColor()), tint);
-        assertEquals(MachineDyeTint.glassTint(DyeColor.BLUE), tint);
-        assertTrue(glass.relevantProperties().isEmpty());
     }
 
     @Test
-    void noGlassColourHasNoAlpha() {
-        MachineDyeCache cache = new MachineDyeCache();
-        cache.put(MASTER, new MachineDye(DyeColor.RED, null));
-        MachineDyeTint glass = MachineDyeTint.glass(cache);
-        BlockState state = Blocks.STONE.defaultBlockState();
-
+    void noGlassColourSkipsTheRendererPass() {
         assertEquals(0, MachineDyeTint.glassTint(null));
-        assertEquals(0, glass.colorInWorld(state, null, MASTER));
-        assertEquals(0, glass.color(state));
     }
 
     @Test
-    void aShadeIsWhiteOnlyForADyeOfItsSet() {
+    void aGlassColourCannotTintTheGenerator() {
         MachineDyeCache cache = new MachineDyeCache();
-        MachineDyeTint shade = MachineDyeTint.shade(cache, Set.of(DyeColor.RED, DyeColor.BLUE));
-        BlockState state = Blocks.LEVER.defaultBlockState();
-
-        cache.put(MASTER, new MachineDye(DyeColor.RED, null));
-        assertEquals(0xFFFFFFFF, shade.colorInWorld(state, null, MASTER));
-        cache.put(MASTER, new MachineDye(DyeColor.BLUE, DyeColor.CYAN));
-        assertEquals(0xFFFFFFFF, shade.colorInWorld(state, null, MASTER));
-        cache.put(MASTER, new MachineDye(DyeColor.CYAN, DyeColor.RED));
-        assertEquals(0, shade.colorInWorld(state, null, MASTER));
-        assertTrue(shade.relevantProperties().isEmpty());
-    }
-
-    @Test
-    void aShadeWithNoBodyColourHasNoAlpha() {
-        MachineDyeCache cache = new MachineDyeCache();
-        MachineDyeTint shade = MachineDyeTint.shade(cache, Set.of(DyeColor.RED));
-        BlockState state = Blocks.STONE.defaultBlockState();
-
-        assertEquals(0, shade.colorInWorld(state, null, MASTER));
         cache.put(MASTER, new MachineDye(null, DyeColor.RED));
-        assertEquals(0, shade.colorInWorld(state, null, MASTER));
-        assertEquals(0, shade.color(state));
+        var tint = MachineDyeTint.body(cache);
+        assertEquals(-1, tint.colorInWorld(Blocks.STONE.defaultBlockState(), null, MASTER));
     }
 }

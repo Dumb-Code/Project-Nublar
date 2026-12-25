@@ -1,0 +1,189 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "texture": {
+      "sprite": "projectnublar:block/advanced_generator_dye_mask",
+      "force_translucent": true
+    },
+    "particle": "#texture"
+  },
+  "elements": [
+    {
+      "from": [
+        3.8519,
+        0,
+        0
+      ],
+      "to": [
+        12.1481,
+        1.1852,
+        15.1111
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3.1875,
+            4.5,
+            4.9375,
+            4.75
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            0.0,
+            4.375,
+            3.1875,
+            4.625
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            0.0,
+            4.375,
+            3.1875,
+            4.625
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            5.25,
+            0.0,
+            7.0,
+            3.1875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            3.5,
+            0.0,
+            5.25,
+            3.1875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        3.5556,
+        0,
+        15.1111
+      ],
+      "to": [
+        12.4444,
+        1.1852,
+        16
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            3.0,
+            4.625,
+            3.1875,
+            4.875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "south": {
+          "uv": [
+            10.75,
+            4.4375,
+            12.625,
+            4.6875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            3.0,
+            4.625,
+            3.1875,
+            4.875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            7.75,
+            4.6875,
+            9.625,
+            4.875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            14.125,
+            4.625,
+            16.0,
+            4.8125
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        3.5556,
+        0,
+        15.1111
+      ],
+      "to": [
+        3.8519,
+        1.1852,
+        15.1111
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.6875,
+            4.625,
+            7.75,
+            4.875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        12.1481,
+        0,
+        15.1111
+      ],
+      "to": [
+        12.4444,
+        1.1852,
+        15.1111
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.6875,
+            4.625,
+            7.75,
+            4.875
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

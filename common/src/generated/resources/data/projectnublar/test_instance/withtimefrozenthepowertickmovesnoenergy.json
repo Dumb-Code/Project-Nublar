@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:withtimefrozenthepowertickmovesnoenergy",
+  "function": "projectnublar:withtimefrozenthepowertickmovesnoenergy",
+  "max_ticks": 10,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:acableremovedwhilethemachinewasunloadedleavesthemachineonnoline",
+  "max_ticks": 1600,
+  "structure": "projectnublar:herd_arena"
+}

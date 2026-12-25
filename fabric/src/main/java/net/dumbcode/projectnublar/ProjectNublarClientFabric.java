@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
+import fuzs.forgeconfigapiport.fabric.impl.config.ForgeConfigApiPortConfig;
 import java.util.List;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
@@ -14,15 +15,18 @@ import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
-import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
+import net.dumbcode.projectnublar.client.machine.AdvancedGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
+import net.dumbcode.projectnublar.client.machine.PlacementBoxes;
+import net.dumbcode.projectnublar.client.machine.WorkLoops;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.particle.EggShellBitParticle;
 import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
@@ -35,13 +39,13 @@ import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.vehicle.VehicleClientInit;
 import net.dumbcode.projectnublar.client.vehicle.VehicleHud;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
+import net.dumbcode.projectnublar.config.ConfigFiles;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -49,6 +53,7 @@ import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -63,6 +68,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -110,6 +116,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientRegistrationHolder.registerBlockEntityRenderers();
         VehicleClientInit.registerRenderers();
         ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
+        ParticleProviderRegistry.register(
+                ParticleInit.EGG_SHELL_BIT, sprites -> new EggShellBitParticle.Provider());
         VehicleClientInit.registerParticles(ProjectNublarClientFabric::registerSpriteParticle);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
@@ -128,6 +136,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(
                 (client, level) -> SkinReload.levelLeft());
         MachineClientHooks.register();
+        ConfigFiles.migrateClient(FabricLoader.getInstance().getConfigDir(),
+                ForgeConfigApiPortConfig.getDefaultConfigsDirectory());
         VehicleClientInit.init();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
@@ -143,8 +153,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
-        BlockEntityRenderers.register(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
-                LargeGeneratorRenderer::new);
+        BlockEntityRenderers.register(BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get(),
+                AdvancedGeneratorRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
@@ -159,7 +169,12 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
                 VehicleHud.LAYER_ID, VehicleHud::extract);
-        ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+            ClientClock.clientTick(minecraft.level, minecraft.isPaused());
+            HoverBoxOverlay.clientTick(minecraft);
+            PlacementBoxes.clientTick(minecraft);
+            WorkLoops.clientTick(minecraft);
+        });
         // The controls screen lists only registered categories; the record that vanilla registers
         // equals MachineKeys.CATEGORY, which the key holds.
         KeyMapping.Category.register(MachineKeys.CATEGORY.id());
@@ -246,15 +261,9 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 
-    /** The Sequencer and Egg Printer darken their body dyes when they lose power. */
+    /** Registers the paint of the Basic Generator's dyed frame. */
     private static void registerMachineTints() {
-        MachineDyeTint tint = MachineDyeTint.body(
-                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
-        BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
-        BlockColorRegistry.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
-                BlockInit.EGG_PRINTER.block().get());
-        BlockColorRegistry.register(
-                List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+        BlockColorRegistry.register(List.of(MachineDyeTint.body(MachineDyeCache.client())),
                 BlockInit.BASIC_GENERATOR.get());
     }
 }

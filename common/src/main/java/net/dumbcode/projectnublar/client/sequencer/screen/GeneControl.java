@@ -71,6 +71,12 @@ final class GeneControl {
     private static final int NUMBER_LOCK_TOP = 58;
     private static final int PIP_STEP = 7;
     private static final int PIPS_IN_VIEW = 5;
+    private static final int PIP_RIGHT = 96;
+
+    /** The insets of the title and the close mark in {@link RaisedPanel}. */
+    private static final int TITLE_LEFT = 5;
+
+    private static final int CLOSE_RIGHT = 11;
 
     private final EditPage page;
     private final RaisedPanel panel;
@@ -99,9 +105,7 @@ final class GeneControl {
     private boolean dragging;
     private boolean shown;
     private int slide;
-    private int pipStart;
-    private int pipCount;
-    private FittedText title = FittedText.EMPTY;
+    private Header header = new Header(FittedText.EMPTY);
     private FittedText hint = FittedText.EMPTY;
     private Component value = Component.empty();
     private Component usage = Component.empty();
@@ -199,7 +203,7 @@ final class GeneControl {
         this.resetGender.setPosition(x + 5, y + resetGenderTop(this.sexRow));
         this.donors.setRectangle(CHIP_ROOM, 11, x + 31, y + 15);
         this.choices.setPosition(x + 4, y + 16);
-        this.pips.setPosition(x + this.pipStart, y + 2);
+        this.pips.setPosition(x + this.header.pipStart(), y + 2);
     }
 
     /**
@@ -445,22 +449,16 @@ final class GeneControl {
             return;
         }
         this.usage = GeneGrid.usage(model);
-        this.pipCount = Math.min(model.editSlots(), PIPS_IN_VIEW);
-        this.pipStart = 96 - this.pipCount * PIP_STEP;
+        this.header =
+                fitHeader(bar, this.box.width(), model.editSlots(), this.edits.width(), this.font);
         this.pips.setRectangle(
-                this.pipCount * PIP_STEP,
+                this.header.pipCount() * PIP_STEP,
                 10,
-                this.box.left() + this.slide + this.pipStart,
+                this.box.left() + this.slide + this.header.pipStart(),
                 this.box.top() + 2);
         this.pips.setMessage(this.usage);
-        this.pips.limit(model.editSlots() - this.pipCount);
-        this.title =
-                FittedText.of(
-                        GeneGrid.name(bar),
-                        this.pipStart - this.edits.width() - 9,
-                        this.font,
-                        true);
-        this.panel.open(this.title.shown(), SequencerWidgetLooks.ISOLATED, now);
+        this.pips.limit(this.header.scrollLimit());
+        this.panel.open(this.header.title().shown(), SequencerWidgetLooks.ISOLATED, now);
         this.lock = null;
         this.canMakeSure = false;
         this.sexRow = false;
@@ -490,7 +488,8 @@ final class GeneControl {
         this.slider.setRange(range);
         this.slider.setValue(percent);
         this.value = Component.literal((percent > 0 ? "+" : "") + percent + "%");
-        this.slider.setMessage(Component.translatable(KEY + "row", this.title.full(), this.value));
+        this.slider.setMessage(
+                Component.translatable(KEY + "row", this.header.title().full(), this.value));
         if (range == 0) {
             boolean noSlot =
                     this.model.isGeneOpen(gene)
@@ -499,6 +498,37 @@ final class GeneControl {
             this.lock = fitLock(reason, this.box.width(), this.font);
         }
         this.donors.show(gene);
+    }
+
+    /** The horn lists give the title the whole row up to the close mark. */
+    static Header fitHeader(Bar bar, int panelWidth, int slots, int editsWidth, Font font) {
+        Component name = GeneGrid.name(bar);
+        if (bar.look() == LookChoice.HORN_SET
+                || bar.look() == LookChoice.HORN_COLOUR
+                || bar.look() == LookChoice.YELLOW_TIPS) {
+            int room = panelWidth - TITLE_LEFT - CLOSE_RIGHT;
+            return new Header(FittedText.of(name, room, font, true));
+        }
+        int count = Math.min(slots, PIPS_IN_VIEW);
+        int start = PIP_RIGHT - count * PIP_STEP;
+        FittedText title = FittedText.of(name, start - editsWidth - 9, font, true);
+        return new Header(title, start, count, slots - count, true);
+    }
+
+    /** The title row and the part of the edit strip that can take input. */
+    record Header(
+            FittedText title, int pipStart, int pipCount, int scrollLimit, boolean showsEdits) {
+        private Header(FittedText title) {
+            this(title, 0, 0, 0, false);
+        }
+
+        @Nullable
+        Component tooltip(int x, Component usage) {
+            if (x < TITLE_LEFT + 1 + this.title.width()) {
+                return this.title.full();
+            }
+            return this.showsEdits ? usage : null;
+        }
     }
 
     static FittedText fitSexLine(EditModel model, Font font) {
@@ -518,7 +548,7 @@ final class GeneControl {
         this.slider.visible = number;
         this.reset.visible = number;
         this.donors.visible = number;
-        this.pips.visible = panelShown && this.model.editSlots() > PIPS_IN_VIEW;
+        this.pips.visible = panelShown && this.header.scrollLimit() > 0;
         this.gender.visible = panelShown && gene != null && gene.kind() == GeneKind.GENDER;
         this.gender.active = this.lock == null;
         this.makeSure.visible = this.gender.visible && this.canMakeSure;
@@ -564,9 +594,7 @@ final class GeneControl {
         }
         int localY = y - this.box.top();
         if (localY >= 0 && localY < 14 && x >= this.box.left() + this.slide) {
-            return x < this.box.left() + this.slide + 6 + this.title.width()
-                    ? this.title.full()
-                    : this.usage;
+            return this.header.tooltip(x - this.box.left() - this.slide, this.usage);
         }
         if (this.donors.isMouseOver(x, y)) {
             return this.donors.all;
@@ -612,7 +640,9 @@ final class GeneControl {
         this.panel.extract(graphics, this.font, now);
         int x = this.box.left() + offset;
         int y = this.box.top();
-        drawPips(graphics, x, y);
+        if (this.header.showsEdits()) {
+            drawPips(graphics, x, y);
+        }
         if (this.slider.visible) {
             this.slider.step(step);
             this.reset.step(step, mouseX, mouseY, keyboard);
@@ -666,15 +696,15 @@ final class GeneControl {
         graphics.text(
                 this.font,
                 this.edits.shown(),
-                x + this.pipStart - this.edits.width() - 2,
+                x + this.header.pipStart() - this.edits.width() - 2,
                 y + 4,
                 this.contrast.dimText(),
                 true);
-        for (int i = 0; i < this.pipCount; i++) {
+        for (int i = 0; i < this.header.pipCount(); i++) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     filled(this.model, this.pips.first + i) ? USED : this.emptyPip,
-                    x + this.pipStart + i * PIP_STEP,
+                    x + this.header.pipStart() + i * PIP_STEP,
                     y + 5,
                     6,
                     5);

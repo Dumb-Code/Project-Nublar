@@ -18,12 +18,13 @@ import team.reborn.energy.api.EnergyStorage;
  * The Fabric switch for {@code power.team_reborn_energy_bridge}. The value is read once, when the
  * common config file loads at game start.
  *
- * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
- * Nublar storage block to other mods. It answers at every cell of a framework machine or a Large
- * Generator: each part hands out the storage of the owning block entity, so a cable on any face
- * reaches it. This class registers nothing then.
+ * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback serves other mods. A
+ * complete Advanced Generator gives energy only at the outer faces of its two sockets. A lookup
+ * without a face gets no energy from any of its cells. Basic and Creative Generators still give
+ * energy on every side. Each framework machine part offers its owner's storage. This class
+ * registers nothing then.
  *
- * <p>When the key is {@code false}, every cell of the Large Generator, the other three Nublar
+ * <p>When the key is {@code false}, every cell of the Advanced Generator, the other three Nublar
  * storage block entities, and the master and part block entities of every framework machine get an
  * explicit {@code EnergyStorage.SIDED} provider that returns {@link EnergyStorage#EMPTY}. Fabric
  * API's {@code BlockApiLookupImpl.find} asks the block's own provider first and goes on to the
@@ -68,7 +69,7 @@ public final class TeamRebornEnergySwitch {
     }
 
     /**
-     * Registers the providers once for this lookup. The Large Generator's two block entity
+     * Registers the providers once for this lookup. The Advanced Generator's two block entity
      * types share a block, so one disabled provider covers every cell.
      *
      * @param lookup the sided lookup to configure
@@ -80,7 +81,7 @@ public final class TeamRebornEnergySwitch {
             return;
         }
         lookup.registerForBlocks((level, pos, state, blockEntity, side) -> EnergyStorage.EMPTY,
-                BlockInit.LARGE_GENERATOR.get());
+                BlockInit.ADVANCED_GENERATOR.get());
         lookup.registerForBlockEntities((blockEntity, side) -> EnergyStorage.EMPTY,
                 BlockInit.GENERATOR.get(),
                 BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(),

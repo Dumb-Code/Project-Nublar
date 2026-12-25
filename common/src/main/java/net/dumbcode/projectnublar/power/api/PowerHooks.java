@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.power.api;
 
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -37,6 +38,12 @@ public final class PowerHooks {
 
                 @Override
                 public boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
+                    return false;
+                }
+
+                @Override
+                public boolean connects(
+                        BlockGetter level, BlockPos pos, BlockState state, Direction face) {
                     return false;
                 }
             };
@@ -86,8 +93,7 @@ public final class PowerHooks {
     }
 
     /**
-     * Returns true when a conduit connects to the block {@code state} at {@code pos}: another
-     * conduit, a generator, a machine cell or another energy block of the mod.
+     * Returns whether the block is a network member, independent of the face.
      *
      * @param level the level, or any block getter that holds {@code pos}
      * @param pos the neighbour's position
@@ -96,6 +102,12 @@ public final class PowerHooks {
      */
     public static boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
         return handler.connects(level, pos, state);
+    }
+
+    /** Returns whether a cable can attach to {@code face} of the neighbour at {@code pos}. */
+    public static boolean connects(
+            BlockGetter level, BlockPos pos, BlockState state, Direction face) {
+        return handler.connects(level, pos, state, face);
     }
 
     /** What the power networks do for the mod's blocks. Game-thread only. */
@@ -119,13 +131,16 @@ public final class PowerHooks {
         void demandChanged(ServerLevel level, BlockPos pos);
 
         /**
-         * Returns true when a conduit connects to the block {@code state} at {@code pos}.
+         * Returns whether the neighbour is a network member.
          *
          * @param level the level, or any block getter that holds {@code pos}
          * @param pos the neighbour's position
          * @param state the neighbour's block state
-         * @return whether the conduit shows an arm toward the neighbour
+         * @return whether the network handles this block
          */
         boolean connects(BlockGetter level, BlockPos pos, BlockState state);
+
+        /** Checks the neighbour's face that the cable would touch. */
+        boolean connects(BlockGetter level, BlockPos pos, BlockState state, Direction face);
     }
 }

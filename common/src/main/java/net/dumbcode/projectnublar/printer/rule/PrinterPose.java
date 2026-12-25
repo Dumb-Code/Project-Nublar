@@ -1,12 +1,21 @@
 package net.dumbcode.projectnublar.printer.rule;
 
+import net.dumbcode.projectnublar.machine.rule.RunClock;
+
 /** The travel of the Egg Printer parts in model pixels and degrees. */
 public final class PrinterPose {
-    /** The full drop of the platform. */
+    /** The drop of the platform with an item in the output. */
     public static final float PLATFORM_TRAVEL_PX = 0.5F;
 
-    /** The distance from the centre to each end of a sweep. */
-    public static final float RASTER_PX = 2.0F;
+    /** The needle tip is at 13.5 px and the platform rests at 3.5 px. */
+    public static final float NEEDLE_GAP_PX = 10.0F;
+
+    /** Start value for the smallest sweep on either axis. */
+    private static final float MIN_REACH_PX = 0.5F;
+
+    // The needle is 1 px wide at X = 8. The rail is 1 px deep at Z = 0.
+    private static final float NEEDLE_LIMIT_PX = 7.5F;
+    private static final float RAIL_LIMIT_PX = 5.5F;
 
     /** The ticks in one needle cycle. */
     public static final int RASTER_X_PERIOD_TICKS = 20;
@@ -18,7 +27,7 @@ public final class PrinterPose {
     public static final float LID_OPEN_DEGREES = 60.0F;
 
     /** The distance from the lowered platform to the needle tip. */
-    public static final float EGG_ROOM_PX = 10.5F;
+    public static final float EGG_ROOM_PX = NEEDLE_GAP_PX + PLATFORM_TRAVEL_PX;
 
     /** The smallest step of the cut through an egg. */
     public static final float EGG_STEP_PX = 0.015625F;
@@ -48,24 +57,58 @@ public final class PrinterPose {
         return (float) (phase < 3 ? 2 - phase : phase - 4);
     }
 
-    /** Returns the target drop. Any item in the egg output holds the platform down. */
-    public static float platformTargetPx(boolean active, EggShow egg, float progress) {
+    /** Returns the drop from rest. During a print the top of the shell stays at the tip. */
+    public static float platformTargetPx(boolean active, EggShow egg, float scaledCutPx) {
         if (!active) {
             return 0;
         }
-        return egg == EggShow.PRINTING
-                ? PLATFORM_TRAVEL_PX * Math.clamp(progress, 0.0F, 1.0F)
-                : PLATFORM_TRAVEL_PX;
+        return egg == EggShow.PRINTING ? scaledCutPx - NEEDLE_GAP_PX : PLATFORM_TRAVEL_PX;
     }
 
-    /** Returns the offset of the needle from the centre of the rail. */
-    public static float needleXPx(float size, long gameTime, float partialTick) {
-        return size * RASTER_PX * triangle(gameTime, partialTick, RASTER_X_PERIOD_TICKS);
+    /** Returns the cut before scaling. No layer prints during the rise. */
+    public static float printCutPx(
+            RunClock clock, float heightPx, long gameTime, float partialTick) {
+        if (rising(clock, gameTime)) {
+            return 0;
+        }
+        return eggCutPx(clock.fractionAt(gameTime, partialTick), heightPx);
     }
 
-    /** Returns the offset of the rail from its centre. */
-    public static float railZPx(float size, long gameTime, float partialTick) {
-        return size * RASTER_PX * triangle(gameTime, partialTick, RASTER_Z_PERIOD_TICKS);
+    static boolean rising(RunClock clock, long gameTime) {
+        int ticks = clock.ticksAt(gameTime);
+        return ticks < Blend.TICKS && ticks < clock.runTimeTicks();
+    }
+
+    /** Returns the drop for a frame or a server change. Only paid ticks lift the platform. */
+    public static float dropPx(
+            Blend platform,
+            EggShow egg,
+            RunClock clock,
+            float scaledCutPx,
+            long gameTime,
+            float partialTick) {
+        float target = platformTargetPx(platform.active(), egg, scaledCutPx);
+        if (egg != EggShow.PRINTING) {
+            return platform.value(target, gameTime, partialTick);
+        }
+        if (!rising(clock, gameTime)) {
+            return target;
+        }
+        float part = clock.running() && gameTime >= clock.edgeGameTime() ? partialTick : 0;
+        // Give the blend the elapsed run time, even if the clock paused after the flip.
+        return platform.value(target, platform.flipGameTime() + clock.ticksAt(gameTime), part);
+    }
+
+    /** Returns the sweep along X for the drawn width, within the two side walls. */
+    public static float needleXPx(float widthPx, double runTicks) {
+        float reach = Math.clamp(widthPx / 2, MIN_REACH_PX, NEEDLE_LIMIT_PX);
+        return reach * triangle(runTicks, RASTER_X_PERIOD_TICKS);
+    }
+
+    /** Returns the sweep along Z for the drawn depth, clear of the back wall at Z = 6. */
+    public static float railZPx(float depthPx, double runTicks) {
+        float reach = Math.clamp(depthPx / 2, MIN_REACH_PX, RAIL_LIMIT_PX);
+        return reach * triangle(runTicks, RASTER_Z_PERIOD_TICKS);
     }
 
     /** Returns the height of the printed shell, rounded down until the egg is complete. */
@@ -76,8 +119,8 @@ public final class PrinterPose {
         return (float) Math.floor(progress * eggHeightPx / EGG_STEP_PX) * EGG_STEP_PX;
     }
 
-    /** Returns the scale that fits the egg under the needle without enlarging it. */
-    public static float eggScale(float eggHeightPx) {
-        return eggHeightPx > EGG_ROOM_PX ? EGG_ROOM_PX / eggHeightPx : 1;
+    /** Fits the species' shell under the needle. A ghost has no measured height. */
+    public static float eggScale(float eggHeightPx, float speciesScale) {
+        return eggHeightPx > 0 ? Math.min(speciesScale, EGG_ROOM_PX / eggHeightPx) : speciesScale;
     }
 }

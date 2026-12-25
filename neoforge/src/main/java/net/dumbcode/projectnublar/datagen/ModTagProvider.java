@@ -6,6 +6,8 @@ import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -33,6 +35,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.neoforged.neoforge.common.Tags;
 
@@ -45,7 +48,7 @@ public class ModTagProvider {
 
     /**
      * The item tags: sugar, bone matter, feeder meat, plant matter, the dinosaur meats and light
-     * blocks.
+     * blocks, plus every amber and fossil ore.
      */
     public static class ItemTag extends TagsProvider<Item>{
 
@@ -57,6 +60,12 @@ public class ModTagProvider {
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.SUGAR, Items.SUGAR);
             populateTag(TagInit.BONE_MATTER, Items.BONE_MEAL);
+            for (Block ore : FossilBlocks.amberOres()) {
+                populateTag(Tags.Items.ORES, ore);
+            }
+            for (Block ore : FossilBlocks.fossilOres()) {
+                populateTag(Tags.Items.ORES, ore);
+            }
             populateTag(TagInit.FEEDER_MEAT, Items.PORKCHOP,Items.BEEF,Items.CHICKEN,Items.MUTTON,Items.COOKED_PORKCHOP,Items.COOKED_BEEF,Items.COOKED_MUTTON,Items.COOKED_CHICKEN);
             tag(TagInit.PLANT_MATTER).addTag(ItemTags.LEAVES);
             // COMPOSTABLES is a hash map of item objects, so its order changes from run to run.
@@ -93,8 +102,8 @@ public class ModTagProvider {
 
     /**
      * The block tags: sandstone ore replaceables, thin water covers, the gates that a dinosaur
-     * lines up with, the logs and the leaves that a big dinosaur breaks, every fossil block
-     * mineable with a pickaxe, and the ground kinds and plants of the vehicles.
+     * lines up with, the logs and the leaves that a big dinosaur breaks, ores, mining, relocation,
+     * and the ground kinds and plants of the vehicles.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -110,13 +119,29 @@ public class ModTagProvider {
             tag(TagInit.CHARGE_BREAKABLE).addTag(BlockTags.LOGS);
             tag(TagInit.DINOSAUR_BREAKABLE_LEAVES).addTag(BlockTags.LEAVES);
             for (Block ore : FossilBlocks.amberOres()) {
-                tag(BlockTags.MINEABLE_WITH_PICKAXE)
-                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+                addOre(ore);
             }
             for (Block ore : FossilBlocks.fossilOres()) {
-                tag(BlockTags.MINEABLE_WITH_PICKAXE)
-                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+                addOre(ore);
             }
+            // Moving one cell can lose parts or upgrades. Some blocks have separate registers.
+            var protectedBlocks = tag(Tags.Blocks.RELOCATION_NOT_SUPPORTED);
+            BuiltInRegistries.BLOCK.entrySet().stream()
+                    .filter(entry -> entry.getValue() instanceof EntityBlock)
+                    .map(entry -> entry.getKey())
+                    .filter(key -> Constants.MODID.equals(key.identifier().getNamespace()))
+                    .sorted(Comparator.comparing(key -> key.identifier().getPath()))
+                    .forEach(key -> protectedBlocks.add(key));
+            for (var machine : MachineDefinitions.all()) {
+                if (machine != TestMachineInit.MACHINE) {
+                    populateTag(BlockTags.MINEABLE_WITH_PICKAXE,
+                            machine.block(), machine.partBlock());
+                }
+            }
+            populateTag(BlockTags.MINEABLE_WITH_PICKAXE,
+                    BlockInit.BASIC_GENERATOR, BlockInit.CREATIVE_GENERATOR,
+                    BlockInit.ADVANCED_GENERATOR, BlockInit.POWER_CONDUIT,
+                    BlockInit.GOLD_POWER_CONDUIT);
             addVehicleGround();
             addBlocks(VehicleInit.VEHICLE_BREAKABLE, Blocks.VINE, Blocks.GLOW_LICHEN);
             tag(VehicleInit.WINCH_ANCHOR).addTag(BlockTags.LOGS).addTag(BlockTags.FENCES)
@@ -188,6 +213,12 @@ public class ModTagProvider {
             }
         }
 
+        private void addOre(Block ore) {
+            var key = BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow();
+            tag(BlockTags.MINEABLE_WITH_PICKAXE).add(key);
+            tag(Tags.Blocks.ORES).add(key);
+        }
+
         /** Adds the blocks the suppliers give to the tag. */
         public  <T extends Block>void populateTag(TagKey<Block> tag, Supplier<?>... items){
             for (Supplier<?> item : items) {
@@ -223,8 +254,7 @@ public class ModTagProvider {
             tag(BiomeGroup.SWAMP.tag()).add(Biomes.SWAMP).add(Biomes.MANGROVE_SWAMP)
                     .addOptionalTag(Tags.Biomes.IS_SWAMP);
             tag(BiomeGroup.RIVER.tag()).add(Biomes.RIVER).addOptionalTag(Tags.Biomes.IS_RIVER);
-            tag(BiomeGroup.CAVES.tag()).add(Biomes.DRIPSTONE_CAVES).add(Biomes.LUSH_CAVES)
-                    .addOptionalTag(Tags.Biomes.IS_CAVE);
+            tag(BiomeGroup.CAVES.tag()).add(Biomes.DRIPSTONE_CAVES).add(Biomes.LUSH_CAVES);
             tag(BiomeGroup.NONE).addTag(BiomeTags.IS_JUNGLE).addTag(BiomeTags.IS_SAVANNA)
                     .addTag(BiomeTags.IS_OCEAN).addTag(BiomeTags.IS_BEACH)
                     .add(Biomes.SNOWY_PLAINS).add(Biomes.ICE_SPIKES).add(Biomes.SNOWY_TAIGA)

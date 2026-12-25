@@ -98,6 +98,11 @@ abstract class SelectableRows<R extends ScrollingRows.Row> extends ScrollingRows
         return this.selected;
     }
 
+    @Override
+    protected final @Nullable R keyboardRow() {
+        return selected();
+    }
+
     /** Selects a row of this list, which shows in the next frame. */
     final void select(R row) {
         this.selected = row;

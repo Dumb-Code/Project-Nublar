@@ -43,12 +43,22 @@ final class GeneratorSoundsTest {
     }
 
     @Test
-    void theLargeGeneratorHasItsOwnEvents() {
-        GeneratorSounds.Events events = GeneratorRules.LARGE.sounds();
-        assertEquals(GeneratorSounds.LARGE, events);
-        assertEquals("projectnublar:block.large_generator.ignite", events.ignite().toString());
-        assertEquals("projectnublar:block.large_generator.run", events.run().toString());
-        assertEquals("projectnublar:block.large_generator.fuel_out", events.fuelOut().toString());
+    void theAdvancedGeneratorHasItsOwnEvents() {
+        GeneratorSounds.Events events = GeneratorRules.ADVANCED.sounds();
+        assertEquals(GeneratorSounds.ADVANCED, events);
+        assertEquals("projectnublar:block.advanced_generator.ignite", events.ignite().toString());
+        assertEquals("projectnublar:block.advanced_generator.run", events.run().toString());
+        assertEquals(
+                "projectnublar:block.advanced_generator.fuel_out", events.fuelOut().toString());
+    }
+
+    @Test
+    void theAdvancedGeneratorWarnsAndTripsWithSeparateEvents() {
+        assertEquals(
+                "projectnublar:block.advanced_generator.overload",
+                GeneratorSounds.OVERLOAD_ID.toString());
+        assertEquals(
+                "projectnublar:block.advanced_generator.trip", GeneratorSounds.TRIP_ID.toString());
     }
 
     @Test

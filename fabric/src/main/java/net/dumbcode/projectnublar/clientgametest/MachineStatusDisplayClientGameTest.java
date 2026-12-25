@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -34,6 +35,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -49,10 +53,11 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>F1.4c P11 (Task 16): with the range at 12 blocks, the camera stands 2, 6, 10, 11.5 and 13
  * blocks from the working Processor's master (the distance that the panel uses) and looks at the
- * panel. In each frame the code reads the panel's frame as the renderer submits it: its height on
- * the screen (the angle between its top and bottom corner, seen from the eye) and its alpha. At 2
- * blocks the frame is less tall on the screen than at 6; at 10 its alpha is lower than at 6 and
- * higher than at 11.5; at 13 no panel is drawn; at 6 the alpha is 255. Each picture is also read:
+ * panel, in a window of 854 x 480. In each frame the code reads the panel as the renderer submits
+ * it: the height of a small letter on the screen and the frame's alpha. At 2, 6 and 10 blocks the
+ * letter has the same height, at least 6 pixels, and at 11.5 it is smaller (F1.14 P53); at 10 the
+ * alpha is lower than at 6 and higher than at 11.5; at 13 no panel is drawn; at 6 the alpha is
+ * 255. Each picture is also read:
  * the test saves the same view with the status display off ({@code <picture>_bare}, for the code
  * only) and counts the pixels that differ from it in a colour of the frame's texture blended over
  * it at the frame's alpha; the machine's screens hold still (reduced motion) for these pictures.
@@ -60,13 +65,19 @@ import org.lwjgl.glfw.GLFW;
  * pictures side by side:
  *
  * <ul>
- *   <li>{@code f14c_p11_status_2}: the panel close above the machine, less tall than in {@code
- *       f14c_p11_status_6}.
- *   <li>{@code f14c_p11_status_6}: the panel at full size and full strength.
- *   <li>{@code f14c_p11_status_10}: the panel a little see-through, its text still readable.
+ *   <li>{@code f14c_p11_status_2}: the panel close above the machine, at full strength.
+ *   <li>{@code f14c_p11_status_6}: the panel at the same size on the screen and full strength.
+ *   <li>{@code f14c_p11_status_10}: the panel at the same size, a little see-through, its text
+ *       still readable.
  *   <li>{@code f14c_p11_status_11_5}: the panel faint, almost gone.
  *   <li>{@code f14c_p11_status_13}: the machine with no panel.
  * </ul>
+ *
+ * <p>F1.14 P53: at 2, 6 and 10 blocks the working Processor loses its power. For {@value
+ * #SMOKE_TICKS} ticks from the first smoke on, no puff may lie over the bar on the screen.
+ * {@code f114_status_smoke_2}, {@code _6} and {@code _10}: the dark smoke right of the panel, and
+ * the whole bar with nothing over it. From about 8 blocks on the smoke can begin under the right
+ * end of the text.
  */
 public final class MachineStatusDisplayClientGameTest implements FabricClientGameTest {
     private static final BlockPos PROCESSOR_MASTER = ProcessorScene.MASTER.east(12);
@@ -83,6 +94,15 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
      */
     private static final int FRAME_PIXELS = 40;
     private static final int OPAQUE = 255;
+
+    /** The window of the size and smoke checks, for which the letter height is a promise. */
+    private static final WindowSize SMALL_WINDOW = new WindowSize(854, 480, 2);
+    private static final double LETTER_PIXELS = 6;
+    private static final double LETTER_SLACK = 0.1;
+    private static final String SMOKE = "LargeSmokeParticle";
+    private static final int SMOKE_TICKS = 25;
+    private static final int SMOKE_TIMEOUT_TICKS = 40;
+    private static final int POWER_TIMEOUT_TICKS = 80;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -116,7 +136,13 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             exercisePanel(fixture);
             // F8 saves to disk, and the file watcher reloads that value asynchronously.
             checkProcessorPanel(context, fixture.world);
-            checkFade(context, fixture.world, range, enabled);
+            ProcessorScene scene = new ProcessorScene(context, fixture.world);
+            try (ProcessorScene.Restore _ = scene.window(SMALL_WINDOW)) {
+                checkFade(context, fixture.world, range, enabled);
+                for (int distance : new int[] {2, 6, 10}) {
+                    checkSmoke(scene, distance);
+                }
+            }
             checkToggleOff(fixture);
         } finally {
             context.runOnClient(client -> {
@@ -204,9 +230,14 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         require(gone.framePixels() == 0,
                 "13 blocks away the picture shows " + gone.framePixels()
                         + " pixels of the frame's colours");
-        require(near.angle() < full.angle(),
-                "At 2 blocks the panel is " + near.angle() + " rad tall on the screen, not less"
-                        + " than the " + full.angle() + " rad at 6 blocks");
+        for (Sight seen : List.of(near, full, fading)) {
+            require(seen.letterPixels() >= LETTER_PIXELS - LETTER_SLACK
+                            && Math.abs(seen.letterPixels() - full.letterPixels()) < LETTER_SLACK,
+                    "A small letter must be as tall at 2, 6 and 10 blocks, and at least "
+                            + LETTER_PIXELS + " pixels: " + List.of(near, full, fading));
+        }
+        require(faint.letterPixels() < fading.letterPixels() - LETTER_SLACK,
+                "At 11.5 blocks the letter must be smaller than at 10: " + List.of(fading, faint));
         require(fading.alpha() < full.alpha() && fading.alpha() > faint.alpha(),
                 "The frame's alpha at 6, 10 and 11.5 blocks is " + full.alpha() + ", "
                         + fading.alpha() + " and " + faint.alpha());
@@ -222,26 +253,12 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
     private static Sight sight(View view, double distance, String picture) {
         PlayerInput input = view.input();
         BlockPos master = view.master();
-        Vec3 centre = Vec3.atCenterOf(master);
-        double eyeHeight = input.context.computeOnClient(client ->
-                (double) client.player.getEyeHeight());
-        double eyeY = master.getY() + eyeHeight;
-        double rise = eyeY - centre.y;
-        double across = Math.sqrt(distance * distance - rise * rise);
-        Vec3 feet = new Vec3(centre.x, master.getY(), centre.z - across);
-        input.stand(feet, new Vec3(centre.x - 0.5, master.getY() + PANEL_LOOK_HEIGHT,
-                centre.z + 0.5));
-        input.world.getConnection().waitForChunksRender();
-        input.context.waitTicks(2);
+        stand(input, master, distance);
         Sight sight = input.context.computeOnClient(client -> {
-            Vec3 eye = client.player.getEyePosition();
-            double actual = eye.distanceTo(centre);
-            require(Math.abs(actual - distance) < DISTANCE_SLACK,
-                    picture + ": the eye is " + actual + " blocks from the master");
             PanelProbe panel = PanelProbe.of(client, master);
             return panel.frame.isEmpty()
                     ? new Sight(false, 0, 0, 0)
-                    : new Sight(true, panel.frameAngle(master, eye), panel.frameAlpha(), 0);
+                    : new Sight(true, letterPixels(client, master, panel), panel.frameAlpha(), 0);
         });
         BufferedImage shown =
                 Pictures.read(ClientGameTestScreenshots.capture(input.context, picture));
@@ -252,8 +269,115 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         input.context.runOnClient(client -> view.enabled().set(true));
         // With no frame, the full-strength frame colours are what must not show.
         int alpha = sight.drawn() ? sight.alpha() : OPAQUE;
-        return new Sight(sight.drawn(), sight.angle(), sight.alpha(),
+        return new Sight(sight.drawn(), sight.letterPixels(), sight.alpha(),
                 framePixels(shown, bare, view.frameColours(), alpha));
+    }
+
+    /** Stands with the eyes {@code distance} blocks north of the master, looking at the panel. */
+    private static void stand(PlayerInput input, BlockPos master, double distance) {
+        Vec3 centre = Vec3.atCenterOf(master);
+        double eyeHeight = input.context.computeOnClient(client ->
+                (double) client.player.getEyeHeight());
+        double rise = master.getY() + eyeHeight - centre.y;
+        double across = Math.sqrt(distance * distance - rise * rise);
+        input.stand(new Vec3(centre.x, master.getY(), centre.z - across),
+                new Vec3(centre.x - 0.5, master.getY() + PANEL_LOOK_HEIGHT, centre.z + 0.5));
+        input.world.getConnection().waitForChunksRender();
+        input.context.waitTicks(2);
+        input.context.runOnClient(client -> {
+            double actual = client.player.getEyePosition().distanceTo(centre);
+            require(Math.abs(actual - distance) < DISTANCE_SLACK,
+                    "The eye is " + actual + " blocks from the master, not " + distance);
+        });
+    }
+
+    private static double letterPixels(Minecraft client, BlockPos master, PanelProbe panel) {
+        PanelProbe.Letter letter = panel.letters.getFirst();
+        Vec3 corner = Vec3.atLowerCornerOf(master);
+        ScreenBox seen = ScreenBox.of(client,
+                List.of(corner.add(letter.top()), corner.add(letter.bottom())));
+        return seen.bottom() - seen.top();
+    }
+
+    /** The smoke of a power loss beside the panel, seen from this many blocks (F1.14 P53). */
+    private static void checkSmoke(ProcessorScene scene, int distance) {
+        ClientGameTestContext context = scene.context;
+        ScreenFrames frames = new ScreenFrames(scene, PROCESSOR_MASTER, client -> {});
+        stand(new PlayerInput(context, scene.world), PROCESSOR_MASTER, distance);
+        context.waitFor(client -> {
+            var machine = ProcessorScene.machine(client.level, PROCESSOR_MASTER);
+            return machine.isActive() && machine.isPowered();
+        }, POWER_TIMEOUT_TICKS);
+        context.runOnClient(client -> {
+            client.particleEngine.clearParticles();
+            require(!PanelProbe.of(client, PROCESSOR_MASTER).track.isEmpty(),
+                    "The panel has no bar " + distance + " blocks away");
+        });
+
+        frames.cutPower();
+        context.waitFor(client -> !DrawnPuff.living(client, SMOKE).isEmpty(), SMOKE_TIMEOUT_TICKS);
+        for (int tick = 0; tick < SMOKE_TICKS; tick++) {
+            int age = tick;
+            context.runOnClient(client -> requireBarClear(client, distance, age));
+            if (tick == SMOKE_TICKS / 2) {
+                scene.capture("f114_status_smoke_" + distance);
+            }
+            context.waitTick();
+        }
+
+        frames.returnPower();
+        context.waitFor(client ->
+                !ProcessorScene.machine(client.level, PROCESSOR_MASTER).isDark(),
+                POWER_TIMEOUT_TICKS);
+        // The puff of the power back comes within these ticks. The next distance clears it.
+        context.waitTicks(SMOKE_TICKS);
+    }
+
+    private static void requireBarClear(Minecraft client, int distance, int tick) {
+        List<DrawnPuff> puffs = DrawnPuff.all(client, SMOKE, VehicleRun.END_OF_TICK);
+        require(!puffs.isEmpty(), "The smoke was gone after " + tick + " ticks");
+        Vec3 corner = Vec3.atLowerCornerOf(PROCESSOR_MASTER);
+        ScreenBox bar = ScreenBox.of(client, PanelProbe.of(client, PROCESSOR_MASTER).track.stream()
+                .map(vertex -> corner.add(vertex.position())).toList());
+        var turn = client.gameRenderer.mainCamera().rotation();
+        for (DrawnPuff puff : puffs) {
+            float half = (float) puff.width() / 2;
+            ScreenBox smoke = ScreenBox.of(client, List.of(
+                    puff.place().add(new Vec3(new Vector3f(half, half, 0).rotate(turn))),
+                    puff.place().add(new Vec3(new Vector3f(-half, -half, 0).rotate(turn)))));
+            require(!smoke.touches(bar), distance + " blocks away, tick " + tick
+                    + ": the smoke at " + smoke + " lies over the bar at " + bar);
+        }
+    }
+
+    /** The box that points of the world cover on the screen, in pixels of the window. */
+    private record ScreenBox(double left, double top, double right, double bottom) {
+        static ScreenBox of(Minecraft client, List<Vec3> points) {
+            var camera = client.gameRenderer.mainCamera();
+            Matrix4f view = camera.getViewRotationProjectionMatrix(new Matrix4f());
+            double left = Double.MAX_VALUE;
+            double top = Double.MAX_VALUE;
+            double right = -Double.MAX_VALUE;
+            double bottom = -Double.MAX_VALUE;
+            for (Vec3 point : points) {
+                Vec3 ray = point.subtract(camera.position());
+                Vector4f clip = new Vector4f((float) ray.x, (float) ray.y, (float) ray.z, 1F)
+                        .mul(view);
+                require(clip.w > 0, point + " lies behind the camera");
+                double x = (clip.x / clip.w + 1) / 2 * client.getWindow().getWidth();
+                double y = (1 - clip.y / clip.w) / 2 * client.getWindow().getHeight();
+                left = Math.min(left, x);
+                top = Math.min(top, y);
+                right = Math.max(right, x);
+                bottom = Math.max(bottom, y);
+            }
+            return new ScreenBox(left, top, right, bottom);
+        }
+
+        boolean touches(ScreenBox other) {
+            return this.left < other.right && other.left < this.right
+                    && this.top < other.bottom && other.top < this.bottom;
+        }
     }
 
     /**
@@ -301,11 +425,11 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
      * What one frame drew of the panel.
      *
      * @param drawn whether a frame was submitted
-     * @param angle its height on the screen in radians
+     * @param letterPixels the height of a small letter on the screen
      * @param alpha its alpha, 0 to 255
      * @param framePixels the picture's pixels in the frame's colours
      */
-    private record Sight(boolean drawn, double angle, int alpha, int framePixels) {}
+    private record Sight(boolean drawn, double letterPixels, int alpha, int framePixels) {}
 
     private static void exercisePanel(Fixture fixture) {
         view(fixture, 6);
@@ -347,6 +471,8 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
 
     private static void view(Fixture fixture, int blocks) {
         fixture.view(4.5, -60, 0.5 - blocks, 1.55);
+        // The next frame moves the camera, whose matrices the panel uses.
+        fixture.context.waitTicks(2);
         fixture.context.runOnClient(client -> {
             double distance = client.player.getEyePosition()
                     .distanceTo(Vec3.atCenterOf(Fixture.MASTER));
@@ -413,8 +539,8 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         var renderer = client.getBlockEntityRenderDispatcher().getRenderer(machine);
         require(renderer instanceof TestMachineRenderer, "The fixture renderer is missing");
         TestMachineRenderer testRenderer = (TestMachineRenderer) renderer;
-        CameraRenderState camera = new CameraRenderState();
-        camera.pos = client.player.getEyePosition();
+        CameraRenderState camera =
+                client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         PanelProbe draws = new PanelProbe();
         if (testRenderer.shouldRender(machine, camera.pos)) {
             var state = testRenderer.createRenderState();

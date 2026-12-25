@@ -463,15 +463,21 @@ public abstract class MachineMenu extends AbstractContainerMenu {
      * Moves the stack of a machine slot into the player inventory, or a player stack into the
      * machine slots that take it, in layout order: the first one that takes it gets as much as
      * fits, the next ones the rest. A stack that no slot takes stays where it is. A slot that a
-     * subclass adds after the player inventory never gets a stack.
+     * subclass adds after the player inventory never gets a stack. A different upgrade replaces
+     * the installed one only if the player can take the old one back.
      *
-     * @return a copy of the stack as it was before the move, or an empty stack when nothing moved,
-     *         so the caller's repeat loop ends
+     * @return the stack before a normal move, or an empty stack after one swap or no move
      */
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         Slot slot = this.slots.get(slotIndex);
         if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        if (slotIndex >= this.machineSlotCount
+                && slotIndex < this.machineSlotCount + PLAYER_SLOT_COUNT
+                && swapUpgrade(slot)) {
+            // Keep the returned upgrade in the source slot and stop vanilla's repeat loop.
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
@@ -490,6 +496,33 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         }
         slot.onTake(player, stack);
         return before;
+    }
+
+    /** Returns true when an occupied upgrade slot handles the click, even if it refuses it. */
+    private boolean swapUpgrade(Slot from) {
+        ItemStack incoming = from.getItem();
+        for (UpgradeSlot upgrade : this.machine.definition().upgrades()) {
+            Slot target = this.slots.get(upgrade.slot());
+            if (!target.hasItem() || !target.mayPlace(incoming)) {
+                continue;
+            }
+            ItemStack old = target.getItem();
+            if (ItemStack.isSameItem(old, incoming)) {
+                return true;
+            }
+            if (incoming.getCount() == 1) {
+                target.setByPlayer(incoming);
+                from.setByPlayer(old);
+            } else if (old.getCount() == MachineSlot.UPGRADE_STACK_LIMIT
+                    && moveItemStackTo(old.copy(), this.machineSlotCount,
+                            this.machineSlotCount + PLAYER_SLOT_COUNT, true)) {
+                // A single old upgrade cannot move only part of the way into the inventory.
+                target.setByPlayer(incoming.split(1));
+                from.setChanged();
+            }
+            return true;
+        }
+        return false;
     }
 
     /** Moves the stack into each machine slot that takes it, in layout order, until it is gone. */

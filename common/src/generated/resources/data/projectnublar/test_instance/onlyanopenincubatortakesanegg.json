@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:machinepacketgates",
+  "function": "projectnublar:onlyanopenincubatortakesanegg",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

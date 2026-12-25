@@ -9,6 +9,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
@@ -33,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
  */
 final class BakedSkins {
     private static final int READ_TIMEOUT_TICKS = 200;
+    private static final int SKIN_TIMEOUT_TICKS = 200;
     private static final int OPAQUE = 255;
 
     private BakedSkins() {
@@ -69,6 +71,18 @@ final class BakedSkins {
         DrawnSkin state = animal.drawnSkin();
         boolean isFinished = state.waitingFor() == null && !state.isStandIn();
         return isFinished && SkinBaker.get().keyOf(skin) != null ? skin : null;
+    }
+
+    /**
+     * Waits until an animal of the world draws its own finished skin. Before that it shows only a
+     * stand-in with no colours. GameTest thread only; it works in a frozen world too.
+     */
+    static void await(ClientGameTestContext context, UUID id) {
+        context.waitFor(
+                client ->
+                        client.level.getEntity(id) instanceof Dinosaur animal
+                                && finishedSkinOf(animal) != null,
+                SKIN_TIMEOUT_TICKS);
     }
 
     /** Returns the layer files of a skin in the order in which they are laid, the base first. */

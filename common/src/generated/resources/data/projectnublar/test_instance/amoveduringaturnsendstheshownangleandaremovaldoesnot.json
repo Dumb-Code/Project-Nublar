@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:amoveduringaturnsendstheshownangleandaremovaldoesnot",
+  "max_ticks": 1100,
+  "structure": "projectnublar:herd_arena"
+}

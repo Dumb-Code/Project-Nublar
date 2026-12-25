@@ -1,13 +1,16 @@
 package net.dumbcode.projectnublar.data;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.StringJoiner;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
@@ -28,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * file with no {@code colours} gives a card with none. A file that is not a JSON object, whose
  * {@code diet} is missing or another word, or whose {@code colours} is not three RGB numbers, is
  * left out with one error line that names it; the other files load. Each load replaces every card
- * at once.
+ * at once. Unknown keys give one warning per card and do not change its other values.
  *
  * <p>The listener also builds the server's sync of the cards ({@link #syncPayload()}) and gives a
  * client the cards that the server sent ({@link #acceptSyncPayload}). Vanilla scans the files on a
@@ -37,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class AnimalCardReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
     /** The data pack folder of the card files. */
-    private static final String FOLDER = "animal_card";
+    private static final FileToIdConverter FILES = FileToIdConverter.json("animal_card");
 
     private static final String DIET_KEY = "diet";
     private static final String COLOURS_KEY = "colours";
@@ -47,7 +50,7 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
 
     /** Creates the listener of the {@code animal_card} folder. */
     public AnimalCardReloadListener() {
-        super(ExtraCodecs.JSON, FileToIdConverter.json(FOLDER));
+        super(ExtraCodecs.JSON, FILES);
     }
 
     /** Reads every file, publishes the cards and logs one summary line. */
@@ -56,10 +59,14 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
             Map<Identifier, JsonElement> files,
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
-        Map<Identifier, AnimalCard> cards = readAll(files, ERROR_LOG);
+        var listed = PackNames.list(files, resourceManager, FILES);
+        Map<Identifier, AnimalCard> cards =
+                readAll(listed.json(), listed.packs(), ERROR_LOG, WARN_LOG);
         AnimalCard.publishLoaded(cards);
         Constants.LOG.info(
-                "Loaded {} animal cards from {} animal card files", cards.size(), files.size());
+                "Loaded {} animal cards from {} animal card files",
+                cards.size(),
+                listed.json().size());
     }
 
     /**
@@ -72,9 +79,22 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
      */
     static Map<Identifier, AnimalCard> readAll(
             Map<Identifier, JsonElement> files, Consumer<String> errorLog) {
+        return readAll(files, Map.of(), errorLog, WARN_LOG);
+    }
+
+    static Map<Identifier, AnimalCard> readAll(
+            Map<Identifier, JsonElement> files,
+            Map<Identifier, String> packs,
+            Consumer<String> errorLog,
+            Consumer<String> warnLog) {
         Map<Identifier, AnimalCard> cards = HashMap.newHashMap(files.size());
         for (Map.Entry<Identifier, JsonElement> file : files.entrySet()) {
-            AnimalCard card = read(file.getKey(), file.getValue(), errorLog);
+            AnimalCard card =
+                    read(
+                            PackNames.describe(file.getKey(), packs),
+                            file.getValue(),
+                            errorLog,
+                            warnLog);
             if (card != null) {
                 cards.put(file.getKey(), card);
             }
@@ -84,12 +104,14 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
 
     /** The card of one file, or null after one line to {@code errorLog}. */
     private static @Nullable AnimalCard read(
-            Identifier fileId, JsonElement file, Consumer<String> errorLog) {
+            String fileId, JsonElement file, Consumer<String> errorLog, Consumer<String> warnLog) {
         if (!file.isJsonObject()) {
             errorLog.accept("Animal card file " + fileId + " left out: it is not a JSON object");
             return null;
         }
-        JsonElement dietJson = file.getAsJsonObject().get(DIET_KEY);
+        JsonObject root = file.getAsJsonObject();
+        warnUnknownKeys(fileId, root, warnLog);
+        JsonElement dietJson = root.get(DIET_KEY);
         if (dietJson == null) {
             errorLog.accept("Animal card file " + fileId + " left out: it has no \"diet\"");
             return null;
@@ -106,7 +128,7 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
                             + DIET_NAMES);
             return null;
         }
-        JsonElement coloursJson = file.getAsJsonObject().get(COLOURS_KEY);
+        JsonElement coloursJson = root.get(COLOURS_KEY);
         if (coloursJson == null) {
             return new AnimalCard(diet);
         }
@@ -126,6 +148,21 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
             return null;
         }
         return new AnimalCard(diet, Optional.of(colours));
+    }
+
+    private static void warnUnknownKeys(String fileId, JsonObject root, Consumer<String> warnLog) {
+        StringJoiner unknown = new StringJoiner(", ");
+        for (String key : root.keySet()) {
+            if (!key.equals(DIET_KEY)
+                    && !key.equals(COLOURS_KEY)
+                    && !key.startsWith("_")
+                    && !SpeciesValidation.LOAD_CONDITION_KEYS.contains(key)) {
+                unknown.add(key.isEmpty() ? "\"\"" : key);
+            }
+        }
+        if (unknown.length() > 0) {
+            warnLog.accept("Animal card file " + fileId + " has unknown keys: " + unknown);
+        }
     }
 
     private static String dietNames() {

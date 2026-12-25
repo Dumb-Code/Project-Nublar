@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -119,6 +120,8 @@ final class CardFit {
                     addQuads(part.getQuads(side), pose, points);
                 }
             }
+        } else {
+            points.addAll(Services.PLATFORM.loaderBlockCorners(submit));
         }
     }
 

@@ -22,11 +22,14 @@ import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
@@ -44,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
  * A use, with an item or with an empty hand, goes to the master ({@link MachineBlock}), so it
  * also opens the master's menu. Removing this cell removes the master, and the master removes the
  * other cells. A cell whose master is gone (a command or a world edit removed it, see
- * {@link #isMasterGone}) removes itself, with no drop, at its next shape update or use. A cell
+ * {@link #isMasterGone}) goes away at use or one tick after a shape update, with no drop. A cell
  * whose master cell is in a chunk that is not loaded stays and does nothing until that chunk
  * loads. A cell with no master found, or a cell index outside its machine's footprint, has a full
  * cube shape.
@@ -169,6 +172,22 @@ public class MachinePartBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return MachineBlock.rotateCell(state, rotation);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return MachineBlock.mirrorCell(state, mirror, this.definition,
+                () -> this.registration.get().block().get().defaultBlockState());
+    }
+
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+        return false;
+    }
+
+    @Override
     protected MapCodec<MachinePartBlock> codec() {
         return CODEC;
     }
@@ -202,15 +221,22 @@ public class MachinePartBlock extends BaseEntityBlock {
                 master.getValue(MachineBlock.FACING), state.getValue(CELL));
     }
 
-    /**
-     * Turns the cell to air when its master is gone (T2); the air then drops nothing. A master
-     * cell in a chunk that is not loaded keeps the cell.
-     */
+    /** A structure can place this cell before its master. Give it one tick to arrive. */
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level,
             ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos,
             BlockState neighborState, RandomSource random) {
-        return isMasterGone(level, pos, state) ? Blocks.AIR.defaultBlockState() : state;
+        if (!level.isClientSide() && isMasterGone(level, pos, state)) {
+            ticks.scheduleTick(pos, this, 1);
+        }
+        return state;
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (isMasterGone(level, pos, state)) {
+            level.removeBlock(pos, false);
+        }
     }
 
     /**
@@ -277,38 +303,26 @@ public class MachinePartBlock extends BaseEntityBlock {
         BlockBreakBurst.spawn(level, player, pos, state);
     }
 
-    /**
-     * Drops the machine's placed parts through the master's {@code getDrops} when a player who
-     * gets drops breaks this cell. It must happen here: by the time vanilla asks this cell for its
-     * drops, removing the cell has already removed the master.
-     */
-    @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state,
-            Player player) {
-        if (level instanceof ServerLevel && !player.preventsBlockDrops()
-                && player.hasCorrectToolForDrops(state)) {
-            BlockState master = findMasterState(level, pos, state);
-            if (master != null) {
-                BlockPos masterPos = masterPos(state, pos);
-                Block.dropResources(master, level, masterPos, level.getBlockEntity(masterPos),
-                        player, player.getMainHandItem());
-            }
-        }
-        return super.playerWillDestroy(level, pos, state, player);
-    }
-
-    /**
-     * Returns the master's drops while the master still stands (an explosion or a
-     * {@code destroyBlock} that drops asks before it removes the cell); else nothing.
-     */
+    /** Use the master's loot and keep the origin at the broken cell. */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
-        if (origin == null) {
+        MachineBlockEntity owner = ownerForDrops(state, params);
+        if (owner == null) {
             return List.of();
         }
-        BlockState master = findMasterState(params.getLevel(), BlockPos.containing(origin), state);
-        return master == null ? List.of() : master.getDrops(params);
+        return owner.getBlockState().getDrops(
+                params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner));
+    }
+
+    private static @Nullable MachineBlockEntity ownerForDrops(BlockState state,
+            LootParams.Builder params) {
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
+                instanceof MachinePartBlockEntity part) {
+            return part.ownerForDrops();
+        }
+        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
+        return origin == null ? null : MachinePartBlockEntity.findMaster(
+                params.getLevel(), BlockPos.containing(origin), state);
     }
 
     /**

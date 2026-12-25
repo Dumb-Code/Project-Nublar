@@ -111,16 +111,13 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     public static final int DATA_SUGAR_LEVEL = 4;
     /** The menu data index of the plant matter level, less the share that the run has used. */
     public static final int DATA_PLANT_MATTER_LEVEL = 5;
-    /** The menu data index of the synthesis progress in ticks. */
+    /** Synthesis ticks done, capped at 32,767. No screen reads this slot. */
     public static final int DATA_SYNTH_TIME = 6;
     /** The menu data index of the limit of the bone matter, sugar and plant matter levels. */
     public static final int DATA_MAX_PLANT_MATTER_LEVEL = 7;
     /** The menu data index of the water limit in mB. */
     public static final int DATA_MAX_WATER_LEVEL = 8;
-    /**
-     * The menu data index of the synthesis run time in ticks: the chip's (at most 32,400, the
-     * largest time of the config), or the turbo time.
-     */
+    /** Total synthesis ticks, capped at 32,767. No screen reads this slot. */
     public static final int DATA_MAX_SYNTH_TIME = 9;
     /**
      * The menu data index of 1 while the drive already has all the DNA of the sample in the input
@@ -198,7 +195,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** The value of {@link #DATA_SYNTHESIS_DONE}; never saved. */
     private int synthesisDoneCount;
     private DinoData dinoData = new DinoData();
-    /** The hidden colours of the Edit data and of the run, with the saved keys of a newer build. */
+    /** The hidden colours of the Edit data and of the run. */
     private HiddenColours.SavedCompound addedSave = HiddenColours.SavedCompound.EMPTY;
     private boolean synthesizing;
     /** True when this block entity loaded the save of an old Sequencer's core cell. */
@@ -233,6 +230,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             }
         }
         return new SequencerMenu(containerId, inventory, this);
+    }
+
+    /** Only the plain housing can use the idle block model. */
+    @Override
+    protected boolean hasStaticModel() {
+        return dye().isNone();
     }
 
     @Override
@@ -292,7 +295,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         if (this.sequence.running()) {
             draw += this.sequence.drawFePerTick();
         }
-        return Math.min(draw, getEnergyStorage().getCapacity());
+        return limitedDraw(draw);
     }
 
     /**
@@ -916,7 +919,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
         output.storeNullable(MachineDye.BODY_KEY, DyeColor.CODEC, dye().body());
         this.sequence.save(output);
-        this.addedSave.save(output);
+        this.addedSave.saveInto(added());
         if (this.oldSequencer) {
             output.putBoolean(OLD_SEQUENCER_TAG, true);
         }
@@ -935,7 +938,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         DyeColor body = input.read(MachineDye.BODY_KEY, DyeColor.CODEC).orElse(null);
         setDye(new MachineDye(body, null));
         this.sequence.load(input);
-        this.addedSave = HiddenColours.SavedCompound.load(input);
+        this.addedSave = HiddenColours.SavedCompound.load(added());
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
         this.editState.ownDrive(driveInSlot());
     }
@@ -997,23 +1000,24 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 case DATA_SEQUENCING_PER_MILLE ->
                         SequencerBlockEntity.this.sequence.shownPerMille();
                 case DATA_SEQUENCING_SECONDS_LEFT ->
-                        SequencerBlockEntity.this.sequence.shownSecondsLeft();
+                        Math.min(
+                                Short.MAX_VALUE,
+                                SequencerBlockEntity.this.sequence.shownSecondsLeft());
                 case DATA_WATER_LEVEL -> SequencerBlockEntity.this.synthesis.shownWaterMb();
                 case DATA_BONE_MATTER_LEVEL ->
                         SequencerBlockEntity.this.synthesis.shownBoneMatter();
                 case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.synthesis.shownSugar();
                 case DATA_PLANT_MATTER_LEVEL ->
                         SequencerBlockEntity.this.synthesis.shownPlantMatter();
-                // A stopped run keeps its ticks, and a faster chip or turbo can make the run shorter.
                 case DATA_SYNTH_TIME ->
-                        Math.min(
-                                SequencerBlockEntity.this.synthesis.progressTicks(),
-                                SequencerBlockEntity.this.synthesis.currentRunTimeTicks());
+                        Math.min(Short.MAX_VALUE, SequencerBlockEntity.this.synthesis.progressTicks());
                 case DATA_MAX_PLANT_MATTER_LEVEL ->
                         SequencerBlockEntity.this.synthesis.matterLimit();
                 case DATA_MAX_WATER_LEVEL -> SequencerBlockEntity.this.synthesis.waterLimitMb();
                 case DATA_MAX_SYNTH_TIME ->
-                        SequencerBlockEntity.this.synthesis.currentRunTimeTicks();
+                        Math.min(
+                                Short.MAX_VALUE,
+                                SequencerBlockEntity.this.synthesis.currentRunTimeTicks());
                 case DATA_SAMPLE_FULL ->
                         SequencerBlockEntity.this.sequence.sampleIsFull() ? 1 : 0;
                 case DATA_WATER_COST -> NublarConfig.sequencerWaterPerRunMb();

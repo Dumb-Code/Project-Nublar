@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
 
 /**
- * The keys, defaults and ranges of the two TOML files, read from the specs without a loader, and
+ * The keys, defaults and ranges of the three TOML files, read from the specs without a loader, and
  * the correction that both loaders run on a file when they load it.
  */
 class NublarConfigTest {
@@ -55,6 +55,20 @@ class NublarConfigTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void onlyTodaysVersionIsValidAtTheRootOfEachFile() {
+        for (ModConfigSpec spec : List.of(NublarConfig.COMMON_SPEC, NublarConfig.SERVER_SPEC,
+                NublarConfig.CLIENT_SPEC)) {
+            var version = valueSpec(spec, "config_version");
+            assertEquals(NublarConfig.CONFIG_VERSION, version.getDefault());
+            assertTrue(version.test(NublarConfig.CONFIG_VERSION));
+            assertFalse(version.test(NublarConfig.CONFIG_VERSION - 1));
+            assertFalse(version.test(NublarConfig.CONFIG_VERSION + 1));
+            assertFalse(version.test(Integer.toString(NublarConfig.CONFIG_VERSION)));
+            assertEquals(NublarConfig.CONFIG_VERSION, defaults(spec).getInt("config_version"));
+        }
     }
 
     @Test
@@ -129,7 +143,7 @@ class NublarConfigTest {
         assertFossilDouble("ore_rarity.single_ore", 1.593, 64.0);
         assertFossilDouble("ore_rarity.small_cluster", 0.791, 64.0);
         assertFossilDouble("ore_rarity.skeleton_cluster", 0.395, 64.0);
-        assertFossilDouble("ore_rarity.amber", 0.2625, 64.0);
+        assertFossilDouble("ore_rarity.amber", 0.525, 64.0);
 
         for (var entry : Map.of("single_ore", 1, "small_cluster", 4,
                 "skeleton_cluster", 15, "amber", 3).entrySet()) {
@@ -264,6 +278,28 @@ class NublarConfigTest {
         String key = "processor.base_run_time_ticks";
         assertEquals(4800, valueSpec(NublarConfig.SERVER_SPEC, key).getDefault());
         assertRange(NublarConfig.SERVER_SPEC, key, 1, 32_767);
+    }
+
+    @Test
+    void labSpeedUsesTheServerRangeAndFallsBackToOne() {
+        String path = "machines.speed_factor";
+        assertFalse(NublarConfig.COMMON_SPEC.getSpec().contains(path));
+        assertFalse(NublarConfig.CLIENT_SPEC.getSpec().contains(path));
+        var value = valueSpec(NublarConfig.SERVER_SPEC, path);
+        assertEquals(1.0, (double) value.getDefault(), TOLERANCE);
+        ModConfigSpec.Range<Double> range = value.getRange();
+        assertEquals(0.1, range.getMin(), TOLERANCE);
+        assertEquals(10.0, range.getMax(), TOLERANCE);
+        assertEquals(1.0, NublarConfig.labSpeed(), TOLERANCE);
+        var config = defaults(NublarConfig.SERVER_SPEC);
+        config.set(path, 1.5);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(config));
+        try {
+            assertEquals(1.5, NublarConfig.labSpeed(), TOLERANCE);
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+        assertEquals(1.0, NublarConfig.labSpeed(), TOLERANCE);
     }
 
     @Test
@@ -583,23 +619,23 @@ class NublarConfigTest {
     }
 
     @Test
-    void largeGeneratorSettingsHaveTheirDefaultsAndRanges() {
-        assertCommonInt("power.large_output_multiplier", 4, 1, 64);
-        assertCommonInt("power.large_fuel_multiplier", 2, 1, 64);
-        assertCommonInt("power.large_buffer_fe", 80_000, 0, 10_000_000);
+    void advancedGeneratorSettingsHaveTheirDefaultsAndRanges() {
+        assertCommonInt("power.advanced_output_multiplier", 4, 1, 64);
+        assertCommonInt("power.advanced_fuel_multiplier", 2, 1, 64);
+        assertCommonInt("power.advanced_buffer_fe", 80_000, 0, 10_000_000);
     }
 
     @Test
-    void largeGeneratorUsesTheConfiguredBasicOutputAndItsOwnSettings() {
+    void advancedGeneratorUsesTheConfiguredBasicOutputAndItsOwnSettings() {
         CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
         common.set("power.basic_output_fe_per_tick", 300);
-        common.set("power.large_output_multiplier", 5);
-        common.set("power.large_fuel_multiplier", 3);
-        common.set("power.large_buffer_fe", 95_000);
+        common.set("power.advanced_output_multiplier", 5);
+        common.set("power.advanced_fuel_multiplier", 3);
+        common.set("power.advanced_buffer_fe", 95_000);
         withCommonFile(common, () -> {
-            assertEquals(1500, NublarConfig.largeOutputFePerTick());
-            assertEquals(3, NublarConfig.largeFuelMultiplier());
-            assertEquals(95_000, NublarConfig.largeBufferFe());
+            assertEquals(1500, NublarConfig.advancedOutputFePerTick());
+            assertEquals(3, NublarConfig.advancedFuelMultiplier());
+            assertEquals(95_000, NublarConfig.advancedBufferFe());
         });
     }
 
@@ -905,7 +941,8 @@ class NublarConfigTest {
     @Test
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
-        assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
+        assertEquals(Set.of("config_version", key, "hover_box.enabled", "hover_box.offset_x",
+                "hover_box.offset_y",
                 "status_display.enabled", "status_display.range", "names.full_species_names",
                 "screen.reduced_motion", "screen.contrast", "render.bake_cache_size",
                 "render.bake_edited_ceiling", "detail.added_gap_blocks", "debug.render_counts",

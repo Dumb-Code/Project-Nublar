@@ -24,6 +24,7 @@ class MachineSlotFacesTest {
         List<MachineDefinition> machines =
                 List.of(
                         ProcessorMachine.DEFINITION,
+                        SequencerMachine.DEFINITION,
                         EggPrinterMachine.DEFINITION,
                         IncubatorMachine.DEFINITION);
         for (MachineDefinition machine : machines) {

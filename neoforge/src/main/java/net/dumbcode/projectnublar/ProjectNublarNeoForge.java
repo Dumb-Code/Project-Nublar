@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
+import net.dumbcode.projectnublar.config.ConfigFiles;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.ColourConfigCheck;
@@ -20,10 +21,14 @@ import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
+import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -41,6 +46,9 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.loading.FMLConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -96,10 +104,60 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_EXTRACT_ID, () -> helper ->
                 IncubatorRunGameTests.aPipeTakesNothingOutOfTheIncubator(
                         helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.WRONG_NAME, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBredingGivesOneLineWithTheRecipeAndTheName(
+                        helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
+                        helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("abridgethatisoffgivesnothingatasocket",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::aSocketRefusesAnInsertion);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::aTransferThatIsTakenBackAfterTheCoreWasReplacedLosesNoEnergyAndFillsNoOtherBuffer);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbacklosesnoenergy",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::aTransferThatIsTakenBackLosesNoEnergy);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptatasocketfollowsaremovedandareplacedcore",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptbeforethelastpartgivesenergyafterit",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt);
+        GameTestInit.TEST_FUNCTIONS.register("aquestionwithnosidegivesnothingateachofthe16cells",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::aQuestionWithNoSideGivesNothingAtEachOfThe16Cells);
+        GameTestInit.TEST_FUNCTIONS.register("asocketgivesenergyandnootherofthe40facesdoes",
+                () -> NeoForgeAdvancedGeneratorBridgeGameTest ::aSocketGivesEnergyAndNoOtherOfThe40FacesDoes);
+        GameTestInit.TEST_FUNCTIONS.register("apipeputsfuelinateachofthe40outsideplaces", () -> helper ->
+                AdvancedGeneratorBlockGameTests.aPipePutsFuelInAtEachOfThe40OutsidePlaces(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
+                () -> NeoForgeConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
+        GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
+                () -> NeoForgeConfigReloadGameTest::aReloadWithNoChangeStartsNothingAndCostsOneCheck);
+        GameTestInit.TEST_FUNCTIONS.register("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed",
+                () -> NeoForgeConfigReloadGameTest::aPrinterThatWaitsForBoneMealStartsWhenTheCommonFileLowersTheNeed);
+        GameTestInit.TEST_FUNCTIONS.register("aprocessorthatwaitsfor250mbstartswhentheneedgoesdownto200",
+                () -> NeoForgeConfigReloadGameTest::aProcessorThatWaitsFor250MbStartsWhenTheNeedGoesDownTo200);
+        GameTestInit.TEST_FUNCTIONS.register("apipewithnosidefollowsthesamerule", () -> helper ->
+                GeneratorGameTests.aPipeWithNoSideFollowsTheSameRule(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("fromaadvancedgeneratorwithcoalandanemptybucketonlythebucketcomesout", () -> helper ->
+                GeneratorGameTests.fromAAdvancedGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", () -> helper ->
+                GeneratorGameTests.aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("theincubatortakesplantmatterfromapipeandgivesnothingout", () -> helper ->
+                MachinePipeGameTests.theIncubatorTakesPlantMatterFromAPipeAndGivesNothingOut(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackchangesnothing", () -> helper ->
+                MachinePipeGameTests.aTransferThatIsTakenBackChangesNothing(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("achipatankupgradeandtheinputofarunstay", () -> helper ->
+                MachinePipeGameTests.aChipATankUpgradeAndTheInputOfARunStay(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("themachinesowninputsgoinanditsoutputcomesout", () -> helper ->
+                MachinePipeGameTests.theMachinesOwnInputsGoInAndItsOutputComesOut(
+                        helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
-        GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
-                () -> NeoForgeLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> NeoForgeSequencerPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",
@@ -118,6 +176,11 @@ public class ProjectNublarNeoForge {
         SaveColourPresetPacket.setServerAnswer(EditAnswers::preset);
         SensorTypesInit.init();
         FeatureEnabledCondition.register(modBus);
+        var defaults = FMLPaths.GAMEDIR.get().resolve(FMLConfig.defaultConfigPath());
+        ConfigFiles.migrateCommonAndServer(FMLPaths.CONFIGDIR.get(), defaults);
+        if (FMLEnvironment.getDist().isClient()) {
+            ConfigFiles.migrateClient(FMLPaths.CONFIGDIR.get(), defaults);
+        }
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
                 NublarConfig.COMMON_FILE);
         container.registerConfig(ModConfig.Type.SERVER, NublarConfig.SERVER_SPEC,
@@ -136,16 +199,16 @@ public class ProjectNublarNeoForge {
     }
 
     /**
-     * Counts each load and each reload of the server config file as a reload of the Sequencer's
-     * rules ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab.
-     * Before that it logs the wrong values of the file ({@code SpeciesCoreConfig.logWrongValues}),
-     * once per load.
+     * Wakes machines once per load or reload of the server or common file. Only the server
+     * file holds species settings. Log invalid values there before the listeners run.
      */
     private static void countRules(ModConfig config) {
         if (config.getSpec() == NublarConfig.SERVER_SPEC) {
             NublarConfig.species().logWrongValues();
-            RuleReloads.changed();
+        } else if (config.getSpec() != NublarConfig.COMMON_SPEC) {
+            return;
         }
+        RuleReloads.changed();
     }
 
     /**

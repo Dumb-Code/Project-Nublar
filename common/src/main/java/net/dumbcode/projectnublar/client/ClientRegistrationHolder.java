@@ -6,7 +6,7 @@ import net.dumbcode.projectnublar.client.renderer.*;
 import net.dumbcode.projectnublar.client.renderer.dinosaurs.*;
 import net.dumbcode.projectnublar.client.screen.FossilPouchScreen;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
-import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
+import net.dumbcode.projectnublar.client.screen.AdvancedGeneratorScreen;
 import net.dumbcode.projectnublar.client.model.DinosaurGeoModel;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -49,7 +49,7 @@ public class ClientRegistrationHolder {
     public static void menuScreens() {
         MenuScreens.register(MenuTypeInit.FOSSIL_POUCH.get(), FossilPouchScreen::new);
         MenuScreens.register(MenuTypeInit.GENERATOR_MENU.get(), GeneratorScreen::new);
-        MenuScreens.register(MenuTypeInit.LARGE_GENERATOR_MENU.get(), LargeGeneratorScreen::new);
+        MenuScreens.register(MenuTypeInit.ADVANCED_GENERATOR_MENU.get(), AdvancedGeneratorScreen::new);
     }
 
     public static void registerBlockEntityRenderers() {

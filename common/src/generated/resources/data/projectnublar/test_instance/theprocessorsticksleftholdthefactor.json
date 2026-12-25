@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theprocessorsticksleftholdthefactor",
+  "function": "projectnublar:theprocessorsticksleftholdthefactor",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

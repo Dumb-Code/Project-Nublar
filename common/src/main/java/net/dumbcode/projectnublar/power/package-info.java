@@ -3,6 +3,11 @@
  * builds the networks from connected conduits and generators. A network feeds the endpoints that
  * its conductors touch. A machine can connect through any cell and receives energy at its master.
  *
+ * <p>{@link net.dumbcode.projectnublar.power.api.PowerLine} reports the combined state. One live
+ * line gives {@code LIT}. A cable alone gives {@code DARK}. The manager reports {@code NONE} only
+ * after it can check every cell for a connection. It checks a missing neighbour again at the
+ * heartbeat. A line in grid memory keeps its last state and sends no update.
+ *
  * <p>This package may use other common mod packages. Blocks, block entities and machines use only
  * the leaf contracts in {@code power.api}: {@code PowerHooks} for membership and draw or supply
  * changes, {@code PowerSource} for generators, and {@code PowerConsumer} for rated endpoints. This

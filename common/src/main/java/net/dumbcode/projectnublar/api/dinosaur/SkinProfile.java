@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Objects;
 import java.util.Optional;
+import net.dumbcode.projectnublar.api.util.WholeNumber;
 
 /**
  * What the server knows of the size, the movement and the body of the animals of one skin set: the

@@ -3,6 +3,15 @@ package net.dumbcode.projectnublar.client.machine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.GeoLocator;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,6 +32,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -41,6 +51,137 @@ class BlockFaceLightingTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void aSideGlintStaysLightOverAWhiteEggOnTheShadedSide() {
+        var lighting = new BlockFaceLighting(() -> false);
+        var recorder = new Recorder();
+        lighting.wrap(recorder, new Matrix4f());
+        lighting.addVertex(0, 0, 0, 0x73F9FFFE, 0, 0, 0, 0, 1, 0, 0);
+        double pane = 255 - (255 - ARGB.green(recorder.color)) * 115.0 / 255;
+        lighting.wrap(recorder, new Matrix4f(), true);
+        lighting.addVertex(0, 0, 0, 0x69FFFFFF, 0, 0, 0, 0, 1, 0, 0);
+        assertTrue(ARGB.green(recorder.color) >= pane);
+        assertEquals(105, ARGB.alpha(recorder.color));
+    }
+
+    @Test
+    void theShadeOfTheArmAndOfThePumpNeverStepsByMoreThanTheLimit() {
+        // The arm yaws up to a half turn in 20 ticks and rolls back up to 180 in 10.
+        // The pump returns through 58 degrees in 6.4 ticks.
+        for (float[] step : new float[][] {
+                {9, 0, 0}, {0, 9, 0}, {0, 0, 18}, {9, 9, 18}, {0, 0, 58 / 6.4F}}) {
+            for (Direction face : Direction.values()) {
+                GeoBone root = faceBone(null, "turn", face);
+                var pass = pass(root);
+                var pose = BoneSnapshot.create(root);
+                var lighting = new BlockFaceLighting(() -> false);
+                lighting.keepLightWhileTurned(root);
+                var level = new LightLevel(Map.of(), BlockPos.ZERO.above(2), 0);
+                Recorder recorder = new Recorder();
+                float previous = 0;
+                boolean changed = false;
+                pose.apply();
+                try {
+                    for (int tick = 0; tick <= 40; tick++) {
+                        float radians = (float) Math.toRadians(tick);
+                        pose.setRotation(step[0] * radians, step[1] * radians, step[2] * radians);
+                        lighting.sample(level, BlockPos.ZERO, Blocks.AIR.defaultBlockState(), tick);
+                        for (int layer = 0; layer < 2; layer++) {
+                            lighting.wrap(recorder, new Matrix4f());
+                            lighting.render(pass, -1);
+                            float next = ARGB.red(recorder.color) / 255F;
+                            if (tick > 0) {
+                                assertTrue(Math.abs(next - previous) <= .05F, face + " " + tick);
+                                changed |= next != previous;
+                            }
+                            if (layer == 1) {
+                                assertEquals(previous, next, EPSILON);
+                            }
+                            previous = next;
+                        }
+                    }
+                    if (face == Direction.UP && step[2] != 0) {
+                        assertTrue(changed);
+                    }
+                } finally {
+                    pose.cleanup();
+                }
+            }
+        }
+    }
+
+    @Test
+    void aNewlyFittedArmStartsAtItsOwnShade() {
+        GeoBone arm = faceBone(null, "arm", Direction.UP);
+        var pass = pass(arm);
+        var lighting = new BlockFaceLighting(() -> false);
+        var level = new LightLevel(Map.of(), BlockPos.ZERO.above(2), 0);
+        var recorder = new Recorder();
+        lighting.keepLightWhileTurned(arm);
+        var hidden = BoneSnapshot.create(arm).skipRender(true).skipChildrenRender(true);
+        hidden.apply();
+        try {
+            lighting.sample(level, BlockPos.ZERO, Blocks.AIR.defaultBlockState(), 0);
+            lighting.wrap(recorder, new Matrix4f());
+            lighting.render(pass, -1);
+            assertEquals(0, recorder.vertices);
+        } finally {
+            hidden.cleanup();
+        }
+        lighting.sample(level, BlockPos.ZERO, Blocks.AIR.defaultBlockState(), 1);
+        lighting.wrap(recorder, new Matrix4f());
+        lighting.render(pass, -1);
+        assertEquals(255, ARGB.red(recorder.color));
+    }
+
+    @Test
+    void aBoneAfterATurnedBoneHasItsOwnLight() {
+        GeoBone[] children = new GeoBone[1];
+        GeoBone root = faceBone(null, "arm", Direction.EAST, children);
+        children[0] = faceBone(root, "hand", Direction.UP);
+        GeoBone next = faceBone(null, "cabinet", Direction.NORTH);
+        var turn = BoneSnapshot.create(root).setRotation(.3F, .7F, .8F);
+        var wrist = BoneSnapshot.create(children[0]).setRotation(.6F, -.2F, .4F);
+        var master = BlockPos.ZERO;
+        int east = LightCoordsUtil.pack(2, 1);
+        int up = LightCoordsUtil.pack(4, 1);
+        int north = LightCoordsUtil.pack(6, 1);
+        var level = new LightLevel(Map.of(master.east(), east, master.above(), up,
+                master.north(), north), master.above(2), 0);
+        var lighting = new BlockFaceLighting(() -> false);
+        lighting.sample(level, master, Blocks.AIR.defaultBlockState(), 0);
+        var recorder = new Recorder();
+        lighting.wrap(recorder, new Matrix4f());
+        lighting.keepLightWhileTurned(root);
+        turn.apply();
+        wrist.apply();
+        try {
+            lighting.render(pass(root, next), -1);
+            assertEquals(12, recorder.vertices);
+            assertEquals(east, recorder.firstLight);
+            assertEquals(up, recorder.secondLight);
+            assertEquals(north, recorder.light);
+        } finally {
+            wrist.cleanup();
+            turn.cleanup();
+        }
+    }
+
+    private static LitPass pass(GeoBone... roots) {
+        var model = new BakedGeoModel(roots, Map.of(), null);
+        return new LitPass(new PoseStack(), model, CardinalLighting.DEFAULT, false);
+    }
+
+    private static GeoBone faceBone(GeoBone parent, String name, Direction face,
+            GeoBone... children) {
+        var corner = new GeoVertex(face.getStepX(), face.getStepY(), face.getStepZ());
+        var quad = new GeoQuad(new GeoVertex[] {corner, corner, corner, corner},
+                face.getStepX(), face.getStepY(), face.getStepZ(), face);
+        var cube = new GeoCube(new GeoQuad[] {quad}, Vec3.ZERO, Vec3.ZERO, new Vec3(1, 1, 1));
+        return new CuboidGeoBone(parent, name, children, new GeoCube[] {cube}, new GeoLocator[0],
+                .25F, .5F, .75F, 0, 0, 0);
     }
 
     @Test
@@ -203,15 +344,19 @@ class BlockFaceLightingTest {
 
     /** Returns the drawn shade of a south face that looks the angle towards the east. */
     private static float sideShade(BlockFaceLighting lighting, int degrees, boolean turning) {
-        float angle = (float) Math.toRadians(degrees);
+        GeoBone side = faceBone(null, "side", Direction.SOUTH);
+        var pose = BoneSnapshot.create(side).setRotY((float) Math.toRadians(degrees));
         Recorder recorder = new Recorder();
         lighting.wrap(recorder, new Matrix4f());
-        if (turning) {
-            lighting.turned(0.0F, 0.0F, angle);
+        lighting.keepLightWhileTurned(turning ? side : null);
+        pose.apply();
+        try {
+            lighting.render(pass(side), -1);
+            assertEquals(4, recorder.vertices);
+            return ARGB.red(recorder.color) / 255.0F;
+        } finally {
+            pose.cleanup();
         }
-        lighting.addVertex(0, 0, 0, -1, 0, 0, 0, 0, (float) Math.sin(angle), 0,
-                (float) Math.cos(angle));
-        return ARGB.red(recorder.color) / 255.0F;
     }
 
     /**
@@ -304,9 +449,12 @@ class BlockFaceLightingTest {
     }
 
     /** Keeps the one vertex written in one call, or the last colour written by itself. */
-    static final class Recorder implements VertexConsumer {
+    static class Recorder implements VertexConsumer {
         int color;
         int light;
+        private int vertices;
+        private int firstLight;
+        private int secondLight;
         private int overlay;
         private float u;
         private final Vector3f normal = new Vector3f();
@@ -316,6 +464,12 @@ class BlockFaceLightingTest {
                 int light, float normalX, float normalY, float normalZ) {
             this.color = color;
             this.light = light;
+            if (vertices == 0) {
+                firstLight = light;
+            } else if (vertices == 4) {
+                secondLight = light;
+            }
+            vertices++;
             this.overlay = overlay;
             this.u = u;
             this.normal.set(normalX, normalY, normalZ);

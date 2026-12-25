@@ -84,7 +84,7 @@ public final class IncubatorScreenGameTests {
     private static final Surface CAP = new Surface(new Vec3(-0.5, 1.9375, 0.5), Direction.UP);
     private static final Surface PEDESTAL =
             new Surface(new Vec3(-0.5, 0.5, 0.0625), Direction.NORTH);
-    private static final Surface TOWER = new Surface(new Vec3(0.6, 0.7, 0.3125), Direction.NORTH);
+    private static final Surface TOWER = new Surface(new Vec3(0.6, 0.4, 0.3125), Direction.NORTH);
 
     private IncubatorScreenGameTests() {
         throw new AssertionError("No instances");
@@ -337,13 +337,12 @@ public final class IncubatorScreenGameTests {
     /** Counts the puffs over the middle of a north-facing Incubator, not those of other tests. */
     private static int puffs(ServerPlayer player, IncubatorBlockEntity incubator) {
         var master = incubator.getBlockPos();
-        Vec3 middle = new Vec3(master.getX(), 0, master.getZ() + 0.5);
         var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
         int count = 0;
         for (var packet : connection.sent()) {
             if (packet instanceof ClientboundLevelParticlesPacket puff
                     && puff.getParticle() == ParticleTypes.LARGE_SMOKE
-                    && middle.closerThan(new Vec3(puff.getX(), 0, puff.getZ()), 0.1)) {
+                    && EggPrinterFixtures.smokesBeside(puff, master)) {
                 count++;
             }
         }

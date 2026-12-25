@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.power;
 
 import it.unimi.dsi.fastutil.booleans.BooleanList;
 import it.unimi.dsi.fastutil.bytes.ByteList;
+import it.unimi.dsi.fastutil.longs.Long2ByteMap;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntMaps;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -26,6 +28,11 @@ final class ConduitPaths {
 
     private ConduitPaths() {
         throw new AssertionError("No instances");
+    }
+
+    /** The bit for a link from a conductor toward this side. */
+    static int bit(Direction side) {
+        return 1 << side.get3DDataValue();
     }
 
     /** How a loaded source can contribute to line pricing. */
@@ -86,12 +93,13 @@ final class ConduitPaths {
     }
 
     /**
-     * Replaces the loss of every endpoint in {@code losses}. Tiers follow conductor order, start
-     * flags follow source order, and each contact maps a touching cell to its endpoint.
+     * Replaces the loss of every endpoint in {@code losses}. Tiers and links follow conductor
+     * order, start flags follow source order, and each contact maps a cell to its endpoint.
      */
     static void compute(
             LongList conductors,
             ByteList tiers,
+            ByteList links,
             LongList sources,
             BooleanList starts,
             Long2LongMap contacts,
@@ -113,8 +121,11 @@ final class ConduitPaths {
         // step encoded as ~0) and its best total cost once reached (nonnegative).
         Long2IntMap costs = new Long2IntOpenHashMap(conductors.size());
         costs.defaultReturnValue(UNREACHED);
+        Long2ByteMap sides = new Long2ByteOpenHashMap(conductors.size());
         for (int i = 0; i < conductors.size(); i++) {
-            costs.put(conductors.getLong(i), ~rates.step(tiers.getByte(i)));
+            long pos = conductors.getLong(i);
+            costs.put(pos, ~rates.step(tiers.getByte(i)));
+            sides.put(pos, links.getByte(i));
         }
         LongPriorityQueue queue =
                 new LongHeapPriorityQueue(
@@ -126,15 +137,20 @@ final class ConduitPaths {
                 queue.enqueue(start);
             }
         }
-        spread(costs, queue, rates.cap());
-        assignLosses(costs, contacts, losses);
+        spread(costs, sides, queue, rates.cap());
+        assignLosses(costs, sides, contacts, losses);
     }
 
-    private static void spread(Long2IntMap costs, LongPriorityQueue queue, int cap) {
+    private static void spread(
+            Long2IntMap costs, Long2ByteMap sides, LongPriorityQueue queue, int cap) {
         while (!queue.isEmpty()) {
             long pos = queue.dequeueLong();
             int cost = costs.get(pos);
+            byte links = sides.get(pos);
             for (Direction side : directions) {
+                if ((links & bit(side)) == 0) {
+                    continue;
+                }
                 long next = BlockPos.offset(pos, side);
                 int step = costs.get(next);
                 if (step < 0) {
@@ -147,7 +163,8 @@ final class ConduitPaths {
         }
     }
 
-    private static void assignLosses(Long2IntMap costs, Long2LongMap contacts, Long2IntMap losses) {
+    private static void assignLosses(
+            Long2IntMap costs, Long2ByteMap sides, Long2LongMap contacts, Long2IntMap losses) {
         for (Long2IntMap.Entry endpoint : Long2IntMaps.fastIterable(losses)) {
             endpoint.setValue(UNREACHED);
         }
@@ -159,7 +176,11 @@ final class ConduitPaths {
             }
             int best = losses.get(endpoint);
             for (Direction side : directions) {
-                int cost = costs.get(BlockPos.offset(contact.getLongKey(), side));
+                long conductor = BlockPos.offset(contact.getLongKey(), side);
+                if ((sides.get(conductor) & bit(side.getOpposite())) == 0) {
+                    continue;
+                }
+                int cost = costs.get(conductor);
                 if (cost >= 0) {
                     best = Math.min(best, cost);
                 }

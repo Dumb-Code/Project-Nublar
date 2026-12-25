@@ -39,7 +39,7 @@ final class ProcessorItemFilesTest {
     private static final Map<String, Integer> CUBES =
             Map.of(
                     "base",
-                    10,
+                    9,
                     "body",
                     12,
                     "lid",
@@ -47,7 +47,7 @@ final class ProcessorItemFilesTest {
                     "tanks",
                     4,
                     "assembled",
-                    27,
+                    26,
                     "max_upgraded",
                     38);
 
@@ -55,7 +55,7 @@ final class ProcessorItemFilesTest {
     void eachItemHasItsModel() throws IOException {
         for (String part : CUBES.keySet()) {
             JsonObject item = read("items/processor_" + part).getAsJsonObject("model");
-            if (part.equals("tanks")) {
+            if (part.equals("base") || part.equals("tanks")) {
                 item = item.getAsJsonObject("fallback");
             }
             assertEquals("minecraft:model", item.get("type").getAsString(), part);
@@ -191,6 +191,13 @@ final class ProcessorItemFilesTest {
                     entry.getValue(),
                     model(entry.getKey()).getAsJsonArray("elements").size(),
                     entry.getKey());
+        }
+        var spout = JsonParser.parseString("[3.125,12.75,3.875,13.25]");
+        for (String part : List.of("base", "assembled")) {
+            for (var element : model(part).getAsJsonArray("elements")) {
+                var faces = element.getAsJsonObject().getAsJsonObject("faces");
+                assertFalse(spout.equals(faces.getAsJsonObject("north").get("uv")), part);
+            }
         }
     }
 

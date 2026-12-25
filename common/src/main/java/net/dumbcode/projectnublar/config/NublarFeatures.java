@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.config;
 
+import com.mojang.serialization.DataResult;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.util.TriState;
 
@@ -32,7 +34,11 @@ public final class NublarFeatures {
      */
     public static final String LOAD_CONDITION_PATH = "feature_enabled";
 
+    /** An always-off switch for the GameTest recipe {@code gametest/feature_off_probe}. */
+    public static final String NEVER_ON = "gametest_never";
+
     private static final String BREEDING = "breeding";
+    private static final Set<String> NAMES = Set.of(BREEDING, NEVER_ON);
 
     /**
      * The file value of {@code breeding}, cached at the first read; {@code UNKNOWN} until then.
@@ -71,6 +77,14 @@ public final class NublarFeatures {
         return file == Switch.ON;
     }
 
+    /** Checks a load condition's feature name without reading the switch value. */
+    public static DataResult<String> checkName(String name) {
+        Objects.requireNonNull(name, "name");
+        return NAMES.contains(name)
+                ? DataResult.success(name)
+                : DataResult.error(() -> "Unknown Project Nublar feature: " + name);
+    }
+
     /**
      * Returns whether the switch with this name is on. The load condition
      * {@code projectnublar:feature_enabled} of both loaders calls it.
@@ -99,6 +113,16 @@ public final class NublarFeatures {
      */
     public static void readServerValueFrom(Supplier<TriState> breeding) {
         serverBreeding = Objects.requireNonNull(breeding, "breeding");
+    }
+
+    /**
+     * Sets the breeding value for an isolated server GameTest. Returns the previous source.
+     * Restore it with {@link #readServerValueFrom} in a {@code finally} block.
+     */
+    public static Supplier<TriState> acceptServerValue(boolean breeding) {
+        Supplier<TriState> previous = serverBreeding;
+        serverBreeding = () -> TriState.from(breeding);
+        return previous;
     }
 
     /**

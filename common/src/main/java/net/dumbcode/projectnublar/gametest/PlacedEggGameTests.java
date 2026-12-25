@@ -10,9 +10,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTraceSink;
@@ -21,6 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
@@ -28,20 +31,24 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -60,6 +67,8 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Server GameTests for an incubated egg from the player's hand to the hatch ledger. */
 public final class PlacedEggGameTests {
@@ -69,6 +78,90 @@ public final class PlacedEggGameTests {
 
     private PlacedEggGameTests() {
         throw new AssertionError("No PlacedEggGameTests instances");
+    }
+
+    /** A high shell needs a second block of air. A copy gets its box from the species update. */
+    public static void theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        var loaded = SpeciesRegistry.records();
+        var rex = EntityInit.TYRANNOSAURUS_REX.get();
+        try {
+            SpeciesRegistry.replace(
+                    HerdGameTests.withRecord(loaded, rex, largeEgg(loaded.get(rex))));
+            ItemStack stack = eggOf(DefaultBase.cleanGenome(rex));
+            PlacedEggEntity placed = EggTestSupport.useEgg(helper, stack);
+            helper.assertValueEqual(stack.getCount(), 0, "egg left after placement");
+            GenomeGameTests.assertNear(helper, placed.getBbHeight(), 1.575, "placed height");
+
+            PlacedEggEntity copy =
+                    EntityInit.PLACED_EGG
+                            .get()
+                            .create(helper.getLevel(), EntitySpawnReason.SPAWN_ITEM_USE);
+            helper.assertTrue(copy != null, "could not create a copy");
+            GenomeGameTests.assertNear(helper, copy.getBbHeight(), 0.8, "initial height");
+            var values = placed.getEntityData().getNonDefaultValues();
+            helper.assertTrue(values != null, "no egg data to sync");
+            copy.getEntityData().assignValues(values);
+            GenomeGameTests.assertNear(
+                    helper, copy.getBoundingBox().getYsize(), 1.575, "synced height");
+
+            ItemStack retry = placed.getEgg();
+            placed.discard();
+            helper.setBlock(PAD.above(), Blocks.STONE_BRICKS);
+            // The larger round egg still fits under this ceiling.
+            ItemStack round = eggOf(DefaultBase.cleanGenome(EntityInit.BRACHIOSAURUS.get()));
+            PlacedEggEntity shortEgg = EggTestSupport.useEgg(helper, round);
+            helper.assertValueEqual(round.getCount(), 0, "round egg left in hand");
+            GenomeGameTests.assertNear(helper, shortEgg.eggScale(), 1.5, "round shell scale");
+            GenomeGameTests.assertNear(helper, shortEgg.getBbHeight(), 0.8, "round egg height");
+            GenomeGameTests.assertNear(helper, shortEgg.getBbWidth(), 0.5, "round egg width");
+            shortEgg.discard();
+
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, retry);
+            BlockPos floor = helper.absolutePos(PAD.below());
+            retry.useOn(
+                    new UseOnContext(
+                            player,
+                            InteractionHand.MAIN_HAND,
+                            new BlockHitResult(position(helper), Direction.UP, floor, false)));
+            helper.assertValueEqual(retry.getCount(), 1, "blocked placement used the egg");
+            helper.assertTrue(eggs(helper).isEmpty(), "placed an egg through the ceiling");
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+        helper.succeed();
+    }
+
+    private static SpeciesData largeEgg(SpeciesData data) {
+        SpeciesData.Look look = data.look();
+        var large =
+                new SpeciesData.Look(
+                        look.eggModel(),
+                        look.eggTint(),
+                        look.variants(),
+                        look.palettes(),
+                        look.colourRange(),
+                        look.colourFamilies(),
+                        look.colourLinks(),
+                        look.namedVariants(),
+                        2F);
+        return new SpeciesData(
+                data.entityType(),
+                data.clade(),
+                data.stats(),
+                data.group(),
+                data.breeding(),
+                data.growth(),
+                data.behaviour(),
+                data.diet(),
+                data.fossil(),
+                data.movement(),
+                large,
+                data.carriedOver(),
+                data.body(),
+                data.mouth(),
+                data.bodyProfile());
     }
 
     /** Only an upward main-hand use places one independent, single-count egg. */
@@ -409,7 +502,44 @@ public final class PlacedEggGameTests {
                 baby.getEntityData().get(Dinosaur.SCALE_MODE),
                 NublarConfig.useScaleAttribute(),
                 "scale mode before first tick");
+
+        var shells = helper.getEntities(EntityInit.EGG_SHELL.get());
+        helper.assertValueEqual(shells.size(), 1, "Brachiosaurus shells");
+        EggShellEntity shell = shells.getFirst();
+        Vector3f expectedScale = new Vector3f(1.5F);
+        for (int piece = 0; piece < 7; piece++) {
+            Vector3f scale = shell.piecePose(piece, 0).getScale(new Vector3f());
+            helper.assertTrue(
+                    scale.distance(expectedScale) < 1.0E-6F,
+                    "expected scale 1.5 on piece " + piece + ", got " + scale);
+        }
+        var pose =
+                EggOpening.baby(0, EggModels.ROUND, 1.5F, baby.modelBounds(), baby.scaleFactor());
+        assertFirstClimbPose(helper, baby, pose);
         helper.succeed();
+    }
+
+    /** A male Tyrannosaurus starts the climb with room for its longer tail. */
+    public static void aMaleRexClimbsOutUsingTheMaleBounds(GameTestHelper helper) {
+        DinoData genome =
+                DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
+                        .withGenderChoice(GenderChoice.MALE, true);
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, eggOf(genome));
+        helper.assertTrue(baby.isMale(), "expected a male Tyrannosaurus");
+        EntityDimensions male = EntityDimensions.scalable(13.44F, 4.15F);
+        var pose = EggOpening.baby(0, EggModels.TYRANNOSAURUS, 1F, male, baby.scaleFactor());
+        assertFirstClimbPose(helper, baby, pose);
+        helper.succeed();
+    }
+
+    private static void assertFirstClimbPose(
+            GameTestHelper helper, Dinosaur baby, EggOpening.BabyPose pose) {
+        // At hatch there is no tilt or forward travel, so the two body turns cancel.
+        Matrix4f expected = new Matrix4f().translation(0, pose.up(), 0).scale(pose.scale());
+        Matrix4f actual = baby.eggClimbPose(0);
+        helper.assertTrue(
+                actual != null && expected.equals(actual, 1.0E-6F),
+                "first climb pose for " + baby + " expected " + expected + " got " + actual);
     }
 
     /** A real duplicate UUID refuses the add. The retry must reuse the whole roll. */
@@ -634,6 +764,57 @@ public final class PlacedEggGameTests {
                 "ignored explosion");
         assertDestroyed(helper, egg, drive);
         helper.succeed();
+    }
+
+    /** The explosion sends the Gallimimus shell and its colour to a nearby player. */
+    public static void aBrokenPlacedEggSendsBitsWithTheTintOfItsSpecies(GameTestHelper helper) {
+        checkShellBits(helper, EntityInit.GALLIMIMUS.get(), "normal", 0xE0E4EC);
+        helper.succeed();
+    }
+
+    /** The two eggs use the same sprite but send different colours. */
+    public static void twoSpeciesWithOneEggModelSendTwoTints(GameTestHelper helper) {
+        checkShellBits(helper, EntityInit.VELOCIRAPTOR.get(), "velociraptor", 0xEAD9C9);
+        checkShellBits(helper, EntityInit.DILOPHOSAURUS.get(), "velociraptor", 0xD8E8DC);
+        helper.succeed();
+    }
+
+    private static void checkShellBits(
+            GameTestHelper helper, EntityType<?> species, String model, int tint) {
+        var egg = EggTestSupport.useEgg(helper, eggOf(DefaultBase.cleanGenome(species)));
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
+        level.players().add(player);
+        try {
+            helper.assertTrue(
+                    egg.hurtServer(level, level.damageSources().explosion(null, null), 1)
+                            && egg.isRemoved(),
+                    "explosion did not break " + species);
+        } finally {
+            level.players().remove(player);
+        }
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        int bursts = 0;
+        for (var packet : connection.sent()) {
+            if (packet instanceof ClientboundLevelParticlesPacket burst
+                    && burst.getParticle() instanceof ItemParticleOption bits
+                    && egg.blockPosition()
+                            .closerToCenterThan(
+                                    new Vec3(burst.getX(), burst.getY(), burst.getZ()), 1.5)) {
+                bursts++;
+                helper.assertTrue(bits.getType() == ParticleInit.EGG_SHELL_BIT.get(), "bit type");
+                var stack = bits.getItem();
+                helper.assertValueEqual(
+                        stack.get(DataComponents.ITEM_MODEL),
+                        Constants.modLoc("egg/" + model + "_shell"),
+                        "shell model");
+                var data = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+                helper.assertTrue(
+                        data != null && data.colors().equals(List.of(tint)),
+                        "shell tint for " + species + " in " + data);
+            }
+        }
+        helper.assertValueEqual(bursts, 1, "shell bursts for " + species);
     }
 
     /** Only a player can clear the failed shell, for one cracked artificial egg. */

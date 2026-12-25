@@ -13,9 +13,10 @@ import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
-import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -51,7 +52,6 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                     ProcessorScene.LARGE_ICONS);
     private static final int RUN_TICKS = 10;
     private static final int HELD_TICKS = 4;
-    private static final int MAX_STEPS = 40;
     private static final float CUT_FROM_OUTLINE_TOP = 1 + 128 * (1 - 0.4F);
     private static final int STRONG = 48;
     private static final int SHIFT_SLACK = 12;
@@ -92,7 +92,10 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
         }
     }
 
-    /** Begins the run in the frozen world and pays its ticks by hand up to tick 4 of 10. */
+    /**
+     * Begins the run in the frozen world and pays its ticks by hand up to tick 4 of 10. The page
+     * reads the progress from the clock of the run, so the player's clock must stand at tick 4 too.
+     */
     private static void holdRunAtFortyPercent(SynthesisScene scene) {
         scene.world
                 .getServer()
@@ -101,33 +104,31 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                     require(level.tickRateManager().isFrozen(), "Freeze the ticks first");
                     var machine = (SequencerBlockEntity) level.getBlockEntity(Fixture.MASTER);
                     require(machine.beginSynthesis(null), "Begin did not start the run");
+                });
+        scene.scene.payRunTo(Fixture.MASTER, SequencerMachine.SYNTHESIS_TASK, HELD_TICKS);
+        scene.world
+                .getServer()
+                .runOnServer(server -> {
+                    ServerLevel level = server.overworld();
+                    var machine = (SequencerBlockEntity) level.getBlockEntity(Fixture.MASTER);
                     var task = machine.tasks().get(SequencerMachine.SYNTHESIS_TASK);
-                    for (int step = 0;
-                            step < MAX_STEPS && task.progressTicks() < HELD_TICKS;
-                            step++) {
-                        ProcessorScene.charge(machine);
-                        MachineBlockEntity.serverTick(
-                                level, Fixture.MASTER, machine.getBlockState(), machine);
-                    }
-                    ProcessorScene.charge(machine);
                     require(
                             task.progressTicks() == HELD_TICKS && machine.isSynthesizing(),
                             "The run stopped at tick " + task.progressTicks());
-                    // Frozen game time cannot reach the pending block update's due tick.
-                    // The switch and run clock travel separately from the menu's progress.
                     var player = scene.world.getConnection().getServerPlayer();
                     require(
                             player.containerMenu instanceof SequencerMenu menu
                                     && menu.machine() == machine,
                             "The player is no longer viewing the held Sequencer");
-                    player.connection.send(machine.getUpdatePacket());
                     player.containerMenu.broadcastChanges();
                 });
         scene.fixture.sync();
         scene.context.waitFor(client -> {
             SequencerMenu menu = SynthesisScene.screen(client).getMenu();
+            RunClock clock = menu.machine().clock(SequencerMachine.SYNTHESIS_TASK);
             return ((SequencerBlockEntity) menu.machine()).isSynthesizing()
-                    && menu.machine().clock(SequencerMachine.SYNTHESIS_TASK).running()
+                    && clock.running()
+                    && clock.ticksAt(ClientClock.ticks(client.level, 0)) == HELD_TICKS
                     && menu.getDataSlot(SequencerBlockEntity.DATA_SYNTH_TIME) == HELD_TICKS
                     && menu.getDataSlot(SequencerBlockEntity.DATA_MAX_SYNTH_TIME) == RUN_TICKS;
         });

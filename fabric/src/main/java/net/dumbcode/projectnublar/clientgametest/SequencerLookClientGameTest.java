@@ -191,7 +191,7 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                 checkDoorAt(fixture, flip, 8, 86.4F);
             } finally {
                 fixture.context.runOnClient(client -> {
-                    client.level.setTimeFromServer(time);
+                    ClientTime.set(client.level, time);
                     openScreen.onClose();
                 });
                 fixture.sync();
@@ -209,7 +209,7 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                             && machine.screenFlipGameTime() == flip
                             && machine.doorAngleAtFlip() == DoorSwing.CLOSED_ANGLE,
                     "The opening flip did not reach the world view");
-            client.level.setTimeFromServer(frameTime);
+            ClientTime.set(client.level, frameTime);
             GeneratorLookClientGameTest.requireInView(client, MASTER);
             var state =
                     client.getBlockEntityRenderDispatcher()

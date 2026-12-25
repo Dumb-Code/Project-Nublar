@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -32,7 +33,7 @@ import net.minecraft.world.level.Level;
  * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
  * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
  * MachineDyeTint#bodyTint}. The dye darkens with the housing. A Sequencer without dye skips this
- * pass. The idle block models show the same colour through the master block's tint.
+ * pass. A dyed Sequencer keeps its renderer at rest.
  *
  * <p>The door swings open while a player has the screen open (backlog "Animation"; no clip exists,
  * so it moves in code): the {@code Door} bone turns about Y at its pivot by the angle of {@link
@@ -56,7 +57,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
     public static final Identifier DYE_MASK =
             Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dye_mask.png");
 
-    /** The brightness of the housing without power, shared with the idle block tint (D540). */
+    /** The brightness of the housing without power (D540). */
     public static final float UNLIT_SHADE = 0.934F;
 
     private static final Identifier LIGHTS_OFF =
@@ -112,14 +113,16 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         Level level = machine.getLevel();
         SequencerScreenState screens =
                 (SequencerScreenState) renderState.getGeckolibData(SCREEN_STATE);
-        long gameTime = level == null ? 0 : level.getGameTime();
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
+        float part = ClientClock.part(now);
         var sequence = machine.clock(SequencerMachine.SEQUENCE_TASK);
         var synthesis = machine.clock(SequencerMachine.SYNTHESIS_TASK);
         screens.clocks(sequence, synthesis);
         screens.sample(
-                machine.progressFraction(SequencerMachine.SEQUENCE_TASK, gameTime, partialTick),
+                machine.progressFraction(SequencerMachine.SEQUENCE_TASK, gameTime, part),
                 sequence.running(),
-                machine.progressFraction(SequencerMachine.SYNTHESIS_TASK, gameTime, partialTick),
+                machine.progressFraction(SequencerMachine.SYNTHESIS_TASK, gameTime, part),
                 synthesis.running());
         screens.doorAngle =
                 level == null
@@ -129,7 +132,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
                                 machine.screenFlipGameTime(),
                                 machine.doorAngleAtFlip(),
                                 gameTime,
-                                partialTick);
+                                part);
     }
 
     @Override

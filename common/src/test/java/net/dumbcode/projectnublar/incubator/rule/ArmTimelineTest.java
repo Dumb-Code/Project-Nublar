@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -136,6 +137,30 @@ class ArmTimelineTest {
         assertEquals(180, ArmTimeline.eggSpin(SECOND, START + 50, 0), TOLERANCE);
         assertEquals(90, ArmTimeline.eggSpin(SECOND, START + 75, 0), TOLERANCE);
         assertEquals(0, ArmTimeline.eggSpin(SECOND, START + 110, 0), TOLERANCE);
+    }
+
+    @Test
+    void aMovedEggEndsAtItsRestAngle() {
+        // The first egg has turned 90 degrees. The second has turned 162 the other way.
+        for (ArmEvent turn : List.of(FIRST, SECOND)) {
+            long at = START + (turn == FIRST ? 120 : 95);
+            ArmEvent back = turn.startReturn(at, frame(turn, at, 0).toHandPose(), true);
+            var saved = ArmEvent.CODEC.encodeStart(JsonOps.INSTANCE, back).getOrThrow();
+            ArmEvent read = ArmEvent.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+            assertEquals(back, read);
+            assertTrue(read.movedEgg());
+            float rest = turn == FIRST ? 0 : 180;
+            int duration = turn == FIRST ? 25 : 45;
+            assertEquals(turn == FIRST ? 90 : 18, read.spinAtStart(), TOLERANCE);
+            for (int half = 0; half <= 132; half++) {
+                double left = Math.max(0, duration - half * 0.5) * 3.6;
+                double expected = rest + (turn == FIRST ? left : -left);
+                assertEquals(
+                        expected,
+                        ArmTimeline.returnSpin(read, rest, at + half / 2, half % 2 * 0.5F),
+                        TOLERANCE);
+            }
+        }
     }
 
     @Test
@@ -338,6 +363,9 @@ class ArmTimelineTest {
         JsonObject noKind = saved.deepCopy();
         noKind.addProperty("kind", "dance");
         assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noKind).isError());
+        JsonObject noReturn = saved.deepCopy();
+        noReturn.addProperty("moved_egg", true);
+        assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noReturn).isError());
         JsonObject noDirection = saved.deepCopy();
         noDirection.getAsJsonObject("to").addProperty("dir_y", 0);
         assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noDirection).isError());

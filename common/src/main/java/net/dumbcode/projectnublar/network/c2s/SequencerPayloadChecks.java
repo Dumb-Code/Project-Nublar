@@ -46,7 +46,8 @@ final class SequencerPayloadChecks {
     static @Nullable SequencerBlockEntity openSequencer(
             ServerPlayer sender, String payload, Object named, Predicate<SequencerMenu> isNamed) {
         String player = sender.getName().getString();
-        if (!(sender.containerMenu instanceof SequencerMenu menu) || !isNamed.test(menu)) {
+        SequencerMenu menu = OpenMenus.usable(sender, SequencerMenu.class);
+        if (menu == null || !isNamed.test(menu)) {
             Constants.LOG.debug(
                     "Ignored {} from {}: no sequencer menu open for {}", payload, player, named);
             return null;

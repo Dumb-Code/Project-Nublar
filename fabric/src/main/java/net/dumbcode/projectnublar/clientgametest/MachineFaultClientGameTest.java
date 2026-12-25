@@ -37,6 +37,8 @@ import net.minecraft.world.item.Items;
  * <p>
  * {@code f110_p04_loss_05}: the initial large smoke puff lingering just above the top cube.
  * {@code f110_p04_loss_25}: the same machine, with smoke from the later puffs.
+ * {@code f114_test_machine_still}: 70 ticks after the loss, the same two cubes from the block
+ * model, with no hole and no second copy of a cube.
  * {@code f110_p04_restart}: the resumed machine with one new puff. The status panel and hover
  * box show the running machine with the power warning cleared. The fixture uses the same iron
  * texture in the fault and running states.
@@ -97,9 +99,12 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
             waitForFaultAge(fixture, lostAt, MachineBlockEntity.ACTIVE_LOOK_TICKS + 10);
             context.runOnClient(client -> {
                 var machine = Fixture.machine(client.level, Fixture.MASTER);
-                require(machine.isDark() && machine.getBlockState().getValue(MachineBlock.ANIMATED),
-                        "The unpowered machine lost its dark animated appearance");
+                var state = machine.getBlockState();
+                require(machine.isDark() && !state.getValue(MachineBlock.ANIMATED)
+                                && !state.getValue(MachineBlock.POWERED),
+                        "The unpowered machine is not on its dark still model: " + state);
             });
+            fixture.capture("f114_test_machine_still");
             fixture.change(machine -> require(machine.puffs() == 3,
                     "The prolonged power fault should still have exactly three puffs"));
             restart(fixture);

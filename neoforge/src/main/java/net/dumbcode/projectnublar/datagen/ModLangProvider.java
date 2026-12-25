@@ -24,7 +24,7 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
-import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
+import net.dumbcode.projectnublar.client.screen.AdvancedGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdDebugVisuals;
@@ -47,7 +47,7 @@ import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.machine.command.PresetCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
-import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
+import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -156,6 +156,27 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
+        add("projectnublar.fences.length.notenough",
+                "Not enough cable. Need a total of %s cable. (You have %s)");
+        add("attributes.projectnublar.dinosaur_hunger", "Hunger");
+        add("attributes.projectnublar.dinosaur_social", "Social");
+        add("attributes.projectnublar.dinosaur_thirst", "Thirst");
+        add("attributes.projectnublar.dinosaur_stamina", "Stamina");
+        add("attributes.projectnublar.dinosaur_aggression", "Aggression");
+        add("attributes.projectnublar.dinosaur_intelligence", "Intelligence");
+        add("attributes.projectnublar.dinosaur_fertility", "Fertility");
+        add("attributes.projectnublar.dinosaur_vision", "Vision");
+        add("attributes.projectnublar.dinosaur_immunity", "Immunity");
+        add("item.projectnublar.dev_computer_chip", "Dev Computer Chip");
+        add("item.projectnublar.dev_bulb", "Dev Bulb");
+        add("item.projectnublar.dev_filter", "Dev Filter");
+        add("item.projectnublar.dev_ssd", "Dev SSD");
+        add("tooltip.projectnublar.egg.more", "and %s more…");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.percent", " · %s%%");
+        add(AdvancedGeneratorDisplay.OVERLOAD_TRIP_KEY, "Overload: trips in %s s");
+        add(AdvancedGeneratorDisplay.TRIP_KEY, "Trip: %s s");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.OVERLOAD_ID), "Generator overload warning");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.TRIP_ID), "Breaker trips");
         for (PigmentCondition condition : PigmentCondition.values()) {
             if (condition != PigmentCondition.NORMAL) {
                 String name = condition.getSerializedName();
@@ -217,6 +238,11 @@ public class ModLangProvider extends LanguageProvider {
         addItem(incubator.maxUpgradedItem(), "Incubator (Max Upgraded)");
         addItem(ItemInit.SMALL_CONTAINER_UPGRADE, "Small Container");
         addItem(ItemInit.LARGE_CONTAINER_UPGRADE, "Large Container");
+        addItem(ItemInit.ADVANCED_GENERATOR_CHASSIS, "Advanced Generator Chassis");
+        addItem(ItemInit.ADVANCED_GENERATOR_HOUSING, "Advanced Generator Housing");
+        addItem(ItemInit.ADVANCED_GENERATOR_POWER_RACK, "Advanced Generator Power Rack");
+        addItem(ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT, "Advanced Generator Breaker Unit");
+        addItem(ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE, "Advanced Generator Control Console");
         add("tooltip.projectnublar.warm_bulb",
                 "Incubator bulb: eggs are ready in 25 minutes. Light 11");
         add("tooltip.projectnublar.warmer_bulb",
@@ -984,10 +1010,10 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
         add(GeneratorBlockEntity.FUEL_KEY, "Fuel: %s");
         add(GeneratorBlockEntity.LINE_LOSS_KEY, "Line loss %s %%");
-        add(LargeGeneratorDisplay.STARTING_KEY, "Starting");
-        add(LargeGeneratorDisplay.NO_FUEL_KEY, "No fuel");
-        add(LargeGeneratorDisplay.WORKING_KEY, "Working");
-        add(LargeGeneratorDisplay.TRIPPED_KEY, "Tripped");
+        add(AdvancedGeneratorDisplay.STARTING_KEY, "Starting");
+        add(AdvancedGeneratorDisplay.NO_FUEL_KEY, "No fuel");
+        add(AdvancedGeneratorDisplay.WORKING_KEY, "Working");
+        add(AdvancedGeneratorDisplay.TRIPPED_KEY, "Tripped");
         add(GeneratorScreen.STORED_KEY, "Stored");
         add(GeneratorScreen.DRAINING_KEY, "Draining");
         add(GeneratorScreen.ENERGY_READOUT_KEY, "%s / %s FE");
@@ -995,13 +1021,13 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorScreen.SWITCH_OFF_HINT_KEY, "Switched on. Click to switch the generator off.");
         add(GeneratorScreen.SWITCH_ON_HINT_KEY, "Switched off. Click to switch the generator on.");
         add(GeneratorScreen.SWITCH_STARTING_HINT_KEY, "Starting. Wait for the engine.");
-        add(LargeGeneratorScreen.LOAD_READOUT_KEY, "Load: %s / %s");
+        add(AdvancedGeneratorScreen.LOAD_READOUT_KEY, "Load: %s / %s");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
-        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.ignite()), "Large Generator starts");
-        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.run()), "Large Generator runs");
-        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.fuelOut()), "Large Generator stops");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.ADVANCED.ignite()), "Advanced Generator starts");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.ADVANCED.run()), "Advanced Generator runs");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.ADVANCED.fuelOut()), "Advanced Generator stops");
         add("subtitles.projectnublar.block.processor.start", "Fossil Processor starts");
         add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
         add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");

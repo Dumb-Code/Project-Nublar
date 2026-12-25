@@ -84,6 +84,7 @@ final class TestSpecies {
                 species.turnRateDegPerTick(),
                 species.hatchlingTurnRateDegPerTick(),
                 species.adultMassKg(),
+                species.eggScale(),
                 skins,
                 species.genderSizeWeights());
     }

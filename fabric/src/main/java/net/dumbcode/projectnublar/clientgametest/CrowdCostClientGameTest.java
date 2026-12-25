@@ -30,6 +30,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -75,12 +76,12 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     private static final WindowSize HERD_WINDOW = new WindowSize(1920, 1080, 4);
 
     /** The lead's own screen. */
-    private static final WindowSize LARGE_WINDOW = new WindowSize(2560, 1440, 4);
+    static final WindowSize LARGE_WINDOW = new WindowSize(2560, 1440, 4);
 
     private static final String REGULAR_SEED = "nublar";
 
     /** The render distance of the Fancy preset. */
-    private static final int FANCY_CHUNKS = 16;
+    static final int FANCY_CHUNKS = 16;
 
     // The clearing in the regular world, round the middle of the crowd.
     private static final int CLEARING_SIDE = 42;
@@ -293,7 +294,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
      *
      * @return the way from the middle of the crowd in the flat world to the one here
      */
-    private static Vec3 clearing(StillAnimalScene scene) {
+    static Vec3 clearing(StillAnimalScene scene) {
         BlockPos start =
                 scene.eggs.onServer(level -> {
                     BlockPos spawn = level.getRespawnData().pos();
@@ -351,6 +352,13 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                     rules.set(GameRules.SPAWN_MOBS, false, null);
                 })
                 .create();
+    }
+
+    /** A sorted copy of the integrated server's recent tick times. */
+    static long[] sortedTickNanos(MinecraftServer server) {
+        long[] nanos = server.getTickTimesNanos().clone();
+        Arrays.sort(nanos);
+        return nanos;
     }
 
     /** The stages with their scene. GameTest thread only. */

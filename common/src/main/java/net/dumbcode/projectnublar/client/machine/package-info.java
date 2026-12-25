@@ -1,14 +1,13 @@
 /**
  * The client side of the shared machine framework. Both loaders' client set-up call
  * {@code MachineClientHooks.register()}, which hooks this package into the common block entity
- * ({@code MachineBlockEntity.setClientSyncListener}), so common code names no client class. It
- * holds the work loop sound ({@code MachineLoopSound}), the Basic Generator's run loop
- * ({@code GeneratorLoopSound}, started through {@code GeneratorSounds.setClientLoopStarter}) and
- * the renderer base
- * ({@code MachineRenderer}), with a machine's looks ({@code MachineLook}) and its render box
- * ({@code MachineRenderBounds}), the ids of the shared status sprites
- * ({@code MachineSprites}), and the screen base ({@code MachineScreen}) with the status bar,
- * labels that fit and the linked-machine tabs. It also hands the tab lists from the
+ * ({@code MachineBlockEntity.setClientSyncListener}), so common code names no client class.
+ * {@link WorkLoops} tracks machine and generator sounds. Each {@link WorkLoopSound} fades
+ * as work starts and stops. The Advanced Generator's pitch follows the load on its power line.
+ * The package also holds the renderer base ({@code MachineRenderer}), with a machine's looks
+ * ({@code MachineLook}) and its render box ({@code MachineRenderBounds}), the ids of the
+ * shared status sprites ({@code MachineSprites}), and the screen base ({@code MachineScreen})
+ * with the status bar, labels that fit and the linked-machine tabs. It hands tab lists from the
  * server to the open machine menu ({@code MachineMenu.setClientTabsListener}). The renderer base
  * also draws each near machine's status panel ({@code StatusDisplay}, cut with
  * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches.

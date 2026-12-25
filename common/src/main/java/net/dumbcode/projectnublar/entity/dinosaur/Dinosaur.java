@@ -61,6 +61,7 @@ import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -2303,7 +2304,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     private long eggClimbTicksLeft() {
-        return this.eggClimbEnd == 0 ? 0 : this.eggClimbEnd - this.level().getGameTime();
+        return this.eggClimbEnd == 0 ? 0 : this.eggClimbEnd - ClientClock.ticks(this.level(), 0);
     }
 
     /**
@@ -2322,15 +2323,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.eggClimbTicksLeft() <= 0 && super.isPushable();
     }
 
+    /** Returns the time since the climb began, including the frame fraction, or zero before it. */
+    public static float eggClimbTicks(double now, long eggClimbEnd) {
+        return (float) Math.max(0, now - (eggClimbEnd - EggOpening.OPEN_TICKS));
+    }
+
     /** Returns the whole-model transform in blocks, or null outside the opening. */
     public @Nullable Matrix4f eggClimbPose(float partialTick) {
-        long remaining = this.eggClimbTicksLeft();
-        if (remaining <= 0) {
+        if (this.eggClimbEnd == 0) {
             return null;
         }
-        float ticks = Math.max(0, EggOpening.OPEN_TICKS - remaining + partialTick);
-        EggOpening.BabyPose pose =
-                EggOpening.baby(ticks, hatchEggModel(), this.modelBounds(), this.scaleFactor());
+        float ticks = eggClimbTicks(ClientClock.now(this.level(), partialTick), this.eggClimbEnd);
+        if (ticks >= EggOpening.OPEN_TICKS) {
+            return null;
+        }
+        var shell = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
+        EntityDimensions bounds = EggOpening.hatchlingBounds(this.drawnModel(), this.modelBounds());
+        EggOpening.BabyPose pose = EggOpening.baby(
+                ticks, shell.resolvedEggModel(), shell.eggScale(), bounds, this.scaleFactor());
         // Work in the shell's frame, then leave the ordinary body turn to the renderer.
         float turn = EggShellEntity.modelTurn(this.yBodyRot);
         return new Matrix4f().rotationY(turn)
@@ -2338,14 +2348,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 .rotateX((float) Math.toRadians(pose.tiltDegrees()))
                 .scale(pose.scale())
                 .rotateY(-turn);
-    }
-
-    private Identifier hatchEggModel() {
-        if (!this.level().isClientSide()) {
-            return EggModels.orDefault(this.getSpeciesData().look().eggModel());
-        }
-        SpeciesProjection projection = speciesProjection(this.getType());
-        return projection == null ? EggModels.NORMAL : EggModels.orDefault(projection.eggModel());
     }
 
     /**
@@ -2808,6 +2810,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     protected BodyRotationControl createBodyControl() {
         return new DinoBodyRotationControl(this);
+    }
+
+    /** Returns the client's last head packet angle, which remains after the last step. */
+    float clientHeadTarget() {
+        return (float) this.lerpYHeadRot;
+    }
+
+    /** Returns how many steps the client still has to take toward the head packet angle. */
+    int clientHeadSteps() {
+        return this.lerpHeadSteps;
     }
 
     //BRAIN

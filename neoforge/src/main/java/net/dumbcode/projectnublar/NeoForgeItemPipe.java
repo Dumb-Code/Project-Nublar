@@ -1,26 +1,30 @@
 package net.dumbcode.projectnublar;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jetbrains.annotations.Nullable;
 
-/**
- * The pipe of the Sequencer's pipe GameTest on NeoForge ({@code SequencerPipeGameTests.Pipe}): item
- * transfers through NeoForge's resource handlers.
- */
+/** The machine and generator GameTests' pipe through NeoForge's resource handlers. */
 final class NeoForgeItemPipe {
     private NeoForgeItemPipe() {
         throw new AssertionError("No instances");
     }
 
     static int move(
-            ServerLevel level, BlockPos cell, ItemStack take, ItemStack put, boolean commit) {
+            ServerLevel level,
+            BlockPos cell,
+            @Nullable Direction side,
+            ItemStack take,
+            ItemStack put,
+            boolean commit) {
         ResourceHandler<ItemResource> handler =
-                level.getCapability(Capabilities.Item.BLOCK, cell, null);
+                level.getCapability(Capabilities.Item.BLOCK, cell, side);
         if (handler == null) {
             return 0;
         }

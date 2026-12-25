@@ -913,10 +913,15 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             }
         }
 
+        @Override
+        protected @Nullable Line keyboardRow() {
+            return this.cursor >= 0 && this.cursor < rows().size() ? rows().get(this.cursor) : null;
+        }
+
         /** Keep the focused layer and its current screen position across the immediate reorder. */
         private void follow(List<Line> lines) {
             List<Line> before = rows();
-            Line focused = this.cursor < before.size() ? before.get(this.cursor) : null;
+            Line focused = keyboardRow();
             for (int i = 0; i < lines.size(); i++) {
                 if (!(lines.get(i) instanceof Action next)) {
                     continue;
@@ -1090,7 +1095,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 }
                 graphics.pose().translate(0, (float) moving.slide().value());
             }
-            if (line == hovered() || (showsKeyboardFocus() && line == rows().get(this.cursor))) {
+            if (line == hovered() || (showsKeyboardFocus() && line == keyboardRow())) {
                 graphics.blitSprite(
                         RenderPipelines.GUI_TEXTURED, SequencerSprites.ROW_HOVER, 0, 0, 87, PITCH);
             }

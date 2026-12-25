@@ -29,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.BlockGetter;
@@ -45,8 +46,8 @@ import org.lwjgl.glfw.GLFW;
  * F1.4c P7 (Task 15). A player breaks a machine with the left mouse button, the crosshair on one of
  * its blocks. First a creative player breaks a cell of a finished Fossil Processor, then a block of
  * an Egg Printer built from its parts; a creative break is instant, so no mining chips mix in. Then
- * a survival player does the same to a second Processor and a second Egg Printer. In both modes the
- * player also breaks a four-cell Incubator at the pedestal.
+ * a survival player, who breaks a block with one press too, does the same to a second Processor and
+ * a second Egg Printer. In both modes the player also breaks a four-cell Incubator at the pedestal.
  *
  * <p>Code checks: every block of each broken machine is air on the server and on the client. The
  * test watches the client's block chips ({@link TerrainParticle}): it notes the chips that exist
@@ -87,6 +88,10 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
     private static final BlockPos SURVIVAL_INCUBATOR = new BlockPos(22, -60, 0);
     private static final double STAND_OFF_BLOCKS = 3.0;
     private static final int DROP_SETTLE_TICKS = 10;
+
+    /** The largest value of the attribute. A machine needs 105 to break in one tick. */
+    private static final double INSTANT_BREAK_SPEED = 1024;
+
     private static final Field ENGINE_GROUPS = field(ParticleEngine.class, "particles");
     private static final Field GROUP_PARTICLES = field(ParticleGroup.class, "particles");
     private static final Field SPRITE = field(SingleQuadParticle.class, "sprite");
@@ -114,6 +119,7 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
             requireNoDrops(input, CREATIVE_INCUBATOR);
 
             input.gameMode(GameType.SURVIVAL);
+            breakAtOnce(input);
             placePrinter(input, SURVIVAL_PRINTER);
             input.give(Map.of());
             breakProcessor(input, SURVIVAL_PROCESSOR, null);
@@ -123,6 +129,23 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
             breakIncubator(input, SURVIVAL_INCUBATOR, null);
             requireDrops(input, SURVIVAL_INCUBATOR, machineParts(BlockInit.INCUBATOR));
         }
+    }
+
+    /**
+     * Lets the survival player break any block with one press, as before F1.14. Chips of the mining
+     * would mix with the burst that this test counts. The mining itself is in {@link
+     * LabBlocksClientGameTest}.
+     */
+    private static void breakAtOnce(PlayerInput input) {
+        input.world
+                .getServer()
+                .runOnServer(server ->
+                        input.player()
+                                .getAttribute(Attributes.BLOCK_BREAK_SPEED)
+                                .setBaseValue(INSTANT_BREAK_SPEED));
+        input.context.waitFor(client ->
+                client.player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED)
+                        == INSTANT_BREAK_SPEED);
     }
 
     private static void breakIncubator(PlayerInput input, BlockPos core, @Nullable String picture) {

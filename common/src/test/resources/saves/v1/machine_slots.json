@@ -1,0 +1,23 @@
+{
+  "processor": [
+    "water", "input", "test_tube",
+    "output_1", "output_2", "output_3",
+    "output_4", "output_5", "output_6",
+    "output_7", "output_8", "output_9",
+    "filter", "tank", "chip"
+  ],
+  "sequencer": [
+    "drive", "dna_input", "empty_vial_output", "water",
+    "bone_matter", "sugar", "plant_matter", "embryo_input",
+    "synthesis_output", "chip", "tank"
+  ],
+  "egg_printer": [
+    "syringe", "bone_meal", "egg_output", "syringe_output", "chip", "sensor"
+  ],
+  "incubator": [
+    "egg_1", "egg_2", "egg_3",
+    "egg_4", "egg_5", "egg_6",
+    "egg_7", "egg_8", "egg_9",
+    "plant_matter", "bulb", "container"
+  ]
+}

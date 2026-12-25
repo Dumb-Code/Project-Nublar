@@ -132,7 +132,7 @@
   "look": {
     "egg_model": "projectnublar:velociraptor",
     "egg_tint": "#EAD9C9",
-    "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4), the base without the texels that a layer repeats; weights 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8 within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12) keeps one hue, the mean hue of its texels by chroma weight, and rolls at most 2 saturation points from its median after colour_range; equal palettes of one layer are joined into one with the sum of their weights (F1.5 Task 8b, D572, D587, F1.5b Task 17).",
+    "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4), the base without the texels that a layer repeats; weights 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8 within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12) keeps one hue, the mean hue of its texels by chroma weight, and rolls at most 2 saturation points from its median after colour_range; equal palettes of one layer are joined into one with the sum of their weights (F1.5 Task 8b, D572, D587, F1.5b Task 17). P14 exception: the two common palettes of the male yellow layer are wider so Natural changes the Back visibly at colour_range 0.6.",
     "_basis_colour_range": "tuned in playtest (the lead, 2026-12-13)",
     "colour_range": 0.6,
     "_basis_variants": "the Sorna set (B21, D809). model: the rest pose of velociraptor_sorna.geo.json, measured as MODEL_REACH and MODEL_TOP of VelociraptorEntity; bounds_width is two times the reach.",
@@ -167,8 +167,8 @@
         {"hue": [26, 42], "saturation": [32, 50], "lightness": [85, 87], "weight": 1}
       ]},
       {"layer": "yellow", "sex": "male", "median": {"saturation": 51.5, "lightness": 56.7}, "palettes": [
-        {"hue": [36, 37], "saturation": [51, 52], "lightness": [56, 59], "weight": 40},
-        {"hue": [37, 38], "saturation": [51, 52], "lightness": [56, 59], "weight": 40},
+        {"hue": [34, 37], "saturation": [47, 56], "lightness": [50, 67], "weight": 40},
+        {"hue": [37, 40], "saturation": [47, 56], "lightness": [50, 67], "weight": 40},
         {"hue": [33, 40], "saturation": [49, 54], "lightness": [54, 55], "weight": 8},
         {"hue": [33, 40], "saturation": [49, 54], "lightness": [60, 63], "weight": 8},
         {"hue": [27, 43], "saturation": [46, 57], "lightness": [50, 53], "weight": 3},

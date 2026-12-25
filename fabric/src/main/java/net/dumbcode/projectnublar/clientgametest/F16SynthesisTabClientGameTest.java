@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -22,6 +23,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
@@ -45,7 +48,8 @@ import org.jetbrains.annotations.Nullable;
  * outline sits in the centre over the still blue rings, with no cyan fill; the empty arrow points
  * from the syringe slot under it to the empty output slot. The outlined "Upgrades" box at the
  * bottom left holds the empty chip and tank slots. No text is cut ("…") and no text, bar or slot
- * lies on another one.
+ * lies on another one. Behind each amount the blue rings are only faint, so the "100%" of the water
+ * reads at once although a ring crosses it (P39).
  *
  * <p>{@code f16_p1_ready_320}: the same state in the 320 px frame: every part as in {@code
  * f16_p1_ready_351}, closer together; the Bone Matter and Plant Matter amounts move under their
@@ -63,6 +67,18 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
     private static final int WHITE = 0xFFFFFFFF;
     private static final int TEXT_HEIGHT = 9;
     private static final int GLOW_ROOM = 8;
+
+    /** The ring arcs and the logo, and the frame art that covers them behind a number. */
+    private static final Identifier RINGS = Constants.modLoc("textures/gui/center_pieces.png");
+
+    private static final Identifier FRAME = Constants.modLoc("textures/gui/sequencer.png");
+    private static final float RING_RADIUS = 87.5F;
+    private static final int FRAME_HEIGHT = 199;
+
+    /** The share of a ring's light behind a number: the plan's start value for P39. */
+    private static final float RING_LIGHT = 0.35F;
+
+    private static final float LIGHT_TOLERANCE = 0.01F;
     private static final List<String> NAMES =
             List.of("Water", "Sugar", "Bone Matter", "Plant Matter");
 
@@ -209,6 +225,7 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
             }
         }
 
+        requireFaintRings(client, screen, state, texts);
         BeginButton begin = SynthesisScene.begin(screen);
         require(
                 begin.visible
@@ -232,6 +249,56 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
         require(
                 ticks.size() == 4 && ticks.stream().allMatch(tick -> tick.color() == WHITE),
                 "Expected four white ticks: " + ticks);
+    }
+
+    /**
+     * P39: over the rings and under each amount lies a piece of the frame art that leaves about a
+     * third of the ring's light. At least one amount must lie inside the circle of the rings. The
+     * game sorts elements that do not overlap as it likes, so only a ring at the amount counts.
+     */
+    private static void requireFaintRings(
+            Minecraft client, SequencerScreen screen, GuiRenderState state, List<DrawnText> texts) {
+        List<Object> order = SynthesisScene.elements(state);
+        List<BlitRenderState> rings = SynthesisScene.textureBlits(client, state, RINGS);
+        require(!rings.isEmpty(), "The tab draws no rings");
+        List<BlitRenderState> shades =
+                SynthesisScene.textureBlits(client, state, FRAME).stream()
+                        .filter(blit -> hidesMostLight(blit.color()))
+                        .toList();
+        float centreX = SynthesisScene.frameLeft(screen) + SynthesisScene.frameWidth(screen) / 2F;
+        float centreY = screen.topPos() + FRAME_HEIGHT / 2F;
+        int crossed = 0;
+        for (DrawnText line : texts) {
+            if (!line.value().matches("100%|16/16")) {
+                continue;
+            }
+            ScreenRectangle box =
+                    new ScreenRectangle(
+                            line.x(), line.y(), client.font.width(line.value()), TEXT_HEIGHT);
+            int lastRing =
+                    rings.stream()
+                            .filter(ring -> SynthesisScene.boundsOf(ring).overlaps(box))
+                            .mapToInt(order::indexOf)
+                            .max()
+                            .orElse(-1);
+            require(
+                    shades.stream()
+                            .filter(blit -> order.indexOf(blit) > lastRing)
+                            .anyMatch(blit ->
+                                    SynthesisScene.inside(box, SynthesisScene.boundsOf(blit))),
+                    "The rings shine at full light behind " + line.value() + " at " + box);
+            double dx = Math.max(0, Math.max(box.left() - centreX, centreX - box.right()));
+            double dy = Math.max(0, Math.max(box.top() - centreY, centreY - box.bottom()));
+            if (Math.hypot(dx, dy) < RING_RADIUS) {
+                crossed++;
+            }
+        }
+        require(crossed > 0, "No amount lies on the rings: the check of their light is blind");
+    }
+
+    private static boolean hidesMostLight(int colour) {
+        float light = 1 - ARGB.alpha(colour) / 255F;
+        return Math.abs(light - RING_LIGHT) < LIGHT_TOLERANCE;
     }
 
     private static @Nullable DrawnText text(List<DrawnText> texts, String value) {

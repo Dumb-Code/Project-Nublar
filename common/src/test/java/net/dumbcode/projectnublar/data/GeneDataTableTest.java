@@ -173,7 +173,7 @@ class GeneDataTableTest {
     private static final List<String> NEW_DONORS =
             List.of("frog", "camel", "sniffer", "armadillo", "nautilus", "villager");
 
-    /** The most common opaque colour of each wolf variant's vanilla 26.2 texture. */
+    /** The wolf colours after the two close pairs have been separated. */
     private static final Map<String, List<Integer>> WOLF_COATS =
             Map.of(
                     "base", List.of(0xB2B2B2),
@@ -182,8 +182,8 @@ class GeneDataTableTest {
                     "chestnut", List.of(0xE1C0AE),
                     "pale", List.of(0xD3CFCF),
                     "rusty", List.of(0x6B4234),
-                    "snowy", List.of(0xD0D9DA),
-                    "spotted", List.of(0x302F37),
+                    "snowy", List.of(0xFFFFFA),
+                    "spotted", List.of(0xB0672B),
                     "striped", List.of(0xBFA779),
                     "woods", List.of(0x493B2A));
 
@@ -383,7 +383,7 @@ class GeneDataTableTest {
     }
 
     @Test
-    void wolfHasItsVariantPalettes() throws IOException, URISyntaxException {
+    void thePairsOfWolfCoatsAreFarApart() throws IOException, URISyntaxException {
         assertEquals(WOLF_COATS, colours(shippedFiles().get("wolf")));
     }
 

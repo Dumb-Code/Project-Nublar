@@ -49,14 +49,28 @@
               "threshold": 1,
               "model": {
                 "type": "minecraft:model",
-                "model": "projectnublar:egg/round_crack_1"
+                "model": "projectnublar:egg/round_crack_1",
+                "tints": [
+                  {
+                    "type": "minecraft:custom_model_data",
+                    "index": 0,
+                    "default": -1
+                  }
+                ]
               }
             },
             {
               "threshold": 2,
               "model": {
                 "type": "minecraft:model",
-                "model": "projectnublar:egg/round_crack_2"
+                "model": "projectnublar:egg/round_crack_2",
+                "tints": [
+                  {
+                    "type": "minecraft:custom_model_data",
+                    "index": 0,
+                    "default": -1
+                  }
+                ]
               }
             }
           ],

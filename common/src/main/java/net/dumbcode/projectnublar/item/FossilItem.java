@@ -108,7 +108,7 @@ public final class FossilItem extends DNADataItem {
             return Component.translatable("item.projectnublar.fossil_plain");
         }
         return Component.translatable("item.projectnublar.fossil", qualityName(data.getQuality()),
-                data.getFormattedType(), pieceName(data.getFossilPiece()))
+                data.getDonorLabel(), pieceName(data.getFossilPiece()))
                 .withStyle(data.getQuality().getColor());
     }
 
@@ -120,10 +120,14 @@ public final class FossilItem extends DNADataItem {
             super.appendHoverText(stack, context, display, tooltips, flag);
             return;
         }
+        appendSampleTooltip(data, tooltips);
+    }
+
+    static void appendSampleTooltip(DNAData data, Consumer<Component> tooltips) {
         // Empty legacy DNA decodes as a pig with neither a fossil piece nor a quality.
         if (data.getEntityType() != null && (data.getEntityType() != EntityTypes.PIG
                 || data.getFossilPiece() != null || data.getQuality() != null)) {
-            tooltips.accept(data.getFormattedType());
+            tooltips.accept(data.getDonorLabel());
         }
         if (data.getFossilPiece() != null) {
             tooltips.accept(pieceName(data.getFossilPiece()));

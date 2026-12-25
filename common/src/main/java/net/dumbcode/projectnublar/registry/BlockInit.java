@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import dev.architectury.registry.registries.RegistrySupplier;
-import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -12,7 +11,7 @@ import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.HighSecurityElectricFencePostBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.LowSecurityElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
@@ -27,12 +26,13 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
-import net.dumbcode.projectnublar.item.LargeGeneratorItem;
+import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
+import net.dumbcode.projectnublar.machine.LabBlockProperties;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -83,15 +83,6 @@ public class BlockInit {
             MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
                     IncubatorMachine.DEFINITION, IncubatorBlockEntity::new, IncubatorBlock::new);
 
-    /**
-     * The machines that give a pipe with no face the rules of a pipe at a face. The item wrappers
-     * of both loaders ask a machine less for a lookup with no face, so each loader answers it for
-     * these machines itself ({@code MachineItemLookup}). The Sequencer is not one of them: its pipe
-     * GameTest takes the drive and the sample out with no face.
-     */
-    public static final List<MachineRegistration<?>> FACE_RULES_FOR_EVERY_PIPE =
-            List.of(PROCESSOR_MACHINE, EGG_PRINTER, INCUBATOR);
-
     public static DeferredSupplier<Block> ELECTRIC_FENCE = registerBlock("electric_fence",
             properties -> new ElectricFenceBlock(properties.noLootTable().noOcclusion()));
     public static DeferredSupplier<Block> LOW_SECURITY_ELECTRIC_FENCE_POST =
@@ -105,14 +96,17 @@ public class BlockInit {
 
     // Generators (F1.11). The Basic Generator's output and buffer are config values.
     public static DeferredSupplier<Block> BASIC_GENERATOR = registerBlock("basic_generator",
-            properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.BASIC));
+            properties -> new GeneratorBlock(
+                    LabBlockProperties.machine(properties), GeneratorBlock.Kind.BASIC));
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
-            properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.CREATIVE));
-    /** One block and one item for the entire Large Generator. */
-    public static final DeferredSupplier<Block> LARGE_GENERATOR = registerBlock("large_generator",
-            properties -> new LargeGeneratorBlock(properties.noOcclusion()),
-            block -> () -> new LargeGeneratorItem(block.get(),
-                    ItemInit.getItemProperties("large_generator").useBlockDescriptionPrefix()));
+            properties -> new GeneratorBlock(
+                    LabBlockProperties.machine(properties), GeneratorBlock.Kind.CREATIVE));
+    /** The assembled item owns pick block. The block gives the placed parts in code. */
+    public static final DeferredSupplier<Block> ADVANCED_GENERATOR = registerBlock("advanced_generator",
+            properties -> new AdvancedGeneratorBlock(
+                    LabBlockProperties.machine(properties).noOcclusion().noLootTable()),
+            block -> () -> new AdvancedGeneratorItem(block.get(),
+                    ItemInit.getItemProperties("advanced_generator").useBlockDescriptionPrefix()));
 
     public static DeferredSupplier<BlockEntityType<BlockEntityElectricFence>> ELECTRIC_FENCE_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("electric_fence",
@@ -127,15 +121,15 @@ public class BlockInit {
                     () -> new BlockEntityType<>(GeneratorBlockEntity::new,
                             Set.of(BASIC_GENERATOR.get(), CREATIVE_GENERATOR.get())));
     /** Fuel inventory and power source at cell zero. */
-    public static final DeferredSupplier<BlockEntityType<LargeGeneratorBlockEntity>>
-            LARGE_GENERATOR_BLOCK_ENTITY = BLOCK_ENTITIES.register("large_generator",
-                    () -> new BlockEntityType<>(LargeGeneratorBlockEntity::new,
-                            Set.of(LARGE_GENERATOR.get())));
+    public static final DeferredSupplier<BlockEntityType<AdvancedGeneratorBlockEntity>>
+            ADVANCED_GENERATOR_BLOCK_ENTITY = BLOCK_ENTITIES.register("advanced_generator",
+                    () -> new BlockEntityType<>(AdvancedGeneratorBlockEntity::new,
+                            Set.of(ADVANCED_GENERATOR.get())));
     /** The fifteen other conducting cells of the same block. */
-    public static final DeferredSupplier<BlockEntityType<LargeGeneratorPartBlockEntity>>
-            LARGE_GENERATOR_PART_BLOCK_ENTITY = BLOCK_ENTITIES.register("large_generator_part",
-                    () -> new BlockEntityType<>(LargeGeneratorPartBlockEntity::new,
-                            Set.of(LARGE_GENERATOR.get())));
+    public static final DeferredSupplier<BlockEntityType<AdvancedGeneratorPartBlockEntity>>
+            ADVANCED_GENERATOR_PART_BLOCK_ENTITY = BLOCK_ENTITIES.register("advanced_generator_part",
+                    () -> new BlockEntityType<>(AdvancedGeneratorPartBlockEntity::new,
+                            Set.of(ADVANCED_GENERATOR.get())));
 
     // Feeders.
     public static DeferredSupplier<Block> CARNIVORE_FEEDER_ONE = registerBlock("carnivore_feeder_one",
@@ -151,11 +145,13 @@ public class BlockInit {
      * to 0.0.33; {@link IdAliases} maps the old ids of both tiers.
      */
     public static final DeferredSupplier<Block> POWER_CONDUIT = registerBlock("power_cable",
-            properties -> new ConduitBlock(properties.noOcclusion(), ConduitBlock.Tier.COPPER));
+            properties -> new ConduitBlock(
+                    LabBlockProperties.cable(properties).noOcclusion(), ConduitBlock.Tier.COPPER));
     /** The Gold Power Cable, also used to upgrade a placed copper cable. */
     public static final DeferredSupplier<Block> GOLD_POWER_CONDUIT =
             registerBlock("gold_power_cable",
-                    props -> new ConduitBlock(props.noOcclusion(), ConduitBlock.Tier.GOLD));
+                    props -> new ConduitBlock(
+                            LabBlockProperties.cable(props).noOcclusion(), ConduitBlock.Tier.GOLD));
     // The id "power_conduit" is a frozen registry id: chunks save it and no player sees it.
     /** The block entity type shared by both cables, with no ticker or save data. */
     public static final DeferredSupplier<BlockEntityType<ConduitBlockEntity>>

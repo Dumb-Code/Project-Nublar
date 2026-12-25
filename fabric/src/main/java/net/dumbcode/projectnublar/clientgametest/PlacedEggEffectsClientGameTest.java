@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Egg;
+import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggFaces;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Species;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -63,6 +64,15 @@ import org.jetbrains.annotations.Nullable;
  *       part of the husk shows, at the left edge.
  * </ul>
  *
+ * <p>F1.14 P47, with a Velociraptor and a Dilophosaurus, which have one egg model and two colours:
+ *
+ * <ul>
+ *   <li>{@code f114_p47_cracks}: the two eggs side by side with the cracks of stage 3. The dark
+ *       lines on each egg are a darker tone of its own shell.
+ *   <li>{@code f114_p47_bits_velociraptor} and {@code f114_p47_bits_dilophosaurus}: the bits that
+ *       fly from each egg have the colour of its shell in the first picture.
+ * </ul>
+ *
  * <p>The chips of stage 3 and the explosion have no picture. Only 0 to 3 small chips would show,
  * and the puffs of the explosion can hide the egg's bits. The code proves both.
  */
@@ -72,6 +82,13 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
     private static final int HATCH_TICKS = 1200;
     private static final int BREAK_WATCH_TICKS = 10;
     private static final float EXPLOSION_POWER = 3F;
+
+    /** Ticks into a crack stage at which no rock turns the egg. */
+    private static final int REST_TICKS = 15;
+
+    private static final double TINT_SPACING_BLOCKS = 0.6;
+    private static final int NO_TINT = -1;
+    private static final int RGB = 0xFFFFFF;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -90,12 +107,60 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
                 destroy(
                         scene,
                         watch,
-                        "The attack",
-                        "f19_p13_attack",
+                        new Loss("The attack", Species.TRICERATOPS, "f19_p13_attack"),
                         PlacedEggEffectsClientGameTest::attack);
-                destroy(scene, watch, "The explosion", null, (level, egg) -> explode(level));
+                destroy(
+                        scene,
+                        watch,
+                        new Loss("The explosion", Species.TRICERATOPS, null),
+                        (level, egg) -> explode(level));
+                twoTints(scene, watch);
             }
         }
+    }
+
+    /** P47: the cracks and the bits of two species with one egg model and two tints. */
+    private static void twoTints(EggScene scene, Watch watch) {
+        List<Species> species = List.of(Species.VELOCIRAPTOR, Species.DILOPHOSAURUS);
+        List<Egg> eggs = new ArrayList<>();
+        for (int index = 0; index < species.size(); index++) {
+            Vec3 place = SPOT.add((index - 0.5) * TINT_SPACING_BLOCKS, 0, 0);
+            eggs.add(scene.place(species.get(index), place));
+        }
+        scene.freeze();
+        scene.setStage(eggs, 2, REST_TICKS);
+        scene.look(EggScene.rowBox(SPOT, 2, TINT_SPACING_BLOCKS), EggScene.FRONT);
+        Set<Integer> tints = new HashSet<>();
+        List<EggFaces> faces = scene.faces(eggs);
+        for (int index = 0; index < faces.size(); index++) {
+            tints.add(crackTint(eggs.get(index), faces.get(index)));
+        }
+        require(tints.size() == species.size(), "The two species have the tints " + tints);
+        scene.picture("f114_p47_cracks");
+        scene.clear();
+        scene.look(AABB.ofSize(SPOT.add(0, 0.6, 0), 1.6, 1.2, 0.6), EggScene.FRONT);
+        for (Species kind : species) {
+            String picture = "f114_p47_bits_" + kind.id().getPath();
+            destroy(
+                    scene,
+                    watch,
+                    new Loss("The attack on " + kind, kind, picture),
+                    PlacedEggEffectsClientGameTest::attack);
+        }
+    }
+
+    /** Requires the tint of the shell on the dark cracks and none on their light edges. */
+    private static int crackTint(Egg egg, EggFaces faces) {
+        Set<Integer> shell = faces.tints(egg.sprite("shell"));
+        Set<Integer> dark = faces.tints(egg.sprite("crack_2"));
+        Set<Integer> light = faces.tints(egg.sprite("crack_2_highlight"));
+        require(
+                shell.size() == 1
+                        && !shell.contains(NO_TINT)
+                        && dark.equals(shell)
+                        && light.equals(Set.of(NO_TINT)),
+                egg + " has the shell " + shell + ", the cracks " + dark + " and edges " + light);
+        return shell.iterator().next();
     }
 
     /** P6, P7 and P8: the taps, the two cracks and the chips of stage 3. */
@@ -127,7 +192,7 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
         require(
                 third.chipTicks() == 3,
                 "Chips fly at " + third.chipTicks() + " of the 3 rocks of stage 3");
-        third.requireShellChips(egg);
+        third.requireShellChips(egg, shellTint(scene, egg));
         scene.clear();
     }
 
@@ -140,12 +205,13 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
     private static void hatch(EggScene scene, Watch watch) {
         Egg egg = scene.sure(scene.place(Species.VELOCIRAPTOR, SPOT));
         UUID baby = EggHatch.babyId(egg.id());
+        int tint = shellTint(scene, egg);
         watch.reset();
         scene.setAge(egg, HATCH_TICKS - 10, HATCH_TICKS);
         Beat beat = watch.run(timeOfAge(scene, egg, HATCH_TICKS + 10), "f19_p09_hatch");
         beat.require("The hatch", SoundEvents.SNIFFER_EGG_CRACK, 1);
         beat.require("The hatch", SoundEvents.SNIFFER_EGG_HATCH, 1);
-        beat.requireShellChips(egg);
+        beat.requireShellChips(egg, tint);
         scene.world
                 .getServer()
                 .runOnServer(server -> {
@@ -156,14 +222,16 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
     }
 
     /** P13: the break sound and shell bits; no egg, no item and no baby stays. */
-    private static void destroy(
-            EggScene scene, Watch watch, String cause, @Nullable String picture, Harm harm) {
-        Egg egg = scene.place(Species.TRICERATOPS, SPOT);
+    private static void destroy(EggScene scene, Watch watch, Loss loss, Harm harm) {
+        String cause = loss.cause();
+        Egg egg = scene.place(loss.species(), SPOT);
+        int tint = shellTint(scene, egg);
         watch.reset();
         scene.world.getServer().runOnServer(server -> harm.act(server.overworld(), egg));
-        Beat beat = watch.run(scene.onServer(Level::getGameTime) + BREAK_WATCH_TICKS, picture);
+        Beat beat =
+                watch.run(scene.onServer(Level::getGameTime) + BREAK_WATCH_TICKS, loss.picture());
         beat.require(cause, SoundEvents.TURTLE_EGG_BREAK, 1);
-        beat.requireShellChips(egg);
+        beat.requireShellChips(egg, tint);
         scene.world
                 .getServer()
                 .runOnServer(server -> {
@@ -178,6 +246,13 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
                             cause + " left the items " + items + " and the animals " + babies);
                 });
         scene.clear();
+    }
+
+    /** Returns the colour that the drawn egg gives its shell. */
+    private static int shellTint(EggScene scene, Egg egg) {
+        Set<Integer> tints = scene.faces(List.of(egg)).getFirst().tints(egg.sprite("shell"));
+        require(tints.size() == 1, egg + " has a shell with the tints " + tints);
+        return tints.iterator().next() & RGB;
     }
 
     private static void requireNoEgg(ServerLevel level) {
@@ -207,6 +282,15 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
                 Level.ExplosionInteraction.NONE);
     }
 
+    /**
+     * One egg that breaks.
+     *
+     * @param cause what breaks it, for a failure
+     * @param species what the egg holds
+     * @param picture the name of the picture of its bits, or null for none
+     */
+    private record Loss(String cause, Species species, @Nullable String picture) {}
+
     /** What destroys the egg, on the server thread. */
     @FunctionalInterface
     private interface Harm {
@@ -219,8 +303,13 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
      * @param sounds the sounds that started, in their order
      * @param chipTicks the ticks in which new item bits appeared
      * @param chipSprites the sprites of those bits
+     * @param chipColours the colours of those bits as they are drawn, with no opacity
      */
-    private record Beat(List<Identifier> sounds, int chipTicks, Set<Identifier> chipSprites) {
+    private record Beat(
+            List<Identifier> sounds,
+            int chipTicks,
+            Set<Identifier> chipSprites,
+            Set<Integer> chipColours) {
         /** Requires that this sound started exactly so many times. */
         void require(String when, SoundEvent sound, int times) {
             int heard = Collections.frequency(this.sounds, sound.location());
@@ -237,11 +326,14 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
                             + this.sounds);
         }
 
-        /** Requires item bits, all with the sprite of the egg's shell. */
-        void requireShellChips(Egg egg) {
+        /** Requires item bits, all with the sprite and the colour of the egg's shell. */
+        void requireShellChips(Egg egg, int tint) {
             MachineAssemblyClientGameTest.require(
                     this.chipSprites.equals(Set.of(egg.sprite("shell"))),
                     egg + " gives bits of " + this.chipSprites + ", not of its shell");
+            MachineAssemblyClientGameTest.require(
+                    this.chipColours.equals(Set.of(tint)),
+                    egg + " gives bits in " + this.chipColours + ", its shell has " + tint);
         }
     }
 
@@ -257,6 +349,7 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
         private final EggScene scene;
         private final List<Identifier> sounds = new ArrayList<>();
         private final Set<Identifier> chipSprites = new HashSet<>();
+        private final Set<Integer> chipColours = new HashSet<>();
         private final Set<Particle> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         private int chipTicks;
 
@@ -283,6 +376,7 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
             this.scene.context.runOnClient(client -> {
                 this.sounds.clear();
                 this.chipSprites.clear();
+                this.chipColours.clear();
                 this.seen.addAll(chips(client));
                 this.chipTicks = 0;
             });
@@ -307,15 +401,21 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
             return this.scene.context.computeOnClient(client -> {
                 readChips(client);
                 return new Beat(
-                        List.copyOf(this.sounds), this.chipTicks, Set.copyOf(this.chipSprites));
+                        List.copyOf(this.sounds),
+                        this.chipTicks,
+                        Set.copyOf(this.chipSprites),
+                        Set.copyOf(this.chipColours));
             });
         }
 
         private boolean readChips(Minecraft client) {
             boolean fresh = false;
-            for (Particle chip : chips(client)) {
+            for (BreakingItemParticle chip : chips(client)) {
                 if (this.seen.add(chip)) {
                     this.chipSprites.add(sprite(chip));
+                    DrawnPuff drawn = DrawnPuff.at(client, chip, 1);
+                    require(drawn != null, "A bit is not drawn");
+                    this.chipColours.add(drawn.rgb());
                     fresh = true;
                 }
             }
@@ -325,8 +425,8 @@ public final class PlacedEggEffectsClientGameTest implements FabricClientGameTes
             return fresh;
         }
 
-        private static List<Particle> chips(Minecraft client) {
-            List<Particle> found = new ArrayList<>();
+        private static List<BreakingItemParticle> chips(Minecraft client) {
+            List<BreakingItemParticle> found = new ArrayList<>();
             Map<?, ?> groups = (Map<?, ?>) read(ENGINE_GROUPS, client.particleEngine);
             for (Object group : groups.values()) {
                 for (Object particle : (Collection<?>) read(GROUP_PARTICLES, group)) {

@@ -1,10 +1,6 @@
 {
   "values": [
     "minecraft:dripstone_caves",
-    "minecraft:lush_caves",
-    {
-      "id": "#c:is_cave",
-      "required": false
-    }
+    "minecraft:lush_caves"
   ]
 }

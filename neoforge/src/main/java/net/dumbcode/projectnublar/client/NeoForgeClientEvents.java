@@ -6,7 +6,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
-import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
+import net.dumbcode.projectnublar.client.machine.AdvancedGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.particle.EggShellBitParticle;
 import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
@@ -30,7 +31,6 @@ import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -82,6 +82,8 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ParticleInit.DUST_PUFF.get(), DustPuffParticle.Provider::new);
+        event.registerSpriteSet(
+                ParticleInit.EGG_SHELL_BIT.get(), sprites -> new EggShellBitParticle.Provider());
         VehicleClientInit.registerParticles(new VehicleClientInit.ParticleRegistrar() {
             @Override
             public <T extends ParticleOptions> void register(
@@ -104,18 +106,13 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the machine dye tints. The Sequencer and Egg Printer darken without power.
+     * Registers the paint of the Basic Generator's dyed frame.
      *
      * @param event the block tint registration event
      */
     @SubscribeEvent
     public static void registerMachineTints(RegisterColorHandlersEvent.BlockTintSources event) {
-        MachineDyeTint tint = MachineDyeTint.body(
-                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
-        event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
-        event.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
-                BlockInit.EGG_PRINTER.block().get());
-        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client())),
                 BlockInit.BASIC_GENERATOR.get());
     }
 
@@ -139,8 +136,8 @@ public final class NeoForgeClientEvents {
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
-        event.registerBlockEntityRenderer(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
-                LargeGeneratorRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get(),
+                AdvancedGeneratorRenderer::new);
     }
 
     /**

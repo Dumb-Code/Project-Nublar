@@ -4,6 +4,7 @@ import com.mojang.serialization.DynamicOps;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
@@ -19,14 +20,16 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
-import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -37,10 +40,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -52,6 +57,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -125,9 +131,10 @@ import java.util.function.Consumer;
  * only, and the 1.20.1 energy library did reach those blocks.
  */
 public class GeneratorBlockEntity extends SyncingContainerBlockEntity
-        implements BalmEnergyStorageProvider, HoverInfoProvider, PowerSource {
+        implements WorldlyContainer, BalmContainerProvider, BalmEnergyStorageProvider,
+        HoverInfoProvider, PowerSource {
     // The compiler inlines the mod name, keeping this package independent of the root logger field.
-    private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
+    static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
     /** The language key of the hover box state of a generator that makes energy, "Burning". */
     public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
@@ -196,8 +203,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     private final GeneratorRules rules;
     private final NonNullList<ItemStack> fuel;
+    private final int[] fuelSlots;
     private CompoundTag added = new CompoundTag();
     private MachineDye dye = MachineDye.NONE;
+    private boolean checkDyeAfterLoad;
     private final List<OutsideNeighbour> neighbours = new ArrayList<>(DIRECTIONS.length);
     private final List<OutsideNeighbour> outsideTargets = new ArrayList<>();
     private boolean neighboursKnown;
@@ -276,6 +285,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         super(type, pos, state);
         this.rules = Objects.requireNonNull(rules);
         this.fuel = NonNullList.withSize(rules.fuelSlots(), ItemStack.EMPTY);
+        this.fuelSlots = new int[rules.fuelSlots()];
+        for (int slot = 0; slot < this.fuelSlots.length; slot++) {
+            this.fuelSlots[slot] = slot;
+        }
         this.switchedOff = rules.startsOff();
         this.sounds = new GeneratorSounds(rules.sounds());
     }
@@ -324,8 +337,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected int menuValue(int index) {
         return switch (index) {
             // The menu can open before the first tick has made the buffer.
-            case GeneratorMenu.STORED_ENERGY -> getEnergyStorage().getEnergy();
-            case GeneratorMenu.CAPACITY -> getEnergyStorage().getCapacity();
+            case GeneratorMenu.STORED_ENERGY -> buffer().getEnergy();
+            case GeneratorMenu.CAPACITY -> buffer().getCapacity();
             case GeneratorMenu.BURN_TICKS_LEFT -> this.burnTicksLeft;
             case GeneratorMenu.LIT_ITEM_BURN_TICKS -> this.litItemBurnTicks;
             case GeneratorMenu.SWITCHED_ON -> isSwitchedOn() ? 1 : 0;
@@ -379,6 +392,23 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected void readShown(ValueInput input) {
     }
 
+    /** Restores the container name and applies the paint from a placed generator item. */
+    @Override
+    protected void applyImplicitComponents(DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        DyeColor body = components.get(DataComponentInit.BODY_DYE.get());
+        if (body != null && !isCreative()) {
+            setDye(dye().with(MachineDye.Zone.BODY, body));
+        }
+    }
+
+    /** Supplies the paint alongside the container components for the block loot table. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        components.set(DataComponentInit.BODY_DYE.get(), dye().body());
+    }
+
     /** Returns the body colour, or the last colour received on the client. */
     public MachineDye dye() {
         return this.dye;
@@ -396,8 +426,25 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.dye = dye;
         if (this.level != null && !this.level.isClientSide()) {
             markForSave();
-            sendUpdate(this.level, this.worldPosition);
+            if (!updateDyed(this.level)) {
+                // A change from one dye to another keeps the same block model.
+                sendUpdate(this.level, this.worldPosition);
+            }
         }
+    }
+
+    /** A change of model already sends the colour with the new state. */
+    private boolean updateDyed(Level level) {
+        BlockState state = getBlockState();
+        boolean dyed = this.dye.body() != null;
+        if (!state.hasProperty(GeneratorBlock.DYED)
+                || state.getValue(GeneratorBlock.DYED) == dyed) {
+            return false;
+        }
+        level.setBlock(this.worldPosition, state.setValue(GeneratorBlock.DYED, dyed),
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        this.blockUpdatesSent++;
+        return true;
     }
 
     /**
@@ -428,7 +475,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         output.putInt(BURN_TICKS_LEFT_TAG, this.burnTicksLeft);
         output.putInt(LIT_ITEM_BURN_TICKS_TAG, this.litItemBurnTicks);
-        output.putInt(ENERGY_TAG, getEnergyStorage().getEnergy());
+        output.putInt(ENERGY_TAG, buffer().getEnergy());
         output.putLong(LAST_BURN_GAME_TIME_TAG, this.lastBurnGameTime);
         output.putBoolean(TRIPPED_TAG, this.tripped);
         output.putBoolean(SWITCHED_OFF_TAG, this.switchedOff);
@@ -488,29 +535,32 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
         this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, this.rules.startsOff());
         BlockState state = getBlockState();
+        // A save can load before the chunk has installed this block entity.
+        this.checkDyeAfterLoad = syncedEnergy.isEmpty() && state.hasProperty(GeneratorBlock.DYED);
         this.burning = state.hasProperty(GeneratorBlock.LIT)
                 ? state.getValue(GeneratorBlock.LIT)
                 : !isCreative() && added().getBooleanOr(BURNING_TAG, false);
-        EnergyStorage storage = getEnergyStorage();
+        EnergyStorage storage = buffer();
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
         loadAdded(added());
         // The rear door can be visible in a chunk that never gets a first server tick.
-        if (this.rules == GeneratorRules.LARGE && syncedEnergy.isEmpty()) {
+        if (this.rules == GeneratorRules.ADVANCED && syncedEnergy.isEmpty()) {
+            // A core taking its save keeps the load and loss reported at its new position.
             this.syncedEnergy = storage.getEnergy();
             this.syncedBurning = this.burning;
         } else {
             this.syncedEnergy = syncedEnergy.orElse(0);
             this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
+            this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
+            this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
+            this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         }
-        // The Large Generator's renderer reads the dye itself and has no block tint.
-        if (this.rules != GeneratorRules.LARGE && this.level != null && this.level.isClientSide()
+        // The Advanced Generator's renderer reads the dye itself and has no block tint.
+        if (this.rules != GeneratorRules.ADVANCED && this.level != null && this.level.isClientSide()
                 && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
             // Rebuild the section so the frame shows the new colour.
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
-        this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
-        this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
-        this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         this.fuelDisplay.read(input);
         readShown(input);
         this.syncsRead++;
@@ -546,8 +596,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * the rules when the buffer is made. The Creative Generator holds
      * {@value #CREATIVE_CAPACITY_FE} FE. Neither accepts energy from outside.
      */
-    @Override
-    public EnergyStorage getEnergyStorage() {
+    public final EnergyStorage buffer() {
         if (this.energyStorage == null) {
             this.energyStorage = isCreative()
                     ? new GeneratorEnergyStorage(CREATIVE_CAPACITY_FE, CREATIVE_CAPACITY_FE)
@@ -555,6 +604,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
                             this.rules.outputFePerTick().getAsInt());
         }
         return this.energyStorage;
+    }
+
+    @Override
+    public EnergyStorage getEnergyStorage() {
+        return buffer();
     }
 
     /**
@@ -569,6 +623,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         long gameTime = level.getGameTime();
+        if (this.checkDyeAfterLoad) {
+            this.checkDyeAfterLoad = false;
+            updateDyed(level);
+            state = getBlockState();
+        }
         long elapsedTicks = gameTime - this.lastBurnGameTime;
         this.lastBurnGameTime = gameTime;
         if (isCreative()) {
@@ -601,7 +660,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     @Override
     public int energyOnOfferFe() {
-        return Math.min(getEnergyStorage().getEnergy(), ratedOutputFePerTick());
+        return Math.min(buffer().getEnergy(), ratedOutputFePerTick());
     }
 
     /**
@@ -610,13 +669,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     @Override
     public void leaveForOutside(int amountFe) {
-        this.keptForNetworkFe = Math.max(0, getEnergyStorage().getEnergy() - Math.max(0, amountFe));
+        this.keptForNetworkFe = Math.max(0, buffer().getEnergy() - Math.max(0, amountFe));
     }
 
     /** Takes the energy out of the buffer; the change marks the chunk for saving. */
     @Override
     public void sendFe(int amountFe) {
-        EnergyStorage storage = getEnergyStorage();
+        EnergyStorage storage = buffer();
         int stored = storage.getEnergy();
         if (amountFe < 0 || amountFe > stored) {
             throw new IllegalArgumentException("the generator at " + this.worldPosition
@@ -803,7 +862,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * Gives the hover box the name, state, load, optional line loss, fuel time for a fuel
      * generator and stored energy. The clocks and energy come from the last sync.
      *
-     * @implSpec Calls shownStateKey once and hoverFuelTimeText for a fuel generator.
+     * @implSpec Calls hoverStateLine once and hoverFuelTimeText for a fuel generator.
      *     The overload and the tripped line use the fault colour.
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the fuel time of a burning generator
@@ -811,10 +870,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
         lines.accept(getBlockState().getBlock().getName());
-        String state = shownStateKey();
-        MutableComponent stateLine = Component.translatable(state);
-        lines.accept(OVERLOAD_KEY.equals(state) || LargeGeneratorDisplay.TRIPPED_KEY.equals(state)
-                ? stateLine.withColor(FAULT_COLOUR) : stateLine);
+        lines.accept(hoverStateLine(gameTime));
         lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
                 this.loadSupplyFePerTick).withColor(DETAIL_COLOUR));
         if (this.lineLossPercent > 0) {
@@ -833,12 +889,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Returns the single state line's translation key.
+     * Returns the state line at the hover box's display time.
      *
      * @implSpec Uses the F1.11 priority of off, overload, burning and idle.
      */
-    protected String shownStateKey() {
-        return stateKey(this.switchedOff, this.tripped, isBurning());
+    protected Component hoverStateLine(long gameTime) {
+        String state = stateKey(this.switchedOff, this.tripped, isBurning());
+        MutableComponent line = Component.translatable(state);
+        return OVERLOAD_KEY.equals(state) ? line.withColor(FAULT_COLOUR) : line;
     }
 
     /**
@@ -934,7 +992,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * @implSpec Reads the live buffer at the sync check.
      */
     protected int shownEnergyFe() {
-        return getEnergyStorage().getEnergy();
+        return buffer().getEnergy();
     }
 
     /**
@@ -956,7 +1014,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         int stored = shownEnergyFe();
         long gameTime = level.getGameTime();
         boolean energyDue = energySyncDue(this.syncedEnergy, stored,
-                getEnergyStorage().getCapacity(), gameTime - this.lastEnergySyncTime);
+                buffer().getCapacity(), gameTime - this.lastEnergySyncTime);
         boolean fuelDue = !isCreative() && this.fuelDisplay.refresh(level.fuelValues(),
                 this.fuel, this.rules, this.burnTicksLeft, this.litItemBurnTicks, this.burning,
                 gameTime);
@@ -1075,10 +1133,32 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
     }
 
-    /** Returns true for fuel only ({@link FuelValues#isFuel}); hoppers obey it too. */
+    @Override
+    public final Container getContainer() {
+        return this;
+    }
+
+    /** Returns the same slots on every face. Callers must leave the shared array unchanged. */
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return this.fuelSlots;
+    }
+
+    /** Accepts furnace fuel only in a generator that burns it. */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return this.level != null && this.level.fuelValues().isFuel(stack);
+        return this.level != null && !isCreative() && this.level.fuelValues().isFuel(stack);
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        return canPlaceItem(slot, stack);
+    }
+
+    /** Keeps fuel in the generator. A pipe can take the bucket as soon as the lava lights. */
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return this.level != null && !this.level.fuelValues().isFuel(stack);
     }
 
     /** Returns true while the generator stands and the player is in the vanilla reach of it. */
@@ -1243,7 +1323,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * kept for the network's next feed ({@link #keptForNetworkFe}).
      */
     private void generate(long amount) {
-        EnergyStorage storage = getEnergyStorage();
+        EnergyStorage storage = buffer();
         int stored = storage.getEnergy();
         int after = (int) Math.min(storage.getCapacity(), stored + amount);
         storage.setEnergy(after);
@@ -1260,7 +1340,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int outsideShareFe() {
         return this.tripped
                 ? 0
-                : Math.max(0, getEnergyStorage().getEnergy() - this.keptForNetworkFe);
+                : Math.max(0, buffer().getEnergy() - this.keptForNetworkFe);
     }
 
     /** One position outside the generator and the face of that block towards the generator. */
@@ -1346,7 +1426,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             int accepted = Math.clamp(Services.PLATFORM.insertEnergy(level, target.pos(),
                     target.face(), left, false), 0, left);
             if (accepted > 0) {
-                EnergyStorage storage = getEnergyStorage();
+                EnergyStorage storage = buffer();
                 storage.setEnergy(storage.getEnergy() - accepted);
                 left -= accepted;
             }

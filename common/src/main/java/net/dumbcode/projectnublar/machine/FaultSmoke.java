@@ -23,16 +23,23 @@ final class FaultSmoke {
      * 1501), to look at in game.
      */
     private static final int PARTICLES_PER_PUFF = 8;
-    /**
-     * The spread of a puff's particles around its centre, in blocks, across the two horizontal
-     * axes. A start value: vanilla's lava fizz scatters its smoke over one block.
-     */
-    private static final double PUFF_SPREAD_BLOCKS = 0.25;
+    // "Extracting DNA 100 %" has 17 glyphs at most six pixels wide, plus three
+    // four-pixel spaces. The frame, dot and gaps add 18 pixels. Allow 132 in all.
+    private static final int HALF_PANEL_PIXELS = 66;
+    // The server has no camera. At 110 degrees, six screen pixels per five font
+    // pixels on a 480-pixel screen need tan(55 degrees) / 200 blocks per pixel
+    // for each block of depth.
+    private static final double HALF_WIDTH_PER_BLOCK =
+            HALF_PANEL_PIXELS * Math.tan(Math.toRadians(55)) / 200;
+    private static final double PARTICLE_RADIUS = 0.375;
+    /** Start value. Keep the puff within one block of the machine's outline. */
+    private static final double MAX_GAP = 1;
+    private static final double PANEL_ABOVE_TOP = 0.5;
     /**
      * How far above the top of the machine a puff starts, in blocks. A start value: vanilla's
      * lava fizz starts its smoke 0.2 above the block.
      */
-    private static final double PUFF_HEIGHT_BLOCKS = 0.2;
+    private static final double HEIGHT_ABOVE_TOP = 0.2;
     /** The particles' speed: none, as in vanilla's lava fizz; large smoke rises on its own. */
     private static final double PUFF_SPEED = 0.0;
     /** The game time of no pending power loss. */
@@ -44,6 +51,8 @@ final class FaultSmoke {
     private int lossPuffsDone;
     /** True when the puff of the power back has not gone out yet. */
     private boolean backPuffDue;
+
+    FaultSmoke() {}
 
     /**
      * Starts the puffs of a power loss: the first is due now.
@@ -90,9 +99,8 @@ final class FaultSmoke {
     }
 
     /**
-     * Sends one puff to the players who see it: one {@code sendParticles} of
-     * {@code minecraft:large_smoke}, centred over the machine's footprint, just above its top
-     * row.
+     * Sends one puff beside the panel to each player who can see it. The client scatters a
+     * nonzero spread on a Gaussian curve with no limit. Start every particle at the vent.
      *
      * @param level   the machine's level
      * @param machine the master's block
@@ -102,10 +110,50 @@ final class FaultSmoke {
     static void send(ServerLevel level, MachineBlock machine, BlockPos master, Direction facing) {
         // The last cell is the corner of the footprint across from the master, for any facing.
         BlockPos far = machine.cellPos(master, facing, machine.definition().cellCount() - 1);
+        var players = level.players();
+        for (int i = 0; i < players.size(); i++) {
+            var player = players.get(i);
+            send(master, far, facing, player.getX(), player.getEyeY(), player.getZ(),
+                    (x, y, z, count, spreadX, spreadY, spreadZ, speed) ->
+                            level.sendParticles(player, ParticleTypes.LARGE_SMOKE, false, false,
+                                    x, y, z, count, spreadX, spreadY, spreadZ, speed));
+        }
+    }
+
+    /**
+     * Places the puff along the front of the machine, to the viewer's right and so away from the
+     * left-aligned bars. It stays in the line of a row of machines and out of a wall behind them.
+     * The panels draw a little nearer to the player and hide it, seen from the front up to about 30
+     * degrees to a side. Seen along the front, the puff is on the far side of the machine.
+     */
+    static void send(BlockPos master, BlockPos far, Direction facing, double eyeX, double eyeY,
+            double eyeZ, PuffSink particles) {
         double x = (master.getX() + far.getX() + 1) / 2.0;
         double z = (master.getZ() + far.getZ() + 1) / 2.0;
-        double y = Math.max(master.getY(), far.getY()) + 1 + PUFF_HEIGHT_BLOCKS;
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y, z, PARTICLES_PER_PUFF,
-                PUFF_SPREAD_BLOCKS, 0.0, PUFF_SPREAD_BLOCKS, PUFF_SPEED);
+        double top = Math.max(master.getY(), far.getY()) + 1;
+        double dx = x - eyeX;
+        double dz = z - eyeZ;
+        double across = Math.hypot(dx, dz);
+        boolean alongX = facing.getAxis() == Direction.Axis.Z;
+        double toRight = alongX ? -dz : dx;
+        double away = alongX ? dx : dz;
+        double way = Math.copySign(1, Math.abs(toRight) >= across / 2 ? toRight : away);
+
+        int side = alongX ? far.getX() - master.getX() : far.getZ() - master.getZ();
+        double edge = (Math.abs(side) + 1) / 2.0;
+        double rise = Math.max(Math.abs(top + PANEL_ABOVE_TOP - eyeY),
+                Math.abs(top + HEIGHT_ABOVE_TOP - eyeY));
+        double halfPanel = Math.hypot(across, rise) * HALF_WIDTH_PER_BLOCK;
+        double offset = Math.min(halfPanel + PARTICLE_RADIUS, edge + MAX_GAP);
+        particles.send(x + (alongX ? way * offset : 0), top + HEIGHT_ABOVE_TOP,
+                z + (alongX ? 0 : way * offset),
+                PARTICLES_PER_PUFF, 0, 0, 0, PUFF_SPEED);
+    }
+
+    /** The particle arguments for one player. */
+    @FunctionalInterface
+    interface PuffSink {
+        void send(double x, double y, double z, int count, double spreadX, double spreadY,
+                double spreadZ, double speed);
     }
 }

@@ -14,6 +14,7 @@ import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.CappedShares;
 import net.dumbcode.projectnublar.power.rule.ConduitLoss;
@@ -21,6 +22,7 @@ import net.dumbcode.projectnublar.power.rule.FlickerGuard;
 import net.dumbcode.projectnublar.power.rule.LineLossSplit;
 import net.dumbcode.projectnublar.power.rule.OverloadRule;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -62,10 +64,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p><b>Overload.</b> Each sums pass applies {@link OverloadRule}. Supply counts the rated output
  * of sources that are switched on, have fuel and keep no trip. A Basic Generator's trip counts
- * toward a network trip and its supply counts toward restart. A Large Generator that keeps a trip
- * waits for the player. With trips enabled and zero supply, a loaded source that keeps its trip
- * holds the other buffers too. An open network or one with a generator away shares a short supply
- * without starting a trip. A tripped network can restart even while open or partly away.
+ * toward a network trip and its supply counts toward restart. A Advanced Generator that keeps a
+ * trip waits for the player. With trips enabled and zero supply, a loaded source that keeps its
+ * trip holds the other buffers too. An open network or one with a generator away shares a short
+ * supply without starting a trip. A tripped network can restart even while open or partly away.
  *
  * <p>With {@code power.overload_trips} on, a closed network with every generator present and a load
  * above positive supply can ride on reserves unless already tripped. Without a reserve it trips
@@ -87,8 +89,8 @@ import org.jetbrains.annotations.Nullable;
  * computes its sums again when it leaves grid memory, and when it becomes open or partly away or
  * stops being so (the overload rule changes). A network built from the conductors of a powered
  * network starts powered, so a network built again while its generator is away keeps the flag too.
- * A machine keeps no flag: with no energy coming in, it runs on its own charge for at most {@code
- * power.unpowered_run_ticks}.
+ * A machine saves the last line state. Work still needs energy, so without a feed it runs on its
+ * own charge for at most {@code power.unpowered_run_ticks}.
  *
  * <p>Game-thread only.
  */
@@ -105,6 +107,7 @@ public final class PowerNetwork {
     private final int id;
     private final LongArrayList conductors = new LongArrayList();
     private final ByteArrayList tiers = new ByteArrayList();
+    private final ByteArrayList links = new ByteArrayList();
     private final LongArrayList sources = new LongArrayList();
     private final BooleanArrayList starts = new BooleanArrayList();
     private ConduitPaths.Start[] startCandidates = NO_STARTS;
@@ -248,6 +251,11 @@ public final class PowerNetwork {
         return this.contacts.containsKey(pos);
     }
 
+    /** A different master at the same contact can leave the old master without a line. */
+    boolean contactMoved(long pos, long endpoint) {
+        return this.contacts.getOrDefault(pos, endpoint) != endpoint;
+    }
+
     /** Returns true while a conductor reaches toward a position in a chunk that is not loaded. */
     public boolean isOpen() {
         return !this.openEnds.isEmpty();
@@ -332,14 +340,28 @@ public final class PowerNetwork {
         return this.openEnds;
     }
 
-    /** Adds a conductor. Only the generator's core joins the list of sources. */
-    void addConductor(long pos, byte tier) {
+    /** Adds a conductor and returns its slot. Only the core of a generator is a source. */
+    int addConductor(long pos, byte tier) {
+        int slot = this.conductors.size();
         this.conductors.add(pos);
         this.tiers.add(tier);
+        this.links.add((byte) 0);
         this.pathsDirty = true;
         if (tier == ConduitPaths.GENERATOR) {
             this.sources.add(pos);
             this.starts.add(false);
+        }
+        return slot;
+    }
+
+    /** Adds a loaded link. Removing a conductor or contact rebuilds the affected network. */
+    void link(int slot, Direction side) {
+        byte old = this.links.getByte(slot);
+        byte updated = (byte) (old | ConduitPaths.bit(side));
+        if (old != updated) {
+            this.links.set(slot, updated);
+            this.pathsDirty = true;
+            this.sumsDirty = true;
         }
     }
 
@@ -356,6 +378,7 @@ public final class PowerNetwork {
         if (!this.contacts.containsKey(pos) || this.contacts.get(pos) != endpoint) {
             this.contacts.put(pos, endpoint);
             this.pathsDirty = true;
+            this.sumsDirty = true;
         }
     }
 
@@ -378,6 +401,7 @@ public final class PowerNetwork {
     void adopt(PowerNetwork other) {
         this.conductors.addAll(other.conductors);
         this.tiers.addAll(other.tiers);
+        this.links.addAll(other.links);
         this.sources.addAll(other.sources);
         this.starts.addAll(other.starts);
         for (int i = 0; i < other.endpoints.size(); i++) {
@@ -722,11 +746,10 @@ public final class PowerNetwork {
     /** Covers this feed's shortfall or ends the ride before delivery. */
     private long addRideOffer(ServerLevel level, BlockPos.MutableBlockPos cursor, long offer) {
         long need = OverloadRule.rideNeedFe(this.loadFePerTick, offer);
-        if (need == 0) {
-            return offer;
-        }
+        long reserve = 0;
         for (int i = 0; i < this.tickSources.length; i++) {
             this.reserves[i] = rideReserveFe(this.tickSources[i]);
+            reserve += this.reserves[i];
         }
         if (CappedShares.split(need, this.reserves, this.extras) > 0) {
             this.riding = false;
@@ -741,8 +764,16 @@ public final class PowerNetwork {
             return remaining;
         }
 
+        // This feed is paid. Each further full deficit buys one more tick before the trip.
+        // A stopped buffer can cover this feed, but it adds nothing to the rated supply.
+        long deficit = this.loadFePerTick - this.supplyFePerTick;
+        int ticks = (int) Math.min(Integer.MAX_VALUE, 1 + (reserve - need) / deficit);
         for (int i = 0; i < this.offers.length; i++) {
             this.offers[i] += this.extras[i];
+            PowerSource source = this.tickSources[i];
+            if (source != null) {
+                source.showTripIn(ticks);
+            }
         }
         return offer + need;
     }
@@ -784,6 +815,7 @@ public final class PowerNetwork {
         ConduitPaths.compute(
                 this.conductors,
                 this.tiers,
+                this.links,
                 this.sources,
                 this.starts,
                 this.contacts,
@@ -791,11 +823,14 @@ public final class PowerNetwork {
                 results);
     }
 
+    /** Another line dropped a shared endpoint. Report the combined state after the feed. */
+    void requestConsumerUpdate() {
+        this.consumersToTell = true;
+    }
+
     /**
-     * Tells each consumer of the network whether it is powered, when the flag or the members
-     * changed since the last time: true while this network or any other network that has the
-     * consumer as an endpoint is powered ({@link PowerNetworkManager#isEndpointPowered}). A network
-     * in grid memory tells nothing and keeps the news for later. The manager calls it after every
+     * Tells each consumer the state of its lines when power or membership changes. A network in
+     * grid memory tells nothing and keeps the news for later. The manager calls it after every
      * network fed.
      *
      * @param level the network's level
@@ -811,7 +846,7 @@ public final class PowerNetwork {
         for (int i = 0; i < this.endpoints.size(); i++) {
             long pos = this.endpoints.getLong(i);
             if (blockEntityAt(level, pos, cursor) instanceof PowerConsumer consumer) {
-                consumer.powerChanged(this.powered || manager.isEndpointPowered(pos));
+                consumer.powerLineChanged(this.powered ? PowerLine.LIT : manager.lineAt(pos));
             }
         }
     }

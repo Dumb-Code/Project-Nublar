@@ -3,9 +3,12 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.block.entity.SequencerMachine.SEQUENCE_TASK;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.client.machine.ScreenState;
+import net.dumbcode.projectnublar.client.sequencer.screens.ScreenSqueeze;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ScreenFrames.Meter;
@@ -54,6 +57,11 @@ import net.minecraft.core.BlockPos;
  *   <li>{@code f12_p6_working_return_loaded}: the monitor bar is green over about 4 or 5 of its 13
  *       pixels and the left column over about 1 of 3: the kept quarter of the run plus the 2 s of
  *       work since the return, about 35 %.
+ *   <li>{@code f114_short_cut_closing}: the third cut, 5 ticks old: each screen is a low bright
+ *       band across its whole width. {@code f114_short_cut_back}: the first frame after the power
+ *       is back: a bright band again, about three quarters as wide, no black glass and no dot.
+ *       {@code f114_short_cut_open}: the whole picture, with the bars at least as full as before
+ *       the cut (P28).
  * </ul>
  */
 public final class SequencerPowerMotionClientGameTest implements FabricClientGameTest {
@@ -74,6 +82,16 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
     private static final int KEPT_SHARE_DENOMINATOR = 4;
 
     private static final int SYNC_TIMEOUT_TICKS = 80;
+
+    /** The age of the short cut when the power is back: the picture still closes. */
+    private static final int SHORT_CUT_TICKS = 5;
+
+    /** Darker than any lit picture: the pulse of work goes down to 0.6. */
+    private static final double DARK_LIGHT = 0.5;
+
+    /** The width of a picture that closes for 7 ticks; a new picture starts at 0. */
+    private static final double SHORT_CUT_WIDTH =
+            ScreenSqueeze.width(false, ScreenFrames.LINE_AGE / 20.0);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -186,7 +204,85 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
             frames.captureTurnOn("f12_p6_working_return", back, meters(), true);
             frames.restoreClock();
             requireWindow(frames, back, ScreenTimes.POWER_UP + ScreenTimes.METER_LOAD, true);
+            shortCut(frames);
         }
+    }
+
+    /**
+     * The part of the run that a return can take back: the client's clock may run this far ahead of
+     * the paid progress before the server corrects it.
+     */
+    private static double clockLead(ScreenFrames frames) {
+        int runTime =
+                frames.scene.context.computeOnClient(client ->
+                        SequencerScreensClientGameTest.sequencer(client.level)
+                                .clock(SEQUENCE_TASK)
+                                .runTimeTicks());
+        require(runTime > 0, "The sequence has no run time");
+        return (double) MachineBlockEntity.CLOCK_LEAD_LIMIT_TICKS / runTime;
+    }
+
+    /**
+     * P28: the power of the working Sequencer goes and is back 5 ticks later. In no frame from the
+     * cut to the open picture is a screen dark, the picture opens from the height that it had, and
+     * the meters never fall below the value of the last frame before the return.
+     */
+    private static void shortCut(ScreenFrames frames) {
+        frames.restoreClock();
+        frames.cutPower();
+        long cut =
+                frames.stepUntil(
+                        machine -> !machine.isPowered(), CUT_TIMEOUT_TICKS, "The short power loss");
+        requireFlip(frames, cut, false);
+        frames.step(SHORT_CUT_TICKS - 1);
+        Look closing = null;
+        for (int age = 1; age <= SHORT_CUT_TICKS; age++) {
+            closing = frames.frame(ScreenFrames.frameTime(cut, age), Look::of);
+            closing.requireLit("tick " + age + " of the short cut");
+        }
+        require(
+                closing.height() < 1 && closing.left() > 0 && closing.monitor() > 0,
+                "The short cut did not close a picture with full meters: " + closing);
+        frames.capture("f114_short_cut_closing", ScreenFrames.frameTime(cut, SHORT_CUT_TICKS));
+
+        frames.returnPower();
+        long back =
+                frames.stepUntil(
+                        MachineBlockEntity::isPowered,
+                        RETURN_TIMEOUT_TICKS,
+                        "The return after the short cut");
+        require(
+                back - cut < ScreenFrames.LINE_AGE,
+                "The power was away for " + (back - cut) + " ticks: the picture was closed");
+        requireFlip(frames, back, true);
+        double lead = clockLead(frames);
+        List<Look> opening = new ArrayList<>();
+        for (int age = 1; age <= ScreenFrames.OPEN_AGE; age++) {
+            Look look = frames.frame(ScreenFrames.frameTime(back, age), Look::of);
+            String when = "tick " + age + " after the return";
+            look.requireLit(when);
+            require(
+                    look.left() >= closing.left() - lead
+                            && look.monitor() >= closing.monitor() - lead,
+                    "The meters fell at " + when + " from " + closing + " to " + look);
+            require(
+                    opening.isEmpty()
+                            || look.height() >= opening.getLast().height() - ScreenFrames.TOLERANCE,
+                    "The picture closed again at " + when + ": " + look);
+            require(
+                    opening.isEmpty()
+                            || look.width() >= opening.getLast().width() - ScreenFrames.TOLERANCE,
+                    "The picture got narrower at " + when + ": " + look);
+            opening.add(look);
+            if (age == 1) {
+                frames.capture("f114_short_cut_back", ScreenFrames.frameTime(back, age));
+            }
+        }
+        require(
+                opening.getLast().height() > 1 - ScreenFrames.TOLERANCE,
+                "The picture is not open: " + opening.getLast());
+        frames.capture("f114_short_cut_open", ScreenFrames.frameTime(back, ScreenFrames.OPEN_AGE));
+        frames.restoreClock();
     }
 
     /** The three meters: the two columns and the monitor bar, which shows the sequencing job. */
@@ -199,6 +295,32 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
 
     private static double sequencing(MachineBlockEntity machine, long gameTime) {
         return machine.progressFraction(SEQUENCE_TASK, gameTime, ScreenFrames.FROZEN_PARTIAL_TICK);
+    }
+
+    /**
+     * What the screens show in one frame.
+     *
+     * @param height the height share of the picture
+     * @param width the width share of the picture
+     * @param light the brightness of the picture
+     * @param left the fill of the left column
+     * @param monitor the fill of the monitor's bar
+     */
+    private record Look(double height, double width, double light, double left, double monitor) {
+        static Look of(MachineBlockEntity machine, ScreenState screens) {
+            return new Look(
+                    screens.height(),
+                    screens.width(),
+                    screens.pictureLight(),
+                    screens.fill(LEFT),
+                    screens.fill(MONITOR));
+        }
+
+        void requireLit(String when) {
+            require(
+                    this.light > DARK_LIGHT && this.width > SHORT_CUT_WIDTH && this.height > 0,
+                    "A dark screen at " + when + ": " + this);
+        }
     }
 
     /** Requires the server's flip at this tick and waits until the client has it. */

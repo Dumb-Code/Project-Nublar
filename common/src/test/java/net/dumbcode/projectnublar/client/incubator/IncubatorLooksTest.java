@@ -111,6 +111,20 @@ final class IncubatorLooksTest {
     }
 
     @Test
+    void aGlintIsNeverDarkerThanItsGlassForThe16Dyes() {
+        for (DyeColor dye : DyeColor.VALUES) {
+            int glass = IncubatorLooks.glassColour(dye);
+            int glint = IncubatorLooks.glintColour(dye);
+            for (int shift : new int[] {0, 8, 16}) {
+                int tint = glass >> shift & 255;
+                int highlight = glint >> shift & 255;
+                double overWhite = 255 - (255 - tint) * (glass >>> 24) / 255.0;
+                assertTrue(highlight >= overWhite, dye + " at channel " + shift);
+            }
+        }
+    }
+
+    @Test
     void theDyedGlassTakesItsTwoColours() {
         // Red is #B02E26 and white is #F9FFFE.
         assertEquals(0x73B02E26, IncubatorLooks.glassColour(DyeColor.RED));

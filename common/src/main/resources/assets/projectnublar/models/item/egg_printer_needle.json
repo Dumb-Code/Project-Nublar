@@ -5,6 +5,13 @@
     "texture": "projectnublar:block/egg_printer",
     "particle": "projectnublar:block/egg_printer"
   },
+  "display": {
+    "gui": {
+      "rotation": [35, 0, 0],
+      "translation": [0.5, 11.5, 0],
+      "scale": [0.875, 2, 1.75]
+    }
+  },
   "elements": [
     {
       "from": [

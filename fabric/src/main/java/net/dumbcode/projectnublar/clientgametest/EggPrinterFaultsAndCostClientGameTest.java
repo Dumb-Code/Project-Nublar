@@ -61,7 +61,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f17_p05_printing_a} and {@code _b}: 20 and at least 60 % of one print. The two
  *       meters show one and three green cells of four, the patterns of the red and the blue screen
  *       have moved, and another one of the six lamps is dark.
- *   <li>{@code f17_p05_no_power}: dark grey smoke over a dark printer with grey lights.
+ *   <li>{@code f17_p05_no_power}: a dark printer with grey lights, and dark grey smoke beside its
+ *       lamp panel at the viewer's right. No smoke covers the lid.
  *   <li>{@code f17_p05_no_power_screen}: its screen with the red chip "No power".
  *   <li>{@code f17_p05_failed}: bits of shell fly at the platform, which stands down with no egg on
  *       it. The lid is shut.
@@ -120,7 +121,7 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
     private static final int LOSS_TIMEOUT_TICKS = 80;
     private static final int CLEAR_AIR_TIMEOUT_TICKS = 200;
 
-    /** The first two puffs of three hang over the machine at this tick after the loss. */
+    /** The first two puffs of three hang beside the machine at this tick after the loss. */
     private static final int SMOKE_TICKS = 14;
 
     private static final float BREAK = 0;

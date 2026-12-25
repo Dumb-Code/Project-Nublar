@@ -28,12 +28,14 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Syringe names and complete tooltip lines in the shipped English language. */
+/** Syringe names and tooltip lines in English and with translated donor names. */
 class SyringeTextTest {
     private static Language original;
+    private static Language english;
 
     @BeforeAll
     static void useEnglish() throws IOException {
@@ -46,16 +48,22 @@ class SyringeTextTest {
             assertNotNull(stream);
             Language.loadFromJson(stream, translations::put);
         }
+        useTranslations(translations);
+        english = Language.getInstance();
+    }
+
+    private static void useTranslations(Map<String, String> translations) {
+        Language previous = Language.getInstance();
         Language.inject(
                 new Language() {
                     @Override
                     public String getOrDefault(String key, String fallback) {
-                        return translations.getOrDefault(key, original.getOrDefault(key, fallback));
+                        return translations.getOrDefault(key, previous.getOrDefault(key, fallback));
                     }
 
                     @Override
                     public boolean has(String key) {
-                        return translations.containsKey(key) || original.has(key);
+                        return translations.containsKey(key) || previous.has(key);
                     }
 
                     @Override
@@ -65,9 +73,14 @@ class SyringeTextTest {
 
                     @Override
                     public FormattedCharSequence getVisualOrder(FormattedText text) {
-                        return original.getVisualOrder(text);
+                        return previous.getVisualOrder(text);
                     }
                 });
+    }
+
+    @AfterEach
+    void restoreEnglish() {
+        Language.inject(english);
     }
 
     @AfterAll
@@ -105,6 +118,33 @@ class SyringeTextTest {
         assertEquals(
                 "Embryo Syringe",
                 Component.translatable("item.projectnublar.syringe.embryo").getString());
+    }
+
+    @Test
+    void withKatzeAndPapageiTheSamplesOfATabbyCatAndARedParrotNameTheCoatAsTheirSyringesDo() {
+        useTranslations(
+                Map.of(
+                        "entity.minecraft.cat", "Katze",
+                        "entity.minecraft.parrot", "Papagei",
+                        "tooltip.projectnublar.syringe.cat.minecraft.tabby", "Getigerte Katze",
+                        "tooltip.projectnublar.syringe.parrot.minecraft.red_blue",
+                                "Roter Papagei"));
+
+        assertSampleLabel(sample(EntityTypes.CAT, "minecraft:tabby"), "Getigerte Katze");
+        assertSampleLabel(sample(EntityTypes.PARROT, "red_blue"), "Roter Papagei");
+    }
+
+    @Test
+    void anAnimalWhoseNameOnlyHoldsTheLettersCatGetsNoCoat() {
+        useTranslations(Map.of("entity.minecraft.cow", "Cattle"));
+        assertSampleLabel(sample(EntityTypes.COW, null), "Cattle");
+    }
+
+    private static void assertSampleLabel(DNAData sample, String expected) {
+        List<String> lines = new ArrayList<>();
+        FossilItem.appendSampleTooltip(sample, line -> lines.add(line.getString()));
+        assertEquals(List.of(expected), lines);
+        assertEquals("64% " + expected + " DNA", text(sample).getLast());
     }
 
     @Test

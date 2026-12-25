@@ -68,6 +68,7 @@ public final class EggShellRenderer extends EntityRenderer<EggShellEntity, EggSh
         for (Piece piece : state.pieces) {
             poses.pushPose();
             try {
+                // The piece pose scales the mesh and its travel about the same base.
                 poses.mulPose(piece.pose());
                 poses.translate(x, -bounds.minY, z);
                 piece.item()
