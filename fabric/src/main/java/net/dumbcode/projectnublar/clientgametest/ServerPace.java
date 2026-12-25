@@ -14,9 +14,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
  *
  * <ul>
  *   <li><b>ticks in a second</b>: 20 when the server keeps up;
- *   <li><b>answer</b>: the time from the end of one tick to the end of the next. An action of a
- *       player waits at most so long until the server has dealt with it. It is 50 ms on a server
- *       that keeps up. The way over a network comes on top.
+ *   <li><b>longest wait of an action</b>: the time from the start of one tick to the end of the
+ *       next. An action of a player that comes just after a tick has begun waits so long until the
+ *       server has dealt with it, one that comes later waits less. It is 50 ms and one tick on a
+ *       server that keeps up. It is worked out, not measured: the way over a network and the time
+ *       to read the packets come on top.
  * </ul>
  */
 final class ServerPace {
@@ -72,24 +74,28 @@ final class ServerPace {
     /** Returns the numbers since {@link #restart} as a text for the log. */
     static String text() {
         double[] lengths = Arrays.copyOf(ticks, count);
-        double[] answers = new double[lengths.length];
+        double[] waits = new double[Math.max(1, lengths.length - 1)];
+        double start = 0;
         double end = 0;
         for (int tick = 0; tick < lengths.length; tick++) {
-            double before = end;
-            end = Math.max(tick * TICK_MS, before) + lengths[tick];
-            answers[tick] = tick == 0 ? TICK_MS : end - before;
+            double startBefore = start;
+            start = Math.max(tick * TICK_MS, end);
+            end = start + lengths[tick];
+            if (tick > 0) {
+                waits[tick - 1] = end - startBefore;
+            }
         }
         long late = Arrays.stream(lengths).filter(length -> length > TICK_MS).count();
         double seconds = Math.max(end, lengths.length * TICK_MS) / 1000;
         return String.format(
                 Locale.ROOT,
                 "%d server ticks; ms as median / 95 %% / 99 %% / longest: tick %s, %d over 50 ms;"
-                        + " at the pace of the game %.1f ticks in a second, answer %s",
+                        + " at the pace of the game %.1f ticks in a second, longest wait of an action %s",
                 lengths.length,
                 times(lengths),
                 late,
                 lengths.length / seconds,
-                times(answers));
+                times(waits));
     }
 
     private static String times(double[] values) {

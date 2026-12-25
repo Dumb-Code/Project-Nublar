@@ -32,7 +32,7 @@ This plan takes only the block scans and the sensor offset out of F2.13. The fee
 
 ## Design
 
-### 1. `NearestBlock` (new, `entity/dinosaur/ai/sensor/`, `public final`, because the GameTests call it)
+### 1. `NearestBlock` (new, `entity/dinosaur/ai/`, `public final`, because the GameTests call it)
 
 ```java
 /** Returns the nearest loaded block in the box whose state and place pass, or null. */
@@ -100,7 +100,7 @@ Cost of drawing, walking, collision and `NearbyLivingEntitySensor`; claims, queu
 | Frames, the wait of the test for the server left out: in the game the server runs beside the drawing | at least 100 fps | reported: this change does not touch the drawing |
 | Server ticks at the pace of the game, from the length of every tick | 20 per second | 20 per second |
 | Server tick, all ticks of the walk | 95 % under 50 ms, none over 100 ms after the warm-up | the same |
-| Answer: the longest time that an action waits until the server has dealt with it (50 ms at best) | 95 % under 100 ms (start value) | the same |
+| Longest wait of an action until the server has dealt with it, worked out from the tick lengths (50 ms and one tick at best) | 95 % under 100 ms (start value) | the same |
 | First tick of the herd, and the first after a stop of 200 ticks | under 100 ms | reported |
 
 ## Files
@@ -118,6 +118,19 @@ Report: `.cache/codex-launch/herd-design-review.last.md`.
 | 2. An F2.2 pack leader would read a scan of 20 ticks ago | Taken: the scan comes one tick before the leader's look |
 | 3. No upper limit for the cost of a search | Partly taken: the fluid count sorts out dry sections. The budget, the shared cache and the read limit of F2.13 stay open; the timed run shows if they are needed. Feeders are not looked up through the block entities of a chunk: each electric fence block is one, so a park has thousands |
 | 4. Another block of two equally near ones | Taken: the order of today |
-| 5. The gate can pass while the player sees lag | Taken for the server: every tick of a walk is written down and played back at 20 ticks a second (`ServerPace`), which gives the real rate and the answer time. Not taken for the frames: only a client test waits for the server in a frame, the game does not |
+| 5. The gate can pass while the player sees lag | Taken for the server: every tick of a walk is written down and played back at 20 ticks a second (`ServerPace`), which gives the real rate and the longest wait of an action. Not taken for the frames: only a client test waits for the server in a frame, the game does not |
 | 6. Remembered feeders can load a chunk | Not in this change: older code, and F2.2 brings the test |
 | 7. A fed animal can act on an old fence list for up to one scan | Not in this change: it is so today. The scan still clears the list |
+
+## Review of the code (Codex, GPT-6.3 Astra, high, 2026-12-24, commit 478e4dde2): "Fix first"
+
+Report: `.cache/codex-launch/herd-code-review.last.md`. It found no fault in the search or the spread.
+
+| Finding | Ruling |
+| --- | --- |
+| 1. The fence test expects an empty list, but the brain keeps none | Fixed |
+| 2. The hunter test changes the clock and clears animals in a shared environment | Fixed: an environment of its own |
+| 3. The answer time is too short: an action can wait through two ticks | Fixed: from the start of one tick to the end of the next |
+| 4. No test sees whether the sensors use the spread | Fixed: `eachAnimalKeepsATickOfItsOwnToScan` ticks the real sensors, with a stop |
+| 5. Search tests miss edges | Fixed: all three axes, all six sides, both height limits, a refused nearest block, the feeder in the first tick |
+| 6. Wet or much edited land can still cost much | Open until measured. The constant objects are made once |

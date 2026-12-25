@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.SensorSpread;
 import org.junit.jupiter.api.Test;
 
 /** The scans of a herd that loads in one tick. SmartBrainLib scans at the first tick when due. */
@@ -48,14 +47,15 @@ class SensorSpreadTest {
                 }
             }
             int fewest = step < PERIOD ? 99 : 100 * PERIOD / step;
-            assertTrue(scans >= fewest, scans + " scans with a tick in every " + step);
+            assertTrue(
+                    scans >= fewest && scans <= 101, scans + " scans with a tick in every " + step);
         }
     }
 
     @Test
     void theWaitIsOneTickToOnePeriod() {
         for (int period : new int[] {1, 20, 200}) {
-            for (long time : new long[] {0, 1, 19, 1_000_000_000_000L}) {
+            for (long time : new long[] {-21, -1, 0, 1, 19, 1_000_000_000_000L}) {
                 for (int id : new int[] {0, 1, Integer.MAX_VALUE}) {
                     int wait = SensorSpread.ticksToNextScan(time, id, period);
                     assertTrue(wait >= 1 && wait <= period, wait + " of " + period);

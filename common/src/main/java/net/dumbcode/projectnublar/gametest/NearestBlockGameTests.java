@@ -2,19 +2,23 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NearestBlock;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestBlock;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.SensorSpread;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -25,6 +29,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
+import net.tslat.smartbrainlib.api.core.sensor.custom.NearbyBlocksSensor;
 import net.tslat.smartbrainlib.registry.SBLMemoryTypes;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -41,11 +46,13 @@ public final class NearestBlockGameTests {
     private static final int ROUNDS = 40;
     private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
-    /** The blocks of a test lie in the arena: 24 to each side and 7 up. */
+    /** The blocks of a test lie in the arena: 24 to each side, and in the air above it. */
     private static final int WIDE = 24;
 
     private static final int LOW = 2;
-    private static final int HIGH = 7;
+    private static final int HIGH = 30;
+
+    private static final BlockState WATER = Blocks.WATER.defaultBlockState();
 
     /** In no other test, and far from the land that is loaded. */
     private static final BlockPos FAR_AWAY = new BlockPos(2_000_000, 64, 2_000_000);
@@ -56,89 +63,92 @@ public final class NearestBlockGameTests {
         throw new AssertionError("No NearestBlockGameTests instances");
     }
 
-    /** Water, waterlogged slabs and lava at random places, and every third place refused. */
+    /** Water, waterlogged slabs and lava at random places, and one place refused. */
     public static void theSearchFindsTheBlockOfAPlainScan(GameTestHelper helper) {
         RandomSource random = RandomSource.create(7);
         int found = 0;
+        int[] refusals = new int[1];
         for (int round = 0; round < ROUNDS; round++) {
-            List<BlockPos> placed = new ArrayList<>();
+            List<Placed> placed = new ArrayList<>();
             for (int block = 0; block < round % 6; block++) {
                 placed.add(put(helper, anywhere(random), kind(random.nextInt(3))));
             }
+            BlockPos refused = placed.isEmpty() ? BlockPos.ZERO : placed.getFirst().pos();
             Vec3 from =
                     Vec3.atLowerCornerOf(helper.absolutePos(anywhere(random)))
                             .add(random.nextDouble(), random.nextDouble(), random.nextDouble());
-            int refused = round % 2 == 0 ? 3 : Integer.MAX_VALUE;
-            Predicate<BlockPos> places = pos -> Math.floorMod(pos.getX(), refused) != 1;
-
-            BlockPos expected = plainScan(helper.getLevel(), from, WaterSpots::isWater, places);
-            BlockPos actual = water(helper.getLevel(), from, places);
-            clear(helper, placed);
-
-            helper.assertTrue(
-                    expected == null ? actual == null : expected.equals(actual),
-                    "round " + round + ": " + actual + ", not " + expected);
-            found += expected == null ? 0 : 1;
+            Predicate<BlockPos> places =
+                    pos -> {
+                        refusals[0] += pos.equals(refused) ? 1 : 0;
+                        return !pos.equals(refused);
+                    };
+            found += assertAsPlainScan(helper, from, places) ? 1 : 0;
+            restore(helper, placed);
         }
         helper.assertTrue(found > ROUNDS / 3, "only " + found + " rounds had water to find");
+        helper.assertTrue(refusals[0] > ROUNDS / 3, "only " + refusals[0] + " refusals");
         helper.succeed();
     }
 
-    /** From the middle of a block, the blocks at the same distance to each side. */
+    /**
+     * Blocks at the same distance along each axis, round middles so many that the sections of the
+     * two blocks and their distances come out in every way.
+     */
     public static void ofTwoEquallyNearBlocksThePlainScansFirstOneWins(GameTestHelper helper) {
-        BlockPos middle = helper.absolutePos(MIDDLE);
-        for (int steps = 1; steps < 10; steps++) {
-            List<BlockPos> placed = new ArrayList<>();
-            for (BlockPos side :
-                    List.of(
-                            MIDDLE.east(steps),
-                            MIDDLE.west(steps),
-                            MIDDLE.south(steps),
-                            MIDDLE.north(steps))) {
-                placed.add(put(helper, side, Blocks.WATER.defaultBlockState()));
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            for (int way = 0; way < 16; way++) {
+                BlockPos middle = new BlockPos(4 + way, 12 + way, 4 + way);
+                int steps = 1 + way % 4;
+                List<Placed> placed = new ArrayList<>();
+                placed.add(put(helper, middle.relative(axis, steps), WATER));
+                placed.add(put(helper, middle.relative(axis, -steps), WATER));
+                Vec3 from = Vec3.atCenterOf(helper.absolutePos(middle));
+                boolean isFound = assertAsPlainScan(helper, from, _ -> true);
+                restore(helper, placed);
+                helper.assertTrue(isFound, "nothing found along " + axis);
             }
-            BlockPos actual = water(helper.getLevel(), Vec3.atCenterOf(middle), _ -> true);
-            clear(helper, placed);
-            helper.assertValueEqual(actual, middle.north(steps), "the block at " + steps);
         }
         helper.succeed();
     }
 
-    /** A block one step outside the box, on each of its six sides, is not found. */
+    /** A block one step outside the box is not found, and one at its edge is, on all six sides. */
     public static void aBlockOutsideTheBoxIsNotFound(GameTestHelper helper) {
-        BlockPos middle = helper.absolutePos(MIDDLE);
-        BoundingBox box = new BoundingBox(middle).inflatedBy(3);
-        for (BlockPos outside :
-                List.of(
-                        MIDDLE.east(4),
-                        MIDDLE.west(4),
-                        MIDDLE.south(4),
-                        MIDDLE.north(4),
-                        MIDDLE.above(4))) {
-            BlockPos inside = MIDDLE.offset(outside.subtract(MIDDLE).multiply(3).getX() / 4, 0, 0);
-            List<BlockPos> placed = new ArrayList<>();
-            placed.add(put(helper, outside, Blocks.WATER.defaultBlockState()));
-            BlockPos none = water(helper.getLevel(), Vec3.atCenterOf(middle), box, _ -> true);
-            placed.add(put(helper, inside, Blocks.WATER.defaultBlockState()));
-            BlockPos one = water(helper.getLevel(), Vec3.atCenterOf(middle), box, _ -> true);
-            clear(helper, placed);
+        BlockPos middle = MIDDLE.above(12);
+        Vec3 from = Vec3.atCenterOf(helper.absolutePos(middle));
+        BoundingBox box = new BoundingBox(helper.absolutePos(middle)).inflatedBy(3);
+        for (Direction side : Direction.values()) {
+            List<Placed> placed = new ArrayList<>();
+            placed.add(put(helper, middle.relative(side, 4), WATER));
+            BlockPos none = water(helper.getLevel(), from, box, _ -> true);
+            placed.add(put(helper, middle.relative(side, 3), WATER));
+            BlockPos one = water(helper.getLevel(), from, box, _ -> true);
+            restore(helper, placed);
             helper.assertTrue(none == null, "it found " + none + " outside the box");
-            helper.assertValueEqual(one, helper.absolutePos(inside), "the block in the box");
+            helper.assertValueEqual(
+                    one, helper.absolutePos(middle.relative(side, 3)), "the block to " + side);
         }
         helper.succeed();
     }
 
-    /** Below and above the world there is nothing, and land that is not loaded stays so. */
+    /** It finds the lowest and the highest block of the world, and nothing past them. */
     public static void theSearchLoadsNoLandAndStaysInTheWorld(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos middle = helper.absolutePos(MIDDLE);
-        for (int y : new int[] {level.getMinY() - 100, level.getMinY(), level.getMaxY(), 5_000}) {
-            Vec3 from = Vec3.atCenterOf(middle.atY(y));
-            BlockPos expected = plainScan(level, from, WaterSpots::isWater, _ -> true);
-            BlockPos actual = water(level, from, _ -> true);
-            helper.assertTrue(
-                    expected == null ? actual == null : expected.equals(actual),
-                    "at height " + y + ": " + actual + ", not " + expected);
+        int lowest = level.getMinY();
+        int highest = level.getMaxY();
+        for (int y : new int[] {lowest, highest}) {
+            BlockPos edge = middle.atY(y);
+            List<Placed> placed = List.of(putAt(level, edge, WATER));
+            BlockPos beside = water(level, Vec3.atCenterOf(edge.east(2)), _ -> true);
+            BlockPos past =
+                    water(level, Vec3.atCenterOf(edge.above(y == lowest ? -9 : 9)), _ -> true);
+            restore(helper, placed);
+            helper.assertValueEqual(beside, edge, "the block at height " + y);
+            helper.assertValueEqual(past, edge, "the block at height " + y + " from past it");
+        }
+        for (int y : new int[] {lowest - 100, highest + 100}) {
+            BlockPos none = water(level, Vec3.atCenterOf(middle.atY(y)), _ -> true);
+            helper.assertTrue(none == null, "it found " + none + " from height " + y);
         }
         helper.assertFalse(level.isLoaded(FAR_AWAY), "the far land is loaded");
         BlockPos far = water(level, Vec3.atCenterOf(FAR_AWAY), _ -> true);
@@ -149,41 +159,90 @@ public final class NearestBlockGameTests {
 
     /** It starves beside a fence and is then fed: its next scan forgets the fence. */
     public static void aFedAnimalForgetsTheFencesAfterOneScan(GameTestHelper helper) {
-        BlockPos fence = MIDDLE.east(5);
-        helper.setBlock(fence, BlockInit.ELECTRIC_FENCE.get());
+        helper.setBlock(MIDDLE.east(5), BlockInit.ELECTRIC_FENCE.get());
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 1);
+        // The animal has no AI, so only this test ticks its sensors.
+        List<ExtendedSensor<Dinosaur>> sensors = sensors(animal);
         DinoNeedsUtils.setCurrentHunger(animal, 0);
-        for (var sensor : animal.getSensors(animal)) {
-            tick(helper, sensor, animal);
-        }
-        helper.assertValueEqual(fences(animal), 1, "the fences that a starving animal knows");
+        sensors.forEach(sensor -> sensor.tick(helper.getLevel(), animal));
+        List<BlockInWorld> fences = BrainUtil.getMemory(animal, SBLMemoryTypes.NEARBY_BLOCKS.get());
+        helper.assertTrue(fences != null && fences.size() == 1, "it knows the fences " + fences);
 
         DinoNeedsUtils.setCurrentHunger(animal, DinoNeedsUtils.getMaxHunger(animal));
-        for (var sensor : animal.getSensors(animal)) {
-            tick(helper, sensor, animal);
-        }
-        helper.assertValueEqual(fences(animal), 0, "the fences that a fed animal knows");
-        helper.succeed();
+        int period = NublarConfig.fenceSensorScanIntervalTicks();
+        helper.onEachTick(() -> sensors.forEach(sensor -> sensor.tick(helper.getLevel(), animal)));
+        helper.startSequence()
+                .thenIdle(period + 1)
+                .thenExecute(() ->
+                        helper.assertFalse(
+                                BrainUtil.hasMemory(animal, SBLMemoryTypes.NEARBY_BLOCKS.get()),
+                                "a fed animal still knows the fence"))
+                .thenSucceed();
     }
 
     /** A meat-eater that comes into the world hungry goes to its feeder and hunts nothing. */
     public static void aHungryHunterKnowsItsFeederInItsFirstTick(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        Meal.placeFeeder(helper, MIDDLE.east(6), Items.BEEF);
+        BlockPos feeder = MIDDLE.east(6);
+        Meal.placeFeeder(helper, feeder, Items.BEEF);
+        helper.spawn(EntityTypes.COW, MIDDLE.west(8)).setNoAi(true);
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 1);
         DinoNeedsUtils.setCurrentHunger(hunter, DinoNeedsUtils.getMaxHunger(hunter) / 2);
         DinoNeedsUtils.updateHungryFlag(hunter);
         hunter.setNoAi(false);
+        BlockPos[] firstKnown = new BlockPos[1];
+        boolean[] hasLived = new boolean[1];
         boolean[] hasHunted = new boolean[1];
-        helper.onEachTick(() ->
-                hasHunted[0] |= BrainUtil.hasMemory(hunter, MemoryModuleTypeInit.HUNTING.get()));
+        helper.onEachTick(() -> {
+            if (!hasLived[0] && hunter.tickCount > 0) {
+                hasLived[0] = true;
+                firstKnown[0] =
+                        BrainUtil.getMemory(hunter, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
+            }
+            hasHunted[0] |= BrainUtil.hasMemory(hunter, MemoryModuleTypeInit.HUNTING.get());
+        });
         helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(hasLived[0], "it did not live yet"))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                helper.absolutePos(feeder).equals(firstKnown[0]),
+                                "after its first tick it knows the feeder " + firstKnown[0]))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 BrainUtil.hasMemory(hunter, MemoryModuleTypeInit.IS_EATING.get()),
                                 "it does not eat"))
                 .thenExecute(() -> helper.assertFalse(hasHunted[0], "it started a hunt"))
                 .thenSucceed();
+    }
+
+    /**
+     * All sensors of two animals scan in the first tick, then each only in the ticks of its animal,
+     * and so again after a stop.
+     */
+    public static void eachAnimalKeepsATickOfItsOwnToScan(GameTestHelper helper) {
+        List<Dinosaur> animals =
+                List.of(
+                        GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 1),
+                        GrowthGameTests.spawn(
+                                helper, EntityInit.GALLIMIMUS.get(), MIDDLE.east(4), 1));
+        List<Scans> all = new ArrayList<>();
+        for (Dinosaur animal : animals) {
+            for (ExtendedSensor<Dinosaur> sensor : sensors(animal)) {
+                boolean isFence = sensor instanceof NearbyBlocksSensor;
+                int period = isFence ? NublarConfig.fenceSensorScanIntervalTicks() : 20;
+                all.add(new Scans(helper, animal, sensor, period));
+            }
+        }
+        helper.assertValueEqual(all.size(), 10, "the sensors of two animals");
+        int[] tick = new int[1];
+        helper.onEachTick(() -> {
+            int now = tick[0]++;
+            if (now < 50 || now >= 100) {
+                boolean isFirst = now == 0 || now == 100;
+                all.forEach(scans -> scans.tick(isFirst));
+            }
+        });
+        helper.runAfterDelay(155, helper::succeed);
     }
 
     /** Whether the last scan of an animal for water and food is so new that the next one is far. */
@@ -193,16 +252,25 @@ public final class NearestBlockGameTests {
                 >= period - 2;
     }
 
-    private static int fences(Dinosaur animal) {
-        List<BlockInWorld> blocks = BrainUtil.getMemory(animal, SBLMemoryTypes.NEARBY_BLOCKS.get());
-        return blocks == null ? -1 : blocks.size();
-    }
-
     // Every sensor that getSensors makes takes the dinosaur that it was made for.
     @SuppressWarnings("unchecked")
-    private static void tick(
-            GameTestHelper helper, ExtendedSensor<? extends Dinosaur> sensor, Dinosaur animal) {
-        ((ExtendedSensor<Dinosaur>) sensor).tick(helper.getLevel(), animal);
+    private static List<ExtendedSensor<Dinosaur>> sensors(Dinosaur animal) {
+        List<ExtendedSensor<Dinosaur>> sensors = new ArrayList<>();
+        for (ExtendedSensor<? extends Dinosaur> sensor : animal.getSensors(animal)) {
+            sensors.add((ExtendedSensor<Dinosaur>) sensor);
+        }
+        return sensors;
+    }
+
+    /** Returns whether there was a block to find. */
+    private static boolean assertAsPlainScan(
+            GameTestHelper helper, Vec3 from, Predicate<BlockPos> places) {
+        BlockPos expected = plainScan(helper.getLevel(), from, WaterSpots::isWater, places);
+        BlockPos actual = water(helper.getLevel(), from, places);
+        helper.assertTrue(
+                Objects.equals(expected, actual),
+                "from " + from + " it found " + actual + ", not " + expected);
+        return expected != null;
     }
 
     private static @Nullable BlockPos water(
@@ -260,15 +328,53 @@ public final class NearestBlockGameTests {
         };
     }
 
-    private static BlockPos put(GameTestHelper helper, BlockPos relative, BlockState state) {
-        BlockPos pos = helper.absolutePos(relative);
-        helper.getLevel().setBlock(pos, state, SILENT);
-        return pos;
+    private static Placed put(GameTestHelper helper, BlockPos relative, BlockState state) {
+        return putAt(helper.getLevel(), helper.absolutePos(relative), state);
     }
 
-    private static void clear(GameTestHelper helper, List<BlockPos> placed) {
-        for (BlockPos pos : placed) {
-            helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), SILENT);
+    private static Placed putAt(ServerLevel level, BlockPos pos, BlockState state) {
+        Placed placed = new Placed(pos, level.getBlockState(pos));
+        level.setBlock(pos, state, SILENT);
+        return placed;
+    }
+
+    private static void restore(GameTestHelper helper, List<Placed> placed) {
+        for (Placed block : placed.reversed()) {
+            helper.getLevel().setBlock(block.pos(), block.before(), SILENT);
+        }
+    }
+
+    private record Placed(BlockPos pos, BlockState before) {}
+
+    /** One sensor of an animal with no AI, which only the test ticks. */
+    private static final class Scans {
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final ExtendedSensor<Dinosaur> sensor;
+        private final int period;
+        private boolean hasScanned;
+
+        private Scans(
+                GameTestHelper helper,
+                Dinosaur animal,
+                ExtendedSensor<Dinosaur> sensor,
+                int period) {
+            this.helper = helper;
+            this.animal = animal;
+            this.sensor = sensor;
+            this.period = period;
+            sensor.afterScanning(_ -> this.hasScanned = true);
+        }
+
+        private void tick(boolean isFirst) {
+            this.hasScanned = false;
+            this.sensor.tick(this.helper.getLevel(), this.animal);
+            long time = this.helper.getLevel().getGameTime();
+            boolean isItsTick = Math.floorMod(time + this.animal.getId() + 1, this.period) == 0;
+            this.helper.assertValueEqual(
+                    this.hasScanned,
+                    isFirst || isItsTick,
+                    "a scan of " + this.sensor + " at " + time);
         }
     }
 }

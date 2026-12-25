@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "projectnublar:growth",
+  "environment": "projectnublar:ahungryhunterknowsitsfeederinitsfirsttick",
   "function": "projectnublar:ahungryhunterknowsitsfeederinitsfirsttick",
   "max_ticks": 600,
   "sky_access": true,

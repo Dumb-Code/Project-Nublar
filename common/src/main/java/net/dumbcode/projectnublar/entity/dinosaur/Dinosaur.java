@@ -57,7 +57,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimation
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
 import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.SensorSpread;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -237,6 +237,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /** The ticks between two scans of an animal for water, a feeder, food on the ground and other animals. */
     private static final int SCAN_TICKS = 20;
+
+    /** How far a starving animal looks for electric fences, and any other. */
+    private static final SquareRadius FENCE_RADIUS = new SquareRadius(10, 10);
+    private static final SquareRadius NO_RADIUS = new SquareRadius(0, 0);
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
@@ -2498,7 +2502,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         NearbyBlocksSensor<Dinosaur> fenceProximinitySensor = new NearbyBlocksSensor<>();
         // Only a starving animal breaks fences. The small scan of any other finds none and clears the memory.
         fenceProximinitySensor.detectionRadius(dinosaur ->
-                DinoNeedsUtils.starving(dinosaur) ? new SquareRadius(10, 10) : new SquareRadius(0, 0));
+                DinoNeedsUtils.starving(dinosaur) ? FENCE_RADIUS : NO_RADIUS);
         // SmartBrainLib 2 scans blocks every 30 ticks by default; the server file's 20 is the
         // 1.x rate. The function runs at each scan, in the server brain tick, so it reads the
         // server file only while a server runs; getSensors also runs on the client, where that

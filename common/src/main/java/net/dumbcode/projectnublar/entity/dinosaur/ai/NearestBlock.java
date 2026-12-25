@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.entity.dinosaur.ai.sensor;
+package net.dumbcode.projectnublar.entity.dinosaur.ai;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,6 +26,9 @@ public final class NearestBlock {
             Comparator.<BlockPos>comparingInt(BlockPos::getZ)
                     .thenComparingInt(BlockPos::getY)
                     .thenComparingInt(BlockPos::getX);
+
+    private static final Comparator<Part> NEAR_TO_FAR =
+            Comparator.comparingDouble(Part::distanceSqr);
 
     private final Vec3 from;
     private final Predicate<BlockState> states;
@@ -62,7 +65,7 @@ public final class NearestBlock {
             Predicate<BlockPos> places) {
         List<Part> parts =
                 parts(level, from, box, sections.and(section -> section.maybeHas(states)));
-        parts.sort(Comparator.comparingDouble(Part::distanceSqr));
+        parts.sort(NEAR_TO_FAR);
 
         NearestBlock search = new NearestBlock(from, states, places);
         for (Part part : parts) {

@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.entity.dinosaur.ai.sensor;
+package net.dumbcode.projectnublar.entity.dinosaur.ai;
 
 import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;

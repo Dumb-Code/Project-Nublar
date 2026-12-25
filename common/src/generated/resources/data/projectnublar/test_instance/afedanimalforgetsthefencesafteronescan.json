@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:growth",
   "function": "projectnublar:afedanimalforgetsthefencesafteronescan",
-  "max_ticks": 20,
+  "max_ticks": 300,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

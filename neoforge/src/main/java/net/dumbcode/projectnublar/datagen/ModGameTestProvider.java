@@ -2129,8 +2129,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("oftwoequallynearblockstheplainscansfirstonewins", 20),
             growthTest("ablockoutsidetheboxisnotfound", 20),
             growthTest("thesearchloadsnolandandstaysintheworld", 20),
-            growthTest("afedanimalforgetsthefencesafteronescan", 20),
-            growthTest("ahungryhunterknowsitsfeederinitsfirsttick", 600),
+            growthTest("afedanimalforgetsthefencesafteronescan", 300),
+            ownGrowthTest("ahungryhunterknowsitsfeederinitsfirsttick", 600),
+            growthTest("eachanimalkeepsatickofitsowntoscan", 200),
             // The one test for an attack target (F2.1), registered by GameTestInit.
             growthTest("atargetcountsbelow35blocksfromfeettofeet", 20),
             growthTest("atargetinanotherworlddoesnotcount", 20),

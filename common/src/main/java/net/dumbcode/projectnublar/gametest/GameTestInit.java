@@ -2257,6 +2257,8 @@ public final class GameTestInit {
                 () -> NearestBlockGameTests::aFedAnimalForgetsTheFencesAfterOneScan);
         TEST_FUNCTIONS.register("ahungryhunterknowsitsfeederinitsfirsttick",
                 () -> NearestBlockGameTests::aHungryHunterKnowsItsFeederInItsFirstTick);
+        TEST_FUNCTIONS.register("eachanimalkeepsatickofitsowntoscan",
+                () -> NearestBlockGameTests::eachAnimalKeepsATickOfItsOwnToScan);
         // F2.1: the one test for an attack target.
         TEST_FUNCTIONS.register("atargetcountsbelow35blocksfromfeettofeet",
                 () -> ValidTargetGameTests::aTargetCountsBelow35BlocksFromFeetToFeet);
