@@ -13418,6 +13418,13 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
 | D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
 | D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
+| D1193 | F2.2 | How does a dinosaur turn? | Answered 2026-12-24 (lead): never in place in open ground: it walks a curve, tight for the Tyrannosaurus, wide for the Brachiosaurus. Between fences with no room it takes slow, small steps | Answered |
+| D1194 | F2.2 | How does a dinosaur stand after it walked? | Answered 2026-12-24 (lead): one leg in front, as the last step left it. Then the legs go back to the default pose, softly | Answered |
+| D1195 | F2.2, F2.21 | Does a dinosaur see through leaves? | Answered 2026-12-24 (lead): yes, but leaves reduce the sight a bit. Start value: 3 blocks of range for each leaf block on the line | Answered |
+| D1196 | F2.2 | From how far does a herd look at a newcomer? | Answered 2026-12-24 (lead): 28 blocks. Replaces the 16 of D732 | Answered |
+| D1197 | F2.2, F2.21 | Which logs does a charge break, and where do the drops go? | Answered 2026-12-24 (lead): the logs in front and beside. Drops merge within 8 blocks | Answered |
+| D1198 | F2.2 | Where does a herd wait after a swim? | Answered 2026-12-24 (lead): on the far bank until all have room on land | Answered |
+| D1199 | F2.2 | Which limits of the herds stay for now? | Answered 2026-12-24 (lead): two herds of six need about a minute and a half at a gap 2 wide; a herd of 100 walks looser in a long lane; a herd that jumped out of its pen for water does not go home; a young that cannot follow is left behind at the next journey | Answered |
 
 ## Change log
 
