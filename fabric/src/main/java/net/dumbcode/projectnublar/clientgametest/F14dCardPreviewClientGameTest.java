@@ -216,7 +216,9 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
                                     .y()
                             + TEXT_HEIGHT;
             var animal = zoomed.entities().getFirst();
-            float top = animal.y() + bounds(frame, animal).top * zoomed.scale();
+            var bounds = bounds(frame, animal);
+            require(bounds.carriedCorners > 0, "The check does not see the mushrooms");
+            float top = animal.y() + bounds.top * zoomed.scale();
             require(
                     top < nameBottom,
                     "The Mooshroom ends at " + top + ", under its name: the check is blind");
@@ -375,6 +377,9 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
         private float top = Float.POSITIVE_INFINITY;
         private float bottom = Float.NEGATIVE_INFINITY;
 
+        /** The corners of the blocks that the animal carries. */
+        private int carriedCorners;
+
         void include(SubmitNode submit) {
             if (submit instanceof ModelFeatureRenderer.Submit<?> model) {
                 model(model);
@@ -389,8 +394,9 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
                 }
             } else {
                 // Fabric submits a carried block, such as a mushroom, as a mesh.
-                FabricBlockCorners.of(submit)
-                        .forEach(point -> addVertex(point.x(), point.y(), point.z()));
+                var corners = FabricBlockCorners.of(submit);
+                corners.forEach(point -> addVertex(point.x(), point.y(), point.z()));
+                this.carriedCorners += corners.size();
             }
         }
 
