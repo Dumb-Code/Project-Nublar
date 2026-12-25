@@ -1034,10 +1034,11 @@ class ColourControlTest {
                 assertEquals(textTops[index] + 9, slider.getY());
                 assertEquals(3, slider.handleHeight());
                 int bottom = slider.getY() + slider.handleHeight();
-                assertTrue(bottom <= textTops[index + 1], "text below slider " + index);
+                assertTrue(bottom < textTops[index + 1], "text below slider " + index);
+                int grabEnd = bottom + 1;
                 int x = slider.getX() + left;
-                assertFalse(slider.isMouseOver(x, bottom - 8));
-                for (int y = bottom - 7; y < bottom; y++) {
+                assertFalse(slider.isMouseOver(x, grabEnd - 8));
+                for (int y = grabEnd - 7; y < grabEnd; y++) {
                     assertTrue(slider.isMouseOver(x, y), "grab row " + y);
                 }
                 assertFalse(slider.isMouseOver(x, bottom));
