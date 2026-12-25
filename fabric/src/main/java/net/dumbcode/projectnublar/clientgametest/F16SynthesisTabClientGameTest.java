@@ -253,19 +253,16 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
 
     /**
      * P39: over the rings and under each amount lies a piece of the frame art that leaves about a
-     * third of the ring's light. At least one amount must lie inside the circle of the rings.
+     * third of the ring's light. At least one amount must lie inside the circle of the rings. The
+     * game sorts elements that do not overlap as it likes, so only a ring at the amount counts.
      */
     private static void requireFaintRings(
             Minecraft client, SequencerScreen screen, GuiRenderState state, List<DrawnText> texts) {
         List<Object> order = SynthesisScene.elements(state);
-        int lastRing =
-                SynthesisScene.textureBlits(client, state, RINGS).stream()
-                        .mapToInt(order::indexOf)
-                        .max()
-                        .orElseThrow(() -> new IllegalStateException("The tab draws no rings"));
+        List<BlitRenderState> rings = SynthesisScene.textureBlits(client, state, RINGS);
+        require(!rings.isEmpty(), "The tab draws no rings");
         List<BlitRenderState> shades =
                 SynthesisScene.textureBlits(client, state, FRAME).stream()
-                        .filter(blit -> order.indexOf(blit) > lastRing)
                         .filter(blit -> hidesMostLight(blit.color()))
                         .toList();
         float centreX = SynthesisScene.frameLeft(screen) + SynthesisScene.frameWidth(screen) / 2F;
@@ -278,8 +275,15 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
             ScreenRectangle box =
                     new ScreenRectangle(
                             line.x(), line.y(), client.font.width(line.value()), TEXT_HEIGHT);
+            int lastRing =
+                    rings.stream()
+                            .filter(ring -> SynthesisScene.boundsOf(ring).overlaps(box))
+                            .mapToInt(order::indexOf)
+                            .max()
+                            .orElse(-1);
             require(
                     shades.stream()
+                            .filter(blit -> order.indexOf(blit) > lastRing)
                             .anyMatch(blit ->
                                     SynthesisScene.inside(box, SynthesisScene.boundsOf(blit))),
                     "The rings shine at full light behind " + line.value() + " at " + box);
