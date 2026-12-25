@@ -3169,6 +3169,9 @@ public final class GameTestInit {
 
     /** Hands the test functions to the loader's registry; {@code ProjectNublar.init()} calls it. */
     public static void loadClass() {
+        TEST_FUNCTIONS.register(
+                "astackofplantmatterpaysfor32ticksatdoublespeed",
+                () -> LabSpeedGameTests::aStackOfPlantMatterPaysFor32TicksAtDoubleSpeed);
         TEST_FUNCTIONS.register();
     }
 }

@@ -86,6 +86,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Each paid tick adds the rate per minute in thousandths. */
     private static final int DRAIN_PER_UNIT = 1200 * MILLI;
 
+    /** At 1200 units per minute and speed 10 a final partial payment can owe under ten units. */
+    private static final int MAX_DRAIN = 10 * DRAIN_PER_UNIT - 1;
+
     private static final int NO_PLACE = -1;
     private static final int NO_SHAPE = -1;
     private static final long NEVER = Long.MIN_VALUE;
@@ -117,7 +120,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private IncubatorFacts facts = new IncubatorFacts(0, 0, 0, false, 0, 0);
     private int intakeCount;
 
-    /** Whether this tick has taken its plant matter item. */
+    /** Whether the slot has already supplied plant matter this tick. */
     private boolean tookPlantMatter;
 
     private int intakeItem;
@@ -259,18 +262,32 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Moves one plant matter item from the slot into the gauge, if it fits. {@link #beforeEdges}
-     * asks for the next one, so a stack goes in at one item per tick.
+     * Pays any shortfall from the last tick before putting one item into the gauge. An empty
+     * bed cannot advance another egg until that payment is complete.
      */
     private void takePlantMatter() {
         if (tookPlantMatter || !plantMatterFits()) {
             return;
         }
+        int owed = drain / DRAIN_PER_UNIT;
+        int taken = takeFromSlot(owed + 1);
+        drain -= Math.min(owed, taken) * DRAIN_PER_UNIT;
+        if (taken > owed) {
+            setGauge(gauge + 1);
+        }
+    }
+
+    private int takeFromSlot(int requested) {
+        ItemStack stack = getItem(SLOT_PLANT_MATTER);
+        if (!stack.is(TagInit.PLANT_MATTER)) {
+            return 0;
+        }
+        int taken = Math.min(requested, stack.getCount());
         tookPlantMatter = true;
-        intakeCount = (intakeCount + 1) % INTAKE_COUNT_WRAP;
-        intakeItem = BuiltInRegistries.ITEM.getId(getItem(SLOT_PLANT_MATTER).getItem());
-        setGauge(gauge + 1);
-        removeItem(SLOT_PLANT_MATTER, 1);
+        intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
+        intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
+        removeItem(SLOT_PLANT_MATTER, taken);
+        return taken;
     }
 
     private void setGauge(int units) {
@@ -289,8 +306,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         drain += (int) Math.round(rate * workSpeed() * MILLI);
         if (drain >= DRAIN_PER_UNIT) {
             int due = drain / DRAIN_PER_UNIT;
-            drain %= DRAIN_PER_UNIT;
-            setGauge(Math.max(0, gauge - due));
+            int paid = Math.min(gauge, due);
+            setGauge(gauge - paid);
+            // A fast run can use more than the one item that normally enters the gauge.
+            if (paid < due) {
+                paid += takeFromSlot(due - paid);
+            }
+            drain -= paid * DRAIN_PER_UNIT;
             takePlantMatter();
         }
     }
@@ -925,7 +947,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         gauge = Math.max(0, added.getIntOr(GAUGE, 0));
         bedded = gauge > 0;
         int oldDrain = Math.clamp(added.getIntOr(OLD_DRAIN, 0), 0, DRAIN_PER_UNIT / MILLI - 1);
-        drain = Math.clamp(added.getIntOr(DRAIN_MILLI, oldDrain * MILLI), 0, DRAIN_PER_UNIT - 1);
+        drain = Math.clamp(added.getIntOr(DRAIN_MILLI, oldDrain * MILLI), 0, MAX_DRAIN);
         runTicks = Math.max(0, added.getIntOr(RUN_TICKS, 0));
         setDye(MachineDye.load(added));
         for (int place = 0; place < EGG_PLACES; place++) {

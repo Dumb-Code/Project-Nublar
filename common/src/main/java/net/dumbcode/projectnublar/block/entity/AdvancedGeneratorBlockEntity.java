@@ -6,12 +6,15 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.item.GeneratorPartItem;
+import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
@@ -20,6 +23,7 @@ import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.BreakerRule;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -273,13 +277,19 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public void useDye(Player player, InteractionHand hand) {
-        var state = getBlockState();
-        if (AdvancedGeneratorBlock.isComplete(state)) {
+        if (AdvancedGeneratorBlock.isComplete(getBlockState())) {
             super.useDye(player, hand);
-        } else if (level instanceof ServerLevel) {
+        } else {
+            sendPartFirst(player);
+        }
+    }
+
+    /** Tells the player which part to add before using or painting the generator. */
+    public void sendPartFirst(Player player) {
+        if (level instanceof ServerLevel) {
             GeneratorPartItem.sendPartFirst(
                     player,
-                    state.getValue(AdvancedGeneratorBlock.PARTS),
+                    getBlockState().getValue(AdvancedGeneratorBlock.PARTS),
                     AdvancedGeneratorParts.FULL_MASK);
         }
     }
@@ -564,6 +574,26 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
     }
 
     @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        var state = getBlockState();
+        if (AdvancedGeneratorBlock.isComplete(state)) {
+            super.addHoverLines(lines, gameTime);
+            return;
+        }
+        int missing =
+                MachineAssembly.firstMissing(
+                        state.getValue(AdvancedGeneratorBlock.PARTS),
+                        AdvancedGeneratorParts.FULL_MASK);
+        var needed = ItemInit.ADVANCED_GENERATOR_PARTS.get(missing).get();
+        lines.accept(state.getBlock().getName());
+        lines.accept(
+                Component.translatable(
+                                MachineBlock.PART_FIRST_KEY,
+                                Component.translatable(needed.getDescriptionId()))
+                        .withColor(FAULT_COLOUR));
+    }
+
+    @Override
     protected Component hoverStateLine(long gameTime) {
         String state =
                 AdvancedGeneratorDisplay.stateKey(
@@ -589,6 +619,9 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public long hoverLinesKey(long gameTime) {
+        if (!AdvancedGeneratorBlock.isComplete(getBlockState())) {
+            return -1L - getBlockState().getValue(AdvancedGeneratorBlock.PARTS);
+        }
         long key = super.hoverLinesKey(gameTime);
         if (riding) {
             // Both clocks count down. Adding them preserves a change even when both tick over.

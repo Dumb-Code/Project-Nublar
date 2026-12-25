@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests.Action;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests.Pipe;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -788,6 +789,45 @@ public final class AdvancedGeneratorBlockGameTests {
                         helper.getLevel(), helper.absolutePos(pos), Direction.NORTH),
                 0,
                 "comparator output at " + pos);
+    }
+
+    /** All cells name the next part until the last part restores the five generator lines. */
+    public static void anUnfinishedGeneratorNamesItsNextPartAtEveryCell(GameTestHelper helper) {
+        var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 1);
+        var all = parts(31);
+        long chassis = checkMissingPart(placed, all.get(1));
+        placed.addPart(placed.core().getBlockPos(), all.get(1));
+        long housing = checkMissingPart(placed, all.get(2));
+        helper.assertTrue(chassis != housing, "stale chassis hover key");
+        for (Item item : all.subList(2, 5)) {
+            placed.addPart(placed.core().getBlockPos(), item);
+        }
+        var lines = new ArrayList<Component>();
+        placed.core().addHoverLines(lines::add, 0);
+        helper.assertValueEqual(lines.size(), 5, "finished generator lines");
+        helper.assertTrue(placed.core().hoverLinesKey(0) != housing, "stale housing hover key");
+        helper.succeed();
+    }
+
+    private static long checkMissingPart(AdvancedGeneratorFixtures placed, Item needed) {
+        var helper = placed.helper();
+        var hint =
+                Component.translatable(
+                                "message.projectnublar.machine.part_first",
+                                Component.translatable(needed.getDescriptionId()))
+                        .withColor(HoverInfoProvider.FAULT_COLOUR);
+        var name = placed.core().getBlockState().getBlock().getName();
+        long key = placed.core().hoverLinesKey(0);
+        for (int i = 0; i < 16; i++) {
+            BlockPos pos = cell(CORE, Direction.NORTH, i);
+            var provider = (HoverInfoProvider) helper.getBlockEntity(pos, BlockEntity.class);
+            var lines = new ArrayList<Component>();
+            provider.addHoverLines(lines::add, 0);
+            helper.assertValueEqual(lines, List.of(name, hint), "hover at " + pos);
+            helper.assertValueEqual(provider.hoverLinesKey(0), key, "hover key at " + pos);
+            placed.assertPartFirst(needed, () -> placed.useAt(pos, Direction.UP));
+        }
+        return key;
     }
 
     /** A part supplies the core's complete styled lines and its cache key. */

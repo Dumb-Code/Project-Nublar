@@ -325,7 +325,14 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
             }
             return InteractionResult.SUCCESS;
         }
-        if (!isComplete(state) || owner.isHandoverPending()) {
+        if (!isComplete(state)) {
+            if (!player.getMainHandItem().isEmpty()) {
+                return InteractionResult.PASS;
+            }
+            owner.sendPartFirst(player);
+            return InteractionResult.SUCCESS;
+        }
+        if (owner.isHandoverPending()) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide()) {

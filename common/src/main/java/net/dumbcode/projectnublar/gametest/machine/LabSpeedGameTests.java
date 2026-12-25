@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -326,6 +327,32 @@ public final class LabSpeedGameTests {
         helper.succeed();
     }
 
+    /** With an empty gauge a stack pays for 32 ticks at two units per tick. */
+    public static void aStackOfPlantMatterPaysFor32TicksAtDoubleSpeed(GameTestHelper helper) {
+        var bed = IncubatorFixtures.place(helper, MASTER);
+        IncubatorFixtures.withServerValues(
+                Map.of(SPEED, 2.0, RATE, 1200),
+                () -> {
+                    IncubatorFixtures.plantMatter(bed, 64);
+                    IncubatorFixtures.putEgg(helper, bed);
+                    for (int paid = 1; paid <= 32; paid++) {
+                        // The bed counts once per world tick. Reload between manual ticks.
+                        reload(helper, bed);
+                        IncubatorFixtures.fillBuffer(bed);
+                        tick(helper, bed);
+                        IncubatorFixtures.assertProgress(helper, bed, 0, paid);
+                        int inSlot = bed.getItem(IncubatorMachine.SLOT_PLANT_MATTER).getCount();
+                        helper.assertValueEqual(
+                                bed.plantMatter() + inSlot, 64 - 2 * paid, "plant matter left");
+                    }
+                    reload(helper, bed);
+                    tick(helper, bed);
+                    IncubatorFixtures.assertProgress(helper, bed, 0, 32);
+                    helper.assertFalse(bed.tasks().getFirst().running(), "empty bed advanced");
+                });
+        helper.succeed();
+    }
+
     /** The first two ticks take ten each. The last three units leave the bed empty. */
     public static void atTheTopPlantMatterRateAndFactor10EachTickTakes10Units(
             GameTestHelper helper) {
@@ -347,6 +374,15 @@ public final class LabSpeedGameTests {
                             incubator.tasks().getFirst().running(), "empty bed advanced");
                     helper.assertValueEqual(
                             incubator.getEnergyStorage().getEnergy(), 400, "three payments");
+                    // The third tick took the last three units. The next seven pay its balance.
+                    reload(helper, incubator);
+                    IncubatorFixtures.plantMatter(incubator, 7);
+                    tick(helper, incubator);
+                    IncubatorFixtures.assertProgress(helper, incubator, 0, 3);
+                    helper.assertValueEqual(incubator.plantMatter(), 0, "unpaid balance");
+                    helper.assertTrue(
+                            incubator.getItem(IncubatorMachine.SLOT_PLANT_MATTER).isEmpty(),
+                            "unspent balance");
                 });
         helper.succeed();
     }

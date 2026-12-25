@@ -462,6 +462,15 @@ public final class PowerTestInit {
                 "advancedgeneratorgivesnocomparatorsignal",
                 () -> AdvancedGeneratorBlockGameTests::advancedGeneratorGivesNoComparatorSignal);
         TEST_FUNCTIONS.register(
+                "mirroredwatertankswaitforhandover",
+                () -> TurnedLabGameTests::mirroredWaterTanksWaitForHandover);
+        TEST_FUNCTIONS.register(
+                "anoutsidecablewakesamachineaboveitscapacity",
+                () -> PowerInteropGameTests::anOutsideCableWakesAMachineAboveItsCapacity);
+        TEST_FUNCTIONS.register(
+                "anunfinishedgeneratornamesitsnextpartateverycell",
+                () -> AdvancedGeneratorBlockGameTests::anUnfinishedGeneratorNamesItsNextPartAtEveryCell);
+        TEST_FUNCTIONS.register(
                 "advancedgeneratorpartshowsthecoreshoverlines",
                 () ->
                         AdvancedGeneratorBlockGameTests

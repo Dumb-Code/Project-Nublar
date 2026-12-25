@@ -60,6 +60,7 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -599,6 +600,39 @@ public final class TurnedLabGameTests {
     private static void tickPrinter(GameTestHelper helper, EggPrinterBlockEntity printer) {
         MachineBlockEntity.serverTick(
                 helper.getLevel(), printer.getBlockPos(), printer.getBlockState(), printer);
+    }
+
+    /** Both water tanks refuse a pipe until the mirrored master has its saved contents. */
+    public static void mirroredWaterTanksWaitForHandover(GameTestHelper helper) {
+        var processor = ProcessorFixtures.place(helper, START.offset(1, 0, 3));
+        var sequencer = SequencerGameTests.placeAssembled(helper, START.offset(3, 0, 3));
+        for (MachineBlockEntity machine : List.of(processor, sequencer)) {
+            var tank = machine.getFluidTank();
+            helper.assertValueEqual(tank.fill(0, Fluids.WATER, 250, false), 250, "original water");
+        }
+        var copy = new Placement(helper.absolutePos(COPY), Mirror.LEFT_RIGHT, Rotation.NONE);
+        place(helper, capture(helper, START, new BlockPos(4, 3, 5)), copy);
+        for (int x : List.of(0, 2)) {
+            var master = copy.at(START.offset(x, 0, 3));
+            var machine = blockEntityAt(helper, master, MachineBlockEntity.class);
+            var part = blockEntityAt(helper, master.east(), MachinePartBlockEntity.class);
+            var pipe = part.getFluidTank();
+            helper.assertTrue(machine.isAssembled(), "unfinished copy");
+            helper.assertTrue(pipe == machine.getFluidTank(), "part has a different tank");
+            helper.assertFalse(pipe.canFill(0, Fluids.WATER), "offered water before handover");
+            helper.assertValueEqual(pipe.fill(0, Fluids.WATER, 50, true), 0, "simulated fill");
+            helper.assertValueEqual(pipe.fill(0, Fluids.WATER, 50, false), 0, "early fill");
+            helper.assertFalse(pipe.canDrain(0, Fluids.WATER), "offered a drain");
+            helper.assertValueEqual(pipe.drain(0, Fluids.WATER, 50, false), 0, "early drain");
+            MachineBlockEntity.serverTick(
+                    helper.getLevel(), master, machine.getBlockState(), machine);
+            helper.assertValueEqual(pipe.getAmount(0), 250, "saved water");
+            helper.assertTrue(pipe.canFill(0, Fluids.WATER), "held view still blocked");
+            helper.assertValueEqual(pipe.fill(0, Fluids.WATER, 50, false), 50, "late fill");
+            helper.assertValueEqual(machine.getFluidTank().getAmount(0), 300, "water after fill");
+            checkTaken(helper, part);
+        }
+        helper.succeed();
     }
 
     /** Neither a network nor an outside cable can pay into the temporary empty buffer. */

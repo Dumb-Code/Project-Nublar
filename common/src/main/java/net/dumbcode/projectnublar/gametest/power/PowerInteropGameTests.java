@@ -47,7 +47,8 @@ import net.minecraft.world.item.Items;
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 260 for {@code
  * anoutsidecablepowersamachine} (one 200-tick job from about tick 2, then the buffer fills); 120
- * for {@code runningmachinesgettheirdrawbeforeanoutsidecable} (3 + 100 ticks); 40 for the others (3
+ * for {@code runningmachinesgettheirdrawbeforeanoutsidecable} (3 + 100 ticks), 260 for surplus
+ * recovery (101 ticks to go dark and 111 ticks to prove that work continues), 40 for the others (3
  * + 20 ticks).
  */
 public final class PowerInteropGameTests {
@@ -77,6 +78,54 @@ public final class PowerInteropGameTests {
 
     private PowerInteropGameTests() {
         throw new AssertionError("No instances");
+    }
+
+    /** A real outside transfer wakes a dark machine without losing its saved surplus. */
+    public static void anOutsideCableWakesAMachineAboveItsCapacity(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        var machine = PowerNetworkGameTests.placeAssembledTestMachine(helper, MACHINE_MASTER);
+        var buffer = machine.getEnergyStorage();
+        helper.assertValueEqual(buffer.getCapacity(), 6000, "normal capacity");
+        buffer.setEnergy(9000);
+        helper.setBlock(CABLE, BlockInit.POWER_CONDUIT.get());
+        var pos = machine.getBlockPos();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(), "still lit"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(buffer.getEnergy(), 9000, "saved surplus");
+                    helper.assertValueEqual(machine.roomFe(), 0, "room for the Nublar line");
+                    helper.assertValueEqual(machine.fill(1), 0, "network filled above capacity");
+                    helper.assertValueEqual(push(helper, pos, true), 1, "simulated push");
+                    helper.assertValueEqual(buffer.getEnergy(), 9000, "simulation changed FE");
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(machine.isDark(), "simulation woke the machine");
+                            helper.assertValueEqual(push(helper, pos, false), 1, "first push");
+                            helper.assertValueEqual(push(helper, pos, false), 0, "second push");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(machine.isPowered(), "no light after a real fill");
+                            helper.assertValueEqual(buffer.getEnergy(), 9001, "received FE");
+                            machine.setItem(
+                                    TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE));
+                        })
+                .thenExecuteAfter(1, () -> helper.assertTrue(machine.isActive(), "no work"))
+                .thenExecuteFor(
+                        110,
+                        () -> helper.assertValueEqual(push(helper, pos, false), 1, "cable FE"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(PowerFlowFixtures.work(machine), 111L, "paid ticks");
+                    helper.assertValueEqual(buffer.getEnergy(), 9001 + 110 - 111 * 20, "FE left");
+                })
+                .thenSucceed();
+    }
+
+    private static int push(GameTestHelper helper, BlockPos pos, boolean simulate) {
+        return Services.PLATFORM.insertEnergy(helper.getLevel(), pos, Direction.EAST, 20, simulate);
     }
 
     /** Each receiver has the full offer to itself. A socket cannot starve a wrong face. */

@@ -984,6 +984,17 @@ class DinoAnimatorTest {
         assertTrue(point.animTime() >= first, name + " sampled at " + point.animTime());
     }
 
+    @Test
+    void cuttingAWalkDuringEaseInKeepsItsFirstPostKey() {
+        Scene scene = new Scene(Species.GALLIMIMUS, 20, Order.TICK_FIRST);
+        scene.gait = MovementGait.Gait.WALK;
+        scene.play(2);
+        assertTrue(scene.movement.isTransitioning());
+        scene.switchGait(MovementGait.Gait.RUN, 1);
+        scene.frame();
+        assertEquals(1.0E-5F, scene.legs.prevAnimationPoint().animTime(), 1.0E-9);
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {20, 60, 144})
     void theBlendFromRunToWalkLastsFiveTicks(int fps) {

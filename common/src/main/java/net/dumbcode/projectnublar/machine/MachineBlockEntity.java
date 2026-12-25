@@ -323,7 +323,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private final MachineDefinition definition;
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
     private final ContainerData menuData = new MenuData();
-    private final DefaultEnergyStorage energy;
+    private final MachineEnergyStorage energy;
     /** The slots open to outside code on each face, by {@code Direction.get3DDataValue()}. */
     private final int[][] slotsByFace;
     /** The tier of each upgrade slot: on the server, from its item; on the client, synced. */
@@ -645,9 +645,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns the energy buffer at the current lab speed, which outside code
-     * can fill in one go once the machine is assembled and has its own data. Outside code
-     * cannot drain the buffer. A fill marks the chunk for saving.
+     * Returns the buffer that outside cables can fill once the machine has its own data.
+     * A dark line can leave room for a one-FE transfer even above the new capacity after
+     * a speed cut. Outside code cannot drain the buffer. A fill marks the chunk for saving.
      */
     @Override
     public final EnergyStorage getEnergyStorage() {
@@ -656,9 +656,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the machine's tank ({@link #machineTank}) as outside code sees it: the same object
-     * at each call, which takes no fluid while the machine is not finished ({@link #isAssembled})
-     * and passes every other call to the tank. It is made at the first call, as the subclass's
-     * tank does not exist while this class's constructor runs.
+     * at each call. It takes no fluid before assembly and refuses transfers during a handover.
+     * It is made at the first call because the subclass creates its tank after this constructor.
      *
      * @return the tank; null when the machine has none
      */
@@ -1431,7 +1430,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /** Applies the lab speed to the whole draw after upgrades, then limits it to one buffer. */
     protected final int limitedDraw(int drawFe) {
-        return Math.min(LabSpeed.drawFe(drawFe, workSpeed()), this.energy.getCapacity());
+        return Math.min(LabSpeed.drawFe(drawFe, workSpeed()), bufferCapacityFe());
     }
 
     /** Returns the highest tier among the upgrade slots whose kind raises the run cost. */
@@ -1844,19 +1843,23 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.ratedDraw;
     }
 
-    /** Returns zero until the assembled machine has its own buffer. */
+    private int bufferCapacityFe() {
+        return LabSpeed.bufferFe(this.definition.energyCapacityFe(), NublarConfig.labSpeed());
+    }
+
+    /** The network can fill only up to the configured capacity, even after a speed cut. */
     @Override
     public final int roomFe() {
-        return this.energy.canFill()
-                ? Math.max(0, this.energy.getCapacity() - this.energy.getEnergy()) : 0;
+        return this.energy.roomAt(bufferCapacityFe());
     }
 
     /**
-     * Uses the same input rule as a cable. A real fill counts for the five-second rule.
+     * Accepts a network payment up to the configured capacity. A real fill resets the
+     * five-second count.
      */
     @Override
     public final int fill(int amountFe) {
-        int filled = this.energy.fill(amountFe, false);
+        int filled = this.energy.accept(amountFe, roomFe(), false);
         if (filled > 0) {
             this.networkFilled = true;
             setOutsideFed(false);
@@ -1935,7 +1938,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return;
         }
         int stored = this.energy.getEnergy();
-        if (stored > 0 && stored == this.energy.getCapacity()) {
+        if (stored > 0 && stored == bufferCapacityFe()) {
             // A cable can put the FE back before our next tick. Count that fill as a rise.
             this.energyAtLastTick = stored - 1;
             this.energy.setEnergy(this.energyAtLastTick);
@@ -1965,7 +1968,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return true;
         }
         setOutsideFed(false);
-        if (line() != PowerLine.DARK && stored >= this.energy.getCapacity()) {
+        if (line() != PowerLine.DARK && stored >= bufferCapacityFe()) {
             return true;
         }
         this.working = false;
@@ -2553,8 +2556,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Faster machines hold more energy. When the speed falls, work uses the surplus before
-     * another fill can enter. Only work and the 1 FE left free on a dark line take energy.
+     * Work uses any surplus from a speed cut. A cable can supply one FE to wake a machine
+     * on a dead line and one per paid tick while work spends the surplus. The last tick's
+     * reading fixes the limit so repeated offers cannot keep raising it.
      */
     private final class MachineEnergyStorage extends DefaultEnergyStorage {
         MachineEnergyStorage(int capacity) {
@@ -2563,16 +2567,27 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
         @Override
         public int getCapacity() {
-            return LabSpeed.bufferFe(definition.energyCapacityFe(), NublarConfig.labSpeed());
+            int capacity = bufferCapacityFe();
+            if (powerLine == PowerLine.DARK && energyAtLastTick > capacity
+                    && energyAtLastTick != NO_ENERGY_READING && getEnergy() >= energyAtLastTick
+                    && (isDark() || (outsideFed && working && ratedDraw > 0))) {
+                return energyAtLastTick + 1;
+            }
+            return capacity;
+        }
+
+        private int roomAt(int capacity) {
+            return canFill() ? Math.max(0, capacity - getEnergy()) : 0;
         }
 
         // Balm's fill reads the fixed capacity and transfer limit from its constructor.
         @Override
         public int fill(int maxFill, boolean simulate) {
-            if (maxFill <= 0) {
-                return 0;
-            }
-            int accepted = Math.min(maxFill, roomFe());
+            return accept(maxFill, roomAt(getCapacity()), simulate);
+        }
+
+        private int accept(int offered, int room, boolean simulate) {
+            int accepted = Math.clamp(offered, 0, room);
             if (accepted > 0 && !simulate) {
                 setEnergy(getEnergy() + accepted);
             }
@@ -2617,7 +2632,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
 
         private int energyPerMille() {
-            int capacity = MachineBlockEntity.this.energy.getCapacity();
+            int capacity = bufferCapacityFe();
             return capacity < 1
                     ? 0
                     : MachineProgress.perMille(MachineBlockEntity.this.energy.getEnergy(),
