@@ -98,7 +98,7 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
     private static final int TICK_PACE_PERCENT = 80;
 
     /** Frames as slow as this have a tick each by themselves: 25 a second. */
-    private static final long SLOW_FRAME_NANOS = 40_000_000;
+    private static final long TICK_FRAME_NANOS = 40_000_000;
     private static final int MAX_ATTEMPTS = 2;
     private static final long RUN_BUDGET_NANOS = TimeUnit.MINUTES.toNanos(15)
             - TimeUnit.SECONDS.toNanos(30);
@@ -367,7 +367,7 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
         boolean hasUsableFps() {
             // At one frame per tick the wait is not in the frame time, so quick frames show it.
             return 100L * frames.ticked < (long) TICK_PACE_PERCENT * frames.count()
-                    || frameNanos() >= SLOW_FRAME_NANOS;
+                    || frameNanos() >= TICK_FRAME_NANOS;
         }
 
         boolean isBelowFloor() {
