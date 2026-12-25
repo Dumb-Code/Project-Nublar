@@ -37,7 +37,7 @@ final class ColourTools {
     /** Leave the full line of the name and its shadow above the handle. */
     private static final int SLIDER_DOWN = 9;
 
-    /** The handle ends 1 px above the next name, else it looks like a stroke of its first letter. */
+    /** The handle ends 1 px above the next name, else it looks like a part of that name. */
     private static final int SLIDER_HEIGHT = SLIDER_PITCH - SLIDER_DOWN - 1;
 
     /** The last three rows of the name give the 4 px track a 7 px grab area. */
