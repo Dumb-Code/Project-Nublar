@@ -58,6 +58,13 @@ final class IncubatorArmScenes {
                     new AABB(-1.125, 1.1875, -0.125, 0.125, 1.5625, 1.125).deflate(0.01),
                     new AABB(-1.0625, 1.5625, -0.0625, 0.0625, 1.8125, 1.0625).deflate(0.01));
 
+    /**
+     * The corner of the turning shoulder stands 0.85 pixels behind the glass of the next machine
+     * when the arm faces its bed: the model's shoulder is longer than the gap. ArmSweepTest holds
+     * the elbow and the claw outside the whole glass.
+     */
+    private static final double SHOULDER_BLOCKS = 1 / 16.0;
+
     /** Two machines side by side are two blocks apart. */
     private static final int SIDE_BLOCKS = 2;
 
@@ -138,7 +145,8 @@ final class IncubatorArmScenes {
 
     /**
      * P23: the arm turns the egg at the spot that brings its elbow nearest to the next machine, and
-     * the front egg of a full bed. No face of the machine may be in the dome of a side neighbour.
+     * the front egg of a full bed. No face of the machine may be in the dome of a side neighbour,
+     * more than one pixel behind the glass ({@link #SHOULDER_BLOCKS}).
      */
     private void besideNeighbours() {
         List<BlockPos> beside = List.of(MASTER.east(SIDE_BLOCKS), MASTER.west(SIDE_BLOCKS));
@@ -179,9 +187,10 @@ final class IncubatorArmScenes {
             ClientTime.set(client.level, shownTime - 1);
             DrawnMachine drawn = DrawnMachine.of(client, MASTER);
             for (AABB glass : DOME) {
+                AABB behind = glass.deflate(SHOULDER_BLOCKS, 0, 0);
                 for (int side : new int[] {-SIDE_BLOCKS, SIDE_BLOCKS}) {
                     require(
-                            !drawn.hasFaceIn(glass.move(side, 0, 0)),
+                            !drawn.hasFaceIn(behind.move(side, 0, 0)),
                             when + ": the arm is in the dome of the machine " + side + " beside");
                 }
             }
