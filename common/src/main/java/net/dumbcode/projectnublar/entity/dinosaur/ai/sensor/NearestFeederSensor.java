@@ -11,13 +11,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.SensorType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.base.PredicateSensor;
 import net.tslat.smartbrainlib.library.object.SquareRadius;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
-import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class NearestFeederSensor<E extends Dinosaur> extends PredicateSensor<E, BlockState> {
@@ -46,23 +45,19 @@ protected SquareRadius radius = new SquareRadius(10, 3);
      * Remembers the nearest feeder in the radius that holds food, or forgets the feeder when none does. Each scan starts
      * afresh: before Task 41 the sensor kept the first feeder it ever saw, at any distance, also when it was broken or
      * empty, so animals walked to it from up to 95 blocks away. An alone lab hatchling finds only a feeder inside its
-     * home ({@link LabHatchling#mayGoTo}).
+     * home ({@link LabHatchling#mayGoTo}). It reads loaded land only, so it loads no chunk.
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
-        @Nullable BlockPos nearestFeeder = null;
-        double nearestDistance = Double.MAX_VALUE;
-        for (BlockPos pos : BlockPos.betweenClosed(entity.blockPosition().subtract(this.radius.toVec3i()), entity.blockPosition().offset(this.radius.toVec3i()))) {
-            if (this.predicate().test(entity, level.getBlockState(pos))
-                    && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder && !feeder.isEmpty()) {
-                double distance = entity.distanceToSqr(Vec3.atCenterOf(pos));
-                if (distance < nearestDistance
-                        && LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)) {
-                    nearestFeeder = pos.immutable();
-                    nearestDistance = distance;
-                }
-            }
-        }
+        BlockPos feet = entity.blockPosition();
+        BlockPos nearestFeeder = NearestBlock.find(
+                level,
+                entity.position(),
+                BoundingBox.fromCorners(feet.subtract(this.radius.toVec3i()), feet.offset(this.radius.toVec3i())),
+                _ -> true,
+                state -> this.predicate().test(entity, state),
+                pos -> LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)
+                        && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder && !feeder.isEmpty());
         BrainUtil.setOrClearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(), nearestFeeder);
     }
 

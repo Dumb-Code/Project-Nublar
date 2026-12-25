@@ -57,6 +57,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimation
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
 import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -145,6 +146,7 @@ import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.custom.NearbyBlocksSensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearbyLivingEntitySensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearestItemSensor;
+import net.tslat.smartbrainlib.library.object.SquareRadius;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
@@ -232,6 +234,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * the range in which a hunter eats meat first instead of starting a hunt (SoloHuntingBehaviour).
      */
     public static final double FOOD_ITEM_RANGE = 20;
+
+    /** The ticks between two scans of an animal for water, a feeder, food on the ground and other animals. */
+    private static final int SCAN_TICKS = 20;
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
@@ -2485,23 +2490,29 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         NearestWaterSourceSensor<Dinosaur> waterSourceSensor = new NearestWaterSourceSensor<>();
         waterSourceSensor.setPredicate((dinosaur, block) -> dinosaur.canTargetWaterSource(block));
         waterSourceSensor.setRadius(20);
+        waterSourceSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         NearestFeederSensor<Dinosaur> feederSensor = new NearestFeederSensor<>();
         feederSensor.setPredicate((dinosaur, block) -> dinosaur.canTargetFeeder(block));
         feederSensor.setRadius(20);
+        feederSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         NearbyBlocksSensor<Dinosaur> fenceProximinitySensor = new NearbyBlocksSensor<>();
-        fenceProximinitySensor.detectionRadius(10.0);
+        // Only a starving animal breaks fences. The small scan of any other finds none and clears the memory.
+        fenceProximinitySensor.detectionRadius(dinosaur ->
+                DinoNeedsUtils.starving(dinosaur) ? new SquareRadius(10, 10) : new SquareRadius(0, 0));
         // SmartBrainLib 2 scans blocks every 30 ticks by default; the server file's 20 is the
         // 1.x rate. The function runs at each scan, in the server brain tick, so it reads the
         // server file only while a server runs; getSensors also runs on the client, where that
         // file may be unloaded.
-        fenceProximinitySensor.scanRate(dinosaur -> NublarConfig.fenceSensorScanIntervalTicks());
+        fenceProximinitySensor.scanRate(SensorSpread.every(NublarConfig::fenceSensorScanIntervalTicks));
         fenceProximinitySensor.setPredicate((dinosaur, block) -> block.getSecond().is(BlockInit.ELECTRIC_FENCE.get()) && DinoNeedsUtils.starving(dinosaur));
         NearestItemSensor<Dinosaur> foodItemSensor = new NearestItemSensor<>();
         // Not outside the home of a lone lab hatchling: a nearer item there would hide one inside.
         foodItemSensor.setPredicate((dinosaur, item) -> dinosaur.canTargetFoodItem(item)
                 && LabHatchling.mayGoTo(dinosaur, item.getX(), item.getZ()));
         foodItemSensor.setRadius(FOOD_ITEM_RANGE);
+        foodItemSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         NearbyLivingEntitySensor<Dinosaur> nearbyLivingEntitySensor = new NearbyLivingEntitySensor<>();
+        nearbyLivingEntitySensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
         return List.of(
                 waterSourceSensor,
                 feederSensor,

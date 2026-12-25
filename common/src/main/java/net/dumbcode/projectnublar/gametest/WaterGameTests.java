@@ -995,6 +995,11 @@ public final class WaterGameTests {
                                 BrainUtil.hasMemory(
                                         animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get()),
                                 "no scan for water yet"))
+                // Else the scan after the first one finds the water again within the 3 ticks below.
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                NearestBlockGameTests.hasJustScanned(animal),
+                                "the next scan is near"))
                 .thenExecute(() -> {
                     assertMode(helper, animal, Mode.WADE);
                     BrainUtil.clearMemory(animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get());

@@ -2124,6 +2124,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("apostbetweenhunterandpreyisseenateachdistance", 20),
             ownGrowthTest("ahunterthatlosesitspreyatafenceendsitsattackpose", 900),
             ownGrowthTest("ahuntthatdoesnotstartleavesnowishtobreakafence", 900),
+            // The search for water and feeders (F2.13), registered by GameTestInit.
+            growthTest("thesearchfindstheblockofaplainscan", 20),
+            growthTest("oftwoequallynearblockstheplainscansfirstonewins", 20),
+            growthTest("ablockoutsidetheboxisnotfound", 20),
+            growthTest("thesearchloadsnolandandstaysintheworld", 20),
+            growthTest("afedanimalforgetsthefencesafteronescan", 20),
+            growthTest("ahungryhunterknowsitsfeederinitsfirsttick", 600),
             // The one test for an attack target (F2.1), registered by GameTestInit.
             growthTest("atargetcountsbelow35blocksfromfeettofeet", 20),
             growthTest("atargetinanotherworlddoesnotcount", 20),

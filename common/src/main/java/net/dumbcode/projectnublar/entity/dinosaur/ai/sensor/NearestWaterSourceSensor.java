@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.SensorType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.base.PredicateSensor;
 import net.tslat.smartbrainlib.library.object.SquareRadius;
@@ -50,24 +52,14 @@ protected SquareRadius radius = new SquareRadius(10, 3);
         // Before the scan replaces the old spot: a walk to it must end with its water.
         WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
 
-        BlockPos from = entity.blockPosition().subtract(this.radius.toVec3i());
-        BlockPos to = entity.blockPosition().offset(this.radius.toVec3i());
-        // A block read loads the block's chunk. One test of the whole box saves a test per block.
-        boolean allLoaded = level.hasChunksAt(from, to);
-        BlockPos nearestWater = null;
-        double nearestDistance = Double.MAX_VALUE;
-
-        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
-            if ((allLoaded || level.isLoaded(pos))
-                    && this.predicate().test(entity, level.getBlockState(pos))) {
-                double distance = pos.distToCenterSqr(entity.position());
-                if (distance < nearestDistance
-                        && LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)) {
-                    nearestWater = pos.immutable();
-                    nearestDistance = distance;
-                }
-            }
-        }
+        BlockPos feet = entity.blockPosition();
+        BlockPos nearestWater = NearestBlock.find(
+                level,
+                entity.position(),
+                BoundingBox.fromCorners(feet.subtract(this.radius.toVec3i()), feet.offset(this.radius.toVec3i())),
+                LevelChunkSection::hasFluid,
+                state -> this.predicate().test(entity, state),
+                pos -> LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D));
 
         if (nearestWater == null) {
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
