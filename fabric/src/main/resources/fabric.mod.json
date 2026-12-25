@@ -145,7 +145,6 @@
             "net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorBuildClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DyedItemsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EggPrinterPrintClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GrowthClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.RaisedToAdultClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CarcassClientGameTest",
@@ -173,7 +172,8 @@
             "net.dumbcode.projectnublar.clientgametest.VehicleEdgeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleEdgeTruckClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleRidersClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.VehicleDeckClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.VehicleDeckClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
         ]
     },
     "depends": {

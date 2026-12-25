@@ -135,14 +135,17 @@ class ChoiceListTest {
         layers.setFocused(true);
         layers.updateKeyboardFocus(InputType.KEYBOARD_ARROW);
         layers.fitRows(text -> 100 * text.length());
-        assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+        // The Pigment row stands between Variant and Base and has a tip of its own.
+        int base = rowNames(layers).indexOf(label(BaseSpecies.BASE_LAYER));
+        for (int i = 0; i < base && layers.keyboardRow() != layers.rows().get(base); i++) {
+            assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+        }
         return layers;
     }
 
     @Test
     void theKeyboardRowIsTheRowOfTheCursor() {
         ChoiceList.Layers layers = focusedLayers();
-        // Down skips the heading and any alert between Variant and Base.
         int baseIndex = rowNames(layers).indexOf(label(BaseSpecies.BASE_LAYER));
         assertTrue(baseIndex > 0);
         assertSame(layers.rows().get(baseIndex), layers.keyboardRow());
