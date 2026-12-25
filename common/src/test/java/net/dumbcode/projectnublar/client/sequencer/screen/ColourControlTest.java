@@ -1041,7 +1041,7 @@ class ColourControlTest {
                 for (int y = grabEnd - 7; y < grabEnd; y++) {
                     assertTrue(slider.isMouseOver(x, y), "grab row " + y);
                 }
-                assertFalse(slider.isMouseOver(x, bottom));
+                assertFalse(slider.isMouseOver(x, grabEnd));
             }
         }
     }
