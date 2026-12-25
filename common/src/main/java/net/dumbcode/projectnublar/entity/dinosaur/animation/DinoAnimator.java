@@ -517,7 +517,7 @@ public final class DinoAnimator {
     /**
      * The movement controller: walk or run while the gait moves, or the walk at a slow pace while the animal turns where
      * it stands; never for a dead animal (replaces GeckoLib's generic walk controller). The leg cycle plays at
-     * {@link #legRate}, its ease-in at a speed of at least 1 ({@link #playGait}), and the clip runs on at its own rate
+     * {@link #legRate}, its ease-in at speed 1 or more ({@link #playGait}), and the clip runs on at its own rate
      * under that ease-in, so the feet step from the first tick. On each frame the clip goes as far as the body is drawn
      * to go ({@link RestartableAnimationController#followLegs}). A walk starts in the phase in which the animal stands
      * ({@link Stance#walks}). The controller must be a {@link RestartableAnimationController}, so a stop can blend the
@@ -568,27 +568,25 @@ public final class DinoAnimator {
     }
 
     /**
-     * Plays the walk or run clip {@code animation} at the gait's leg rate {@code gaitRate}, but its ease-in at a speed
-     * of at least 1 (Task 56). A start with nothing playing blends from the whole pose of the main controller
-     * {@code main} (class comment, hand-over), which usually stops on the same frame; an attack, eat or drink plays
-     * on. Package-private for the test.
+     * Plays the walk or run clip {@code animation} at the leg rate {@code gaitRate}, but its ease-in at speed 1, so
+     * the ease-in lasts its transition ticks whatever the rate of the legs. A start with nothing playing blends from
+     * the whole pose of the main controller {@code main} (class comment, hand-over), which usually stops on the same
+     * frame; an attack, eat or drink plays on. Package-private for the test.
      * <p>
-     * Why: GeckoLib plays the ease-in at the controller's speed, so at a slow walk's rate (0.25 when a Velociraptor
-     * grazes) it lasted 5 / 0.25 = 20 ticks, longer than a gait's shortest hold ({@link MovementGait#HOLD_TICKS}).
-     * During an ease-in GeckoLib's point is the clip's first frame, not the pose shown, and a stop
-     * ({@link #blendToRest}) or a walk to run switch blends from that point: a jump of up to the whole first-frame
-     * pose. At a speed of at least 1 the ease-in lasts at most {@link #MOVEMENT_TRANSITION_TICKS}, so every stop and
-     * every switch starts from the pose on screen. A walk from a stand eases in for longer, and the controller itself
-     * goes on from the pose on screen there ({@link Stance#blendTicks}).
+     * At a slow walk's rate (0.25 when a Velociraptor grazes) the ease-in would last 5 / 0.25 = 20 ticks, longer than
+     * a gait's shortest hold ({@link MovementGait#HOLD_TICKS}), and a stop inside it would blend from the clip's first
+     * frame and not from the pose on screen.
      * <p>
-     * GeckoLib reads the speed before it calls the handler, and on the frame a clip starts the controller is not yet
-     * in its ease-in: the first frame of an ease-in still plays at the gait rate, so it lasts up to one render frame
-     * longer than the transition ticks.
+     * GeckoLib moves the time on before it calls the handler, and on the frame that selects a new clip the controller
+     * still tells of the old one: so that frame sets speed 1 too. Only the first stage is the ease-in: GeckoLib is
+     * also in a transition while it wraps a loop, and the next stride must keep the leg rate. A clip that goes with a
+     * {@link LegClock} gets its speed from {@link RestartableAnimationController#followLegs} instead.
      */
     static PlayState playGait(AnimationTest<?> state, RawAnimation animation, double gaitRate,
             @Nullable RestartableAnimationController<?> main) {
         RestartableAnimationController<?> controller = (RestartableAnimationController<?>) state.controller();
-        controller.setAnimationSpeed(controller.isEasingIn() ? Math.max(1D, gaitRate) : gaitRate);
+        boolean starting = !animation.equals(controller.getCurrentRawAnimation());
+        controller.setAnimationSpeed(starting || controller.isInFirstStage() ? 1D : gaitRate);
         controller.setAnimation(animation, main, RestartableAnimationController.HandOver.WHOLE_POSE);
         return PlayState.CONTINUE;
     }
