@@ -86,6 +86,9 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
     /** The age of the short cut when the power is back: the picture still closes. */
     private static final int SHORT_CUT_TICKS = 5;
 
+    /** The return can take back the last tick of the run that the client drew: 1/640. */
+    private static final double ONE_TICK = 0.002;
+
     /** Darker than any lit picture: the pulse of work goes down to 0.6. */
     private static final double DARK_LIGHT = 0.5;
 
@@ -247,8 +250,8 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
             String when = "tick " + age + " after the return";
             look.requireLit(when);
             require(
-                    look.left() >= closing.left() - ScreenFrames.TOLERANCE
-                            && look.monitor() >= closing.monitor() - ScreenFrames.TOLERANCE,
+                    look.left() >= closing.left() - ONE_TICK
+                            && look.monitor() >= closing.monitor() - ONE_TICK,
                     "The meters fell at " + when + " from " + closing + " to " + look);
             require(
                     opening.isEmpty()
