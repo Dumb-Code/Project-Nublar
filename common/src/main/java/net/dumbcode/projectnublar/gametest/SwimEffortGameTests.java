@@ -630,13 +630,17 @@ public final class SwimEffortGameTests {
                 .thenSucceed();
     }
 
-    /** The tank has no bank. It looks again {@value #RETRY_TICKS} ticks later. */
+    /**
+     * The tank has no bank. It looks again {@value #RETRY_TICKS} ticks later. No water of the tank
+     * is 12 blocks away from it: its search goes on to a wall so far away when a block of the arena
+     * of an earlier test, beyond that wall, looks like a bank.
+     */
     public static void afterAFailedSearchAThirstySwimmerMayWalkToItsWater(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        SwimLake lake = SwimLake.tank(helper, 3, 20, 3, 20);
-        TestSwimmer swimmer = lake.add(TestSwimmer.withNeeds(helper), 1, 5, MIDDLE);
+        SwimLake lake = SwimLake.tank(helper, 5, 18, 5, 18);
+        TestSwimmer swimmer = lake.add(TestSwimmer.withNeeds(helper), 1, 9, MIDDLE);
         BlockPos water =
-                helper.absolutePos(new BlockPos(20, FLOOR_Y + SwimLake.TANK_DEPTH - 1, MIDDLE));
+                helper.absolutePos(new BlockPos(18, FLOOR_Y + SwimLake.TANK_DEPTH - 1, MIDDLE));
         lake.setStamina(swimmer, TIRED_SHARE);
         helper.startSequence()
                 .thenWaitUntil(
@@ -685,6 +689,34 @@ public final class SwimEffortGameTests {
                             helper.assertTrue(swimmer.isWaterTired(), "it is no longer tired");
                             lake.end(swimmer);
                         })
+                .thenSucceed();
+    }
+
+    /** A walk has a longest time, and it can end while the animal is half out of the water. */
+    public static void aBankSearchGoesOnWhenItsWalkEndsInTheClimb(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        SwimLake lake = SwimLake.pit(helper, POND_FIRST, POND_LAST, POND_FIRST, POND_LAST, DEEP);
+        TestSwimmer swimmer =
+                lake.add(TestSwimmer.withNeeds(helper), 1, POND_LAST - 1, POND_MIDDLE);
+        lake.setStamina(swimmer, TIRED_SHARE);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(swimmer.isClimbingOut(), "it does not climb"))
+                .thenExecute(() -> {
+                    helper.assertTrue(swimmer.seeksBank(), "it does not look for a bank");
+                    swimmer.getNavigation().stop();
+                    BrainUtil.clearMemory(swimmer, MemoryModuleType.WALK_TARGET);
+                    helper.onEachTick(() -> {
+                        boolean isInWater = swimmer.waterMode() == Mode.SWIM;
+                        helper.assertValueEqual(
+                                swimmer.seeksBank(), isInWater, "it looks for a bank");
+                    });
+                })
+                .thenWaitUntil(() -> lake.assertOnBank(swimmer))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(swimmer.searches.size(), 1, "the searches");
+                    lake.end(swimmer);
+                })
                 .thenSucceed();
     }
 

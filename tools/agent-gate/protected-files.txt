@@ -5,6 +5,7 @@ common/src/generated/resources/data/projectnublar/test_environment/ababystopsfol
 common/src/generated/resources/data/projectnublar/test_environment/abackwardtimesetaddsnothing.json
 common/src/generated/resources/data/projectnublar/test_environment/abankinachunkthatdoesnottickisnotfoundandnochunkloads.json
 common/src/generated/resources/data/projectnublar/test_environment/abanksearchendsinthetickinwhichafightstarts.json
+common/src/generated/resources/data/projectnublar/test_environment/abanksearchgoesonwhenitswalkendsintheclimb.json
 common/src/generated/resources/data/projectnublar/test_environment/abanktwoblocksabovethewaterblockisnotclimbed.json
 common/src/generated/resources/data/projectnublar/test_environment/abitelandsonatargetthatmovesawayatsprintspeed.json
 common/src/generated/resources/data/projectnublar/test_environment/abiteshrinksthepoolbyoneshareandfeedsthebiter.json
@@ -816,6 +817,7 @@ common/src/generated/resources/data/projectnublar/test_instance/ababytyrannosaur
 common/src/generated/resources/data/projectnublar/test_instance/abackwardtimesetaddsnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/abankinachunkthatdoesnottickisnotfoundandnochunkloads.json
 common/src/generated/resources/data/projectnublar/test_instance/abanksearchendsinthetickinwhichafightstarts.json
+common/src/generated/resources/data/projectnublar/test_instance/abanksearchgoesonwhenitswalkendsintheclimb.json
 common/src/generated/resources/data/projectnublar/test_instance/abanktwoblocksabovethewaterblockisnotclimbed.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinedoesnowork.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoenergy.json

@@ -43,6 +43,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -54,14 +55,21 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The shared set-up of the vehicle playtests: a flat creative world by day with no animals and no
- * weather, finished vehicles, their riders, the driving keys, a camera and the pictures. GameTest
- * thread only, but for the static look-ups: each method schedules its own work on the client or the
- * server. Close it inside the world's own try-with-resources statement.
+ * The shared set-up of the vehicle playtests: a flat creative world, or a {@link RegularWorld}, by
+ * day with no animals and no weather, finished vehicles, their riders, the driving keys, a camera
+ * and the pictures. GameTest thread only, but for the static look-ups: each method schedules its
+ * own work on the client or the server. Close it inside the world's own try-with-resources
+ * statement.
  */
 final class VehicleScene implements AutoCloseable {
     /** The height of what stands on the ground of the flat world, and on {@link #floor}. */
-    static final int GROUND_Y = -60;
+    static final int GROUND_Y = RegularWorld.IS_ON ? RegularWorld.GROUND_Y : -60;
+
+    /**
+     * So far away the client forgets a vehicle with a driver. The server shows it as far as the
+     * driver, a player: 512 blocks at most, and the view distance if that is less.
+     */
+    static final double FORGET_BLOCKS = RegularWorld.IS_ON ? 600 : 180;
 
     /** The size of every picture in pixels. */
     static final int PICTURE_WIDTH = 1280;
@@ -97,6 +105,7 @@ final class VehicleScene implements AutoCloseable {
     private final List<VehicleGuest> guests = new ArrayList<>();
     private final List<String> faults = new ArrayList<>();
     private final Restore hud;
+    private final Restore graphics;
 
     /**
      * Makes the scene: noon, creative mode, no HUD.
@@ -108,18 +117,26 @@ final class VehicleScene implements AutoCloseable {
         this.context = context;
         this.world = world;
         this.input = new PlayerInput(context, world);
+        this.graphics = RegularWorld.IS_ON ? RegularWorld.graphics(context) : () -> {};
         for (String rule : new String[] {"advance_time", "advance_weather", "spawn_mobs"}) {
             this.input.command("gamerule minecraft:" + rule + " false");
         }
         this.input.command("time set noon");
         this.input.command("weather clear");
         gameMode(GameType.CREATIVE);
+        if (RegularWorld.IS_ON) {
+            // The part of the land that the scenes use without a floor of their own.
+            change(level -> {
+                clearAnimals(level);
+                RegularWorld.level(level, -64, -64, 240, 100);
+            });
+        }
         this.hud = noHud();
     }
 
-    /** Makes a flat creative world. */
+    /** Makes a flat creative world, or the regular one when that is on. */
     static TestSingleplayerContext createWorld(ClientGameTestContext context) {
-        return Fixture.createWorld(context);
+        return RegularWorld.IS_ON ? RegularWorld.create(context) : Fixture.createWorld(context);
     }
 
     /** Lets every key go, sends the guests home and gives the player his own view back. */
@@ -130,6 +147,18 @@ final class VehicleScene implements AutoCloseable {
         change(level -> this.guests.forEach(VehicleGuest::leave));
         this.guests.clear();
         this.hud.close();
+        this.graphics.close();
+    }
+
+    /** The world made them with its land; they would walk onto the roads. */
+    private static void clearAnimals(ServerLevel level) {
+        List<Entity> animals = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof Mob) {
+                animals.add(entity);
+            }
+        }
+        animals.forEach(Entity::discard);
     }
 
     // ---- The checks ----
@@ -213,6 +242,9 @@ final class VehicleScene implements AutoCloseable {
                     level.getChunk(x, z);
                 }
             }
+            if (RegularWorld.IS_ON) {
+                RegularWorld.level(level, x0, z0, x1, z1);
+            }
         });
         box(block.defaultBlockState(), x0, GROUND_Y - 1, z0, x1, GROUND_Y - 1, z1);
         box(Blocks.AIR.defaultBlockState(), x0, GROUND_Y, z0, x1, GROUND_Y + 5, z1);
@@ -232,9 +264,13 @@ final class VehicleScene implements AutoCloseable {
     /** Waits until the client has every chunk near it and has drawn it. */
     void settle() {
         this.context.waitTick();
-        this.world.getConnection().waitForClientboundPackets();
-        this.world.getConnection().waitForChunksDownload();
-        this.world.getConnection().waitForChunksRender();
+        if (RegularWorld.IS_ON) {
+            RegularWorld.settle(this.context, this.world);
+        } else {
+            this.world.getConnection().waitForClientboundPackets();
+            this.world.getConnection().waitForChunksDownload();
+            this.world.getConnection().waitForChunksRender();
+        }
         this.context.waitTicks(VIEW_SETTLE_TICKS);
     }
 
@@ -550,6 +586,22 @@ final class VehicleScene implements AutoCloseable {
         T before = this.context.computeOnClient(client -> setting.get());
         this.context.runOnClient(client -> setting.set(value));
         return () -> this.context.runOnClient(client -> setting.set(before));
+    }
+
+    /**
+     * Sets the option "Entity Distance" to 100 % until the restore. It counts only for a vehicle
+     * with no rider; for one with a driver see {@link #FORGET_BLOCKS}. With more, the server of the
+     * same game tells the client of a vehicle from as many times farther away, so none that the
+     * scene leaves behind goes out of the client's world.
+     */
+    Restore normalEntityDistance() {
+        double before =
+                this.context.computeOnClient(
+                        client -> client.options.entityDistanceScaling().get());
+        this.context.runOnClient(client -> client.options.entityDistanceScaling().set(1.0));
+        return () ->
+                this.context.runOnClient(
+                        client -> client.options.entityDistanceScaling().set(before));
     }
 
     /**

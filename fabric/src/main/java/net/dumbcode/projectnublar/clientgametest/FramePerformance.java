@@ -384,6 +384,20 @@ final class FramePerformance implements AutoCloseable {
         });
     }
 
+    /**
+     * What the last 100 ticks of the server took. Above 50 ms the server falls behind, and the
+     * animals move in jerks however fast the frames are.
+     */
+    static String serverTicks() {
+        long[] nanos = Minecraft.getInstance().getSingleplayerServer().getTickTimesNanos().clone();
+        Arrays.sort(nanos);
+        return "a server tick takes %.1f / %.1f / %.1f ms (median / 95 %% / longest)"
+                .formatted(
+                        nanos[nanos.length / 2] / 1e6,
+                        nanos[nanos.length * 95 / 100] / 1e6,
+                        nanos[nanos.length - 1] / 1e6);
+    }
+
     // The stages.
 
     /**

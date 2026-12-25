@@ -2847,6 +2847,8 @@ public final class GameTestInit {
                 () -> SwimEffortGameTests::aBankSearchEndsInTheTickInWhichAFightStarts);
         TEST_FUNCTIONS.register("afterafailedsearchathirstyswimmermaywalktoitswater",
                 () -> SwimEffortGameTests::afterAFailedSearchAThirstySwimmerMayWalkToItsWater);
+        TEST_FUNCTIONS.register("abanksearchgoesonwhenitswalkendsintheclimb",
+                () -> SwimEffortGameTests::aBankSearchGoesOnWhenItsWalkEndsInTheClimb);
         TEST_FUNCTIONS.register("thebanksearchendsonarrival",
                 () -> SwimEffortGameTests::theBankSearchEndsOnArrival);
         TEST_FUNCTIONS.register("inalakewithnobankitkeepsitsgoalandsearchesonceper200ticks",

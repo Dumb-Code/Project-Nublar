@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -396,7 +395,12 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                         name,
                         WALK_FRAMES,
                         animals / 2,
-                        () -> walkers(starts) + " of " + animals + " walked; " + serverTicks());
+                        () ->
+                                walkers(starts)
+                                        + " of "
+                                        + animals
+                                        + " walked; "
+                                        + FramePerformance.serverTicks());
                 ClientGameTestScreenshots.capture(this.context, "f24_regular_walk_" + animals);
                 int walked = this.context.computeOnClient(_ -> walkers(starts));
                 require(walked >= animals / 2, "Only " + walked + " of " + animals + " walked");
@@ -443,21 +447,6 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             return walkers;
         }
 
-        /**
-         * What the last 100 ticks of the server took. Above 50 ms the server falls behind, and the
-         * animals move in jerks however fast the frames are.
-         */
-        private static String serverTicks() {
-            long[] nanos =
-                    Minecraft.getInstance().getSingleplayerServer().getTickTimesNanos().clone();
-            Arrays.sort(nanos);
-            return "a server tick takes %.1f / %.1f / %.1f ms (median / 95 %% / longest)"
-                    .formatted(
-                            nanos[nanos.length / 2] / 1e6,
-                            nanos[nanos.length * 95 / 100] / 1e6,
-                            nanos[nanos.length - 1] / 1e6);
-        }
-
         /** Discards the dinosaurs. The mobs of a regular world stay, as they belong to its cost. */
         private void clearDinosaurs() {
             this.scene.eggs.onServer(level -> {
@@ -489,7 +478,8 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         }
 
         private static void settled(FramePerformance frames, String name, int animals) {
-            frames.settled(name, WARM_UP_FRAMES, TIMED_FRAMES, animals, Run::serverTicks);
+            frames.settled(
+                    name, WARM_UP_FRAMES, TIMED_FRAMES, animals, FramePerformance::serverTicks);
         }
 
         private void add(List<Crowd.Animal> animals) {

@@ -139,8 +139,12 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.way = null;
             return;
         }
-        // An animal does not walk while it drinks.
-        if (now < this.nextWalkTime || animal.isDrinking() || this.holdsWalk(animal)) {
+        // An animal does not walk while it drinks. While it climbs out it needs no walk: when the
+        // walk ends in these ticks, a search from the air finds no way, and the animal gives up.
+        if (now < this.nextWalkTime
+                || animal.isDrinking()
+                || animal.isClimbingOut()
+                || this.holdsWalk(animal)) {
             return;
         }
         this.nextWalkTime = now + CHECK_TICKS;

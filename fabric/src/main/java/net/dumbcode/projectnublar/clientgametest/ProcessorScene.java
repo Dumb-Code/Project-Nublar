@@ -440,32 +440,36 @@ final class ProcessorScene {
 
     /** Resizes the window and sets its GUI scale until the restore. */
     Restore window(WindowSize size) {
+        return window(this.context, size);
+    }
+
+    /** As {@link #window(WindowSize)}, with no scene. */
+    static Restore window(ClientGameTestContext context, WindowSize size) {
         WindowSize before =
-                this.context.computeOnClient(client ->
+                context.computeOnClient(client ->
                         new WindowSize(
                                 client.getWindow().getScreenWidth(),
                                 client.getWindow().getScreenHeight(),
                                 client.options.guiScale().get()));
-        resize(size);
-        int guiWidth =
-                this.context.computeOnClient(client -> client.getWindow().getGuiScaledWidth());
+        resize(context, size);
+        int guiWidth = context.computeOnClient(client -> client.getWindow().getGuiScaledWidth());
         if (guiWidth != size.width() / size.scale()) {
-            resize(before);
+            resize(context, before);
             throw new IllegalStateException(
                     "The GUI is " + guiWidth + " pixels wide in the window " + size);
         }
-        return () -> resize(before);
+        return () -> resize(context, before);
     }
 
-    private void resize(WindowSize size) {
+    private static void resize(ClientGameTestContext context, WindowSize size) {
         // The window first: the GUI scale option refuses a scale that the window is too small for.
-        this.context.getInput().resizeWindow(size.width(), size.height());
-        this.context.waitTicks(SETTLE_TICKS);
-        this.context.runOnClient(client -> {
+        context.getInput().resizeWindow(size.width(), size.height());
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> {
             client.options.guiScale().set(size.scale());
             client.resizeGui();
         });
-        this.context.waitTicks(SETTLE_TICKS);
+        context.waitTicks(SETTLE_TICKS);
     }
 
     /** Puts a setting back. Use it in a try-with-resources statement inside the world's own. */

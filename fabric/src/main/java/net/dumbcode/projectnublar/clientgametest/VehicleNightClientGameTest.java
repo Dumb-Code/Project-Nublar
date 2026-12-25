@@ -150,7 +150,8 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                 VehicleScene scene = new VehicleScene(context, world);
                 Restore _ = scene.setting("headlight_real_light", true);
                 Restore _ = scene.setting("headlight_soft_light", true)) {
-            scene.stand(new Vec3(-8, VehicleScene.GROUND_Y, 0), new Vec3(0, -60, 0));
+            scene.stand(
+                    new Vec3(-8, VehicleScene.GROUND_Y, 0), new Vec3(0, VehicleScene.GROUND_Y, 0));
             NightRoads.flat(scene);
             NightRoads.uneven(scene);
             NightRoads.climb(scene);

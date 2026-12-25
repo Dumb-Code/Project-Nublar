@@ -125,7 +125,9 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = VehicleScene.createWorld(context);
                 VehicleScene scene = new VehicleScene(context, world);
                 Restore _ = scene.fieldOfView(FIELD_OF_VIEW)) {
-            scene.stand(new Vec3(8.5, VehicleScene.GROUND_Y, 8.5), new Vec3(9, -60, 12));
+            scene.stand(
+                    new Vec3(8.5, VehicleScene.GROUND_Y, 8.5),
+                    new Vec3(9, VehicleScene.GROUND_Y, 12));
             scene.floor(Blocks.STONE, -32, -32, 95, 63);
             scene.settle();
             scene.input.select(0);
@@ -149,7 +151,13 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         scene.part("the roofs", () -> changeRoof(jeep));
         scene.part("the dyes of the Jeep", () -> dyeJeep(jeep));
         scene.part("the shadow", () -> jeep.checkShadow("f43_build_11_jeep_shadow"));
-        scene.part("a Jeep from far away", () -> comeFromFarAway(jeep));
+        scene.part(
+                "a Jeep from far away",
+                () -> {
+                    try (Restore _ = scene.normalEntityDistance()) {
+                        comeFromFarAway(jeep);
+                    }
+                });
     }
 
     private static void truck(VehicleScene scene) {

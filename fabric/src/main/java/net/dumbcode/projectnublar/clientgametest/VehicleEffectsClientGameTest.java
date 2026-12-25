@@ -904,7 +904,8 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
         UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
         VehicleGuest driver = VehicleRun.guest(scene, "Boosted", onField(0, 5));
         scene.seat(id, 0, driver);
-        scene.stand(onField(180, 8), onField(190, 0));
+        double away = VehicleScene.FORGET_BLOCKS;
+        scene.stand(onField(away, 8), onField(away + 10, 0));
         scene.until("the jeep is out of view", 100, client -> client.level.getEntity(id) == null);
         scene.change(level -> {
             var car = VehicleScene.vehicle(level, id).car();

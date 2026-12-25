@@ -13,6 +13,9 @@ import java.util.function.Predicate;
  * this set, never a {@link SparseLayer}, which leaves faint texels out. Immutable.
  */
 public final class Occupancy {
+    /** The ends of a part are whole texels but for the rounding of its shares, in texels. */
+    private static final double ROUNDING = 1.0E-3;
+
     private final int width;
     private final int height;
     private final BitSet texels;
@@ -125,6 +128,39 @@ public final class Occupancy {
             }
         }
         return false;
+    }
+
+    /**
+     * Returns whether a part of the texture holds a texel of the set. A texel counts when the part
+     * touches it. A part with no width or no height shows one texel or one row of them, as the game
+     * draws it.
+     *
+     * @param left the left end as a share of the width, 0 to 1
+     * @param top the top end as a share of the height
+     * @param right the right end
+     * @param bottom the bottom end
+     * @return whether it holds one
+     */
+    public boolean anyIn(float left, float top, float right, float bottom) {
+        int firstX = first(left, width);
+        int endX = end(right, width, firstX);
+        int firstY = first(top, height);
+        int endY = end(bottom, height, firstY);
+        for (int y = firstY; y < endY; y++) {
+            int next = texels.nextSetBit(y * width + firstX);
+            if (next >= 0 && next < y * width + endX) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int first(float share, int size) {
+        return Math.clamp((int) Math.floor(share * size + ROUNDING), 0, size - 1);
+    }
+
+    private static int end(float share, int size, int first) {
+        return Math.clamp((int) Math.ceil(share * size - ROUNDING), first + 1, size);
     }
 
     /** Refuses an array that is not a whole file of this size. */

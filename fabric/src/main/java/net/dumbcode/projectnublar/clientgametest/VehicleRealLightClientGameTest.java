@@ -96,7 +96,7 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
                 VehicleScene scene = new VehicleScene(context, world);
                 Restore _ = scene.setting("headlight_real_light", true);
                 Restore _ = scene.setting("headlight_soft_light", true)) {
-            scene.stand(new Vec3(-8, GROUND, 0), new Vec3(0, -60, 0));
+            scene.stand(new Vec3(-8, GROUND, 0), new Vec3(0, GROUND, 0));
             NightRoads.flat(scene);
             NightRoads.wall(scene);
             NightRoads.bank(scene);
@@ -546,7 +546,7 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
                 NightRoads.awaitLights(scene, id, true);
                 checkOneVehicle("beside the vehicle");
 
-                scene.stand(START.add(-300, 0, 0), START);
+                scene.stand(START.add(-VehicleScene.FORGET_BLOCKS, 0, 0), START);
                 scene.until(
                         "the client forgets the vehicle",
                         200,

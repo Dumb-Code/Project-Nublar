@@ -1393,8 +1393,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return (float) Math.min(super.maxUpStep(), this.water.stepLimit());
     }
 
-    /** {@link SwimTravel#updateMode}: whether the climb-out moves this animal now. */
-    boolean isClimbingOut() {
+    /** Whether the climb out of the water moves this animal now. It still swims until it is out. */
+    public boolean isClimbingOut() {
         return this.ownMoveControl().moveOperation() == MoveOperation.CLIMB_OUT;
     }
 
