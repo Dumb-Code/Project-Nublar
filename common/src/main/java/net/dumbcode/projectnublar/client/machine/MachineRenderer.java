@@ -196,6 +196,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * after {@code ANIMATED} turns false.
      */
     private static final int HANDOVER_TICKS = 10;
+    /** The share of its distance to the camera at which the model draws: vanilla's own step. */
+    private static final float IN_FRONT_SCALE = 1 - 1 / 4096F;
     /** The handover end of a machine that has not drawn its model since it loaded. */
     private static final long NO_HANDOVER = Long.MIN_VALUE;
     /**
@@ -927,7 +929,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     public final void submit(BlockEntityRenderState renderState, PoseStack poseStack,
             SubmitNodeCollector collector, CameraRenderState camera) {
         if (renderState.hasGeckolibData(DRAW_MODEL)) {
+            poseStack.pushPose();
+            inFrontOfBlockModel(poseStack);
             super.submit(renderState, poseStack, collector, camera);
+            poseStack.popPose();
         }
         RestDraw draw = renderState.getGeckolibData(REST_DRAW);
         if (draw != null) {
@@ -941,6 +946,17 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
                     Math.sqrt(renderState.blockPos.distToCenterSqr(camera.pos)),
                     NublarConfig.statusDisplayRange());
         }
+    }
+
+    /**
+     * Moves the model a hair toward the camera, as vanilla's {@code VIEW_OFFSET_Z_LAYERING} does.
+     * The block model still stands in the same planes until the section is built again; without
+     * this, the two show through each other as stripes. Each point stays on its line of sight, so
+     * the picture does not change.
+     */
+    static void inFrontOfBlockModel(PoseStack poseStack) {
+        // The camera is at the origin of the pose.
+        poseStack.last().pose().scaleLocal(IN_FRONT_SCALE);
     }
 
     /**

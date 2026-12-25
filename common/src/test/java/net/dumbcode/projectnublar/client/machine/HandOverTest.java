@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer.InsidePass;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +36,20 @@ public final class HandOverTest {
         assertEquals(
                 posed ? InsidePass.MODEL : InsidePass.REST,
                 MachineRenderer.insidePass(model, distanceSqr, 48, ghost));
+    }
+
+    @Test
+    void theRenderersModelStandsInFrontOfTheBlockModelOnTheSameLineOfSight() {
+        var poses = new PoseStack();
+        // The machine is 3 blocks right of the camera, 1 below it and 5 behind it.
+        poses.translate(3, -1, 5);
+        Vector3f block = poses.last().pose().transformPosition(new Vector3f(0.5F, 1.25F, -0.5F));
+        MachineRenderer.inFrontOfBlockModel(poses);
+        Vector3f drawn = poses.last().pose().transformPosition(new Vector3f(0.5F, 1.25F, -0.5F));
+
+        assertTrue(drawn.length() < block.length());
+        assertEquals(0, drawn.angle(block), 1.0E-3);
+        assertEquals(block.length(), drawn.length(), 0.01);
     }
 
     @Test
