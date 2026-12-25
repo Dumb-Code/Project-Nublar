@@ -1339,7 +1339,8 @@ final class GapTurns {
          * for a moment: else that herd comes into its way, and none of them gets on any more. One
          * that stays there, asleep or held by a fence, holds nobody for longer than {@value
          * #LEAVE_TICKS} ticks, and one that walks to and fro there for no longer than {@value
-         * #WAY_OUT_TICKS}.
+         * #WAY_OUT_TICKS}. When its herd is through, that time does not begin again as it touches
+         * the gap once more: it holds the next herd only while it is in the gap.
          *
          * @param blocks how far behind the gap it is; 0 in the gap
          */
@@ -1348,15 +1349,22 @@ final class GapTurns {
                 this.walkTicks.put(animal, now);
             }
             WayOut way = this.waysOut.get(animal);
-            if (way == null || blocks == 0 || blocks >= way.farthest() + NEARER_BLOCKS) {
+            boolean isBack =
+                    blocks == 0 && (way == null || way.farthest() == 0 || this.isAwaited(now));
+            if (way == null || isBack || blocks >= way.farthest() + NEARER_BLOCKS) {
                 way = new WayOut(blocks, now);
                 this.waysOut.put(animal, way);
             }
             if (this.walkTicks.containsKey(animal)
                     && now - this.walkTicks.getLong(animal) < LEAVE_TICKS
-                    && now - way.tick() < WAY_OUT_TICKS) {
+                    && (blocks == 0 || now - way.tick() < WAY_OUT_TICKS)) {
                 this.leavingBlocks = Math.min(this.leavingBlocks, blocks);
             }
+        }
+
+        /** Whether one of the herd still has to come through. */
+        private boolean isAwaited(long now) {
+            return this.leaderAsks(now) || isRecent(this.memberTick, now) || this.coming > 0;
         }
 
         /**
@@ -1449,10 +1457,7 @@ final class GapTurns {
         }
 
         boolean wantsThrough(long now) {
-            return this.leaderAsks(now)
-                    || isRecent(this.memberTick, now)
-                    || this.inside > 0
-                    || this.coming > 0;
+            return this.isAwaited(now) || this.inside > 0;
         }
 
         /** Returns the claim of the herd at this look, and forgets that it got on. */

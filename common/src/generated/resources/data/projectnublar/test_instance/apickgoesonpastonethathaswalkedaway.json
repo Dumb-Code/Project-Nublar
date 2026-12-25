@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:apickgoesonpastonethathaswalkedaway",
+  "function": "projectnublar:apickgoesonpastonethathaswalkedaway",
+  "max_ticks": 20,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

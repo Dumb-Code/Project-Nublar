@@ -35,6 +35,9 @@ final class HerdReserve {
     /** The highest number that a member brought. It holds the members that left since, too. */
     private int highest;
 
+    /** The game time at which that number was saved. */
+    private long countedAt = DinoGroup.UNSET;
+
     /** The game time since which the places wait. */
     private long since = DinoGroup.UNSET;
 
@@ -56,8 +59,9 @@ final class HerdReserve {
      *     saved none
      * @param savedSince the game time since which places waited then; {@link DinoGroup#UNSET} when
      *     none did. A time that cannot be, below 0 or after now, counts as now
+     * @param savedAt the game time of that save
      */
-    void memberIsBack(int size, int savedPlaces, long savedSince, long now) {
+    void memberIsBack(int size, int savedPlaces, long savedSince, long savedAt, long now) {
         this.places = Math.max(0, this.places - 1);
         long waitsSince = savedSince < 0 || savedSince > now ? now : savedSince;
         int brought = Math.min(savedPlaces, MOST_PLACES);
@@ -65,6 +69,7 @@ final class HerdReserve {
         if (this.isOpen && now - waitsSince < RESERVE_TICKS && raise > 0) {
             this.places += raise;
             this.highest = brought;
+            this.countedAt = savedAt;
             this.since = waitsSince;
         }
     }
@@ -84,6 +89,7 @@ final class HerdReserve {
         }
         this.places += from.places;
         this.highest += from.highest;
+        this.countedAt = Math.max(this.countedAt, from.countedAt);
     }
 
     /** Gives places free for which nobody comes back, because these members are found or gone. */
@@ -102,6 +108,11 @@ final class HerdReserve {
     /** The places that wait now. */
     int places() {
         return this.places;
+    }
+
+    /** The game time at which the number was saved that this herd waits for. */
+    long countedAt() {
+        return this.countedAt;
     }
 
     /** The game time since which places wait; {@link DinoGroup#UNSET} while none do. */

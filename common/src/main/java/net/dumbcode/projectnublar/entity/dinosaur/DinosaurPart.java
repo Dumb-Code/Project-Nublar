@@ -6,6 +6,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
@@ -34,6 +35,9 @@ public class DinosaurPart extends PartEntity{
 
     /** What rounding leaves of a body of exactly one slice, in slices: it is no second one. */
     private static final double SLICE_ROUNDING = 1.0E-4;
+
+    /** Far more than the tallest animal has: 256 blocks of body. */
+    private static final int MOST_SLICES = 64;
 
     /** The number of the slice, 0 at the feet, or {@link #NO_SLICE}. */
     private static final EntityDataAccessor<Integer> SLICE = SynchedEntityData.defineId(DinosaurPart.class, EntityDataSerializers.INT);
@@ -119,9 +123,13 @@ public class DinosaurPart extends PartEntity{
         return part;
     }
 
-    /** Returns how many slices a body box has. Both sides get the same number from it. */
-    private static int sliceCount(EntityDimensions box) {
-        return Math.max(1, (int) Math.ceil(box.height() / MAX_SLICE_BLOCKS - SLICE_ROUNDING));
+    /**
+     * Returns how many slices a body box has. Both sides get the same number from it. A height out
+     * of a damaged save makes no more than {@value #MOST_SLICES}: each one is an entity.
+     */
+    static int sliceCount(EntityDimensions box) {
+        double wanted = Math.ceil(box.height() / MAX_SLICE_BLOCKS - SLICE_ROUNDING);
+        return Mth.clamp((int) wanted, 1, MOST_SLICES);
     }
 
     private void followBody(Dinosaur animal, EntityDimensions box) {

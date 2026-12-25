@@ -670,6 +670,27 @@ public final class BodyFitGameTests {
                 .thenSucceed();
     }
 
+    /** The animal goes through leaves, so leaves on a sunk fence do not hide it. */
+    public static void aTriceratopsDoesNotStepOntoASunkFenceUnderLeaves(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        helper.runBeforeTestEnd(() -> fillRow(helper, FLOOR_Y - 1, Blocks.STONE));
+        fillRow(helper, FLOOR_Y - 1, Blocks.OAK_FENCE);
+        BlockState leaves =
+                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        LandPathGameTests.fillLine(helper, WALL_X, FLOOR_Y, leaves);
+        Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.TRICERATOPS.get(), START, 1);
+        goStraight(helper, animal);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteFor(
+                        FENCE_TICKS, () -> assertStaysBefore(helper, animal, WALL_X + FENCE_SIDE))
+                .thenExecute(() -> {
+                    assertIsAtTheFence(helper, animal);
+                    fillRow(helper, FLOOR_Y - 1, Blocks.STONE);
+                })
+                .thenSucceed();
+    }
+
     /**
      * The fence ends at a stone wall 3 blocks high, and the way of the animal leans to that wall.
      * So its box meets the fence and the higher wall at once. The step onto the fence is refused

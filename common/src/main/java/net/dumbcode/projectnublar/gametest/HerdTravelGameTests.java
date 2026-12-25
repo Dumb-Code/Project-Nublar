@@ -270,6 +270,41 @@ public final class HerdTravelGameTests {
                 .thenSucceed();
     }
 
+    /** The follower is on its path to the old trail already. */
+    public static void aFollowerOnItsPathWhenItsHerdMergesTurnsToTheNewTrail(
+            GameTestHelper helper) {
+        StrongPair strong = new StrongPair(helper);
+        FarFollower[] weak = new FarFollower[1];
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, strong::start)
+                .thenWaitUntil(strong::assertHasLongTrail)
+                .thenExecute(() -> weak[0] = new FarFollower(helper))
+                .thenWaitUntil(() -> weak[0].assertWalksToTrail())
+                .thenExecute(() -> strong.takeIn(weak[0]))
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            Path path = weak[0].follower.getNavigation().getPath();
+                            helper.assertTrue(
+                                    path == null || path.isDone() || leadsTo(path, strong, weak[0]),
+                                    "it goes on to the trail of the herd that is no more");
+                        })
+                .thenWaitUntil(() -> weak[0].assertWalksToTrail())
+                .thenExecute(() -> {
+                    Path path = weak[0].follower.getNavigation().getPath();
+                    helper.assertTrue(leadsTo(path, strong, weak[0]), "its path leads elsewhere");
+                    strong.end();
+                    weak[0].end();
+                })
+                .thenSucceed();
+    }
+
+    /** Whether a path leads to the trail of the strong herd, and not to that of the weak one. */
+    private static boolean leadsTo(Path path, StrongPair strong, FarFollower weak) {
+        double z = path.getTarget().getZ();
+        return Math.abs(z - strong.trailZ()) < Math.abs(z - weak.trailZ());
+    }
+
     /** A herd of two that is stronger than each other one, on its way over the field. */
     private static final class StrongPair {
         /** The follower stands 31 blocks from it, too far to join this herd by itself. */

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.BlockGetter;
@@ -85,7 +86,8 @@ public final class LeafShapes {
     /**
      * Returns whether an animal sees a height above a target. As vanilla's {@code
      * LivingEntity.hasLineOfSight}, but leaves do not stop the look, also not those round the eyes
-     * of the two: they shorten it ({@link Look}).
+     * of the two: they shorten it ({@link Look}). Over land that is not loaded an animal sees
+     * nothing: the look would load that land.
      *
      * @param animal the animal that looks
      * @param target what it looks at
@@ -104,7 +106,13 @@ public final class LeafShapes {
         }
         Vec3 from = new Vec3(animal.getX(), animal.getEyeY(), animal.getZ());
         Vec3 to = new Vec3(target.getX(), targetY, target.getZ());
-        if (to.distanceTo(from) > SIGHT_BLOCKS) {
+        if (to.distanceTo(from) > SIGHT_BLOCKS
+                || !animal.level()
+                        .hasChunksAt(
+                                Mth.floor(Math.min(from.x, to.x)),
+                                Mth.floor(Math.min(from.z, to.z)),
+                                Mth.floor(Math.max(from.x, to.x)),
+                                Mth.floor(Math.max(from.z, to.z)))) {
             return false;
         }
         CollisionContext eyes = CollisionContext.of(animal);

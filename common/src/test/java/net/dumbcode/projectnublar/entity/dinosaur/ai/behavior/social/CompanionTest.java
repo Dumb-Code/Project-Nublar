@@ -91,6 +91,9 @@ class CompanionTest {
                 new Link(COMPANION, 40_000),
                 together.after(false, 40_000, APART_TICKS),
                 "the second time apart starts anew");
+
+        Link damaged = new Link(COMPANION, 9_000_000);
+        assertEquals(new Link(COMPANION, 40_000), damaged.after(false, 40_000, APART_TICKS));
     }
 
     /**

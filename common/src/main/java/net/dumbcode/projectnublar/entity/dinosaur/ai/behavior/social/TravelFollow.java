@@ -412,10 +412,10 @@ final class TravelFollow implements FollowFormation.Follower {
                 }
                 double ahead = Math.min(arc + FALLBACK_AHEAD, farthest);
                 if (Double.isNaN(goalArc)
-                        && blockStop
-                        && !control.yieldTimedOut()
+                        && (blockStop && !control.yieldTimedOut() || waitsTooLong)
                         && isFree.test(ahead)) {
-                    // Blocks stop it and no mate: it needs a way also where only one fits.
+                    // Blocks stop it and no mate, or it waited too long: it needs a way also where
+                    // only one fits.
                     goalArc = ahead;
                 }
             }
@@ -635,8 +635,12 @@ final class TravelFollow implements FollowFormation.Follower {
                 animal,
                 group,
                 away,
+                // A mate on a path of its own goes to its slot, and would still go there
+                // afterwards.
                 (mate, mateAway, toMateSlot, mateToSlot) ->
-                        TravelOrder.shouldChangeSlots(away, mateAway, toMateSlot, mateToSlot)
+                        !mate.onFallbackPath()
+                                && TravelOrder.shouldChangeSlots(
+                                        away, mateAway, toMateSlot, mateToSlot)
                                 && TravelOrder.mayChangeSlots(
                                         away, mateAway, toMateSlot, mateToSlot, settled));
         int newRank = group.rank(animal.getUUID());

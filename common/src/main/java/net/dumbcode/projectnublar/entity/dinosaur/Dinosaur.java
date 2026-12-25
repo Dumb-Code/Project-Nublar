@@ -3110,6 +3110,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
+    /** A vehicle moves its passenger after the passenger's tick, so the parts follow once more. */
+    @Override
+    public void rideTick() {
+        super.rideTick();
+        DinosaurPart.follow(this, this.bodyParts);
+    }
+
     /**
      * Counts down the flinch animation and clears the flag when it has played out. A flinch that ends
      * without this count, on a client that saw only its last part, leaves nothing for the next one.

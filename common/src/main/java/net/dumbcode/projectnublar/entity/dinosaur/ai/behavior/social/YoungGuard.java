@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
@@ -330,7 +331,10 @@ public final class YoungGuard {
             int columns = BodyFit.cells(this.adult.getBbWidth());
             return columns == 1 || this.young.isRemoved()
                     ? block
-                    : roomBeside(block, columns, at -> isUnderfoot(this.young, at));
+                    : roomBeside(
+                            block,
+                            columns,
+                            at -> isUnderfoot(this.young, at, this.adult.blockFilter()));
         }
     }
 
@@ -368,24 +372,30 @@ public final class YoungGuard {
             return own;
         }
         Level level = young.level();
-        VoxelShape shape = level.getBlockState(own).getCollisionShape(level, own);
+        BlockFilter filter = young.blockFilter();
+        VoxelShape shape = BlockReads.shape(level, own, level.getBlockState(own), filter);
         if (isUnderfoot(shape, own.getY(), young.getY())) {
             return own;
         }
         return besideObstacle(
-                young.position(), own, shape.bounds().getCenter(), at -> isUnderfoot(young, at));
+                young.position(),
+                own,
+                shape.bounds().getCenter(),
+                at -> isUnderfoot(young, at, filter));
     }
 
     /**
      * Whether nothing in a block near a young is higher than its feet. A block in land that is not
      * loaded is not free: a look at it would load the land, several times per tick.
+     *
+     * @param filter what blocks are for the animal that stands there
      */
-    private static boolean isUnderfoot(Dinosaur young, BlockPos at) {
+    private static boolean isUnderfoot(Dinosaur young, BlockPos at, BlockFilter filter) {
         Level level = young.level();
         if (!level.isLoaded(at)) {
             return false;
         }
-        VoxelShape shape = level.getBlockState(at).getCollisionShape(level, at);
+        VoxelShape shape = BlockReads.shape(level, at, level.getBlockState(at), filter);
         return isUnderfoot(shape, at.getY(), young.getY());
     }
 

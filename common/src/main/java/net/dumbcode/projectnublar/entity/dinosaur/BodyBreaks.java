@@ -87,7 +87,8 @@ final class BodyBreaks {
                 && this.animal.level() instanceof ServerLevel level
                 && this.animal.isCharging()
                 && this.animal.blockFilter() instanceof BlockFilter.Trees trees
-                && trees.logs() == BlockFilter.Pass.BREAK) {
+                && trees.logs() == BlockFilter.Pass.BREAK
+                && level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             this.breakLogs(level, trees, motion);
         }
     }

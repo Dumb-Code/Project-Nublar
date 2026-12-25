@@ -36,6 +36,7 @@ class BandTest {
     private final Set<UUID> loaded = new HashSet<>();
     private final Map<UUID, Vec3> places = new HashMap<>();
     private final List<UUID> followers = new ArrayList<>();
+    private final Map<UUID, Double> sizeRatios = new HashMap<>();
     private final Herd herd = new Herd();
     private final DinoGroup group = new DinoGroup(100);
     private long now;
@@ -57,7 +58,7 @@ class BandTest {
 
         @Override
         public TravelOrder.Size sizeOf(UUID member, TravelOrder.@Nullable Size last) {
-            return this.size;
+            return sizeRatios.containsKey(member) ? sized(sizeRatios.get(member)) : this.size;
         }
 
         @Override
@@ -74,6 +75,10 @@ class BandTest {
         public double z(UUID member) {
             return places.get(member).z;
         }
+    }
+
+    private static TravelOrder.Size sized(double ratio) {
+        return new TravelOrder.Size(gallimimus(), ratio, 0.80 * ratio, Double.NaN, Double.NaN);
     }
 
     private static BodySpine gallimimus() {
@@ -299,10 +304,27 @@ class BandTest {
         this.places.put(this.followers.get(11), new Vec3(secondSlot - 60, 64, 0));
         this.layOut();
         assertEquals(open, this.group.columnBlocks(), EPSILON, "its slots count, not its place");
-        // Its last three have their row at 150.4. Two of them go one behind the other in the narrow
-        // place, and the third one goes behind it.
+        // Its last three have their row at 150.4. The narrow place counts for all three, so they go
+        // one behind the other.
         this.narrowTrail(150, 150);
-        assertEquals(open + 2 * TIGHT_PITCH, this.group.columnBlocks(), EPSILON);
+        this.layOut();
+        double threeInFile = 3 * TIGHT_PITCH - OPEN_PITCH;
+        assertEquals(open + threeInFile, this.group.columnBlocks(), EPSILON);
+    }
+
+    /**
+     * The leader stops where the column fits, so the slots at the end may not reach farther back.
+     */
+    @Test
+    void theColumnOnTheWayIsAsLongAsTheSlotsAtTheEnd() {
+        this.travel(12, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
+        this.narrowTrail((int) HEAD - 6, (int) HEAD - 3);
+        this.layOut();
+        double onTheWay = this.group.columnBlocks();
+        this.group.arrive(this.now);
+        this.layOut();
+        double atTheEnd = HEAD - this.arcOf(this.followers.size() - 1);
+        assertEquals(atTheEnd, onTheWay, EPSILON);
     }
 
     @Test
@@ -465,6 +487,34 @@ class BandTest {
                 }
                 this.layOut();
                 this.assertSlotsAreApart("room " + room[0] + " from " + first);
+            }
+        }
+    }
+
+    /**
+     * A row that loses an animal to a place with less room moves, as its other animals are smaller.
+     */
+    @Test
+    void atTheEndNoTwoSlotsOfAnimalsOfTwoSizesLieAtOnePlace() {
+        double[] ratios = {1, 1, 0.6, 0.6, 1};
+        for (int i = 0; i < ratios.length; i++) {
+            this.sizeRatios.put(new UUID(0, i + 1), ratios[i]);
+        }
+        this.travel(6, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
+        this.group.arrive(this.now);
+        for (float wide = 1; wide <= 3; wide += 0.1F) {
+            for (int first = 180; first <= HEAD; first++) {
+                for (int arc = 170; arc <= HEAD; arc++) {
+                    float room = arc < first ? wide : 0;
+                    this.group.trail().setRoom(arc % LeaderTrail.MIN_CAPACITY, room, room);
+                }
+                this.layOut();
+                for (int i = 1; i < this.followers.size(); i++) {
+                    TravelOrder.Target one = this.slotOf(i - 1);
+                    TravelOrder.Target other = this.slotOf(i);
+                    double apart = Math.hypot(one.x() - other.x(), one.z() - other.z());
+                    assertTrue(apart > 0.5, i + " with room " + wide + " to " + first);
+                }
             }
         }
     }

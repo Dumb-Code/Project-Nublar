@@ -204,6 +204,25 @@ class GapTurnsTest {
         assertEquals(310, now, 5);
     }
 
+    /** Its herd is through and grazes there. Each 100 ticks it touches the gap once more. */
+    @Test
+    void whoTouchesTheGapAgainAndAgainDoesNotHoldTheNextHerdForGood() {
+        Gap gap = new Gap();
+        this.count(gap.visitOf(this.herd), 0, true, 0);
+        gap.settleTurn(0, LEADERS);
+        int now = 0;
+        while (now < 1000 && !(now > 0 && gap.mayEnter(this.other, 5))) {
+            now += 5;
+            gap.visitOf(this.other).ask(now, 4);
+            this.count(
+                    gap.visitOf(this.herd), now % 100 == 0 ? 0 : now % 10 == 0 ? 2 : 1, true, now);
+            gap.settleTurn(now, LEADERS);
+        }
+        assertEquals(310, now, 5);
+        this.count(gap.visitOf(this.herd), 0, true, now + 5);
+        assertFalse(gap.mayEnter(this.other, 5), "while it is in the gap");
+    }
+
     /** One that walks 0.03 blocks per tick is on its way out for as long as it gets on. */
     @Test
     void whoWalksOutSlowlyHoldsTheNextHerdUntilItIsPast() {

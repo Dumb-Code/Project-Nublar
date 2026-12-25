@@ -628,7 +628,7 @@ public final class BodyFit {
                     if (meets(shape, this.pos, zone)
                             && hasSurfaceIn(shape, by, zone)
                             && (by < feetRow
-                                    ? isOpenFence(level, this.pos)
+                                    ? isOpenFence(level, this.pos, filter)
                                     : BlockReads.stopsStep(level, this.pos, filter))) {
                         return true;
                     }
@@ -655,12 +655,13 @@ public final class BodyFit {
 
     /**
      * Whether a block one row under the feet is a fence with no full block on it. Such a block
-     * hides the fence, and the step goes onto that block.
+     * hides the fence, and the step goes onto that block. Leaves that the walker goes through hide
+     * nothing.
      */
-    private static boolean isOpenFence(ServerLevel level, BlockPos pos) {
+    private static boolean isOpenFence(ServerLevel level, BlockPos pos, BlockFilter filter) {
         BlockPos above = pos.above();
         return BlockReads.isFenceLike(level, pos)
-                && !level.getBlockState(above).isCollisionShapeFullBlock(level, above);
+                && !BlockReads.isFullBlock(level, above, level.getBlockState(above), filter);
     }
 
     /** Whether the shape of the block at a place reaches into a box. */
@@ -678,7 +679,7 @@ public final class BodyFit {
      * Whether a block column can be read without loading its chunk: the question of vanilla's own
      * collision test.
      */
-    private static boolean isColumnLoaded(ServerLevel level, int bx, int bz) {
+    static boolean isColumnLoaded(ServerLevel level, int bx, int bz) {
         return level.getChunkForCollisions(
                 SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz)) != null;
     }

@@ -581,6 +581,7 @@ public final class SpeedGameTests {
     public static void aHunterStartsItsChaseFromTheWayThatItsBodyFaces(GameTestHelper helper) {
         Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
         Cow prey = preyThatItLooksAt(helper, hunter, 135);
+        double[] blocksBefore = new double[1];
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenIdle(LandPathGameTests.STAND_TICKS)
@@ -590,8 +591,13 @@ public final class SpeedGameTests {
                     prey.setPos(prey.position().add(12, 0, 0));
                     BrainUtil.setTargetOfEntity(hunter.animal, prey);
                     hunter.sendAhead(hunter.animal.runModifier());
+                    blocksBefore[0] = hunter.animal.distanceTo(prey);
                 })
                 .thenExecuteFor(40, () -> assertFaces(helper, hunter.animal, prey, 10))
+                .thenExecute(() -> {
+                    double nearer = blocksBefore[0] - hunter.animal.distanceTo(prey);
+                    helper.assertTrue(nearer > 2, "it came nearer by " + nearer + " blocks");
+                })
                 .thenSucceed();
     }
 

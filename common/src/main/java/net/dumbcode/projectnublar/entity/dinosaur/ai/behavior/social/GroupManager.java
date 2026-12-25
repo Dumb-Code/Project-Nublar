@@ -63,6 +63,12 @@ public final class GroupManager {
     /** The saved id of the herd in which an animal was before a split or a merge took it into this one. */
     private static final String FORMER_HERD_KEY = "herd_former";
 
+    /** The saved game time at which the animal left its former herd. */
+    private static final String FORMER_SINCE_KEY = "herd_former_since";
+
+    /** Saved as true when the former herd merged into this one, and as false when this one split off from it. */
+    private static final String FORMER_MERGED_KEY = "herd_former_merged";
+
     /** The saved factor of the Social gene of the animal that started the herd. */
     private static final String SOCIAL_FACTOR_KEY = "herd_social_factor";
 
@@ -71,6 +77,9 @@ public final class GroupManager {
 
     /** The saved number of places that the herd had taken at the save ({@link DinoGroup#places}). */
     private static final String SIZE_KEY = "herd_size";
+
+    /** The game time at which that number was saved. */
+    private static final String SIZE_AT_KEY = "herd_size_at";
 
     /** The saved game time since which places wait for members ({@link HerdReserve#since}). No key while none do. */
     private static final String RESERVED_SINCE_KEY = "herd_reserved_since";
@@ -226,7 +235,9 @@ public final class GroupManager {
                     saved.get(SOCIAL_FACTOR_KEY, Codec.DOUBLE).orElse(1D),
                     saved.get(SIZE_KEY, Codec.INT).orElse(0),
                     saved.get(RESERVED_SINCE_KEY, Codec.LONG).orElse(DinoGroup.UNSET));
-            manager.putBack(herd, member, manager.roster, level.getGameTime());
+            long now = level.getGameTime();
+            long countedAt = saved.get(SIZE_AT_KEY, Codec.LONG).orElse(now);
+            manager.putBack(herd, member, manager.roster, countedAt, now);
         }
     }
 
@@ -239,6 +250,11 @@ public final class GroupManager {
      * @param reservedSince the game time since which places waited for members, or {@link DinoGroup#UNSET}
      */
     record SavedHerd(UUID id, double socialFactor, int places, long reservedSince) {
+
+        /** A factor that no founder can have comes from a damaged save. The whole herd would take it over. */
+        SavedHerd {
+            socialFactor = Double.isFinite(socialFactor) && socialFactor > 0 ? socialFactor : 1;
+        }
     }
 
     /**
@@ -252,6 +268,7 @@ public final class GroupManager {
         if (group != null && group.id().equals(savedId(dinosaur, HERD_KEY))) {
             long since = group.reserve().since();
             saved.put(SIZE_KEY, Codec.INT, group.places());
+            saved.put(SIZE_AT_KEY, Codec.LONG, dinosaur.level().getGameTime());
             saved.put(RESERVED_SINCE_KEY, Codec.LONG, since == DinoGroup.UNSET ? null : since);
         }
     }
@@ -265,8 +282,11 @@ public final class GroupManager {
         NublarSaveContainer saved = dinosaur.saveContainer();
         saved.put(HERD_KEY, UUIDUtil.CODEC, null);
         saved.put(FORMER_HERD_KEY, UUIDUtil.CODEC, null);
+        saved.put(FORMER_SINCE_KEY, Codec.LONG, null);
+        saved.put(FORMER_MERGED_KEY, Codec.BOOL, null);
         saved.put(SOCIAL_FACTOR_KEY, Codec.DOUBLE, null);
         saved.put(SIZE_KEY, Codec.INT, null);
+        saved.put(SIZE_AT_KEY, Codec.LONG, null);
         saved.put(RESERVED_SINCE_KEY, Codec.LONG, null);
         setApartSince(dinosaur, ApartRule.NO_STAMP);
     }
@@ -286,9 +306,15 @@ public final class GroupManager {
         UUID before = savedId(member, HERD_KEY);
         if (before != null && !before.equals(group.id())) {
             saved.put(FORMER_HERD_KEY, UUIDUtil.CODEC, before);
+            saved.put(FORMER_SINCE_KEY, Codec.LONG, member.level().getGameTime());
+            saved.put(FORMER_MERGED_KEY, Codec.BOOL, hasMergedInto(member, before, group));
         }
         saved.put(HERD_KEY, UUIDUtil.CODEC, group.id());
         saved.put(SOCIAL_FACTOR_KEY, Codec.DOUBLE, group.socialFactor());
+    }
+
+    private static boolean hasMergedInto(Dinosaur member, UUID former, DinoGroup group) {
+        return member.level() instanceof ServerLevel level && of(level).groupById.get(former) == group;
     }
 
     private static @Nullable UUID savedId(Dinosaur animal, String key) {
@@ -412,12 +438,13 @@ public final class GroupManager {
         }
         List<UUID> entrants = List.copyOf(from.memberIds());
         List<UUID> residents = List.copyOf(into.memberIds());
+        // A member of it that was not loaded since the start of the server asks with the old id. First, because each
+        // entrant saves whether its old herd merged into this one.
+        this.groupById.replaceAll((id, group) -> group == from ? into : group);
         for (UUID member : entrants) {
             from.remove(member);
             put(into, member, roster);
         }
-        // A member of it that was not loaded since the start of the server asks with the old id.
-        this.groupById.replaceAll((id, group) -> group == from ? into : group);
         into.reserve().release(intoHere);
         from.reserve().release(fromHere);
         into.reserve().takeOver(from.reserve());
@@ -428,32 +455,47 @@ public final class GroupManager {
     }
 
     /**
-     * Returns how many of the places that wait in {@code group} are of animals that are in {@code other}: of those that
-     * came from it, or, when {@code group} came from the other one, of the members that stayed there.
+     * Returns how many of the places that wait in {@code group} are of animals that are in {@code other}. The number
+     * that the group waits for was counted at one time. It holds the animals that left the group for the other herd
+     * after that time. When the other herd merged into this group before that time, it holds the members of the other
+     * one, which missed the merge.
      */
     private int placesFor(DinoGroup group, DinoGroup other) {
         int waiting = group.reserve().places();
         if (waiting == 0) {
             return 0;
         }
-        int came = countFrom(group, other);
-        if (came == 0 && countFrom(other, group) > 0) {
-            came = other.size();
-        }
-        return Math.min(waiting, came);
-    }
-
-    /** How many loaded members of {@code group} were in the herd {@code former} before. */
-    private int countFrom(DinoGroup former, DinoGroup group) {
-        int count = 0;
-        for (UUID member : group.memberIds()) {
+        long countedAt = group.reserve().countedAt();
+        int left = 0;
+        for (UUID member : other.memberIds()) {
             Dinosaur animal = animal(member);
-            UUID before = animal == null ? null : savedId(animal, FORMER_HERD_KEY);
-            if (before != null && this.groupById.get(before) == former) {
-                count++;
+            if (animal != null && wasIn(animal, group) && countedAt <= formerSince(animal)) {
+                left++;
             }
         }
-        return count;
+        if (left > 0) {
+            return Math.min(waiting, left);
+        }
+        for (UUID member : group.memberIds()) {
+            Dinosaur animal = animal(member);
+            if (animal != null
+                    && wasIn(animal, other)
+                    && animal.saveContainer().get(FORMER_MERGED_KEY, Codec.BOOL).orElse(false)
+                    && countedAt >= formerSince(animal)) {
+                return Math.min(waiting, other.size());
+            }
+        }
+        return 0;
+    }
+
+    /** Whether a group is the herd in which an animal was before its present one. */
+    private boolean wasIn(Dinosaur animal, DinoGroup group) {
+        UUID before = savedId(animal, FORMER_HERD_KEY);
+        return before != null && this.groupById.get(before) == group;
+    }
+
+    private static long formerSince(Dinosaur animal) {
+        return animal.saveContainer().get(FORMER_SINCE_KEY, Codec.LONG).orElse(0L);
     }
 
     /** An animal that saved this herd and was not back in it is gone for good: nobody waits for it any more. */
@@ -477,16 +519,17 @@ public final class GroupManager {
      * Puts an animal into the herd that it saved, over the capacity too, and tells no listener. The first one makes
      * the herd again.
      *
+     * @param countedAt the game time at which the animal saved the number of places
      * @param now the game time
      */
-    void putBack(SavedHerd saved, UUID member, DinoGroup.Roster roster, long now) {
+    void putBack(SavedHerd saved, UUID member, DinoGroup.Roster roster, long countedAt, long now) {
         DinoGroup group = this.groupById.get(saved.id());
         if (group == null) {
             group = DinoGroup.ofSaved(saved.id(), saved.socialFactor());
             group.reserve().open(now);
         }
         put(group, member, roster);
-        group.reserve().memberIsBack(group.size(), saved.places(), saved.reservedSince(), now);
+        group.reserve().memberIsBack(group.size(), saved.places(), saved.reservedSince(), countedAt, now);
     }
 
     /**

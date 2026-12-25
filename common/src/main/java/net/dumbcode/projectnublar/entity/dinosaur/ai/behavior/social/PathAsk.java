@@ -160,6 +160,16 @@ final class PathAsk {
         this.settle(State.IDLE, null);
     }
 
+    /** Ends the walk on the last path, if the animal is still on it. A walk to a need goes on. */
+    void dropWalk(Dinosaur animal) {
+        if (this.walk != null
+                && BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET) == this.walk) {
+            animal.getNavigation().stop();
+            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
+        }
+        this.walk = null;
+    }
+
     /**
      * Takes the walk target of the last path away when that walk ended before the walk behaviour
      * began it. The behaviour pauses for up to 39 ticks after a walk that got stuck, and the animal

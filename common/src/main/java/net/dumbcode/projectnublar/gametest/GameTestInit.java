@@ -3125,6 +3125,10 @@ public final class GameTestInit {
                 () -> PathWalkGameTests::aWalkThatEndsInAnOpenDoubleDoorEndsThere);
         TEST_FUNCTIONS.register("afireinalanestopsananimalthattakesnostraightway",
                 () -> PathWalkGameTests::aFireInALaneStopsAnAnimalThatTakesNoStraightWay);
+        TEST_FUNCTIONS.register("afireonastepupstopsananimal",
+                () -> PathWalkGameTests::aFireOnAStepUpStopsAnAnimal);
+        TEST_FUNCTIONS.register("afirebelowastepdownstopsananimal",
+                () -> PathWalkGameTests::aFireBelowAStepDownStopsAnAnimal);
         TEST_FUNCTIONS.register("arunneronrailsthatlosesitsgoaldoesnotrollintoafire",
                 () -> PathWalkGameTests::aRunnerOnRailsThatLosesItsGoalDoesNotRollIntoAFire);
         TEST_FUNCTIONS.register("thefirstaimonanewpathleadspastablockthatjustcame",
@@ -3156,6 +3160,8 @@ public final class GameTestInit {
                 () -> LeafBreakGameTests::aSlantedChargeTakesOnlyTheLogsInItsWay);
         TEST_FUNCTIONS.register("aleafthatwaitsstayswhenmobgriefinggoesoff",
                 () -> LeafBreakGameTests::aLeafThatWaitsStaysWhenMobGriefingGoesOff);
+        TEST_FUNCTIONS.register("achargebreaksnologfromthetickinwhichmobgriefinggoesoff",
+                () -> LeafBreakGameTests::aChargeBreaksNoLogFromTheTickInWhichMobGriefingGoesOff);
         TEST_FUNCTIONS.register("onehundredleafdropswaitthestopsteprunsandtheworldholdsthesameitems",
                 () -> LeafBreakGameTests::oneHundredLeafDropsWaitTheStopStepRunsAndTheWorldHoldsTheSameItems);
         TEST_FUNCTIONS.register("withnostopstepthesamedropsaremissing",
@@ -3235,6 +3241,10 @@ public final class GameTestInit {
                 () -> BodyHitGameTests::aWitherSkullAndAShulkerBulletAtANeckGiveTheirEffects);
         TEST_FUNCTIONS.register("asplashpotionthatbreaksataneckworksinfull",
                 () -> BodyHitGameTests::aSplashPotionThatBreaksAtANeckWorksInFull);
+        TEST_FUNCTIONS.register("thepartsofananimalstaywithitinamovingminecart",
+                () -> BodyHitGameTests::thePartsOfAnAnimalStayWithItInAMovingMinecart);
+        TEST_FUNCTIONS.register("anarrowpassesavelociraptorintheboatofitsshooter",
+                () -> BodyHitGameTests::anArrowPassesAVelociraptorInTheBoatOfItsShooter);
         TEST_FUNCTIONS.register("alingeringpotionthatbreaksataneckreachestheanimal",
                 () -> BodyHitGameTests::aLingeringPotionThatBreaksAtANeckReachesTheAnimal);
         TEST_FUNCTIONS.register("alingeringpotionreachesaneckwhosefeetareinalowersection",
@@ -3290,6 +3300,8 @@ public final class GameTestInit {
                 () -> LeafGameTests::leavesThatUseUpTheSightRangeHideThePrey);
         TEST_FUNCTIONS.register("astonebehindleaveshidestheprey",
                 () -> LeafGameTests::aStoneBehindLeavesHidesThePrey);
+        TEST_FUNCTIONS.register("alookoverlandthatisnotloadedloadsnochunk",
+                () -> LeafGameTests::aLookOverLandThatIsNotLoadedLoadsNoChunk);
         TEST_FUNCTIONS.register("ahungryvelociraptorhuntsacowbehindabush",
                 () -> LeafGameTests::aHungryVelociraptorHuntsACowBehindABush);
         TEST_FUNCTIONS.register("atyrannosaurusunderanoakbitesaplayertwoblocksaway",
@@ -3323,6 +3335,8 @@ public final class GameTestInit {
                 () -> BodyFitGameTests::aHerdBrachiosaurusThatIsSteeredAtAFenceDoesNotStepOntoIt);
         TEST_FUNCTIONS.register("atriceratopsthatissteeredatasunkfencedoesnotstepontoit",
                 () -> BodyFitGameTests::aTriceratopsThatIsSteeredAtASunkFenceDoesNotStepOntoIt);
+        TEST_FUNCTIONS.register("atriceratopsdoesnotstepontoasunkfenceunderleaves",
+                () -> BodyFitGameTests::aTriceratopsDoesNotStepOntoASunkFenceUnderLeaves);
         TEST_FUNCTIONS.register("atriceratopsstillstepsontoaslabandacarpet",
                 () -> BodyFitGameTests::aTriceratopsStillStepsOntoASlabAndACarpet);
         TEST_FUNCTIONS.register("aherdmemberthatissteeredatalowgapstopsbeforeit",
@@ -3662,6 +3676,8 @@ public final class GameTestInit {
                 () -> NewcomerLookGameTests::aMemberTwentyFiveBlocksAwayLooksAndOneBeyondTwentyEightDoesNot);
         TEST_FUNCTIONS.register("amemberlooksatanewcomerthatjoinedfromtoofarawaywhenithascomenear",
                 () -> NewcomerLookGameTests::aMemberLooksAtANewcomerThatJoinedFromTooFarAwayWhenItHasComeNear);
+        TEST_FUNCTIONS.register("amemberthatwastoofarawaylookslateralsowhentheleaderlookedatthejoin",
+                () -> NewcomerLookGameTests::aMemberThatWasTooFarAwayLooksLaterAlsoWhenTheLeaderLookedAtTheJoin);
         TEST_FUNCTIONS.register("amemberwitheightnearermatesbetweenstilllooksatthenewcomer",
                 () -> NewcomerLookGameTests::aMemberWithEightNearerMatesBetweenStillLooksAtTheNewcomer);
         TEST_FUNCTIONS.register("amemberthatliesawakelooksandonethatsleepsdoesnot",
@@ -3687,6 +3703,8 @@ public final class GameTestInit {
                 () -> CompanionGameTests::aPickReadsAtMostEightEntries);
         TEST_FUNCTIONS.register("apickgoesonwithitslistwhenthememorychanges",
                 () -> CompanionGameTests::aPickGoesOnWithItsListWhenTheMemoryChanges);
+        TEST_FUNCTIONS.register("apickgoesonpastonethathaswalkedaway",
+                () -> CompanionGameTests::aPickGoesOnPastOneThatHasWalkedAway);
         TEST_FUNCTIONS.register("ayoungwhosecompaniondiesorgrowsuplosesitandpicksanotherone",
                 () -> CompanionGameTests::aYoungWhoseCompanionDiesOrGrowsUpLosesItAndPicksAnotherOne);
         TEST_FUNCTIONS.register("twotriceratopscalvesofonemotherwalkathersidesidebyside",
@@ -3752,6 +3770,8 @@ public final class GameTestInit {
                 () -> HerdSaveGameTests::theTwoHerdsAreOneAgainWhenTheyMeet);
         TEST_FUNCTIONS.register("atailthatsplitoffwhiletheheadwasunloadedjoinstheheadafterarestart",
                 () -> HerdSaveGameTests::aTailThatSplitOffWhileTheHeadWasUnloadedJoinsTheHeadAfterARestart);
+        TEST_FUNCTIONS.register("whenaherdandthetailthatleftitjoinagaintheplacesofthelateoneswait",
+                () -> HerdSaveGameTests::whenAHerdAndTheTailThatLeftItJoinAgainThePlacesOfTheLateOnesWait);
         TEST_FUNCTIONS.register("amemberthatmissedamergejoinsthemergedherdafterarestart",
                 () -> HerdSaveGameTests::aMemberThatMissedAMergeJoinsTheMergedHerdAfterARestart);
         // F2.2: the Debug Stick on spacing, path and ground, and the route command.
@@ -3890,6 +3910,8 @@ public final class GameTestInit {
                 () -> HerdTravelGameTests::aNeedWalkThatStartsWhileAFallbackIsPendingCancelsIt);
         TEST_FUNCTIONS.register("afollowerthatwaitsforapathwhenitsherdmergesgetsonetothenewtrail",
                 () -> HerdTravelGameTests::aFollowerThatWaitsForAPathWhenItsHerdMergesGetsOneToTheNewTrail);
+        TEST_FUNCTIONS.register("afolloweronitspathwhenitsherdmergesturnstothenewtrail",
+                () -> HerdTravelGameTests::aFollowerOnItsPathWhenItsHerdMergesTurnsToTheNewTrail);
         TEST_FUNCTIONS.register("acancelledfallbackdelaysnootheranimal",
                 () -> HerdTravelGameTests::aCancelledFallbackDelaysNoOtherAnimal);
         TEST_FUNCTIONS.register("atwentyanimalherdpassesatwowidecorridorinsinglefileandregroups",

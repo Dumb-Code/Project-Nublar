@@ -206,6 +206,33 @@ public final class CompanionGameTests {
         helper.succeed();
     }
 
+    /** The next one of the list walks away between two picks. The one behind it still counts. */
+    public static void aPickGoesOnPastOneThatHasWalkedAway(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur young = youngAt(helper, type, 0.1, 12.5, 12.5);
+        List<LivingEntity> near = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            near.add(
+                    helper.spawnWithNoFreeWill(
+                            EntityTypes.PIG, new BlockPos(11 + i % 3, 1, 10 + i / 3)));
+        }
+        LivingEntity walker = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(16, 1, 12));
+        near.add(walker);
+        Dinosaur closest = youngAt(helper, type, 0.1, 17.5, 12.5);
+        near.add(closest);
+        BrainUtil.setMemory(young, MemoryModuleType.NEAREST_LIVING_ENTITIES, near);
+        long now = helper.getLevel().getGameTime();
+        tickCompanion(young, now, PICK_TICKS);
+        helper.assertTrue(young.companion().id() == null, "it took one before it saw all");
+
+        walker.setPos(walker.position().add(20, 0, 0));
+        tickCompanion(young, now + PICK_TICKS, PICK_TICKS);
+
+        helper.assertValueEqual(young.companion().id(), closest.getUUID(), "its companion");
+        helper.succeed();
+    }
+
     /** The memory of the animals near, which counts how many of them a pick looks at. */
     private static final class CountingList extends AbstractList<LivingEntity> {
         private final List<LivingEntity> entities;

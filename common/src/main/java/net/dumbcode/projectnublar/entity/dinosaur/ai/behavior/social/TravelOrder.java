@@ -64,10 +64,10 @@ final class TravelOrder {
     /** The side room up to this far past a slot holds the lane of the animal that stands in it ({@link #slot}). */
     static final double SLOT_ROOM_AHEAD = LOOK_AHEAD + ROOM_AHEAD;
     /**
-     * The goal of a fallback path lies at most this far ahead of the member (start value). A path search reaches
-     * about 43 blocks, and one walk is 30 to 50 long. A path to a farther goal ends on the way, in the lane of the mates.
+     * The goal of a fallback path lies at most this far ahead of the member (start value), a little less than a path
+     * search reaches: about 43 blocks. A path to a farther goal ends on the way, in the lane of the mates.
      */
-    static final double FALLBACK_REACH = 28.0D;
+    static final double FALLBACK_REACH = 38.0D;
     /** At this arc gap (target minus own arc; negative = ahead of the target) a follower stands. */
     static final double AHEAD_GAP = -0.5D;
     /** Two that are nearer to each other than this along the way keep their places in the order. */
@@ -176,7 +176,7 @@ final class TravelOrder {
     /** The side room so far ahead of a row counts for its lanes, in blocks ({@link #refresh}). */
     private double roomAhead = ROW_ROOM_WINDOW;
     /** The rows that {@link #columnBlocks} lays: nobody walks to them. */
-    private final Rows settledRows = new Rows(this::roomAt);
+    private final Rows settledRows = new Rows(arc -> roomAt(arc, SLOT_ROOM_AHEAD));
 
     private long evaluationTick = DinoGroup.UNSET;
     private int evaluations;
@@ -533,8 +533,12 @@ final class TravelOrder {
      * {@link #roomAhead} ahead of it. NaN when not measured (no point, or either side unknown anywhere there).
      */
     private double roomAt(double arc) {
-        return Math.min(this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + this.roomAhead, true),
-                this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + this.roomAhead, false));
+        return roomAt(arc, this.roomAhead);
+    }
+
+    private double roomAt(double arc, double ahead) {
+        return Math.min(this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + ahead, true),
+                this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + ahead, false));
     }
 
     /**
@@ -1017,11 +1021,13 @@ final class TravelOrder {
                     gap = laneGap(placed, last, false);
                     lanes = lanes(this.roomAtArc.applyAsDouble(this.arc - step), gap);
                 }
-                if (placed + lanes < last) {
-                    // Only the animals that stay in the row set its step and its lanes.
+                while (placed + lanes < last) {
+                    // Only the animals that stay in the row set its step and its lanes. With another step the row
+                    // lies at another place, which can have less room.
                     last = placed + lanes;
                     step = step(placed, last, form);
                     gap = laneGap(placed, last, form > 0D);
+                    lanes = lanes(this.roomAtArc.applyAsDouble(this.arc - step), gap);
                 }
                 for (int i = placed; i < last; i++) {
                     this.arcs[i] = this.arc - step;

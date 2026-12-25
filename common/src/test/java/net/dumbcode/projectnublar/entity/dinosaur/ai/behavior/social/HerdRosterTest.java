@@ -218,6 +218,7 @@ class HerdRosterTest {
                 new GroupManager.SavedHerd(id, socialFactor, places, DinoGroup.UNSET),
                 member,
                 this.roster,
+                1000,
                 1000);
     }
 

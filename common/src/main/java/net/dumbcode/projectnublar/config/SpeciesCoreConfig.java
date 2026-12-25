@@ -841,7 +841,8 @@ public final class SpeciesCoreConfig {
             stuckSnapReachBlocks =
                     builder.comment(
                                     "How far in blocks a stuck dinosaur is moved to a free place",
-                                    "when all else failed (BD-37). " + TUNED)
+                                    "when all else failed (BD-37), and at most 1.5 blocks up. "
+                                            + TUNED)
                             .defineInRange("stuck.snap_reach_blocks", 1.5, 0.0, 4.0);
             builder.pop();
         }

@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -70,6 +71,11 @@ public final class BodyHitGameTests {
 
     /** Ticks in which a projectile meets the body, also a slow one. */
     private static final int FLIGHT_TICKS = 6;
+
+    /** A minecart goes so far in a tick, for so many ticks. */
+    private static final double CART_STEP = 0.4;
+
+    private static final int CART_TICKS = 15;
 
     /** Ticks after which a new cloud of a lingering potion met the bodies in it. */
     private static final int CLOUD_TICKS = 30;
@@ -150,6 +156,82 @@ public final class BodyHitGameTests {
                             double x = arrow.getX() - animal.getX();
                             helper.assertTrue(arrow.isAlive(), "the arrow is gone");
                             helper.assertTrue(x < -0.6, "the arrow is at " + x + " of the middle");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Vanilla lets a projectile pass who sits in the vehicle of its shooter. A part sits there too.
+     */
+    public static void anArrowPassesAVelociraptorInTheBoatOfItsShooter(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        BlockPos middle = helper.relativePos(raptor.blockPosition());
+        Entity boat = helper.spawn(EntityTypes.OAK_BOAT, middle);
+        Mob shooter = helper.spawnWithNoFreeWill(EntityTypes.COW, middle);
+        shooter.startRiding(boat, true, true);
+        raptor.startRiding(boat, true, true);
+        float full = raptor.getHealth();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            helper.assertTrue(raptor.getVehicle() == boat, "no raptor in the boat");
+                            shootThrough(level, shooter, shooter, raptor);
+                        })
+                .thenExecuteAfter(
+                        FLIGHT_TICKS,
+                        () -> {
+                            helper.assertTrue(raptor.getHealth() == full, "the arrow hit it");
+                            shootThrough(level, null, shooter, raptor);
+                            shooter.discard();
+                        })
+                .thenExecuteAfter(
+                        FLIGHT_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        raptor.getHealth() < full, "no arrow from outside hits it"))
+                .thenSucceed();
+    }
+
+    /** Shoots from one block behind the first passenger over it at the second one. */
+    private static void shootThrough(
+            ServerLevel level, @Nullable LivingEntity owner, Entity first, Entity second) {
+        Vec3 way = second.position().subtract(first.position()).normalize();
+        Arrow arrow = new Arrow(level, 0, 0, 0, new ItemStack(Items.ARROW), null);
+        arrow.setOwner(owner);
+        arrow.setPos(first.position().subtract(way).add(0, 1, 0));
+        arrow.shoot(way.x, 0, way.z, 3F, 0F);
+        level.addFreshEntity(arrow);
+    }
+
+    /** A vehicle moves its passenger after the passenger's tick. */
+    public static void thePartsOfAnAnimalStayWithItInAMovingMinecart(GameTestHelper helper) {
+        Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Entity cart =
+                helper.spawn(
+                        EntityTypes.MINECART, helper.relativePos(raptor.blockPosition()).west(3));
+        cart.setNoGravity(true);
+        raptor.startRiding(cart, true, true);
+        helper.startSequence()
+                .thenIdle(GrowthGameTests.SETTLE_TICKS)
+                .thenExecuteFor(
+                        CART_TICKS,
+                        () -> {
+                            helper.assertTrue(raptor.getVehicle() == cart, "it left the cart");
+                            List<DinosaurPart> parts =
+                                    helper.getLevel()
+                                            .getEntitiesOfClass(
+                                                    DinosaurPart.class,
+                                                    raptor.bodyBoxInWorld().inflate(2),
+                                                    part -> part.getParent() == raptor);
+                            helper.assertFalse(parts.isEmpty(), "it has no part");
+                            for (DinosaurPart part : parts) {
+                                helper.assertTrue(
+                                        Math.abs(part.getX() - raptor.getX()) < 1.0E-3,
+                                        "a part is " + (part.getX() - raptor.getX()) + " away");
+                            }
+                            cart.setPos(cart.position().add(CART_STEP, 0, 0));
                         })
                 .thenSucceed();
     }

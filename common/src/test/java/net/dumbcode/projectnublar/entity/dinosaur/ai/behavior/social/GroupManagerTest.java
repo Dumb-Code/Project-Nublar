@@ -195,8 +195,8 @@ class GroupManagerTest {
         GroupManager.SavedHerd strong = new GroupManager.SavedHerd(new UUID(1, 2), 1.5, 2, DinoGroup.UNSET);
         UUID a = animal(1, 0.5F);
         UUID b = animal(2, 0.9F);
-        this.manager.putBack(weak, a, this.roster, 1_000);
-        this.manager.putBack(strong, b, this.roster, 1_000);
+        this.manager.putBack(weak, a, this.roster, 1_000, 1_000);
+        this.manager.putBack(strong, b, this.roster, 1_000, 1_000);
         DinoGroup into = this.manager.groupOf(b);
         assertTrue(this.manager.tryMerge(this.manager.groupOf(a), into, this.roster));
         this.manager.remove(a);
@@ -204,8 +204,8 @@ class GroupManagerTest {
 
         UUID lateWeak = animal(3, 0.5F);
         UUID lateStrong = animal(4, 0.9F);
-        this.manager.putBack(weak, lateWeak, this.roster, 2_000);
-        this.manager.putBack(strong, lateStrong, this.roster, 2_000);
+        this.manager.putBack(weak, lateWeak, this.roster, 2_000, 2_000);
+        this.manager.putBack(strong, lateStrong, this.roster, 2_000, 2_000);
 
         assertSame(into, this.manager.groupOf(lateWeak));
         assertSame(into, this.manager.groupOf(lateStrong));
@@ -215,14 +215,23 @@ class GroupManagerTest {
 
     /** With nobody to wait for, the herd is gone with its last member. */
     @Test
+    void aSavedFactorThatNoFounderCanHaveCountsAsOne() {
+        for (double damaged : new double[] {Double.NaN, -2, 0, Double.POSITIVE_INFINITY}) {
+            UUID id = new UUID(1, 1);
+            assertEquals(1, new GroupManager.SavedHerd(id, damaged, 3, 0).socialFactor());
+        }
+        assertEquals(1.5, new GroupManager.SavedHerd(new UUID(1, 1), 1.5, 3, 0).socialFactor());
+    }
+
+    @Test
     void aHerdWhoseLastMemberDiesIsGoneWhenNobodyIsMissing() {
         GroupManager.SavedHerd saved = new GroupManager.SavedHerd(new UUID(1, 1), 1, 1, DinoGroup.UNSET);
         UUID a = animal(1, 0.5F);
-        this.manager.putBack(saved, a, this.roster, 1_000);
+        this.manager.putBack(saved, a, this.roster, 1_000, 1_000);
         DinoGroup before = this.manager.groupOf(a);
         this.manager.remove(a);
 
-        this.manager.putBack(saved, a, this.roster, 2_000);
+        this.manager.putBack(saved, a, this.roster, 2_000, 2_000);
 
         assertNotSame(before, this.manager.groupOf(a));
     }

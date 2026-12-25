@@ -170,6 +170,16 @@ class TravelOrderTest {
     }
 
     @Test
+    void aFallbackPathGoesThroughAPassageThatOnePathCanCross() {
+        LeaderTrail trail = new LeaderTrail();
+        for (int x = 0; x <= 100; x++) {
+            float room = x >= 20 && x <= 50 ? 0.6F : 5.5F;
+            trail.setRoom(trail.record(x, 64D, 0D), room, room);
+        }
+        assertEquals(53D, TravelOrder.fallbackArc(trail, 17D, 95D, 0.80D, FREE), 1.0E-9D);
+    }
+
+    @Test
     void theGoalOfAFallbackPathLiesNotPastTheLastArc() {
         LeaderTrail trail = trailWithAGap();
         assertEquals(45D, TravelOrder.fallbackArc(trail, 40D, 45D, 0.80D, FREE), 1.0E-9D);

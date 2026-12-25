@@ -12,7 +12,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies.Body;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -86,7 +85,6 @@ public final class NewcomerLook {
         if (scanMax == 0) {
             return;
         }
-        boolean isSeen = false;
         double radius = TravelKeys.newcomerRadius();
         long gameTime = newcomers.getFirst().level().getGameTime();
         for (UUID id : residents) {
@@ -96,26 +94,18 @@ public final class NewcomerLook {
                 Dinosaur seen = firstSeen(near, scanMax, newcomer -> sees(resident, newcomer));
                 if (seen != null) {
                     resident.newcomerLook().queue(seen, gameTime);
-                    isSeen = true;
+                } else if (near.isEmpty()) {
+                    waitForNearest(resident, newcomers, gameTime);
                 }
             }
-        }
-        if (!isSeen) {
-            waitForThem(manager, newcomers, residents, gameTime);
         }
     }
 
-    /** Lets each member that is awake look at its nearest newcomer when that one has come near. */
-    private static void waitForThem(
-            GroupManager manager, List<Dinosaur> newcomers, List<UUID> residents, long gameTime) {
-        for (UUID id : residents) {
-            Dinosaur resident = manager.animal(id);
-            if (resident != null && !isAsleep(resident)) {
-                List<Dinosaur> all = nearestFirst(resident, newcomers, Double.POSITIVE_INFINITY);
-                if (!all.isEmpty()) {
-                    resident.newcomerLook().looks.expect(all.getFirst(), gameTime);
-                }
-            }
+    /** Lets a member with no newcomer near it look at the nearest one when that has come near. */
+    private static void waitForNearest(Dinosaur resident, List<Dinosaur> newcomers, long gameTime) {
+        List<Dinosaur> all = nearestFirst(resident, newcomers, Double.POSITIVE_INFINITY);
+        if (!all.isEmpty()) {
+            resident.newcomerLook().looks.expect(all.getFirst(), gameTime);
         }
     }
 
@@ -151,15 +141,8 @@ public final class NewcomerLook {
         return animal.distanceToSqr(newcomer) <= Mth.square(radius);
     }
 
-    /**
-     * Whether an animal sees a newcomer. Over land that is not loaded it sees nothing: a member can
-     * stand at the edge of the loaded land, and its line of sight would load a chunk.
-     */
     private static boolean sees(Dinosaur animal, Dinosaur newcomer) {
-        BlockPos here = animal.blockPosition();
-        BlockPos there = newcomer.blockPosition();
-        return animal.level().hasChunksAt(BlockPos.min(here, there), BlockPos.max(here, there))
-                && animal.getSensing().hasLineOfSight(newcomer);
+        return animal.getSensing().hasLineOfSight(newcomer);
     }
 
     /**

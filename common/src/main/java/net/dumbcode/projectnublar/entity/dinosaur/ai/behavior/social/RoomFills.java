@@ -344,7 +344,7 @@ final class RoomFills {
     /**
      * Whether open gates are the only thing that keeps a body from standing at a place. An open
      * gate is a way, as it is for the path search. The stand test of the herd calls it a hazard,
-     * because nobody shall graze in it.
+     * because nobody shall graze in it. On land that is not loaded there is none.
      */
     static boolean isInOpenGate(
             ServerLevel level, Dinosaur body, BodyFit fit, double x, double feet, double z) {
@@ -355,6 +355,9 @@ final class RoomFills {
         boolean hasGate = false;
         for (int bx = Mth.floor(box.minX); bx <= Mth.floor(box.maxX); bx++) {
             for (int bz = Mth.floor(box.minZ); bz <= Mth.floor(box.maxZ); bz++) {
+                if (!BodyFit.isColumnLoaded(level, bx, bz)) {
+                    return false;
+                }
                 BlockState state = level.getBlockState(pos.set(bx, row, bz));
                 boolean isGate =
                         state.getBlock() instanceof FenceGateBlock

@@ -213,7 +213,9 @@ public final class Companion {
             if (isTogether && this.apartSince == TOGETHER) {
                 return this;
             }
-            long since = this.apartSince == TOGETHER ? gameTime : this.apartSince;
+            // A time after now comes from a damaged save, and the link would never end.
+            boolean isTimeKnown = this.apartSince != TOGETHER && this.apartSince <= gameTime;
+            long since = isTimeKnown ? this.apartSince : gameTime;
             if (gameTime - since >= apartTicks) {
                 return null;
             }
@@ -422,25 +424,21 @@ public final class Companion {
      * all read the list of the first one.
      */
     private void pick() {
+        double radius = TravelKeys.companionPickRadius();
         if (this.swept == null) {
-            this.swept = BrainUtil.getMemory(this.owner, MemoryModuleType.NEAREST_LIVING_ENTITIES);
+            this.swept = nearOnes(radius);
         }
         List<LivingEntity> near = this.swept;
         if (near == null) {
             return;
         }
-        double radius = TravelKeys.companionPickRadius();
         int end = Math.min(near.size(), this.nextEntry + TravelKeys.companionPickCandidates());
         boolean isSwept = end == near.size();
         for (int i = this.nextEntry; i < end; i++) {
             LivingEntity other = near.get(i);
             double distanceSqr = this.owner.distanceToSqr(other);
-            if (distanceSqr > radius * radius) {
-                // The nearest one is the first: all others are farther away.
-                isSwept = true;
-                break;
-            }
-            if (isYoungOfSpecies(other)) {
+            // The animals walk between two picks, so one that is far now tells nothing of the next.
+            if (distanceSqr <= radius * radius && isYoungOfSpecies(other)) {
                 keepBetter(candidate((Dinosaur) other, distanceSqr));
             }
         }
@@ -453,6 +451,20 @@ public final class Companion {
                 take(winner.id(), radius);
             }
         }
+    }
+
+    /** Returns the animals in the pick radius now, the nearest one first; null with no memory. */
+    private @Nullable List<LivingEntity> nearOnes(double radius) {
+        List<LivingEntity> all =
+                BrainUtil.getMemory(this.owner, MemoryModuleType.NEAREST_LIVING_ENTITIES);
+        if (all == null) {
+            return null;
+        }
+        int count = 0;
+        while (count < all.size() && this.owner.distanceToSqr(all.get(count)) <= radius * radius) {
+            count++;
+        }
+        return all.subList(0, count);
     }
 
     private void keepBetter(Candidate other) {

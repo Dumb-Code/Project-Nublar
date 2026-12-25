@@ -416,6 +416,17 @@ class JourneyStateTest {
     }
 
     @Test
+    void aLeaderThatTicksBetweenTwoLooksIsNotFrozen() {
+        JourneyState journey = roaming();
+        for (int now = 1000; now < 1080; now += 20) {
+            assertFalse(journey.leaderStaysFrozen(now), "at tick " + now);
+        }
+        journey.leaderStep(0, 0, 1090);
+        assertFalse(journey.leaderStaysFrozen(1100), "it ticked at 1090");
+        assertFalse(journey.leaderStaysFrozen(1120));
+    }
+
+    @Test
     void aJourneyThatEndsBehindTheWaterKeepsItsRanksClosed() {
         JourneyState journey = roaming();
         journey.leaderSwims(20, 20);

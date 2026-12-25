@@ -468,7 +468,7 @@ Notes:
 - `ai.path_budget_per_tick` sets how many path searches all dinosaurs of one dimension start in one tick. A dinosaur that gets no search waits for its turn. A higher value makes large groups react faster and costs more server time.
 - `ai.path.invalidate_range_blocks`: when a block changes this near to the rest of its path, a dinosaur looks for a new path. At 0 a changed block starts no new search.
 - `ai.path.gate_*` sets how a dinosaur lines up with an open gate (BD-33): how many path points ahead it looks for the gate, from what distance it walks straight at the middle, and how far to the side of the middle it may be. At 0 path points it does not line up.
-- `ai.stuck.snap_reach_blocks` sets how far a stuck dinosaur is moved to a free place when all else failed (BD-37).
+- `ai.stuck.snap_reach_blocks` sets how far a stuck dinosaur is moved to a free place when all else failed (BD-37). The place is at most 1.5 blocks above its feet, whatever the key says.
 - `room.fill_cells_per_tick` and `room.refill_gap_ticks` set how fast the game measures the pens of one dimension, and the least time before it measures a changed pen again (BD-25).
 - `room.share_per_adult` and `room.herd_cap_factor` set how much more room a bigger herd needs (D774): the part of the first adult's room for each further adult, and the limit for the whole herd as a multiple of the first adult's room. Until F2.17 the game does not use these two keys.
 - The `pigment.*` keys set how often a dinosaur hatches with a pigment condition, such as albino, melanistic or piebald, and how strong it looks (F2.4). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.

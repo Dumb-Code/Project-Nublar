@@ -83,6 +83,11 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
+        DinoGroup group = GroupManager.groupOf(entity);
+        if (this.current != null && group != null && !group.id().equals(this.lastHerd)) {
+            // Its path leads to the trail or the area of the herd that it was in.
+            this.current.headway().dropWalk(entity);
+        }
         if (BrainUtil.hasMemory(entity, MemoryModuleType.WALK_TARGET)
                 && (this.current == null || !this.current.headway().dropEndedWalk(entity))) {
             return false;
@@ -242,6 +247,10 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
         boolean dropEndedWalk(Dinosaur animal) {
             return this.path.dropEndedWalk(animal);
+        }
+
+        void dropWalk(Dinosaur animal) {
+            this.path.dropWalk(animal);
         }
 
         /** Whether an ask is pending. */

@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  *       block is right before the body, it gives its path up. On a path in doubt ({@link
  *       FenceAwareNavigation#isInDoubt}) it does that at any place, also where no straight way is.
  *       The game tells of no change to fire or lava, because they have no shape. So the animal
- *       looks for them itself, and they put its path in doubt.
+ *       looks for them itself.
  * </ul>
  *
  * <p>Cost: on one path each block column of a way is read once in {@value #COLUMN_TICKS} ticks, but
@@ -166,8 +166,9 @@ final class StraightWay {
     void check(Path path) {
         long now = this.level().getGameTime();
         boolean isOnWay = path.getNextNodeIndex() == this.place;
-        if (!isOnWay && !this.navigation.isInDoubt() && this.isFireAhead(path)) {
-            this.navigation.recomputePath();
+        if (!isOnWay && this.isFireAhead(path)) {
+            this.planAgain(now);
+            return;
         }
         if (now >= this.nextPlanTime && this.navigation.isInDoubt() && this.isStoppedOn(path)) {
             this.planAgain(now);
@@ -234,7 +235,8 @@ final class StraightWay {
     /**
      * Whether fire or lava lies on the path, as far as the body goes before it can come to rest. No
      * path leads through them, so they came there after the search. It looks as {@link
-     * #isStoppedOn} does, but at one row of blocks: that of the feet. A body in the fire goes on.
+     * #isStoppedOn} does, but also over steps, and only at the rows of blocks in which the feet are
+     * on the way. A body in the fire goes on.
      */
     private boolean isFireAhead(Path path) {
         if (this.animal.isInWater()) {
@@ -245,26 +247,37 @@ final class StraightWay {
         AABB start = this.animal.getBoundingBox();
         AABB body = start;
         Vec3 from = this.animal.position();
+        // Dirt paths and soul sand are a little lower than a block.
+        int startRow = Mth.floor(this.feetY + LOW_BLOCKS);
+        int row = startRow;
         for (int i = path.getNextNodeIndex(); near > 0 && i < path.getNodeCount(); i++) {
-            if (!this.isLevelWalkTo(path, i)) {
+            if (path.getNode(i) instanceof JumpEdge.Landing) {
                 return false;
             }
             Vec3 place = path.getEntityPosAtNode(this.animal, i);
             Vec3 way = place.subtract(from);
-            if (!isFreeInUse(body, way, near, this::isFreeOfFire)) {
-                return this.isFreeOfFire(start);
+            int rowBefore = row;
+            int rowAfter = path.getNode(i).y;
+            if (!isFreeInUse(
+                    body,
+                    way,
+                    near,
+                    box ->
+                            this.isFreeOfFire(box, rowBefore)
+                                    && (rowAfter == rowBefore
+                                            || this.isFreeOfFire(box, rowAfter)))) {
+                return this.isFreeOfFire(start, startRow);
             }
             near -= way.horizontalDistance();
             body = body.move(way.x, 0, way.z);
             from = place;
+            row = rowAfter;
         }
         return false;
     }
 
-    /** Whether no fire and no lava is in a box, in the row of the feet. */
-    private boolean isFreeOfFire(AABB box) {
-        // Dirt paths and soul sand are a little lower than a block.
-        int row = Mth.floor(this.feetY + LOW_BLOCKS);
+    /** Whether no fire and no lava is in a box, in one row of blocks. */
+    private boolean isFreeOfFire(AABB box, int row) {
         int lastX = Mth.floor(box.maxX - TOUCH_BLOCKS);
         int lastZ = Mth.floor(box.maxZ - TOUCH_BLOCKS);
         for (int x = Mth.floor(box.minX + TOUCH_BLOCKS); x <= lastX; x++) {

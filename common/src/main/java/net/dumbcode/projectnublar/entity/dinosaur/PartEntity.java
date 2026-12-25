@@ -221,6 +221,13 @@ public abstract class PartEntity extends Entity {
         return this == entity || this.getParent() == entity;
     }
 
+    /** A part rides with its parent: a projectile of a shooter in the same boat passes both. */
+    @Override
+    public @NotNull Entity getRootVehicle() {
+        Entity owner = this.getParent();
+        return owner == null ? super.getRootVehicle() : owner.getRootVehicle();
+    }
+
     /**
      * Tells a client the place of now. Vanilla tells the place of the last position packet, and the server sends none
      * for a part.

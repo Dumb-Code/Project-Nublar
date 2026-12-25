@@ -140,7 +140,7 @@ class DinosaurFieldsTest {
                             "Companion.link",
                             "projectnublar.companion",
                             "projectnublar.companion_apart_since"),
-                    // The compound itself, here by the nine keys that no field holds.
+                    // The compound itself, here by the keys that no field holds.
                     saved(
                             "NublarSaveContainer.data",
                             "projectnublar.death_game_time",
@@ -148,8 +148,11 @@ class DinosaurFieldsTest {
                             "projectnublar.herd",
                             "projectnublar.herd_apart_since",
                             "projectnublar.herd_former",
+                            "projectnublar.herd_former_merged",
+                            "projectnublar.herd_former_since",
                             "projectnublar.herd_reserved_since",
                             "projectnublar.herd_size",
+                            "projectnublar.herd_size_at",
                             "projectnublar.herd_social_factor",
                             "projectnublar.raised_by"));
 

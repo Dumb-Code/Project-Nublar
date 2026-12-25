@@ -511,6 +511,37 @@ public final class LeafBreakGameTests {
                 .thenSucceed();
     }
 
+    /** The rule goes off while an animal charges, so the next log stays. All in one tick. */
+    public static void aChargeBreaksNoLogFromTheTickInWhichMobGriefingGoesOff(
+            GameTestHelper helper) {
+        WorldStateTestEnvironment.requireTestServer(helper);
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = new BlockPos(MIDDLE_ROW, FLOOR_Y, MIDDLE_ROW);
+        BlockPos ahead = middle.offset(2, 0, 0);
+        helper.setBlock(ahead, Blocks.OAK_LOG);
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), middle, 1);
+        ChargeFlag.setForTest(animal, true);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            Vec3 step = new Vec3(0.15, -0.08, 0);
+                            // It asks for its rights with the rule on.
+                            animal.blockFilter();
+                            setMobGriefing(level, false);
+                            try {
+                                animal.move(MoverType.SELF, step);
+                            } finally {
+                                setMobGriefing(level, true);
+                            }
+                            helper.assertBlockPresent(Blocks.OAK_LOG, ahead);
+
+                            animal.move(MoverType.SELF, step);
+                            helper.assertBlockPresent(Blocks.AIR, ahead);
+                        })
+                .thenSucceed();
+    }
+
     private static void setMobGriefing(ServerLevel level, boolean isOn) {
         level.getGameRules().set(GameRules.MOB_GRIEFING, isOn, level.getServer());
     }

@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -514,6 +515,39 @@ public final class LeafGameTests {
                     fillLine(helper, LINE_X + 1, FLOOR_Y, TOP_Y, Blocks.STONE);
                     helper.assertFalse(raptor.hasLineOfSight(pig), "it sees through a stone");
                 });
+    }
+
+    /** The pig is not in the world: its place is over the nearest land that is not loaded. */
+    public static void aLookOverLandThatIsNotLoadedLoadsNoChunk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), START, 1);
+        Pig pig = new Pig(EntityTypes.PIG, level);
+        Vec3 away = placeOverUnloadedLand(helper, raptor.getEyePosition());
+        pig.setPos(away);
+        ChunkLoadWatch watch = ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(
+                                    raptor.hasLineOfSight(pig), "it sees over unloaded land");
+                            watch.assertNoLoads();
+                        })
+                .thenSucceed();
+    }
+
+    /** High up, so nothing beside the arena stops the look before that land. */
+    private static Vec3 placeOverUnloadedLand(GameTestHelper helper, Vec3 eyes) {
+        for (int blocks = 16; blocks <= 96; blocks += 16) {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                Vec3 place = eyes.add(side.getStepX() * blocks, 50, side.getStepZ() * blocks);
+                BlockPos at = BlockPos.containing(place);
+                if (!helper.getLevel().hasChunk(at.getX() >> 4, at.getZ() >> 4)) {
+                    return place;
+                }
+            }
+        }
+        throw helper.assertionException("all land round the arena is loaded");
     }
 
     /**

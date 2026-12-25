@@ -67,9 +67,12 @@ public final class HerdSaveGameTests {
             List.of(
                     "herd",
                     "herd_former",
+                    "herd_former_since",
+                    "herd_former_merged",
                     "herd_social_factor",
                     "herd_apart_since",
                     "herd_size",
+                    "herd_size_at",
                     "herd_reserved_since");
 
     /** The growth of an animal that never outranks an adult. */
@@ -851,6 +854,50 @@ public final class HerdSaveGameTests {
                                     assertOneHerd(helper, herd.all).id(),
                                     herd.group.id(),
                                     "the id of the herd");
+                            herd.end();
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The herd of five splits while all of it is loaded, so each part saves its own number. After
+     * the restart one of each part is late, and the parts become one herd again. The places of the
+     * two late ones wait, so nobody else gets in.
+     */
+    public static void whenAHerdAndTheTailThatLeftItJoinAgainThePlacesOfTheLateOnesWait(
+            GameTestHelper helper) {
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), 5);
+        SplitHerd herd = new SplitHerd(helper);
+        List<Member> early = List.of(herd.head.get(0), herd.head.get(1), herd.tail.getLast());
+        List<Member> late = List.of(herd.head.get(2), herd.tail.getFirst());
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, herd::formAndPart)
+                .thenWaitUntil(herd::assertTailIsApart)
+                .thenExecute(() -> herd.setTailSince(helper.getLevel().getGameTime() - THREE_DAYS))
+                .thenWaitUntil(herd::assertTailIsAHerd)
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            stop(helper, assertOneHerd(helper, herd.tail), herd.tail);
+                            stop(helper, assertOneHerd(helper, herd.head), herd.head);
+                        })
+                .thenExecuteAfter(1, () -> early.forEach(Member::load))
+                .thenExecuteAfter(
+                        LOADED_TICKS + GATHER_TICKS,
+                        () -> {
+                            herd.tail.getLast().moveBy(-APART_BLOCKS);
+                            early.forEach(member -> lookForHerd(helper, member));
+                            assertOneHerd(helper, early);
+                            Member loner = spawn(helper, WEAK, floor(12, 8)).getFirst();
+                            lookForHerd(helper, loner);
+                            helper.assertTrue(loner.herd() == null, "it took a kept place");
+                            loner.animal.discard();
+                            late.forEach(Member::load);
+                        })
+                .thenExecuteAfter(
+                        LOADED_TICKS,
+                        () -> {
+                            assertOneHerd(helper, herd.all);
                             herd.end();
                         })
                 .thenSucceed();

@@ -169,7 +169,8 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /**
      * Whether a leader is outside of the pen of its herd on its own. The herd area stays in the pen then; it goes
      * along with a leader that a player leads away. A pen can be measured for a smaller member that does not get up
-     * a bank on which the leader stands: with the middle of the herd area in its own ground the leader is at home.
+     * a bank on which the leader stands: with the middle of the herd area in its own closed ground the leader is at
+     * home. Open ground can hold it too, when the leader got out by a hole through which only it fits.
      */
     static boolean isOutOfPen(Dinosaur leader) {
         RoomRecord pen = leader.isLeashed() ? null : RoomRecords.penOfHerd(leader);
@@ -177,7 +178,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return false;
         }
         RoomRecord own = RoomRecords.peek(leader);
-        return own == null || !RoomRecords.holdsMiddle(own, GroupManager.groupOf(leader));
+        return own == null
+                || own.result() != RoomRecord.Result.COMPLETE
+                || !RoomRecords.holdsMiddle(own, GroupManager.groupOf(leader));
     }
 
     /**

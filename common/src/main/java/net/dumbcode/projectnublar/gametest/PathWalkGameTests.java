@@ -667,6 +667,48 @@ public final class PathWalkGameTests {
                 .thenSucceed();
     }
 
+    public static void aFireOnAStepUpStopsAnAnimal(GameTestHelper helper) {
+        stopsBeforeAFireOnAStep(helper, FLOOR_Y, FLOOR_Y + 1);
+    }
+
+    public static void aFireBelowAStepDownStopsAnAnimal(GameTestHelper helper) {
+        stopsBeforeAFireOnAStep(helper, FLOOR_Y + 1, FLOOR_Y);
+    }
+
+    /** A lane with one step. The fire comes onto the first block behind it during the walk. */
+    private static void stopsBeforeAFireOnAStep(GameTestHelper helper, int feetY, int behindY) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        int stepX = 15;
+        int lastX = 21;
+        for (int row : new int[] {ROW - 1, ROW + 1}) {
+            WaterPathGameTests.fill(helper, 3, lastX, FLOOR_Y, FLOOR_Y + 3, row, row, Blocks.STONE);
+        }
+        int highFirst = feetY > behindY ? 3 : stepX;
+        int highLast = feetY > behindY ? stepX - 1 : lastX;
+        WaterPathGameTests.fill(
+                helper, highFirst, highLast, FLOOR_Y, FLOOR_Y, ROW, ROW, Blocks.STONE);
+        Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), List.of());
+        walk.place(new Vec3(4.5, feetY, ROW + 0.5), EAST);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walk.walkTo(new BlockPos(lastX, behindY, ROW)))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(walk.relative().x > 8, "it is not on its way"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            walk.nose() + walk.restBlocks() < stepX - 1, "too late for the fire");
+                    helper.setBlock(new BlockPos(stepX, behindY - 1, ROW), Blocks.NETHERRACK);
+                    helper.setBlock(new BlockPos(stepX, behindY, ROW), Blocks.FIRE);
+                    walk.check =
+                            () ->
+                                    helper.assertTrue(
+                                            walk.nose() <= stepX + TOLERANCE,
+                                            "its nose is at " + walk.nose() + ", in the fire");
+                })
+                .thenIdle(100)
+                .thenSucceed();
+    }
+
     /**
      * A Tyrannosaurus runs over rails and loses its goal right before a fire. It rolls out no
      * farther than its glide takes it: a rail does it no harm, so it does not run on to get away.

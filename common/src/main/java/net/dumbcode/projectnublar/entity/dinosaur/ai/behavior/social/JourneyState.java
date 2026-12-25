@@ -453,6 +453,7 @@ public final class JourneyState {
                 this.dragDirZ = dz / step;
             }
         }
+        this.lastFrozenLook = JourneyPolicy.NO_TRY;
         this.lastLeaderTick = now;
         this.lastLeaderX = x;
         this.lastLeaderZ = z;
