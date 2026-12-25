@@ -227,7 +227,7 @@ With every setting at its most, the regular world with no dinosaur takes 39 ms a
 
 ## Herds on a journey (F2.2, 2026-12-24)
 
-One herd walks past the camera on a journey, with all others of the world as they are: `HerdTravelCostClientGameTest`, on the PC of the section above, 2560 x 1440, one run on a hidden desktop. Frame and tick times are median / 95 % / longest, in ms. 12 is the largest natural herd, and 36 walk in three bands.
+One herd walks past the camera on a journey, with all others of the world as they are: `HerdTravelCostClientGameTest`, on the PC of the section above, 2560 x 1440, one run on a hidden desktop. Frame and tick times are median / 95 % / longest, in ms. 12 is the largest natural herd, and 36 make three bands. In this run the two rear bands of the 36 still stood while the stage was timed, so these rows are 12 walking and 24 standing animals, and a run in which all walk is open.
 
 | World and settings | Herd | Fps | Frame | Server tick | Over 50 ms |
 | --- | --- | --- | --- | --- | --- |

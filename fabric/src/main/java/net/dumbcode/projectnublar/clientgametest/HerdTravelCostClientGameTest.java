@@ -61,12 +61,14 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
     private static final int GOAL_BLOCKS = 160;
     private static final int HEADINGS = 16;
 
-    /** Even enough for the start of a herd, and for its goal against the start. */
+    /**
+     * Even enough for the start of a herd, with no tree on it, and for its goal against the start.
+     */
     private static final int START_RISE = 3;
 
     private static final int GOAL_RISE = 16;
     private static final int SEARCH_STEP = 16;
-    private static final int SEARCH_RINGS = 8;
+    private static final int SEARCH_RINGS = 12;
 
     // The camera stands beside the first part of the way.
     private static final double WATCHED_BLOCKS = 25;
@@ -79,9 +81,16 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
     private static final long TIMED_NANOS = 10_000_000_000L;
 
     private static final double LEAST_WAY_BLOCKS = 10;
-    private static final double UNDER_WAY_BLOCKS = 3;
+
+    /** The part of a herd that must walk before a stage begins: one or two may stand at a tree. */
+    private static final double LEAST_WALKING = 0.8;
+
+    /** An animal that goes less than this in a tick stands, in blocks. */
+    private static final double WALKING_BLOCKS = 0.02;
+
+    private static final long LATE_NANOS = 50_000_000L;
     private static final int SETTLE_TICKS = 20;
-    private static final int WALK_TIMEOUT_TICKS = 800;
+    private static final int WALK_TIMEOUT_TICKS = 1_600;
     private static final int CLIENT_TIMEOUT_TICKS = 400;
     private static final int CHUNK_TIMEOUT_TICKS = 24_000;
 
@@ -145,14 +154,22 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
             this.isRunning = false;
             require(this.count > 0, "The server had no tick");
             long[] sorted = LongStream.of(this.nanos).limit(this.count).sorted().toArray();
-            long late = LongStream.of(sorted).filter(time -> time > 50_000_000L).count();
-            return "%d server ticks of %.1f / %.1f / %.1f ms (median / 95 %% / longest), %d over 50 ms"
+            StringBuilder late = new StringBuilder();
+            int lateCount = 0;
+            for (int i = 0; i < this.count; i++) {
+                if (this.nanos[i] > LATE_NANOS) {
+                    lateCount++;
+                    late.append(" %d: %.0f ms".formatted(i, this.nanos[i] / 1e6));
+                }
+            }
+            return "%d server ticks of %.1f / %.1f / %.1f ms (median / 95 %% / longest), %d over 50 ms%s"
                     .formatted(
                             this.count,
                             sorted[this.count / 2] / 1e6,
                             sorted[this.count * 95 / 100] / 1e6,
                             sorted[this.count - 1] / 1e6,
-                            late);
+                            lateCount,
+                            lateCount == 0 ? "" : " (tick of the stage and its time:" + late + ")");
         }
     }
 
@@ -206,7 +223,7 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
         private void walk(int size, @Nullable String name) {
             spawn(size);
             Vec3 start = this.scene.eggs.onServer(this::setOff);
-            awaitWalk(start);
+            awaitWalk(name, size);
             try (FramePerformance frames = timer()) {
                 time(frames, name == null ? "warm-up" : name);
             }
@@ -223,15 +240,35 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
             clear();
         }
 
-        /** Waits until the call of the leader is over and the herd is on its way. */
-        private void awaitWalk(Vec3 start) {
+        /**
+         * Waits until the last band has set off too: until then the rear bands stand, and a stage
+         * would time a herd of which a part only walks.
+         */
+        private void awaitWalk(@Nullable String name, int size) {
+            int walking = 0;
             for (int waited = 0; waited < WALK_TIMEOUT_TICKS; waited += SETTLE_TICKS) {
                 this.context.waitTicks(SETTLE_TICKS);
-                if (walkedFrom(start) >= UNDER_WAY_BLOCKS) {
+                walking = this.scene.eggs.onServer(this::walking);
+                if (walking >= size * LEAST_WALKING) {
                     return;
                 }
             }
-            throw new IllegalStateException(this.world + ": the leader does not set off");
+            throw new IllegalStateException(
+                    "%s, %s: only %d of %d walk"
+                            .formatted(this.world, name == null ? "warm-up" : name, walking, size));
+        }
+
+        /** How many animals of the herd walk in this tick. */
+        private int walking(ServerLevel level) {
+            int count = 0;
+            for (UUID id : this.herd) {
+                if (level.getEntity(id) instanceof Dinosaur animal
+                        && animal.position().subtract(animal.oldPosition()).horizontalDistance()
+                                > WALKING_BLOCKS) {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private double walkedFrom(Vec3 start) {
@@ -240,14 +277,19 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
 
         private void time(FramePerformance frames, String name) {
             frames.begin(name);
-            this.scene.eggs.onServer(_ -> {
-                this.ticks.start();
-                return true;
-            });
+            int first =
+                    this.scene.eggs.onServer(level -> {
+                        this.ticks.start();
+                        return walking(level);
+                    });
             long end = System.nanoTime() + TIMED_NANOS;
             frames.until((_, count) -> count >= TIMED_FRAMES && System.nanoTime() >= end);
             String server =
-                    this.scene.eggs.onServer(level -> this.ticks.stop() + "; " + latency(level));
+                    this.scene.eggs.onServer(level ->
+                            this.ticks.stop()
+                                    + "; walking at the start %d and at the end %d of %d; "
+                                            .formatted(first, walking(level), this.herd.size())
+                                    + latency(level));
             frames.end(() -> server);
         }
 
@@ -415,16 +457,23 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
 
         private static boolean isEven(ServerLevel level, BlockPos start) {
             int side = (int) (COLUMNS * GRID_STEP);
-            for (int x = -side; x <= side; x += 2) {
-                for (int z = -side; z <= side; z += 2) {
+            for (int x = -side; x <= side; x++) {
+                for (int z = -side; z <= side; z++) {
                     BlockPos place = ground(level, start.offset(x, 0, z));
                     if (!isDry(level, place)
+                            || hasLeavesAbove(level, place)
                             || Math.abs(place.getY() - start.getY()) > START_RISE) {
                         return false;
                     }
                 }
             }
             return true;
+        }
+
+        /** Also true on the trunk of a tree, which counts as ground. */
+        private static boolean hasLeavesAbove(ServerLevel level, BlockPos ground) {
+            return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, ground).getY()
+                    > ground.getY();
         }
 
         private static boolean isDry(ServerLevel level, BlockPos ground) {
