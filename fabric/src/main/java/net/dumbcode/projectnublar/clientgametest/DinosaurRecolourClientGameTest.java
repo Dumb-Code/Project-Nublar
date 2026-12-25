@@ -249,8 +249,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
         for (int index = 0; index < ROLLS; index++) {
             LayerColour colour = rolled.get(index);
             backs.add(
-                    scene.onClient(
-                            raptors.get(index), (_, animal) -> requireBack(animal, colour)));
+                    scene.onClient(raptors.get(index), (_, animal) -> requireBack(animal, colour)));
         }
         long changed =
                 rolled.stream().filter(DinosaurRecolourClientGameTest::isAwayFromTheMiddle).count();

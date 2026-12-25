@@ -1,21 +1,21 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.dropsAtEdge;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.edgeMaster;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
 
 import java.util.List;
-import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.block.ConduitBlock;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
-import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
-import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
@@ -404,7 +404,8 @@ public final class TurnedLabGameTests {
         return blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
     }
 
-    private static AdvancedGeneratorBlockEntity checkGenerator(GameTestHelper helper, Placement copy) {
+    private static AdvancedGeneratorBlockEntity checkGenerator(
+            GameTestHelper helper, Placement copy) {
         var core = generator(helper, copy);
         var level = helper.getLevel();
         helper.assertValueEqual(
@@ -417,7 +418,8 @@ public final class TurnedLabGameTests {
                     AdvancedGeneratorBlock.findCore(level, pos, level.getBlockState(pos)) == core,
                     "wrong core from " + pos);
             if (!pos.equals(core.getBlockPos())) {
-                checkTaken(helper, blockEntityAt(helper, pos, AdvancedGeneratorPartBlockEntity.class));
+                checkTaken(
+                        helper, blockEntityAt(helper, pos, AdvancedGeneratorPartBlockEntity.class));
             }
         }
         helper.assertTrue(
@@ -819,7 +821,8 @@ public final class TurnedLabGameTests {
         first.core().setTripped(true);
         var second = AdvancedGeneratorFixtures.beside(helper);
         second.running(0);
-        var template = capture(helper, AdvancedGeneratorFixtures.CORE.north(3), new BlockPos(4, 2, 4));
+        var template =
+                capture(helper, AdvancedGeneratorFixtures.CORE.north(3), new BlockPos(4, 2, 4));
         var copy = new Placement(helper.absolutePos(COPY), Mirror.FRONT_BACK, Rotation.NONE);
         place(helper, template, copy);
 

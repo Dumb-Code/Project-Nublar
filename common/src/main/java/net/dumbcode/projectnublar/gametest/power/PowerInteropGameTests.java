@@ -115,8 +115,7 @@ public final class PowerInteropGameTests {
                         })
                 .thenExecuteAfter(1, () -> helper.assertTrue(machine.isActive(), "no work"))
                 .thenExecuteFor(
-                        110,
-                        () -> helper.assertValueEqual(push(helper, pos, false), 1, "cable FE"))
+                        110, () -> helper.assertValueEqual(push(helper, pos, false), 1, "cable FE"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(PowerFlowFixtures.work(machine), 111L, "paid ticks");
                     helper.assertValueEqual(buffer.getEnergy(), 9001 + 110 - 111 * 20, "FE left");

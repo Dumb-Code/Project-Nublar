@@ -9,9 +9,9 @@ import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networ
 import java.util.ArrayList;
 import java.util.List;
 import net.blay09.mods.balm.world.BalmContainerProvider;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
-import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
@@ -101,8 +101,10 @@ public final class AdvancedGeneratorBlockGameTests {
             BlockPos pos = cell(core, facing, i);
             BlockState state = helper.getBlockState(pos);
             helper.assertBlockPresent(BlockInit.ADVANCED_GENERATOR.get(), pos);
-            helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), i, "cell at " + pos);
-            helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.FACING), facing, "facing");
+            helper.assertValueEqual(
+                    state.getValue(AdvancedGeneratorBlock.CELL), i, "cell at " + pos);
+            helper.assertValueEqual(
+                    state.getValue(AdvancedGeneratorBlock.FACING), facing, "facing");
             helper.assertTrue(!state.hasProperty(GeneratorBlock.LIT), "lit property at " + pos);
             for (var type : PathComputationType.values()) {
                 helper.assertTrue(!state.isPathfindable(type), type + " path into " + pos);
@@ -407,7 +409,8 @@ public final class AdvancedGeneratorBlockGameTests {
             helper.getLevel()
                     .setBlock(helper.absolutePos(pos), Blocks.AIR.defaultBlockState(), SILENT);
         }
-        var second = AdvancedGeneratorFixtures.place(helper, first.player(), beside, Direction.NORTH);
+        var second =
+                AdvancedGeneratorFixtures.place(helper, first.player(), beside, Direction.NORTH);
         second.fuel(FUEL);
         mine(helper, first.player(), core);
         for (int i = 0; i < 16; i++) {
@@ -422,7 +425,8 @@ public final class AdvancedGeneratorBlockGameTests {
     }
 
     /** A saved core detects a silently lost cell on its first tick back and drops only once. */
-    public static void advancedGeneratorCoreFindsAGapAfterALoadAndBreaksOnce(GameTestHelper helper) {
+    public static void advancedGeneratorCoreFindsAGapAfterALoadAndBreaksOnce(
+            GameTestHelper helper) {
         var placed = place(helper);
         placed.fuel(FUEL);
         var level = helper.getLevel();
@@ -737,7 +741,8 @@ public final class AdvancedGeneratorBlockGameTests {
     }
 
     /** Only the two sockets get conduit arms, and both are plain. */
-    public static void advancedGeneratorGetsPlainConduitArmsOnlyAtItsSockets(GameTestHelper helper) {
+    public static void advancedGeneratorGetsPlainConduitArmsOnlyAtItsSockets(
+            GameTestHelper helper) {
         placeWithConduits(helper);
         for (int i = 0; i < 16; i++) {
             Direction side = outward(i);
@@ -824,8 +829,9 @@ public final class AdvancedGeneratorBlockGameTests {
                 "wrong main-hand result at " + pos);
         if (main == InteractionResult.PASS) {
             var hit = AdvancedGeneratorFixtures.hit(helper.absolutePos(pos), Direction.UP);
-            var off = player.gameMode.useItemOn(
-                    player, helper.getLevel(), player.getOffhandItem(), hand, hit);
+            var off =
+                    player.gameMode.useItemOn(
+                            player, helper.getLevel(), player.getOffhandItem(), hand, hit);
             helper.assertTrue(off.consumesAction(), "off hand failed at " + pos);
         }
         var state = placed.core().getBlockState();

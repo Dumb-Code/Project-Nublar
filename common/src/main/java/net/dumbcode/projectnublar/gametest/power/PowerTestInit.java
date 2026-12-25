@@ -472,7 +472,9 @@ public final class PowerTestInit {
                 () -> AdvancedGeneratorBlockGameTests::offHandPartFitsAnUnfinishedGenerator);
         TEST_FUNCTIONS.register(
                 "anunfinishedgeneratornamesitsnextpartateverycell",
-                () -> AdvancedGeneratorBlockGameTests::anUnfinishedGeneratorNamesItsNextPartAtEveryCell);
+                () ->
+                        AdvancedGeneratorBlockGameTests
+                                ::anUnfinishedGeneratorNamesItsNextPartAtEveryCell);
         TEST_FUNCTIONS.register(
                 "advancedgeneratorpartshowsthecoreshoverlines",
                 () ->

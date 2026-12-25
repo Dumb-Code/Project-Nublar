@@ -195,8 +195,8 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
 
     private static Restore inventoryKeyOnSpace(ClientGameTestContext context) {
         var before =
-                context.computeOnClient(client ->
-                        InputConstants.getKey(client.options.keyInventory.saveString()));
+                context.computeOnClient(
+                        client -> InputConstants.getKey(client.options.keyInventory.saveString()));
         bindInventory(context, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_SPACE));
         return () -> bindInventory(context, before);
     }
@@ -256,8 +256,7 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
             var screen = Playtest.screen(client);
             var focused = screen.getFocused();
             require(
-                    focused != null
-                            && focused.getClass().getSimpleName().equals("DonorRowWidget"),
+                    focused != null && focused.getClass().getSimpleName().equals("DonorRowWidget"),
                     "The name shows with the focus on " + focused);
             DrawnText tip = tip(client, name);
             var row = focused.getRectangle();

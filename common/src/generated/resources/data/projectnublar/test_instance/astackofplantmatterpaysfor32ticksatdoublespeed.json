@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astackofplantmatterpaysfor32ticksatdoublespeed",
+  "function": "projectnublar:astackofplantmatterpaysfor32ticksatdoublespeed",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}
