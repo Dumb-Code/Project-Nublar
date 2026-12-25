@@ -15,12 +15,14 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,9 @@ final class EggAssetFilesTest {
     private static final int SHELL_SIZE = 64;
     private static final int PIXELS_PER_UV = SHELL_SIZE / 16;
     private static final double STAMP_OFFSET = 0.01;
+
+    /** The width of the code in texels: 25 squares and a clear border of 4 on each side. */
+    private static final int CODE_WITH_BORDER = 33 * 8;
     private static final double CRACK_OFFSET = 0.02;
     private static final double EPSILON = 1.0E-6;
     private static final int PIECES = 7;
@@ -349,6 +354,19 @@ final class EggAssetFilesTest {
         }
     }
 
+    /** The code is black print on the bare shell, as on the artist's eggs: no white label. */
+    @Test
+    void eachStampIsOnlyBlackSquaresOnAClearPicture() throws IOException {
+        for (String egg : EGGS) {
+            BufferedImage stamp = texture(egg + "_stamp");
+            int[] pixels =
+                    stamp.getRGB(
+                            0, 0, stamp.getWidth(), stamp.getHeight(), null, 0, stamp.getWidth());
+            Set<Integer> found = Arrays.stream(pixels).boxed().collect(Collectors.toSet());
+            assertEquals(Set.of(0, 0xFF00_0000), found, egg);
+        }
+    }
+
     @Test
     void noLongCrackCrossesTheStamp() throws IOException {
         for (String egg : EGGS) {
@@ -365,7 +383,8 @@ final class EggAssetFilesTest {
                     double v = face.top() + (y + 0.5) * dy;
                     int row = (int) (layer.v(v) * PIXELS_PER_UV);
                     for (int x = 0; x < stamp.getWidth(); x++) {
-                        if ((stamp.getRGB(x, y) >>> 24) != 0) {
+                        if (Math.abs(2 * x + 1 - stamp.getWidth()) < CODE_WITH_BORDER
+                                && Math.abs(2 * y + 1 - stamp.getHeight()) < CODE_WITH_BORDER) {
                             double u = face.left() + (x + 0.5) * dx;
                             int column = (int) (layer.u(u) * PIXELS_PER_UV);
                             assertEquals(0, cracks.getRGB(column, row) >>> 24, name);

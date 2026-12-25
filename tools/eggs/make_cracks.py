@@ -79,8 +79,8 @@ def make(name, boxes, stamp, shell, qr):
         face = SIDES[(side+col//w)%4]
         return pixel(i, face, 1-(col%w+.5)/w, 1-(row+.5)/h)
 
-    # The stamp covers one full face. Keep ink and chips off the entire white
-    # border too, even where a crack texel covers only part of a square.
+    # The stamp covers one full face. Keep ink and chips off the clear border of
+    # four squares too, even where a crack texel covers only part of a square.
     layer, = stamp
     face, = layer['faces']
     if layer['faces'][face]['uv'] != [0, 0, 16, 16]:
@@ -88,6 +88,8 @@ def make(name, boxes, stamp, shell, qr):
     i = max(range(len(boxes)), key=lambda j: boxes[j]['to'][0] - boxes[j]['from'][0])
     w, h = size(i, face)
     left, top, right, bottom = qr.getchannel('A').getbbox()
+    border = 4*(right-left)//25
+    left, top, right, bottom = left-border, top-border, right+border, bottom+border
     protected = {
         pixel(i, face, (u+.5)/w, (v+.5)/h)
         for u in range(w) if u*qr.width < right*w and (u+1)*qr.width > left*w

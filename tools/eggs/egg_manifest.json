@@ -89,7 +89,7 @@
       "textures/item/egg/round_crack_2_highlight.png": "f8bc30a13d5c8a8cb788b9fd486899cc920906be1cb868d9fefbb819c01847eb",
       "textures/item/egg/round_inner.png": "4ef90fa2a9ac8a8259ca0df301f94230149fe7365b704b619df5ac9a4fa0bb34",
       "textures/item/egg/round_shell.png": "73dc203bb25c0fdd6df2605bc69ea20aebb2bfcde8efa8bac792390db9db186f",
-      "textures/item/egg/round_stamp.png": "5b6d21668e706e7a9e77ace82100a5e0457dba95cbfdb93c2c109e6c71cf551e"
+      "textures/item/egg/round_stamp.png": "135072cbeefd87cad93705a2068a3c90aeffed00eb9e60a70f443661fc567e88"
     },
     "preview_sha256": "9e3f212d6be222c7a478cc5ca95ab0e3b8023a59ef74264231ffdeb11df849c3"
   },
@@ -183,7 +183,7 @@
       "textures/item/egg/normal_crack_2_highlight.png": "1202bfd10c7da66d6ab6295d6c9fa973f257af67b0a5201a490b3b18b6028dd1",
       "textures/item/egg/normal_inner.png": "4ef90fa2a9ac8a8259ca0df301f94230149fe7365b704b619df5ac9a4fa0bb34",
       "textures/item/egg/normal_shell.png": "73dc203bb25c0fdd6df2605bc69ea20aebb2bfcde8efa8bac792390db9db186f",
-      "textures/item/egg/normal_stamp.png": "5b6d21668e706e7a9e77ace82100a5e0457dba95cbfdb93c2c109e6c71cf551e"
+      "textures/item/egg/normal_stamp.png": "135072cbeefd87cad93705a2068a3c90aeffed00eb9e60a70f443661fc567e88"
     },
     "preview_sha256": "05595599e3b24828c28e4cb8c94a6d1f96a3f7dfea8b402a40fdc499b3e693d0"
   },
@@ -277,7 +277,7 @@
       "textures/item/egg/tall_3_crack_2_highlight.png": "ac5abc7f2f3321d38a01e2884db74bb07f4aadc731e5af42bb3d4bacbc0fb9cf",
       "textures/item/egg/tall_3_inner.png": "73ebc13bec96d99776dfa97919b7df0903fc523fdd3b96aad61b90018c80ccf9",
       "textures/item/egg/tall_3_shell.png": "e593130dfaef8cb2fe8922e89615d772cee2fc598b93bff830838966947fa83d",
-      "textures/item/egg/tall_3_stamp.png": "1cdee5a3db786b1b34000a7b3cc62283796298a340df0cbe13725d41df75108c"
+      "textures/item/egg/tall_3_stamp.png": "e31147be470929ad8cef982c1a35f6021dec0881ed206db6b4c2d49de6eae738"
     },
     "preview_sha256": "113d012b8083fdc3c6432781531d4bb35c57b2088b518c62f346a89fbc101a95"
   },
@@ -371,7 +371,7 @@
       "textures/item/egg/tyrannosaurus_crack_2_highlight.png": "98a8e99ba269be9e916f3820185edcab57ab9f32497c2969e4ef81fc182c287c",
       "textures/item/egg/tyrannosaurus_inner.png": "0ced60a204fd2dc572183f884059b2a308e91ab1dae59bf08dd607f83009e669",
       "textures/item/egg/tyrannosaurus_shell.png": "fe22dbf266999a9695f166f4be914f01dac02ad518b04fce23f7b32cd1be20cd",
-      "textures/item/egg/tyrannosaurus_stamp.png": "a4d3091e9fec5c4b81bcf0e819c9d4582a159b8fc9bc06883df07aab577f7aab"
+      "textures/item/egg/tyrannosaurus_stamp.png": "242e3ac904a26377026ed815065b2402a13bae65fbb8762d8301747a410ca533"
     },
     "preview_sha256": "50be04045e22934e0c49a029233a2ac738cc23498e43823674636c72a5c6da8f"
   },
@@ -465,7 +465,7 @@
       "textures/item/egg/velociraptor_crack_2_highlight.png": "c17c6b955d200a5131775e0c69d6859514941d8b05f34156cae0b852e4004d57",
       "textures/item/egg/velociraptor_inner.png": "470571be1201c181ae9eb3f0cd3ea4737c86c140772032ebe1a3ae30f0531ff4",
       "textures/item/egg/velociraptor_shell.png": "42ba99e39238196c2e224583bbdfab40e7a9bb3900e4bfbd5d5559d9b7b7aaa8",
-      "textures/item/egg/velociraptor_stamp.png": "5b6d21668e706e7a9e77ace82100a5e0457dba95cbfdb93c2c109e6c71cf551e"
+      "textures/item/egg/velociraptor_stamp.png": "135072cbeefd87cad93705a2068a3c90aeffed00eb9e60a70f443661fc567e88"
     },
     "preview_sha256": "4bc857805f64153bd77c99e74d116d923d86be42bd39d8c49b5ba337ba0c19fa"
   }

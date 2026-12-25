@@ -101,16 +101,17 @@ def outside_view(image, face):
 
 def read_squares(image, scale):
     """Find the ink independently of the size and placement used when printing."""
-    paper = image.getchannel("A").getbbox()
-    if not paper or image.crop(paper).getchannel("A").getextrema() != (255, 255):
-        raise ValueError("Missing or incomplete quiet zone")
+    # The code is black print on the bare shell, as on the artist's eggs: no background.
+    if {colour for _, colour in image.getcolors(image.width * image.height)
+            } != {(0, 0, 0, 0), (0, 0, 0, 255)}:
+        raise ValueError("The stamp must be only black squares on a clear picture")
     ink = Image.new("L", image.size, 255)
     ink.paste(image.convert("L"), mask=image.getchannel("A"))
     start_x, start_y, end_x, end_y = ink.point(lambda p: 255 - p).getbbox() or (0, 0, 0, 0)
     step, remainder = divmod(end_x - start_x, 25)
     if remainder or not step or end_y - start_y != 25 * step:
         raise ValueError("Expected a square 25-module symbol")
-    if min(start_x - paper[0], start_y - paper[1], paper[2] - end_x, paper[3] - end_y) < step:
+    if min(start_x, start_y, image.width - end_x, image.height - end_y) < step:
         raise ValueError("Quiet zone is less than one square")
     # The old normal stamp used 140 texels across 25 squares at 64 texels per model pixel.
     if step * min(scale) < 140 / (25 * 64) or abs(scale[0] - scale[1]) > 1e-8:
@@ -183,7 +184,7 @@ def shell_bytes(path, elements):
 
 
 def stamp_layer(elements):
-    """Cover one north face. Four white squares surround the 25-square symbol."""
+    """Print the 25-square symbol on one north face. Four clear squares surround it."""
     box = widest_box(elements)
     width, height = (round(STAMP_TEXELS_PER_PIXEL * (box["to"][i] - box["from"][i]))
                      for i in range(2))
@@ -194,7 +195,6 @@ def stamp_layer(elements):
         raise ValueError(f"{width} by {height} face cannot hold a {side} texel stamp")
     stamp = Image.new("RGBA", (width, height))
     left, top = (width - side) // 2, (height - side) // 2
-    stamp.paste("white", (left, top, left + side, top + side))
     for y, row in enumerate(symbol, QUIET):
         for x, dark in enumerate(row, QUIET):
             if dark:

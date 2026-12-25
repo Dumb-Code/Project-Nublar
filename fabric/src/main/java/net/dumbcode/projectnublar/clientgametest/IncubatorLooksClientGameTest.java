@@ -204,6 +204,8 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
 
     /** P27: the eggs and the screen from both sides of the renderer's view distance, and far. */
     private static void distances(EggPrinterScene scene) {
+        // The fade took the source away, and a full buffer does not last while the chunks load.
+        scene.placeSource();
         show(scene, Bed.THREE, MachineDye.NONE, FULL, BASE_TICKS / 2);
         // The wait of this look wants a square of chunks, which only a short view distance gets.
         scene.look(CLOSED, EggPrinterScene.FRONT);
@@ -224,6 +226,7 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
                 scene.picture("f114_p27_far_" + blocks);
             }
         }
+        scene.removeSource();
     }
 
     private static Restore renderDistance(EggPrinterScene scene) {
