@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.EditToHatchClientGameTest.BASE_LAYER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -63,12 +64,6 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
 
     /** A line of text with its shadow. */
     private static final int TEXT_HEIGHT = 9;
-
-    /** The place of a layer's name in its row, and the row's height. */
-    private static final int LAYER_NAME_X = 12;
-
-    private static final int LAYER_NAME_Y = 2;
-    private static final int LAYER_ROW_HEIGHT = 11;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -167,7 +162,7 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
         for (ShareSlider slider : sliders) {
             require(
                     slider.value() == percent,
-                    "A colour slider stands at " + slider.value() + " %, not " + percent);
+                    slider.getMessage().getString() + ": the slider is not at " + percent + " %");
             var own =
                     handles.stream()
                             .map(blit -> blit.bounds())
@@ -218,24 +213,27 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
         require(stored.equals(test.serverGenome()), "A click on a layer changed the genome");
     }
 
-    /** Clicks the row of a layer in the colour window. Its list does not scroll. */
+    /**
+     * Clicks the name of a layer in the colour window, at its place on the screen: the selected row
+     * draws its name on a higher layer, so the order of the texts is not the order of the rows.
+     */
     private static void selectLayer(Playtest test, String layer) {
         ScreenRectangle list = test.box("LayerList");
-        List<String> names =
-                test.context.computeOnClient(client ->
-                        Playtest.frame(client).texts().stream()
-                                // A row draws its name from the row's own corner.
-                                .filter(text ->
-                                        text.x() == LAYER_NAME_X && text.y() == LAYER_NAME_Y)
-                                .map(DrawnText::value)
-                                .toList());
-        int row = names.indexOf(layer);
-        require(
-                row >= 0 && names.size() * LAYER_ROW_HEIGHT <= list.height(),
-                "The layer " + layer + " is not in view in " + names);
-        test.click(
-                list.left() + LAYER_NAME_X,
-                list.top() + row * LAYER_ROW_HEIGHT + LAYER_ROW_HEIGHT / 2);
+        List<ScreenRectangle> names =
+                test.context.computeOnClient(client -> {
+                    List<ScreenRectangle> found = new ArrayList<>();
+                    Playtest.frame(client).state().forEachText(text -> {
+                        ScreenRectangle place = text.bounds();
+                        if (GuiProbe.drawnText(text).value().equals(layer)
+                                && place != null
+                                && list.overlaps(place)) {
+                            found.add(place);
+                        }
+                    });
+                    return found;
+                });
+        require(names.size() == 1, "The layer " + layer + " is in view at " + names);
+        test.click(names.getFirst());
     }
 
     private static void waitForSex(Playtest test, boolean male, String layer) {

@@ -86,9 +86,6 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
     /** The age of the short cut when the power is back: the picture still closes. */
     private static final int SHORT_CUT_TICKS = 5;
 
-    /** The return can take back the last tick of the run that the client drew: 1/640. */
-    private static final double ONE_TICK = 0.002;
-
     /** Darker than any lit picture: the pulse of work goes down to 0.6. */
     private static final double DARK_LIGHT = 0.5;
 
@@ -212,6 +209,20 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
     }
 
     /**
+     * The part of the run that a return can take back: the client's clock may run this far ahead of
+     * the paid progress before the server corrects it.
+     */
+    private static double clockLead(ScreenFrames frames) {
+        int runTime =
+                frames.scene.context.computeOnClient(client ->
+                        SequencerScreensClientGameTest.sequencer(client.level)
+                                .clock(SEQUENCE_TASK)
+                                .runTimeTicks());
+        require(runTime > 0, "The sequence has no run time");
+        return (double) MachineBlockEntity.CLOCK_LEAD_LIMIT_TICKS / runTime;
+    }
+
+    /**
      * P28: the power of the working Sequencer goes and is back 5 ticks later. In no frame from the
      * cut to the open picture is a screen dark, the picture opens from the height that it had, and
      * the meters never fall below the value of the last frame before the return.
@@ -244,14 +255,15 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
                 back - cut < ScreenFrames.LINE_AGE,
                 "The power was away for " + (back - cut) + " ticks: the picture was closed");
         requireFlip(frames, back, true);
+        double lead = clockLead(frames);
         List<Look> opening = new ArrayList<>();
         for (int age = 1; age <= ScreenFrames.OPEN_AGE; age++) {
             Look look = frames.frame(ScreenFrames.frameTime(back, age), Look::of);
             String when = "tick " + age + " after the return";
             look.requireLit(when);
             require(
-                    look.left() >= closing.left() - ONE_TICK
-                            && look.monitor() >= closing.monitor() - ONE_TICK,
+                    look.left() >= closing.left() - lead
+                            && look.monitor() >= closing.monitor() - lead,
                     "The meters fell at " + when + " from " + closing + " to " + look);
             require(
                     opening.isEmpty()
