@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:largegeneratordropsitsrideflagwhenthenetworkisbuiltagain",
-  "max_ticks": 7,
-  "structure": "projectnublar:herd_arena"
-}

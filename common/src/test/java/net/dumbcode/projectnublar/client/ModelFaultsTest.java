@@ -27,7 +27,7 @@ class ModelFaultsTest {
     private static final double EPSILON = 1e-6;
     private static final String PROCESSOR = "block/processor";
     private static final String INCUBATOR = "block/incubator";
-    private static final String GENERATOR = "block/large_generator";
+    private static final String GENERATOR = "block/advanced_generator";
     private static final String RAPTOR = "entity/velociraptor";
     private static final String TRICERATOPS = "entity/triceratops";
     private static final String GALLIMIMUS = "entity/gallimimus";

@@ -64,7 +64,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p><b>Overload.</b> Each sums pass applies {@link OverloadRule}. Supply counts the rated output
  * of sources that are switched on, have fuel and keep no trip. A Basic Generator's trip counts
- * toward a network trip and its supply counts toward restart. A Large Generator that keeps a trip
+ * toward a network trip and its supply counts toward restart. A Advanced Generator that keeps a trip
  * waits for the player. With trips enabled and zero supply, a loaded source that keeps its trip
  * holds the other buffers too. An open network or one with a generator away shares a short supply
  * without starting a trip. A tripped network can restart even while open or partly away.

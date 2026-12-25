@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:largegeneratorsyncsastateedgeonceatthenexttick",
-  "max_ticks": 5,
-  "structure": "projectnublar:herd_arena"
-}

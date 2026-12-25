@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -82,10 +82,10 @@ public final class PowerInteropGameTests {
     /** Each receiver has the full offer to itself. A socket cannot starve a wrong face. */
     public static void theGeneratorPushesOnlyAtItsSockets(GameTestHelper helper) {
         assertLookupBridged(helper);
-        var placed = LargeGeneratorFixtures.charged(helper);
-        BlockPos core = LargeGeneratorFixtures.CORE;
+        var placed = AdvancedGeneratorFixtures.charged(helper);
+        BlockPos core = AdvancedGeneratorFixtures.CORE;
         Set<BlockPos> outside = new HashSet<>();
-        LargeGeneratorCells.forEachOutsideNeighbour(
+        AdvancedGeneratorCells.forEachOutsideNeighbour(
                 core, Direction.NORTH, (pos, face) -> outside.add(pos));
         helper.assertValueEqual(outside.size(), 40, "outside places");
         BlockPos left = core.north().west();
@@ -99,7 +99,7 @@ public final class PowerInteropGameTests {
         helper.succeed();
     }
 
-    private static void checkPush(LargeGeneratorFixtures placed, BlockPos pos, int expected) {
+    private static void checkPush(AdvancedGeneratorFixtures placed, BlockPos pos, int expected) {
         var helper = placed.helper();
         var core = placed.core();
         placeCable(helper, pos).receiveOnly();
@@ -114,19 +114,19 @@ public final class PowerInteropGameTests {
     /** With the same released charge and cable, only a complete generator can push. */
     public static void anUnfinishedGeneratorPushesNothing(GameTestHelper helper) {
         assertLookupBridged(helper);
-        BlockPos pos = LargeGeneratorFixtures.CORE.north().west();
-        var working = LargeGeneratorFixtures.charged(helper);
+        BlockPos pos = AdvancedGeneratorFixtures.CORE.north().west();
+        var working = AdvancedGeneratorFixtures.charged(helper);
         checkPush(working, pos, 400);
         helper.getLevel().removeBlock(working.core().getBlockPos(), false);
-        checkPush(LargeGeneratorFixtures.unfinished(helper), pos, 0);
+        checkPush(AdvancedGeneratorFixtures.unfinished(helper), pos, 0);
         helper.succeed();
     }
 
     /** The same socket and receiver work after the console goes on, with no cable update. */
     public static void aGeneratorThatTickedUnfinishedPushesAfterItsLastPart(GameTestHelper helper) {
         assertLookupBridged(helper);
-        var placed = LargeGeneratorFixtures.unfinished(helper);
-        BlockPos pos = LargeGeneratorFixtures.CORE.north().east(2);
+        var placed = AdvancedGeneratorFixtures.unfinished(helper);
+        BlockPos pos = AdvancedGeneratorFixtures.CORE.north().east(2);
         placeCable(helper, pos).receiveOnly();
         helper.startSequence()
                 .thenExecuteAfter(
@@ -168,7 +168,7 @@ public final class PowerInteropGameTests {
     }
 
     /** A cable placed after the first scan receives a push before the next periodic scan. */
-    public static void largeGeneratorBasePushesToANewCableOnTheNextTick(GameTestHelper helper) {
+    public static void advancedGeneratorBasePushesToANewCableOnTheNextTick(GameTestHelper helper) {
         assertLookupBridged(helper);
         EnergyStorage basic = placeGenerator(helper, GENERATOR).buffer();
         basic.setEnergy(5000);

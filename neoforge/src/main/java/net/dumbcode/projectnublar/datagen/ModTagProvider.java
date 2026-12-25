@@ -136,7 +136,7 @@ public class ModTagProvider {
             }
             populateTag(BlockTags.MINEABLE_WITH_PICKAXE,
                     BlockInit.BASIC_GENERATOR, BlockInit.CREATIVE_GENERATOR,
-                    BlockInit.LARGE_GENERATOR, BlockInit.POWER_CONDUIT,
+                    BlockInit.ADVANCED_GENERATOR, BlockInit.POWER_CONDUIT,
                     BlockInit.GOLD_POWER_CONDUIT);
             addVehicleGround();
             addBlocks(VehicleInit.VEHICLE_BREAKABLE, Blocks.VINE, Blocks.GLOW_LICHEN);

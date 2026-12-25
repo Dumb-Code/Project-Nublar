@@ -1053,20 +1053,20 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
         TEST_FUNCTIONS.register("eachgeneratorstateplaysitsownsoundevent",
                 () -> GeneratorGameTests::eachGeneratorStatePlaysItsOwnSoundEvent);
-        TEST_FUNCTIONS.register("largegeneratorbaseloadsanf111save",
-                () -> GeneratorGameTests::largeGeneratorBaseLoadsAnF111Save);
-        TEST_FUNCTIONS.register("largegeneratorbasekeepsunknowncompoundkeys",
-                () -> GeneratorGameTests::largeGeneratorBaseKeepsUnknownCompoundKeys);
-        TEST_FUNCTIONS.register("largegeneratorbasesyncsthelititemtimesandnofuelstack",
-                () -> GeneratorGameTests::largeGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack);
-        TEST_FUNCTIONS.register("largegeneratorbasesyncswhenthenextsameitemlights",
-                () -> GeneratorGameTests::largeGeneratorBaseSyncsWhenTheNextSameItemLights);
-        TEST_FUNCTIONS.register("largegeneratorbaseplaysitssoundsatitsblock",
-                () -> GeneratorGameTests::largeGeneratorBasePlaysItsSoundsAtItsBlock);
-        TEST_FUNCTIONS.register("largegeneratorbasefeedsanewcablewithin20ticks",
-                () -> GeneratorGameTests::largeGeneratorBaseFeedsANewCableWithin20Ticks);
-        TEST_FUNCTIONS.register("largegeneratorbasesavespastanunencodablefuelstack",
-                () -> GeneratorGameTests::largeGeneratorBaseSavesPastAnUnencodableFuelStack);
+        TEST_FUNCTIONS.register("advancedgeneratorbaseloadsanf111save",
+                () -> GeneratorGameTests::advancedGeneratorBaseLoadsAnF111Save);
+        TEST_FUNCTIONS.register("advancedgeneratorbasekeepsunknowncompoundkeys",
+                () -> GeneratorGameTests::advancedGeneratorBaseKeepsUnknownCompoundKeys);
+        TEST_FUNCTIONS.register("advancedgeneratorbasesyncsthelititemtimesandnofuelstack",
+                () -> GeneratorGameTests::advancedGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack);
+        TEST_FUNCTIONS.register("advancedgeneratorbasesyncswhenthenextsameitemlights",
+                () -> GeneratorGameTests::advancedGeneratorBaseSyncsWhenTheNextSameItemLights);
+        TEST_FUNCTIONS.register("advancedgeneratorbaseplaysitssoundsatitsblock",
+                () -> GeneratorGameTests::advancedGeneratorBasePlaysItsSoundsAtItsBlock);
+        TEST_FUNCTIONS.register("advancedgeneratorbasefeedsanewcablewithin20ticks",
+                () -> GeneratorGameTests::advancedGeneratorBaseFeedsANewCableWithin20Ticks);
+        TEST_FUNCTIONS.register("advancedgeneratorbasesavespastanunencodablefuelstack",
+                () -> GeneratorGameTests::advancedGeneratorBaseSavesPastAnUnencodableFuelStack);
         // The "screen open" flag and the Sequencer's door (F1.4 Task 5).
         TEST_FUNCTIONS.register("anopenmenusetstheflagandasecondplayerkeepsit",
                 () -> MachineScreenFlagGameTests::anOpenMenuSetsTheFlagAndASecondPlayerKeepsIt);

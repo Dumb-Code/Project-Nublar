@@ -5,8 +5,8 @@ import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -72,13 +72,13 @@ final class PowerMembers {
     // Use the placement footprint once. A flood then needs no position objects for a link.
     private static byte[][][] buildAdjacentCells() {
         Direction[] sides = Direction.values();
-        int count = LargeGeneratorCells.CELLS;
+        int count = AdvancedGeneratorCells.CELLS;
         byte[][][] cells = new byte[Direction.Plane.HORIZONTAL.length()][count][sides.length];
         LongArrayList positions = new LongArrayList(count);
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             positions.clear();
             for (int i = 0; i < count; i++) {
-                positions.add(LargeGeneratorCells.cellPos(BlockPos.ZERO, facing, i).asLong());
+                positions.add(AdvancedGeneratorCells.cellPos(BlockPos.ZERO, facing, i).asLong());
             }
             for (int i = 0; i < count; i++) {
                 byte[] neighbours = cells[facing.get2DDataValue()][i];
@@ -108,23 +108,23 @@ final class PowerMembers {
     // Only a missing chunk can hide a matching cell. A cable always needs an outside face.
     private static boolean accepts(
             BlockState state, Direction side, @Nullable BlockState other, boolean unloaded) {
-        if (!state.hasProperty(LargeGeneratorBlock.CELL)) {
+        if (!state.hasProperty(AdvancedGeneratorBlock.CELL)) {
             return true;
         }
-        if (!LargeGeneratorBlock.isComplete(state)) {
+        if (!AdvancedGeneratorBlock.isComplete(state)) {
             return false;
         }
-        Direction facing = state.getValue(LargeGeneratorBlock.FACING);
-        int cell = state.getValue(LargeGeneratorBlock.CELL);
+        Direction facing = state.getValue(AdvancedGeneratorBlock.FACING);
+        int cell = state.getValue(AdvancedGeneratorBlock.CELL);
         int next = adjacentCells[facing.get2DDataValue()][cell][side.get3DDataValue()];
         if (next == OUTSIDE) {
-            return LargeGeneratorCells.socketFace(facing, cell) == side;
+            return AdvancedGeneratorCells.socketFace(facing, cell) == side;
         }
         return unloaded
                 || (other != null
                         && other.getBlock() == state.getBlock()
-                        && other.getValue(LargeGeneratorBlock.FACING) == facing
-                        && other.getValue(LargeGeneratorBlock.CELL) == next);
+                        && other.getValue(AdvancedGeneratorBlock.FACING) == facing
+                        && other.getValue(AdvancedGeneratorBlock.CELL) == next);
     }
 
     /** Returns whether the block belongs to the mod's network, independent of the face. */
@@ -196,7 +196,7 @@ final class PowerMembers {
 
     private static boolean isEndpointBlock(BlockGetter level, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
-        if (block instanceof LargeGeneratorBlock) {
+        if (block instanceof AdvancedGeneratorBlock) {
             return false;
         }
         return block instanceof MachineBlock

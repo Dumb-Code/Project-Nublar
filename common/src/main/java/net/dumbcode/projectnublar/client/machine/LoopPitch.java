@@ -2,7 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import net.minecraft.util.Mth;
 
-/** Pitch of a Large Generator at the load of its whole power line. */
+/** Pitch of a Advanced Generator at the load of its whole power line. */
 final class LoopPitch {
     /** Start value for the pitch with no load. */
     private static final float IDLE_PITCH = 0.95F;

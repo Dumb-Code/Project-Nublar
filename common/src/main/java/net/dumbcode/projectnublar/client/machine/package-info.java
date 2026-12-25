@@ -3,7 +3,7 @@
  * {@code MachineClientHooks.register()}, which hooks this package into the common block entity
  * ({@code MachineBlockEntity.setClientSyncListener}), so common code names no client class.
  * {@link WorkLoops} tracks machine and generator sounds. Each {@link WorkLoopSound} fades
- * as work starts and stops. The Large Generator's pitch follows the load on its power line.
+ * as work starts and stops. The Advanced Generator's pitch follows the load on its power line.
  * The package also holds the renderer base ({@code MachineRenderer}), with a machine's looks
  * ({@code MachineLook}) and its render box ({@code MachineRenderBounds}), the ids of the
  * shared status sprites ({@code MachineSprites}), and the screen base ({@code MachineScreen})

@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:largegeneratorpays396feedsthentrips",
-  "max_ticks": 400,
-  "structure": "projectnublar:herd_arena"
-}

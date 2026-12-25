@@ -33,7 +33,7 @@ final class MachineItemLookup {
         // Fabric keeps one provider per block. The core and part types share this block.
         ItemStorage.SIDED.registerForBlocks(
                 (level, pos, state, entity, side) -> withoutFace(entity, side),
-                BlockInit.LARGE_GENERATOR.get());
+                BlockInit.ADVANCED_GENERATOR.get());
     }
 
     /** Leaves requests with a face to Fabric and Balm. A part can have no loaded core. */

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.machine.MachineShapes;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells.Cell;
@@ -159,18 +159,18 @@ class PlacementCellsTest {
 
     private static List<Cell> generator(Direction facing, Set<BlockPos> stone) {
         return PlacementCells.check(
-                LargeGeneratorCells.CELLS,
-                cell -> LargeGeneratorCells.cellPos(CORE, facing, cell),
+                AdvancedGeneratorCells.CELLS,
+                cell -> AdvancedGeneratorCells.cellPos(CORE, facing, cell),
                 (cell, pos) -> free(pos, stone));
     }
 
     private static List<Cell> generatorBeside(AABB player, int parts) {
         return PlacementCells.check(
-                LargeGeneratorCells.CELLS,
-                cell -> LargeGeneratorCells.cellPos(CORE, Direction.NORTH, cell),
+                AdvancedGeneratorCells.CELLS,
+                cell -> AdvancedGeneratorCells.cellPos(CORE, Direction.NORTH, cell),
                 (cell, pos) ->
                         PlacementCells.clearOfPlayer(
-                                LargeGeneratorCells.collision(parts, Direction.NORTH, cell)
+                                AdvancedGeneratorCells.collision(parts, Direction.NORTH, cell)
                                         .move(pos),
                                 player));
     }

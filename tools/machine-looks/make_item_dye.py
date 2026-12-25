@@ -135,7 +135,7 @@ def main():
         mask.save(TEXTURES / (path + ".png"))
     for item, mask in (("egg_printer_base", "egg_printer_dye_mask"),
                        ("processor_base", "processor_dye_mask"),
-                       ("large_generator", "large_generator_dye_mask")):
+                       ("advanced_generator", "advanced_generator_dye_mask")):
         overlay(item, "dye", mask, texture("block/" + mask))
     overlay("egg_printer_body", "glass", GLASS, glass)
     review(rows, masks)

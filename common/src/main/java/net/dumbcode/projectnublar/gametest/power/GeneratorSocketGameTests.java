@@ -3,10 +3,10 @@ package net.dumbcode.projectnublar.gametest.power;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.LEFT;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.RIGHT;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.socketNeighbour;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.LEFT;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.RIGHT;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.socketNeighbour;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerNetworkGameTests.networkOf;
@@ -16,7 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.block.ConduitBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -44,7 +44,7 @@ public final class GeneratorSocketGameTests {
         var player = makeMenuPlayer(helper, core);
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             Set<BlockPos> cables = new HashSet<>();
-            LargeGeneratorCells.forEachOutsideNeighbour(
+            AdvancedGeneratorCells.forEachOutsideNeighbour(
                     core,
                     facing,
                     (pos, face) -> {
@@ -52,11 +52,11 @@ public final class GeneratorSocketGameTests {
                         helper.setBlock(pos, BlockInit.POWER_CONDUIT.get());
                     });
             helper.assertValueEqual(cables.size(), 40, "outside places");
-            var placed = LargeGeneratorFixtures.place(helper, player, core, facing);
+            var placed = AdvancedGeneratorFixtures.place(helper, player, core, facing);
             BlockPos left = core.relative(facing).relative(facing.getCounterClockWise());
             BlockPos right = core.relative(facing).relative(facing.getClockWise(), 2);
             helper.assertTrue(cables.contains(left) && cables.contains(right), "missing socket");
-            LargeGeneratorCells.forEachOutsideNeighbour(
+            AdvancedGeneratorCells.forEachOutsideNeighbour(
                     core,
                     facing,
                     (pos, face) ->
@@ -83,7 +83,7 @@ public final class GeneratorSocketGameTests {
 
     /** The machine receives power at the socket. Its upper cell touches only the housing. */
     public static void aMachineAtASocketGetsPower(GameTestHelper helper) {
-        LargeGeneratorFixtures.place(helper).running(0);
+        AdvancedGeneratorFixtures.place(helper).running(0);
         var machine = PowerNetworkGameTests.placeAssembledTestMachine(helper, LEFT);
         machine.getEnergyStorage().setEnergy(0);
         helper.startSequence()
@@ -103,7 +103,7 @@ public final class GeneratorSocketGameTests {
 
     /** A second machine beside the core cannot join an already live network. */
     public static void aMachineOnAFaceWithNoSocketGetsNoPower(GameTestHelper helper) {
-        LargeGeneratorFixtures.place(helper).running(0);
+        AdvancedGeneratorFixtures.place(helper).running(0);
         var working = PowerNetworkGameTests.placeAssembledTestMachine(helper, LEFT);
         working.getEnergyStorage().setEnergy(0);
         PowerNetwork[] before = new PowerNetwork[1];
@@ -138,7 +138,7 @@ public final class GeneratorSocketGameTests {
 
     /** A load beside the housing pays for three cables, then loses power if the first goes. */
     public static void aCableRoundTheHousingFeedsOnlyThroughTheSocket(GameTestHelper helper) {
-        LargeGeneratorFixtures.place(helper).running(0);
+        AdvancedGeneratorFixtures.place(helper).running(0);
         helper.setBlock(RIGHT, BlockInit.POWER_CONDUIT.get());
         BlockPos oldPort = CORE.east(2);
         helper.setBlock(oldPort, BlockInit.POWER_CONDUIT.get());
@@ -170,8 +170,8 @@ public final class GeneratorSocketGameTests {
 
     /** Aligned sockets join. Move one generator a row and only the housings touch. */
     public static void twoGeneratorsSideBySideAreTwoNetworks(GameTestHelper helper) {
-        LargeGeneratorFixtures.place(helper);
-        var other = LargeGeneratorFixtures.beside(helper);
+        AdvancedGeneratorFixtures.place(helper);
+        var other = AdvancedGeneratorFixtures.beside(helper);
         BlockPos shifted = CORE.east(2).south();
         helper.startSequence()
                 .thenExecuteAfter(
@@ -180,7 +180,7 @@ public final class GeneratorSocketGameTests {
                             helper.assertValueEqual(
                                     networkAt(helper, CORE).sourceCount(), 2, "sockets");
                             helper.getLevel().removeBlock(other.core().getBlockPos(), false);
-                            LargeGeneratorFixtures.place(
+                            AdvancedGeneratorFixtures.place(
                                     helper, other.player(), shifted, Direction.NORTH);
                         })
                 .thenExecuteAfter(
@@ -199,7 +199,7 @@ public final class GeneratorSocketGameTests {
     /** All sixteen cells first join on the pass immediately after the console click. */
     public static void anUnfinishedGeneratorIsOnNoNetworkAndItsLastPartJoinsIt(
             GameTestHelper helper) {
-        var placed = LargeGeneratorFixtures.unfinished(helper);
+        var placed = AdvancedGeneratorFixtures.unfinished(helper);
         var load = placeConsumer(helper, LEFT);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -207,7 +207,7 @@ public final class GeneratorSocketGameTests {
                         () -> {
                             for (int i = 0; i < 16; i++) {
                                 BlockPos pos =
-                                        LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i);
+                                        AdvancedGeneratorCells.cellPos(CORE, Direction.NORTH, i);
                                 helper.assertTrue(
                                         networkOf(helper, pos) == null, "joined cell " + i);
                             }
@@ -231,7 +231,7 @@ public final class GeneratorSocketGameTests {
             GameTestHelper helper) {
         helper.setBlock(LEFT, BlockInit.POWER_CONDUIT.get());
         var load = placeConsumer(helper, LEFT.west());
-        var placed = LargeGeneratorFixtures.unfinished(helper);
+        var placed = AdvancedGeneratorFixtures.unfinished(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         1,
@@ -360,7 +360,7 @@ public final class GeneratorSocketGameTests {
         private final BlockPos core;
         private final BlockPos socket;
         private final List<BlockPos> blocks = new ArrayList<>();
-        private LargeGeneratorFixtures placed;
+        private AdvancedGeneratorFixtures placed;
         private PowerNetwork original;
 
         private RemoteLine(GameTestHelper helper, int region) {
@@ -387,7 +387,7 @@ public final class GeneratorSocketGameTests {
             return helper.startSequence()
                     .thenWaitUntil(chunkWait(helper, this::ready))
                     .thenExecute(() -> {
-                        placed = LargeGeneratorFixtures.placeInRun(helper, core);
+                        placed = AdvancedGeneratorFixtures.placeInRun(helper, core);
                         placed.running(0);
                     });
         }

@@ -21,10 +21,23 @@ public record ConfigMigration(int version, List<Step> steps) {
     /** Version 3 drops {@code editing.morph_chance} of the server file. No key takes its value. */
     private static final Step UNCHANGED_V3 = new Step(3, List.of(), List.of());
 
-    static final ConfigMigration COMMON =
+    private static final Step ADVANCED_GENERATOR_V3 =
+            new Step(
+                    3,
+                    List.of(
+                            new Rename(
+                                    "power.large_output_multiplier",
+                                    "power.advanced_output_multiplier"),
+                            new Rename(
+                                    "power.large_fuel_multiplier", "power.advanced_fuel_multiplier"),
+                            new Rename("power.large_buffer_fe", "power.advanced_buffer_fe")),
+                    List.of());
+
+    /** The steps for the common settings file, also used by the loader migration tests. */
+    public static final ConfigMigration COMMON =
             new ConfigMigration(
                     NublarConfig.CONFIG_VERSION,
-                    List.of(new Step(2, List.of(), List.of(AMBER_V2)), UNCHANGED_V3));
+                    List.of(new Step(2, List.of(), List.of(AMBER_V2)), ADVANCED_GENERATOR_V3));
     static final ConfigMigration SERVER =
             new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3));
     static final ConfigMigration CLIENT =

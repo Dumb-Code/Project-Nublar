@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -30,18 +30,18 @@ class PowerMembersTest {
         generator =
                 new StateDefinition.Builder<Block, BlockState>(Blocks.STONE)
                         .add(
-                                LargeGeneratorBlock.FACING,
-                                LargeGeneratorBlock.CELL,
-                                LargeGeneratorBlock.PARTS)
+                                AdvancedGeneratorBlock.FACING,
+                                AdvancedGeneratorBlock.CELL,
+                                AdvancedGeneratorBlock.PARTS)
                         .create(Block::defaultBlockState, BlockState::new)
                         .any()
-                        .setValue(LargeGeneratorBlock.PARTS, 31);
+                        .setValue(AdvancedGeneratorBlock.PARTS, 31);
     }
 
     private static BlockState cell(Direction facing, int index) {
         return generator
-                .setValue(LargeGeneratorBlock.FACING, facing)
-                .setValue(LargeGeneratorBlock.CELL, index);
+                .setValue(AdvancedGeneratorBlock.FACING, facing)
+                .setValue(AdvancedGeneratorBlock.CELL, index);
     }
 
     @Test
@@ -87,11 +87,11 @@ class PowerMembersTest {
     }
 
     private static boolean external(BlockState state, Direction side) {
-        if (!state.hasProperty(LargeGeneratorBlock.CELL)) {
+        if (!state.hasProperty(AdvancedGeneratorBlock.CELL)) {
             return true;
         }
-        Direction facing = state.getValue(LargeGeneratorBlock.FACING);
-        return switch (state.getValue(LargeGeneratorBlock.CELL)) {
+        Direction facing = state.getValue(AdvancedGeneratorBlock.FACING);
+        return switch (state.getValue(AdvancedGeneratorBlock.CELL)) {
             case 2 -> side == facing.getCounterClockWise();
             case 3 -> side == facing.getClockWise();
             default -> false;
@@ -99,18 +99,18 @@ class PowerMembersTest {
     }
 
     private static boolean internal(BlockState first, Direction side, BlockState second) {
-        return first.hasProperty(LargeGeneratorBlock.CELL)
-                && second.hasProperty(LargeGeneratorBlock.CELL)
-                && first.getValue(LargeGeneratorBlock.FACING)
-                        == second.getValue(LargeGeneratorBlock.FACING)
+        return first.hasProperty(AdvancedGeneratorBlock.CELL)
+                && second.hasProperty(AdvancedGeneratorBlock.CELL)
+                && first.getValue(AdvancedGeneratorBlock.FACING)
+                        == second.getValue(AdvancedGeneratorBlock.FACING)
                 && position(first).relative(side).equals(position(second));
     }
 
     private static BlockPos position(BlockState state) {
-        return LargeGeneratorCells.cellPos(
+        return AdvancedGeneratorCells.cellPos(
                 BlockPos.ZERO,
-                state.getValue(LargeGeneratorBlock.FACING),
-                state.getValue(LargeGeneratorBlock.CELL));
+                state.getValue(AdvancedGeneratorBlock.FACING),
+                state.getValue(AdvancedGeneratorBlock.CELL));
     }
 
     @Test
@@ -153,7 +153,7 @@ class PowerMembersTest {
     void anUnfinishedCellJoinsNothing() {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             for (int i = 0; i < 16; i++) {
-                var part = cell(facing, i).setValue(LargeGeneratorBlock.PARTS, 15);
+                var part = cell(facing, i).setValue(AdvancedGeneratorBlock.PARTS, 15);
                 for (Direction side : Direction.values()) {
                     assertFalse(PowerMembers.joins(part, side, null));
                     assertFalse(PowerMembers.joins(part, side, Blocks.FURNACE.defaultBlockState()));

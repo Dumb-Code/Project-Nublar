@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.power.rule;
 
-/** The Large Generator's breaker, driven by clicks and elapsed server ticks. */
+/** The Advanced Generator's breaker, driven by clicks and elapsed server ticks. */
 public final class BreakerRule {
     /** Start value and guess for the lock after a stop or a cleared trip, in ticks. */
     public static final int STROKE_TICKS = 15;

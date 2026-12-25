@@ -53,7 +53,7 @@ import org.jetbrains.annotations.Nullable;
  * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
  * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
  * one for each tier from 1 to 3. An invalid list takes the full default list on load. The lab
- * power keys set the Basic Generator's output and buffer, the Large Generator's multipliers
+ * power keys set the Basic Generator's output and buffer, the Advanced Generator's multipliers
  * and buffer, the overload trip and how long a machine runs on its own charge.
  */
 public final class NublarConfig {
@@ -478,19 +478,19 @@ public final class NublarConfig {
         return common.basicBufferFe.getAsInt();
     }
 
-    /** Returns the Basic Generator's output times {@code power.large_output_multiplier}. */
-    public static int largeOutputFePerTick() {
-        return basicOutputFePerTick() * common.largeOutputMultiplier.getAsInt();
+    /** Returns the Basic Generator's output times {@code power.advanced_output_multiplier}. */
+    public static int advancedOutputFePerTick() {
+        return basicOutputFePerTick() * common.advancedOutputMultiplier.getAsInt();
     }
 
-    /** Returns the factor applied to furnace burn times in a Large Generator. */
-    public static int largeFuelMultiplier() {
-        return common.largeFuelMultiplier.getAsInt();
+    /** Returns the factor applied to furnace burn times in a Advanced Generator. */
+    public static int advancedFuelMultiplier() {
+        return common.advancedFuelMultiplier.getAsInt();
     }
 
-    /** Returns the Large Generator's buffer capacity in FE, including zero for no storage. */
-    public static int largeBufferFe() {
-        return common.largeBufferFe.getAsInt();
+    /** Returns the Advanced Generator's buffer capacity in FE, including zero for no storage. */
+    public static int advancedBufferFe() {
+        return common.advancedBufferFe.getAsInt();
     }
 
     /**
@@ -996,9 +996,9 @@ public final class NublarConfig {
         private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
-        private final ModConfigSpec.IntValue largeOutputMultiplier;
-        private final ModConfigSpec.IntValue largeFuelMultiplier;
-        private final ModConfigSpec.IntValue largeBufferFe;
+        private final ModConfigSpec.IntValue advancedOutputMultiplier;
+        private final ModConfigSpec.IntValue advancedFuelMultiplier;
+        private final ModConfigSpec.IntValue advancedBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
         private final ModConfigSpec.IntValue copperConduitLoss;
         private final ModConfigSpec.IntValue goldConduitLoss;
@@ -1116,18 +1116,18 @@ public final class NublarConfig {
                     .comment("The energy in FE that a Basic Generator's buffer holds. The",
                             "default is 5 s of full output.")
                     .defineInRange("basic_buffer_fe", 20_000, 0, 10_000_000);
-            largeOutputMultiplier = builder
-                    .comment("A Large Generator makes the Basic Generator's FE per tick",
+            advancedOutputMultiplier = builder
+                    .comment("A Advanced Generator makes the Basic Generator's FE per tick",
                             "times this factor while it burns fuel.")
-                    .defineInRange("large_output_multiplier", 4, 1, 64);
-            largeFuelMultiplier = builder
+                    .defineInRange("advanced_output_multiplier", 4, 1, 64);
+            advancedFuelMultiplier = builder
                     .comment("Multiply the furnace burn time of each fuel item by this",
-                            "factor in a Large Generator.")
-                    .defineInRange("large_fuel_multiplier", 2, 1, 64);
-            largeBufferFe = builder
-                    .comment("The energy in FE that a Large Generator's buffer holds.",
+                            "factor in a Advanced Generator.")
+                    .defineInRange("advanced_fuel_multiplier", 2, 1, 64);
+            advancedBufferFe = builder
+                    .comment("The energy in FE that a Advanced Generator's buffer holds.",
                             "At zero it burns fuel but stores and supplies no energy.")
-                    .defineInRange("large_buffer_fe", 80_000, 0, 10_000_000);
+                    .defineInRange("advanced_buffer_fe", 80_000, 0, 10_000_000);
             overloadTrips = builder
                     .comment("When true, a network whose demand is more than the supply of",
                             "its burning generators trips every generator on it. When false,",

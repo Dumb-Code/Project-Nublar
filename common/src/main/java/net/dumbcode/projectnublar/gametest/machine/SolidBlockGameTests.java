@@ -50,7 +50,7 @@ public final class SolidBlockGameTests {
                 BlockInit.INCUBATOR.partBlock().get(),
                 BlockInit.BASIC_GENERATOR.get(),
                 BlockInit.CREATIVE_GENERATOR.get(),
-                BlockInit.LARGE_GENERATOR.get(),
+                BlockInit.ADVANCED_GENERATOR.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get());
     }

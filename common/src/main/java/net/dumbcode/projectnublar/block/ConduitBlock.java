@@ -371,8 +371,8 @@ public final class ConduitBlock extends Block implements EntityBlock {
      */
     public static boolean isConductor(BlockState state) {
         Block block = state.getBlock();
-        if (block instanceof LargeGeneratorBlock) {
-            return LargeGeneratorBlock.isComplete(state);
+        if (block instanceof AdvancedGeneratorBlock) {
+            return AdvancedGeneratorBlock.isComplete(state);
         }
         return block instanceof ConduitBlock || block instanceof GeneratorBlock;
     }

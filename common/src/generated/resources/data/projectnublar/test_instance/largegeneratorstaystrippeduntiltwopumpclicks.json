@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:largegeneratorstaystrippeduntiltwopumpclicks",
-  "max_ticks": 182,
-  "structure": "projectnublar:herd_arena"
-}

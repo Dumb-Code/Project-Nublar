@@ -60,7 +60,7 @@ public final class MachineDropGameTests {
         throw new AssertionError("No instances");
     }
 
-    /** Each action starts with a new machine or Large Generator. */
+    /** Each action starts with a new machine or Advanced Generator. */
     public enum Action {
         SURVIVAL,
         EXPLOSION,

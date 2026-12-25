@@ -5,7 +5,7 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
-import net.dumbcode.projectnublar.block.LargeGeneratorParts;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DebugStick;
@@ -52,16 +52,16 @@ public class ItemInit {
             ITEMS.register("amber", () -> new AmberItem(getItemProperties("amber")));
 
     public static final DeferredSupplier<Item> ADVANCED_GENERATOR_CHASSIS =
-            generatorPart("advanced_generator_chassis", LargeGeneratorParts.CHASSIS);
+            generatorPart("advanced_generator_chassis", AdvancedGeneratorParts.CHASSIS);
     public static final DeferredSupplier<Item> ADVANCED_GENERATOR_HOUSING =
-            generatorPart("advanced_generator_housing", LargeGeneratorParts.HOUSING);
+            generatorPart("advanced_generator_housing", AdvancedGeneratorParts.HOUSING);
     public static final DeferredSupplier<Item> ADVANCED_GENERATOR_POWER_RACK =
-            generatorPart("advanced_generator_power_rack", LargeGeneratorParts.POWER_RACK);
+            generatorPart("advanced_generator_power_rack", AdvancedGeneratorParts.POWER_RACK);
     public static final DeferredSupplier<Item> ADVANCED_GENERATOR_BREAKER_UNIT =
-            generatorPart("advanced_generator_breaker_unit", LargeGeneratorParts.BREAKER_UNIT);
+            generatorPart("advanced_generator_breaker_unit", AdvancedGeneratorParts.BREAKER_UNIT);
     public static final DeferredSupplier<Item> ADVANCED_GENERATOR_CONTROL_CONSOLE =
             generatorPart("advanced_generator_control_console",
-                    LargeGeneratorParts.CONTROL_CONSOLE);
+                    AdvancedGeneratorParts.CONTROL_CONSOLE);
 
     /** The five items in the bit order of the generator block state. */
     public static final List<DeferredSupplier<Item>> ADVANCED_GENERATOR_PARTS = List.of(

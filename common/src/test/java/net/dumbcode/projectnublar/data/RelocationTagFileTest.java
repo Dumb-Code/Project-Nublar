@@ -32,7 +32,7 @@ final class RelocationTagFileTest {
             assertTrue(blocks.contains("projectnublar:" + machine + "_part"), machine + "_part");
         }
         for (String generator :
-                Set.of("basic_generator", "creative_generator", "large_generator")) {
+                Set.of("basic_generator", "creative_generator", "advanced_generator")) {
             assertTrue(blocks.contains("projectnublar:" + generator), generator);
         }
     }

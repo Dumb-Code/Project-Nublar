@@ -33,20 +33,20 @@ public class SoundInit {
     /** The Basic Generator stops burning; the server plays it ({@link GeneratorSounds}). */
     public static final DeferredSupplier<SoundEvent> BASIC_GENERATOR_FUEL_OUT =
             registerSoundEvents(GeneratorSounds.FUEL_OUT_ID.getPath());
-    /** The Large Generator starts burning. */
-    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_IGNITE =
-            registerSoundEvents(GeneratorSounds.LARGE.ignite().getPath());
-    /** The Large Generator's loop while it burns. */
-    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_RUN =
-            registerSoundEvents(GeneratorSounds.LARGE.run().getPath());
-    /** The Large Generator stops burning. */
-    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_FUEL_OUT =
-            registerSoundEvents(GeneratorSounds.LARGE.fuelOut().getPath());
-    /** The Large Generator warns that its network is overloaded. */
-    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_OVERLOAD =
+    /** The Advanced Generator starts burning. */
+    public static final DeferredSupplier<SoundEvent> ADVANCED_GENERATOR_IGNITE =
+            registerSoundEvents(GeneratorSounds.ADVANCED.ignite().getPath());
+    /** The Advanced Generator's loop while it burns. */
+    public static final DeferredSupplier<SoundEvent> ADVANCED_GENERATOR_RUN =
+            registerSoundEvents(GeneratorSounds.ADVANCED.run().getPath());
+    /** The Advanced Generator stops burning. */
+    public static final DeferredSupplier<SoundEvent> ADVANCED_GENERATOR_FUEL_OUT =
+            registerSoundEvents(GeneratorSounds.ADVANCED.fuelOut().getPath());
+    /** The Advanced Generator warns that its network is overloaded. */
+    public static final DeferredSupplier<SoundEvent> ADVANCED_GENERATOR_OVERLOAD =
             registerSoundEvents(GeneratorSounds.OVERLOAD_ID.getPath());
-    /** The Large Generator's breaker trips. */
-    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_TRIP =
+    /** The Advanced Generator's breaker trips. */
+    public static final DeferredSupplier<SoundEvent> ADVANCED_GENERATOR_TRIP =
             registerSoundEvents(GeneratorSounds.TRIP_ID.getPath());
     /** Silent start event on the Processor's work edge. */
     public static final DeferredSupplier<SoundEvent> PROCESSOR_START =

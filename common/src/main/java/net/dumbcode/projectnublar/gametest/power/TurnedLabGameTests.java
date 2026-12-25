@@ -2,20 +2,20 @@ package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorBlockGameTests.dropsAtEdge;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorBlockGameTests.edgeMaster;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.dropsAtEdge;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.edgeMaster;
 
 import java.util.List;
 import net.dumbcode.projectnublar.block.ConduitBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
@@ -29,7 +29,7 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
-import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
@@ -381,9 +381,9 @@ public final class TurnedLabGameTests {
         return player;
     }
 
-    private static LargeGeneratorBlockEntity placeGenerator(GameTestHelper helper) {
+    private static AdvancedGeneratorBlockEntity placeGenerator(GameTestHelper helper) {
         var placed =
-                LargeGeneratorFixtures.place(
+                AdvancedGeneratorFixtures.place(
                         helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
         var core = placed.core();
         var tag = core.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -398,25 +398,25 @@ public final class TurnedLabGameTests {
         return core;
     }
 
-    private static LargeGeneratorBlockEntity generator(GameTestHelper helper, Placement copy) {
+    private static AdvancedGeneratorBlockEntity generator(GameTestHelper helper, Placement copy) {
         BlockPos pos = copy.at(copy.mirror() == Mirror.NONE ? CORE : CORE.east());
-        return blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class);
+        return blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
     }
 
-    private static LargeGeneratorBlockEntity checkGenerator(GameTestHelper helper, Placement copy) {
+    private static AdvancedGeneratorBlockEntity checkGenerator(GameTestHelper helper, Placement copy) {
         var core = generator(helper, copy);
         var level = helper.getLevel();
         helper.assertValueEqual(
-                core.getBlockState().getValue(LargeGeneratorBlock.FACING),
+                core.getBlockState().getValue(AdvancedGeneratorBlock.FACING),
                 copy.facing(Direction.NORTH),
                 "generator front");
         for (int cell = 0; cell < 16; cell++) {
-            BlockPos pos = copy.at(LargeGeneratorCells.cellPos(CORE, Direction.NORTH, cell));
+            BlockPos pos = copy.at(AdvancedGeneratorCells.cellPos(CORE, Direction.NORTH, cell));
             helper.assertTrue(
-                    LargeGeneratorBlock.findCore(level, pos, level.getBlockState(pos)) == core,
+                    AdvancedGeneratorBlock.findCore(level, pos, level.getBlockState(pos)) == core,
                     "wrong core from " + pos);
             if (!pos.equals(core.getBlockPos())) {
-                checkTaken(helper, blockEntityAt(helper, pos, LargeGeneratorPartBlockEntity.class));
+                checkTaken(helper, blockEntityAt(helper, pos, AdvancedGeneratorPartBlockEntity.class));
             }
         }
         helper.assertTrue(
@@ -430,7 +430,7 @@ public final class TurnedLabGameTests {
                 "lost last fuel stack");
         var player = use(helper, copy.at(CORE.north()));
         helper.assertTrue(
-                player.containerMenu instanceof LargeGeneratorMenu menu
+                player.containerMenu instanceof AdvancedGeneratorMenu menu
                         && menu.getSlot(0).container == core,
                 "wrong generator menu");
         player.closeContainer();
@@ -755,7 +755,7 @@ public final class TurnedLabGameTests {
     /** A plain generator with its east cell away still drops all parts and a named chassis. */
     public static void anUnmirroredGeneratorKeepsItsLootAtAChunkEdge(GameTestHelper helper) {
         var drops = dropsAtEdge(helper, placeGenerator(helper), Direction.EAST);
-        var parts = LargeGeneratorFixtures.parts(31);
+        var parts = AdvancedGeneratorFixtures.parts(31);
         helper.assertValueEqual(drops.size(), 5, "installed parts");
         for (int i = 0; i < 5; i++) {
             var expected = new ItemStack(parts.get(i));
@@ -780,22 +780,22 @@ public final class TurnedLabGameTests {
 
     // Each case has its own batch because it steps the level's network manager twice.
     private static void checkRestoredSupply(GameTestHelper helper, int draw, State expected) {
-        var first = LargeGeneratorFixtures.place(helper);
+        var first = AdvancedGeneratorFixtures.place(helper);
         first.running(0);
         first.core().setTripped(true);
-        var second = LargeGeneratorFixtures.beside(helper);
+        var second = AdvancedGeneratorFixtures.beside(helper);
         second.running(0);
-        var template = capture(helper, LargeGeneratorFixtures.CORE.north(3), new BlockPos(4, 2, 4));
+        var template = capture(helper, AdvancedGeneratorFixtures.CORE.north(3), new BlockPos(4, 2, 4));
         var copy = new Placement(helper.absolutePos(COPY), Mirror.FRONT_BACK, Rotation.NONE);
         place(helper, template, copy);
 
         // The two engines touch. Mirroring the four columns puts the new cores at -1 and -3.
         BlockPos tripPos = COPY.west().south(3);
         BlockPos enginePos = tripPos.west(2);
-        var trip = helper.getBlockEntity(tripPos, LargeGeneratorBlockEntity.class);
-        var engine = helper.getBlockEntity(enginePos, LargeGeneratorBlockEntity.class);
+        var trip = helper.getBlockEntity(tripPos, AdvancedGeneratorBlockEntity.class);
+        var engine = helper.getBlockEntity(enginePos, AdvancedGeneratorBlockEntity.class);
         // An empty Basic Generator at the free socket passes the power on to three machines.
-        BlockPos side = LargeGeneratorFixtures.socketNeighbour(enginePos, Direction.NORTH, 2);
+        BlockPos side = AdvancedGeneratorFixtures.socketNeighbour(enginePos, Direction.NORTH, 2);
         var branch = PowerFlowFixtures.placeGenerator(helper, side);
         branch.setSwitchedOn(false);
         var loads = second.consumers(List.of(side.west(), side.north(), side.south()), draw);
@@ -975,14 +975,14 @@ public final class TurnedLabGameTests {
 
     /** Breaking the new core before its first tick drops the two fuel stacks once. */
     public static void
-            aMirroredLargeGeneratorWhoseCoreIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
+            aMirroredAdvancedGeneratorWhoseCoreIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
                     GameTestHelper helper) {
         breakGenerator(helper, false);
     }
 
     /** Breaking the source cell before the core ticks drops the two fuel stacks once. */
     public static void
-            aMirroredLargeGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
+            aMirroredAdvancedGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
                     GameTestHelper helper) {
         breakGenerator(helper, true);
     }
@@ -998,7 +998,7 @@ public final class TurnedLabGameTests {
         var copy = mirrorGenerator(helper);
         if (source) {
             var registries = helper.getLevel().registryAccess();
-            var part = blockEntityAt(helper, copy.at(CORE), LargeGeneratorPartBlockEntity.class);
+            var part = blockEntityAt(helper, copy.at(CORE), AdvancedGeneratorPartBlockEntity.class);
             var empty = generator(helper, copy);
             reload(helper, empty, empty.saveWithFullMetadata(registries));
             reload(helper, part, part.saveWithFullMetadata(registries));
@@ -1022,12 +1022,12 @@ public final class TurnedLabGameTests {
 
     private static void checkGeneratorRemoved(GameTestHelper helper, Placement copy) {
         for (int i = 0; i < 16; i++) {
-            var pos = copy.at(LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i));
+            var pos = copy.at(AdvancedGeneratorCells.cellPos(CORE, Direction.NORTH, i));
             helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(), "left " + pos);
         }
         checkDrops(helper, Items.COAL, 5);
-        checkDrops(helper, BlockInit.LARGE_GENERATOR.get().asItem(), 0);
-        for (Item part : LargeGeneratorFixtures.parts(31)) {
+        checkDrops(helper, BlockInit.ADVANCED_GENERATOR.get().asItem(), 0);
+        for (Item part : AdvancedGeneratorFixtures.parts(31)) {
             checkDrops(helper, part, 1);
         }
     }
@@ -1041,7 +1041,7 @@ public final class TurnedLabGameTests {
 
     private static void checkDrops(GameTestHelper helper, Item item, int expected) {
         helper.assertValueEqual(
-                LargeGeneratorBlockGameTests.count(helper, item), expected, "drops of " + item);
+                AdvancedGeneratorBlockGameTests.count(helper, item), expected, "drops of " + item);
     }
 
     /** An assembled item accepts a hopper transfer and a use on the part in the placement tick. */

@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:largegeneratorrideendswithnotriponanopennetwork",
-  "max_ticks": 700,
-  "structure": "projectnublar:herd_arena"
-}

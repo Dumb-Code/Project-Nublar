@@ -14,13 +14,13 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
-import net.dumbcode.projectnublar.block.LargeGeneratorParts;
-import net.dumbcode.projectnublar.clientgametest.LargeGeneratorStatesClientGameTest.Site;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
+import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
-import net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures;
+import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -75,18 +75,18 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     private static final Direction FACING = Direction.SOUTH;
 
     private static final int[] USUAL_ORDER = {
-        LargeGeneratorParts.CHASSIS,
-        LargeGeneratorParts.HOUSING,
-        LargeGeneratorParts.POWER_RACK,
-        LargeGeneratorParts.BREAKER_UNIT,
-        LargeGeneratorParts.CONTROL_CONSOLE
+        AdvancedGeneratorParts.CHASSIS,
+        AdvancedGeneratorParts.HOUSING,
+        AdvancedGeneratorParts.POWER_RACK,
+        AdvancedGeneratorParts.BREAKER_UNIT,
+        AdvancedGeneratorParts.CONTROL_CONSOLE
     };
     private static final int[] BREAKER_FIRST = {
-        LargeGeneratorParts.CHASSIS,
-        LargeGeneratorParts.HOUSING,
-        LargeGeneratorParts.BREAKER_UNIT,
-        LargeGeneratorParts.POWER_RACK,
-        LargeGeneratorParts.CONTROL_CONSOLE
+        AdvancedGeneratorParts.CHASSIS,
+        AdvancedGeneratorParts.HOUSING,
+        AdvancedGeneratorParts.BREAKER_UNIT,
+        AdvancedGeneratorParts.POWER_RACK,
+        AdvancedGeneratorParts.CONTROL_CONSOLE
     };
 
     /** The step of the other order whose look the usual order never has. */
@@ -174,7 +174,7 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
                 picture(site, SECOND, "f114_parts_breaker_first", 0);
             }
         }
-        require(placed == LargeGeneratorParts.FULL_MASK, "The second generator is not finished");
+        require(placed == AdvancedGeneratorParts.FULL_MASK, "The second generator is not finished");
     }
 
     /** Clicks one part on as a player does, checks what shows and returns the placed parts. */
@@ -185,13 +185,13 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
         input.give(Map.of(0, new ItemStack(item)));
         input.select(0);
         Vec3 feet = Vec3.atBottomCenterOf(core).add(0, 0, -2.5);
-        if (part == LargeGeneratorParts.CHASSIS) {
+        if (part == AdvancedGeneratorParts.CHASSIS) {
             // The player looks south, so the plain front of the generator points south.
             input.useOn(feet, core.below(), Direction.UP);
         } else {
             Set<BlockPos> cells = cells(core);
             Vec3 target =
-                    LargeGeneratorCells.toWorld(
+                    AdvancedGeneratorCells.toWorld(
                             core, FACING, CHASSIS_END.x, CHASSIS_END.y, CHASSIS_END.z);
             input.useAt(feet, target, hit -> cells.contains(hit.getBlockPos()));
         }
@@ -203,20 +203,20 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
 
     private static Set<BlockPos> cells(BlockPos core) {
         Set<BlockPos> cells = new HashSet<>();
-        for (int cell = 0; cell < LargeGeneratorCells.CELLS; cell++) {
-            cells.add(LargeGeneratorCells.cellPos(core, FACING, cell));
+        for (int cell = 0; cell < AdvancedGeneratorCells.CELLS; cell++) {
+            cells.add(AdvancedGeneratorCells.cellPos(core, FACING, cell));
         }
         return cells;
     }
 
     private static boolean hasParts(Minecraft client, BlockPos core, int parts) {
-        for (int cell = 0; cell < LargeGeneratorCells.CELLS; cell++) {
+        for (int cell = 0; cell < AdvancedGeneratorCells.CELLS; cell++) {
             BlockState state =
-                    client.level.getBlockState(LargeGeneratorCells.cellPos(core, FACING, cell));
-            if (!(state.getBlock() instanceof LargeGeneratorBlock)
-                    || state.getValue(LargeGeneratorBlock.FACING) != FACING
-                    || state.getValue(LargeGeneratorBlock.CELL) != cell
-                    || state.getValue(LargeGeneratorBlock.PARTS) != parts) {
+                    client.level.getBlockState(AdvancedGeneratorCells.cellPos(core, FACING, cell));
+            if (!(state.getBlock() instanceof AdvancedGeneratorBlock)
+                    || state.getValue(AdvancedGeneratorBlock.FACING) != FACING
+                    || state.getValue(AdvancedGeneratorBlock.CELL) != cell
+                    || state.getValue(AdvancedGeneratorBlock.PARTS) != parts) {
                 return false;
             }
         }
@@ -226,7 +226,7 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     /** Requires that exactly the placed parts are drawn, in the dark texture and with no glow. */
     private static void checkLook(Minecraft client, BlockPos core, int parts) {
         DrawnMachine drawn = DrawnMachine.of(client, core);
-        for (int part = LargeGeneratorParts.HOUSING; part < LargeGeneratorParts.COUNT; part++) {
+        for (int part = AdvancedGeneratorParts.HOUSING; part < AdvancedGeneratorParts.COUNT; part++) {
             boolean shows = drawn.hasFaceIn(modelBox(PART_PLACES.get(part - 1)));
             require(
                     shows == ((parts & 1 << part) != 0),
@@ -240,15 +240,15 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     /** Turns a box in model units into blocks from the corner of the core's block. */
     private static AABB modelBox(AABB box) {
         return new AABB(
-                LargeGeneratorCells.toWorld(
+                AdvancedGeneratorCells.toWorld(
                         BlockPos.ZERO, FACING, box.minX, box.minY, box.minZ),
-                LargeGeneratorCells.toWorld(
+                AdvancedGeneratorCells.toWorld(
                         BlockPos.ZERO, FACING, box.maxX, box.maxY, box.maxZ));
     }
 
     /** Starts the finished generator. Its glow proves that the checks for the dark can fail. */
     private static void run(Site site) {
-        LargeGeneratorFixtures generator = site.fixture(FIRST);
+        AdvancedGeneratorFixtures generator = site.fixture(FIRST);
         site.server(level -> generator.fuel(COAL));
         site.start(generator);
         site.waitAge(FIRST, Site.RUNNING_AGE);
@@ -332,7 +332,7 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
         requireSame(other.outline(), east.outline());
         requireSame(
                 east.outline(),
-                LargeGeneratorCells.outline(LargeGeneratorParts.FULL_MASK, FACING, 0)
+                AdvancedGeneratorCells.outline(AdvancedGeneratorParts.FULL_MASK, FACING, 0)
                         .bounds()
                         .move(FIRST));
     }
@@ -396,9 +396,9 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     private static void cables(Site site) {
         site.scene.input.gameMode(GameType.SPECTATOR);
         var scene = site.scene.processor.scene;
-        Direction left = LargeGeneratorCells.socketFace(FACING, LargeGeneratorCells.PORT_LEFT_CELL);
-        BlockPos leftCable = Site.socket(SECOND, FACING, LargeGeneratorCells.PORT_LEFT_CELL);
-        BlockPos rightCable = Site.socket(SECOND, FACING, LargeGeneratorCells.PORT_RIGHT_CELL);
+        Direction left = AdvancedGeneratorCells.socketFace(FACING, AdvancedGeneratorCells.PORT_LEFT_CELL);
+        BlockPos leftCable = Site.socket(SECOND, FACING, AdvancedGeneratorCells.PORT_LEFT_CELL);
+        BlockPos rightCable = Site.socket(SECOND, FACING, AdvancedGeneratorCells.PORT_RIGHT_CELL);
         BlockPos endCable = SECOND.relative(FACING.getOpposite());
         BlockPos basicCable = BASIC.west();
         scene.place(BASIC, BlockInit.BASIC_GENERATOR.get());
@@ -462,7 +462,7 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     private static void itemsInSlots(Site site) {
         PlayerInput input = site.scene.input;
         Map<Integer, ItemStack> stacks = new HashMap<>();
-        for (int part = 0; part < LargeGeneratorParts.COUNT; part++) {
+        for (int part = 0; part < AdvancedGeneratorParts.COUNT; part++) {
             stacks.put(part, new ItemStack(ItemInit.ADVANCED_GENERATOR_PARTS.get(part).get()));
         }
         input.gameMode(GameType.SURVIVAL);
@@ -481,10 +481,10 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
                 names.add(stack.getHoverName().getString());
             }
             require(
-                    looks.size() == LargeGeneratorParts.COUNT,
+                    looks.size() == AdvancedGeneratorParts.COUNT,
                     "Two of the five parts have the same picture");
             require(
-                    new HashSet<>(names).size() == LargeGeneratorParts.COUNT
+                    new HashSet<>(names).size() == AdvancedGeneratorParts.COUNT
                             && names.stream().noneMatch(name -> name.contains("projectnublar")),
                     "A part has no name of its own: " + names);
         });

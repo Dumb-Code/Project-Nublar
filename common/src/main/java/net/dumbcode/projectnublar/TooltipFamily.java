@@ -94,7 +94,7 @@ public enum TooltipFamily {
                     "dev_bulb" ->
                     Optional.of(UPGRADES);
             case "basic_generator",
-                    "large_generator",
+                    "advanced_generator",
                     "advanced_generator_chassis",
                     "advanced_generator_housing",
                     "advanced_generator_power_rack",

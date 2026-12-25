@@ -3,7 +3,7 @@
   "ambientocclusion": false,
   "textures": {
     "texture": {
-      "sprite": "projectnublar:block/large_generator_dye_mask",
+      "sprite": "projectnublar:block/advanced_generator_dye_mask",
       "force_translucent": true
     },
     "particle": "#texture"

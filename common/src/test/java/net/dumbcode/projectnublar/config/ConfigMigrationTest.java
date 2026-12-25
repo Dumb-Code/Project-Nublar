@@ -70,11 +70,64 @@ class ConfigMigrationTest {
     }
 
     @Test
+    void anOwnersLargeGeneratorSettingsMoveToTheNewNames() {
+        for (int version = 0; version <= 2; version++) {
+            CommentedConfig file = CommentedConfig.inMemory();
+            if (version > 0) {
+                file.set("config_version", version);
+            }
+            setOldGeneratorSettings(file);
+
+            assertEquals(3, ConfigMigration.COMMON.migrate(file).size());
+            assertEquals(3, file.getInt("config_version"));
+            assertAdvancedGeneratorSettings(file);
+        }
+    }
+
+    @Test
+    void aFileOfVersion3IsNotTouched() throws IOException {
+        Path file = root.resolve(NublarConfig.COMMON_FILE);
+        String current = """
+                # Owner settings
+                config_version = 3
+                [power]
+                advanced_output_multiplier = 5
+                advanced_fuel_multiplier = 3
+                advanced_buffer_fe = 95000
+                """;
+        Files.writeString(file, current);
+        Files.setLastModifiedTime(file, FileTime.fromMillis(1000));
+        FileTime savedTime = Files.getLastModifiedTime(file);
+
+        assertTrue(ConfigFiles.migrateExisting(file, ConfigMigration.COMMON).isEmpty());
+        assertEquals(savedTime, Files.getLastModifiedTime(file));
+        assertEquals(current, Files.readString(file));
+        assertAdvancedGeneratorSettings(read(file));
+    }
+
+    private static void setOldGeneratorSettings(CommentedConfig file) {
+        file.set("power.large_output_multiplier", 5);
+        file.set("power.large_fuel_multiplier", 3);
+        file.set("power.large_buffer_fe", 95_000);
+    }
+
+    private static void assertAdvancedGeneratorSettings(CommentedConfig file) {
+        assertFalse(file.contains("power.large_output_multiplier"));
+        assertFalse(file.contains("power.large_fuel_multiplier"));
+        assertFalse(file.contains("power.large_buffer_fe"));
+        assertEquals(5, file.getInt("power.advanced_output_multiplier"));
+        assertEquals(3, file.getInt("power.advanced_fuel_multiplier"));
+        assertEquals(95_000, file.getInt("power.advanced_buffer_fe"));
+    }
+
+    @Test
     void aSecondLoadChangesNothing() {
         CommentedConfig file = versionOne();
         file.set(AMBER, 0.2625);
-        assertEquals(1, ConfigMigration.COMMON.migrate(file).size());
+        setOldGeneratorSettings(file);
+        assertEquals(4, ConfigMigration.COMMON.migrate(file).size());
         assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
+        assertAdvancedGeneratorSettings(file);
         assertEquals(0.525, (double) file.get(AMBER), 1.0E-9);
         assertEquals(3, file.getInt("config_version"));
     }

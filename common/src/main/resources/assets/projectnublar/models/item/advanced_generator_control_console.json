@@ -2,8 +2,8 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
-    "texture": "projectnublar:block/large_generator_dark",
-    "particle": "projectnublar:block/large_generator_dark"
+    "texture": "projectnublar:block/advanced_generator_dark",
+    "particle": "projectnublar:block/advanced_generator_dark"
   },
   "elements": [
     {

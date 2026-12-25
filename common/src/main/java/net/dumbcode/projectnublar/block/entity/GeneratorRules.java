@@ -25,8 +25,8 @@ public record GeneratorRules(
         GeneratorSounds.Events sounds,
         boolean vanillaSmoke,
         boolean startsOff) {
-    /** The Large Generator's two rows of two fuel slots. */
-    public static final int FUEL_SLOTS_LARGE = 4;
+    /** The Advanced Generator's two rows of two fuel slots. */
+    public static final int FUEL_SLOTS_ADVANCED = 4;
 
     /** The Basic Generator burns at furnace speed and starts switched on. */
     public static final GeneratorRules BASIC =
@@ -39,14 +39,14 @@ public record GeneratorRules(
                     true,
                     false);
 
-    /** The Large Generator starts off and supplies its own smoke on the client. */
-    public static final GeneratorRules LARGE =
+    /** The Advanced Generator starts off and supplies its own smoke on the client. */
+    public static final GeneratorRules ADVANCED =
             new GeneratorRules(
-                    NublarConfig::largeOutputFePerTick,
-                    NublarConfig::largeBufferFe,
-                    NublarConfig::largeFuelMultiplier,
-                    FUEL_SLOTS_LARGE,
-                    GeneratorSounds.LARGE,
+                    NublarConfig::advancedOutputFePerTick,
+                    NublarConfig::advancedBufferFe,
+                    NublarConfig::advancedFuelMultiplier,
+                    FUEL_SLOTS_ADVANCED,
+                    GeneratorSounds.ADVANCED,
                     false,
                     true);
 

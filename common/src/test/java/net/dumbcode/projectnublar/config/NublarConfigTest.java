@@ -619,23 +619,23 @@ class NublarConfigTest {
     }
 
     @Test
-    void largeGeneratorSettingsHaveTheirDefaultsAndRanges() {
-        assertCommonInt("power.large_output_multiplier", 4, 1, 64);
-        assertCommonInt("power.large_fuel_multiplier", 2, 1, 64);
-        assertCommonInt("power.large_buffer_fe", 80_000, 0, 10_000_000);
+    void advancedGeneratorSettingsHaveTheirDefaultsAndRanges() {
+        assertCommonInt("power.advanced_output_multiplier", 4, 1, 64);
+        assertCommonInt("power.advanced_fuel_multiplier", 2, 1, 64);
+        assertCommonInt("power.advanced_buffer_fe", 80_000, 0, 10_000_000);
     }
 
     @Test
-    void largeGeneratorUsesTheConfiguredBasicOutputAndItsOwnSettings() {
+    void advancedGeneratorUsesTheConfiguredBasicOutputAndItsOwnSettings() {
         CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
         common.set("power.basic_output_fe_per_tick", 300);
-        common.set("power.large_output_multiplier", 5);
-        common.set("power.large_fuel_multiplier", 3);
-        common.set("power.large_buffer_fe", 95_000);
+        common.set("power.advanced_output_multiplier", 5);
+        common.set("power.advanced_fuel_multiplier", 3);
+        common.set("power.advanced_buffer_fe", 95_000);
         withCommonFile(common, () -> {
-            assertEquals(1500, NublarConfig.largeOutputFePerTick());
-            assertEquals(3, NublarConfig.largeFuelMultiplier());
-            assertEquals(95_000, NublarConfig.largeBufferFe());
+            assertEquals(1500, NublarConfig.advancedOutputFePerTick());
+            assertEquals(3, NublarConfig.advancedFuelMultiplier());
+            assertEquals(95_000, NublarConfig.advancedBufferFe());
         });
     }
 

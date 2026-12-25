@@ -1,11 +1,11 @@
 package net.dumbcode.projectnublar.gametest.power;
 
-import static net.dumbcode.projectnublar.block.LargeGeneratorCells.toWorld;
+import static net.dumbcode.projectnublar.block.AdvancedGeneratorCells.toWorld;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
 
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -38,7 +38,7 @@ public final class GeneratorShapeGameTests {
     /** The player crosses the base. The same move stops at the fitted Housing. */
     public static void aPlayerWalksOnABareChassisAndCannotWalkIntoAHousing(GameTestHelper helper) {
         var player = makeMenuPlayer(helper, CORE);
-        var placed = LargeGeneratorFixtures.build(helper, player, CORE, 1);
+        var placed = AdvancedGeneratorFixtures.build(helper, player, CORE, 1);
         var core = placed.core().getBlockPos();
         var start = Vec3.atBottomCenterOf(core).add(0, 0.25, 1);
         var step = new Vec3(0, 0, -1.5);
@@ -59,11 +59,11 @@ public final class GeneratorShapeGameTests {
     /** Each part waits for a clear space. A body in an old part cannot stop the next click. */
     public static void aGeneratorChecksOnlyTheSpaceOfTheNewPart(GameTestHelper helper) {
         var player = makeMenuPlayer(helper, CORE);
-        var clear = LargeGeneratorFixtures.build(helper, player, CORE, 31);
+        var clear = AdvancedGeneratorFixtures.build(helper, player, CORE, 31);
         var core = clear.core().getBlockPos();
         helper.assertTrue(helper.getLevel().removeBlock(core, false), "remove clear assembly");
 
-        var placed = LargeGeneratorFixtures.build(helper, player, CORE, 1);
+        var placed = AdvancedGeneratorFixtures.build(helper, player, CORE, 1);
         var outside = player.position();
         var onChassis = toWorld(core, Direction.NORTH, 0, 4, 0);
         var housing = ItemInit.ADVANCED_GENERATOR_HOUSING.get();
@@ -91,7 +91,7 @@ public final class GeneratorShapeGameTests {
 
     // At this height only the new panel reaches the player. The sockets are below the feet.
     private static void checkFitting(
-            LargeGeneratorFixtures placed, int before, Item part, Vec3 feet, int after) {
+            AdvancedGeneratorFixtures placed, int before, Item part, Vec3 feet, int after) {
         var core = placed.core().getBlockPos();
         var outside = placed.player().position();
         placed.player().setPos(feet);
@@ -101,7 +101,7 @@ public final class GeneratorShapeGameTests {
         checkParts(placed, after);
     }
 
-    private static void refuse(LargeGeneratorFixtures placed, Item part, int mask) {
+    private static void refuse(AdvancedGeneratorFixtures placed, Item part, int mask) {
         var helper = placed.helper();
         var player = placed.player();
         var sent = ((RecordingPacketListener) player.connection).sent();
@@ -118,21 +118,21 @@ public final class GeneratorShapeGameTests {
         checkParts(placed, mask);
     }
 
-    private static void checkParts(LargeGeneratorFixtures placed, int mask) {
+    private static void checkParts(AdvancedGeneratorFixtures placed, int mask) {
         var helper = placed.helper();
         for (int i = 0; i < 16; i++) {
-            var cell = LargeGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, i);
+            var cell = AdvancedGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, i);
             var state = helper.getLevel().getBlockState(cell);
-            helper.assertValueEqual(state.getValue(LargeGeneratorBlock.PARTS), mask, "cell " + i);
+            helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), mask, "cell " + i);
         }
     }
 
     /** Mining a far upper cell sends 64 chips at that cell and leaves no second break effect. */
     public static void breakingAGeneratorSendsOneBurstAtTheBrokenCell(GameTestHelper helper) {
-        var placed = LargeGeneratorFixtures.place(helper);
+        var placed = AdvancedGeneratorFixtures.place(helper);
         var level = helper.getLevel();
         var core = placed.core().getBlockPos();
-        var target = LargeGeneratorCells.cellPos(core, Direction.NORTH, 15);
+        var target = AdvancedGeneratorCells.cellPos(core, Direction.NORTH, 15);
         var state = level.getBlockState(target);
         var center = Vec3.atCenterOf(target);
         placed.player().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -159,7 +159,7 @@ public final class GeneratorShapeGameTests {
             checkBreakSound(helper, listener, state, center);
         }
         for (int i = 0; i < 16; i++) {
-            var cell = LargeGeneratorCells.cellPos(core, Direction.NORTH, i);
+            var cell = AdvancedGeneratorCells.cellPos(core, Direction.NORTH, i);
             helper.assertTrue(level.isEmptyBlock(cell), "cell left after mining " + i);
         }
         helper.succeed();
@@ -205,16 +205,16 @@ public final class GeneratorShapeGameTests {
         var core = helper.absolutePos(CORE);
         player.setPos(Vec3.atBottomCenterOf(core).add(0, 0.25, 0));
         var result =
-                LargeGeneratorFixtures.tryPlace(
+                AdvancedGeneratorFixtures.tryPlace(
                         player, core, Direction.NORTH, ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
         helper.assertTrue(result.consumesAction(), "Chassis placement failed");
         helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "Chassis left in hand");
         for (int i = 0; i < 16; i++) {
             var pos = CORE.offset(i % 2, i / 8, -(i % 8 / 2));
             var state = helper.getBlockState(pos);
-            helper.assertValueEqual(state.getValue(LargeGeneratorBlock.CELL), i, "cell at " + pos);
+            helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), i, "cell at " + pos);
             helper.assertValueEqual(
-                    state.getValue(LargeGeneratorBlock.PARTS), 1, "parts at " + pos);
+                    state.getValue(AdvancedGeneratorBlock.PARTS), 1, "parts at " + pos);
             var world = helper.absolutePos(pos);
             var collision = state.getCollisionShape(helper.getLevel(), world);
             helper.assertValueEqual(collision.isEmpty(), i >= 8, "empty collision at " + pos);

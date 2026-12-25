@@ -146,8 +146,8 @@ public class ModModelProvider extends ModelProvider {
         incubatorItems(itemModels);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.LARGE_GENERATOR.get(), MACHINE_PARTICLE);
-        existingItemModel(itemModels, BlockInit.LARGE_GENERATOR.get().asItem());
+        particleOnlyBlock(blockModels, BlockInit.ADVANCED_GENERATOR.get(), MACHINE_PARTICLE);
+        existingItemModel(itemModels, BlockInit.ADVANCED_GENERATOR.get().asItem());
         for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
             if (part.get() == ItemInit.ADVANCED_GENERATOR_CHASSIS.get()) {
                 dyedCuboidItem(itemModels, part.get(), DataComponentInit.BODY_DYE.get());

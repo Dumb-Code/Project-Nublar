@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.client.machine;
 
 import java.util.List;
-import net.dumbcode.projectnublar.item.LargeGeneratorItem;
+import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells.Cell;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
@@ -57,11 +57,11 @@ public final class PlacementBoxes {
 
     private static boolean showHeld(Player player, InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!LargeGeneratorItem.placesGenerator(stack)) {
+        if (!AdvancedGeneratorItem.placesGenerator(stack)) {
             return false;
         }
         var context = new BlockPlaceContext(player, hand, stack, hit);
-        showPreview(LargeGeneratorItem.placementCells(context));
+        showPreview(AdvancedGeneratorItem.placementCells(context));
         return true;
     }
 

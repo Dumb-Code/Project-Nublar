@@ -10,7 +10,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorRules;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests.Pipe;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
@@ -77,7 +77,7 @@ import org.jetbrains.annotations.Nullable;
 public final class GeneratorGameTests {
     /** Where the generator stands; nothing next to it takes energy. */
     private static final BlockPos GENERATOR = new BlockPos(3, FLOOR_Y, 3);
-    private static final BlockPos LARGE_CORE = new BlockPos(8, FLOOR_Y, 8);
+    private static final BlockPos ADVANCED_CORE = new BlockPos(8, FLOOR_Y, 8);
     /** The coal in the generator's slot. */
     private static final int COAL = 4;
     /** A full stack of coal: a container with it gives a comparator signal. */
@@ -167,26 +167,26 @@ public final class GeneratorGameTests {
         helper.assertTrue(generator.isEmpty(), "an item stayed in the generator");
     }
 
-    /** Checks fuel at all faces of the Basic Generator and the Large Generator's core and part. */
+    /** Checks fuel at all faces of the Basic Generator and the Advanced Generator's core and part. */
     public static void aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
             GameTestHelper helper, Pipe pipe) {
         var basic = placeBasic(helper, GENERATOR);
-        var large = placeLarge(helper);
+        var advanced = placeAdvanced(helper);
         for (Direction side : Direction.values()) {
             checkFuel(helper, pipe, basic, GENERATOR, side);
-            checkFuel(helper, pipe, large, LARGE_CORE, side);
-            checkFuel(helper, pipe, large, LARGE_CORE.above(), side);
+            checkFuel(helper, pipe, advanced, ADVANCED_CORE, side);
+            checkFuel(helper, pipe, advanced, ADVANCED_CORE.above(), side);
         }
         helper.succeed();
     }
 
     /** Checks that a pipe reaches all four slots and leaves coal in the other slots. */
-    public static void fromALargeGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
+    public static void fromAAdvancedGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
             GameTestHelper helper, Pipe pipe) {
-        var large = placeLarge(helper);
+        var advanced = placeAdvanced(helper);
         for (Direction side : Direction.values()) {
             for (int bucketSlot = 0; bucketSlot < 4; bucketSlot++) {
-                checkBucket(helper, pipe, large, LARGE_CORE, side, bucketSlot);
+                checkBucket(helper, pipe, advanced, ADVANCED_CORE, side, bucketSlot);
             }
         }
         helper.succeed();
@@ -201,10 +201,10 @@ public final class GeneratorGameTests {
                 new ItemStack(Items.BUCKET), ItemStack.EMPTY, true), 1, "Basic bucket");
         helper.assertTrue(basic.isEmpty(), "the Basic Generator kept the bucket");
 
-        var large = placeLarge(helper);
-        for (BlockPos cell : List.of(LARGE_CORE, LARGE_CORE.above())) {
-            checkFuel(helper, pipe, large, cell, null);
-            checkBucket(helper, pipe, large, cell, null, 3);
+        var advanced = placeAdvanced(helper);
+        for (BlockPos cell : List.of(ADVANCED_CORE, ADVANCED_CORE.above())) {
+            checkFuel(helper, pipe, advanced, cell, null);
+            checkBucket(helper, pipe, advanced, cell, null, 3);
         }
 
         BlockPos creativePos = GENERATOR.east(2);
@@ -216,15 +216,15 @@ public final class GeneratorGameTests {
         helper.succeed();
     }
 
-    private static LargeGeneratorBlockEntity placeLarge(GameTestHelper helper) {
-        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, LARGE_CORE);
+    private static AdvancedGeneratorBlockEntity placeAdvanced(GameTestHelper helper) {
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, ADVANCED_CORE);
         player.setYRot(Direction.NORTH.toYRot());
         player.setItemInHand(InteractionHand.MAIN_HAND,
-                new ItemStack(BlockInit.LARGE_GENERATOR.get()));
+                new ItemStack(BlockInit.ADVANCED_GENERATOR.get()));
         var placed = MachineFrameworkGameTests.use(
-                helper, player, LARGE_CORE.below(), Direction.UP);
-        helper.assertTrue(placed.consumesAction(), "could not place the Large Generator");
-        return helper.getBlockEntity(LARGE_CORE, LargeGeneratorBlockEntity.class);
+                helper, player, ADVANCED_CORE.below(), Direction.UP);
+        helper.assertTrue(placed.consumesAction(), "could not place the Advanced Generator");
+        return helper.getBlockEntity(ADVANCED_CORE, AdvancedGeneratorBlockEntity.class);
     }
 
     private static void checkFuel(GameTestHelper helper, Pipe pipe, GeneratorBlockEntity generator,
@@ -246,21 +246,21 @@ public final class GeneratorGameTests {
     }
 
     private static void checkBucket(GameTestHelper helper, Pipe pipe,
-            LargeGeneratorBlockEntity large, BlockPos cell, @Nullable Direction side,
+            AdvancedGeneratorBlockEntity advanced, BlockPos cell, @Nullable Direction side,
             int bucketSlot) {
         for (int slot = 0; slot < 4; slot++) {
-            large.setItem(slot, new ItemStack(slot == bucketSlot ? Items.BUCKET : Items.COAL));
+            advanced.setItem(slot, new ItemStack(slot == bucketSlot ? Items.BUCKET : Items.COAL));
         }
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(cell);
         String where = " at " + cell + " through " + side + ", bucket in slot " + bucketSlot;
         helper.assertValueEqual(pipe.move(level, pos, side, new ItemStack(Items.BUCKET),
                 ItemStack.EMPTY, true), 1, "bucket out" + where);
-        helper.assertTrue(large.getItem(bucketSlot).isEmpty(), "bucket stayed" + where);
+        helper.assertTrue(advanced.getItem(bucketSlot).isEmpty(), "bucket stayed" + where);
         helper.assertValueEqual(pipe.move(level, pos, side, new ItemStack(Items.COAL, 3),
                 ItemStack.EMPTY, true), 0, "coal out" + where);
-        helper.assertValueEqual(large.countItem(Items.COAL), 3, "coal left" + where);
-        large.clearContent();
+        helper.assertValueEqual(advanced.countItem(Items.COAL), 3, "coal left" + where);
+        advanced.clearContent();
     }
 
     /**
@@ -886,7 +886,7 @@ public final class GeneratorGameTests {
     }
 
     /** Loads a hand-written F1.11 tag with no added compound into a Basic Generator. */
-    public static void largeGeneratorBaseLoadsAnF111Save(GameTestHelper helper) {
+    public static void advancedGeneratorBaseLoadsAnF111Save(GameTestHelper helper) {
         CompoundTag fuel = new CompoundTag();
         fuel.putString("id", "minecraft:coal");
         fuel.putInt("count", 3);
@@ -921,8 +921,8 @@ public final class GeneratorGameTests {
     }
 
     /** Saves later slots and the buffer even when an extra fuel stack fails to encode. */
-    public static void largeGeneratorBaseSavesPastAnUnencodableFuelStack(GameTestHelper helper) {
-        LargeBase generator = new LargeBase(helper);
+    public static void advancedGeneratorBaseSavesPastAnUnencodableFuelStack(GameTestHelper helper) {
+        AdvancedBase generator = new AdvancedBase(helper);
         generator.setItem(1, new ItemStack(Items.STICK));
         CompoundTag first = generator.save().getCompoundOrEmpty("projectnublar");
         helper.assertValueEqual(first.getCompoundOrEmpty("fuel_1").getStringOr("id", ""),
@@ -946,19 +946,19 @@ public final class GeneratorGameTests {
     }
 
     /** Checks ownership of the compound, the extra fuel slots and a save between two items. */
-    public static void largeGeneratorBaseKeepsUnknownCompoundKeys(GameTestHelper helper) {
+    public static void advancedGeneratorBaseKeepsUnknownCompoundKeys(GameTestHelper helper) {
         CompoundTag future = new CompoundTag();
         future.putInt("value", 42);
         CompoundTag added = new CompoundTag();
         added.put("future", future);
         CompoundTag save = new CompoundTag();
         save.put("projectnublar", added);
-        LargeBase generator = new LargeBase(helper);
-        helper.assertTrue(!generator.isSwitchedOn(), "a new Large Generator started on");
+        AdvancedBase generator = new AdvancedBase(helper);
+        helper.assertTrue(!generator.isSwitchedOn(), "a new Advanced Generator started on");
         generator.read(save);
         future.putInt("value", 7);
         helper.assertTrue(!generator.isSwitchedOn(), "missing switch key started it");
-        helper.assertValueEqual(generator.getContainerSize(), 4, "Large fuel slots");
+        helper.assertValueEqual(generator.getContainerSize(), 4, "Advanced Generator fuel slots");
         generator.setItem(0, new ItemStack(Items.BUCKET));
         generator.setItem(1, new ItemStack(Items.STICK));
         generator.setItem(2, new ItemStack(Items.COAL));
@@ -972,7 +972,7 @@ public final class GeneratorGameTests {
                 && extra.contains("fuel_1") && extra.contains("fuel_2")
                 && extra.contains("fuel_3"), "wrong fuel keys " + full);
 
-        LargeBase loaded = new LargeBase(helper);
+        AdvancedBase loaded = new AdvancedBase(helper);
         loaded.read(full);
         loaded.toggleSwitch();
         loaded.step();
@@ -996,7 +996,7 @@ public final class GeneratorGameTests {
         helper.assertTrue(between.getCompoundOrEmpty("projectnublar")
                 .getBooleanOr("burning", false), "lost the last burning tick");
         between.putLong("last_burn_game_time", now - 5);
-        LargeBase resumed = new LargeBase(helper);
+        AdvancedBase resumed = new AdvancedBase(helper);
         resumed.read(between);
         resumed.step();
         helper.assertValueEqual(resumed.burnTicksLeft(), 3195, "coal after five ticks");
@@ -1008,8 +1008,8 @@ public final class GeneratorGameTests {
     }
 
     /** Sends only clocks to a client, including the held time after the switch goes off. */
-    public static void largeGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack(GameTestHelper helper) {
-        LargeBase generator = new LargeBase(helper);
+    public static void advancedGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack(GameTestHelper helper) {
+        AdvancedBase generator = new AdvancedBase(helper);
         generator.setItem(0, new ItemStack(Items.COAL, 2));
         generator.setItem(1, new ItemStack(Items.STICK));
         generator.setItem(2, new ItemStack(Items.COAL));
@@ -1028,7 +1028,7 @@ public final class GeneratorGameTests {
         helper.assertValueEqual(update.getLongOr("synced_fuel_end_game_time", -1),
                 now + 10_199, "lit coal and four slots");
         helper.assertTrue(!update.contains("synced_lit_item_ticks_left"), "sent a countdown");
-        LargeBase client = new LargeBase(helper);
+        AdvancedBase client = new AdvancedBase(helper);
         client.read(update);
         helper.assertTrue(client.isSyncedBurning(), "missing burning flag");
         helper.assertValueEqual(client.syncedLitItemBurnTicks(), 3200, "client duration");
@@ -1062,8 +1062,8 @@ public final class GeneratorGameTests {
     }
 
     /** A full buffer and two sticks isolate the sync of the lit item from every other change. */
-    public static void largeGeneratorBaseSyncsWhenTheNextSameItemLights(GameTestHelper helper) {
-        LargeBase generator = new LargeBase(helper);
+    public static void advancedGeneratorBaseSyncsWhenTheNextSameItemLights(GameTestHelper helper) {
+        AdvancedBase generator = new AdvancedBase(helper);
         generator.setItem(3, new ItemStack(Items.STICK));
         generator.toggleSwitch();
         CompoundTag save = generator.save();
@@ -1093,34 +1093,34 @@ public final class GeneratorGameTests {
     }
 
     /** Checks both edge positions and the loop source before the core moves them to its centre. */
-    public static void largeGeneratorBasePlaysItsSoundsAtItsBlock(GameTestHelper helper) {
-        LargeBase generator = new LargeBase(helper);
+    public static void advancedGeneratorBasePlaysItsSoundsAtItsBlock(GameTestHelper helper) {
+        AdvancedBase generator = new AdvancedBase(helper);
         Vec3 centre = Vec3.atCenterOf(helper.absolutePos(GENERATOR));
         for (String suffix : List.of("ignite", "run", "fuel_out")) {
-            Identifier id = Constants.modLoc("block.large_generator." + suffix);
+            Identifier id = Constants.modLoc("block.advanced_generator." + suffix);
             helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(id), "missing " + id);
         }
         generator.setItem(0, new ItemStack(Items.COAL));
         generator.toggleSwitch();
         generator.step();
         helper.assertValueEqual(GeneratorSounds.lastEdgeEvent(generator),
-                Constants.modLoc("block.large_generator.ignite"), "start event");
+                Constants.modLoc("block.advanced_generator.ignite"), "start event");
         helper.assertTrue(GeneratorSounds.isLoopOn(generator), "loop did not start");
         helper.assertValueEqual(GeneratorSounds.lastEdgePos(generator), centre, "start point");
         helper.assertValueEqual(GeneratorSounds.loopPos(generator), centre, "loop point");
         helper.assertValueEqual(GeneratorSounds.runEvent(generator),
-                Constants.modLoc("block.large_generator.run"), "loop id");
+                Constants.modLoc("block.advanced_generator.run"), "loop id");
         generator.toggleSwitch();
         generator.step();
         helper.assertValueEqual(GeneratorSounds.lastEdgeEvent(generator),
-                Constants.modLoc("block.large_generator.fuel_out"), "stop event");
+                Constants.modLoc("block.advanced_generator.fuel_out"), "stop event");
         helper.assertTrue(!GeneratorSounds.isLoopOn(generator), "loop did not stop");
         helper.assertValueEqual(GeneratorSounds.lastEdgePos(generator), centre, "stop point");
         helper.succeed();
     }
 
     /** The periodic scan finds a silent placement. A normal removal clears it next tick. */
-    public static void largeGeneratorBaseFeedsANewCableWithin20Ticks(GameTestHelper helper) {
+    public static void advancedGeneratorBaseFeedsANewCableWithin20Ticks(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
         generator.buffer().setEnergy(5000);
         Identifier cable = Constants.modLoc("gametest_cable");
@@ -1151,14 +1151,14 @@ public final class GeneratorGameTests {
     }
 
     /** A manually ticked base with a state without LIT. It never replaces a world block. */
-    private static final class LargeBase extends GeneratorBlockEntity {
+    private static final class AdvancedBase extends GeneratorBlockEntity {
         private final GameTestHelper helper;
         private int enumerations;
         private int clicks;
 
-        LargeBase(GameTestHelper helper) {
+        AdvancedBase(GameTestHelper helper) {
             super(BlockInit.GENERATOR.get(), helper.absolutePos(GENERATOR),
-                    Blocks.STONE.defaultBlockState(), GeneratorRules.LARGE);
+                    Blocks.STONE.defaultBlockState(), GeneratorRules.ADVANCED);
             this.helper = helper;
             helper.assertValueEqual(this.enumerations, 0, "constructor neighbour scans");
             setLevel(helper.getLevel());

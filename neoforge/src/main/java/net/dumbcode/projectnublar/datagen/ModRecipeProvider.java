@@ -188,7 +188,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_furnace", this.has(Items.FURNACE))
                 .save(this.output);
 
-        this.shaped(RecipeCategory.MISC, BlockInit.LARGE_GENERATOR.get())
+        this.shaped(RecipeCategory.MISC, BlockInit.ADVANCED_GENERATOR.get())
                 .pattern("OOO")
                 .pattern("BXB")
                 .pattern("III")

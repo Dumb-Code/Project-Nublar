@@ -8,8 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
-import net.dumbcode.projectnublar.clientgametest.LargeGeneratorStatesClientGameTest.Site;
+import net.dumbcode.projectnublar.client.screen.AdvancedGeneratorScreen;
+import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
@@ -19,13 +19,13 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
-import net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures;
+import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
-import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A blackout of a lab, and the overload of a large generator (F1.14 scene S6; audits 714 and 629).
+ * A blackout of a lab, and the overload of a advanced generator (F1.14 scene S6; audits 714 and 629).
  *
  * <ul>
  *   <li>{@code f114_blackout_lit}: from left to right an Incubator, a Sequencer, an Egg Printer and
@@ -87,8 +87,8 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
     private static final int LOOK_SLACK_TICKS = 8;
     private static final int RELIGHT_TICKS = 40;
 
-    private static final BlockPos LARGE = new BlockPos(4, -60, -16);
-    private static final Vec3 LARGE_VIEW = new Vec3(4.5, -60, -19.5);
+    private static final BlockPos ADVANCED = new BlockPos(4, -60, -16);
+    private static final Vec3 ADVANCED_VIEW = new Vec3(4.5, -60, -19.5);
     private static final WindowSize LAB_WINDOW = new WindowSize(1280, 720, 2);
 
     /** The scale of the upper row of the approved picture. */
@@ -116,7 +116,7 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
         }
         require(
                 NublarConfig.overloadTrips()
-                        && TOO_MUCH_FE - NublarConfig.largeOutputFePerTick() == 200,
+                        && TOO_MUCH_FE - NublarConfig.advancedOutputFePerTick() == 200,
                 "The scene needs the default output and a generator that trips");
         try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
             Site site = new Site(context, world);
@@ -297,10 +297,10 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
     // The overload (audit 629).
 
     private static void overload(Site site) {
-        LargeGeneratorFixtures generator = site.place(LARGE, Direction.SOUTH);
+        AdvancedGeneratorFixtures generator = site.place(ADVANCED, Direction.SOUTH);
         site.server(level -> generator.fuel(COAL));
         site.start(generator);
-        site.waitAge(LARGE, Site.RUNNING_AGE);
+        site.waitAge(ADVANCED, Site.RUNNING_AGE);
         TestConsumerBlockEntity load = site.load(generator, LIGHT_LOAD_FE);
         try (Restore _ = site.scene.processor.window(SCREEN_WINDOW)) {
             open(site);
@@ -328,35 +328,35 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
 
     /** Fills the buffer, draws 200 FE per tick too much and stops the ticks in the overload. */
     private static void startOverload(
-            Site site, LargeGeneratorFixtures generator, TestConsumerBlockEntity load) {
+            Site site, AdvancedGeneratorFixtures generator, TestConsumerBlockEntity load) {
         site.server(level -> {
             generator.fill();
             load.setRatedDrawFePerTick(TOO_MUCH_FE);
         });
         site.context.waitFor(client ->
-                GeneratorHoverClientGameTest.hoverLines(client, LARGE).stream()
+                GeneratorHoverClientGameTest.hoverLines(client, ADVANCED).stream()
                         .anyMatch(line -> line.startsWith("Overload: trips in ")));
         if (site.context.computeOnClient(client -> client.gui.screen() != null)) {
             site.context.waitFor(client ->
-                    screen(client).getMenu().value(LargeGeneratorMenu.OVERLOADED) == 1);
+                    screen(client).getMenu().value(AdvancedGeneratorMenu.OVERLOADED) == 1);
         }
         site.scene.freeze();
     }
 
     private static void aim(Site site) {
-        site.scene.input.aim(LARGE_VIEW, LARGE.above(), Direction.NORTH);
+        site.scene.input.aim(ADVANCED_VIEW, ADVANCED.above(), Direction.NORTH);
     }
 
     private static void open(Site site) {
         site.scene.input.give(Map.of());
-        site.scene.input.useOn(LARGE_VIEW, LARGE.above(), Direction.NORTH);
-        site.context.waitForScreen(LargeGeneratorScreen.class);
+        site.scene.input.useOn(ADVANCED_VIEW, ADVANCED.above(), Direction.NORTH);
+        site.context.waitForScreen(AdvancedGeneratorScreen.class);
         site.scene.input.parkMouse();
     }
 
-    private static LargeGeneratorScreen screen(Minecraft client) {
-        require(client.gui.screen() instanceof LargeGeneratorScreen, "The screen is closed");
-        return (LargeGeneratorScreen) client.gui.screen();
+    private static AdvancedGeneratorScreen screen(Minecraft client) {
+        require(client.gui.screen() instanceof AdvancedGeneratorScreen, "The screen is closed");
+        return (AdvancedGeneratorScreen) client.gui.screen();
     }
 
     private static GuiRenderState frame(Minecraft client) {

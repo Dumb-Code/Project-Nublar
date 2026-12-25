@@ -3,20 +3,20 @@ package net.dumbcode.projectnublar.gametest.power;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.build;
-import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.parts;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.build;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.parts;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 
 import java.util.List;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
-import net.dumbcode.projectnublar.item.LargeGeneratorItem;
-import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
+import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -77,7 +77,7 @@ public final class GeneratorAssemblyGameTests {
         }
 
         for (var part : all.subList(1, 5)) {
-            var result = LargeGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, part);
+            var result = AdvancedGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, part);
             helper.assertFalse(result.consumesAction(), "placed " + part + " on the floor");
             assertHeld(helper, player, part, 2);
             helper.assertBlockPresent(Blocks.AIR, CORE);
@@ -131,7 +131,7 @@ public final class GeneratorAssemblyGameTests {
         assertHeld(helper, player, console, 1);
         helper.assertTrue(player.containerMenu == player.inventoryMenu, "menu on assembly");
         placed.useAtWorldPosition(last, Direction.UP, player.getMainHandItem());
-        helper.assertTrue(player.containerMenu instanceof LargeGeneratorMenu, "no creative menu");
+        helper.assertTrue(player.containerMenu instanceof AdvancedGeneratorMenu, "no creative menu");
         assertHeld(helper, player, console, 1);
         player.closeContainer();
 
@@ -139,7 +139,7 @@ public final class GeneratorAssemblyGameTests {
         for (Item spare : parts(31).subList(1, 5)) {
             placed.useAtWorldPosition(last, Direction.UP, new ItemStack(spare));
             helper.assertTrue(
-                    player.containerMenu instanceof LargeGeneratorMenu, "no menu for " + spare);
+                    player.containerMenu instanceof AdvancedGeneratorMenu, "no menu for " + spare);
             assertHeld(helper, player, spare, 1);
             player.closeContainer();
         }
@@ -148,7 +148,7 @@ public final class GeneratorAssemblyGameTests {
 
     /** Ordinary and sneaking roof clicks fill the sixteen cells shown by PlacementBoxes. */
     public static void aChassisOnTheRoofFillsThePreviewCells(GameTestHelper helper) {
-        var lower = LargeGeneratorFixtures.place(helper);
+        var lower = AdvancedGeneratorFixtures.place(helper);
         var player = lower.player();
         var hand = InteractionHand.MAIN_HAND;
         var roof = lower.core().getBlockPos().above();
@@ -157,10 +157,10 @@ public final class GeneratorAssemblyGameTests {
             player.setShiftKeyDown(sneak);
             var stack = new ItemStack(chassis, 2);
             player.setItemInHand(hand, stack);
-            var hit = LargeGeneratorFixtures.hit(roof, Direction.UP);
+            var hit = AdvancedGeneratorFixtures.hit(roof, Direction.UP);
             var context = new BlockPlaceContext(player, hand, stack, hit);
-            helper.assertTrue(LargeGeneratorItem.placesGenerator(stack), "no Chassis preview");
-            var preview = LargeGeneratorItem.placementCells(context);
+            helper.assertTrue(AdvancedGeneratorItem.placesGenerator(stack), "no Chassis preview");
+            var preview = AdvancedGeneratorItem.placementCells(context);
             helper.assertValueEqual(preview.size(), 16, "preview cells");
             helper.assertValueEqual(preview.getFirst().pos(), roof.above(), "upper core");
             var result = player.gameMode.useItemOn(player, helper.getLevel(), stack, hand, hit);
@@ -171,9 +171,9 @@ public final class GeneratorAssemblyGameTests {
                 var cell = preview.get(i);
                 helper.assertTrue(cell.free(), "blocked preview at " + cell.pos());
                 var state = helper.getLevel().getBlockState(cell.pos());
-                helper.assertTrue(state.is(BlockInit.LARGE_GENERATOR.get()), "missing cell " + i);
-                helper.assertValueEqual(state.getValue(LargeGeneratorBlock.CELL), i, "roof cell");
-                helper.assertValueEqual(state.getValue(LargeGeneratorBlock.PARTS), 1, "roof parts");
+                helper.assertTrue(state.is(BlockInit.ADVANCED_GENERATOR.get()), "missing cell " + i);
+                helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), i, "roof cell");
+                helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), 1, "roof parts");
             }
             checkCells(lower, 31);
             helper.getLevel().removeBlock(roof.above(), false);
@@ -181,7 +181,7 @@ public final class GeneratorAssemblyGameTests {
         helper.succeed();
     }
 
-    private static void refuse(LargeGeneratorFixtures placed, Item part) {
+    private static void refuse(AdvancedGeneratorFixtures placed, Item part) {
         var result =
                 placed.useAtWorldPosition(cell(placed, 0), Direction.UP, new ItemStack(part, 2));
         var helper = placed.helper();
@@ -203,7 +203,7 @@ public final class GeneratorAssemblyGameTests {
         var run = SplitRun.forceLoad(helper, EDGE_REGION, GridMemoryFixtures.UNLOADED_CHUNKS_APART);
         var pos = run.away.getBlockAt(0, run.runStart.getY() + 5, 8).west();
         var rack = ItemInit.ADVANCED_GENERATOR_POWER_RACK.get();
-        var placed = new LargeGeneratorFixtures[1];
+        var placed = new AdvancedGeneratorFixtures[1];
         helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
@@ -234,7 +234,7 @@ public final class GeneratorAssemblyGameTests {
     }
 
     private static void checkUnloadedColumn(
-            SplitRun run, LargeGeneratorFixtures placed, Item rack) {
+            SplitRun run, AdvancedGeneratorFixtures placed, Item rack) {
         boolean checked = false;
         try {
             refuse(placed, rack);
@@ -252,15 +252,15 @@ public final class GeneratorAssemblyGameTests {
         }
     }
 
-    private static LargeGeneratorFixtures placeAcrossBorder(GameTestHelper helper, BlockPos pos) {
+    private static AdvancedGeneratorFixtures placeAcrossBorder(GameTestHelper helper, BlockPos pos) {
         var player = makeMenuPlayer(helper, CORE);
         player.setPos(Vec3.atBottomCenterOf(pos.south(2)));
         var chassis = ItemInit.ADVANCED_GENERATOR_CHASSIS.get();
-        var result = LargeGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, chassis);
+        var result = AdvancedGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, chassis);
         helper.assertTrue(result.consumesAction(), "Chassis at chunk border");
         assertHeld(helper, player, chassis, 1);
-        var core = GridMemoryFixtures.blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class);
-        var placed = new LargeGeneratorFixtures(helper, player, core);
+        var core = GridMemoryFixtures.blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
+        var placed = new AdvancedGeneratorFixtures(helper, player, core);
         placed.addPart(pos, ItemInit.ADVANCED_GENERATOR_HOUSING.get());
         checkCells(placed, 3);
         return placed;
@@ -273,7 +273,7 @@ public final class GeneratorAssemblyGameTests {
         var last = cell(placed, 15);
         var state = level.getBlockState(last);
         var rack = ItemInit.ADVANCED_GENERATOR_POWER_RACK.get();
-        var wrong = state.setValue(LargeGeneratorBlock.CELL, 14);
+        var wrong = state.setValue(AdvancedGeneratorBlock.CELL, 14);
         level.setBlock(last, wrong, SILENT);
         refuse(placed, rack);
         helper.assertValueEqual(level.getBlockState(last), wrong, "overwrote a foreign cell");
@@ -290,7 +290,7 @@ public final class GeneratorAssemblyGameTests {
         var west = GridMemoryFixtures.regionChunk(helper, RELOAD_REGION);
         var east = new ChunkPos(west.x() + 1, west.z());
         var pos = west.getBlockAt(15, helper.absolutePos(CORE).getY() + 5, 8);
-        var before = new LargeGeneratorFixtures[1];
+        var before = new AdvancedGeneratorFixtures[1];
         Runnable ready =
                 chunkWait(
                         helper,
@@ -336,11 +336,11 @@ public final class GeneratorAssemblyGameTests {
                 .thenSucceed();
     }
 
-    private static void checkReloaded(LargeGeneratorFixtures before, BlockPos pos) {
+    private static void checkReloaded(AdvancedGeneratorFixtures before, BlockPos pos) {
         var helper = before.helper();
-        var core = GridMemoryFixtures.blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class);
+        var core = GridMemoryFixtures.blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
         helper.assertTrue(core != before.core(), "same core after reload");
-        var placed = new LargeGeneratorFixtures(helper, before.player(), core);
+        var placed = new AdvancedGeneratorFixtures(helper, before.player(), core);
         checkCells(placed, 19);
         placed.addPart(pos, ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get());
         placed.addPart(pos.east(), ItemInit.ADVANCED_GENERATOR_POWER_RACK.get());
@@ -350,7 +350,7 @@ public final class GeneratorAssemblyGameTests {
     /** Exercise player use, automated insertion and a loaded fuel slot in every unfinished set. */
     public static void anUnfinishedGeneratorTakesNoFuelMakesNoEnergyAndOpensNoScreen(
             GameTestHelper helper) {
-        var working = LargeGeneratorFixtures.place(helper);
+        var working = AdvancedGeneratorFixtures.place(helper);
         checkMenuAndFuel(working);
         working.player().closeContainer();
         working.running(0);
@@ -358,7 +358,7 @@ public final class GeneratorAssemblyGameTests {
         working.assertStored(800);
         helper.getLevel().removeBlock(working.core().getBlockPos(), false);
 
-        for (int mask : LargeGeneratorFixtures.PART_SETS) {
+        for (int mask : AdvancedGeneratorFixtures.PART_SETS) {
             if (mask == 31) {
                 continue;
             }
@@ -390,14 +390,14 @@ public final class GeneratorAssemblyGameTests {
         helper.succeed();
     }
 
-    private static void tick(LargeGeneratorFixtures placed) {
+    private static void tick(AdvancedGeneratorFixtures placed) {
         var core = placed.core();
         core.tick(placed.helper().getLevel(), core.getBlockPos(), core.getBlockState(), core);
     }
 
-    private static void checkRefusedFuel(LargeGeneratorFixtures placed) {
+    private static void checkRefusedFuel(AdvancedGeneratorFixtures placed) {
         var helper = placed.helper();
-        var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
+        var part = helper.getBlockEntity(LAST, AdvancedGeneratorPartBlockEntity.class);
         var fuel = new ItemStack(Items.COAL);
         for (Direction side : Direction.values()) {
             var left = HopperBlockEntity.addItem(null, part.getContainer(), fuel.copy(), side);
@@ -410,14 +410,14 @@ public final class GeneratorAssemblyGameTests {
 
     /** A Chassis beside the cable stays off the line, so the working engine rides and trips. */
     public static void anOverloadBesideAChassisStillRidesAndTrips(GameTestHelper helper) {
-        var working = LargeGeneratorFixtures.place(helper);
+        var working = AdvancedGeneratorFixtures.place(helper);
         working.running(400);
         var cable = CORE.east(2).north();
         var other = CORE.east(3);
         var chassis = build(helper, makeMenuPlayer(helper, other), other, 1);
         helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
         // An empty Basic Generator at the left socket passes the power on to four machines.
-        var west = LargeGeneratorFixtures.LEFT;
+        var west = AdvancedGeneratorFixtures.LEFT;
         PowerFlowFixtures.placeGenerator(helper, west).setSwitchedOn(false);
         var loads =
                 working.consumers(
@@ -455,7 +455,7 @@ public final class GeneratorAssemblyGameTests {
                 .thenSucceed();
     }
 
-    private static void assertRide(LargeGeneratorFixtures working, int stored, int ticksLeft) {
+    private static void assertRide(AdvancedGeneratorFixtures working, int stored, int ticksLeft) {
         var helper = working.helper();
         working.assertState(State.ON);
         working.assertStored(stored);
@@ -535,11 +535,11 @@ public final class GeneratorAssemblyGameTests {
                 .thenSucceed();
     }
 
-    private static void checkMenuAndFuel(LargeGeneratorFixtures placed) {
+    private static void checkMenuAndFuel(AdvancedGeneratorFixtures placed) {
         var helper = placed.helper();
         placed.useAt(CORE, Direction.UP);
-        helper.assertTrue(placed.player().containerMenu instanceof LargeGeneratorMenu, "no menu");
-        var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
+        helper.assertTrue(placed.player().containerMenu instanceof AdvancedGeneratorMenu, "no menu");
+        var part = helper.getBlockEntity(LAST, AdvancedGeneratorPartBlockEntity.class);
         var left =
                 HopperBlockEntity.addItem(
                         null, part.getContainer(), new ItemStack(Items.COAL), Direction.UP);
@@ -549,23 +549,23 @@ public final class GeneratorAssemblyGameTests {
 
     /** The registered block item skips all four assembly clicks. */
     public static void theAssembledItemPlacesACompleteGenerator(GameTestHelper helper) {
-        checkCells(LargeGeneratorFixtures.place(helper), 31);
+        checkCells(AdvancedGeneratorFixtures.place(helper), 31);
         helper.succeed();
     }
 
     /** A saved cell without the parts property keeps its cell and loads as complete. */
     public static void aStateWithNoPartsValueIsComplete(GameTestHelper helper) {
-        var block = BlockInit.LARGE_GENERATOR.get();
+        var block = BlockInit.ADVANCED_GENERATOR.get();
         helper.assertValueEqual(
                 block.getStateDefinition().getPossibleStates().size(), 1984, "states");
         var blocks = helper.getLevel().registryAccess().lookupOrThrow(Registries.BLOCK);
         for (int i = 0; i < 16; i++) {
-            var state = block.defaultBlockState().setValue(LargeGeneratorBlock.CELL, i);
-            var tag = NbtUtils.writeBlockState(state.setValue(LargeGeneratorBlock.PARTS, 1));
+            var state = block.defaultBlockState().setValue(AdvancedGeneratorBlock.CELL, i);
+            var tag = NbtUtils.writeBlockState(state.setValue(AdvancedGeneratorBlock.PARTS, 1));
             tag.getCompoundOrEmpty("Properties").remove("parts");
             var loaded = NbtUtils.readBlockState(blocks, tag);
             helper.assertValueEqual(loaded, state, "default state at cell " + i);
-            helper.assertValueEqual(loaded.getValue(LargeGeneratorBlock.PARTS), 31, "default mask");
+            helper.assertValueEqual(loaded.getValue(AdvancedGeneratorBlock.PARTS), 31, "default mask");
         }
         helper.succeed();
     }
@@ -578,33 +578,33 @@ public final class GeneratorAssemblyGameTests {
         server.getCommands().performPrefixedCommand(source, "projectnublar machine kit");
         for (Item part : parts(31)) {
             int given = player.getInventory().countItem(part);
-            given += LargeGeneratorBlockGameTests.count(helper, part);
+            given += AdvancedGeneratorBlockGameTests.count(helper, part);
             helper.assertValueEqual(given, 1, "kit count for " + part);
         }
         helper.succeed();
     }
 
-    private static BlockPos cell(LargeGeneratorFixtures placed, int index) {
-        return LargeGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, index);
+    private static BlockPos cell(AdvancedGeneratorFixtures placed, int index) {
+        return AdvancedGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, index);
     }
 
-    private static void checkCells(LargeGeneratorFixtures placed, int mask) {
+    private static void checkCells(AdvancedGeneratorFixtures placed, int mask) {
         for (int i = 0; i < 16; i++) {
             checkCell(placed, i, mask);
         }
     }
 
-    private static void checkCell(LargeGeneratorFixtures placed, int index, int mask) {
+    private static void checkCell(AdvancedGeneratorFixtures placed, int index, int mask) {
         var helper = placed.helper();
         var level = helper.getLevel();
         var pos = cell(placed, index);
         var state = level.getBlockState(pos);
-        helper.assertTrue(state.is(BlockInit.LARGE_GENERATOR.get()), "missing cell " + index);
-        helper.assertValueEqual(state.getValue(LargeGeneratorBlock.CELL), index, "cell at " + pos);
-        helper.assertValueEqual(state.getValue(LargeGeneratorBlock.PARTS), mask, "parts at " + pos);
-        helper.assertValueEqual(LargeGeneratorBlock.isComplete(state), mask == 31, "complete");
+        helper.assertTrue(state.is(BlockInit.ADVANCED_GENERATOR.get()), "missing cell " + index);
+        helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), index, "cell at " + pos);
+        helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), mask, "parts at " + pos);
+        helper.assertValueEqual(AdvancedGeneratorBlock.isComplete(state), mask == 31, "complete");
         helper.assertTrue(
-                LargeGeneratorBlock.findCore(level, pos, state) == placed.core(),
+                AdvancedGeneratorBlock.findCore(level, pos, state) == placed.core(),
                 "changed owner at " + pos);
     }
 }

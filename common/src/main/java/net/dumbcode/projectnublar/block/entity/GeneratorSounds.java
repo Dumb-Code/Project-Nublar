@@ -29,21 +29,21 @@ public final class GeneratorSounds {
     /** The event of the edge from burning: the fuel ends, a trip or the switch off. */
     public static final Identifier FUEL_OUT_ID = id("block.basic_generator.fuel_out");
 
-    /** A running Large Generator warns while the line uses its reserve. */
-    public static final Identifier OVERLOAD_ID = id("block.large_generator.overload");
+    /** A running Advanced Generator warns while the line uses its reserve. */
+    public static final Identifier OVERLOAD_ID = id("block.advanced_generator.overload");
 
-    /** The Large Generator's breaker trips. */
-    public static final Identifier TRIP_ID = id("block.large_generator.trip");
+    /** The Advanced Generator's breaker trips. */
+    public static final Identifier TRIP_ID = id("block.advanced_generator.trip");
 
     /** The original three Basic Generator events. */
     public static final Events BASIC = new Events(IGNITE_ID, RUN_ID, FUEL_OUT_ID);
 
-    /** The Large Generator's own start, loop and stop sounds. */
-    public static final Events LARGE =
+    /** The Advanced Generator's own start, loop and stop sounds. */
+    public static final Events ADVANCED =
             new Events(
-                    id("block.large_generator.ignite"),
-                    id("block.large_generator.run"),
-                    id("block.large_generator.fuel_out"));
+                    id("block.advanced_generator.ignite"),
+                    id("block.advanced_generator.run"),
+                    id("block.advanced_generator.fuel_out"));
 
     /** The volume of an edge sound: vanilla's neutral 1. */
     private static final float EDGE_VOLUME = 1.0F;
@@ -137,12 +137,12 @@ public final class GeneratorSounds {
     }
 
     /** Returns the number of overload warnings played by this generator for the GameTests. */
-    public static int warningEvents(LargeGeneratorBlockEntity generator) {
+    public static int warningEvents(AdvancedGeneratorBlockEntity generator) {
         return generator.sounds.warningEvents;
     }
 
     /** Returns the number of breaker trips played by this generator for the GameTests. */
-    public static int tripEvents(LargeGeneratorBlockEntity generator) {
+    public static int tripEvents(AdvancedGeneratorBlockEntity generator) {
         return generator.sounds.tripEvents;
     }
 

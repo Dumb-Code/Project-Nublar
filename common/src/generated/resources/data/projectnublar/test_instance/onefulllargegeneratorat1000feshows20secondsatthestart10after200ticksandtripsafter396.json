@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:onefulllargegeneratorat1000feshows20secondsatthestart10after200ticksandtripsafter396",
-  "max_ticks": 410,
-  "structure": "projectnublar:herd_arena"
-}

@@ -18,7 +18,7 @@ import java.util.Map;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.ConduitBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -231,7 +231,7 @@ final class ConduitFilesTest {
                 RepositoryFiles.resolve(
                         Path.of(
                                 "common/src/main/resources/assets/projectnublar/geckolib/models/block/"
-                                        + "large_generator.geo.json"));
+                                        + "advanced_generator.geo.json"));
         var bones =
                 JsonParser.parseString(Files.readString(model))
                         .getAsJsonObject()
@@ -268,14 +268,14 @@ final class ConduitFilesTest {
             assertEquals(Math.abs(centre[0]), outerFace, EPSILON);
             int cell = name.equals("power_port_left") ? 2 : 3;
             for (Direction facing : Direction.Plane.HORIZONTAL) {
-                var side = LargeGeneratorCells.socketFace(facing, cell);
-                var pos = LargeGeneratorCells.cellPos(BlockPos.ZERO, facing, cell);
+                var side = AdvancedGeneratorCells.socketFace(facing, cell);
+                var pos = AdvancedGeneratorCells.cellPos(BlockPos.ZERO, facing, cell);
                 var end =
                         Vec3.atCenterOf(pos.relative(side))
                                 .relative(side.getOpposite(), 0.5 - from[2] / BLOCK_SIZE);
                 // The geometry file has its X axis reversed.
                 var socket =
-                        LargeGeneratorCells.toWorld(
+                        AdvancedGeneratorCells.toWorld(
                                 BlockPos.ZERO, facing, -centre[0], centre[1], centre[2]);
                 assertEquals(socket, end, name + " " + facing);
             }

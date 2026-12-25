@@ -24,7 +24,7 @@ import team.reborn.energy.api.EnergyStorage;
  * energy on every side. Each framework machine part offers its owner's storage. This class
  * registers nothing then.
  *
- * <p>When the key is {@code false}, every cell of the Large Generator, the other three Nublar
+ * <p>When the key is {@code false}, every cell of the Advanced Generator, the other three Nublar
  * storage block entities, and the master and part block entities of every framework machine get an
  * explicit {@code EnergyStorage.SIDED} provider that returns {@link EnergyStorage#EMPTY}. Fabric
  * API's {@code BlockApiLookupImpl.find} asks the block's own provider first and goes on to the
@@ -69,7 +69,7 @@ public final class TeamRebornEnergySwitch {
     }
 
     /**
-     * Registers the providers once for this lookup. The Large Generator's two block entity
+     * Registers the providers once for this lookup. The Advanced Generator's two block entity
      * types share a block, so one disabled provider covers every cell.
      *
      * @param lookup the sided lookup to configure
@@ -81,7 +81,7 @@ public final class TeamRebornEnergySwitch {
             return;
         }
         lookup.registerForBlocks((level, pos, state, blockEntity, side) -> EnergyStorage.EMPTY,
-                BlockInit.LARGE_GENERATOR.get());
+                BlockInit.ADVANCED_GENERATOR.get());
         lookup.registerForBlockEntities((blockEntity, side) -> EnergyStorage.EMPTY,
                 BlockInit.GENERATOR.get(),
                 BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(),

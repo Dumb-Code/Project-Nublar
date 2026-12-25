@@ -129,7 +129,7 @@ public final class GeneratorScreenGameTests {
     }
 
     /** One shift-click fills a single destination range and leaves any excess at its source. */
-    public static void largeGeneratorBaseShiftClickStopsAfterOneMove(GameTestHelper helper) {
+    public static void advancedGeneratorBaseShiftClickStopsAfterOneMove(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
         ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
         player.openMenu(generator);
@@ -166,7 +166,7 @@ public final class GeneratorScreenGameTests {
     }
 
     /** All four fuel slots belong to the same destination range for one shift-click. */
-    public static void largeGeneratorBaseShiftClickFillsSeveralFuelSlots(GameTestHelper helper) {
+    public static void advancedGeneratorBaseShiftClickFillsSeveralFuelSlots(GameTestHelper helper) {
         ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
         GeneratorMenu menu = new FourSlotMenu(player);
         menu.getSlot(0).setByPlayer(new ItemStack(Items.COAL, 32));
@@ -179,7 +179,7 @@ public final class GeneratorScreenGameTests {
         helper.succeed();
     }
 
-    /** Exercises the base menu's four-slot layout before the Large Generator has a block. */
+    /** Exercises the base menu's four-slot layout before the Advanced Generator has a block. */
     private static final class FourSlotMenu extends GeneratorMenu {
         FourSlotMenu(ServerPlayer player) {
             super(

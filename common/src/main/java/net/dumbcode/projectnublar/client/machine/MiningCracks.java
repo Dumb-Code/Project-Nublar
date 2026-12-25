@@ -8,7 +8,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.SortedSet;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachineShapes;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -52,8 +52,8 @@ final class MiningCracks {
 
     static MiningCracks forGenerator() {
         return new MiningCracks(
-                LargeGeneratorCells.CELLS,
-                (facing, cell) -> LargeGeneratorCells.cellPos(BlockPos.ZERO, facing, cell));
+                AdvancedGeneratorCells.CELLS,
+                (facing, cell) -> AdvancedGeneratorCells.cellPos(BlockPos.ZERO, facing, cell));
     }
 
     /** Returns the highest stage to draw, or -1 if no cell needs a pass over the model. */

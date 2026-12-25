@@ -544,7 +544,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
         loadAdded(added());
         // The rear door can be visible in a chunk that never gets a first server tick.
-        if (this.rules == GeneratorRules.LARGE && syncedEnergy.isEmpty()) {
+        if (this.rules == GeneratorRules.ADVANCED && syncedEnergy.isEmpty()) {
             // A core taking its save keeps the load and loss reported at its new position.
             this.syncedEnergy = storage.getEnergy();
             this.syncedBurning = this.burning;
@@ -555,8 +555,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
             this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         }
-        // The Large Generator's renderer reads the dye itself and has no block tint.
-        if (this.rules != GeneratorRules.LARGE && this.level != null && this.level.isClientSide()
+        // The Advanced Generator's renderer reads the dye itself and has no block tint.
+        if (this.rules != GeneratorRules.ADVANCED && this.level != null && this.level.isClientSide()
                 && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
             // Rebuild the section so the frame shows the new colour.
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);

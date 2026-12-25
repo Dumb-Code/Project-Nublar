@@ -50,7 +50,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Basic and Creative Generators and the base for the Large Generator ({@link Kind}). The
+ * The Basic and Creative Generators and the base for the Advanced Generator ({@link Kind}). The
  * block entity ({@link GeneratorBlockEntity}) makes and holds the energy. A generator with
  * several cells identifies its core through {@link #isSource}.
  *
@@ -59,7 +59,7 @@ import org.jetbrains.annotations.Nullable;
  * entity changes the model when the fire starts or stops, or the frame gains or loses paint.
  * The Creative Generator has none of these properties and gives no light.
  *
- * <p>A Basic or Large Generator takes a dye or wet sponge before any switch, pump or screen.
+ * <p>A Basic or Advanced Generator takes a dye or wet sponge before any switch, pump or screen.
  * A sneaking player with empty hands switches the generator on or off and opens nothing.
  * With an item in either hand, the game gives a sneaking use to the item and never reaches
  * the block ({@code ServerPlayerGameMode.useItemOn}).
@@ -175,7 +175,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     private static boolean takesDye(Kind kind) {
-        return kind == Kind.BASIC || kind == Kind.LARGE;
+        return kind == Kind.BASIC || kind == Kind.ADVANCED;
     }
 
     /**
@@ -295,8 +295,8 @@ public class GeneratorBlock extends BaseEntityBlock {
         BASIC("basic"),
         /** The Creative Generator: full every tick; no facing and no light. */
         CREATIVE("creative"),
-        /** The Large Generator has one source and fifteen other conducting cells. */
-        LARGE("large");
+        /** The Advanced Generator has one source and fifteen other conducting cells. */
+        ADVANCED("advanced");
 
         /** The codec of a kind, by its name. */
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);

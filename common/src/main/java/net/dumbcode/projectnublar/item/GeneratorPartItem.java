@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.item;
 
 import java.util.Objects;
-import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
-import net.dumbcode.projectnublar.block.LargeGeneratorParts;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -25,12 +25,12 @@ public final class GeneratorPartItem extends Item {
      */
     public GeneratorPartItem(Properties properties, int part) {
         super(properties);
-        this.part = Objects.checkIndex(part, LargeGeneratorParts.COUNT);
+        this.part = Objects.checkIndex(part, AdvancedGeneratorParts.COUNT);
     }
 
     /** Returns whether this part is already fitted. A Chassis starts a new generator. */
     public boolean isSpare(int placed) {
-        return part != LargeGeneratorParts.CHASSIS && (placed & (1 << part)) != 0;
+        return part != AdvancedGeneratorParts.CHASSIS && (placed & (1 << part)) != 0;
     }
 
     /** Names the first required part still missing from the generator on the server. */
@@ -47,38 +47,38 @@ public final class GeneratorPartItem extends Item {
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        if (part == LargeGeneratorParts.CHASSIS) {
-            return LargeGeneratorItem.placeGenerator(new BlockPlaceContext(context));
+        if (part == AdvancedGeneratorParts.CHASSIS) {
+            return AdvancedGeneratorItem.placeGenerator(new BlockPlaceContext(context));
         }
         var level = context.getLevel();
         var pos = context.getClickedPos();
         var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof LargeGeneratorBlock)) {
+        if (!(state.getBlock() instanceof AdvancedGeneratorBlock)) {
             return InteractionResult.PASS;
         }
 
-        var core = LargeGeneratorBlock.corePos(pos, state);
-        var base = state.setValue(LargeGeneratorBlock.CELL, 0);
-        int placed = base.getValue(LargeGeneratorBlock.PARTS);
+        var core = AdvancedGeneratorBlock.corePos(pos, state);
+        var base = state.setValue(AdvancedGeneratorBlock.CELL, 0);
+        int placed = base.getValue(AdvancedGeneratorBlock.PARTS);
         var player = context.getPlayer();
-        if (!LargeGeneratorBlock.tryAddPart(level, core, base, part, player)) {
+        if (!AdvancedGeneratorBlock.tryAddPart(level, core, base, part, player)) {
             if (player != null && !level.isClientSide()) {
                 int required =
                         isSpare(placed)
-                                ? LargeGeneratorParts.FULL_MASK
-                                : LargeGeneratorParts.requiresMask(part);
+                                ? AdvancedGeneratorParts.FULL_MASK
+                                : AdvancedGeneratorParts.requiresMask(part);
                 sendPartFirst(player, placed, required);
             }
             return InteractionResult.FAIL;
         }
 
         if (!level.isClientSide()) {
-            LargeGeneratorItem.playPlaceSound(level, core, base);
+            AdvancedGeneratorItem.playPlaceSound(level, core, base);
             context.getItemInHand().consume(1, player);
             int updated = placed | (1 << part);
             if (player instanceof ServerPlayer server
                     && server.connection != null
-                    && MachineAssembly.isComplete(updated, LargeGeneratorParts.COUNT)) {
+                    && MachineAssembly.isComplete(updated, AdvancedGeneratorParts.COUNT)) {
                 server.sendOverlayMessage(Component.empty());
             }
         }

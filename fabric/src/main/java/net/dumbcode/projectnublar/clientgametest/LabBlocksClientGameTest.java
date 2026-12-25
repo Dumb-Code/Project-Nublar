@@ -9,9 +9,9 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
-import net.dumbcode.projectnublar.clientgametest.LargeGeneratorStatesClientGameTest.Site;
+import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.Pictures.Pixel;
 import net.dumbcode.projectnublar.clientgametest.Pictures.PixelBox;
@@ -45,11 +45,11 @@ import org.lwjgl.glfw.GLFW;
  *
  * <ul>
  *   <li>The player holds the left button on a side cell of an idle Sequencer, of one that works, of
- *       a large generator and on a cable. {@code f114_cracks_<name>_30} shows thin cracks over the
+ *       a advanced generator and on a cable. {@code f114_cracks_<name>_30} shows thin cracks over the
  *       whole model, also on the cell that the player does not mine; {@code f114_cracks_<name>_70}
  *       shows more and wider ones in the same places. {@code f114_cracks_<name>_stopped}, after the
  *       button is up, shows the clean model again. When the block breaks, no cracks stay.
- *   <li>The player holds the first part of the large generator with one stone in its place, in each
+ *   <li>The player holds the first part of the advanced generator with one stone in its place, in each
  *       of the four directions. {@code f114_boxes_<direction>}: one red box at the stone, seen
  *       through it, and green boxes round the other 15 blocks of the place. {@code
  *       f114_boxes_assembled}: the same with the finished generator in the hand.
@@ -327,7 +327,7 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             showTheRoom(site, chassis, direction, "f114_boxes_" + direction.getName());
         }
-        ItemStack assembled = new ItemStack(BlockInit.LARGE_GENERATOR.get());
+        ItemStack assembled = new ItemStack(BlockInit.ADVANCED_GENERATOR.get());
         showTheRoom(site, assembled, Direction.NORTH, "f114_boxes_assembled");
         site.scene.input.give(Map.of());
         site.context.waitTicks(SETTLE_TICKS);
@@ -338,7 +338,7 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
     private static void showTheRoom(Site site, ItemStack held, Direction direction, String name) {
         PlayerInput input = site.scene.input;
         BlockPos stone =
-                LargeGeneratorCells.cellPos(PLACE, direction, LargeGeneratorCells.cell(1, 2, 0));
+                AdvancedGeneratorCells.cellPos(PLACE, direction, AdvancedGeneratorCells.cell(1, 2, 0));
         site.scene.processor.scene.place(stone, Blocks.STONE);
         input.give(Map.of(0, held));
         input.select(0);
@@ -348,8 +348,8 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
                 Direction.UP);
         site.context.waitTicks(SETTLE_TICKS);
         Map<BlockPos, Integer> expected = new HashMap<>();
-        for (int cell = 0; cell < LargeGeneratorCells.CELLS; cell++) {
-            BlockPos pos = LargeGeneratorCells.cellPos(PLACE, direction, cell);
+        for (int cell = 0; cell < AdvancedGeneratorCells.CELLS; cell++) {
+            BlockPos pos = AdvancedGeneratorCells.cellPos(PLACE, direction, cell);
             expected.put(pos, pos.equals(stone) ? BLOCKED_COLOUR : FREE_COLOUR);
         }
         Map<BlockPos, Integer> shown =
@@ -487,7 +487,7 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
                 BlockInit.SEQUENCER.partBlock().get(),
                 BlockInit.CREATIVE_GENERATOR.get(),
                 BlockInit.BASIC_GENERATOR.get(),
-                BlockInit.LARGE_GENERATOR.get(),
+                BlockInit.ADVANCED_GENERATOR.get(),
                 BlockInit.POWER_CONDUIT.get(),
                 BlockInit.GOLD_POWER_CONDUIT.get());
     }

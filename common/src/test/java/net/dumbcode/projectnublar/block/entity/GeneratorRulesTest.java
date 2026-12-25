@@ -27,30 +27,30 @@ final class GeneratorRulesTest {
     }
 
     @Test
-    void largeOutputIsFourTimesBasic() {
+    void advancedOutputIsFourTimesBasic() {
         assertEquals(200, GeneratorRules.BASIC.outputFePerTick().getAsInt());
-        assertEquals(800, GeneratorRules.LARGE.outputFePerTick().getAsInt());
+        assertEquals(800, GeneratorRules.ADVANCED.outputFePerTick().getAsInt());
     }
 
     @Test
-    void largeFuelBurnsTwiceAsLong() {
+    void advancedFuelBurnsTwiceAsLong() {
         assertEquals(1, GeneratorRules.BASIC.fuelMultiplier().getAsInt());
-        assertEquals(2, GeneratorRules.LARGE.fuelMultiplier().getAsInt());
+        assertEquals(2, GeneratorRules.ADVANCED.fuelMultiplier().getAsInt());
         assertEquals(1, GeneratorRules.BASIC.fuelSlots());
-        assertEquals(4, GeneratorRules.LARGE.fuelSlots());
+        assertEquals(4, GeneratorRules.ADVANCED.fuelSlots());
     }
 
     @Test
-    void largeBufferIsEightyThousandFe() {
+    void advancedBufferIsEightyThousandFe() {
         assertEquals(20_000, GeneratorRules.BASIC.bufferFe().getAsInt());
-        assertEquals(80_000, GeneratorRules.LARGE.bufferFe().getAsInt());
+        assertEquals(80_000, GeneratorRules.ADVANCED.bufferFe().getAsInt());
     }
 
     @Test
-    void aNewLargeGeneratorStartsOff() {
-        assertTrue(GeneratorRules.LARGE.startsOff());
+    void aNewAdvancedGeneratorStartsOff() {
+        assertTrue(GeneratorRules.ADVANCED.startsOff());
         assertFalse(GeneratorRules.BASIC.startsOff());
-        assertFalse(GeneratorRules.LARGE.vanillaSmoke());
+        assertFalse(GeneratorRules.ADVANCED.vanillaSmoke());
         assertTrue(GeneratorRules.BASIC.vanillaSmoke());
     }
 }

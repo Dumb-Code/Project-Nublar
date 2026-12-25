@@ -59,7 +59,7 @@ record WorkLoop(
             return null;
         }
         FloatSupplier pitch =
-                GeneratorRules.LARGE.sounds().run().equals(run)
+                GeneratorRules.ADVANCED.sounds().run().equals(run)
                         ? () -> loadPitch(generator)
                         : NORMAL_PITCH;
         return new WorkLoop(

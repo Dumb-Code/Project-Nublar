@@ -15,7 +15,7 @@ import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
-import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
+import net.dumbcode.projectnublar.client.machine.AdvancedGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -153,8 +153,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
-        BlockEntityRenderers.register(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
-                LargeGeneratorRenderer::new);
+        BlockEntityRenderers.register(BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get(),
+                AdvancedGeneratorRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);

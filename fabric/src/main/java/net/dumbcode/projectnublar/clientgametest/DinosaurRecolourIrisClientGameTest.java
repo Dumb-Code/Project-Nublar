@@ -142,7 +142,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
             EggPrinterScene scene = new EggPrinterScene(context, world);
             try (Restore _ = scene.studio(MACHINE_WINDOW)) {
                 new MachineIdlePictures(scene).take("f114_iris_p2");
-                requirePackMode(context, pack);
+                requirePackInUse(context, pack);
             }
         }
     }

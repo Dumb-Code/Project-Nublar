@@ -12,7 +12,7 @@ from make_item_dye import ASSETS, MODELS, overlay, texture
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dcm2bb"))
 from geo2itemmodel import element, fit
 
-GEO = ASSETS / "geckolib/models/block/large_generator.geo.json"
+GEO = ASSETS / "geckolib/models/block/advanced_generator.geo.json"
 PARTS = {
     "chassis": ("chassis",),
     "housing": ("body", "housing_skirt", "power_port_left", "power_port_right",
@@ -53,7 +53,7 @@ def cut_parts(geometry):
 
 def main():
     geometry = json.loads(GEO.read_bytes())["minecraft:geometry"][0]
-    assembled = json.loads((MODELS / "large_generator.json").read_bytes())
+    assembled = json.loads((MODELS / "advanced_generator.json").read_bytes())
     for part, elements in cut_parts(geometry).items():
         fit(elements)
         if part == "control_console":
@@ -67,7 +67,7 @@ def main():
         target.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(target.name, len(elements), "elements")
 
-    mask = "large_generator_dye_mask"
+    mask = "advanced_generator_dye_mask"
     overlay("advanced_generator_chassis", "dye", mask, texture("block/" + mask))
 
 

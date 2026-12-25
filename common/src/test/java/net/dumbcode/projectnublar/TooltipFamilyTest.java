@@ -78,7 +78,7 @@ final class TooltipFamilyTest {
         checkItems(
                 TooltipFamily.POWER,
                 "basic_generator",
-                "large_generator",
+                "advanced_generator",
                 "advanced_generator_chassis",
                 "advanced_generator_housing",
                 "advanced_generator_power_rack",

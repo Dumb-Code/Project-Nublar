@@ -173,7 +173,7 @@ public final class SolidBlockReloadGameTests {
             placeItem(helper, row.east(3), BlockInit.SEQUENCER.assembledItem().get());
             placeItem(helper, row.east(5), BlockInit.EGG_PRINTER.assembledItem().get());
             placeItem(helper, row.east(7), BlockInit.INCUBATOR.assembledItem().get());
-            placeItem(helper, row.east(9), BlockInit.LARGE_GENERATOR.get().asItem());
+            placeItem(helper, row.east(9), BlockInit.ADVANCED_GENERATOR.get().asItem());
             level.setBlockAndUpdate(
                     row.east(10), BlockInit.BASIC_GENERATOR.get().defaultBlockState());
             level.setBlockAndUpdate(
@@ -199,8 +199,8 @@ public final class SolidBlockReloadGameTests {
                             BlockInit.EGG_PRINTER.block().get(),
                             BlockInit.INCUBATOR.partBlock().get(),
                             BlockInit.INCUBATOR.block().get(),
-                            BlockInit.LARGE_GENERATOR.get(),
-                            BlockInit.LARGE_GENERATOR.get(),
+                            BlockInit.ADVANCED_GENERATOR.get(),
+                            BlockInit.ADVANCED_GENERATOR.get(),
                             BlockInit.BASIC_GENERATOR.get(),
                             BlockInit.CREATIVE_GENERATOR.get(),
                             BlockInit.POWER_CONDUIT.get(),

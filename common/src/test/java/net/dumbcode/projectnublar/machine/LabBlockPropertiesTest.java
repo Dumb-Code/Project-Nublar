@@ -36,7 +36,7 @@ final class LabBlockPropertiesTest {
                         "incubator_part",
                         "basic_generator",
                         "creative_generator",
-                        "large_generator",
+                        "advanced_generator",
                         "power_cable",
                         "gold_power_cable")) {
             String id = "projectnublar:" + name;

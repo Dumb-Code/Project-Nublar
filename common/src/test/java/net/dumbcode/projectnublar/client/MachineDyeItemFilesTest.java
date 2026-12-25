@@ -53,7 +53,7 @@ final class MachineDyeItemFilesTest {
                     "egg_printer_base", "egg_printer_dye_mask",
                     "egg_printer_body", "egg_printer_glass_item_mask",
                     "processor_base", "processor_dye_mask",
-                    "advanced_generator_chassis", "large_generator_dye_mask");
+                    "advanced_generator_chassis", "advanced_generator_dye_mask");
 
     private static JsonObject read(Path root, String path) throws IOException {
         return JsonParser.parseString(Files.readString(root.resolve(path + ".json")))
@@ -184,8 +184,8 @@ final class MachineDyeItemFilesTest {
 
     @Test
     void eachPartItemHasItsModelAndTheChassisTakesTheDye() throws IOException {
-        assertPlain(definition("large_generator"), "item/large_generator");
-        assertFalse(Files.exists(ASSETS.resolve("models/item/large_generator_dye.json")));
+        assertPlain(definition("advanced_generator"), "item/advanced_generator");
+        assertFalse(Files.exists(ASSETS.resolve("models/item/advanced_generator_dye.json")));
         for (String part : List.of("housing", "power_rack", "breaker_unit", "control_console")) {
             String item = "advanced_generator_" + part;
             assertPlain(definition(item), plain(item));
@@ -230,14 +230,14 @@ final class MachineDyeItemFilesTest {
                         "e79f9a9bf7df6488dbb3eeefe68b2089e03aed1cb0b6b35abea14657f99d0e1f",
                         "egg_printer_body",
                         "d975754255420ff1958cbbfb332644857bcf45c378e6c6e72a4d7c973c8b0cb5",
-                        "large_generator",
+                        "advanced_generator",
                         "e4002cbfb58dedc718769e7cdb73ebb817071edc9058c9a761fd84888cbe1c80",
                         "basic_generator",
                         "2b6ef6da236efdfd33c56d371cf96bcf271417fa759863a991df55dc3f75dca2");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (String item : hashes.keySet()) {
             JsonObject fallback =
-                    item.equals("large_generator")
+                    item.equals("advanced_generator")
                             ? definition(item)
                             : definition(item).getAsJsonObject("fallback");
             assertNotNull(fallback, item);

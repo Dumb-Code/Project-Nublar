@@ -8,10 +8,10 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.WorkLoopSound;
 import net.dumbcode.projectnublar.client.machine.WorkLoops;
-import net.dumbcode.projectnublar.clientgametest.LargeGeneratorStatesClientGameTest.Site;
+import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures;
+import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures;
 import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li>The volume of the loop rises over 10 ticks. It is about half in the middle of the fade out
  *       and 0 at the end. Work that starts again during the fade raises the same loop. A break
  *       during the fade gives silence in the next tick.
- *   <li>The pitch of a large generator's loop is 0.95 with no load, 1.00 at half load and 1.05 at
+ *   <li>The pitch of a advanced generator's loop is 0.95 with no load, 1.00 at half load and 1.05 at
  *       full load, and it moves by at most 0.01 in a tick, up and down.
  * </ul>
  */
@@ -245,11 +245,11 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
     // The pitch (audit 817).
 
     private static void followTheLoad(Site site) {
-        LargeGeneratorFixtures generator = site.place(GENERATOR, Direction.SOUTH);
+        AdvancedGeneratorFixtures generator = site.place(GENERATOR, Direction.SOUTH);
         site.server(level -> generator.fuel(8));
         site.start(generator);
         site.waitAge(GENERATOR, Site.RUNNING_AGE);
-        int full = NublarConfig.largeOutputFePerTick();
+        int full = NublarConfig.advancedOutputFePerTick();
         try (Loops loops = new Loops(site, GENERATOR)) {
             burnOn(loops, generator);
             requirePitch(loops, NO_LOAD_PITCH, "with no load");
@@ -271,10 +271,10 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
     }
 
     /** Empties the buffer: a generator with a full one burns no fuel, so it has no loop. */
-    private static void burnOn(Loops loops, LargeGeneratorFixtures generator) {
+    private static void burnOn(Loops loops, AdvancedGeneratorFixtures generator) {
         require(
-                NublarConfig.largeBufferFe()
-                        > NublarConfig.largeOutputFePerTick() * (PITCH_WATCH_TICKS + BACK_TICKS),
+                NublarConfig.advancedBufferFe()
+                        > NublarConfig.advancedOutputFePerTick() * (PITCH_WATCH_TICKS + BACK_TICKS),
                 "The buffer is full before the end of the reading");
         loops.site.server(level -> generator.core().buffer().setEnergy(0));
         loops.site.context.waitFor(client -> loops.playing(client) != null, BACK_TICKS);

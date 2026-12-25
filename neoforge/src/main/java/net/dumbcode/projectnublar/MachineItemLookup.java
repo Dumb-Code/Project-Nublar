@@ -33,8 +33,8 @@ final class MachineItemLookup {
             register(event, machine.partType().get());
         }
         register(event, BlockInit.GENERATOR.get());
-        register(event, BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get());
-        register(event, BlockInit.LARGE_GENERATOR_PART_BLOCK_ENTITY.get());
+        register(event, BlockInit.ADVANCED_GENERATOR_BLOCK_ENTITY.get());
+        register(event, BlockInit.ADVANCED_GENERATOR_PART_BLOCK_ENTITY.get());
     }
 
     private static void register(RegisterCapabilitiesEvent event, BlockEntityType<?> type) {
