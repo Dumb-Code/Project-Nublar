@@ -126,8 +126,8 @@ final class FaultSmoke {
      * The panels draw a little nearer to the player and hide it, seen from the front up to about 30
      * degrees to a side. Seen along the front, the puff is on the far side of the machine.
      */
-    static void send(BlockPos master, BlockPos far, Direction facing, double eyeX, double eyeY, double eyeZ,
-            PuffSink particles) {
+    static void send(BlockPos master, BlockPos far, Direction facing, double eyeX, double eyeY,
+            double eyeZ, PuffSink particles) {
         double x = (master.getX() + far.getX() + 1) / 2.0;
         double z = (master.getZ() + far.getZ() + 1) / 2.0;
         double top = Math.max(master.getY(), far.getY()) + 1;

@@ -22,7 +22,7 @@ class FaultSmokeTest {
     @Test
     void thePuffStaysInTheLineOfTheRowOnTheViewersRight() {
         var far = new BlockPos(-1, 2, 1);
-        for (int degrees = -80; degrees <= 80; degrees += 20) {
+        for (int degrees = -85; degrees <= 85; degrees += 10) {
             double x = Math.sin(Math.toRadians(degrees));
             double z = Math.cos(Math.toRadians(degrees));
             var puff = new Puff();
