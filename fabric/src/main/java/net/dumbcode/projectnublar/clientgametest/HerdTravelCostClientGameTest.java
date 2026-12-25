@@ -231,7 +231,10 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
             if (name != null) {
                 ClientGameTestScreenshots.capture(
                         this.context,
-                        "f22_travel_" + this.world.substring(0, 4).toLowerCase(Locale.ROOT) + "_" + size);
+                        "f22_travel_"
+                                + this.world.substring(0, 4).toLowerCase(Locale.ROOT)
+                                + "_"
+                                + size);
             }
             double walked = walkedFrom(start);
             require(
