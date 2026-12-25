@@ -47,8 +47,10 @@ import org.joml.Matrix4f;
  *   <li>{@code f19_p19_<species>_000}: an upright whole egg with the cracks of the last stage.
  *   <li>{@code f19_p19_<species>_020}: the cap tips off to one side, and the baby's head shows at
  *       most just above the rest of the shell.
- *   <li>{@code f19_p19_<species>_037} and {@code f19_p19_<species>_047}: the cap lies on the floor
- *       in pieces, the sides slump outward, and the baby leans out of the shell head first.
+ *   <li>{@code f19_p19_<species>_037}: the cap lies on the floor, the sides open, and the baby is
+ *       still small and low between them.
+ *   <li>{@code f19_p19_<species>_047}: the cap is in pieces, the sides slump outward, and the baby
+ *       leans out of the shell head first.
  *   <li>{@code f19_p19_<species>_060}: the baby stands at full size on its feet, the shell pieces
  *       lie on the floor round it, and no piece floats or sinks into the floor.
  *   <li>{@code f19_p19_<species>_120}: the same pieces and the same baby, with nothing moved but
