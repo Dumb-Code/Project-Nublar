@@ -5842,6 +5842,7 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - For the artist: turn clips with steps. The Gallimimus, Dilophosaurus, Triceratops and Brachiosaurus have none, and the feet of a Brachiosaurus slide a little in a turn. The Tyrannosaurus and Velociraptor have one held turn pose each.
 - For the artist: softer keys in the walk of the Brachiosaurus (`ankleRight` and `footLeftFront` at 3.21 s).
 - The turn pose keeps the clip of the old file when the resources are loaded again in the middle of a turn, until that turn ends. An animal that comes back into view in the first steps of a walk can show its legs a few ticks late.
+- Two feet to tune after the lead's playtest: a Brachiosaurus barely lifts its front foot in its first step (`WalkLegs`, start lift 0.75), and a toe of the Gallimimus goes a little into the grass for a moment when it stops (`StanceController`).
 
 #### Acceptance (both loaders)
 

@@ -227,23 +227,25 @@ With every setting at its most, the regular world with no dinosaur takes 39 ms a
 
 ## Herds on a journey (F2.2, 2026-12-24)
 
-One herd walks past the camera on a journey, with all others of the world as they are: `HerdTravelCostClientGameTest`, on the PC of the section above, 2560 x 1440, one run on a hidden desktop. Frame and tick times are median / 95 % / longest, in ms. 12 is the largest natural herd, and 36 make three bands. In this run the two rear bands of the 36 still stood while the stage was timed, so these rows are 12 walking and 24 standing animals, and a run in which all walk is open.
+One herd walks past the camera on a journey, with all others of the world as they are: `HerdTravelCostClientGameTest`, on the PC of the section above, 2560 x 1440, one run on a hidden desktop. Frame and tick times are median / 95 % / longest, in ms. 12 is the largest natural herd, and 36 walk in three bands. A stage begins when at least 80 % of the herd walk; "walking" is at its start and at its end.
 
-| World and settings | Herd | Fps | Frame | Server tick | Over 50 ms |
-| --- | --- | --- | --- | --- | --- |
-| Flat, Fancy, 16 chunks | none | 1,017 | 1.0 / 1.1 / 16.7 | 1.0 / 1.2 / 1.4 | 0 |
-| | 12 | 877 | 1.0 / 1.5 / 5.0 | 2.5 / 2.9 / 5.4 | 0 |
-| | 36 | 682 | 1.4 / 1.9 / 6.0 | 3.0 / 3.9 / 6.9 | 0 |
-| Flat, every setting at its most, 32 chunks | none | 312 | 3.2 / 4.4 / 22.8 | 6.0 / 7.2 / 25.9 | 0 |
-| | 12 | 247 | 4.0 / 5.0 / 9.7 | 6.7 / 7.5 / 11.8 | 0 |
-| | 36 | 240 | 4.1 / 5.2 / 10.1 | 7.7 / 8.7 / 10.2 | 0 |
-| Regular, Fancy, 16 chunks | none | 364 | 2.7 / 3.6 / 17.4 | 4.8 / 5.6 / 7.0 | 0 |
-| | 12 | 361 | 2.7 / 4.2 / 8.3 | 5.8 / 7.2 / 10.3 | 0 |
-| | 36 | 354 | 3.1 / 4.0 / 6.7 | 6.8 / 7.9 / 9.3 | 0 |
-| Regular, every setting at its most, 32 chunks | none | 138 | 6.9 / 10.9 / 27.1 | 26.1 / 33.1 / 45.0 | 0 |
-| | 12 | 128 | 8.2 / 10.0 / 42.5 | 27.0 / 34.9 / 432.5 | 8 |
-| | 36 | 123 | 8.6 / 10.6 / 14.6 | 27.5 / 31.3 / 39.5 | 0 |
+| World and settings | Herd | Walking | Fps | Frame | Server tick | Over 50 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Flat, Fancy, 16 chunks | none | - | 1,032 | 0.9 / 1.1 / 18.3 | 1.0 / 1.3 / 2.1 | 0 |
+|  | 12 | 10, 12 | 916 | 1.0 / 1.5 / 17.8 | 2.3 / 3.4 / 6.0 | 0 |
+|  | 36 | 30, 35 | 620 | 1.6 / 2.1 / 5.5 | 3.7 / 4.8 / 6.9 | 0 |
+| Flat, every setting at its most, 32 chunks | none | - | 236 | 4.2 / 5.3 / 26.4 | 5.4 / 6.6 / 8.4 | 0 |
+|  | 12 | 11, 12 | 233 | 4.3 / 5.2 / 10.0 | 6.5 / 7.4 / 11.7 | 0 |
+|  | 36 | 33, 36 | 241 | 4.1 / 5.2 / 9.5 | 8.3 / 9.8 / 12.3 | 0 |
+| Regular, Fancy, 16 chunks | none | - | 274 | 3.6 / 4.6 / 17.4 | 4.7 / 5.3 / 18.2 | 0 |
+|  | 12 | 11, 12 | 278 | 3.6 / 4.6 / 9.0 | 5.4 / 6.5 / 10.0 | 0 |
+|  | 36 | 33, 34 | 271 | 3.6 / 5.2 / 9.6 | 7.7 / 9.9 / 13.8 | 0 |
+| Regular, every setting at its most, 32 chunks | none | - | 132 | 7.4 / 11.0 / 28.9 | 22.9 / 29.1 / 42.0 | 0 |
+|  | 12 | 10, 12 | 144 | 6.0 / 10.7 / 14.5 | 26.4 / 32.7 / 79.3 | 1 |
+|  | 36 | 29, 36 | 131 | 7.3 / 11.0 / 16.1 | 25.9 / 31.7 / 36.6 | 0 |
 
 - The target of 100 fps is met in each view, and the server keeps 20 ticks in a second. The latency of the player was 0 ms.
+- In the regular world 36 walking animals cost about 1 % of the fps on Fancy, and no more than the difference between two views with every setting at its most.
 - The fps are worked out from the frame times, as in the sections above. Nothing was shown on a monitor, so a window that is seen can be slower.
-- The world saved itself during the view with the tick of 432 ms: `level.dat_old` has a time in the middle of it. The other seven ticks over 50 ms of that view were not looked into. The next view, with three times as many animals, has none.
+- The one tick over 50 ms falls on an autosave of the world, by the time of `level.dat_old`. An earlier run of the same day had a tick of 433 ms in the same view, also with an autosave in it.
+- With every setting at its most, 5 % of the frames of the regular world take 11 ms or more, also with no animal in view.
