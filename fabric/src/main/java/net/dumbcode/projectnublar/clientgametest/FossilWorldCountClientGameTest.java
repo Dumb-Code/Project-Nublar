@@ -119,10 +119,6 @@ import org.jetbrains.annotations.Nullable;
  * the chance of an amber vein. The first run after it counted 127 here, where F1.4c had 52, and
  * 1.16 amber blocks per chunk over the six worlds that have ore. A hundred chunks hold only about
  * 50 veins, so this one world is not exactly twice the old one.
- *
- * <p>F1.14 P18: amber is twice as common, so 94 to 114 amber blocks are in the 100 chunks, twice
- * the F1.4c count of 52 within 10%. More chunks show an ore than before. The first run measures
- * both numbers: write them here as the new count and the new limits of the chunks.
  */
 public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
     // GUESS: the plan asks for "a fixed seed" and names none; any fixed number serves.
