@@ -8,7 +8,7 @@ const CODES={KeyW:'f',KeyS:'b',KeyA:'l',KeyD:'r',Space:'jump'}, held=new Set();
 // same frame as the click, and the rules still count whole ticks.
 function pull(on){ me.trigger=on; if(!on) return; me.clicks=1; me.clickAt=now(); soon(); }
 function soon(){ if(window.manual||swap.open||left<=0) return; early=left-TICK; step(); left-=TICK; early=0; }
-function mute(){ sound.on=!sound.on; $('mute').setAttribute('aria-pressed',sound.on); $('mute').textContent=sound.on?'Placeholder sound on':'Placeholder sound off'; }
+function mute(){ sound.on=!sound.on; $('mute').setAttribute('aria-pressed',sound.on); $('mute').textContent=sound.on?'Sound on':'Sound off'; }
 function still(){ prefs.still=!prefs.still; $('still').setAttribute('aria-pressed',prefs.still); if(prefs.still) vm.trauma=0; }
 function press(code,on,e){
   if(CODES[code]) input[CODES[code]]=on?1:0; if(code==='ShiftLeft'||code==='ShiftRight') me.sneak=on; if(code==='ControlLeft') me.wantSprint=on; if(on) held.add(code); else held.delete(code);

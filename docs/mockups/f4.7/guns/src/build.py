@@ -21,6 +21,7 @@ args.add_argument('--jar', default=os.environ.get('MC_CLIENT_JAR', scratch/'jar/
 args.add_argument('--three', default=os.environ.get('THREE_CJS', scratch/'gunmock/npm/node_modules/three/build/three.cjs'))
 args.add_argument('--models', default=src/'models', help='folder with the .bbmodel files')
 args.add_argument('--out', default=out/'index.html')
+args.add_argument('--no-ref', action='store_true', help='leave out src/sounds_ref (third-party reference audio, local only): the build that goes into git')
 args = args.parse_args()
 assets = repo/'common/src/main/resources/assets/projectnublar'
 species_dir = repo/'common/src/main/resources/data/projectnublar/species'
@@ -235,7 +236,43 @@ def read(p):
     return Path(p).read_text(encoding='utf8')
 
 
-data = {'glyphs': glyphs, 'images': images, 'guns': guns, 'mods': mods, 'species': species, 'spec': tables()}
+import base64
+ref, sets = (src/'sounds_ref' if not args.no_ref else src/'_no_reference_audio'), {}   # sounds_ref is local only (not in git): one folder per source, loose files count as tacz
+def add_sound(key, p):
+    sets.setdefault(key, {})[p.stem.replace('_quiet', ':quiet')] = base64.b64encode(p.read_bytes()).decode()
+for p in sorted(ref.glob('*.ogg')):
+    add_sound('tacz', p)
+for d in sorted(q for q in ref.glob('*') if q.is_dir() and q.name != 'synth' and not q.name.startswith('_')):
+    for p in sorted(d.glob('*.ogg')):
+        add_sound(d.name, p)
+if 'cc0' not in sets:
+    for p in sorted((src/'sounds').glob('*.mp3')):
+        add_sound('cc0', p)
+# The weapon bank: every weapon of the uploaded packs, as layers (crack, body, thump, mechanism, tail) with variations.
+ROLE = lambda g: 'tail' if g['dur'] >= 3 else 'mech' if g['onset'] > .015 and g['db'] < -6 else 'thump' if g['low'] > .7 else 'crack' if g['cen'] > 2500 else 'body'
+SKIP_CLASS = ('Pistols', 'Submachine Guns', 'Energy-Based')
+DEFAULT_WEAPON = {'m16': 'M4', 'sg': 'M13B', 'spas': 'Bryson_800', 'uts': 'Expedite_12', 'marlin': 'Lockwood_Mk2', 'boar': 'Victus_XMR', 'paratus': 'SO_14', 'at4': 'RPG_7', 'gl': 'SPW_40MM', 'dan': 'Stim_Pistol', 'lind': 'Crossbow'}
+def layers(groups, kind, keep):
+    out = []
+    for g in sorted((g for g in groups if g['kind'] == kind and g['db'] > -24), key=lambda g: -g['n']):
+        if any(abs(o['dur']-g['dur']) < .12*max(o['dur'], g['dur']) and abs(o['cen']-g['cen']) < .3*max(o['cen'], g['cen']) for o in out):
+            continue                                   # the same layer again, kept by the pack for another slot of the bank
+        out.append({'role': ROLE(g), 'n': g['n'], 'dur': g['dur'], 'db': g['db'], 'cen': g['cen'], 'clips': g['clips'][:keep]})
+    return sorted(out, key=lambda l: ['crack', 'body', 'thump', 'mech', 'tail'].index(l['role']))
+raw_bank = json.loads((ref/'_bank/index.json').read_text()) if (ref/'_bank/index.json').exists() else {}
+bank, bank_data = {}, {}
+for key, w in raw_bank.items():
+    special = key in ('Stim_Pistol',)
+    if (w['cls'] in SKIP_CLASS and not special) or not any(g['kind'] == 'fire' for g in w['groups']):
+        continue
+    mine = key in DEFAULT_WEAPON.values()
+    bank[key] = {'name': w['name'], 'cls': w['cls'], 'fire': layers(w['groups'], 'fire', 3), 'quiet': layers(w['groups'], 'quiet', 2),
+                 'reload': [{'dur': g['dur'], 'clips': g['clips'][:1]} for g in sorted((g for g in w['groups'] if g['kind'] == 'reload'), key=lambda g: g['dur'])] if mine else []}
+    for l in bank[key]['fire']+bank[key]['quiet']+bank[key]['reload']:
+        for c in l['clips']:
+            bank_data[f'{key}/{c}'] = base64.b64encode((ref/'_bank'/key/(c+'.ogg')).read_bytes()).decode()
+sound_info = json.loads((ref/'sources.json').read_text(encoding='utf8')) if (ref/'sources.json').exists() else {}
+data = {'bank': bank, 'bankData': bank_data, 'gunWeapon': DEFAULT_WEAPON, 'soundSets': sets, 'soundInfo': sound_info, 'glyphs': glyphs, 'images': images, 'guns': guns, 'mods': mods, 'species': species, 'spec': tables()}
 scripts = ('model', 'data', 'feel', 'rig', 'rules', 'range', 'effects', 'sound', 'sim', 'motion', 'view', 'hud', 'swap', 'panels', 'page')
 if __name__ == '__main__':
     code = ('const T={};(function(exports){\n'+read(args.three)+'\n})(T);\n'

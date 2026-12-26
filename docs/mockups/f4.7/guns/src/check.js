@@ -10,7 +10,7 @@ const near=(a,b,e=.0051)=>Math.abs(a-b)<=e;
   async function open(file,scale=1){
     const ctx=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:scale,offline:true}), p=await ctx.newPage();
     p.on('pageerror',e=>errors.push(String(e.stack).slice(0,300))); p.on('console',m=>m.type()==='error'&&errors.push(m.text())); p.on('request',r=>r.url().startsWith('http')&&errors.push('request '+r.url()));
-    await p.goto(pathToFileURL(path.resolve(file)).href); await p.waitForFunction('window.ready',null,{timeout:90000});
+    await p.goto(pathToFileURL(path.resolve(file)).href); await p.waitForFunction(()=>window.ready,null,{timeout:90000});
     await p.evaluate(()=>{ window.manual=true; $('start').hidden=true; window.run=n=>{ for(let i=0;i<n;i++){ step(); stepFx(.05); } }; window.go=(sec,each,hz=120)=>{ window.manual=false; const on=sound.on; sound.on=false; for(let k=Math.round(sec*hz);k-->0;){ const dt=1/hz; look(dt); left+=dt; while(left>=TICK){ left-=TICK; early=left; step(); } early=0; frame(dt); each?.(clock()); } sound.on=on; window.manual=true; };
       window.show=(n=8)=>{ left=.05; for(let i=0;i<n;i++) frame(i?.02:0); };
       window.hold=id=>{ me.note=null; if(swap.open) toggleSwap(false); cancel(); stand(); leaveSeat(); choose(id); gun.fitted.clear(); gun.enchant={}; gun.mode=0; gun.durability=1; gun.jammed=false; gun.settle(); gun.fill(); me.draw=me.drawWas=0; me.cool=0; me.aim=me.aimWas=0; me.run=0; me.shotAt=-1e9; cues.length=0; me.sneak=false; clearFx(); flying.slice().forEach(endFly); return gun; }; calm=true; });

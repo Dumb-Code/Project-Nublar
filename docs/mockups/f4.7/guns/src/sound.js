@@ -1,4 +1,4 @@
-// Placeholder sound, made in code. Not the mod's sounds. Each shot is mixed once from layers into one buffer, as spec
+// Sound. Gunshots, blasts, shocks and the pump are CC0 recordings (src/sounds/SOURCES.md); the rest is made in code. Not the mod's sounds. Each shot is mixed once from layers into one buffer, as spec
 // 12.3 wants: a sharp crack, a body, a low thump, gas, the mechanism, and a tail of generated echo.
 //  crack [level, high-pass Hz, decay s]   body [level, start Hz, end Hz, decay]   thump [level, start Hz, end Hz, decay]
 //  air [level, Hz, decay]   buzz [level, Hz, decay]   ring [level, [Hz...], decay]   mech [[at, level, Hz], ...]
@@ -46,30 +46,76 @@ const sound={on:true,ctx:null,bank:{},voices:[]};
 const recipeOf=id=>RECIPES[id]||(id.endsWith(':quiet')?hush(FEEL[id.slice(0,-6)].sound):FEEL[id]?.sound);
 // with a silencer: no crack, a soft puff, the mechanism stays
 const hush=s=>({crack:[.12,2400,.004],body:[.4,1500,500,.05],thump:[(s.thump?.[0]||.5)*.35,140,80,.06],air:[.2,2600,.09],mech:(s.mech||[]).map(([t,g,f])=>[t,g*1.5,f]),tail:[.03,.2,1200],drive:1.2});
+for(const [id,r] of Object.entries(RECIPES)) if(id!=='glass') delete r.ring;   // pure tones read as chimes: casings, hit markers and loading are plain clicks
 function buffer(id){ return sound.bank[id]??=(()=>{ const r=recipeOf(id), d=synth(r,id.length+id.charCodeAt(0)), b=sound.ctx.createBuffer(1,d.length,RATE); b.copyToChannel(d,0); return b; })(); }
+const silent=c=>c.createBuffer(1,64,RATE);
 function openSound(){
-  if(sound.ctx) return sound.ctx; const c=sound.ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); const squeeze=c.createDynamicsCompressor(); squeeze.threshold.value=-14; squeeze.ratio.value=5; squeeze.attack.value=.002; squeeze.release.value=.16; sound.out=c.createGain(); sound.out.gain.value=.85; sound.out.connect(squeeze).connect(c.destination);
-  const names=[...Object.keys(FEEL),...Object.keys(RECIPES),'m16:quiet','sg:quiet','paratus:quiet']; const some=()=>{ const t=performance.now(); while(names.length&&performance.now()-t<6) buffer(names.pop()); if(names.length) setTimeout(some,30); }; setTimeout(some,60);
+  if(sound.ctx) return sound.ctx; const c=sound.ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); const squeeze=c.createDynamicsCompressor(); squeeze.threshold.value=-5; squeeze.ratio.value=3; squeeze.attack.value=.002; squeeze.release.value=.16; sound.out=c.createGain(); sound.out.gain.value=1; sound.out.connect(squeeze).connect(c.destination);
+  for(const id of soundIds()){ const k=srcOf(id); if(k) loadSound(k,id); }
+  setTimeout(()=>{ for(const gid of Object.keys(BAKED.gunWeapon||{})) warmWeapon(gid); },200);   // decode the picked recordings now, the rest when first played
   const loop=(make)=>{ const g=c.createGain(); g.gain.value=0; g.connect(sound.out); make(g); return g; };
   sound.motor=c.createOscillator(); sound.motor.type='sawtooth'; sound.motor2=c.createOscillator(); sound.motor2.type='square'; const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1500; sound.motorGain=c.createGain(); sound.motorGain.gain.value=0; sound.motor.connect(f); sound.motor2.connect(f); f.connect(sound.motorGain).connect(sound.out); sound.motor.start(); sound.motor2.start();
   sound.hum=loop(g=>{ const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=100; const q=c.createBiquadFilter(); q.type='bandpass'; q.frequency.value=420; o.connect(q).connect(g); o.start(); });
   sound.fizz=loop(g=>{ const n=c.createBufferSource(), b=c.createBuffer(1,RATE,RATE), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; n.buffer=b; n.loop=true; const q=c.createBiquadFilter(); q.type='bandpass'; q.frequency.value=3200; n.connect(q).connect(g); n.start(); });
   return c;
 }
+// Recordings only. Each sound id can come from several sources; the Sounds tab picks one per id and keeps the picks in the browser.
+const SETS=BAKED.soundSets||{}, FIRST=['cod_mw2022','cod_mw2','tacz'], SOURCES=[...FIRST.filter(k=>k in SETS),...Object.keys(SETS).filter(k=>!FIRST.includes(k)&&k!=='cc0').sort(),...Object.keys(SETS).filter(k=>k==='cc0')];
+const ALIAS={dan:['lind',1.15],flare:['gl',1.3]};   // used only when no source has the sound itself
+let picks={}; try{ picks=JSON.parse(localStorage.getItem('nublarSoundPicks')||'{}'); }catch(e){}
+// a pick of the form clip:<gun>/<kind>/<hash> is one clip from the clip bank, assigned by hand in the Sounds tab
+const useClip=(id,key)=>{ (SETS['clip:'+key]??={})[id]=BAKED.bankData[key]; };
+for(const [id,k] of Object.entries(picks)) if(typeof k==='string'&&k.startsWith('clip:')&&BAKED.bankData?.[k.slice(5)]) useClip(id,k.slice(5));
+const soundIds=()=>[...new Set(SOURCES.flatMap(k=>Object.keys(SETS[k])))];
+const sourcesOf=id=>SOURCES.filter(k=>id in SETS[k]);
+const srcOf=id=>picks[id]&&SETS[picks[id]]&&id in SETS[picks[id]]?picks[id]:sourcesOf(id)[0];
+function pickSound(id,k){ picks[id]=k; try{ localStorage.setItem('nublarSoundPicks',JSON.stringify(picks)); }catch(e){} if(id==='whine'&&sound.whine){ sound.whine.stop(); sound.whine=null; } }
+const decoded={};
+function loadSound(k,id){ const key=k+'/'+id; if(decoded[key]) return decoded[key]; const bin=atob(SETS[k][id]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  return decoded[key]=openSound().decodeAudioData(u.buffer).then(b=>decoded[key].buffer=b).catch(()=>null); }
+function playBuffer(b,{vol=1,rate=1,at}={}){ const c=sound.ctx, t=c.currentTime; sound.voices=sound.voices.filter(v=>v.end>t); if(sound.voices.length>=40) sound.voices.shift().s.stop();
+  const s=c.createBufferSource(), g=c.createGain(); s.buffer=b; s.playbackRate.value=rate; const far=at?at.distanceTo(camera.position):0; g.gain.value=vol/(1+far*far/900);
+  if(far>24){ const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=Math.max(500,9000-far*110); s.connect(f).connect(g); } else s.connect(g); g.connect(sound.out); s.start(); const v={s,g,end:t+b.duration}; sound.voices.push(v); return v; }
+function audition(id,k){ const c=openSound(); if(c.state==='suspended') c.resume(); sound.voices.forEach(v=>{ try{ v.s.stop(); }catch(e){} }); sound.voices=[]; Promise.resolve(loadSound(k,id)).then(b=>b&&playBuffer(b)); }
+// ---- layered shots. A weapon of the bank is a set of layers (crack, body, thump, mechanism, tail), each with a few variations.
+// One shot plays one variation of every layer that is switched on, all at the same pitch; the tail of the last shot is cut when the next one fires.
+const BANK=BAKED.bank||{}; let bankPicks={}; try{ bankPicks=JSON.parse(localStorage.getItem('nublarBankPicks')||'{}'); }catch(e){}
+const saveBank=()=>{ try{ localStorage.setItem('nublarBankPicks',JSON.stringify(bankPicks)); }catch(e){} };
+const weaponOf=gid=>gid in bankPicks?(bankPicks[gid].w in BANK?bankPicks[gid].w:null):BAKED.gunWeapon?.[gid];
+function layerOn(gid,kind,i){ const w=BANK[weaponOf(gid)], l=w[kind][i], set=bankPicks[gid]?.on?.[kind]; if(set) return set.includes(i);
+  if(l.role==='mech') return false;                                                                   // the mockup plays its own pump, bolt and lever
+  if(l.role==='tail') return i===w[kind].findIndex(x=>x.role==='tail'&&x.db===Math.max(...w[kind].filter(y=>y.role==='tail').map(y=>y.db))); return true; }
+function setLayer(gid,kind,i,on){ const w=BANK[weaponOf(gid)], p=bankPicks[gid]??={w:weaponOf(gid)}; p.on??={}; p.on[kind]??=w[kind].map((_,k)=>k).filter(k=>layerOn(gid,kind,k)); p.on[kind]=p.on[kind].filter(k=>k!==i); if(on) p.on[kind].push(i); saveBank(); }
+function setWeapon(gid,w){ bankPicks[gid]={w}; saveBank(); warmWeapon(gid); }
+const bankKey=(w,c)=>w+'/'+c;
+function loadClip(key){ if(decoded[key]) return decoded[key]; const bin=atob(BAKED.bankData[key]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return decoded[key]=openSound().decodeAudioData(u.buffer).then(b=>decoded[key].buffer=b).catch(()=>null); }
+function warmWeapon(gid){ const k=weaponOf(gid), w=BANK[k]; if(w) for(const l of [...w.fire,...w.quiet]) for(const c of l.clips) loadClip(bankKey(k,c)); }
+const lastClip={}; let tails=[];
+function bankShot(gid,quiet,{vol=1,at,solo}={}){ const k=weaponOf(gid), w=BANK[k]; if(!w) return false; const kind=quiet&&w.quiet.length?'quiet':'fire'; if(quiet&&!w.quiet.length) return false;
+  const c=openSound(); if(c.state==='suspended') c.resume(); const t=c.currentTime, rate=.97+Math.random()*.06; let any=false;
+  for(const v of tails){ v.g.gain.setTargetAtTime(0,t,.035); try{ v.s.stop(t+.25); }catch(e){} } tails=[];
+  w[kind].forEach((l,i)=>{ if(solo!==undefined?solo!==i:!layerOn(gid,kind,i)) return; let pick=l.clips[Math.floor(Math.random()*l.clips.length)]; if(l.clips.length>1&&pick===lastClip[k+kind+i]) pick=l.clips[(l.clips.indexOf(pick)+1)%l.clips.length]; lastClip[k+kind+i]=pick;
+    const b=loadClip(bankKey(k,pick)).buffer; if(!b) return; const v=playBuffer(b,{vol:vol*(l.role==='tail'?.7:.85),rate,at}); if(l.role==='tail'&&v) tails.push(v); any=true; });
+  return any||true; }
 const playedAt={};
 function hear(id,{vol=1,rate=1,at,gap=0}={}){
-  if(!sound.on||window.manual) return; const c=openSound(); if(c.state==='suspended') c.resume(); const t=c.currentTime; if(gap&&t-(playedAt[id]||-9)<gap) return; playedAt[id]=t;
-  sound.voices=sound.voices.filter(v=>v.end>t); if(sound.voices.length>=22) sound.voices.shift().s.stop();
-  const s=c.createBufferSource(), g=c.createGain(); s.buffer=buffer(id); s.playbackRate.value=rate*(.965+Math.random()*.07); const far=at?at.distanceTo(camera.position):0; g.gain.value=vol/(1+far*far/900);
-  if(far>24){ const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=Math.max(500,9000-far*110); s.connect(f).connect(g); } else s.connect(g); g.connect(sound.out); s.start(); sound.voices.push({s,end:t+s.buffer.duration});
+  const k=srcOf(id); if(!sound.on||window.manual||!k) return;
+  const c=openSound(); if(c.state==='suspended') c.resume(); const t=c.currentTime; if(gap&&t-(playedAt[id]||-9)<gap) return; playedAt[id]=t;
+  const b=loadSound(k,id).buffer; if(b) playBuffer(b,{vol,rate:rate*(.965+Math.random()*.07),at});
 }
 // once a frame: motors and hums follow what the gun does
 function soundStep(){
   if(!sound.ctx||window.manual) return; const c=sound.ctx, t=c.currentTime, set=(p,v)=>p.setTargetAtTime(sound.on?v:0,t,.03), s=gun.def.spin?gun.spin:0;
-  sound.motor.frequency.setTargetAtTime(60+s*330,t,.03); sound.motor2.frequency.setTargetAtTime(31+s*166,t,.03); set(sound.motorGain.gain,s>0?.035+s*.075:0);
-  set(sound.hum.gain,gun.def.id==='rod'&&me.draw<=0&&gun.rounds>0?.10:0); const f=flying.find(q=>q.kind==='burning'||q.kind==='flare'||q.kind==='rocket'); set(sound.fizz.gain,f?(f.kind==='rocket'?.5:.16)/(1+f.pos.distanceTo(camera.position)**2/160):0);
+  sound.motor.frequency.setTargetAtTime(60+s*330,t,.03); sound.motor2.frequency.setTargetAtTime(31+s*166,t,.03); const wb=srcOf('whine')&&loadSound(srcOf('whine'),'whine').buffer; if(!sound.whine&&wb){ const w=sound.whine=c.createBufferSource(); w.buffer=wb; w.loop=true; sound.whineGain=c.createGain(); sound.whineGain.gain.value=0; w.connect(sound.whineGain).connect(sound.out); w.start(); }
+  // M134: the gun's roar is one loop while rounds leave, then a cool-down tail (research: never per-round rifle shots)
+  const lb=srcOf('mgLoop')&&loadSound(srcOf('mgLoop'),'mgLoop').buffer; if(lb&&!sound.mg){ const n=sound.mg=c.createBufferSource(); n.buffer=lb; n.loop=true; sound.mgGain=c.createGain(); sound.mgGain.gain.value=0; n.connect(sound.mgGain).connect(sound.out); n.start(); }
+  if(sound.mg){ const firing=performance.now()<(sound.mgUntil||0); sound.mgGain.gain.setTargetAtTime(sound.on&&firing?.9:0,t,.02); if(sound.mgWas&&!firing) hear('mgTail',{vol:.8}); sound.mgWas=firing; }
+  if(sound.whine){ sound.whine.playbackRate.setTargetAtTime(.55+.45*s,t,.05); set(sound.whineGain.gain,s>0?.25+.45*s:0); } set(sound.motorGain.gain,0);
+  set(sound.hum.gain,0); const f=flying.find(q=>q.kind==='burning'||q.kind==='flare'||q.kind==='rocket'); set(sound.fizz.gain,f?(f.kind==='rocket'?.5:.16)/(1+f.pos.distanceTo(camera.position)**2/160):0);
 }
 const play={
-  shot(g,own=true,at){ const id=g.now.gl?'gl':g.heavyDart?'dartgas':g.has('quiet')?g.def.id+':quiet':g.def.id; hear(id,{vol:own?(g.def.perTick?.5:1):.5,at}); },
+  shot(g,own=true,at){ if(!sound.on||window.manual) return; if(g.def.id==='m134'&&srcOf('mgLoop')){ sound.mgUntil=performance.now()+140; return; }
+    if(!g.heavyDart&&bankShot(g.now.gl?'gl':g.def.id,!g.now.gl&&g.has('quiet'),{vol:own?1:.5,at})) return;
+    const id=g.now.gl?'gl':g.heavyDart?'dartgas':g.has('quiet')?g.def.id+':quiet':g.def.id; hear(id,{vol:own?(g.def.perTick?.5:1):.5,at}); },
   click(){ hear('dry'); }, load(){ hear('latch',{vol:.6}); }, clunk(){ hear('jam'); }, boom(at,big){ hear(big?'boom':'boomSmall',{vol:1.3,at}); }, zap(at){ hear('shock',{at,gap:.05}); }, good(){ hear('good'); }, hiss(){ hear('hiss'); }, hurt(){ hear('pain',{gap:.08}); },
   hit(){ hear('hit',{vol:.55,gap:.045}); }, head(){ hear('head',{vol:.6,gap:.045}); }, kill(){ hear('kill',{vol:.8}); }, clank(){ hear('clank',{vol:.6,gap:.04}); }, dart(){ hear('stick',{vol:.8}); }};
