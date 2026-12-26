@@ -129,6 +129,7 @@
             "net.dumbcode.projectnublar.clientgametest.BakeCacheClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CrowdCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CrowdRegularWorldClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.CrowdProfileClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.LabCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.HerdTravelCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CrowdFlatWorldClientGameTest",

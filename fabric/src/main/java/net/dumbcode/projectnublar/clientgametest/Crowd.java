@@ -45,6 +45,10 @@ final class Crowd {
     private static final double ROW_BLOCKS = 2.8;
     private static final double NORTH = -16;
 
+    private static final int GIANT_COLUMNS = 10;
+    private static final double GIANT_COLUMN_BLOCKS = 7;
+    private static final double GIANT_ROW_BLOCKS = 4;
+
     // The Triceratops stand between the camera and the rows.
     private static final int HORN_COLUMNS = 8;
     private static final double HORN_COLUMN_BLOCKS = 6.5;
@@ -90,6 +94,30 @@ final class Crowd {
                                                         * COLUMN_BLOCKS,
                                         EggScene.FLOOR_Y,
                                         NORTH + number / COLUMNS * ROW_BLOCKS)));
+    }
+
+    /**
+     * Returns unedited adult Brachiosaurus in ten columns, in the space of the rows. They are so
+     * large that they stand in one another.
+     */
+    static List<Animal> giants(int count) {
+        return numbered(
+                0,
+                count,
+                number -> {
+                    Gender sex = number % 2 == 0 ? Gender.FEMALE : Gender.MALE;
+                    double column = number % GIANT_COLUMNS - (GIANT_COLUMNS - 1) / 2.0;
+                    DinoData genome =
+                            coloured(Body.BRACHIOSAURUS, sex, number, COLOURS)
+                                    .withVariation(rolled(Optional.empty(), false));
+                    return new Animal(
+                            Body.BRACHIOSAURUS,
+                            genome,
+                            new Vec3(
+                                    MIDDLE.x + column * GIANT_COLUMN_BLOCKS,
+                                    EggScene.FLOOR_Y,
+                                    NORTH + number / GIANT_COLUMNS * GIANT_ROW_BLOCKS));
+                });
     }
 
     /** Returns 24 unedited Triceratops: one of each sex, horn set and horn colour. */

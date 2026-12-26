@@ -44,6 +44,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What a frame costs with a herd in view and without it, on one computer: the comparison of {@code
@@ -181,6 +182,35 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             StillAnimalScene scene = new StillAnimalScene(context, world);
             asThePlayer(scene, clearing(scene), "REGULAR WORLD");
         }
+    }
+
+    /**
+     * 100 Gallimimus and 100 Brachiosaurus in a regular world with every setting at its most, for
+     * {@link CrowdProfileClientGameTest}.
+     *
+     * @param recorder records what the render thread does in a stage that repeats a timed one
+     */
+    static void profile(ClientGameTestContext context, Recorder recorder) {
+        try (Restore _ = FramePerformance.fixedSettings(context);
+                TestSingleplayerContext world = createRegularWorld(context)) {
+            StillAnimalScene scene = new StillAnimalScene(context, world);
+            Vec3 shift = clearing(scene);
+            scene.eggs.input.command("time set 1000");
+            scene.eggs.input.command("weather clear");
+            Run run = new Run(scene, shift, true);
+            try (Restore _ = scene.noHud();
+                    Restore _ = scene.eggs.processor.window(LARGE_WINDOW);
+                    Restore _ = FramePerformance.mostGraphics(context)) {
+                run.profile(recorder);
+            }
+        }
+    }
+
+    /** Records the render thread. */
+    @FunctionalInterface
+    interface Recorder {
+        /** Starts a recording of this name; the restore ends it. */
+        Restore start(String name);
     }
 
     /** The herds in the flat world, for {@link CrowdFlatWorldClientGameTest}. */
@@ -446,6 +476,43 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             clearDinosaurs();
         }
 
+        /**
+         * Times each crowd as it stands and as it walks. The view of the standing one comes again
+         * in a small window, where the graphics card has a quarter of the work.
+         */
+        void profile(Recorder recorder) {
+            FramePerformance.logSettings(this.context, "the profile");
+            lookAtCrowd();
+            try (FramePerformance frames = timer()) {
+                settled(frames, "empty floor, first", 0);
+                for (Body body : List.of(Body.GALLIMIMUS, Body.BRACHIOSAURUS)) {
+                    String name = body.name().toLowerCase(Locale.ROOT);
+                    add(
+                            body == Body.GALLIMIMUS
+                                    ? Crowd.rows(0, UNEDITED, false)
+                                    : Crowd.giants(UNEDITED));
+                    this.context.waitTicks(SKIN_TICKS);
+                    settled(frames, UNEDITED + " " + name + " settled", UNEDITED);
+                    ClientGameTestScreenshots.capture(this.context, "profile_" + name);
+                    try (Restore _ = this.scene.eggs.processor.window(Crowd.WINDOW)) {
+                        settled(frames, UNEDITED + " " + name + " settled, 720p", UNEDITED);
+                    }
+                    try (Restore _ = recorder.start(name + "_settled")) {
+                        settled(frames, UNEDITED + " " + name + " settled, recorded", UNEDITED);
+                    }
+                    walking(frames, body, UNEDITED, recorder);
+                    clearDinosaurs();
+                    settled(frames, "empty floor, after " + name, 0);
+                }
+                try (Restore _ = this.scene.eggs.processor.window(Crowd.WINDOW)) {
+                    settled(frames, "empty floor, 720p", 0);
+                }
+                try (Restore _ = recorder.start("empty")) {
+                    settled(frames, "empty floor, recorded", 0);
+                }
+            }
+        }
+
         void crowds() {
             FramePerformance.logSettings(this.context, "the crowds");
             lookAtCrowd();
@@ -456,13 +523,13 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 if (this.isLow) {
                     ClientGameTestScreenshots.capture(
                             this.context, (isFlat() ? "f24_flat" : "f24_regular") + "_world");
-                    walking(frames, UNEDITED);
+                    walking(frames, Body.GALLIMIMUS, UNEDITED, null);
                 }
                 clearDinosaurs();
                 add(Crowd.rows(0, EDITED, true));
                 settled(frames, EDITED + " edited settled", EDITED);
                 if (this.isLow) {
-                    walking(frames, EDITED);
+                    walking(frames, Body.GALLIMIMUS, EDITED, null);
                 }
                 clearDinosaurs();
             }
@@ -471,8 +538,11 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         /**
          * Times the animals that are there while they walk about with their AI on. Each one gets a
          * new place in the clearing when it has none to go to.
+         *
+         * @param recorder records a second walk after the timed one, or null for none
          */
-        private void walking(FramePerformance frames, int animals) {
+        private void walking(
+                FramePerformance frames, Body body, int animals, @Nullable Recorder recorder) {
             wake(animals, "for the first time");
             Vec3 middle = Crowd.MIDDLE.add(this.shift);
             AtomicBoolean isOver = new AtomicBoolean();
@@ -484,7 +554,11 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             });
             try {
                 this.context.waitTicks(WALK_TICKS);
-                String name = animals + " Gallimimus that walk about";
+                boolean isHerd = body == Body.GALLIMIMUS;
+                String name =
+                        animals + (isHerd ? " Gallimimus" : " Brachiosaurus") + " that walk about";
+                // The giants stand in one another's way.
+                int fewestWalkers = isHerd ? animals / 2 : 0;
                 Map<UUID, Vec3> starts = this.context.computeOnClient(_ -> places());
                 this.context.runOnClient(_ -> ServerPace.restart());
                 frames.moving(
@@ -494,9 +568,23 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                         animals / 2,
                         () -> walkers(starts) + " of " + animals + " walked; " + ServerPace.text());
                 ClientGameTestScreenshots.capture(
-                        this.context, (isFlat() ? "f24_flat" : "f24_regular") + "_walk_" + animals);
+                        this.context,
+                        (isFlat() ? "f24_flat" : "f24_regular")
+                                + "_walk_"
+                                + animals
+                                + (isHerd ? "" : "_giants"));
                 int walked = this.context.computeOnClient(_ -> walkers(starts));
-                require(walked >= animals / 2, "Only " + walked + " of " + animals + " walked");
+                require(walked >= fewestWalkers, "Only " + walked + " of " + animals + " walked");
+                if (recorder != null) {
+                    try (Restore _ = recorder.start(body.name().toLowerCase(Locale.ROOT) + "_walk")) {
+                        frames.moving(
+                                name + ", recorded",
+                                (_, count) -> count >= WALK_FRAMES,
+                                animals / 2,
+                                () -> "");
+                    }
+                    return;
+                }
                 setAi(false);
                 this.context.waitTicks(STOP_TICKS);
                 wake(animals, "after a stop of " + STOP_TICKS + " ticks");
@@ -593,7 +681,10 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
 
         private FramePerformance timer() {
             List<EntityType<?>> animals =
-                    List.of(Body.GALLIMIMUS.type(), Body.DILOPHOSAURUS.type());
+                    List.of(
+                            Body.GALLIMIMUS.type(),
+                            Body.DILOPHOSAURUS.type(),
+                            Body.BRACHIOSAURUS.type());
             return FramePerformance.start(this.context, animals);
         }
 

@@ -75,6 +75,10 @@ import org.jetbrains.annotations.Nullable;
  *       that cannot run the ticks alone in time.
  *   <li><b>client tick</b>: the part of the frame that a client tick takes, over the frames that
  *       had one, and how many those are.
+ *   <li><b>before the screen</b>: the part of the frame from the start of the extraction to the
+ *       hand-over of the picture. What is missing to the whole frame, but for the tick, is the wait
+ *       for the graphics card and its driver. A frame in which it is short is held up by the
+ *       processor.
  *   <li><b>dinosaurs</b>: the part of the frame that the render thread spends in the renderer of
  *       the animals: to ask whether each is in view, to extract its state, to submit it and to
  *       write its vertices. What the graphics card or its driver does with them is not in it.
@@ -653,6 +657,9 @@ final class FramePerformance implements AutoCloseable {
         }
         long wait = this.tickNanos > this.tasksNanos ? this.tickNanos - this.tasksNanos : 0;
         this.stage.addTick(this.tickedNanos);
+        // The game knows it at the end of a frame, so it is that of the frame before.
+        this.stage.beforeScreen[this.stage.frames % this.stage.beforeScreen.length] =
+                client.getFrameTimeNs();
         this.stage.add(
                 now - this.resumedNanos - wait,
                 wait,
@@ -711,6 +718,10 @@ final class FramePerformance implements AutoCloseable {
         private long[] whole = new long[FIRST_ROOM];
         private long[] waits = new long[FIRST_ROOM];
         private long[] ticks = new long[FIRST_ROOM];
+
+        /** Of the last frames only: enough for its median. */
+        private final long[] beforeScreen = new long[FIRST_ROOM];
+
         private long[] animals = new long[FIRST_ROOM];
         private long[] passes = new long[FIRST_ROOM];
         private final long[] parts = new long[3];
@@ -779,6 +790,11 @@ final class FramePerformance implements AutoCloseable {
             if (this.ticked > 0) {
                 line.append(" of ").append(times(this.ticks, this.ticked));
             }
+            line.append("; before the screen ")
+                    .append(
+                            times(
+                                    this.beforeScreen,
+                                    Math.min(this.frames, this.beforeScreen.length)));
             long drawn = sorted(this.passes, this.frames)[this.frames / 2];
             if (drawn > 0) {
                 line.append("; dinosaurs ").append(times(this.animals, this.frames));
