@@ -24,7 +24,8 @@ import org.joml.Vector3f;
  * <p>The pivot and the rotation of a cube never change, so they are in the numbers. The six faces
  * of a cube share its eight corners, so each corner goes through the matrix of the bone once.
  *
- * <p>Render thread only.
+ * <p>A mesh never changes, so any thread may use {@link #put}. {@link #write} is for the render
+ * thread only.
  */
 final class CubeMesh {
     private static final int CORNERS = 4;
@@ -91,49 +92,96 @@ final class CubeMesh {
         if (this.corners.length == 0) {
             return;
         }
-        float[] at = turn(pose.pose());
-        Matrix3f turn = pose.normal();
-        long block = 0;
-        int abgr = 0;
-        if (EntityVertices.canWrite(buffer, this.corners.length)) {
-            block = EntityVertices.begin((BufferBuilder) buffer, this.corners.length);
-            abgr = ARGB.toABGR(colour);
+        if (turned.length < this.points.length) {
+            turned = new float[this.points.length];
         }
+        if (EntityVertices.canWrite(buffer, this.corners.length)) {
+            long block = EntityVertices.begin((BufferBuilder) buffer, this.corners.length);
+            put(pose, block, light, overlay, ARGB.toABGR(colour), turned);
+        } else {
+            add(pose, buffer, light, overlay, colour);
+        }
+    }
+
+    /** Returns how many vertices the cubes have. */
+    int vertices() {
+        return this.corners.length;
+    }
+
+    /** Returns how much room {@link #put} needs for the points. */
+    int pointNumbers() {
+        return this.points.length;
+    }
+
+    /**
+     * Writes the vertices of the cubes into a block of memory, as {@link EntityVertices} lays them
+     * out.
+     *
+     * @param pose the pose of the bone
+     * @param block the address, with room for {@link #vertices}
+     * @param light the packed light
+     * @param overlay the packed overlay
+     * @param abgr the colour of each vertex ({@link ARGB#toABGR})
+     * @param at room for {@link #pointNumbers}; its values do not matter
+     */
+    void put(PoseStack.Pose pose, long block, int light, int overlay, int abgr, float[] at) {
+        turn(pose.pose(), at);
+        Matrix3f turn = pose.normal();
+        long to = block;
         int vertex = 0;
         for (int face = 0; face < this.flatAxes.length; face++) {
             float x = this.normals[face * AXES];
             float y = this.normals[face * AXES + 1];
             float z = this.normals[face * AXES + 2];
-            float normalX = turn.m00() * x + turn.m10() * y + turn.m20() * z;
-            float normalY = turn.m01() * x + turn.m11() * y + turn.m21() * z;
-            float normalZ = turn.m02() * x + turn.m12() * y + turn.m22() * z;
-            // GeckoLib's RenderUtil.fixInvertedFlatCube.
             int flat = this.flatAxes[face];
-            if (flat != 0) {
-                normalX = (flat & FLAT_X) == 0 ? normalX : Math.abs(normalX);
-                normalY = (flat & FLAT_Y) == 0 ? normalY : Math.abs(normalY);
-                normalZ = (flat & FLAT_Z) == 0 ? normalZ : Math.abs(normalZ);
-            }
-
+            int normal =
+                    EntityVertices.packNormal(
+                            upright(turn.m00() * x + turn.m10() * y + turn.m20() * z, flat, FLAT_X),
+                            upright(turn.m01() * x + turn.m11() * y + turn.m21() * z, flat, FLAT_Y),
+                            upright(
+                                    turn.m02() * x + turn.m12() * y + turn.m22() * z,
+                                    flat,
+                                    FLAT_Z));
             int end = vertex + CORNERS;
-            if (block != 0) {
-                int normal = EntityVertices.packNormal(normalX, normalY, normalZ);
-                for (; vertex < end; vertex++) {
-                    int point = this.corners[vertex];
-                    EntityVertices.put(
-                            block + (long) vertex * EntityVertices.BYTES,
-                            at[point],
-                            at[point + 1],
-                            at[point + 2],
-                            abgr,
-                            this.uvs[vertex * 2],
-                            this.uvs[vertex * 2 + 1],
-                            overlay,
-                            light,
-                            normal);
-                }
-                continue;
+            for (; vertex < end; vertex++) {
+                int point = this.corners[vertex];
+                EntityVertices.put(
+                        to,
+                        at[point],
+                        at[point + 1],
+                        at[point + 2],
+                        abgr,
+                        this.uvs[vertex * 2],
+                        this.uvs[vertex * 2 + 1],
+                        overlay,
+                        light,
+                        normal);
+                to += EntityVertices.BYTES;
             }
+        }
+    }
+
+    /** GeckoLib's {@code RenderUtil.fixInvertedFlatCube}, for one axis of a normal. */
+    private static float upright(float part, int flatAxes, int axis) {
+        return (flatAxes & axis) == 0 ? part : Math.abs(part);
+    }
+
+    /** Adds the vertices one by one, to a buffer that takes no block. */
+    private void add(
+            PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int colour) {
+        float[] at = turned;
+        turn(pose.pose(), at);
+        Matrix3f turn = pose.normal();
+        int vertex = 0;
+        for (int face = 0; face < this.flatAxes.length; face++) {
+            float x = this.normals[face * AXES];
+            float y = this.normals[face * AXES + 1];
+            float z = this.normals[face * AXES + 2];
+            int flat = this.flatAxes[face];
+            float normalX = upright(turn.m00() * x + turn.m10() * y + turn.m20() * z, flat, FLAT_X);
+            float normalY = upright(turn.m01() * x + turn.m11() * y + turn.m21() * z, flat, FLAT_Y);
+            float normalZ = upright(turn.m02() * x + turn.m12() * y + turn.m22() * z, flat, FLAT_Z);
+            int end = vertex + CORNERS;
             for (; vertex < end; vertex++) {
                 int point = this.corners[vertex];
                 buffer.addVertex(
@@ -152,12 +200,8 @@ final class CubeMesh {
         }
     }
 
-    private float[] turn(Matrix4f pose) {
+    private void turn(Matrix4f pose, float[] to) {
         float[] from = this.points;
-        if (turned.length < from.length) {
-            turned = new float[from.length];
-        }
-        float[] to = turned;
         // Read once: the compiler cannot know that the writes leave the matrix alone.
         float m00 = pose.m00();
         float m01 = pose.m01();
@@ -179,7 +223,6 @@ final class CubeMesh {
             to[i + 1] = m01 * x + m11 * y + m21 * z + m31;
             to[i + 2] = m02 * x + m12 * y + m22 * z + m32;
         }
-        return to;
     }
 
     private static float[] toFloats(List<Float> numbers) {

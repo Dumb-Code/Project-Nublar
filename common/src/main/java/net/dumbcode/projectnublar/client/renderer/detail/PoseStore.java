@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>It keeps nine numbers for each bone of one model, by the bone's index: scale, translation and
  * rotation. It copies values and never keeps a {@link BoneSnapshot}, because all animals of a model
- * share its bones. Not thread-safe: only the render thread uses an instance.
+ * share its bones. Not thread-safe: one thread at a time uses an instance.
  */
 public final class PoseStore {
     /** Scale, translation and rotation, each on three axes. */
@@ -68,6 +68,15 @@ public final class PoseStore {
     }
 
     /**
+     * Tells if a pose is stored for a bone.
+     *
+     * @param bone the bone's index in the model of the last {@link #begin}
+     */
+    public boolean has(int bone) {
+        return bone < stored.length && stored[bone];
+    }
+
+    /**
      * Copies the stored values of a bone into a snapshot.
      *
      * @param bone the bone's index in the model of the last {@link #begin}
@@ -75,7 +84,7 @@ public final class PoseStore {
      * @return {@code false} when nothing is stored for this bone
      */
     public boolean load(int bone, BoneSnapshot into) {
-        if (bone >= stored.length || !stored[bone]) {
+        if (!has(bone)) {
             return false;
         }
         int first = bone * VALUES_PER_BONE;

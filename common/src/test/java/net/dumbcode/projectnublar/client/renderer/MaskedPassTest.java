@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.renderer;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -32,12 +33,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.GlowRig;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
@@ -411,6 +415,166 @@ class MaskedPassTest {
         assertEquals(wanted, animal.body());
     }
 
+    // The bodies that other threads pose (PosedBody).
+
+    private static final List<String> SPECIES =
+            List.of(
+                    "brachiosaurus",
+                    "dilophosaurus",
+                    "gallimimus",
+                    "triceratops",
+                    "tyrannosaurus_rex",
+                    "velociraptor");
+
+    /** Equal, not nearly equal: the player must not see which thread did the work. */
+    @Test
+    void aPosedBodyHasTheVerticesOfTheWalkToTheLastBit() throws IOException {
+        for (String species : SPECIES) {
+            BakedGeoModel model = this.rig.shippedModel(species);
+            Animal animal = new Animal(model, bones -> bendAll(model, bones));
+            GlowMasks.Pass mask = maskOf(model, "head1", "neck1", "crestMale4", "crestFemale5");
+
+            List<Vertex> body = animal.body();
+            Waiting posed = animal.submitPosed(null);
+            Waiting posedMask = animal.submitPosed(mask);
+            animal.startPosed();
+
+            assertEquals(body, posed.draw(), species);
+            assertEquals(body, posed.draw(), species + ", drawn again");
+            if (!mask.bones().isBad()) {
+                assertEquals(animal.masked(mask), posedMask.draw(), species + ", a mask");
+            }
+            FrameCount.next();
+        }
+    }
+
+    @Test
+    void aPosedBodyGoesIntoABufferOfTheGameAsOneBlockWithTheSameBytes() throws IOException {
+        for (String species : SPECIES) {
+            BakedGeoModel model = this.rig.shippedModel(species);
+            Animal animal = new Animal(model, bones -> bendAll(model, bones));
+
+            byte[] posed =
+                    bytesOf(buffer -> {
+                        animal.drawPosed(buffer);
+                        // The first body of a kind may have no block yet.
+                        FrameCount.next();
+                        animal.drawPosed(buffer);
+                        assertEquals(0, buffer.singles, species);
+                    });
+            byte[] walked =
+                    bytesOf(buffer -> {
+                        animal.drawBody(buffer);
+                        animal.drawBody(buffer);
+                    });
+
+            assertArrayEquals(walked, posed, species);
+            FrameCount.next();
+        }
+    }
+
+    /** Each has a pose of its own, and the threads work on many at once. */
+    @Test
+    void aHerdOfPosedBodiesKeepsItsPosesApart() throws IOException {
+        BakedGeoModel model = this.rig.shippedModel("gallimimus");
+        CubeMeshes meshes = new CubeMeshes();
+        DrawnBones bones = DrawnBones.of(model, meshes);
+        List<Animal> herd = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            float turn = i / 100F;
+            herd.add(new Animal(
+                    model,
+                    meshes,
+                    bones,
+                    snapshots -> snapshots.ifPresent("neck1", bone -> bone.setRotX(turn))));
+        }
+        List<List<Vertex>> wanted = herd.stream().map(Animal::body).toList();
+        assertNotEquals(wanted.get(1), wanted.get(2));
+
+        for (int frame = 0; frame < 20; frame++) {
+            List<Waiting> waiting = new ArrayList<>();
+            for (Animal animal : herd) {
+                waiting.add(animal.submitPosed(null));
+                animal.startPosed();
+            }
+            for (int i = 0; i < herd.size(); i++) {
+                assertEquals(wanted.get(i), waiting.get(i).draw(), "animal " + i);
+            }
+            FrameCount.next();
+        }
+    }
+
+    /** A body that no draw waits for must not work on into the next frame. */
+    @Test
+    void theEndOfTheFrameWaitsForAPosedBodyThatWasNeverDrawn() {
+        AtomicInteger poses = new AtomicInteger();
+        Animal animal = new Animal(this.chain, _ -> poses.incrementAndGet());
+        animal.submitPosed(null);
+        animal.startPosed();
+        FrameCount.next();
+        assertEquals(1, poses.get());
+    }
+
+    /** With a shader pack a shadow draws the same animal again. Both change its last pose. */
+    @Test
+    void twoPosedBodiesOfOneAnimalNeverWorkAtTheSameTime() {
+        DrawnSkin drawn = new DrawnSkin();
+        AtomicInteger atWork = new AtomicInteger();
+        AtomicInteger most = new AtomicInteger();
+        for (int frame = 0; frame < 200; frame++) {
+            for (int view = 0; view < 2; view++) {
+                Animal animal =
+                        new Animal(
+                                this.chain,
+                                _ -> {
+                                    most.accumulateAndGet(atWork.incrementAndGet(), Math::max);
+                                    LockSupport.parkNanos(1000);
+                                    atWork.decrementAndGet();
+                                });
+                animal.drawn = drawn;
+                animal.submitPosed(null);
+                animal.startPosed();
+            }
+            FrameCount.next();
+        }
+        assertEquals(1, most.get());
+    }
+
+    @Test
+    void aPoserThatFailsHidesItsAnimalForThisFrameOnly() {
+        boolean[] fails = {true};
+        Animal animal =
+                new Animal(
+                        this.chain,
+                        bones -> {
+                            turned(bones);
+                            if (fails[0]) {
+                                throw new IllegalStateException("a fault in a clip");
+                            }
+                        });
+        List<String> lines =
+                BakerRig.linesOf(() -> {
+                    Waiting body = animal.submitPosed(null);
+                    animal.startPosed();
+                    assertEquals(List.of(), body.draw());
+                });
+        assertEquals("Cannot pose an animal", lines.getFirst(), lines::toString);
+        FrameCount.next();
+
+        fails[0] = false;
+        Waiting body = animal.submitPosed(null);
+        animal.startPosed();
+        assertEquals(5 * VERTICES_PER_CUBE, body.draw().size());
+        FrameCount.next();
+    }
+
+    private static void bendAll(BakedGeoModel model, BoneSnapshots bones) {
+        hide(bones, "crestFemale1");
+        for (String bone : model.boneLookup().get().keySet()) {
+            bones.ifPresent(bone, MaskedPassTest::bent);
+        }
+    }
+
     private static void assertSameVertices(List<Vertex> wanted, List<Vertex> drawn, String what) {
         assertTrue(!wanted.isEmpty(), what);
         assertEquals(wanted.size(), drawn.size(), what);
@@ -501,9 +665,24 @@ class MaskedPassTest {
     /** One animal in one frame. It draws nothing on a screen. */
     private static final class Animal {
         private final RenderPassInfo<GeoRenderState.Impl> pass;
-        private final CubeMeshes meshes = new CubeMeshes();
+        private final CubeMeshes meshes;
+        private final DrawnBones bones;
+        private final Consumer<BoneSnapshots> pose;
+        private @Nullable DrawnSkin drawn;
+        private @Nullable PosedBody posed;
 
         private Animal(BakedGeoModel model, Consumer<BoneSnapshots> pose) {
+            this(model, new CubeMeshes(), null, pose);
+        }
+
+        private Animal(
+                BakedGeoModel model,
+                CubeMeshes meshes,
+                @Nullable DrawnBones bones,
+                Consumer<BoneSnapshots> pose) {
+            this.meshes = meshes;
+            this.bones = bones == null ? DrawnBones.of(model, meshes) : bones;
+            this.pose = pose;
             this.pass =
                     RenderPassInfo.create(
                             new BareRenderer(model, pose),
@@ -526,6 +705,35 @@ class MaskedPassTest {
             poses.popPose();
         }
 
+        /** As {@link #submit}, with a body that another thread poses after {@link #startPosed}. */
+        private Waiting submitPosed(GlowMasks.@Nullable Pass mask) {
+            inPlace(() -> {
+                if (this.posed == null) {
+                    this.posed =
+                            PosedBody.of(
+                                    this.bones,
+                                    this.pass.poseStack().last(),
+                                    this.pose,
+                                    this.drawn,
+                                    LIGHT,
+                                    OVERLAY,
+                                    COLOUR);
+                }
+            });
+            return submit(mask);
+        }
+
+        private void startPosed() {
+            this.posed.start();
+            this.posed = null;
+        }
+
+        private void drawPosed(VertexConsumer buffer) {
+            Waiting body = submitPosed(null);
+            startPosed();
+            body.renderer().render(body.pose(), buffer);
+        }
+
         /** Submits a mask, or with null the whole body. */
         private Waiting submit(GlowMasks.@Nullable Pass mask) {
             List<Waiting> submitted = new ArrayList<>();
@@ -535,6 +743,7 @@ class MaskedPassTest {
                             collector(submitted),
                             null,
                             this.meshes,
+                            this.posed,
                             mask,
                             LIGHT,
                             OVERLAY,

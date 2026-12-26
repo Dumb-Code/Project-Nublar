@@ -53,6 +53,9 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
      */
     private @Nullable CubeMeshes meshes;
 
+    /** The animal with its bones in place already, or null to walk them here. */
+    private @Nullable PosedBody body;
+
     private @Nullable VertexConsumer buffer;
     private int light;
     private int overlay;
@@ -67,6 +70,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
      * @param tasks takes the draw, in the order that the caller picked
      * @param type the render type, with the texture of the mask
      * @param meshes the cubes of the bones
+     * @param body the animal with its bones in place, or null: then this draw poses it
      * @param mask the mask, or null for the whole body
      * @param light the packed light
      * @param overlay the packed overlay, for the red of a hurt animal
@@ -77,6 +81,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
             OrderedSubmitNodeCollector tasks,
             RenderType type,
             CubeMeshes meshes,
+            @Nullable PosedBody body,
             GlowMasks.@Nullable Pass mask,
             int light,
             int overlay,
@@ -92,6 +97,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
         draw.pass = pass;
         draw.mask = mask;
         draw.meshes = meshes;
+        draw.body = body;
         draw.light = light;
         draw.overlay = overlay;
         draw.colour = colour;
@@ -102,6 +108,10 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
     @Override
     public void render(PoseStack.Pose pose, VertexConsumer buffer) {
         RenderPassInfo<?> animal = Objects.requireNonNull(this.pass);
+        if (this.body != null) {
+            this.body.draw(drawnBones(), buffer, this.light, this.overlay, this.colour);
+            return;
+        }
         PoseStack poses = animal.poseStack();
         this.buffer = buffer;
         poses.pushPose();
@@ -122,20 +132,29 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
             draw.pass = null;
             draw.mask = null;
             draw.meshes = null;
+            draw.body = null;
             draw.next = free;
             free = draw;
         }
     }
 
+    /** Returns the bones that this draw shows, or null for the whole model. */
+    private @Nullable BoneMask drawnBones() {
+        GlowMasks.Pass drawn = this.mask;
+        if (drawn == null) {
+            return null;
+        }
+        if (drawn.bones().isBad()) {
+            RenderNotices.once(RenderNotices.Reason.BAD_MASK, drawn.texture().getPath());
+            return null;
+        }
+        return drawn.bones();
+    }
+
     /** Walks the bones, while GeckoLib holds them in the pose of the animal. */
     @Override
     public void run() {
-        GlowMasks.Pass drawn = this.mask;
-        boolean isWholeModel = drawn == null || drawn.bones().isBad();
-        if (drawn != null && isWholeModel) {
-            RenderNotices.once(RenderNotices.Reason.BAD_MASK, drawn.texture().getPath());
-        }
-        BoneMask bones = isWholeModel ? null : drawn.bones();
+        BoneMask bones = drawnBones();
         RenderPassInfo<?> animal = Objects.requireNonNull(this.pass);
         for (GeoBone bone : animal.model().topLevelBones()) {
             walk(animal, bones, bone);

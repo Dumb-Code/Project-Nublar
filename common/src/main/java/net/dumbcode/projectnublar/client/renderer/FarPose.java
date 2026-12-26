@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.client.renderer.detail.SeenDistance;
 import net.dumbcode.projectnublar.entity.dinosaur.RenderKeys;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.EntityDimensions;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The poses of a far herd, at a lower cost. A far animal takes a new pose from its clips only in
@@ -23,7 +24,10 @@ import net.minecraft.world.entity.EntityDimensions;
  *
  * <p>All animals of a model share its bones. So a pose is held as numbers of the animal ({@link
  * PoseStore}), and no object that GeckoLib made for a bone outlives its frame. Nothing here makes
- * an object per animal or frame. Render thread only.
+ * an object per animal or frame.
+ *
+ * <p>The decision is for the render thread only. {@link #pose} may run on another thread ({@link
+ * PosedBody}), on one thread at a time for each animal.
  */
 final class FarPose {
     /** What the animal of a render state remembers of its poses. */
@@ -38,9 +42,6 @@ final class FarPose {
 
     /** Stands for another model, to clear a {@link PoseStore}. */
     private static final Object NO_MODEL = new Object();
-
-    /** A stored pose of one bone on its way to the bone. */
-    private static final BoneSnapshot HELD = BoneSnapshot.create(null);
 
     private final Clips clips;
 
@@ -170,7 +171,7 @@ final class FarPose {
         pose.begin(pass.model(), bones.size());
         this.clips.pose(pass, snapshots);
         for (int i = 0; i < bones.size(); i++) {
-            BoneSnapshot moved = bones.get(i).frameSnapshot;
+            BoneSnapshot moved = movedOf(bones.get(i), snapshots);
             if (moved != null) {
                 pose.store(i, moved);
             }
@@ -178,16 +179,16 @@ final class FarPose {
         drawn.tookPose(isFirst);
     }
 
+    /** The pose that the clips gave a bone in this pass, or null when they did not move it. */
+    private static @Nullable BoneSnapshot movedOf(GeoBone bone, BoneSnapshots snapshots) {
+        return snapshots instanceof PosedBody body ? body.moved(bone) : bone.frameSnapshot;
+    }
+
     private static void hold(PoseStore pose, List<GeoBone> bones, BoneSnapshots snapshots) {
         for (int i = 0; i < bones.size(); i++) {
             // The store comes first: GeckoLib makes an object for each bone that it is asked for.
-            if (pose.load(i, HELD)) {
-                snapshots
-                        .get(bones.get(i))
-                        .setScale(HELD.getScaleX(), HELD.getScaleY(), HELD.getScaleZ())
-                        .setTranslation(
-                                HELD.getTranslateX(), HELD.getTranslateY(), HELD.getTranslateZ())
-                        .setRotation(HELD.getRotX(), HELD.getRotY(), HELD.getRotZ());
+            if (pose.has(i)) {
+                pose.load(i, snapshots.get(bones.get(i)));
             }
         }
     }

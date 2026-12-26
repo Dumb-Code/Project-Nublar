@@ -44,6 +44,9 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
     /** The cubes that the body draws. */
     private final CubeMeshes meshes;
 
+    /** The renderer, which holds the body of the animal that is submitted now. */
+    private final DinosaurRenderer dinosaurs;
+
     /**
      * Creates the layer.
      *
@@ -52,6 +55,7 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
     public DinoGlowLayer(DinosaurRenderer renderer) {
         super(renderer);
         this.meshes = renderer.meshes();
+        this.dinosaurs = renderer;
     }
 
     /**
@@ -115,6 +119,7 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
                     tasks.order(order),
                     RenderTypes.eyes(mask.texture()),
                     this.meshes,
+                    this.dinosaurs.posedBody(),
                     mask,
                     LightCoordsUtil.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY,

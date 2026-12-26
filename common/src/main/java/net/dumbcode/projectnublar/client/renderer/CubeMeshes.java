@@ -57,6 +57,7 @@ public final class CubeMeshes {
                 type,
                 this,
                 null,
+                null,
                 pass.packedLight(),
                 pass.packedOverlay(),
                 pass.renderColor());

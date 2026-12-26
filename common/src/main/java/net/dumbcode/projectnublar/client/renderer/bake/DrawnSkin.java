@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.renderer.bake;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.FutureTask;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.client.renderer.detail.PoseStore;
 import net.minecraft.resources.Identifier;
@@ -13,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * waits, the animal goes on with the old one, so a new colour never flashes.
  *
  * <p>A field of the animal, never a map entry, so it goes away with the animal. Not thread-safe:
- * only the render thread uses an instance.
+ * only the render thread uses an instance, but for the pose ({@link #pose}, {@link #samplesPose},
+ * {@link #tookPose}, {@link #swayStrength}). That belongs to {@link #poseWork} until it is done.
  */
 public final class DrawnSkin {
     /**
@@ -53,6 +55,7 @@ public final class DrawnSkin {
     private int swayBand;
     private float swayStrength = 1;
     private double swayAge;
+    private @Nullable FutureTask<?> poseWork;
 
     /** Creates the state of an animal of the world that has drawn nothing. */
     public DrawnSkin() {}
@@ -273,6 +276,19 @@ public final class DrawnSkin {
     }
 
     // The pose. The renderer decides when it changes; this class only remembers it.
+
+    /**
+     * Notes the work that takes the pose of the animal in this frame. The caller waits for it
+     * before the frame ends.
+     */
+    public void posesWith(FutureTask<?> work) {
+        this.poseWork = Objects.requireNonNull(work, "work");
+    }
+
+    /** Returns the work of the last {@link #posesWith}, or null before the first. */
+    public @Nullable FutureTask<?> poseWork() {
+        return this.poseWork;
+    }
 
     /** Returns the last pose of the animal. */
     public PoseStore pose() {

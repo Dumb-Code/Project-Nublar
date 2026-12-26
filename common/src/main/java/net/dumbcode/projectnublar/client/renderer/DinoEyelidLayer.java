@@ -31,6 +31,9 @@ public final class DinoEyelidLayer extends GeoRenderLayer<Dinosaur, Void, Living
     /** The cubes that the body draws. */
     private final CubeMeshes meshes;
 
+    /** The renderer, which holds the body of the animal that is submitted now. */
+    private final DinosaurRenderer dinosaurs;
+
     /**
      * Creates the layer.
      *
@@ -39,6 +42,7 @@ public final class DinoEyelidLayer extends GeoRenderLayer<Dinosaur, Void, Living
     public DinoEyelidLayer(DinosaurRenderer renderer) {
         super(renderer);
         this.meshes = renderer.meshes();
+        this.dinosaurs = renderer;
     }
 
     @Override
@@ -58,6 +62,7 @@ public final class DinoEyelidLayer extends GeoRenderLayer<Dinosaur, Void, Living
                     renderTasks.order(ORDER),
                     type,
                     this.meshes,
+                    this.dinosaurs.posedBody(),
                     lids,
                     renderPassInfo.packedLight(),
                     renderPassInfo.packedOverlay(),
