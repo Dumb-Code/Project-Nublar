@@ -1,0 +1,122 @@
+{
+ "tacz": {
+  "title": "TACZ (Timeless and Classics Zero)",
+  "from": "tacz-neoforge-1.21.1-1.2.0-hotfix2.jar on Modrinth",
+  "licence": "Modrinth lists GPL-3.0-only",
+  "note": "Several files carry Call of Duty names such as iw8_ and p05_."
+ },
+ "superbwarfare": {
+  "title": "Superb Warfare (Minecraft)",
+  "from": "Modrinth superb-warfare 0.8.9.2-hotfix, https://cdn.modrinth.com/data/Cd3DYqzn/versions/izD7dnxq/superbwarfare-0.8.9.2-hotfix-mc1.21.1-e0c2b27f.jar",
+  "licence": "GPL-3.0-only",
+  "note": "First-person (_1p) shots, _s = suppressed. sg is HK416, uts is AA-12, boar is NTW-20, at4 is RPG, marlin leverOut/pumpBack are whole lever/pump cycles. tubeDrop is a steel pipe drop."
+ },
+ "pointblank": {
+  "title": "Vic's Point Blank (Minecraft)",
+  "from": "Modrinth vics-point-blank 2.2.0, https://cdn.modrinth.com/data/og4KPYmA/versions/KSJXZ5GE/pointblank-fabric-26.1.2-2.2.0.jar",
+  "licence": "LicenseRef-All-Rights-Reserved (All Rights Reserved)",
+  "note": "Single-action reload pieces. sg is SL8, uts is Mossberg 590, boar is GM6 Lynx .50, gl is the MGL, tinkle is shell.ogg (guess from name). Reference listening only."
+ },
+ "jeg": {
+  "title": "Just Enough Guns / Overgunned (Minecraft)",
+  "from": "Modrinth just-enough-guns-neoforge 1.8.5, https://cdn.modrinth.com/data/dxTydNDF/versions/l3xdSjQl/jegn-1.8.5%2Bneoforge1.21.1.jar",
+  "licence": "GPL-2.0-only",
+  "note": "Generic gun classes, not named real guns. m134 is a light machine gun; lid sounds are the rocket launcher's."
+ },
+ "scorched": {
+  "title": "Scorched Guns 2 (Minecraft)",
+  "from": "Modrinth scorched-guns-2 0.5.5, https://cdn.modrinth.com/data/lDzXAiqs/versions/A57yER99/ScorchedGuns-0.5.5-1.20.1.jar",
+  "licence": "GPL-3.0-or-later",
+  "note": "Fictional gun names; matches to our guns are by class guess only."
+ },
+ "cgs": {
+  "title": "Create: Gunsmithing (Minecraft)",
+  "from": "Modrinth cgs 1.4.9, https://cdn.modrinth.com/data/7KCNsGPM/versions/AmBZCjMo/create-gunsmithing-1.21.1-1.4.9.jar",
+  "licence": "GPL-2.0-or-later",
+  "note": "Workshop-style guns; m134 is a gatling gun."
+ },
+ "jurassic": {
+  "title": "Jurassic Reborn (Minecraft)",
+  "from": "Modrinth jurassic-reborn 1.4.2, https://cdn.modrinth.com/data/3cnkUCbj/versions/C7jKLSZ8/jurassicreborn-1.4.2.jar",
+  "licence": "LicenseRef-All-Rights-Reserved (All Rights Reserved)",
+  "note": "The mod's sounds.json plays empty.ogg on its 'fire' event and fire.ogg on 'empty' (dart gun), so dan=empty.ogg and dry=fire.ogg. Fence shocks stand in for shock/crackle/rod. mag_click/slide_metal are machine sounds."
+ },
+ "jwcraft": {
+  "title": "Jurassic World Craft (Minecraft)",
+  "from": "Modrinth jurassic-world-craft 1.1.0, https://cdn.modrinth.com/data/L599avEq/versions/VZXwceD2/JurassicWorldCraft-1.20.1-1.1.0.jar",
+  "licence": "LicenseRef-All-Rights-Reserved (All Rights Reserved)",
+  "note": "electric.ogg only; its dart fire files appear to be the same as Jurassic Reborn's."
+ },
+ "soldat": {
+  "title": "OpenSoldat (open-source game)",
+  "from": "https://github.com/opensoldat/base (master)",
+  "licence": "CC BY 4.0",
+  "note": "2D shooter. sg is AK-74, m16 is Steyr AUG, boar is Barrett M82, marlin is a Ruger 77 (bolt rifle), at4 is M72 LAW. Converted from .wav."
+ },
+ "redeclipse": {
+  "title": "Red Eclipse (open-source game)",
+  "from": "https://github.com/redeclipse/sounds (master)",
+  "licence": "CC BY-SA 4.0 or later (repo readme default)",
+  "note": "Sci-fi arena shooter; weapons are not real firearms."
+ },
+ "assaultcube": {
+  "title": "AssaultCube (open-source game)",
+  "from": "https://github.com/assaultcube/AC (master), packages/audio/weapon",
+  "licence": "docs/package_copyrights.txt: recorded by makkE and/or reprocessed from royalty-free or free-to-modify samples (sources not kept); ric* from OpenArena, GPL",
+  "note": "Whole-reload files were left out (not single pieces)."
+ },
+ "xonotic": {
+  "title": "Xonotic (open-source game)",
+  "from": "https://gitlab.com/xonotic/xonotic-data.pk3dir (master), sound/weapons",
+  "licence": "GPL v3 or later (Xonotic COPYING)",
+  "note": "Sci-fi arena shooter; m134 is the Uzi."
+ },
+ "cc0": {
+  "title": "CC0 recordings (OpenGameArt)",
+  "from": "OpenGameArt packs listed in src/sounds/SOURCES.md (The Free Firearm Sound Library and others)",
+  "licence": "CC0 per SOURCES.md",
+  "note": "Cuts of real recordings, some speed-changed."
+ },
+ "dailysounds": {
+  "title": "DailySounds real foley (OpenGameArt)",
+  "from": "https://opengameart.org/content/real-foley-sfx-20-recorded-sounds",
+  "licence": "CC BY 4.0, credit DailySounds (dailysounds.org)",
+  "note": "Real recordings. rod is a plasma lighter arc, not a cattle prod."
+ },
+ "garyguns": {
+  "title": "Gary Guns gun handling (OpenGameArt, made for PARPG)",
+  "from": "https://opengameart.org/content/handling-guns",
+  "licence": "CC BY-SA 3.0",
+  "note": "Real firearm handling, cut from multi-take files using the pack's timing notes."
+ },
+ "flareignition": {
+  "title": "Flare ignition (OpenGameArt)",
+  "from": "https://opengameart.org/content/flare-ignition",
+  "licence": "CC0",
+  "note": "The uploader says it is a sped-up match strike. It is an ignition, not a pistol shot."
+ },
+ "bbc": {
+  "title": "BBC Sound Effects",
+  "from": "sound-effects.bbcrewind.co.uk: 07026057 lifeboat flare set off (flare), 07045161 arc welding machine striking an arc (rod), 07027162 .303 rifle bolt operated (boltBack, boltFwd)",
+  "licence": "RemArc licence: personal, educational and research use only",
+  "note": "The archive has no clean air rifle, dart gun or net gun recording."
+ },
+ "cod_mw2": {
+  "title": "Call of Duty: MW2 (2009)",
+  "from": "Weapon sound archive uploaded by the lead. m16=M4, sg=G36, spas=W1200, uts=M1014, marlin=Model 1887 lever shotgun, boar=Barrett, paratus=M14, m134 shot=M240, at4=RPG, gl=M203, flare=M79.",
+  "licence": "Commercial game audio, private reference only",
+  "note": "No dart gun, net gun, taser or electric rod in this set."
+ },
+ "cod_mw2022": {
+  "title": "Call of Duty: MW 2022",
+  "from": "Helldivers 2 sound-mod packs uploaded by the lead (Primaries, Secondaries, Supports, second folder). m16=M4, sg=M13B, spas=Bryson 800, uts=Lockwood 680, marlin=Lockwood Mk2 lever rifle, boar=Victus XMR, paratus=SO-14, m134=Minigun, at4=RPG-7, gl=SPW 40MM, dan=Stim Pistol, lind=Crossbow.",
+  "licence": "Commercial game audio, private reference only",
+  "note": "Clips are unnamed in the packs; the shot was picked by loudness and brightness, not by ear. Each weapon has several more variations and layers not shown here."
+ },
+ "lead": {
+  "title": "LEAD pack (Helldivers 2 mod)",
+  "from": "LEAD V11 sound-mod pack uploaded by the lead. m16=AR-23 Liberator slot, paratus=BR-14 Adjudicator, marlin=R-63 Diligence, m134=MG-206 heavy machine gun, spas=SG-8 Punisher, uts=SG-451 Cookout.",
+  "licence": "Third-party mod audio, private reference only",
+  "note": "The pack has no names; only the six weapons whose replaced clips could be told apart from the stock game are used. Picked by loudness and brightness, not by ear."
+ }
+}
