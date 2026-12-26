@@ -7,7 +7,16 @@
     "HerdTravelCostClientGameTest",
     "VehiclePerformanceClientGameTest"
   ],
-  "accepted": [],
+  "accepted": [
+    {
+      "stage": "100 Gallimimus settled",
+      "lead": "\"Accept it, post 0.0.36\" (2026-12-25), to the question about 87 to 99 fps with 100 dinosaurs in view at max settings"
+    },
+    {
+      "stage": "100 Gallimimus that walk about",
+      "lead": "\"Accept it, post 0.0.36\" (2026-12-25), to the question about 87 to 99 fps with 100 dinosaurs in view at max settings"
+    }
+  ],
   "stages": [
     {
       "name": "view of the herds, empty, REGULAR WORLD, FANCY",
