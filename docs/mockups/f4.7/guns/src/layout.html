@@ -14,7 +14,7 @@ button:hover:enabled{border-color:#a9b2bc}button:disabled{opacity:.45;cursor:def
 #mid{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-width:0}#stage{position:relative;background:#23262a;overflow:hidden;min-height:300px}
 #view,#hud{position:absolute;inset:0;width:100%;height:100%;display:block}#hud{image-rendering:pixelated}
 #start{position:absolute;left:50%;top:56%;transform:translateX(-50%);padding:10px 16px;background:rgba(14,17,20,.88);border:1px solid #59626b;border-radius:4px;pointer-events:none;text-align:center;line-height:1.5}
-#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#views,#tabs{display:flex;flex-wrap:wrap;gap:4px}#tabs{margin-bottom:10px}#mute{margin-left:auto}
+#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#views,#tabs{display:flex;flex-wrap:wrap;gap:4px}#tabs{margin-bottom:10px}#refill{margin-left:auto}
 .row{padding:7px 0;border-bottom:1px solid #2c3034}.row>strong{display:block;font-weight:550;margin-bottom:4px;color:#cfd6dc}.opts{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .note{margin:7px 0;color:#b8c0c8;font-size:13px}.dim{color:#98a2ab;font-size:12.5px}.live{color:#ffe3a0;margin:7px 0}.chip{border:1px dashed #555c63;border-radius:4px;padding:4px 8px;font-size:13px;color:#8d969e}.chip.on{color:#dfe5ea}
 label{display:block;padding:8px 0;border-bottom:1px solid #2c3034;color:#cfd6dc}output{float:right;color:#fff}input{width:100%;accent-color:#d8e6f2;margin-top:4px}
@@ -23,9 +23,9 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:t
 [hidden]{display:none!important}
 @media(max-width:1100px){main{grid-template-columns:1fr;height:auto}#stage{height:56vw;min-height:320px}aside{order:2}#side{order:3}#guns{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
 </style></head>
-<body><div id="banner"><b>Mockup of proposed values.</b> Drawn with the real gun models and vanilla textures. Code-driven motion stands in for the artist’s clips, and there are no real sounds, only placeholder tones. Nothing here ran in Minecraft, and this page does not measure the cost in the game.</div>
+<body><div id="banner"><b>Mockup of proposed values.</b> Drawn with the real gun models and vanilla textures. All motion here is a code study: the artist’s clips replace it in the mod. All sound is placeholder sound, made in code. Nothing here ran in Minecraft, and this page does not measure the cost in the game.</div>
 <main><aside><h1>Guns</h1><div id="guns"></div></aside>
-<div id="mid"><div id="stage"><canvas id="view" aria-label="Test range"></canvas><canvas id="hud"></canvas><div id="start">Click to play. Left click fires, right click aims, R reloads.<br>N parts, V fire mode, F5 or C view, Esc lets go of the mouse.</div></div>
-<div id="bar"><div id="views"></div><button id="mute" type="button" aria-pressed="true">Placeholder tones on</button></div></div>
+<div id="mid"><div id="stage"><canvas id="view" aria-label="Test range"></canvas><canvas id="hud"></canvas><div id="start">Click to play. Left click fires, right click aims, R reloads.<br>N parts, V fire mode, F refill, F5 or C view, Esc lets go of the mouse.</div></div>
+<div id="bar"><div id="views"></div><button id="refill" type="button">Refill this gun  F</button><button id="still" type="button" aria-pressed="false">Reduce camera motion</button><button id="mute" type="button" aria-pressed="true">Placeholder sound on</button></div></div>
 <div id="side"><div id="tabs"></div><div id="panel"></div></div></main>
 <script>/*code*/</script></body></html>

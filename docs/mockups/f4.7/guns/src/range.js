@@ -8,7 +8,6 @@ const STATIONS={
   lane:{name:'Long lane: AT4, 40 mm',at:[-130,0],yaw:0,text:'Boards each 25 blocks, walls, a crowd'},
   jeep:{name:'Jeep',at:[80,6],yaw:0,text:'Shoot from a seat, past the animals'},
 };
-const boxFaces=n=>Array.from({length:6},()=>[0,0,0,n,n,0]);
 const cubeShape=(w,h,d,rep=1)=>shape([[[-w/2,0,-d/2],[w/2,h,d/2],[[0,0,0,d*rep,h*rep,0],[0,0,0,d*rep,h*rep,0],[0,0,0,w*rep,d*rep,0],[0,0,0,w*rep,d*rep,0],[0,0,0,w*rep,h*rep,0],[0,0,0,w*rep,h*rep,0]],[]]],0,1);
 function slab(key,x,z,w,d,y=0,tint){
   const m=new T.Mesh(cubeShape(w,1,d),lit({map:tex[key],vertexColors:true,color:tint||0xffffff}));
@@ -56,12 +55,11 @@ const dummies=[], dinos=[], foes=[];
 class Dummy{
   constructor(armour,x,z,yaw=0,name){
     this.armour=armour; this.home=V(x,0,z); this.pos=V(x,0,z); this.yaw=yaw; this.name=name||ARMOURS[armour].name; this.max=20;
-    this.body=steve(ARMOURS[armour].skin); this.body.rotation.y=yaw; this.body.position.copy(this.pos); world.add(this.body); this.reset();
+    this.body=steve(ARMOURS[armour].skin); this.body.rotation.y=yaw; this.body.position.copy(this.pos); world.add(this.body); this.jx=spr(); this.jz=spr(); this.down=spr(); this.at=V(); this.reset();
   }
-  reset(){ this.hp=20; this.hits=0; this.first=0; this.dead=0; this.result=null; this.stun=0; this.held=0; this.immune=0; this.burn=0; this.push=V(); this.repeat=[]; this.slow=0; }
+  reset(){ this.hp=20; this.hits=0; this.first=0; this.dead=0; this.result=null; this.stun=0; this.held=0; this.immune=0; this.burn=0; this.push=V(); this.repeat=[]; this.slow=0; this.net?.removeFromParent(); this.net=null; this.rounds?.forEach(q=>q.removeFromParent()); this.rounds=[]; this.shocked=0; this.fall=null; this.off=null; this.blow=null; this.popAt=stampNow(); }
   get armourData(){ return ARMOURS[this.armour]; }
 }
-const HEAD_NAME=s=>BAKED.mods[s].head;
 class Dino{
   constructor(id,x,z,yaw){
     const src=BAKED.mods[id], head=src.head; let [p,turns]=src.pivots[head];
@@ -72,9 +70,10 @@ class Dino{
     // the middle of the largest box of the trunk: what the steady hand of the test aims at
     const vol=c=>(c[1][0]-c[0][0])*(c[1][1]-c[0][1])*(c[1][2]-c[0][2]), trunk=src.parts.find(p=>p[0]==='body')[2].reduce((a,c)=>vol(c)>vol(a)?c:a);
     this.mark=V(...trunk[0]).add(V(...trunk[1])).multiplyScalar(.5); for(const [o,r] of trunk[3]) this.mark.sub(V(...o)).applyEuler(new T.Euler(r[0]*rad,r[1]*rad,r[2]*rad,'ZYX')).add(V(...o)); this.mark.multiplyScalar(1/16);
-    this.max=this.s.health; this.size=sizeOf(this.s); this.need=needOf(this.s); this.danger=dangerOf(this.s); this.darts=[]; this.reset();
+    this.max=this.s.health; this.size=sizeOf(this.s); this.need=needOf(this.s); this.danger=dangerOf(this.s); this.darts=[]; this.jx=spr(); this.jz=spr(); this.reset();
   }
   reset(){
+    this.rounds?.forEach(q=>q.removeFromParent()); this.rounds=[]; this.shocked=0; this.fall=null; this.off=null; this.blow=null;
     this.darts.forEach(d=>d.removeFromParent()); this.darts=[]; this.net?.removeFromParent(); this.net=null;
     Object.assign(this,{hp:this.max,hits:0,first:0,dead:0,result:null,pos:this.home.clone(),yaw:this.homeYaw,meter:0,since:99,asleep:false,falling:0,lie:0,
       stun:0,held:0,hold:'',repeat:[],burn:0,push:V(),act:null,dartCount:0,over:0,fast:false,look:0,speed:0,hurtLast:0});
@@ -147,6 +146,7 @@ function makeRange(){
   [-133,-130,-127.5].forEach((x,i)=>dummies.push(new Dummy(['none','iron','prot4'][i],x,-26,Math.PI)));
   const zoo=[['velociraptor',68,-13,2.2],['dilophosaurus',74.5,-15,1.2],['gallimimus',81.5,-14,-1.9],['triceratops',91,-19,1.35],['tyrannosaurus_rex',78,-25,-1.35],['brachiosaurus',60,-40,-1.2]];
   zoo.forEach(a=>dinos.push(new Dino(...a)));
+  dummies.push(new Dummy('none',72,-7,Math.PI,'Target to paint'));
   const f=GUESS.foeRifle.v; foes.push(new Dummy('none',-80,-f,Math.PI,'Front rifle dummy'),new Dummy('none',-80+f,0,Math.PI/2,'Side rifle dummy'));
   jeepBody=build(BAKED.mods.jeep_roll_bar,{pivots:Object.fromEntries(BAKED.mods.jeep_roll_bar.parts.filter(p=>p[0].startsWith('wheel')).map(p=>[p[0],V(...BAKED.mods.jeep_roll_bar.pivots[p[0]][0])]))});
   jeepBody.scale.setScalar(1.4); jeepBody.position.set(jeep.x,0,jeep.z); jeepBody.rotation.y=Math.PI/2; world.add(jeepBody);

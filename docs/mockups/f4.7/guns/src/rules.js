@@ -96,7 +96,7 @@ class Gun{
   fill(){
     this.rounds=this.magazine; this.tubes=[this.magazine,this.magazine]; this.gas=100; this.heat=0; this.lock=0; this.jammed=false;
     if(this.fitted.has('gl')) this.glLoad=this.now.gl||'he';
-    this.spare=this.def.ammo==='none'?0:this.def.once?4:Math.max(STACK[this.def.ammo]*2,this.capacity*4); this.spare40=STACK.shell;
+    this.spare=this.def.ammo==='none'?0:this.def.once?2:Math.max(STACK[this.def.ammo]*2,this.capacity*4); this.spare40=STACK.shell;
     this.shield={hp:SHIELD.hold[0],since:99,down:0};
   }
   // -- wear, 2.12: 0 like new, 1 worn under 10 %, 2 at zero
@@ -151,7 +151,7 @@ class Gun{
     }
     let t=d.load[this.rounds>0&&d.load[0][1]?0:1];
     if(this.fitted.has('double')&&this.rounds===0&&spare>1) t=d.loadTwo;
-    return {counts:t[0]*x,ready:t[1]*x};
+    const more=this.sum('load'); return {counts:(t[0]+more)*x,ready:(t[1]+more)*x};
   }
   // what a kill should take, by the same rules (no reload in the count)
   computed(victim){

@@ -17,7 +17,7 @@ async function loadImages(){
   for(const k of ['grass','dirt','stone']){ tex[k].generateMipmaps=true; tex[k].minFilter=T.NearestMipmapLinearFilter; }
 }
 // One light rule for everything in the world: day, night, the flashlight cone and the night-vision scope.
-const light={uDark:{value:0},uTorch:{value:0},uTorchPos:{value:V()},uTorchDir:{value:V(0,0,-1)},uNight:{value:0}};
+const light={uDark:{value:0},uTorch:{value:0},uTorchPos:{value:V()},uTorchDir:{value:V(0,0,-1)},uNight:{value:0},uFlash:{value:0},uFlashPos:{value:V()},uFlashCol:{value:new T.Color(1,.8,.5)}};
 function lit(opts){
   const m=new T.MeshBasicMaterial(opts);
   m.onBeforeCompile=s=>{
@@ -25,14 +25,15 @@ function lit(opts){
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSeen;')
       .replace('#include <fog_vertex>','#include <fog_vertex>\nvSeen=mvPosition.xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec3 vSeen; uniform float uDark,uTorch,uNight; uniform vec3 uTorchPos,uTorchDir;`)
+      varying vec3 vSeen; uniform float uDark,uTorch,uNight,uFlash; uniform vec3 uTorchPos,uTorchDir,uFlashPos,uFlashCol;`)
       .replace('#include <opaque_fragment>',`
         float lamp=1.-.86*uDark; vec3 ray=vSeen-uTorchPos; float far=length(ray);
         float cone=smoothstep(.955,.975,dot(ray/max(far,.001),uTorchDir))*(1.-smoothstep(18.,24.,far));
         lamp=max(lamp,cone*uTorch);
         if(uNight>.5){ float d=length(vSeen); lamp=1.-smoothstep(44.,56.,d);
           outgoingLight=vec3(.25,1.,.38)*(.12+dot(outgoingLight,vec3(.3,.6,.1))*1.15); }
-        outgoingLight*=lamp;
+        vec3 shot=outgoingLight*uFlashCol*uFlash/(1.+pow(length(vSeen-uFlashPos),2.)*.22);   // the short light of a shot
+        outgoingLight=outgoingLight*lamp+shot;
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey=()=>'nublar-lit';
@@ -77,9 +78,10 @@ function material(key){
   return mats[key]??=lit({map:tex[key],vertexColors:true,alphaTest:glassy[key]?.02:.5,transparent:!!glassy[key],side:T.DoubleSide});
 }
 // Returns a group with one child group for each named group of the source file.
-function build(src,{pivots={},unit=1/16}={}){
+function build(src,{pivots={},unit=1/16,taken}={}){
   const root=new T.Group(); root.parts={};
-  for(const [name,shown,cubes] of src.parts){
+  for(const [name,shown,all] of src.parts){
+    const out=taken?.(name), cubes=out?.size?all.filter((_,i)=>!out.has(i)):all;
     const part=new T.Group(), pivot=pivots[name]||V(); part.name=name; part.inFile=shown;
     part.position.copy(pivot).multiplyScalar(unit);
     for(const which of new Set(cubes.flatMap(c=>c[2].filter(Boolean).map(f=>f[0]))))

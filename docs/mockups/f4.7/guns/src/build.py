@@ -236,7 +236,7 @@ def read(p):
 
 
 data = {'glyphs': glyphs, 'images': images, 'guns': guns, 'mods': mods, 'species': species, 'spec': tables()}
-scripts = ('model', 'data', 'rules', 'range', 'effects', 'sim', 'view', 'hud', 'swap', 'panels', 'page')
+scripts = ('model', 'data', 'feel', 'rig', 'rules', 'range', 'effects', 'sound', 'sim', 'motion', 'view', 'hud', 'swap', 'panels', 'page')
 if __name__ == '__main__':
     code = ('const T={};(function(exports){\n'+read(args.three)+'\n})(T);\n'
             + 'const BAKED='+json.dumps(data, separators=(',', ':'))+';\n'

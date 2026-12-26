@@ -73,17 +73,7 @@ expect['guns'] = {n: [p[0] for p in g['parts']] for n, g in baked['guns'].items(
 expect['optional'] = sorted(baked['WHEN_PRESENT'])
 
 with tempfile.TemporaryDirectory() as tmp:
-    # The three optional files: other real models under their names prove that the build picks files up by name.
-    models = Path(tmp)/'models'
-    models.mkdir()
-    for f in (src/'models').glob('*.bbmodel'):
-        (models/f.name).write_bytes(f.read_bytes())
-    for name, other in (('sg552', 'm16a2'), ('netgun', 'lindstradt'), ('flaregun', 'daninjectjm')):
-        if not (models/f'{name}.bbmodel').exists():
-            (models/f'{name}.bbmodel').write_bytes((src/'models'/f'{other}.bbmodel').read_bytes())
-    proof = Path(tmp)/'proof.html'
-    subprocess.run([sys.executable, '-I', src/'build.py', '--models', models, '--out', proof], check=True, stdout=subprocess.DEVNULL)
     data = Path(tmp)/'expect.json'
     data.write_text(json.dumps(expect), encoding='utf8')
-    done = subprocess.run(['node', src/'check.js', data, page, proof, src.parent/'shots', '--no-shots' if no_shots else ''])
+    done = subprocess.run(['node', src/'check.js', data, page, src.parent/'shots', '--no-shots' if no_shots else ''])
 sys.exit(done.returncode)

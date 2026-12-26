@@ -10,7 +10,6 @@ const GUESS={
   netReach:{v:1,unit:'blocks',why:'How far beside its centre the open net still catches'},
   wireThick:{v:.12,unit:'blocks',why:'Half height of a fence wire for hits'},
   backCone:{v:30,unit:'°',why:'Half angle of the AT4 back blast cone'},
-  sidePattern:{v:4,unit:'shots',why:'The side recoil repeats after this many shots. The spec wants one drawn shape for each gun'},
   flareLure:{v:48,unit:'blocks',why:'How far away an animal notices a flare'},
   jeepLoop:{v:140,unit:'blocks',why:'Length of the straight road that the demo Jeep drives'},
   foeRifle:{v:12,unit:'blocks',why:'Distance of the two rifle dummies that fire back'},
@@ -44,22 +43,22 @@ const GUNS=[
   dur:250,wear:1,jam:6,clear:1.5,air:1,gap:0,
   parts:[P('lholo','Holo','Sight',['holo'],{zoom:1.25},'×1.25, clear dot. One piece with the gun','None',built)],
   proj:{kind:'dart',g:.02},enc:['sleep','sure','hands'],turn:1,at:{grip:[8,5.8,14],fore:[8,7,1],muzzle:[8,9.8,-15.8],sight:[8,13.1]}},
-{id:'net',name:'CODA net gun',sec:'5.3',file:'netgun',optional:1,box:[.13,.16,.95],cls:'net',mag:1,ammo:'net',heard:32,
+{id:'net',name:'CODA net gun',sec:'5.3',file:'netgun',box:[.13,.16,.95],cls:'net',mag:1,ammo:'net',heard:32,
   kick:[2,.4],settle:.6,hip:2,aimed:[1,1.5],aim:.25,draw:.5,walk:.7,load:[[0,0],[2.8,4]],range:12,speed:1.5,
-  dur:120,wear:1,jam:6,clear:1.5,air:1,gap:0,parts:[],proj:{kind:'net',g:.05,arm:2},enc:['hold','sure','hands']},
+  dur:120,wear:1,jam:6,clear:1.5,air:1,gap:0,parts:[],proj:{kind:'net',g:.05,arm:2},enc:['hold','sure','hands'],at:{grip:[-1,6.5,4.1],fore:[-1,6.2,-3.3],muzzle:[-1,9.8,-11.2],sight:[-1,10.9]}},
 {id:'taser',name:'InGen ACU taser rifle',sec:'5.4',file:'acutaserrifle',cls:'taser',mag:4,ammo:'taser',heard:16,dmg:1,
-  kick:[.5,.2],settle:.4,hip:1.5,aimed:[.3,.8],aim:.22,draw:.45,walk:.7,load:[[1.8,2.6],[1.8,2.6]],range:16,gap:20,
+  kick:[.5,.2],settle:.4,hip:1.5,aimed:[.3,.8],aim:.22,draw:.45,walk:.7,load:[[1.8,2.6],[1.8,2.6]],range:16,speed:2.7,gap:20,proj:{kind:'taser',g:.03},
   dur:300,wear:1,jam:6,clear:1,air:1,
   parts:[HOLO(['Holo Sight']),GRIP(['Vertical Grip'],{follow:.7},'30 % less spread while you follow a running animal'),
-    LASER(['Laser Sight'],{dot:1},'Dot turns solid when the target is within the 16 blocks the needles reach')],
-  enc:['hold','hands','mag'],at:{grip:[8,6.2,11.6],fore:[8,7,3],muzzle:[8,8.5,-2.7],sight:[8,11.1]},sights:{holo:11.25},
+    LASER(['Laser Sight'],{dot:1},'Dot turns solid when the target is within the 16 blocks of the taser round')],
+  enc:['hold','sure','hands','mag'],at:{grip:[8,6.2,11.6],fore:[8,7,3],muzzle:[8,8.5,-2.7],sight:[8,11.1]},sights:{holo:11.25},
   shift:{Cartridge:3.4,Needle:3.4}},
 {id:'rod',name:'Park staff electric rod',sec:'5.5',file:'parkstaffelectricrod',cls:'taser',mag:20,ammo:'none',heard:16,dmg:1,touch:1,
   kick:[0,0],settle:.4,hip:0,aimed:[0,0],aim:.2,noAim:1,draw:.3,walk:1,range:3,gap:40,refill:3,
   dur:400,wear:1,jam:6,clear:0,parts:[],enc:['hold'],at:{grip:[8,7.4,21.3],fore:[8,9.2,15],muzzle:[8,9.5,-11.4],sight:[8,11]}},
-{id:'flare',name:'25 mm flare gun',sec:'5.6',file:'flaregun',optional:1,box:[.09,.18,.36],cls:'drop',mag:1,ammo:'flare',heard:64,dmg:2,pistol:1,
+{id:'flare',name:'25 mm flare gun',sec:'5.6',file:'flaregun',box:[.09,.18,.36],cls:'drop',mag:1,ammo:'flare',heard:64,dmg:2,pistol:1,
   kick:[2.5,.5],settle:.6,hip:2,aimed:[1,1],aim:.18,draw:.3,walk:.8,load:[[0,0],[1.8,2.5]],range:60,speed:1.5,
-  dur:120,wear:1,jam:6,clear:1.5,gap:0,parts:[],proj:{kind:'flare',g:.02},enc:['soft','sure','hands']},
+  dur:120,wear:1,jam:6,clear:1.5,gap:0,parts:[],proj:{kind:'flare',g:.02},enc:['soft','sure','hands'],at:{grip:[8,6.7,12.1],fore:[7.4,5.6,11],muzzle:[8,10.9,0],sight:[8,12.4]}},
 {id:'spas',name:'Franchi SPAS-12',sec:'5.7',file:'spas12',cls:'shotgun',mag:6,ammo:'shell',heard:96,dmg:16,big:.7,small:1,pellets:8,kind:'pellets',
   kick:[4.5,1.2],settle:.65,hip:3.5,aimed:[2.8,2.8],pellet:1,aim:.2,draw:.4,walk:.6,tube:[.7,.65,.45,.6],range:24,full:8,low:.4,gap:14,shake:1,
   modes:[{id:'pump',name:'Pump'},{id:'semi',name:'Semi',gap:10,hip:5,aimed:[4,4],kick:[3.5,1.2]}],
@@ -83,9 +82,14 @@ const GUNS=[
   parts:[IRON(['ironsight']),ACOG(['acog']),SILENCER(['silencer'],96),LASER(['sideLaser'],{hipX:.7},'Hip spread −30 %'),
     P('gl','40 mm launcher','Under the barrel',['grenadelauncher'],{gl:1,aim:.05,walk:.95},'One grenade: explosive, buckshot or stun (V)','Aim +0.05 s, walk 5 % slower, 3.0 s reload')],
   enc:['power','game','hands','steady','mag','soft'],at:{grip:[8,5.6,13.4],fore:[8,7.6,2],muzzle:[8,8.5,-7],sight:[8,10.35]},muzzles:{silencer:-12.3},sights:{acog:10.9}},
-{id:'sg',name:'SIG SG 552',sec:'5.10',file:'sg552',optional:1,box:[.13,.22,.85],cls:'rifle',mag:30,ammo:'rifle',heard:96,dmg:3.9,big:.6,small:1,kind:'bullet',auto:1,
+{id:'sg',name:'SIG SG 552',sec:'5.10',file:'sg552',box:[.13,.22,.85],cls:'rifle',mag:30,ammo:'rifle',heard:96,dmg:3.9,big:.6,small:1,kind:'bullet',auto:1,
   kick:[.9,.3],settle:.6,hip:3,aimed:[.3,.9],aim:.22,draw:.5,walk:.6,load:[[1.5,2.1],[2.1,2.6]],range:64,full:32,low:.6,gap:2,
-  dur:600,wear:5,jam:15,clear:1,parts:[],enc:['power','game','hands','steady','mag','soft']},
+  dur:600,wear:5,jam:15,clear:1,
+  parts:[IRON([]),HOLO(['Holo Sight']),ACOG(['acog']),GRIP(['Vertical Grip']),SILENCER(['silencer'],96),
+    P('nmag','Normal magazine','Magazine',['mag'],{},'30 rounds','None',built),P('ext30','Extended magazine','Magazine',['extendedMag'],{mag:40,aim:.03,draw:.05,load:.2},'40 rounds, not 30','Aim +0.03 s, draw +0.05 s, reload +0.2 s'),
+    LASER(['sideLaser'],{hipX:.7},'Hip spread −30 %. Paints the target for the pulse emitter','Top'),P('light','Flashlight','Rail',['flashlight'],{torch:1},'A bright circle 24 blocks deep at night','Gives you away'),
+    P('pulse','Pulse emitter','Front, below',['pulseEmitter'],{pulse:1,aim:.02},'With the side laser: hold the dot on a creature for 1 s, then I sends an Indoraptor at it. Without the laser it has no target and does nothing. No Indoraptor exists in the mod yet','Aim +0.02 s; others hear the pulse')],
+  enc:['power','game','hands','steady','mag','soft'],at:{grip:[8,5.9,11.3],fore:[8,8.5,-.4],muzzle:[8,9.62,-7.4],sight:[8,12.05]},muzzles:{silencer:-10.6},sights:{holo:12.45,acog:13}},
 {id:'marlin',name:'Marlin 1895SBL',sec:'5.11',file:'marlin1895',cls:'rifle',mag:6,ammo:'heavy',heard:96,dmg:9,big:1.5,small:1.5,kind:'bullet',
   kick:[3.5,.6],settle:.7,hip:3,aimed:[.2,.7],aim:.22,draw:.5,walk:.6,tube:[.6,.7,.3,.55],range:96,full:48,low:.6,gap:12,
   dur:500,wear:1,jam:6,clear:1.2,
@@ -122,43 +126,13 @@ const GUNS=[
   proj:{kind:'rocket',g:.01,arm:10},enc:[],at:{grip:[8,6,-2.6],fore:[8,7.4,3],muzzle:[8,9.2,-8.1],sight:[5.4,11.9],shoulder:1},sights:{nv:12.1}},
 ];
 const gunOf=id=>GUNS.find(g=>g.id===id);
-// ---- Net gun, SG 552, flare gun: the parts come from the groups of the file, when the file is in this build.
-const NO_EFFECT='no effect defined in the spec yet';
-const PART_TYPES=[   // group name, part. The effect is the one that 4.1 and 4.2 give to this type of part.
-  [/holo|red.?dot|reflex/,g=>HOLO(g)],[/acog/,g=>ACOG(g)],[/night/,g=>P('nv','Night-vision scope','Sight',g,{zoom:3,scope:1,sway:1,night:1,aim:.1},'×3, green, clear at night to 48 blocks','Aim +0.1 s')],
-  [/short.?scope/,g=>P('sscope','Short scope','Sight',g,{zoom:2,scope:1,aim:.03},'×2','Aim +0.03 s')],[/scope/,g=>LONG(g,4)],[/laser/,g=>LASER(g,{hipX:.7},'Hip spread −30 %')],
-  [/iron|sights?$/,g=>IRON(g)],[/flash.?light|torch/,g=>P('light','Flashlight','Rail',g,{torch:1},'A bright circle 24 blocks deep at night','Gives you away')],
-  [/bipod/,g=>P('bipod','Bipod','Under the barrel',g,{bipod:1},'Sneak and stand still: recoil −60 %, no sway','0.4 s to set down; you cannot walk')],
-  [/(vertical|fore|angled).?grip/,g=>GRIP(g)],[/silencer|suppressor/,(g,d)=>SILENCER(g,d.heard)],
-  [/ext\w*.?barrel/,g=>P('ext','Extended barrel','Muzzle',g,{rangeX:1.2,aim:.04},'Range +20 %','Aim +0.04 s')],[/grenade|launcher/,g=>P('gl','40 mm launcher','Under the barrel',g,{gl:1,aim:.05,walk:.95},'One grenade: explosive, buckshot or stun (V)','Aim +0.05 s, walk 5 % slower, 3.0 s reload')],
-  [/ammo.?holder/,g=>P('holder','Ammo holder','Stock side',g,{round:.7,draw:.1},'Each round loads 30 % faster','Draw +0.1 s')]];
-const MOVING=/^(mag(azine)?|bolt|charging|handle|hinge|shell|cartridge|needle|canister|cap|net|trigger|hammer|pump|round|dart|rocket|barrel|body|gun|frame|loose boxes)/;
-function partsFromFile(def){
-  const src=BAKED.guns[def.file], tops=src.parts.filter(p=>!p[3]||p[3]==='loose boxes');
-  const main=[...src.parts].sort((a,b)=>b[2].length-a[2].length)[0][0], used=new Set();
-  for(const [name,,,parent] of src.parts){
-    const plain=name.toLowerCase().replace(/[_-]+/g,' ').trim();
-    if(name===main) continue;
-    let part=null;
-    const type=PART_TYPES.find(([re])=>re.test(plain));
-    if(type) part=type[1]([name],def);
-    else if(!MOVING.test(plain)&&tops.some(t=>t[0]===name)) part=P('x-'+plain,name,'Other: '+name,[name],{},NO_EFFECT,NO_EFFECT,{open:1});
-    if(!part) continue;
-    if(used.has(part.id)){ def.parts.find(p=>p.id===part.id).groups.push(name); continue; }
-    used.add(part.id); def.parts.push(part);
-  }
-  // Hand, muzzle and eye points: read from the shape. The other guns have them in this file by hand.
-  const box=boundsOf(src,[main]), along=box.max.x-box.min.x>(box.max.z-box.min.z)*1.2;
-  if(along) def.turn=1;
-  const put=(x,y,z)=>along?[8+(z-8),y,8-(x-8)]:[x,y,z];
-  const a=put(...box.min), b=put(...box.max), lo=a.map((v,i)=>Math.min(v,b[i])), hi=a.map((v,i)=>Math.max(v,b[i]));
-  const len=hi[2]-lo[2], tall=hi[1]-lo[1], x=(lo[0]+hi[0])/2, short=!!def.pistol;
-  def.at={grip:[x,lo[1]+tall*.3,lo[2]+len*(short?.75:.6)],fore:[x,lo[1]+tall*.55,lo[2]+len*.3],muzzle:[x,hi[1]-tall*.3,lo[2]],sight:[x,hi[1]+.4]};
-  def.sights={};
-  for(const p of def.parts) if(p.slot==='Sight'){ const s=boundsOf(src,p.groups); def.sights[p.id]=mix(s.min.y,s.max.y,.62); }
-}
-for(const d of GUNS) if(d.optional){ d.standin=!BAKED.guns[d.file]; if(!d.standin) partsFromFile(d); }
+for(const d of GUNS) d.standin=!BAKED.guns[d.file];
 const STANDIN='model file not loaded in this build';
+// 4.7: the pulse emitter. The spec marks every value of it as a guess
+const PULSE={paint:1,range:64,mark:8,lost:3,len:.4,heard:48,quiet:16,every:5,attack:10};
+const TASER={missSparks:3,spentSparks:.6,buzz:1};                // 2.4: a miss sparks for 3 s
+GUESS.spentSparks={v:TASER.spentSparks,unit:'s',why:'Taser round past its 16 blocks: how long it still sparks on the ground'};
+GUESS.standIn={v:'Velociraptor',unit:'',why:'Answers the pulse in place of an Indoraptor, which no plan has yet'};
 // The 40 mm launcher under the M16A2: three loads. (2.3, 2.4, 2.7, 2.8 has no recoil for it, 2.9, 5.9)
 GUESS.glKick={v:[2.5,.5],unit:'°',why:'Recoil of the 40 mm launcher (taken from the flare gun)'};
 GUESS.buckSpread={v:3.5,unit:'°',why:'Spread, range (24) and pellet count (8) of 40 mm buckshot: taken from the SPAS-12'};
