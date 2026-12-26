@@ -268,3 +268,34 @@ One run each. The runs are not equal: in the first one other work ran on the PC 
 - Each pass over a vehicle (body, up to four dyes, up to three lamps) went through GeckoLib's own drawing, and each dye and lamp pass drew the whole model again. Now all of them go through `CubeMesh`, as the dinosaurs do, and a dye or lamp pass draws only the faces that its texture paints: 7 of about 1,290 for the headlights of a Jeep.
 - One kind of light at a time was off in four more night drives, at 105 to 134 fps. No light stands out: the differences are as large as those between two equal runs.
 - The long server ticks come from the searches of the walking dinosaurs (F2.13, above). With vehicles alone no tick of these views took more than 37 ms.
+
+## 100 Gallimimus and 100 Brachiosaurus in one view (2026-12-25)
+
+One herd of 100 animals in the regular world, on the PC of the sections above (RTX 3070 Ti, Ryzen 5 5600X), Fabric, every setting at its most, on a hidden desktop. `CrowdProfileClientGameTest` runs all views. Both runs use the same test code; only the drawing code differs. "Fps" is the mean of about 1,500 frames, and of about 3,000 while the herd walks. Frame times are median / 95 % / 99 %, in ms.
+
+| View, 2560 x 1440 | Before | After | Frame, before | Frame, after |
+| --- | --- | --- | --- | --- |
+| No dinosaurs, start of the run | 140 fps | 141 fps | 7.4 / 9.2 / 10.7 | 7.4 / 9.1 / 10.2 |
+| 100 Gallimimus stand | 107 fps | 112 fps | 8.8 / 12.5 / 13.7 | 8.3 / 11.9 / 14.2 |
+| 100 Gallimimus walk | 91 fps | 107 fps | 10.3 / 14.6 / 16.3 | 8.8 / 12.7 / 14.3 |
+| 100 Brachiosaurus stand | 99 fps | 114 fps | 9.6 / 13.2 / 14.7 | 8.1 / 11.9 / 13.5 |
+| 100 Brachiosaurus walk | 93 fps | 109 fps | 10.1 / 13.8 / 15.4 | 8.6 / 12.3 / 13.8 |
+
+- The mean is over the floor of 100 fps in all four views now. Not each frame is: the slowest 5 % take 12 to 13 ms, which is 79 to 84 fps. With no animal in view, the slowest 5 % take 9 ms.
+- This is one complete run of each version. A second run of the new code stopped early, because the limit of the user's mouse cursor changed on the PC. Before that it had 115 fps for the Gallimimus that stand and 109 fps for those that walk. The old code has no second run.
+- Runs differ by about 5 %, so do not read the 5 fps of the standing Gallimimus alone as a proof. An earlier test drew the old and the new way by turns in one run, with a prototype of the change: 103 to 115 fps standing and 95 to 115 fps walking for the Gallimimus, 90 to 105 and 94 to 115 fps for the Brachiosaurus.
+- The server keeps 20 ticks in a second. The median tick takes 24 to 32 ms. One tick of the last walk took 362 ms; its cause was not looked into.
+
+**The cause.** The processor sets the limit, not the graphics card: at 1280 x 720 the old code was no faster (105 and 98 fps, standing). One thread draws the frame. With no dinosaur in view it needs about 7.4 ms, and 100 animals added 1.8 to 3.1 ms to it for their poses and vertices. Now they add 0.9 to 1.4 ms.
+
+**The change**
+
+- Other threads work out the pose and the vertices of each animal (`PosedBody`). The drawing thread copies the finished block.
+- A dinosaur leaves out the sides of its boxes that face away from the player, where the skin of that box has no see-through pixel (`CubeMesh`, `SkinHoles`).
+- Quality, detail, animation and view distance are the same. `HiddenSidesClientGameTest` compares pictures with and without the hidden sides: 22 of 24 views are the same in each pixel, and the other two differ in 2 and 5 of 3.7 million pixels.
+
+**Limits**
+
+- Not checked: NeoForge in the game, a shader pack, and a processor with four cores, which has fewer threads for the poses.
+- The work that is left is mostly that of the game: the land, the mobs and the chunks take about 7.4 of the 8 to 9 ms.
+- Code that poses a dinosaur runs on other threads now. It may read only the data tickets of the render state, never the entity or the level. GeckoLib's bone position listeners do not run for a `PosedBody`. This matters for F2.9, F2.11 and F2.14.
