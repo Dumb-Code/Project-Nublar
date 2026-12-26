@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Gun mechanics mockup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef1f4;background:#121416;font:14px/1.42 system-ui,sans-serif;color-scheme:dark}
+#banner{padding:8px 16px;background:#3a2f12;color:#ffe9b0;border-bottom:1px solid #6b5720}
+main{display:grid;grid-template-columns:196px minmax(420px,1fr) 372px;gap:14px;padding:12px 16px;height:calc(100vh - 55px);min-height:560px}
+aside,#side{overflow:auto;scrollbar-width:thin}h1{font-size:17px;margin:0 0 10px}h3{font-size:14px;margin:14px 0 6px}
+button{font:inherit;font-size:13px;color:#e6e9ed;border:1px solid #454a50;background:#23262a;border-radius:4px;min-height:30px;padding:4px 9px;cursor:pointer}
+button:hover:enabled{border-color:#a9b2bc}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:#e9edef;color:#13161a;border-color:#e9edef}button:focus-visible{outline:2px solid #8fc4ff;outline-offset:1px}
+#guns{display:grid;gap:4px}#guns button{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:0 8px;text-align:left;padding:3px 7px}#guns canvas{width:62px;height:27px;grid-row:span 2;background:#8c99a5;border-radius:2px}#guns small{font-size:11px;color:#c0a870;line-height:1.15}#guns button[aria-pressed=true] small{color:#6b5210}
+#mid{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-width:0}#stage{position:relative;background:#23262a;overflow:hidden;min-height:300px}
+#view,#hud{position:absolute;inset:0;width:100%;height:100%;display:block}#hud{image-rendering:pixelated}
+#start{position:absolute;left:50%;top:56%;transform:translateX(-50%);padding:10px 16px;background:rgba(14,17,20,.88);border:1px solid #59626b;border-radius:4px;pointer-events:none;text-align:center;line-height:1.5}
+#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#views,#tabs{display:flex;flex-wrap:wrap;gap:4px}#tabs{margin-bottom:10px}#mute{margin-left:auto}
+.row{padding:7px 0;border-bottom:1px solid #2c3034}.row>strong{display:block;font-weight:550;margin-bottom:4px;color:#cfd6dc}.opts{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.note{margin:7px 0;color:#b8c0c8;font-size:13px}.dim{color:#98a2ab;font-size:12.5px}.live{color:#ffe3a0;margin:7px 0}.chip{border:1px dashed #555c63;border-radius:4px;padding:4px 8px;font-size:13px;color:#8d969e}.chip.on{color:#dfe5ea}
+label{display:block;padding:8px 0;border-bottom:1px solid #2c3034;color:#cfd6dc}output{float:right;color:#fff}input{width:100%;accent-color:#d8e6f2;margin-top:4px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:4px 6px 4px 0;border-bottom:1px solid #2a2e32;font-size:12.5px}th{color:#a9b3bb;font-weight:600}.values td:nth-child(2){color:#fff}.values small{color:#8f99a2}.values td:last-child{white-space:nowrap}.keys th{color:#fff;white-space:nowrap;padding-right:12px}ul{padding-left:18px;margin:6px 0;color:#b8c0c8;font-size:13px}
+.tag{font-size:10.5px;font-weight:650;border-radius:3px;padding:1px 4px}.P{background:#28405a;color:#cfe6ff}.S{background:#24492f;color:#c9f3d4}.C{background:#3a3a44;color:#dcdce8}.G{background:#6b2f1c;color:#ffd9c8}
+[hidden]{display:none!important}
+@media(max-width:1100px){main{grid-template-columns:1fr;height:auto}#stage{height:56vw;min-height:320px}aside{order:2}#side{order:3}#guns{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+</style></head>
+<body><div id="banner"><b>Mockup of proposed values.</b> Drawn with the real gun models and vanilla textures. Code-driven motion stands in for the artist’s clips, and there are no real sounds, only placeholder tones. Nothing here ran in Minecraft, and this page does not measure the cost in the game.</div>
+<main><aside><h1>Guns</h1><div id="guns"></div></aside>
+<div id="mid"><div id="stage"><canvas id="view" aria-label="Test range"></canvas><canvas id="hud"></canvas><div id="start">Click to play. Left click fires, right click aims, R reloads.<br>N parts, V fire mode, F5 or C view, Esc lets go of the mouse.</div></div>
+<div id="bar"><div id="views"></div><button id="mute" type="button" aria-pressed="true">Placeholder tones on</button></div></div>
+<div id="side"><div id="tabs"></div><div id="panel"></div></div></main>
+<script>/*code*/</script></body></html>
