@@ -1,8 +1,8 @@
 # Fifteen guns for the park and for PvP
 
-**F4.7 compact report. Project Nublar, Minecraft 26.2, NeoForge and Fabric. 2026-12-25. About 15 minutes.**
+**F4.7 compact report. Project Nublar, Minecraft 26.2, NeoForge and Fabric. 2026-12-25, corrected 2026-12-26. About 15 minutes.**
 
-**One gun system can carry all 15 guns, because the server decides every hit from the player's eyes, whatever the camera does.** Automatics kill in 0.45 to 0.8 s from no armour to full netherite, and in 1.2 s through Protection IV. The strongest damage enchantment shortens that to 0.35 to 0.65 s, and to 0.85 to 1.0 s through Protection IV. Players without armour then die faster than the 0.5 s goal, so a preset for matches switches enchantments off. Every modelled part does something. Two problems are bigger than the guns: at night the game has only 0.1 ms of frame time to spare, and the artist still has to export 12 models, find 3 and make every clip.
+**One gun system can carry all 15 guns, because the server decides every hit from the player's eyes, whatever the camera does.** Automatics kill in 0.45 to 0.8 s from no armour to full netherite, and in 1.2 s through Protection IV. The strongest damage enchantment shortens that to 0.35 to 0.65 s, and to 0.85 to 1.0 s through Protection IV. Players without armour then die faster than the 0.5 s goal, so a preset for matches switches enchantments off. Every modelled part does something, except that the SG 552's pulse emitter waits for an Indoraptor. Two problems are bigger than the guns: at night the game has only 0.1 ms of frame time to spare, and the artist still has to export 15 models and make every clip.
 
 - **PROPOSED** = our start value, to tune in play. All tables are PROPOSED unless they say otherwise.
 - **(calc)** = worked out from the 26.2 code. **~** = seen only in a search summary.
@@ -11,13 +11,13 @@
 
 ## 1. The design in 12 lines
 
-1. Bullets are instant server rays. Darts, nets, flares, 40 mm grenades and rockets fly and can be seen.
+1. Bullets are instant server rays. Darts, taser rounds, nets, flares, 40 mm grenades and rockets fly and can be seen.
 2. Bullets ignore half of the armour and half of the Protection enchantments. Pellets ignore no armour.
 3. A lone rifleman stops a raptor in 1 s. A T. rex takes three of his magazines.
 4. Darts fill a sleep meter by body mass. Too many darts harm the animal. The dart itself never does.
 5. First person, both F5 views and an optional shoulder camera all use the same gun with the same damage.
 6. Long guns use the vanilla crossbow pose, which animation mods already know.
-7. A new gun is bare. 20 part items go on at the smithing table or on a swap screen, one key away.
+7. A new gun is bare. 21 part items go on at the smithing table or on a swap screen, one key away.
 8. The minigun shield stops shots on foot and on the mount. The mount needs the mounting rod.
 9. Riders shoot from their seats. The driver may too, with double spread.
 10. Guns wear. At zero they jam and spray until repaired, but never break. Nine gun enchantments, plus Unbreaking and Mending.
@@ -33,6 +33,8 @@
 | Views | First and third person. F5 by default; shoulder camera optional, last task of F4.7 | 3 |
 | Parts | Items. Smithing table and swap screen. Each has a real effect | 4 |
 | New gun | **Bare.** Every part is a separate item | 4 |
+| Taser rifle | Fires taser rounds that fly, stick and shock | 5.4 |
+| Pulse emitter of the SG 552 | For the Indoraptor of Fallen Kingdom | 4.7 |
 | Driver | May fire any gun, less accurately. D1157 stays | 8 |
 | Wear, enchantments | Both, also damage enchantments | 2.12, 2.13 |
 | Gun at zero durability | **Fires badly** until repaired. It does not stop or break | 2.12 |
@@ -43,7 +45,7 @@
 | Recipes, costs, trades, loot | **Not in F4.7.** Own package, with the dart gun and dart from F4.5 | 10 |
 | Match tools | None | 7 |
 
-**No question to you is open.** What is left is play tests, a number for the supply package, and three model files.
+**No question to you is open.** What is left is play tests, a number for the supply package, and the artist's work. The pulse emitter waits for a species that nobody has planned.
 
 ## 3. The 15 guns
 
@@ -54,20 +56,21 @@
 | **DAN-Inject JM** (F4.5) | Sleep | Dart, 20 blocks; 40 or 60 with other barrels | 1; 2 with the double barrel | Single | 4.0; both barrels 5.0 | Short barrel, no scope | 16 | Its barrel sets range and dart count |
 | **Lindstradt** | Sleep | Fast dart, 60 | 1 | Single | 3.0 | Holo | 16 | Flattest dart, works in 1 s |
 | **CODA net gun** | Capture | Net, 12 | 1 | Single | 4.0 | - | 32 | Holds without a drug |
-| **InGen ACU taser rifle** | Stun | Ray, 16 | 4 | 60 | 2.6 | - | 16 | Stops a raptor in mid-run |
+| **InGen ACU taser rifle** | Stun | Taser round that flies, 16 | 4 | 60 | 2.6 | - | 16 | Stops a raptor in mid-run |
 | **Electric rod** | Stun | Touch, 3 | 20 shocks | 30 | Refills by itself | - | 16 | Needs no ammo |
 | **25 mm flare gun** | Lure, signal | Flare, 60, burns 10 s | 1 | Single | 2.5 | - | 64 | Moves an animal without touching it |
 | **SPAS-12** | Lethal, close | 8 pellets, 16 damage, 24 | 6; 8 with a part | 86 pump, 120 semi | 0.65 a shell | Foldable stock, no sight | 96 | Two fire modes, reload between shots |
-| **UTS-15** | Lethal, close | Same shot | 7 + 7 | 75 | 0.65 a shell | - | 96 | 14 shells, only gun that takes a flashlight |
+| **UTS-15** | Lethal, close | Same shot | 7 + 7 | 75 | 0.65 a shell | - | 96 | 14 shells, only shotgun that takes a flashlight |
 | **M16A2** | Lethal, mid | 4.5, 96 | 30 | Bursts of 3, each 0.35 s | 1.9 / 2.65 | Iron sight | 96 | Exact bursts; takes a grenade launcher |
-| **SG 552** | Lethal, short to mid | 3.9, 64 | 30 | 600 | 2.1 / 2.6 | No parts known yet | 96 | True automatic for corridors |
+| **SG 552** | Lethal, short to mid | 3.9, 64 | 30; 40 with a part | 600 | 2.1 / 2.6 | Iron sights | 96 | True automatic for corridors; takes the most parts |
 | **Marlin 1895SBL** | Lethal, big game | 9, dinosaurs ×1.5, 96 | 6 | 100 | 0.7 a round | - | 96 | Best light gun against giants |
 | **Big Boar** | Lethal, giants | 22, dinosaurs ×2, 128 | 1 | Single | 4.0 | - | 128 | 4 shots for a T. rex |
-| **Paratus** | Lethal, far | 7, 112 | 20 | 200 | 2.4 / 2.9 | Iron sights | 128 | Takes the most parts |
+| **Paratus** | Lethal, far | 7, 112 | 20 | 200 | 2.4 / 2.9 | Iron sights | 128 | Bipod and ×6 scope |
 | **M134** | Lethal, area | 2 a round, 64 | 500 | 2,400 | 6.0 | Hand grip | 128 | Holds a place; carried, or mounted with the rod |
 | **AT4** | Lethal, blast | Rocket, 60 + blast, 100 | 1, then gone | Single | None | Iron sights | 128 | Opens stone, 2 for a T. rex |
 
 - **Aiming without a sight:** the gun comes up, ×1.1 zoom, the crosshair stays.
+- **Taser round:** the modelled cartridge with its two needles. 16 blocks in 0.3 s, a small drop. It sticks in the animal and shocks for the whole stun. A miss sticks in the block and sparks for 3 s.
 - **M134:** 0.75 s to spin up (0.5 mounted). Overheats after 8 s and locks for 5 s. Half speed when carried.
 - **Aim:** 0.18 to 0.28 s for most guns, 0.32 Paratus, 0.40 Big Boar, 0.45 AT4.
 - **Films:** search summaries suggest the M16A2 in Jurassic Park and The Lost World and the AT4 in Jurassic World~. Not confirmed.
@@ -75,33 +78,34 @@
 
 ## 4. Every part
 
-**A new gun has none of these.** 20 part items make 38 pairs of gun and part. Five things are built in instead, because the gun cannot work without them. They are never items, and they come back when the other part comes off:
+**A new gun has none of these.** 21 part items make 46 pairs of gun and part. Five things are built in instead, because the gun cannot work without them. They are never items, and they come back when the other part comes off:
 
-- **SPAS-12:** foldable stock. **DAN-Inject:** short barrel. **M134:** hand grip. **M16A2, Paratus, AT4:** iron sights. **Lindstradt:** holo, one piece with the model.
+- **SPAS-12:** foldable stock. **DAN-Inject:** short barrel. **M134:** hand grip. **M16A2, SG 552, Paratus, AT4:** iron sights. **Lindstradt:** holo, one piece with the model. The SPAS-12 and the SG 552 also keep their normal magazine.
 
 The artist's files show many parts switched on. That is only a fact about the files (spec 4.1 lists it).
 
 | Part | Guns | Effect | Cost | Others notice |
 | --- | --- | --- | --- | --- |
-| **Holo sight** | SPAS-12, UTS-15, Paratus, Marlin, taser, M134; built into the Lindstradt | ×1.25, steadier while moving. On a mounted M134: spread −15 % | Aim +0.02 s | Lit glass |
-| **Iron sights** (built in) | M16A2, Paratus, AT4 | ×1.1, fastest aim. AT4: a mark each 25 blocks | Little zoom | - |
-| **ACOG** | M16A2, UTS-15 | ×3. UTS-15: pellets 15 % tighter | Aim +0.05 s | Scope |
+| **Holo sight** | SPAS-12, UTS-15, SG 552, Paratus, Marlin, taser, M134; built into the Lindstradt | ×1.25, steadier while moving. On a mounted M134: spread −15 % | Aim +0.02 s | Lit glass |
+| **Iron sights** (built in) | M16A2, SG 552, Paratus, AT4 | ×1.1, fastest aim. AT4: a mark each 25 blocks | Little zoom | - |
+| **ACOG** | M16A2, SG 552, UTS-15 | ×3. UTS-15: pellets 15 % tighter | Aim +0.05 s | Scope |
 | **Long scope** | DAN-Inject ×4, Marlin ×4, Paratus ×6, Big Boar ×8 | Far aim | Aim +0.15 s, sway | Glint |
 | **Short scope** | DAN-Inject | ×2 | Aim +0.03 s | Small scope |
 | **Night-vision scope** | AT4 | ×3, clear at night to 48 blocks | Aim +0.1 s, no use by day | Green glow |
-| **Laser** | M16A2, Paratus | Hip spread −30 % | Seen by others | Beam |
+| **Laser** | M16A2, SG 552, Paratus | Hip spread −30 %. SG 552: also paints a target for the pulse emitter | Seen by others | Beam |
 | | SPAS-12, UTS-15 | Hip pellets −20 % | Same | Beam |
 | | Taser rifle | Dot turns solid in range | Same | Beam |
 | | M134 (instead of the holo) | Shows where the barrels point; carried spread −15 % | Same | Beam |
 | | AT4 | Reads the range, marks the drop | Same | Beam |
-| **Flashlight** | UTS-15 | You see 24 blocks in the dark. Dazzles players within 8 blocks at night. Raptors warn, a T. rex comes to look | Gives you away | Bright lens |
-| **Silencer** | M16A2, Paratus | Heard at 32 blocks, no flash | Range −15 %, aim +0.02 s | Hardly anything |
-| **Vertical grip** | SPAS-12, Paratus | Recoil −20 % | Aim +0.02 s | Grip |
+| **Flashlight** | UTS-15, SG 552 | You see 24 blocks in the dark. Dazzles players within 8 blocks at night. Raptors warn, a T. rex comes to look | Gives you away | Bright lens |
+| **Silencer** | M16A2, SG 552, Paratus | Heard at 32 blocks, no flash | Range −15 %, aim +0.02 s | Hardly anything |
+| **Vertical grip** | SPAS-12, SG 552, Paratus | Recoil −20 % | Aim +0.02 s | Grip |
 | | Taser rifle | Spread −30 % while you follow an animal | Aim +0.02 s | Grip |
 | **Bipod** | Paratus (instead of the grip) | Recoil −60 %, no sway | You must stay still; 0.4 s | Legs open |
 | **Foldable stock** (built in) | SPAS-12 | Aim −0.04 s, draw −0.1 s | Recoil +20 % | Folded |
 | **Fixed stock** | SPAS-12 | Recoil −15 %, pellets 10 % tighter | Aim +0.04 s | Long stock |
-| **Extended magazine** | SPAS-12 | 8 shells, not 6 | Aim +0.03 s, draw +0.05 s | Longer tube |
+| **Extended magazine** | SPAS-12, SG 552 | 8 shells, not 6; 40 rounds, not 30 | Aim +0.03 s, draw +0.05 s. SG 552: reload +0.2 s | Longer tube or magazine |
+| **Pulse emitter** | SG 552, with the side laser | Sends an Indoraptor at the painted target. **No animal answers it yet** | Aim +0.02 s; others hear it | Three clicks, brackets on the target |
 | **Extended barrel** | UTS-15 | Range +20 %, pellets 15 % tighter | Aim +0.04 s | Longer gun |
 | **Dart barrels** | DAN-Inject | Short (built in) 20 blocks and quick. Items: long 60; double 40 with two darts | Long: slower. Double: 5 s to load | One or two tubes |
 | **Ammo holder** | Marlin | Each round loads 30 % faster | Draw +0.1 s | Rounds vanish from the stock |
@@ -115,7 +119,8 @@ The artist's files show many parts switched on. That is only a fact about the fi
 - The canisters come from the film: hunters' Big Boars were dressed as air-powered Lindstradts with twin CO2 tanks~.
 - **Shield:** the modelled plate, 0.875 × 1.06 blocks, stops bullets, arrows and darts that would cross it. It holds 40 damage carried and 100 mounted, comes back at 8 a second, and drops for 5 s when broken. Bites from the front do half damage. Legs, sides and back are open. The Big Boar goes through at half damage; a rocket breaks it.
 - **Smithing table:** puts a part on a free place. **Swap screen (key N):** shows the gun side-on, swaps parts, and shows each value that changes. A removed part goes back to your inventory. The server checks every change.
-- Net gun, SG 552 and flare gun have no model file in the repo. We cannot plan their parts. More: spec 4.
+- **Pulse emitter, all values guesses:** hold the side laser on a target for 1 s, up to 64 blocks. The mark stays 8 s. Key I sends the pulse, heard for 48 blocks, once each 5 s. A responding animal attacks the target for 10 s. The mod has no Indoraptor, and no plan for one: F4.7 builds the mark and the sound, and the attack waits. Spec 4.7.
+- Net gun, flare gun and electric rod take no parts. More: spec 4.
 
 ## 5. Kill times against players
 
@@ -224,13 +229,14 @@ Seconds for body hits in close range, 20 health, no healing, gun not worn (calc)
 
 - **Mounted M134:** needs the mounting rod. On the roll-bar Jeep (existing rod, if it fits), on the open Jeep and on the truck (both need a post from the artist). Not on the soft top or the tour Explorer.
 - It turns all round, at most 120° a second. The gunner stands in the open, because vehicles cannot be destroyed.
-- Shots pass the own car. Darts do not take over the car's speed, so the crosshair stays true. More: spec 8.
+- Shots pass the own car. Darts and taser rounds do not take over the car's speed, so the crosshair stays true. More: spec 8.
 
 ## 9. HUD
 
 - **Panel, lower right, at most 90 × 24:** icon, `24 / 120`, mode. It moves up in a vehicle and when subtitles are on.
 - **Over the animal:** a bar with a notch for sleep and a hatched OVERDOSE end. A pale block shows where your next dart would put it.
 - **Wrench** under 10 % durability, red and crossed at zero. **"Jammed"** and your reload key under the crosshair.
+- **Pulse mark:** brackets around the painted target, and a ring until the next pulse.
 - **M134:** heat, spin-up and shield bars. **Big Boar:** gas gauge.
 - **Reload bar** under the crosshair. A server can switch on a timed press: 25 % faster in the zone, 20 % slower on a miss.
 - **Hit marks:** 0.25 s, kill 0.4 s, each with its own shape and sound.
@@ -279,7 +285,7 @@ Seconds for body hits in close range, 20 health, no healing, gun not worn (calc)
 | **Soft Shot** II | Heard 30 % less far | Lethal, not M134 and AT4; flare gun |
 | **Deep Sleep** III | Dose +40 %. A T. rex needs 2 darts, but has no spare | Dart guns |
 | **Long Hold** III | Stun and net +45 % on animals | Taser, rod, net gun |
-| **Sure Shot** III | Flies 30 % faster and farther | Dart, net and flare guns |
+| **Sure Shot** III | Flies 30 % faster and farther | Dart guns, taser, net and flare guns |
 
 - The two damage enchantments work by data and one call in our hit code. The other seven need effect types of our own.
 - Vanilla's Sharpness, Power and Breach do not fit guns: they add a fixed amount to every small hit or cut armour a second time. Power V would let the M134 kill in 0.15 s (calc).
@@ -291,7 +297,8 @@ No gun file has a clip today, and agents make none.
 
 | For | Needed |
 | --- | --- |
-| **3 missing models** | Net gun, SG 552, flare gun |
+| **Three newest files** | **Flare gun:** 27 loose boxes into barrel, hammer, trigger; an open bore, a shell and a burning flare are missing. **Net gun:** 4 weights and 4 net sheets into one group. **SG 552:** magazine and bolt are ready; check that the side laser does not hide the front sight |
+| **Taser round** | Cartridge and needles also as the model that flies |
 | **All guns** | Two exports of the bare gun and each part (vanilla item models, GeckoLib), hand, muzzle and sight points, a flat spot for the digits |
 | **Clips, all** | Draw, put away, fire |
 | **Reload clips** | DAN-Inject, Lindstradt, net gun, taser, flare gun, Big Boar: load. M16A2, SG 552, Paratus: reload and empty reload. SPAS-12, UTS-15, Marlin: start, one round, end, and pump or lever. M16A2 launcher. M134: box |
@@ -299,7 +306,7 @@ No gun file has a clip today, and agents make none.
 | **Split into groups** | Magazines, bolts, pumps, lever, shells, bipod legs. Both SPAS-12 stocks and the M16A2 iron sight, out of the body. Lindstradt and rod: everything |
 | **Sounds** | Per gun 3 close shots, 2 for others, reload parts. Shared: far shots, silenced, casings, hits, jam clunk, jam cleared |
 | **Sprites** | Rifle round, heavy round, flare, net, 40 mm in 3 loads, wrench |
-| **20 part icons** | The part's own model, drawn by the game. Check each at 16 pixels; a sprite only where that fails |
+| **21 part icons** | The part's own model, drawn by the game. Check each at 16 pixels; a sprite only where that fails |
 | **Vehicles** | One M134 post; a check of the rod on the roll bar |
 
 Third-person poses are code. Times for each clip: spec 12.4.
@@ -345,11 +352,12 @@ F4.7 follows the rules in its own code. Test runs and hooks belong to BH.2 (D589
 | Tests with other mods | BH.2 |
 | Armed Paleo-Illagers | With or after F4.2. F4.7 only lets any creature use the gun code |
 | Dinosaur hearing, herd alarm, head hits | F2.21, F2.18, F2.6 |
+| An animal that answers the pulse emitter | An Indoraptor species. No package plans one |
 
 ## 15. Not verified
 
 - **Nothing was run in the game.** Kill times are worked out from code. Feel, balance and frame cost need play tests.
-- **Film facts marked ~** come from search summaries. The wikis could not be read.
+- **Film facts marked ~** come from search summaries. The wikis could not be read. The Fallen Kingdom facts are general knowledge.
 - **No source** gives a timed-press zone, an overdose meter or the best shield size. Those values are ours.
 - **Hiding single parts in GeckoLib** is read in its 5.5.8 source, not tried. Test it first.
 - **New enchantment effect types** on both loaders are read in the code, not tried.
