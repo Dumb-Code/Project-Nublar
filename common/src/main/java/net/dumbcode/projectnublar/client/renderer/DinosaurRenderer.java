@@ -10,15 +10,20 @@ import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinHoles;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderCounts;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -41,6 +46,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -96,6 +102,9 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** The height of the whole body, in blocks: the movement box of a tall animal ends below its back. */
     private static final DataTicket<Float> BODY_HEIGHT =
             DataTicket.create("projectnublar_dinosaur_body_height", Float.class);
+
+    /** How far the drawn body can reach from the position of the animal, in blocks. */
+    private static final DataTicket<Float> REACH = DataTicket.create("projectnublar_dinosaur_reach", Float.class);
 
     private static final Identifier LEADER_CROWN = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/misc/leader_crown.png");
     private static final float CROWN_SIZE = 0.6F;
@@ -207,6 +216,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         if (leads) {
             renderState.addGeckolibData(BODY_HEIGHT, animatable.bodyBox().height());
         }
+        renderState.addGeckolibData(REACH,
+                reach(animatable.modelBounds(), animatable.scaleFactor() * CULLING_MARGIN));
         addMaskedPasses(animatable, renderState);
         addPose(animatable, renderState);
     }
@@ -345,9 +356,33 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             this.posedBody = PosedBody.of(bones.drawn(), pass.poseStack().last(),
                     snapshots -> pose(pass, bones, snapshots), pass.getGeckolibData(FarPose.DRAWN),
                     pass.packedLight(), pass.packedOverlay(), pass.renderColor());
+            BitSet solid = solidSides(pass, bones.drawn());
+            if (solid != null) {
+                this.posedBody.hideSides(solid);
+            }
         }
         MaskedPass.submit(pass, tasks, type, this.meshes, this.posedBody, null,
                 pass.packedLight(), pass.packedOverlay(), pass.renderColor());
+    }
+
+    /** The sides of the body that nobody sees while they point away from the camera, or null to draw every side. */
+    private static @Nullable BitSet solidSides(RenderPassInfo<LivingEntityRenderState> pass, DrawnBones bones) {
+        LivingEntityRenderState state = pass.renderState();
+        // An invisible animal that a team mate sees is faint: its far sides show through.
+        if (DebugFlags.drawHiddenSides || state.isInvisible
+                || RenderSystem.getProjectionType() != ProjectionType.PERSPECTIVE
+                || !PosedBody.isSeenFromOutside(pass.poseStack().last().pose(), state.distanceToCameraSq,
+                        pass.getGeckolibData(REACH))) {
+            return null;
+        }
+        SkinHoles holes = SkinBaker.get().holesOf(pass.getGeckolibData(TEXTURE));
+        return holes == null ? null : holes.solidSidesOf(bones);
+    }
+
+    /** From the position of an animal to the farthest corner of the box round its model, in blocks. */
+    private static float reach(EntityDimensions bounds, float scale) {
+        float half = bounds.width() / 2;
+        return Mth.sqrt(2 * half * half + bounds.height() * bounds.height()) * scale;
     }
 
     /** Poses the bones of an animal: its clips, and then what code adds. Any thread: see the class. */

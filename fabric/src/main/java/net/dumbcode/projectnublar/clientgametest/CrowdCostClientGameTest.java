@@ -115,6 +115,9 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     private static final int WARM_UP_FRAMES = 200;
     private static final int TIMED_FRAMES = 300;
 
+    /** The frames of a stage of {@link #profile}. */
+    private static final int PROFILED_FRAMES = 1500;
+
     /** After this the first skin of a new herd is there, and one more comes in each frame. */
     private static final int SKIN_TICKS = 40;
 
@@ -484,7 +487,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             FramePerformance.logSettings(this.context, "the profile");
             lookAtCrowd();
             try (FramePerformance frames = timer()) {
-                settled(frames, "empty floor, first", 0);
+                still(frames, "empty floor, first", 0);
                 for (Body body : List.of(Body.GALLIMIMUS, Body.BRACHIOSAURUS)) {
                     String name = body.name().toLowerCase(Locale.ROOT);
                     add(
@@ -492,23 +495,23 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                                     ? Crowd.rows(0, UNEDITED, false)
                                     : Crowd.giants(UNEDITED));
                     this.context.waitTicks(SKIN_TICKS);
-                    settled(frames, UNEDITED + " " + name + " settled", UNEDITED);
+                    still(frames, UNEDITED + " " + name + " settled", UNEDITED);
                     ClientGameTestScreenshots.capture(this.context, "profile_" + name);
                     try (Restore _ = this.scene.eggs.processor.window(Crowd.WINDOW)) {
-                        settled(frames, UNEDITED + " " + name + " settled, 720p", UNEDITED);
+                        still(frames, UNEDITED + " " + name + " settled, 720p", UNEDITED);
                     }
                     try (Restore _ = recorder.start(name + "_settled")) {
-                        settled(frames, UNEDITED + " " + name + " settled, recorded", UNEDITED);
+                        still(frames, UNEDITED + " " + name + " settled, recorded", UNEDITED);
                     }
                     walking(frames, body, UNEDITED, recorder);
                     clearDinosaurs();
-                    settled(frames, "empty floor, after " + name, 0);
+                    still(frames, "empty floor, after " + name, 0);
                 }
                 try (Restore _ = this.scene.eggs.processor.window(Crowd.WINDOW)) {
-                    settled(frames, "empty floor, 720p", 0);
+                    still(frames, "empty floor, 720p", 0);
                 }
                 try (Restore _ = recorder.start("empty")) {
-                    settled(frames, "empty floor, recorded", 0);
+                    still(frames, "empty floor, recorded", 0);
                 }
             }
         }
@@ -691,6 +694,12 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         private void settled(FramePerformance frames, String name, int animals) {
             this.context.runOnClient(_ -> ServerPace.restart());
             frames.settled(name, WARM_UP_FRAMES, TIMED_FRAMES, animals, ServerPace::text);
+        }
+
+        /** As {@link #settled}, but so long that chance does not decide between two versions. */
+        private void still(FramePerformance frames, String name, int animals) {
+            this.context.runOnClient(_ -> ServerPace.restart());
+            frames.settled(name, WARM_UP_FRAMES, PROFILED_FRAMES, animals, ServerPace::text);
         }
 
         private void add(List<Crowd.Animal> animals) {

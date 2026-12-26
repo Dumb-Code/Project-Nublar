@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -13,6 +14,8 @@ import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -29,9 +32,14 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
@@ -46,12 +54,15 @@ import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
 import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
+import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +73,10 @@ import org.junit.jupiter.api.Test;
  */
 class MaskedPassTest {
     private static final int VERTICES_PER_CUBE = 24;
+
+    /** The width and the height of a skin, in texels. */
+    private static final int SKIN = 256;
+
     private static final Identifier MASK = GlowRig.id("textures/entity/raptor/glow/test.png");
     private static final int LIGHT = 0x00F000F0;
 
@@ -504,6 +519,186 @@ class MaskedPassTest {
         }
     }
 
+    /**
+     * The camera stands at the origin of the pose. Whatever is left out of a body must lie behind
+     * another side of the same box, from there.
+     */
+    @Test
+    void onlySidesThatNobodySeesAreLeftOut() throws IOException {
+        BakedGeoModel model = this.rig.shippedModel("brachiosaurus");
+        for (float turn = 0; turn < 6; turn += 0.7F) {
+            float yaw = turn;
+            Animal animal =
+                    new Animal(
+                            model,
+                            bones -> {
+                                bones.ifPresent("neck1", bone -> bone.setRotX(yaw / 6));
+                                bones.ifPresent(topOf(model), bone -> bone.setRotY(yaw));
+                            });
+            List<Vertex> all = animal.body();
+            assertEquals(0, all.size() % VERTICES_PER_CUBE, "each box has six sides");
+            animal.solid = animal.bones.solidSides(clearTexels(-1));
+            List<Vertex> seen = blockOf(animal, all);
+
+            assertTrue(seen.size() < 0.6 * all.size(), seen.size() + " of " + all.size());
+            assertHiddenSidesLieBehind(all, seen);
+        }
+    }
+
+    /** Through a clear texel a player sees the inside of the far sides. */
+    @Test
+    void aBoxWithAHoleInItsSkinKeepsAllSides() throws IOException {
+        BakedGeoModel model = this.rig.shippedModel("gallimimus");
+        Animal animal = new Animal(model, _ -> {});
+        List<Vertex> all = animal.body();
+        animal.solid = animal.bones.solidSides(clearTexels(-1));
+        int solid = blockOf(animal, all).size();
+
+        // One texel in the middle of a side of the first box.
+        List<Vertex> side = all.subList(0, 4);
+        float u = (side.get(0).u + side.get(2).u) / 2;
+        float v = (side.get(0).v + side.get(2).v) / 2;
+        int hole = (int) (v * SKIN) * SKIN + (int) (u * SKIN);
+        animal.solid = animal.bones.solidSides(clearTexels(hole));
+        List<Vertex> withHole = blockOf(animal, all);
+        assertEquals(
+                all.subList(0, VERTICES_PER_CUBE),
+                withHole.subList(0, VERTICES_PER_CUBE),
+                "the box with the hole");
+        assertTrue(withHole.size() > solid && withHole.size() < all.size(), "the other boxes are solid");
+
+        int[] nothing = new int[SKIN * SKIN];
+        animal.solid = animal.bones.solidSides(Occupancy.ofClear(nothing, SKIN, SKIN));
+        assertEquals(all, blockOf(animal, all), "a skin that is clear everywhere");
+    }
+
+    /** A flat box has two sides in one place, and both show. */
+    @Test
+    void aFlatBoxAndABoxWithAMissingSideKeepTheirSides() {
+        int[] skin = new int[SKIN * SKIN];
+        Arrays.fill(skin, -1);
+        Occupancy noHole = Occupancy.ofClear(skin, SKIN, SKIN);
+        for (String species : SPECIES) {
+            BakedGeoModel model = assertDoesNotThrow(() -> this.rig.shippedModel(species));
+            for (GeoBone bone : model.boneLookup().get().values()) {
+                CuboidGeoBone cuboid = (CuboidGeoBone) bone;
+                BitSet solid = new BitSet();
+                CubeMesh.of(cuboid, _ -> true).addSolid(noHole, solid, 0);
+                int face = 0;
+                for (GeoCube cube : cuboid.cubes) {
+                    int sides = (int) Arrays.stream(cube.quads()).filter(Objects::nonNull).count();
+                    boolean isOpen =
+                            sides < 6
+                                    || cube.size().x == 0
+                                    || cube.size().y == 0
+                                    || cube.size().z == 0;
+                    if (isOpen) {
+                        assertEquals(0, solid.get(face, face + sides).cardinality(), bone.name());
+                    }
+                    face += sides;
+                }
+            }
+        }
+    }
+
+    /** On a screen the camera is somewhere else, and right before the eyes a box is cut open. */
+    @Test
+    void onlyAnAnimalOfTheWorldThatIsNotTooNearLosesItsHiddenSides() {
+        Matrix4f place = new Matrix4f().translation(12, -9, 20).scale(1.2F);
+        assertTrue(PosedBody.isSeenFromOutside(place, 625, 22));
+        assertFalse(PosedBody.isSeenFromOutside(place, 625, 24), "the eyes may be in the body");
+        assertFalse(PosedBody.isSeenFromOutside(place, 900, 5), "it is drawn on a screen");
+        assertFalse(PosedBody.isSeenFromOutside(new Matrix4f(), 625, 5), "it is on a screen");
+        assertFalse(PosedBody.isSeenFromOutside(new Matrix4f(), 0, 5), "the camera is in it");
+    }
+
+    /** A skin of one colour, with one clear texel or with -1 none. */
+    private static Occupancy clearTexels(int hole) {
+        int[] skin = new int[SKIN * SKIN];
+        Arrays.fill(skin, -1);
+        if (hole >= 0) {
+            skin[hole] = 0;
+        }
+        return Occupancy.ofClear(skin, SKIN, SKIN);
+    }
+
+    private static String topOf(BakedGeoModel model) {
+        return model.topLevelBones()[0].name();
+    }
+
+    /** Those vertices of a whole body that the posed one puts into a buffer of the game. */
+    private static List<Vertex> blockOf(Animal animal, List<Vertex> all) {
+        // The first body of a test can come when the one before it found no room for a block.
+        bytesOf(animal::drawPosed);
+        FrameCount.next();
+        byte[] bytes = bytesOf(animal::drawPosed);
+        FrameCount.next();
+        byte[] whole = bytesOf(buffer -> all.forEach(vertex -> vertex.addTo(buffer)));
+        int side = 4 * EntityVertices.BYTES;
+        List<Vertex> found = new ArrayList<>();
+        int next = 0;
+        for (int at = 0; at < bytes.length; at += side) {
+            // The order stays, so each side is the next equal one of the whole body.
+            while (!Arrays.equals(bytes, at, at + side, whole, next, next + side)) {
+                next += side;
+            }
+            int first = next / EntityVertices.BYTES;
+            found.addAll(all.subList(first, first + 4));
+            next += side;
+        }
+        return found;
+    }
+
+    private static void assertHiddenSidesLieBehind(List<Vertex> all, List<Vertex> seen) {
+        Set<Vertex> kept = Collections.newSetFromMap(new IdentityHashMap<>());
+        kept.addAll(seen);
+        for (int box = 0; box < all.size(); box += VERTICES_PER_CUBE) {
+            List<List<Vertex>> front = new ArrayList<>();
+            List<List<Vertex>> hidden = new ArrayList<>();
+            for (int side = box; side < box + VERTICES_PER_CUBE; side += 4) {
+                (kept.contains(all.get(side)) ? front : hidden).add(all.subList(side, side + 4));
+            }
+            for (List<Vertex> side : hidden) {
+                for (float a = 0.1F; a < 1; a += 0.2F) {
+                    for (float b = 0.1F; b < 1; b += 0.2F) {
+                        Vector3f point = pointOn(side, a, b);
+                        assertTrue(
+                                front.stream().anyMatch(before -> liesBefore(before, point)),
+                                "box " + box / VERTICES_PER_CUBE + ": a point of a side shows");
+                    }
+                }
+            }
+        }
+    }
+
+    private static Vector3f pointOn(List<Vertex> side, float a, float b) {
+        Vector3f corner = place(side.get(0));
+        Vector3f along = place(side.get(1)).sub(corner).mul(a);
+        Vector3f up = place(side.get(3)).sub(corner).mul(b);
+        return corner.add(along).add(up);
+    }
+
+    /** Whether the line from the origin to a point goes through a side before it gets there. */
+    private static boolean liesBefore(List<Vertex> side, Vector3f point) {
+        Vector3f corner = place(side.get(0));
+        Vector3f along = place(side.get(1)).sub(corner);
+        Vector3f up = place(side.get(3)).sub(corner);
+        Vector3f normal = new Vector3f(along).cross(up);
+        float share = corner.dot(normal) / point.dot(normal);
+        if (!(share > 0 && share < 1)) {
+            return false;
+        }
+        Vector3f hit = new Vector3f(point).mul(share).sub(corner);
+        float a = hit.dot(along) / along.lengthSquared();
+        float b = hit.dot(up) / up.lengthSquared();
+        float edge = 1e-3F;
+        return a > -edge && a < 1 + edge && b > -edge && b < 1 + edge;
+    }
+
+    private static Vector3f place(Vertex vertex) {
+        return new Vector3f(vertex.x, vertex.y, vertex.z);
+    }
+
     /** A body that no draw waits for must not work on into the next frame. */
     @Test
     void theEndOfTheFrameWaitsForAPosedBodyThatWasNeverDrawn() {
@@ -670,6 +865,7 @@ class MaskedPassTest {
         private final Consumer<BoneSnapshots> pose;
         private @Nullable DrawnSkin drawn;
         private @Nullable PosedBody posed;
+        private @Nullable BitSet solid;
 
         private Animal(BakedGeoModel model, Consumer<BoneSnapshots> pose) {
             this(model, new CubeMeshes(), null, pose);
@@ -724,6 +920,9 @@ class MaskedPassTest {
         }
 
         private void startPosed() {
+            if (this.solid != null) {
+                this.posed.hideSides(this.solid);
+            }
             this.posed.start();
             this.posed = null;
         }

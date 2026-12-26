@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
+import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -61,6 +62,9 @@ public final class SkinBaker {
     private final Map<BakeKey, Supplier<List<LayerCompositor.Source>>> asked = new HashMap<>();
 
     private final Predicate<BakeKey> isDone = key -> !this.cache.waits(key);
+
+    /** The holes of each skin that a texture shows now. The Edit preview has none here. */
+    private final Map<Identifier, SkinHoles> holes = new HashMap<>();
 
     /** The looks that could not be laid. */
     private final Set<BakeKey> failed = new HashSet<>();
@@ -210,6 +214,7 @@ public final class SkinBaker {
         int unused = this.cache.dropUnused(FrameCount.now(), this.clock.getAsLong());
         if (unused != BakeCache.NO_SLOT) {
             this.slots.free(unused);
+            this.holes.remove(this.slots.name(unused));
         }
     }
 
@@ -263,6 +268,13 @@ public final class SkinBaker {
             this.texels = picture.argb;
         }
         this.slots.upload(job.slot().index(), picture.argb, picture.width, picture.height);
+        // A dragged colour bakes in each frame, for one animal on a screen.
+        if (job.room() != BakeCache.Room.PREVIEW) {
+            this.holes.put(
+                    this.slots.name(job.slot().index()),
+                    new SkinHoles(
+                            Occupancy.ofClear(picture.argb, picture.width, picture.height)));
+        }
         this.bakesMade++;
         if (job.room() == BakeCache.Room.PREVIEW && preview != null) {
             preview.draws(key, job.slot(), FrameCount.now());
@@ -336,6 +348,18 @@ public final class SkinBaker {
         this.previewed = null;
         this.texels = NO_TEXELS;
         this.slots.clear();
+        this.holes.clear();
+    }
+
+    /**
+     * Returns the holes of the skin that a texture shows now.
+     *
+     * @param texture the texture that an animal draws
+     * @return the holes, or null for a texture that is no finished skin of an animal in the world:
+     *     then nobody knows where it is clear
+     */
+    public @Nullable SkinHoles holesOf(Identifier texture) {
+        return this.holes.get(texture);
     }
 
     /**

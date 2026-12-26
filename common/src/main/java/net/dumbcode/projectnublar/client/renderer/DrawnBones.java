@@ -7,11 +7,14 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinHoles;
+import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -22,13 +25,17 @@ import org.jetbrains.annotations.Nullable;
  * <p>Its lists never change, so any thread reads them. Only the render thread takes and gives back
  * bodies.
  */
-final class DrawnBones {
+final class DrawnBones implements SkinHoles.Model {
     /** The place of a bone that the model does not have, and of the parent of a top bone. */
     static final int NONE = -1;
 
     private final List<GeoBone> bones;
     private final int[] parents;
     private final CubeMesh[] meshes;
+
+    /** For each bone the number of its first face, over all bones. */
+    private final int[] firstFaces;
+
     private final Object2IntMap<String> places = new Object2IntOpenHashMap<>();
     private final int vertices;
 
@@ -41,13 +48,17 @@ final class DrawnBones {
         this.meshes = new CubeMesh[bones.size()];
         // By reference: the hash code of a bone runs without end.
         Map<GeoBone, Integer> known = new IdentityHashMap<>();
+        this.firstFaces = new int[bones.size()];
         int all = 0;
+        int faces = 0;
         for (int i = 0; i < bones.size(); i++) {
             GeoBone bone = bones.get(i);
             known.put(bone, i);
             this.parents[i] = bone.parent() == null ? NONE : known.get(bone.parent());
             this.meshes[i] = cubes.of((CuboidGeoBone) bone);
+            this.firstFaces[i] = faces;
             all += this.meshes[i].vertices();
+            faces += this.meshes[i].faces();
         }
         this.vertices = all;
         this.places.defaultReturnValue(NONE);
@@ -106,6 +117,25 @@ final class DrawnBones {
 
     CubeMesh meshOf(int bone) {
         return this.meshes[bone];
+    }
+
+    /** Returns the number of the first face of a bone in {@link #solidSides}. */
+    int firstFaceOf(int bone) {
+        return this.firstFaces[bone];
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A side is a face of a cube, numbered over all bones ({@link CubeMesh#addSolid}).
+     */
+    @Override
+    public BitSet solidSides(Occupancy clear) {
+        BitSet solid = new BitSet();
+        for (int i = 0; i < this.meshes.length; i++) {
+            this.meshes[i].addSolid(clear, solid, this.firstFaces[i]);
+        }
+        return solid;
     }
 
     /** Returns how many vertices the whole model has. */

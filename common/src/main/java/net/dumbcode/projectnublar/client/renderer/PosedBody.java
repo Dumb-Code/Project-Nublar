@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.FutureTask;
@@ -21,6 +22,7 @@ import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryUtil;
@@ -28,7 +30,9 @@ import org.lwjgl.system.MemoryUtil;
 /**
  * One animal in one frame: the place of each bone, and the vertices of its body. Other threads work
  * them out between the submit and the draw, so that a herd does not hold up the render thread. The
- * numbers are those of {@link MaskedPass}'s own walk through the bones, to the last bit.
+ * numbers are those of {@link MaskedPass}'s own walk through the bones, to the last bit. Only the
+ * sides of solid boxes that point away from the camera are not there ({@link #hideSides}): about
+ * two of five.
  *
  * <p>GeckoLib keeps the pose of the present animal in the bones, which all animals of a model
  * share. This class keeps it for itself and never writes to a bone. So GeckoLib's listeners for the
@@ -47,6 +51,12 @@ final class PosedBody implements BoneSnapshots {
     private static final int BATCH = 6;
 
     private static final float PIXELS = 16;
+
+    /**
+     * So much farther than its reach an animal must be from the camera before its hidden sides are
+     * left out, in blocks: a box right before the eyes is cut open by the near plane of the view.
+     */
+    private static final float CLEAR_OF_EYES = 2;
 
     /** The bodies of this frame. */
     private static final List<PosedBody> SUBMITTED = new ArrayList<>();
@@ -76,6 +86,7 @@ final class PosedBody implements BoneSnapshots {
     private final ByteBuffer block;
 
     private @Nullable Consumer<BoneSnapshots> poser;
+    private @Nullable BitSet solid;
     private @Nullable DrawnSkin drawn;
     private @Nullable FutureTask<?> work;
     private int light;
@@ -137,6 +148,34 @@ final class PosedBody implements BoneSnapshots {
         return body;
     }
 
+    /**
+     * Whether an animal stands in the world, with the camera at the origin and well outside of its
+     * body. An animal that something draws on a screen has another place there than in the world.
+     *
+     * @param place where it is drawn
+     * @param distanceSq the square of its distance to the camera in the world
+     * @param reach how far its body reaches from its position, in blocks
+     */
+    static boolean isSeenFromOutside(Matrix4f place, double distanceSq, float reach) {
+        double distance = Math.sqrt(distanceSq);
+        double drawnAt =
+                Math.sqrt(
+                        place.m30() * place.m30()
+                                + place.m31() * place.m31()
+                                + place.m32() * place.m32());
+        return Math.abs(drawnAt - distance) < 1 && distance > reach + CLEAR_OF_EYES;
+    }
+
+    /**
+     * Leaves out the sides of the body that point away from the camera. A mask still draws all
+     * sides. Call it before {@link #start}, and only when {@link #isSeenFromOutside}.
+     *
+     * @param solid the sides that nobody sees from behind ({@link DrawnBones#solidSides})
+     */
+    void hideSides(BitSet solid) {
+        this.solid = solid;
+    }
+
     /** Lets the work begin. From here on nobody may change the render state of the animal. */
     void start() {
         if (this.drawn != null) {
@@ -187,6 +226,7 @@ final class PosedBody implements BoneSnapshots {
             // One that was never drawn may still be at work.
             body.finish();
             body.poser = null;
+            body.solid = null;
             body.drawn = null;
             body.work = null;
             body.bones.giveBack(body);
@@ -277,15 +317,18 @@ final class PosedBody implements BoneSnapshots {
         int abgr = ARGB.toABGR(this.colour);
         for (int bone = 0; bone < this.places.length; bone++) {
             if (this.isDrawn[bone]) {
-                CubeMesh mesh = this.bones.meshOf(bone);
-                mesh.put(
-                        this.places[bone],
-                        start + (long) this.written * EntityVertices.BYTES,
-                        this.light,
-                        this.overlay,
-                        abgr,
-                        this.turned);
-                this.written += mesh.vertices();
+                this.written +=
+                        this.bones
+                                .meshOf(bone)
+                                .put(
+                                        this.places[bone],
+                                        start + (long) this.written * EntityVertices.BYTES,
+                                        this.light,
+                                        this.overlay,
+                                        abgr,
+                                        this.turned,
+                                        this.solid,
+                                        this.bones.firstFaceOf(bone));
             }
         }
     }

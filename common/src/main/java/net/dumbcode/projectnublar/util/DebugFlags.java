@@ -13,6 +13,12 @@ public final class DebugFlags {
     public static volatile boolean skipDinoColourLayers = false;
 
     /**
+     * When true, a dinosaur also draws the sides of its boxes that nothing can see, to compare the two pictures.
+     * Client side.
+     */
+    public static volatile boolean drawHiddenSides = false;
+
+    /**
      * When true, herd travel rows use the tight spacing everywhere (3.2 for Gallimimus) instead of the open
      * spacing in open ground (4.2), so the lead can compare the two (plan review decision 9). Server side.
      */

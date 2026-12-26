@@ -48,6 +48,21 @@ public final class Occupancy {
     }
 
     /**
+     * Returns the texels of a file that are fully clear.
+     *
+     * @param argb the texels of the file as ARGB, row by row; it is not kept
+     * @param width the width of the file in texels
+     * @param height the height of the file in texels
+     * @return the texels with an alpha of 0
+     * @throws IllegalArgumentException if the array does not hold width × height texels
+     */
+    public static Occupancy ofClear(int[] argb, int width, int height) {
+        Occupancy painted = of(argb, width, height);
+        painted.texels.flip(0, argb.length);
+        return painted;
+    }
+
+    /**
      * Returns every texel that lies on a face of some bones, painted or not. A texel that these
      * bones share with another bone is in the set too.
      *

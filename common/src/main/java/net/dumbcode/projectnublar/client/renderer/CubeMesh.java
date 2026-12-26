@@ -8,9 +8,12 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.minecraft.util.ARGB;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -30,6 +33,20 @@ import org.joml.Vector3f;
 final class CubeMesh {
     private static final int CORNERS = 4;
     private static final int AXES = 3;
+
+    /** The faces and the corners of a closed cube. */
+    private static final int SIDES = 6;
+
+    private static final int CUBE_CORNERS = 8;
+
+    /** Stands for a cube that a player can look into. */
+    private static final int OPEN = -1;
+
+    /**
+     * So far behind a face the camera must be before the face is left out, in blocks. The walk of a
+     * player moves his view by up to a tenth of a block, after the vertices are made.
+     */
+    private static final float BEHIND_BLOCKS = 0.5F;
 
     // The axes in which a cube has no thickness, as bits.
     private static final int FLAT_X = 1;
@@ -54,6 +71,9 @@ final class CubeMesh {
     /** For each face the axes in which its cube is flat. */
     private final byte[] flatAxes;
 
+    /** For each face the first face of its cube when the cube is closed, else {@link #OPEN}. */
+    private final int[] closedCubes;
+
     private CubeMesh(Builder builder) {
         this.points = toFloats(builder.points);
         this.corners = builder.corners.stream().mapToInt(Integer::intValue).toArray();
@@ -63,6 +83,7 @@ final class CubeMesh {
         for (int i = 0; i < this.flatAxes.length; i++) {
             this.flatAxes[i] = builder.flatAxes.get(i);
         }
+        this.closedCubes = builder.closedCubes.stream().mapToInt(Integer::intValue).toArray();
     }
 
     /**
@@ -97,7 +118,7 @@ final class CubeMesh {
         }
         if (EntityVertices.canWrite(buffer, this.corners.length)) {
             long block = EntityVertices.begin((BufferBuilder) buffer, this.corners.length);
-            put(pose, block, light, overlay, ARGB.toABGR(colour), turned);
+            put(pose, block, light, overlay, ARGB.toABGR(colour), turned, null, 0);
         } else {
             add(pose, buffer, light, overlay, colour);
         }
@@ -106,6 +127,45 @@ final class CubeMesh {
     /** Returns how many vertices the cubes have. */
     int vertices() {
         return this.corners.length;
+    }
+
+    /** Returns how many faces the cubes have. */
+    int faces() {
+        return this.flatAxes.length;
+    }
+
+    /**
+     * Adds the faces of the closed cubes with no hole. Whoever stands outside of such a cube never
+     * sees a face of it that points away from him.
+     *
+     * @param clear the clear texels of the skin
+     * @param solid takes the numbers of the faces
+     * @param firstFace the number of the first face of this mesh
+     */
+    void addSolid(Occupancy clear, BitSet solid, int firstFace) {
+        for (int face = 0; face < this.closedCubes.length; face++) {
+            if (this.closedCubes[face] == face) {
+                boolean isSolid = true;
+                for (int side = face; side < face + SIDES; side++) {
+                    isSolid &= !hasTexelOf(clear, side);
+                }
+                solid.set(firstFace + face, firstFace + face + SIDES, isSolid);
+            }
+        }
+    }
+
+    private boolean hasTexelOf(Occupancy texels, int face) {
+        float left = Float.POSITIVE_INFINITY;
+        float top = Float.POSITIVE_INFINITY;
+        float right = Float.NEGATIVE_INFINITY;
+        float bottom = Float.NEGATIVE_INFINITY;
+        for (int vertex = face * CORNERS; vertex < (face + 1) * CORNERS; vertex++) {
+            left = Math.min(left, this.uvs[vertex * 2]);
+            top = Math.min(top, this.uvs[vertex * 2 + 1]);
+            right = Math.max(right, this.uvs[vertex * 2]);
+            bottom = Math.max(bottom, this.uvs[vertex * 2 + 1]);
+        }
+        return texels.anyIn(left, top, right, bottom);
     }
 
     /** Returns how much room {@link #put} needs for the points. */
@@ -123,8 +183,20 @@ final class CubeMesh {
      * @param overlay the packed overlay
      * @param abgr the colour of each vertex ({@link ARGB#toABGR})
      * @param at room for {@link #pointNumbers}; its values do not matter
+     * @param solid the faces that are left out while they point away from the camera, which is at
+     *     the origin of the pose ({@link #addSolid}); null to write every face
+     * @param firstFace the number of the first face of this mesh in {@code solid}
+     * @return how many vertices it wrote
      */
-    void put(PoseStack.Pose pose, long block, int light, int overlay, int abgr, float[] at) {
+    int put(
+            PoseStack.Pose pose,
+            long block,
+            int light,
+            int overlay,
+            int abgr,
+            float[] at,
+            @Nullable BitSet solid,
+            int firstFace) {
         turn(pose.pose(), at);
         Matrix3f turn = pose.normal();
         long to = block;
@@ -133,16 +205,25 @@ final class CubeMesh {
             float x = this.normals[face * AXES];
             float y = this.normals[face * AXES + 1];
             float z = this.normals[face * AXES + 2];
+            float normalX = turn.m00() * x + turn.m10() * y + turn.m20() * z;
+            float normalY = turn.m01() * x + turn.m11() * y + turn.m21() * z;
+            float normalZ = turn.m02() * x + turn.m12() * y + turn.m22() * z;
+            int end = vertex + CORNERS;
+            if (solid != null && solid.get(firstFace + face)) {
+                int point = this.corners[vertex];
+                float behind =
+                        normalX * at[point] + normalY * at[point + 1] + normalZ * at[point + 2];
+                if (behind > BEHIND_BLOCKS) {
+                    vertex = end;
+                    continue;
+                }
+            }
             int flat = this.flatAxes[face];
             int normal =
                     EntityVertices.packNormal(
-                            upright(turn.m00() * x + turn.m10() * y + turn.m20() * z, flat, FLAT_X),
-                            upright(turn.m01() * x + turn.m11() * y + turn.m21() * z, flat, FLAT_Y),
-                            upright(
-                                    turn.m02() * x + turn.m12() * y + turn.m22() * z,
-                                    flat,
-                                    FLAT_Z));
-            int end = vertex + CORNERS;
+                            upright(normalX, flat, FLAT_X),
+                            upright(normalY, flat, FLAT_Y),
+                            upright(normalZ, flat, FLAT_Z));
             for (; vertex < end; vertex++) {
                 int point = this.corners[vertex];
                 EntityVertices.put(
@@ -159,6 +240,7 @@ final class CubeMesh {
                 to += EntityVertices.BYTES;
             }
         }
+        return (int) ((to - block) / EntityVertices.BYTES);
     }
 
     /** GeckoLib's {@code RenderUtil.fixInvertedFlatCube}, for one axis of a normal. */
@@ -240,6 +322,7 @@ final class CubeMesh {
         private final List<Float> uvs = new ArrayList<>();
         private final List<Float> normals = new ArrayList<>();
         private final List<Byte> flatAxes = new ArrayList<>();
+        private final List<Integer> closedCubes = new ArrayList<>();
         private final Predicate<GeoQuad> shows;
 
         private Builder(Predicate<GeoQuad> shows) {
@@ -257,11 +340,14 @@ final class CubeMesh {
                             | (cube.size().z == 0 ? FLAT_Z : 0);
             List<Vector3f> known = new ArrayList<>();
             int first = this.points.size();
+            int firstFace = this.flatAxes.size();
+            boolean isOutward = true;
             for (GeoQuad quad : cube.quads()) {
                 // GeckoLib leaves out a face that has no texture.
                 if (quad == null || !this.shows.test(quad)) {
                     continue;
                 }
+                isOutward &= pointsOut(quad, cube);
                 addNumbers(this.normals, place.last().normal().transform(quad.normalVec()));
                 this.flatAxes.add((byte) flat);
                 for (GeoVertex vertex : quad.vertices()) {
@@ -279,6 +365,29 @@ final class CubeMesh {
                     this.uvs.add(vertex.texV());
                 }
             }
+            int faces = this.flatAxes.size() - firstFace;
+            boolean isClosed = faces == SIDES && known.size() == CUBE_CORNERS && flat == 0 && isOutward;
+            for (int i = 0; i < faces; i++) {
+                this.closedCubes.add(isClosed ? firstFace : OPEN);
+            }
+        }
+
+        /** Whether the normal of a side points away from the middle of its cube. */
+        private static boolean pointsOut(GeoQuad quad, GeoCube cube) {
+            Vector3f middle = new Vector3f();
+            int corners = 0;
+            for (GeoQuad side : cube.quads()) {
+                if (side != null) {
+                    for (GeoVertex vertex : side.vertices()) {
+                        middle.add(vertex.posX(), vertex.posY(), vertex.posZ());
+                        corners++;
+                    }
+                }
+            }
+            middle.div(corners);
+            GeoVertex corner = quad.vertices()[0];
+            Vector3f out = new Vector3f(corner.posX(), corner.posY(), corner.posZ()).sub(middle);
+            return out.dot(quad.normalVec()) > 0;
         }
 
         private static void addNumbers(List<Float> numbers, Vector3f vector) {

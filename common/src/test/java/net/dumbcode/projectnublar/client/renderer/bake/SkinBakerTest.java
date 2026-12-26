@@ -21,6 +21,7 @@ import java.lang.classfile.instruction.InvokeInstruction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -123,6 +124,31 @@ class SkinBakerTest {
         this.rig.frame(() -> this.rig.ask(key("rex", RED), Room.PRIORITY));
         assertEquals(0xFF000000 | RED, this.rig.uploads.getLast().colour());
         assertEquals(2, this.rig.uploads.size());
+    }
+
+    /** The renderer leaves out sides of an animal only when it knows that its skin has no hole. */
+    @Test
+    void aSkinOfTheWorldKnowsItsHolesUntilItIsForgottenAndAPreviewDoesNot() {
+        this.rig.withFilesOf("rex");
+        Identifier world = this.rig.bake(this.animal, key("rex", RED), Room.PLAIN);
+        List<Identifier> preview = new ArrayList<>();
+        this.rig.frame(() -> preview.add(this.rig.ask(key("rex", BLUE), Room.PREVIEW)));
+
+        assertNull(this.baker.holesOf(preview.getFirst()));
+        assertNull(this.baker.holesOf(BakerRig.baseFile("rex")), "a file and no skin");
+        SkinHoles holes = this.baker.holesOf(world);
+        List<Boolean> anyHole = new ArrayList<>();
+        SkinHoles.Model model =
+                clear -> {
+                    anyHole.add(clear.anyIn(0, 0, 1, 1));
+                    return new BitSet();
+                };
+        assertSame(holes.solidSidesOf(model), holes.solidSidesOf(model));
+        assertEquals(List.of(false), anyHole, "the model is asked once");
+        assertNull(holes.solidSidesOf(_ -> new BitSet()), "the texels are gone by now");
+
+        this.baker.clear();
+        assertNull(this.baker.holesOf(world));
     }
 
     @Test
