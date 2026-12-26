@@ -3,7 +3,7 @@
 These are the lead's rules. They win over any task text.
 
 - Do only what the task names. Before a download, an install, a helper script, an edit to a file the task does not list, or a path outside the repository: stop and report.
-- Never delete a branch, local or remote.
+- Never delete a branch, local or remote. One exception (lead, 2026-12-25): the session that runs a package deletes that package's own local branch and worktree folder once the branch is fully merged into the milestone branch (`git merge-base --is-ancestor <branch> <milestone branch>` succeeds). Before that, it moves untracked notes, playtest output and test worlds to `.superpowers/sdd/worktree-archive/<package>/` in the main checkout. A builder, a reviewer or a Codex run never deletes one.
 - Never touch `.claude/` or the root `CLAUDE.md`.
 - Never push and never merge. The lead does both.
 - The lead has accepted the Minecraft EULA: set `eula=true` in a local run folder when a server needs it. Never launch a client for the lead's playtest (`runClient`) unless the lead says so now. Never drive the lead's mouse, keyboard or screen. The one client run allowed is the Fabric client GameTest run, when your task names it: it plays scripted tests inside the game. On the lead's Windows PC, start it only through `tools/client-gametest/run_on_hidden_desktop.py` (see the run-package skill, "Agent playtest" → Run), so the game window never shows on the lead's screen and never takes focus. On a Linux machine with no screen (Claude 2), start it through `tools/client-gametest/run_on_xvfb.sh`. Never run `./gradlew :fabric:runClientGameTest` directly.
