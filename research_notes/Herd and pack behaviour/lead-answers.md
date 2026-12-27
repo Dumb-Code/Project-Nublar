@@ -42,5 +42,5 @@ Chosen by the lead on 2026-12-27. These are choices for the game, not research f
 - **Triceratops defence:** the plan lets only the nearest adult fight while the others hold their places (D859). Now several can charge, in the cases above.
 - **Journey start:** the plan lets the Triceratops herd follow as soon as its leader sets off. Now half of the other adults must agree.
 
-## Still open
-- Other dinosaur games: no public source gives the distance between group mates, or what a scattered herd does next.
+## Not found, and not needed
+- Other dinosaur games: no public source gives the distance between group mates, or what a scattered herd does next. The answers above settle both for the six species.
