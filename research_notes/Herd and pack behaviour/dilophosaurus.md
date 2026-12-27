@@ -4,8 +4,8 @@
 
 1. No fossil shows how Dilophosaurus lived with others. Skeletons close together and parallel tracks both have other explanations.
 2. No living animal is a good model. Brown bears, Komodo dragons, crocodilians, herons, leopards and cassowaries each explain one part.
-3. In those animals, solitary hunters gather mostly where food or a good place is concentrated. Size then sets the order.
-4. "Loose group" can mean animals that share ground but are rarely close, or that feed apart and rest together.
+3. In those animals, solitary hunters gather mostly where food or a good place is concentrated. Size then often sets the order, though not at puma kills.
+4. "Loose group" can mean animals that share ground but are rarely close, or that feed apart and rest together. Solitary pumas that meet at a kill often end up sharing it [S48].
 5. Spacing is kept by displays and by size, not by a fixed distance. No source gives a distance for a dinosaur.
 
 Marks: `full` = full text read (long papers searched and read in the relevant parts), `abstract` = abstract only, `secondary` = a source reporting someone else. Source ids are in the table at the end.
@@ -22,6 +22,7 @@ Marks: `full` = full text read (long papers searched and read in the relevant pa
 | Leopard | Solitary ambush hunter, well-studied neighbour relations | Mammal, scent marking, climbs trees | Weak |
 | Frilled lizard | A large display structure used on its own kind and on predators | Tiny, tree-living | Weak, display only |
 | Shoebill | Solitary ambush wader that gathers at drying pools | One sentence of evidence | Weak |
+| Puma (added) | Solitary stalk-and-ambush hunter; full-day accelerometer record; meetings at kills counted | Mammal | Fair for a day's budget and for meetings, weak for transfer |
 
 Other coelophysoids are also a weak fossil comparison: the 2020 redescription does not place Dilophosaurus inside Coelophysoidea [S1, full].
 
@@ -60,11 +61,13 @@ No fossil gives a living distance. Body length used for Dilophosaurus: 7.0 m [S4
 | White-faced heron, warning display in a high-tide crowd | at under 1 m | under 1.5 |
 | White-faced heron, upright display between equals | up to 20 m | up to 30 |
 | Grey heron, loose feeding flock | about 2 to 15 m | 2 to 16 (95 cm [S34]) |
+| Grey heron, fish-farm marsh: others rarely tolerated inside this radius | about 20 to 30 m | about 21 to 32 |
 | Leopard pairs closer than chance (GPS) | within 0 to 80 m or more | up to about 35 to 50 (male total length 1.6 to 2.3 m [S31]) |
 
 - White-faced herons fed as scattered flocks and kept variable distances by aggression. Most did not defend a fixed area. Wild, New Zealand [S33, full].
 - They moved to within a few metres when a fish school or a heron chasing prey drew them [S33, full].
 - One Camargue grey heron defended a canal fishing spot hard, yet fed in loose flocks elsewhere. Flock spacing was about 2 to 15 m [S32, full].
+- At fish-farm marshes in the same study, most grey herons seemed to defend single feeding places. In one small basin (75 x 30 m) full of fish, up to 10 fed around the edge at once, with much supplanting [S32, full].
 - Little egrets range from strongly territorial to barely territorial. The most territorial birds were largest and fed best. 26 colour-banded birds, 3 years [S38, abstract].
 - Leopards: 2 females and 6 males with GPS. No pair spent less time close together than chance. 2 of 6 male-female pairs and 2 of 5 male-male pairs were close more often than chance [S27, full]. The authors note leopards are very unlikely to meet by chance anyway.
 - This conflicts with older studies that say male leopards avoid each other (cited in [S27, full]).
@@ -84,6 +87,11 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
 - Black-crowned night heron: night-active outside breeding; day and night when breeding, with different feeding sites for each. Japan [S39, abstract].
 - What moves them: basking and water (Nile crocodile, [S18, full]); food supply (cassowary ranges, [S40, full]); falling water and crowded fish (shoebill, [S43, full]).
 - Drinking share: no source found.
+- **Puma, a whole day** (4 wild adult males with GPS and accelerometer collars, Santa Cruz Mountains, California) [S49, full]:
+  - Resting 851 minutes (59 %).
+  - Still but busy, such as feeding and grooming, 399 minutes (28 %).
+  - Travelling 135 minutes (9 %), of which about 67 uphill and 71 downhill. Unknown 38 minutes (3 %).
+- Pumas moved less by day and more at night. Females showed no clear night preference [S50, full; wild, same mountains].
 
 ## 3. Leading
 
@@ -133,6 +141,11 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
 - Sources disagree on size: females' ranges 3 to 6 times the males' [S41]; 2.13 against 2.06 km2 in a survey of the whole population [S40, full].
 - Cassowary display: stretches neck and body up, raises rump feathers, holds wings out, booms low [S42, secondary].
 - Leopard: mostly meet by scent, at shared marking trees used by 1 to 7 animals [S26, full].
+- **Puma meeting at a kill**, Wyoming, wild [S48, full; 13 pumas, 2012 to 2015]:
+  - 81 cases of one puma tolerating another at its kill. Meetings at a carcass lasted 25 hours on average (range 2 to 121).
+  - 48 filmed meetings: short, intense display (raised head, stiff front legs, flat ears, hiss, growl), then calm eating together or in turns while the other rested nearby.
+  - Females (40 to 48 kg) were more aggressive than the heavier males (55 to 75 kg): 2.8 against 1.2 on a 0 to 5 scale. Females sometimes swatted or charged. Males usually came in slowly, hunched to look smaller.
+  - In winter, pumas met another puma every 11 to 12 days (the authors citing their earlier work).
 - Juvenile crocodilians differ by species in how aggressive they are (7 species, captive) [S22, full].
 - Other species: solitary herons ran more risk from hawks than flocked ones (model and field study, Panama) [S37, abstract]. Kitchen waste drew Komodo dragons and other animals together [S14, full].
 
@@ -152,7 +165,10 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
 - Komodo dragon: threatens back; if the threat is stronger, it moves away [S14, full].
 - Cassowary escape: runs with body level and neck forward [S42, secondary].
 - Frilled lizard: both sexes raise the frill at possible predators [S12, abstract].
-- Alarm spread speed, flight distance, regrouping time: no source found.
+- **Herons, flight distance** from a person walking straight at them, south China, winter [S45, full; wild]: Chinese pond heron mean 31.6 ± 19.2 m (262 trials), little egret 63.1 ± 25.6 m (299). Both left earlier at fish farms.
+- **Saltwater crocodile**, at night, approached by boat with a spotlight: 70 % of 1,364 allowed it to within 5 feet (1.5 m), 87 % to within 20 feet (6 m). Bigger ones were warier [S46, abstract; wild; my metric conversion]. This is a dazzled animal at night.
+- **Saltwater crocodile and a drone**, by day, resting or swimming: disturbed below about 50 m height; at 10 m they submerged or went to deeper water [S47, full; wild, Australia, 31 sightings]. A drone is not a walking animal.
+- Alarm spread speed, regrouping time, daytime flight distance of basking crocodiles from a walker: no source found.
 
 ## 10. Hunters: life between hunts, kills, cooperation
 
@@ -164,6 +180,7 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
   - Great egrets caught more per time in groups, most in middle-sized groups. Snowy egrets did better alone [S36, abstract].
   - On farmland and marsh, group egrets caught more small prey and solitary ones more large prey; intake rate did not differ [S35, full].
 - Dilophosaurus: strong forelimbs could grasp large prey; it could perhaps also pluck fish [S1, full]. Nothing shows group hunting.
+- Between hunts, a stalking hunter mostly lies up: see the puma day in section 2 [S49].
 - Success rate of a lone leopard or croc against a group: no source found.
 
 ## 11. What a watcher sees (Inference)
@@ -174,14 +191,16 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 - Numbers change with the place. One animal most of the time; two or three at a fishing shallows, a carcass or a resting bank. Rests on: bear, Komodo and shoebill gathering [S15, S24, S43].
 - Display does the spacing work. Crest dipped or raised, neck stretched up, one walks off, rarely a fight. Rests on: heron display ladder [S33]; bear give-ways [S24]. Crest use in Dilophosaurus itself is only argued [S1].
 - Size decides who waits. Rests on: bear ranks [S24]; Komodo feeding [S14, S15].
-- Long still periods, standing or sitting, with more activity near dawn, dusk or night. Rests on: alligator 20% active [S19]; leopard night activity [S26, S28]. Weak for a dinosaur.
+- Meetings over food are loud and short, then settle into sharing, with one eating while the other lies near. Size does not always win. Rests on: puma kills [S48].
+- Disturbed animals leave early and from far off, more so where they have learned to. Rests on: herons [S45]; crocodiles [S46, S47]. Weak for a dinosaur.
+- Long still periods, standing or sitting, with more activity near dawn, dusk or night. Rests on: alligator 20% active [S19]; puma 59% resting and 9% travelling [S49]; leopard night activity [S26, S28]. Weak for a dinosaur.
 - Feeding apart, resting nearer each other. Rests on: heron roosts [S33]; crocodile basking [S18].
 - Velociraptor and Tyrannosaurus differences are not tested here: their files cover their own evidence.
 
 ## Five findings that change how the group looks
 
-1. **Food brings solitary hunters together, and size sets the order.** Komodo: 70% of 20 large-prey feedings had several dragons [S15]. Bears: over half of conflicts are quiet give-ways; sparring, charges and fights are mostly started by larger bears [S24]. Evidence: **medium** (two unrelated animals; transfer to Dilophosaurus is inference).
-2. **Loose-flock spacing is wide, variable and held by display.** White-faced heron: the warning display comes at under 1 m in a high-tide crowd and at over 10 m when feeding; plumes and crest, then retreat [S33]. Grey heron: about 2 to 15 m [S32]. Evidence: **weak** for a dinosaur (small birds).
+1. **Food brings solitary hunters together, and size often sets the order.** Komodo: 70% of 20 large-prey feedings had several dragons [S15]. Bears: over half of conflicts are quiet give-ways; sparring, charges and fights are mostly started by larger bears [S24]. Pumas: a short hissing display at a kill, then shared or alternate eating; the lighter females were the more aggressive [S48]. Evidence: **medium** (unrelated animals; size does not always set the order; transfer to Dilophosaurus is inference).
+2. **Loose-flock spacing is wide, variable and held by display.** White-faced heron: the warning display comes at under 1 m in a high-tide crowd and at over 10 m when feeding; plumes and crest, then retreat [S33]. Grey heron: about 2 to 15 m in loose flocks, but about 20 to 30 m where single feeding places were held [S32]. Evidence: **weak** for a dinosaur (small birds).
 3. **The same animals can feed apart and rest together.** White-faced herons [S33]; Nile crocodiles basking together while territorial in water [S18]. Evidence: **medium** for the living animals, weak as transfer.
 4. **The fossils give no ground for a moving group.** Parallel Eubrontes tracks follow a shoreline and are random elsewhere [S4, S5]; the trackmaker is not proven; the skeleton triangle is a death site [S2]. Evidence: **strong** that group travel is not shown (it does not show the animals were solitary).
 5. **Protection shrinks as young grow.** Nile crocodile mothers come to hatchling calls and much less to large juveniles' calls [S21]. Komodo young keep to trees away from adults [S14]. Evidence: **medium** for those animals, weak as transfer.
@@ -193,11 +212,12 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 | Any direct group evidence for Dilophosaurus | Marsh & Rowe 2020; web and OpenAlex for Welles 1954/1984 (the two originals were not opened) |
 | Ostrom 1972, original trackway counts | OpenAlex, DOI lookup: closed. Used only as reported by Getty |
 | How the Chitake River bonebed formed; any argument that Megapnosaurus lived in groups | OpenAlex, Europe PMC, web. Raath's works not opened; one repository returned a bot check, one a timeout |
-| Adult crocodile or Komodo spacing in metres | OpenAlex, Europe PMC |
+| Adult crocodile or Komodo spacing in metres | OpenAlex, Europe PMC, web, a Nile crocodile thesis; only heron figures found |
 | Komodo home range figures | Ciofi 2007 abstract not available; a thermoregulation paper returned 403 |
-| Time budget (feed, walk, rest, alert, drink) of any of these animals as a whole day | Only alligator activity share found |
+| Whole-day budget of a crocodile, heron or leopard; alert and drinking shares | OpenAlex, Europe PMC, web; puma used instead [S49] |
 | Sentry, head-up time against group size | Crocodilian, heron, cassowary sources above |
-| Alarm speed, flight distance, regrouping | Same |
+| Alarm speed, regrouping time | Same |
+| Daytime flight distance of basking crocodiles from a walking approach | OpenAlex, Europe PMC, web; CSIRO page not reachable from here; only night boat and drone figures [S46, S47] |
 | Cassowary wild encounter study (Bentrupperbäumer thesis) | OpenAlex, web; not opened |
 | Cassowary husbandry guide (Biggs 2013) | Link returned 404; used a zoo fact sheet |
 | Coyote and jackal pairs, lek birds, marabou | Not searched; lower priority than bears |
@@ -250,3 +270,9 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 | S42 | San Diego Zoo cassowary fact sheet, behaviour | https://ielc.libguides.com/sdzg/factsheets/cassowary/behavior | secondary | Compilation |
 | S43 | Acácio et al. 2021, Sci Rep | https://doi.org/10.1038/s41598-021-95093-5 | full | GPS shoebills |
 | S44 | Natural History Museum, Dino Directory | https://www.nhm.ac.uk/discover/dino-directory/Dilophosaurus.html | secondary | Length 7.0 m |
+| S45 | Yang, Lin & Liang 2025, Ecol Evol 15:e70924 | https://doi.org/10.1002/ece3.70924 | full | 262 pond herons, 299 little egrets |
+| S46 | Webb & Messel 1979, Aust Wildl Res 6:227 | https://doi.org/10.1071/WR9790227 | abstract | 1,364 saltwater crocodiles sighted |
+| S47 | Bevan et al. 2018, PLOS ONE 13:e0194460 | https://doi.org/10.1371/journal.pone.0194460 | full | 31 crocodile sightings by drone |
+| S48 | Elbroch et al. 2017, Sci Adv 3:e1701218 | https://doi.org/10.1126/sciadv.1701218 | full | 13 wild pumas, Wyoming |
+| S49 | Dunford et al. 2020, Mov Ecol 8:34 | https://doi.org/10.1186/s40462-020-00215-9 | full | 4 wild male pumas |
+| S50 | Wang et al. 2015, Mov Ecol 3:2 | https://doi.org/10.1186/s40462-015-0030-0 | full | Collared wild pumas |

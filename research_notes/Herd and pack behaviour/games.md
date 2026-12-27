@@ -1,8 +1,9 @@
 # What a player sees animal groups do in three games
 
-Research date: 2026-12-27. Public sources only. No game was played and no video was watched.
+Research date: 2026-12-27. Public sources only. No game was played and no video was watched. Two player screenshots of Jurassic World Evolution 3 were viewed [J11].
 
 Already held by the project, not repeated here:
+- Group sizes of the six species in the Jurassic World Evolution games: `docs/codebase-analysis.md` section 11.16.
 - Prehistoric Kingdom Update 17 hunting, leader, stalk and dominance rules: `docs/plan/engineering-backlog.md` rows D520-D527.
 - Frontier said Planet Zoo species are tuned by idle behaviour (zebra and elephants herd): `research_notes/Multipart hitbox hybrid design/game_ai_large_agents.md` line 54.
 - `docs/codebase-analysis.md` and `docs/plan/feature-specs.md` name these games only for sound sourcing.
@@ -12,27 +13,31 @@ How to read the marks: `official` = developer or publisher text. `player` = a pl
 ## In short
 - **Planet Zoo 2** officially has "formations": a group picks one action together, with migrate, defend, flee and neutral types [P1]. One bug report says herds do not show up in zoo habitats, and one review says the promised formations are missing [P12, P9].
 - **Prehistoric Kingdom** shows a leader with a crown icon [K4]. Members follow the leader and share eating, drinking and resting by species [K1].
-- **Jurassic World Evolution 3** sells family units with females, males and juveniles [J1, J2]. Little official detail on how a group moves was found.
+- **Jurassic World Evolution 3** has an alpha: the most dominant animal of a territory fights the current one for the place [J9]. The player sees a crown icon [J11]. A group's movement shape was not found.
 - None of the three states a spacing distance.
 
 ## (a) Jurassic World Evolution 3 (2025)
-- **Spacing, what mates do together:** distance not stated. Official: dinosaurs satisfy social needs through herding and socialising [J2]. Species differ by sex and age, and blood relatives act differently from strangers [J1].
-- **Daily rhythm:** not stated beyond eating, drinking and sleeping being needs [J2]. A player review says dinosaurs "nap in the sun" [J5, player].
-- **Leader or alpha:** not reached. No official JWE3 text on an alpha was opened. The fan wiki page on behaviour answered 403.
-- **How a group moves:** not stated. One Prehistoric Kingdom player says they miss JW games' "packing/herding behaviors" [K9, player].
-- **Rest and sleep together:** not stated. A patch fixed a juvenile Utahraptor sleeping with open eyes [J4].
-- **Make-up, limits, too few or too many:** 75+ species breed and keep families [J2]. A family unit is female, male and juvenile variants [J1]. Species have social needs that change behaviour [J1]. Free update of 21 Oct 2026 changed which species like or dislike sharing space [J4]. Several herd animals need at least one male in the group for full comfort [J8, secondary]. Utahraptor do best in small groups and should live alone or with scavengers [J3]. Group size numbers and what happens with too few or too many: not stated.
-- **Two groups or species meeting:** species have cohabitation likes and dislikes [J4]. A "Chaos" sandbox preset raises combat and lowers cohabitation tolerance [J4].
-- **Young:** some stay close to young, others ignore them [J1]. Very sociable juveniles may follow adults of another species [J7]. Psittacosaurus live in small herds and juveniles interact with all adults, not only parents [J1]. Utahraptor adults and juveniles are unsettled when apart, and adults protect juveniles they think are in danger [J3]. A patch note mentions a Sarcosuchus adult-juvenile chase as social play [J4].
-- **Danger, stampede, regroup:** not stated. One developer example, an unexpected result during tuning: a Compsognathus chasing off a Tyrannosaurus that wants its young [J1].
-- **Hunting and sharing:** a player praises pack hunting by small carnivores but says others of the victim's species do not help, so fights are "one vs many" [J6, player]. Order at a kill: not stated.
-- **Praise:** "group up, hunt in packs" [J5]. **Complaint:** combat is "dancing around each other in a circle" [J6].
+- **Spacing:** distance not stated.
+- **The group as a unit:** animals of one species that share a space form a "Territory", and their needs are judged on it [J9]. They satisfy social needs through herding and socialising [J2]. Species differ by sex and age, and blood relatives act differently from strangers [J1]. Psittacosaurus live in close small herds [J1].
+- **Daily rhythm:** eating, drinking and sleeping are needs [J2]. A player review says dinosaurs "nap in the sun" [J5, player].
+- **Alpha, how shown:** a small orange crown, beside the sex symbol in an animal's hover card and as a badge on its icon on the site map [J11, player screenshots]. Any sign on the animal's body or in how it behaves: not stated.
+  - Contest: the animal with the highest dominance in a territory tries to become alpha by fighting the current one. Dominance comes from combat stats, infamy (from hunting, fighting, scars, breakouts) and traits [J9].
+  - Players: both sexes can be alpha. One saw a female Stegosaurus keep the place against a male; another says most alphas in their parks are female [J12].
+- **How a group moves:** a reviewer writes that herds migrate together when threatened [J18, press]. A player complains that animals of one species do not stay with their herd and head off in different directions [J13, player]. Who leads, and the shape on the move: not stated.
+- **Rest and sleep together:** not stated. A player says dinosaurs fall asleep anywhere, not in the nest or bed built for them [J14]. A patch fixed a juvenile Utahraptor sleeping with open eyes [J4].
+- **Make-up and limits:** social needs count the adult population, the number of males and females, and dislike of neighbouring species [J9]. 75+ species breed and keep families [J2]. A family unit is female, male and juvenile variants [J1]. Several herd animals need at least one male in the group for full comfort [J8, secondary]. Utahraptor do best in small groups and should live alone or with scavengers [J3]. A larger population needs more space and terrain [J9]. Official numbers per species: not found.
+- **Too few or too many:** the unmet social need lowers Comfort [J9]. Low comfort makes sickness and escape attempts more likely, and dinosaurs sometimes fight each other out of agitation [J9]. A visible sign of loneliness: not stated.
+- **Two groups or species meeting:** where territories overlap, a liked species or type can share; a disliked one, or one with no listed preference, adds discomfort [J9]. Dinosaurs also fight over the territory of other species [J9]. The free update of 21 Oct 2026 changed some likes and dislikes, and a "Chaos" sandbox preset raises combat and lowers cohabitation tolerance [J4].
+- **Young:** some stay close to young, others ignore them [J1]; some species are even hostile to their own [J9]. Parents fight any dinosaur that threatens their young [J9]. Very sociable juveniles may follow adults of another species [J7]. Psittacosaurus juveniles interact with all adults [J1]. Utahraptor adults and juveniles are unsettled when apart [J3]. A patch note mentions a Sarcosuchus adult-juvenile chase as social play [J4].
+- **Danger, stampede, regroup:** herds move off together when threatened, in one reviewer's words [J18]. Stampede and regrouping: not stated. One developer example from tuning: a Compsognathus chasing off a Tyrannosaurus that wants its young [J1].
+- **Hunting and sharing:** carnivores hunt prey inside their territory, from feeders or other dinosaurs [J9]. A free patch let scavengers group hunt goats [J17]. A player praises pack hunting by small carnivores but says others of the victim's species do not help, so fights are "one vs many" [J6]. A player says a carnivore can kill another dinosaur and leave without eating it [J15]. Another asks for predators to eat together, not kill again for each eater [J16]. An official order at a kill: not stated.
+- **Praise:** "group up, hunt in packs" [J5]. **Complaints:** combat is "dancing around each other in a circle" [J6]; herds split up [J13].
 
 ## (b) Prehistoric Kingdom (early access, up to Update 18, December 2026)
 - **Spacing:** distance not stated. Calls and replies happen between animals that can see or hear each other, mostly in the same group [K1].
-- **Together:** by species, members follow the leader and synchronise eating, drinking and resting. Dryosaurus is given as very tight-knit, Acrocanthosaurus as fully solitary [K1].
+- **Together:** by species, members follow the leader and synchronise eating, drinking and resting. Adolescents and older join a group; the information panel has a tab listing leader, members and babies [K14]. Dryosaurus is given as very tight-knit, Acrocanthosaurus as fully solitary [K1].
 - **Daily rhythm:** since Update 18, spending stamina makes animals rest, repeated rest leads to sleep, and sleep timing follows a nocturnal, diurnal or cathemeral cycle per species [K7].
-- **Leader:** crown icon on the leader's info menu, leader icon on the tooltip [K4]. Some species have a leader type, matriarch or patriarch; the first member of that sex becomes leader [K1]. Becoming herd leader is a tracked achievement for an animal [K3].
+- **Leader:** crown icon on the leader's info menu, leader icon on the tooltip [K4]. The first herding diary said the game picks a leader at random, who decides where the herd goes [K14]. Some species have a leader type, matriarch or patriarch; the first member of that sex becomes leader [K1]. Becoming herd leader is a tracked achievement for an animal [K3].
   - Contest: the April 2025 diary planned threat displays for Triceratops to challenge the leader, while Dryosaurus would rank itself quietly by size [K2, plan]. Higher rank makes an animal less likely to back down when sparring [K6].
   - If the leader is held, quarantined or fighting, the next highest steps in [K5].
   - An incomplete group's leader calls to show it wants more members [K1].
@@ -41,7 +46,7 @@ How to read the marks: `official` = developer or publisher text. `player` = a pl
 - **Make-up and limits:** vivarium species want a group size per sex [K7]. Exhibit group size limits for the large animals: not stated in what was read. Overcrowded or unhappy animals brawl [K1b].
 - **Two groups meeting:** Update 18: threat displays and rank quarrels no longer pull the whole herd in [K7]. A player says predators avoid herding plant eaters [K10].
 - **Young:** adults can adopt infants; infants count for the group only from adolescence; with no adult, infants of some species stay together [K1]. Babies form clutches and follow the adopted family [K1]. In family groups the infants' needs drive eating and drinking [K3b]. Predator parents now chase other adults off and only fight if one attacks [K7].
-- **Danger:** an animal running from a threat alarms its group; mates of its size or smaller may run with it; high-cohesion groups flee together more [K11]. Witnesses of a death react differently: group mates tend to flee, parents tend to stand [K6]. How they regroup: not stated. Stampede: not stated.
+- **Danger:** an animal running from a threat alarms its group; mates of its size or smaller may run with it; high-cohesion groups flee together more [K11]. Witnesses of a death react differently: group mates tend to flee, parents tend to stand [K6]. How they regroup: not stated. Stampede: not stated. An April 2025 patch made an animal drop what it is doing when it joins a herd, to cut the "scattering" players saw when animals were first placed together [K15].
 - **Hunting and sharing:** pack hunts led by the leader are in D520-D527 already. New since: a hunting group may drop the hunt to feed on food it finds [K7]; at food, social animals only bully lower-ranked members, and only when not starving [K7, K11].
 - **Praise:** dinosaurs "do move in herds" [K12]. **Complaint:** loose coordination and fights [K9]. Developers admit they were reining in over-aggression, where family defence drew in big fights [K13].
 
@@ -59,7 +64,7 @@ How to read the marks: `official` = developer or publisher text. `player` = a pl
 - **Spacing:** distance not stated. Density differs by formation type and species [P1].
 - **Together:** graze, explore, rest by group vote [P1].
 - **Daily rhythm:** decisions use time of day, season, weather, inner state and past actions [P2]. One player thread notes some animals sleep most of the time [P15, player].
-- **Alpha, how shown and contested:** dominance type is listed per species in the Zoopedia, for example one dominant male (lion), matriarchal (Asian elephant), alpha male and female (grey wolf) [P3, encyclopedia and species data]. Some species need an alpha to breed, and a patch fixed animals wrongly waiting for one [P7]. A player reports a son first treated as outsider, then becoming the new alpha [P16]. Only the alpha pair of Asian small-clawed otters breeds, per players [P17]. How an alpha looks in the world, and how the contest looks: not stated.
+- **Alpha, how shown and contested:** dominance type is listed per species in the Zoopedia, for example one dominant male (lion), matriarchal (Asian elephant), alpha male and female (grey wolf) [P3, encyclopedia and species data]. Some species need an alpha to breed, and a patch fixed animals wrongly waiting for one [P7]. A player reports a son first treated as outsider, then becoming the new alpha [P16]. Only the alpha pair of Asian small-clawed otters breeds, per players [P17]. One player bug report title mentions looking at herd and pack members under "social" [P23, title only]. How an alpha looks in the world, and how the contest looks on screen: not stated.
 - **How a group moves:** officially a line for migrating zebras [P1]. Reserve: a journalist saw elephants "plodding around in a herd" [P11, preview build]. Zoo habitat: see complaints.
 - **Rest and sleep together:** resting is a group vote option [P1]. Lying together or a sentry in the game: not stated. The zebra entry says real zebras take watches [P3, encyclopedia only].
 - **Make-up, limits:** each species has a population range and often a male and female limit, with separate limits for mixed and bachelor groups [P4]. Examples of the range: wolf 2-12, zebra 3-6, lion 2-30, elephant 3-30, springbok 3-36, spotted hyena 2-3 [P3].
@@ -78,7 +83,7 @@ How to read the marks: `official` = developer or publisher text. `player` = a pl
 - Complaint (player, launch day): the promised bison circles and zebra formations are missing ("None of the animal brain stuff promised is in the game"); prey "just wait to be preyed on" [P9].
 - Complaint (player bug report, 14 Dec, version 1.0.14, unconfirmed): animals "do not move in herds in the zoos"; they scatter as soon as released, while in reserves they do stick together [P12].
 - Other faults: juveniles wrongly marked Outsider after transport (patched) [P7]; springbok doing no social interactions (patched) [P7]; false outsider reports (two open reports, titles only) [P22].
-- Update notes from 1.0.4 to 1.0.15 as read show no line that names formations or herding [P7].
+- Later patches: no announcement or update note since launch, from 1.0.4 to 1.0.15 (14 Dec) names formations or herding, on a keyword search of the full texts [P7]. So no announced herd change; an unannounced one cannot be ruled out.
 - These are single reports. Frontier has not confirmed the herd complaint. It does say that animals can behave differently in the wild and in a zoo [P1].
 
 ## Side by side
@@ -87,14 +92,14 @@ How to read the marks: `official` = developer or publisher text. `player` = a pl
 |---|---|---|---|
 | Spacing | not stated | not stated | density varies by formation [P1] |
 | Shared actions | "herding and socialization" [J2] | follow leader; eat, drink, rest in sync [K1] | group votes rest, explore, graze [P1] |
-| Leader | not reached | crown icon; stand-in when busy [K4, K5] | dominance type per species; alpha [P3] |
-| Movement shape | not stated | not stated | zebra line; bison ring [P1] |
-| Sleep | not stated | per-species activity cycle [K7] | sleep by place [P2]; together: not stated |
-| Group limits | social needs [J1] | group size per sex (vivarium) [K7] | ranges, Outsiders, fights [P4] |
+| Leader | alpha by dominance fight, crown icon [J9, J11] | crown icon; stand-in when busy [K4, K5] | dominance type per species; alpha [P3] |
+| Movement shape | not stated; herds move off when threatened [J18] | not stated | zebra line; bison ring [P1] |
+| Sleep | anywhere, per a player [J14] | per-species activity cycle [K7] | sleep by place [P2]; together: not stated |
+| Group limits | per species; low comfort, escape, fights [J9] | group size per sex (vivarium) [K7] | ranges, Outsiders, fights [P4] |
 | Young | close or indifferent by species [J1] | adoption, clutches [K1] | do not count for limits [P4] |
-| Alarm and flight | not stated | alarm spreads; flee together [K11] | flee formation; zebra alert [P1] |
-| Hunting | player: pack hunts [J6] | leader-led packs (D520-D527) | reserve kills; group hunt not stated |
-| Main complaint | circling combat [J6] | loose coordination [K9] | herds missing in zoos [P9, P12] |
+| Alarm and flight | move off together [J18] | alarm spreads; flee together [K11] | flee formation; zebra alert [P1] |
+| Hunting | player: pack hunts; kill left uneaten [J6, J15] | leader-led packs (D520-D527) | reserve kills; group hunt not stated |
+| Main complaint | circling combat, herds splitting [J6, J13] | loose coordination [K9] | herds missing in zoos [P9, P12] |
 
 ## What none of the three shows (in the sources read)
 This means "no source found", not that the game lacks it.
@@ -107,7 +112,7 @@ This means "no source found", not that the game lacks it.
 - Two herds of one species meeting and passing or mixing.
 
 ## Videos found, all not watched
-Titles and channels checked through YouTube's public oEmbed record. Lengths could not be read (YouTube answered 429). No transcript was reached. "Should show" is taken from the title only.
+Titles and channels checked through YouTube's public oEmbed record. Lengths could not be read (YouTube answered 429). No transcript was reached. "Should show" is taken from the title only. No video seen here is known to show a Planet Zoo 2 alpha contest; the first and fourth are the likeliest to show formations.
 
 | Link | Title | Channel | Should show |
 |---|---|---|---|
@@ -127,11 +132,11 @@ Titles and channels checked through YouTube's public oEmbed record. Lengths coul
 A search for a Prehistoric Kingdom video about herds as such found none.
 
 ## Not reached
-- Frontier forums (403). Search results point to threads on herding there; they were not opened and nothing here rests on them.
+- Still open: what a Planet Zoo 2 alpha contest and formations look like on screen; a JWE3 group's movement shape, shared sleep, stampede and regrouping; who eats first at a kill.
+- Frontier forums and the Jurassic World Evolution fan wiki (403). Also 403: the Epic Games Store JWE3 breeding guide, a Gamewatcher group-size article, an Xbox Wire Planet Zoo 2 piece. The Planet Zoo 2 Wikipedia page answered 429.
 - Steam review JSON (redirects to the store front). Reviews were read from the Steam community hub instead: about 120 each for JWE3 and PZ2, 300 for Prehistoric Kingdom, keyword-searched, not all read.
-- Steam discussion search rate-limited part way (429).
+- Steam discussion search rate-limited part way (429), and covers only the threads its keyword searches returned.
 - Frontier issue tracker: only the newest 1,060 Planet Zoo 2 issues (from 11 Nov 2026) were title-searched. Earlier launch-window issues were not, except id 89380.
-- JWE fan wiki (403), Checkpoint Gaming review (403), JWE3 developer-diary posts on behaviour before the sources below.
 
 ## Sources
 All read 2026-12-27. Steam user reviews have no fixed link here: the page is a changing list, so find a review by its date. "full" = page or entry text read. "extract" = keyword lines of a long page read. "title" = title only. News links are Steam announcement links.
@@ -146,6 +151,15 @@ All read 2026-12-27. Steam user reviews have no fixed link here: the page is a c
 | J6 | JWE3 Steam user review | https://steamcommunity.com/app/2958130/reviews/ | 2025-11-17 | extract |
 | J7 | Feature focus on juveniles and family dynamics (official press release) | https://www.mynewsdesk.com/uk/bastion-uk/news/jurassic-world-evolution-3-reveals-more-details-on-juvenile-dinosaurs-and-family-dynamics-in-latest-feature-focus-499589 | 2025 | extract |
 | J8 | Wikipedia, "Jurassic World Evolution 3" | https://en.wikipedia.org/wiki/Jurassic_World_Evolution_3 | read 2026-12-27 | extract, secondary |
+| J9 | Player guide: Dinosaurs (official) | https://www.jurassicworldevolution.com/en-US/3/help/player-guides/dinosaurs-guide | undated | extract (needs, territory, dominance, hunting, fights, juveniles) |
+| J11 | Two Steam player screenshots of the site map, Yutyrannus and Velociraptor alphas (player) | https://steamcommunity.com/sharedfiles/filedetails/?id=3594280654 , https://steamcommunity.com/sharedfiles/filedetails/?id=3594284975 | 2025-10-26 | pictures viewed |
+| J12 | Thread "Is alpha male a feature in jwe3?" | https://steamcommunity.com/app/2958130/discussions/0/591785860830350851/ | 2025-10-24 | extract (first replies) |
+| J13 | Thread "Herd's acting like herd's, Packs acting like Packs" | https://steamcommunity.com/app/2958130/discussions/0/664970992295213394/ | 2025-11-10 | first post |
+| J14 | Thread "My Kingdom For A Sleeping Spot" | https://steamcommunity.com/app/2958130/discussions/0/565926948899207187/ | 2026-12-05 | first post |
+| J15 | Thread on a hunting and feeding behaviour update | https://steamcommunity.com/app/2958130/discussions/0/587308895728419807/ | 2026-08-13 | first post |
+| J16 | Thread "Deeper Ecosystem, Growth and Interactions" | https://steamcommunity.com/app/2958130/discussions/0/695374081774707912/ | 2025-12-22 | extract |
+| J17 | JWE3 Update 1.2.6 (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1826992588601593 | 2026-03-16 | extract |
+| J18 | JWE3 review (VideoGamer, press) | https://www.videogamer.com/?p=1338418 | updated 2025-10-23 | extract |
 | K1 | Update 14 (1.14.39) (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1797820624465718 | 2025-04-24 | extract |
 | K1b | Update notes of June 2026: global brawl behaviour (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1835871199307848 | 2026-06-19 | extract |
 | K2 | Dev Diary: April 2025 (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1798454487583525 | 2025-04-30 | extract |
@@ -161,6 +175,8 @@ All read 2026-12-27. Steam user reviews have no fixed link here: the page is a c
 | K11 | Update 18 Fix Patch (1.18.060) (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1852363463756570 | 2026-12-23 | extract |
 | K12 | PK Steam user review | https://steamcommunity.com/app/666150/reviews/ | 2025-10-21 | extract |
 | K13 | Dev Diary: October 2026 (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1847920302244608 | 2026-11-01 | extract |
+| K14 | Dev Diary: March 2025 (official) | https://www.prehistorickingdom.com/news/diary34 | 2025-03-31 | extract |
+| K15 | Update 14 patch, joining a herd (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1797185861620386 | 2025-04-16 | extract |
 | P1 | Creature Feature: The Animal Brain (official) | https://www.planetzoogame.com/en-US/2/news/2026-07-17/creature-feature-animal-brain | 2026-07-16 on page | full |
 | P2 | Behind the Scenes: Evolving Our Animals (official) | https://www.planetzoogame.com/en-US/2/news/2026-07-7/behind-scenes-evolving-our-animals | 2026-07-07 | full |
 | P3 | Zoopedia entries: lion, plains-zebra, asian-elephant, grey-wolf, springbok, spotted-hyena, blue-wildebeest | https://www.planetzoogame.com/en-US/2/zoopedia/lion (same path per species) | undated | extract |
@@ -181,3 +197,4 @@ All read 2026-12-27. Steam user reviews have no fixed link here: the page is a c
 | P20 | Thread "just wondering" | https://steamcommunity.com/app/3219030/discussions/0/563671973816801559/ | 2026-10-28 | extract |
 | P21 | Planet Zoo 2 Review (Gamers.Wiki; secondary, low weight) | https://gamers.wiki/en/games/planet-zoo-2/review | 2026-10 | extract |
 | P22 | Issues 95026, 95027, outsider reports | https://issues.frontierstore.net/issue-detail/95027 | 2026-12-16 | title |
+| P23 | Issue 93855, renamed animals in herd/pack members (player) | https://issues.frontierstore.net/issue-detail/93855 | 2026-11-18 | title |

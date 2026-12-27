@@ -19,7 +19,7 @@ Research only. No design and no recommended values. Every living-animal fact is 
 | African wild dog | Small pack hunter. Best data on how a group decides to leave | Mammal. Very tolerant at kills. Young-feed-first is unusual | fair to weak |
 | Lion | Data on roles, order at kills, counting rivals by voice | Big cat, ambush hunter, mostly females. Body plan unlike a raptor | weak |
 
-Spotted hyena and chimpanzee were not used: no question needed them.
+Added for single questions only: spotted hyena (calling others in), southern ground hornbill (a ground-walking bird in family groups; it flies and is small), meerkat (turn-taking watch; small mammal, captive). Chimpanzee was not used.
 
 ## Fossil evidence (read first)
 
@@ -59,7 +59,10 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Harris's hawk**, hunting: the party splits in two. One half flies perhaps 200 m ahead to a new perch, then the other half passes it [S43, secondary, a researcher interviewed].
   - Length 46-59 cm [S44, secondary]. So about 340-430 body lengths (my arithmetic).
 - **Harris's hawk**, at daybreak: often all on one branch, cactus or pole [S43, secondary]. They also stand on each other's backs ("back-standing"), for seconds to nearly 20 minutes. The cause is unknown [S43, secondary].
-- Which neighbours keep close (mates, young) in metres: **no source found** for any model.
+- **Wolf** pairs, GPS: in winter, pairs that breed were within 100 m of each other 72 % of the time and pairs with a non-breeder 54 %. In pup-rearing seasons 46 % and 39 % [S48, full; 49, 253, 51 and 190 pair-seasons, wild, several areas].
+- **Wolf** at a summer rendezvous site: adults generally stayed within 100 yards of the pups, about 91 m (my arithmetic), and spread farther in the late evening [S49, full; wild, Algonquin, 4 adults, 3 pups].
+- **Ground hornbill:** a young bird of one group seldom foraged closer than 10 m to the breeding pair [S54, full; wild, Natal].
+- Metres between resting adults in normal rest: **no source found**.
 
 ## 2. The day
 
@@ -69,6 +72,8 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Wild dog**, general review: hunting trips once or twice a day in the cool hours, sometimes at night [S32, full, introduction].
 - **Lion**: may rest up to 20-21 h a day (Schaller 1972). Moves a mean 4.5-15 km in 24 h, by area [S28, secondary].
 - **Harris's hawk**: gathers at daybreak, then hunts [S43, secondary]. In Arizona, breeding groups rarely went more than 0.8 km from an active nest, except to water [S40, abstract].
+- **Wolf** at a rendezvous site: seen in the open mostly in the few hours after daybreak and before dark [S49, full; August, 16 days].
+- **Ground hornbill:** active from about 45 minutes before sunrise to about 30 minutes after sunset [S54, full].
 - What makes a group move: hunger and prey are the main driver in wolves [S16, abstract]. Wild dog packs with more dependent pups move farther and kill more often [S31, full].
 - Time standing alert and drinking, as shares of the day: **no source found**.
 
@@ -93,6 +98,8 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 
 **Harris's hawk:** groups hop from perch to perch, watching each other. A bird that finds prey signals, for example by going level and head-bobbing, and the others converge [S43, secondary]. A single travel leader: **no source found**.
 
+**Ground hornbill:** in both study groups movement was clearly controlled by one of the dominant adults. When that bird left a feeding patch, the rest followed [S54, full; 2 wild groups, Natal].
+
 **What rank gives, and how it is contested**
 - **Wolf:** breeding, scent-marking and leading go with dominance [S12, abstract]. Rate of rank fights: **no source found**.
 - **Wild dog:** dominants usually have first claim at food and mostly monopolise breeding [S30, S32, full]. Aggression is muted in the wild [S29, S32, full]. Some zoo packs show extreme fighting rarely seen in the wild [S32, full].
@@ -112,7 +119,10 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Lion:** long rest, compact groups [S28, secondary].
 - **Wild dog:** a "babysitter" may stay with pups while others hunt. Small packs can barely afford it; the data and model point to a threshold near five animals. Hwange, Zimbabwe, five years [S35, abstract].
 - **Harris's hawk:** parties scan from high perches for prey [S41, full]. That is hunting watch, not guard duty.
-- A rotating sentry, share of time with heads up, and how it changes with group size: **no source found** for these four models.
+- **Wolf:** resting adults lay for long periods, usually partly curled, with favourite spots [S49, full]. The report names no watcher.
+- **Meerkat** (added), 3 zoo groups of 6, 18 and 14: in two groups one guard at a time was the usual pattern (78 % and 63 %); two or more at once were rare. In the third, the whole group often guarded together (34 %). Members shared the job very unequally; in two groups the top female never stood guard [S55, full; captive, at least 30 video hours per zoo].
+- **Ground hornbill:** individuals often warned the rest of approaching vehicles or people [S54, full].
+- A rotating sentry, share of time with heads up, and how it changes with group size: **no source found** for wolf, wild dog, lion or hawk.
 
 ## 6. Group make-up
 
@@ -147,7 +157,7 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Wild dog:** pups feed first at kills, then dominants [S32, full, citing wild work]. Packs with young pups alarm-call more and retreat more slowly from lions [S34, abstract].
 - **Lion:** cubs are hidden for the first weeks, then raised in a shared nursery (crèche). Mothers stay together for about two years. The crèche defends against strange males, which kill small cubs [S24, full]. Most large prides had a crèche of four or five mothers [S25, abstract].
 - **Harris's hawk:** helpers bring prey and defend the nest against great horned owls, but rarely feed or tend the young directly [S39, abstract].
-- How close young stay, in metres: **no source found**.
+- **Wolf:** adults generally stayed within about 91 m of pups at a rendezvous site (section 1) [S49, full].
 
 ## 9. Danger
 
@@ -156,17 +166,31 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Wild dog:** retreats from lions, faster or slower by cover and pups [S34, abstract].
 - **Lion:** calls absent pridemates before meeting a larger rival group [S24, full].
 - **Harris's hawk:** group defence of the nest [S39, abstract].
-- How fast an alarm spreads, flight distance and how they regroup: **no source found**.
+- **Wolf, finding each other again**, Yellowstone, 504 howl events, daylight [S50, full; wild]:
+  - When members lagged, leaving a site (8 events) or strung out (7), leaders or a wolf near the front stopped, looked back and howled, often again and again.
+  - The authors count wolves within 1 km as together, and up to 3 km as the outer range of hearing, from their own field experience.
+  - Howling went with 20 % of 59 reunions. The rest were silent.
+- **Wolf greeting on return:** 5 times seen. Both sides ran to each other, tails high, ears forward, played in a tight group for about a minute, then walked off and lay down [S49, full].
+- **Wolf:** howling by the pack was heard on four nights, all of them nights when a single wolf was away [S49, full; small sample].
+- **Spotted hyena, calling others in** (Masai Mara, playbacks 200 m from a lone resting hyena) [S51, full; wild]:
+  - It moved in 22 of 29 "recruitment" whoop trials against 11 of 27 "display" trials.
+  - In 24 of 33 trials with movement (73 %), it started before the call ended.
+  - In call-ins that drew at least one hyena, 91 % of 110 seen arrivals came at a lope.
+  - A whoop is said to carry up to 5 km [S52, secondary].
+- **Wild dog:** the long-distance "hoo" call is used to find separated packmates [S53, secondary]. No distance or time found.
+- How fast an alarm spreads, flight distance and time to regroup: **no source found**.
 
 ## 10. Hunters
 
-**Between hunts:** see sections 2 and 5. Hawks may share one large catch over several days [S42, full, citing S38].
+**Between hunts:** see sections 2 and 5. Hawks may share one large catch over several days [S42, full, citing S38]. Ground hornbills foraged for 96-98 % of observed time before nesting and 61-83 % during nesting [S54, full].
 
 **Sharing and order at a kill**
 - **Wild dog:** shares without much fighting. Pups first, then dominants, then down the age groups [S32, full]. Another study says the oldest subordinates feed last [S30, full].
 - **Lion:** bigger age-sex classes dominate smaller ones. Within a class there is an "ownership rule": a female does not push another female off her spot [S23, full].
 - **Harris's hawk:** prey is shared in the group [S38, abstract]. Feeding order by rank: **no source found** in a primary text.
-- **Wolf:** feeding order: **no source found**.
+- **Wolf:** depends on the size of the prey. At an adult moose all ranks and ages feed at once with no rank privilege seen; at a musk ox calf the breeders may feed first and decide when others feed [S47, full; review citing field work].
+  - Each wolf has an "ownership zone" around its mouth and tries to keep its piece whatever the other's rank [S47, full; Ellesmere, 13 summers].
+  - Parents give pups priority, and restrict older young when food is short [S47, full].
 
 **Are hunts really cooperative?**
 - **Harris's hawk, yes:** hunting parties improved capture success and energy per bird, and took prey larger than themselves. New Mexico, radio-tracked, non-breeding season [S38, abstract].
@@ -183,6 +207,7 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Wolf:** success against elk levels off above 4 wolves; extra wolves hold back [S13, abstract]. Against bison it levels off at 9-13 wolves, with a hint it rises beyond [S20, full].
   - A lone wolf's capture success: 0.14 for elk, 0.01 for bison [S20, full]. A park article says about 2 % for killing an adult elk alone [S45, secondary]. These measure different things.
 - **Warning from models:** two simple rules (close to a safe distance, then move away from other wolves) produce tracking and encircling in simulation, with no leader or signals [S21, abstract]. A later model shows ring patterns that depend on pack size [S46, full]. These are simulations, not wolves.
+- **Ground hornbill:** they mostly forage as individuals and sometimes cooperate on larger food [S54, full text, citing Kemp & Kemp 1978].
 - "Social predation" has separate parts (living together, signals, roles, sharing, dependence). Species differ on each [S22, full]. So "pack hunter" is not one thing.
 
 ## 11. What a watcher sees (Inference)
@@ -193,10 +218,14 @@ All of this is my inference for a game watcher. It rests on living mammals and o
 | --- | --- |
 | A small family-like party, young of different ages with two breeders | S11, S29, S39, S40 |
 | Before leaving: a noisy greeting huddle that sometimes fizzles out, then another try | S11 (wolf), S29 (wild dog) |
+| A returning member is met at a run with tails high, then all lie down again | S49 (wolf) |
+| A straggler: the front animal stops, looks back and calls; a reunion is often silent | S50 (wolf) |
+| A call makes others come at a lope, some before it ends | S51 (hyena) |
+| Sometimes one head up while others feed or rest | S55 (meerkat only, captive) |
 | On the move: loose and irregular, or a short line on a trail. Not a herd block | S30, S11 |
 | Perching or waiting apart, then converging on a signal (flush, block, take turns) | S38, S43, S22 |
 | Some members watch while one hunts easy prey | S24 (lion) |
-| At food: fast, orderly access by age or rank; young may go first or last | S23, S32, S8 |
+| At food: on big prey wolves all feed together, each guarding its own mouthful; on small prey rank may decide; wild dog pups go first | S47, S23, S32 |
 | Rivals are counted and the bigger side advances; fights can kill | S15, S24 |
 
 Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing together; instead long rest, then a coordinated departure and food taken at one spot. Against **Tyrannosaurus** (solitary and paired models): more members and visible signalling. Against **Dilophosaurus** (social life unknown, solitary models): a stable group with a rank order. These last two compare living models, not fossil facts.
@@ -207,7 +236,7 @@ Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing
 2. **A moving pack need not be a file.** Collared wild dogs travelled with no fixed shape, about 26 m from the pack centre [S30]. Wolves go in a line, often on trails [S11]. Strength: **medium** (one pack each).
 3. **A living theropod hunts by relay and flush.** Harris's hawk parties of 2-6 caught more, with more energy per bird, and took prey larger than themselves [S38]. The relay and flush tactics are a researcher's interview account [S43]. Strength: **strong** for the capture result (abstract only), **medium** for the tactics, **weak** for dromaeosaurs.
 4. **Cooperation may stop at togetherness.** One wild dog pack showed no coordinated chase [S30]; wolves stop gaining on elk above 4 [S13]; lions often watch one female take easy prey [S24]. Strength: **strong** that it varies by prey and habitat.
-5. **Young and adults may have lived differently.** Deinonychus small and large teeth differ in isotopes (-8.99 and -10.38 per mil, 10 each) [S8]. Strength: **weak to medium**; the thesis version found significance in one of two samples [S5].
+5. **A pack need not queue to eat.** Wolves at an adult moose feed all together, at a musk ox calf breeders may go first, and each wolf guards its own mouthful [S47]. Strength: **medium** for wolves (one researcher's review and one pack), **weak** as a dinosaur analogy.
 
 ## No source found
 
@@ -218,14 +247,15 @@ Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing
 | Full text of Roach & Brinkman 2007 | BioOne (empty page), Crossref, OpenAlex |
 | Full text of Maxwell & Ostrom 1995 and Frederickson 2020 (abstracts only) | Publisher closed; thesis used for the second |
 | Peer-reviewed description of the Utahraptor block | OpenAlex and web search |
-| Mate-to-mate and young-to-adult distances | Europe PMC nearest-neighbour searches for wolves, wild dogs, lions |
-| Sentry rotation, share of time head-up | OpenAlex vigilance search for wild dogs and wolves |
+| Metres between resting pack or pride mates (only a den case, a rendezvous limit and 100 m shares found) | Europe PMC, PubMed, web, archive.org: wolves, wild dogs, lions, hyenas, dingoes |
+| Turn-taking watch in resting wolves, wild dogs, lions or hyenas (only meerkats found) | OpenAlex, Europe PMC, PubMed, web; a hyena vigilance thesis seen only as a search summary |
 | Stander 1992 roles and success figures (first hand) | Springer (503), OpenAlex, Europe PMC, web search |
 | Scheel & Packer 1991 text | OpenAlex, Semantic Scholar, scilit, university page (403); used the lab's own summary |
 | Bednarz 1988, Dawson & Mannan 1991, Coulson & Coulson 2013 full text | SORA and Digital Commons (bot check), University of Arizona repository (403), BioOne (bot check) |
 | Peterson 2002, MacNulty 2012, Cassidy 2015, Creel & Creel 1995 full text | Publishers and repositories closed or bot-checked |
-| Wolf kill order; hawk perch height and rank | Web and repository searches |
-| Alarm spread speed, flight distance, regrouping | Not found in any source read |
+| Harris's hawk feeding order by rank; perch height and rank | Web, repository and archive.org searches |
+| Wild dog hoo call: distance heard, time to reunite | OpenAlex, Europe PMC, web; Robbins 2000 abstract gives no distance |
+| Alarm spread speed, flight distance, time to regroup | Not found in any source read |
 
 ## Sources
 
@@ -277,3 +307,12 @@ Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing
 | S44 | Wikipedia, Harris's hawk (body length only) | https://en.wikipedia.org/wiki/Harris%27s_hawk | secondary | - |
 | S45 | US National Park Service, Yellowstone Science 24(1), limits to wolf hunting ability | https://www.nps.gov/yell/learn/ys-24-1-understanding-the-limits-to-wolf-hunting-ability.htm | secondary | Yellowstone |
 | S46 | Escobedo et al. 2014, J. R. Soc. Interface 11:20140204 | https://doi.org/10.1098/rsif.2014.0204 | full | simulation |
+| S47 | Mech 1999, Alpha status, dominance, and division of labor in wolf packs, Can. J. Zool. 77:1196 (copy on wolf.org) | https://doi.org/10.1139/z99-099 ; https://wolf.org/wp-content/uploads/2013/09/267alphastatus_english.pdf | full | review; 1 wild pack, 13 summers |
+| S48 | Benson et al. 2024/2025, Ecology 106:e4492 | https://doi.org/10.1002/ecy.4492 | full | 574 wild canids |
+| S49 | Theberge & Pimlott 1969, wolves at a rendezvous site, Can. Field-Nat. 83:122 | https://doi.org/10.5962/p.364090 | full | 1 wild pack, 4 adults, 3 pups, 16 days |
+| S50 | Theberge & Theberge 2022, Can. J. Zool. 100:799 | https://doi.org/10.1139/cjz-2022-0043 | full | 504 howl events, Yellowstone |
+| S51 | Gersick et al. 2015, Anim. Behav. 103:107 | https://doi.org/10.1016/j.anbehav.2015.02.003 | full | wild spotted hyenas, playbacks |
+| S52 | Lehmann et al. 2022, Proc. R. Soc. B 289 | https://doi.org/10.1098/rspb.2022.0548 | secondary (distance only) | - |
+| S53 | Riddell 2024, PhD thesis, James Cook University | https://researchonline.jcu.edu.au/91329/1/JCU_91329_Riddell_2024_thesis.pdf | secondary | citing Robbins 2000 |
+| S54 | Knight 1990, MSc thesis, Univ. Natal | https://hdl.handle.net/10413/5895 | full | southern ground hornbill groups |
+| S55 | Huels & Stoeger 2021, Zoo Biology 41:10 | https://doi.org/10.1002/zoo.21644 | full | 3 zoo meerkat groups |

@@ -4,10 +4,10 @@ Research notes only. No design choices and no game values. Living facts are abou
 
 ## In short
 
-- Fossils show that some sauropods walked together, side by side and slowly. They do not show a leader, a calf position or daily life.
-- Elephants live as female families with calves. A move is proposed, joined and then made; it can take minutes to tens of minutes.
+- Fossils show that some sauropods walked together, side by side and slowly. In one Yemen herd they were about 3 to 12 m between neighbouring tracks (my measurement). They do not show a leader, a calf position or daily life.
+- Elephants live as female families with calves. A move is proposed, joined and then made; one female may call for up to half an hour.
 - Elephant calves stay close when the group walks, stray when it feeds, and go to the middle when there is danger.
-- Giraffes are the loose opposite: tens of metres apart, groups that split and merge, little visible command.
+- Giraffes are the loose opposite: tens of metres apart, groups that split and merge, little visible command. Lion roars made them watch, with no joint flight seen.
 - No herd evidence specific to *Brachiosaurus* bodies or trackways was found.
 
 ## Living models used
@@ -26,12 +26,13 @@ None of them is a close relative. Sauropod calves were tiny next to adults and n
 Body lengths used (my arithmetic on secondary figures): savanna elephant head-body length **including trunk** 6 to 7.5 m [E21, secondary]; female giraffe total length **including tail** 4.44 m [G15, secondary].
 
 **Fossil evidence**
-- Yemen: 11 parallel sauropod trackways, evenly spaced, large and small animals together. I found no spacing in metres in the text [F2, full].
+- Yemen: 11 parallel sauropod trackways, large and small animals together, called evenly spaced [F2, full]. The text gives no spacing. I measured the site map (Figure 1A, 10 m scale bar): neighbouring trackways about 3 to 12 m apart, middle value 7.5 m, the whole front about 74 m (my measurement; rough, because the lines are not quite parallel). This is sideways distance between paths, not the gap between two animals at one moment. Hind prints were 43 to 70 cm long. The authors read the makers as neosauropods that were **not** titanosauriforms, so not brachiosaurids.
 - Iberia: the authors accept a herd only where parallel trackways have close, regular spacing [F3, full]. No metre value read.
-- **No source found** for spacing between sauropods in metres or body lengths.
+- **Brachiosaurid groups:** no trackway group is confirmed as brachiosaurid. At Spyway Quarry, England, an earlier study suggested brachiosaurids; a 2024 study could not name the maker beyond sauropod and found no definite trackways [F11, full]. The Early Cretaceous sauropod tracks at Paluxy River, Texas have several candidate makers, *Sauroposeidon* among them, unresolved [F10, full]. Davenport Ranch is also Early Cretaceous Texas [F1]; I read no test of its maker.
+- **No source found** for spacing in metres at a second sauropod site, or in body lengths.
 
 **Elephants**
-- No measured adult-to-adult nearest-neighbour distance was found. What exists are the limits researchers use to call animals "together": up to 100 m from the nearest neighbour (Amboseli) [E6, full]; within about 500 m radius (Asian, Uda Walawe) [E9, full]. These are definitions, not spacing. 100 m is about 13 to 17 elephant body lengths (my arithmetic).
+- No measured adult-to-adult nearest-neighbour distance was found for wild elephants. A semi-captive group of 6, aged 11 to 23, foraging with room to spread, was five or more body lengths apart in 63.9% of the scans (312 scans; a pilot study) [E22, abstract]. What exists for the wild are the limits researchers use to call animals "together": up to 100 m from the nearest neighbour (Amboseli) [E6, full]; within about 500 m radius (Asian, Uda Walawe) [E9, full]. These are definitions, not spacing. 100 m is about 13 to 17 elephant body lengths (my arithmetic).
 - Bond-group females stayed 0.5 km or less apart most of the time (Sengwa, Zimbabwe) [E14, secondary].
 - Calves to mother, wild, Zimbabwe, about 90 calves aged 0.5 to 4 years: touching 58% of samples; touching or under 1 m 93% [E14, full].
 - Calves, Amboseli, first two years: close contact with mother about 56% of time; more than 5 m from the next neighbour only about 10% [E14, secondary, citing Lee & Moss]. The two sources disagree on how tight the pair is; do not average them.
@@ -76,6 +77,7 @@ Body lengths used (my arithmetic on secondary figures): savanna elephant head-bo
 
 **Elephants: who and how**
 - One female stands at the edge of the group, points her body where she wants to go and gives the "let's go" rumble about every minute. She may lift a foot or take a few steps and wait. Over minutes or tens of minutes others join her [E2, full].
+- How long a family takes: she repeats the call every minute or so, sometimes for up to half an hour [E2, full]. This is a catalogue statement; no timed sample of family departures was read.
 - The rumble is long, about 4.5 to 6.5 s [E2, full].
 - It is the matriarch or another dominant female who usually starts it [E3, secondary].
 - If nobody follows: in male groups the caller repeats, may start walking away, and calls again about a minute later [E3, full].
@@ -123,7 +125,9 @@ Body lengths used (my arithmetic on secondary figures): savanna elephant head-bo
 - Rest is mainly standing; lying sleep was 13 to 21 min a day in two matriarchs [E15, full].
 - Midday rest is the clear daytime peak in Amboseli [E13, secondary]. Sri Lankan records show far less rest [E1, full].
 - The two Chobe herds slept anywhere from 150 m to over 34 km apart on the same night [E15, full].
-- **No source found** for a sentry rule, share of time heads are up, or change with group size in elephant families.
+- A guard posture is catalogued: typically an adult female places herself at the edge of her family, between it and a threat, and stays watchful, sometimes plucking half-heartedly at plants [E2, full].
+- At night (Samburu, infrared drones) sometimes the whole herd lies down; other times the matriarch stays standing, perhaps keeping watch, while calves and adults rest [E23, secondary; not yet published, no sample given].
+- **No source found** for turns at watching, the share of time heads are up, or change with group size in elephant families.
 
 **Giraffes**
 - At dusk the group stops; some lie, some stay up nearby; they swap roles. Mostly one or two were in deep sleep at once, never more than three; bouts averaged about 2 min (121.9 s) [G3, full; 77 animals watched, 50 seen in deep sleep, 24 nights, no free lions on site].
@@ -205,7 +209,9 @@ Body lengths used (my arithmetic on secondary figures): savanna elephant head-bo
 
 **Giraffes**
 - Where lions are commoner, calf groups use bush, not open grass: hiding rather than many eyes (6 years, 2,888 groups) [G9, abstract].
-- **No source found** for alarm spread, flight distance, bunching or regrouping in giraffes.
+- **Lion roars** (wild, Lapalala, South Africa, 35 adults, loudspeaker) raised watching more than an oxpecker's alarm call or a dove call did; females watched more than males. No coordinated flight or strongly synchronised watching was seen [G16, full]. Females were usually tested while their herd was spread out feeding.
+- **Drone approach** (wild, Okavango, 34 approaches to giraffe): they turned watchful at about 100 m and moved away at about 40 to 50 m [G17, full]. A machine, not a predator. In the same test elephants watched at about 100 m and moved only at about 20 m.
+- **No source found** for flight distance from people on foot or from predators, how alarm passes from animal to animal, or how a giraffe herd comes back together.
 
 ## 10. Hunters only
 
@@ -215,8 +221,9 @@ Not a hunter.
 
 Inference throughout. Built on living-animal facts and trackways, not on *Brachiosaurus* evidence. I did not research the other five species, so these are the marks of this group, not proven contrasts.
 
-- **A spread, slow group with no tight outline.** Tens of metres between animals [G3, G4]; slow sauropod trackways [F2, F6].
-- **A visible decision to leave.** One animal turns, waits and calls; the rest come round over minutes [E2, E3]. This is the sharpest contrast with any group that starts all at once (for example Gallimimus, if it is built that way).
+- **A spread, slow group with no tight outline.** Walking sauropod tracks some 3 to 12 m apart sideways [F2]; feeding giraffes tens of metres apart [G3, G4]; slow walking [F2, F6].
+- **Danger seen first as heads and attention, not as a joint bolt.** Rests on giraffes [G16, G17] and the elephant guard posture [E2].
+- **A visible decision to leave.** One animal turns, waits and calls; the rest come round over minutes, at the longest about half an hour of calling [E2, E3]. This is the sharpest contrast with any group that starts all at once (for example Gallimimus, if it is built that way).
 - **Young tight on the move, loose while adults feed** [E1]. A fixed ring of adults on an ordinary walk is not shown by the trackways [F1].
 - **Night rest in turns, someone always standing** [G3].
 - **Age shows in position.** An old female often in front (giraffe) or deciding from the rear (elephant) [G2, E2].
@@ -225,35 +232,35 @@ Inference throughout. Built on living-animal facts and trackways, not on *Brachi
 
 ## Five findings that change how the group looks
 
-1. **Moving off is slow and negotiated** (elephant). A caller faces the way, rumbles about once a minute, others join over minutes or tens of minutes [E2]. Fast Asian turns (median 65.5 s) show it is not always slow [E4]. Strength: medium.
+1. **Moving off is slow and negotiated** (elephant). A caller faces the way, rumbles about once a minute, sometimes for up to half an hour, while others come round [E2]. Fast Asian turns (median 65.5 s) show it is not always slow [E4]. Strength: medium.
 2. **Spacing changes with what the group does** (Asian and African elephant). Infants stray while adults feed, stay very close on the move, go to the centre when disturbed [E1, E2]. Strength: medium.
 3. **A tall browser herd can be very loose** (giraffe). Average 57.7 m to other giraffes, range 1 to 259 m [G4]; groups split in 67% of moves in one Uganda study [G1]. Strength: medium.
 4. **Rest differs by animal.** Elephants rest at midday [E13], and two wild ones slept about 2 h, mostly standing [E15]. Giraffes mostly lie at night while others stand watch [G3]. Strength: medium for the pattern, weak for exact shares.
-5. **Fossils support walking side by side, not a formation.** 23 parallel trackways at Davenport and 11 evenly spaced at about 3 km/h in Yemen [F1, F2]; "young in the middle" is disputed and not clearly shown [F1]. Strength: strong that some sauropods moved in groups; weak for any order inside the group.
+5. **Fossils support walking side by side, not a formation.** 23 parallel trackways at Davenport and 11 at about 3 km/h in Yemen, neighbours roughly 3 to 12 m apart sideways (my measurement) [F1, F2]; "young in the middle" is disputed and not clearly shown [F1]. Strength: strong that some sauropods moved in groups; weak for any order inside the group.
 
 ## No source found
-
-| Gap | What was searched |
+| Gap | What was searched or tried |
 | --- | --- |
-| Sauropod trackway spacing in metres | Web search and Europe PMC for "inter-trackway spacing", "m apart"; read F2, F3, F6; doc.rero.ch trackway chapters returned 503 |
-| Sauropods walking in step; calf position beyond Davenport | Same searches |
-| Any herd of brachiosaurids (bones or tracks) | Web search, OpenAlex; F5 read |
-| Adult elephant nearest-neighbour distance in metres | OpenAlex, Europe PMC, web search (drone studies, spacing, proximity) |
-| Elephant vigilance share and sentries | OpenAlex search on vigilance and group size |
-| Family-group waiting time before departure in African elephants | Mutinda et al. 2011 chapter and O'Connell-Rodwell et al. 2012 not opened |
+| Published sauropod trackway spacing in metres, and any second site | Web search, Europe PMC, OpenAlex. F2 map measured. Davenport map in F1 has no scale bar; Iberian papers (F3 and the La Rioja study) give no metres in the text. Day et al. 2004 (403), doc.rero.ch trackway chapters (503) and a German restudy (doi 10.1007/s12542-021-00562-x, 503) not read |
+| Sauropods walking in step; size order or calf position inside a group | Same searches; only the disputed Davenport claim (F1) |
+| Any herd of brachiosaurids (bones or tracks) | Web search, OpenAlex, Europe PMC; F5, F10, F11 read |
+| Wild adult elephant nearest-neighbour distance in metres | OpenAlex, Europe PMC, PubMed, web search (drone, spacing, proximity). Only the semi-captive E22 |
+| Elephant turns at watching, vigilance share | Same tools; only E2 and E23 |
+| Timed sample of African elephant family departures | Web search, OpenAlex; female departure-call study (O'Connell-Rodwell et al. 2012) not open. Only the upper figure in E2 |
 | Giraffe nearest-neighbour distance, walking or alarmed spacing | Web search, OpenAlex, two theses (one not loaded) |
-| Giraffe alarm, flight distance, regrouping, meetings, calf defence | OpenAlex, web search |
+| Giraffe groups meeting; regrouping; flight distance from people or predators | OpenAlex, Europe PMC, web search. The behaviour tables of Seeber et al. 2012 (doi 10.1186/1756-0500-5-650) could not be fetched |
+| How often or how well giraffe mothers defend calves | Europe PMC, PubMed, OpenAlex, web search: only news and video accounts |
 | Elephant dominance inside families (Archie et al. 2006, Anim Behav) | Paywalled, abstract not served |
 | Pratt & Anderson giraffe calf work; Lee 1987 allomothering | Paywalled or not found open |
 
-Not read because of 403 or bot checks: AMNH trackway pages, the Wiley giraffe social review (10.1111/mam.12268), Wittemyer et al. 2007 movement paper (404).
+Not read because of 403 or bot checks: AMNH trackway pages, the Wiley giraffe social review (10.1111/mam.12268), two eScholarship elephant papers. Wittemyer et al. 2007 movement paper gave 404.
 
 ## Sources
 
 | id | Citation | DOI or link | How read | Sample |
 | --- | --- | --- | --- | --- |
 | E1 | McKay 1973, Behavior and ecology of the Asiatic elephant in southeastern Ceylon, Smithson. Contrib. Zool. 125 | 10.5479/si.00810282.125 | full (scan) | Wild Asian, Sri Lanka, 1967-69 |
-| E2 | ElephantVoices, The Elephant Ethogram (Group-March, Procession, Lets-Go-Stance, Lets-Go-Rumble, Bunching, Rear-Guard, Greeting-Ceremony, Bonding-Ceremony) | https://www.elephantvoices.org/the-elephant-ethogram/ | full (web catalogue) | Wild African; Amboseli, Mara, Gorongosa |
+| E2 | ElephantVoices, The Elephant Ethogram (Group-March, Procession, Lets-Go-Stance, Lets-Go-Rumble, Bunching, Rear-Guard, Stand-Guard, Greeting-Ceremony, Bonding-Ceremony) | https://www.elephantvoices.org/the-elephant-ethogram/ | full (web catalogue) | Wild African; Amboseli, Mara, Gorongosa |
 | E3 | O'Connell-Rodwell et al. 2024, PeerJ 12:e17767 | 10.7717/peerj.17767 | full | Wild bulls, Etosha, 7 departures |
 | E4 | Mizuno et al. 2023, J. Ethol. 41:223 | 10.1007/s10164-023-00790-5 | full | Wild Asian, 32 moves, 51 females |
 | E5 | Allen et al. 2020, Sci. Rep. 10:13996 | 10.1038/s41598-020-70682-y | full | Wild bulls, Botswana |
@@ -273,6 +280,8 @@ Not read because of 403 or bot checks: AMNH trackway pages, the Wiley giraffe so
 | E19 | Valeix et al. 2007, Oecologia 153:739 | 10.1007/s00442-007-0764-5 | abstract | Hwange waterholes |
 | E20 | Valeix et al. 2009, Biodivers. Conserv. 18:569 | 10.1007/s10531-008-9523-0 | abstract | African waterholes |
 | E21 | San Diego Zoo Wildlife Alliance elephant factsheet | https://ielc.libguides.com/sdzg/factsheets/african_elephant/characteristics | secondary | - |
+| E22 | Stagni, Normando & de Mori 2017, Res. Vet. Sci. 113:122 | 10.1016/j.rvsc.2017.09.014 | abstract (PubMed) | 6 semi-captive elephants, 312 scans |
+| E23 | Save the Elephants, "Drones reveal the sleeping patterns of wild elephants" | https://savetheelephants.org/news/drones-reveal-the-sleeping-patterns-of-wild-elephants/ | secondary | Wild, Samburu; no numbers of animals |
 | G1 | Kasozi et al. 2026, Behav. Ecol. (arag098) | 10.1093/beheco/arag098 | full | Wild, Murchison Falls, 169 groups |
 | G2 | Berry & Bercovitch 2015, Afr. J. Ecol. 53:175 | 10.1111/aje.12173 | abstract | Wild Zambia, 1971-2012 |
 | G3 | Burger et al. 2020, Ecol. Evol. 10:2917 | 10.1002/ece3.6106 | full | Semi-fenced ranch, Namibia, 77 animals |
@@ -288,8 +297,10 @@ Not read because of 403 or bot checks: AMNH trackway pages, the Wiley giraffe so
 | G13 | Castles et al. 2019, Anim. Behav. 157:13 | 10.1016/j.anbehav.2019.08.003 | full (author copy) | 77 males, Etosha |
 | G14 | Young & Isbell 1991, Ethology 87:79 | 10.1111/j.1439-0310.1991.tb01190.x | full | 53 giraffes, Athi Plains, Kenya |
 | G15 | San Diego Zoo Wildlife Alliance giraffe factsheet | https://ielc.libguides.com/sdzg/factsheets/giraffes/characteristics | secondary | - |
+| G16 | Baotic 2026, Behav. Ecol. 37(5) (arag099) | 10.1093/beheco/arag099 | full | Wild, Lapalala, 35 adults |
+| G17 | Bennitt et al. 2019, Sci. Rep. 9:2142 | 10.1038/s41598-019-38610-x | full | Wild herbivores, Okavango; 223 drone approaches |
 | F1 | Ostrom 1985, Social and unsocial behavior in dinosaurs, Field Mus. Nat. Hist. Bull. 55(9):10 | https://archive.org/details/fieldmuseumofnat55chic | full | Review; Bird's Davenport map |
-| F2 | Schulp et al. 2008, PLOS ONE 3:e2243 | 10.1371/journal.pone.0002243 | full | Yemen, 11 trackways |
+| F2 | Schulp et al. 2008, PLOS ONE 3:e2243 | 10.1371/journal.pone.0002243 | full | Yemen, 11 trackways; map measured by me |
 | F3 | Castanera et al. 2014, J. Iber. Geol. 40:49 | 10.5209/rev_JIGE.2014.v40.n1.44087 | full | Iberian tracksites |
 | F4 | Day et al. 2004, Palaeontology 47:319 | 10.1111/j.0031-0239.2004.00366.x | abstract | Ardley, over 40 trackways |
 | F5 | Heinrich 1999, Fossil Record 2:25 | 10.5194/fr-2-25-1999 | full | Tendaguru field sketches |
@@ -297,3 +308,5 @@ Not read because of 403 or bot checks: AMNH trackway pages, the Wiley giraffe so
 | F7 | Esperante et al. 2025, PLOS ONE 20:e0335973 | 10.1371/journal.pone.0335973 | full (parts used) | Bolivia |
 | F8 | Pol et al. 2021, Sci. Rep. 11:20023 | 10.1038/s41598-021-99176-1 | already known, not reread | - |
 | F9 | Myers & Fiorillo 2009, Palaeogeogr. Palaeoclimatol. Palaeoecol. 274:96 | 10.1016/j.palaeo.2009.01.002 | already known, not reread | - |
+| F10 | Farlow et al. 2015, Dinosaur footprints from the Glen Rose Formation (Paluxy River), SVP field guide | https://researchonline.ljmu.ac.uk/id/eprint/2165/ | full (parts used) | Texas tracksites |
+| F11 | Butler et al. 2024, R. Soc. Open Sci. 11:240583 | 10.1098/rsos.240583 | full (parts used) | Spyway Quarry, England |
