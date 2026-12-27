@@ -86,7 +86,8 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
 - Cassowary: forages only by day [S40, full, citing earlier work].
 - Black-crowned night heron: night-active outside breeding; day and night when breeding, with different feeding sites for each. Japan [S39, abstract].
 - What moves them: basking and water (Nile crocodile, [S18, full]); food supply (cassowary ranges, [S40, full]); falling water and crowded fish (shoebill, [S43, full]).
-- Drinking share: no source found.
+- **White-faced heron, daytime on pasture** (wild, Manawatu, New Zealand, one year; 668 hours, 38,011 bird records, half an hour before sunrise to half an hour after sunset) [S51, full]: foraging 68.7 %, looking (resting and looking about, standing or walking) 19.1 %, body care 8.7 %, other 3.5 % (flying 3.1, fighting 0.3, drinking and the rest 0.1). Birds at roosts and nests were not counted, so this is feeding-ground time, not the whole day. Feeding was most active early and late.
+- Drinking share: only the heron figure, part of a 0.1 % remainder [S51].
 - **Puma, a whole day** (4 wild adult males with GPS and accelerometer collars, Santa Cruz Mountains, California) [S49, full]:
   - Resting 851 minutes (59 %).
   - Still but busy, such as feeding and grooming, 399 minutes (28 %).
@@ -168,7 +169,11 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
 - **Herons, flight distance** from a person walking straight at them, south China, winter [S45, full; wild]: Chinese pond heron mean 31.6 ± 19.2 m (262 trials), little egret 63.1 ± 25.6 m (299). Both left earlier at fish farms.
 - **Saltwater crocodile**, at night, approached by boat with a spotlight: 70 % of 1,364 allowed it to within 5 feet (1.5 m), 87 % to within 20 feet (6 m). Bigger ones were warier [S46, abstract; wild; my metric conversion]. This is a dazzled animal at night.
 - **Saltwater crocodile and a drone**, by day, resting or swimming: disturbed below about 50 m height; at 10 m they submerged or went to deeper water [S47, full; wild, Australia, 31 sightings]. A drone is not a walking animal.
-- Alarm spread speed, regrouping time, daytime flight distance of basking crocodiles from a walker: no source found.
+- **American alligator, flight distance by day** (wild, golf-course ponds, South Carolina, 2009 to 2018; 1,475 trials; basking in 78.8 % of the 1,285 observations with activity recorded; the same animals were met more than once). A person walked straight at the alligator and measured the distance when it reacted [S52, full]:
+  - 74.6 % fled, median 27 m (mean 32.3 ± 28.5). Of 374 that did not flee, 9 came toward the walker.
+  - Where alligators had never been caught: 33.5 % fled, median 4 m. Where some had been caught: 92 % fled, median 33 m. Those caught themselves: all fled, median 43 m.
+  - So whether an alligator flees depends strongly on what it has learned, and the distance less strongly (two sites only). Animals in water fled in 97 to 100 % of trials.
+- No source found for alarm spread speed or regrouping time, or for a walking-approach distance in a true crocodile.
 
 ## 10. Hunters: life between hunts, kills, cooperation
 
@@ -192,7 +197,7 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 - Display does the spacing work. Crest dipped or raised, neck stretched up, one walks off, rarely a fight. Rests on: heron display ladder [S33]; bear give-ways [S24]. Crest use in Dilophosaurus itself is only argued [S1].
 - Size decides who waits. Rests on: bear ranks [S24]; Komodo feeding [S14, S15].
 - Meetings over food are loud and short, then settle into sharing, with one eating while the other lies near. The lighter females were the more aggressive, but males were given access more often than they gave it. Rests on: puma kills [S48].
-- Disturbed animals leave early and from far off, more so where they have learned to. Rests on: herons [S45]; crocodiles [S46, S47]. Weak for a dinosaur.
+- Disturbed animals often leave early, and from farther off where they have learned to. Basking alligators at a site where none had been caught mostly let a walker come close. Rests on: herons [S45]; alligators [S52]; crocodiles [S46, S47]. Weak for a dinosaur.
 - Long still periods, standing or sitting, with more activity near dawn, dusk or night. Rests on: alligator 20% active [S19]; puma 59% resting and 9% travelling [S49]; leopard night activity [S26, S28]. Weak for a dinosaur.
 - Feeding apart, resting nearer each other. Rests on: heron roosts [S33]; crocodile basking [S18].
 - Velociraptor and Tyrannosaurus differences are not tested here: their files cover their own evidence.
@@ -212,12 +217,12 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 | Any direct group evidence for Dilophosaurus | Marsh & Rowe 2020; web and OpenAlex for Welles 1954/1984 (the two originals were not opened) |
 | Ostrom 1972, original trackway counts | OpenAlex, DOI lookup: closed. Used only as reported by Getty |
 | How the Chitake River bonebed formed; any argument that Megapnosaurus lived in groups | OpenAlex, Europe PMC, web. Raath's works not opened; one repository returned a bot check, one a timeout |
-| Adult crocodile or Komodo spacing in metres | OpenAlex, Europe PMC, web, a Nile crocodile thesis; only heron figures found |
+| Adult crocodile or Komodo spacing in metres | OpenAlex, Europe PMC, web, a Nile crocodile thesis; only heron figures found. One journal page showed a bot check and was left |
 | Komodo home range figures | Ciofi 2007 abstract not available; a thermoregulation paper returned 403 |
-| Whole-day budget of a crocodile, heron or leopard; alert and drinking shares | OpenAlex, Europe PMC, web; puma used instead [S49] |
+| Whole-day budget of a crocodile or leopard (heron: feeding grounds only, S51); alert share | OpenAlex, Europe PMC, web; puma used instead [S49] |
 | Sentry, head-up time against group size | Crocodilian, heron, cassowary sources above |
 | Alarm speed, regrouping time | Same |
-| Daytime flight distance of basking crocodiles from a walking approach | OpenAlex, Europe PMC, web; CSIRO page not reachable from here; only night boat and drone figures [S46, S47] |
+| Daytime flight distance of basking true crocodiles from a walking approach | OpenAlex, Europe PMC, web; CSIRO page not reachable from here; found for alligators [S52], crocodiles only by night boat and drone [S46, S47] |
 | Cassowary wild encounter study (Bentrupperbäumer thesis) | OpenAlex, web; not opened |
 | Cassowary husbandry guide (Biggs 2013) | Link returned 404; used a zoo fact sheet |
 | Coyote and jackal pairs, lek birds, marabou | Not searched; lower priority than bears |
@@ -276,3 +281,5 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 | S48 | Elbroch et al. 2017, Sci Adv 3:e1701218 | https://doi.org/10.1126/sciadv.1701218 | full | 13 wild pumas, Wyoming |
 | S49 | Dunford et al. 2020, Mov Ecol 8:34 | https://doi.org/10.1186/s40462-020-00215-9 | full | 4 wild male pumas |
 | S50 | Wang et al. 2015, Mov Ecol 3:2 | https://doi.org/10.1186/s40462-015-0030-0 | full | Collared wild pumas |
+| S51 | Lo & Fordham 1986, Notornis 33:233 | https://doi.org/10.63172/895262bnqzlt | full | Wild white-faced herons, 668 h, New Zealand |
+| S52 | Kidd-Weaver et al. 2022, J Wildl Manage 86:e22259 | https://doi.org/10.1002/jwmg.22259 (open copy at hwctf.org) | full | 1,475 approach trials, wild alligators |

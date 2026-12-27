@@ -62,13 +62,16 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Wolf** pairs, GPS: in winter, pairs that breed were within 100 m of each other 72 % of the time and pairs with a non-breeder 54 %. In pup-rearing seasons 46 % and 39 % [S48, full; 49, 253, 51 and 190 pair-seasons, wild, several areas].
 - **Wolf** at a summer rendezvous site: adults generally stayed within 100 yards of the pups, about 91 m (my arithmetic), and spread farther in the late evening [S49, full; wild, Algonquin, 4 adults, 3 pups].
 - **Ground hornbill:** a young bird of one group seldom foraged closer than 10 m to the breeding pair [S54, full; wild, Natal].
-- Metres between resting adults in normal rest: **no source found**.
+- **Wolf**, resting at a summer den: the five adults might sleep a few hundred yards apart, or three or four within a few yards of each other [S56, full, p. 29; wild, Alaska]. A field naturalist's summary, not a measured nearest-neighbour distance.
+- **Wolf**, setting off to hunt: one evening four adults set off abreast, about 50 to 75 yards (46-69 m) apart. Later on the same trip two males ran in front, side by side but about 200 yards (183 m) apart [S56, full, p. 33; one evening].
+- Nearest-neighbour metres in resting adults: **no source found**.
 
 ## 2. The day
 
 - **Wolf**, 11 radio-tracked, Białowieża, Poland: active 45.2 % of the time, 0.92 km/h on average. Activity bouts 0.76 h, rest bouts 1.02 h. Active all day with peaks at dawn and dusk, when most prey was killed [S16, abstract].
 - **African wild dog**, Zambia: strongly crepuscular. Most movement and hunting fell at 4-8 am and 5-7 pm [S31, full].
 - **African wild dog**, Botswana: mean 13.2 km a day; 2.43 chases per dog per day; 1.16 kills per pack per day [S30, full].
+- **Wolf**, Isle Royale in winter: rests every few miles, more on the day after leaving a kill, and usually sets out soon after dawn [S57, full, p. 51]. A survey elsewhere found 34 % of watched time spent travelling [S57, secondary: citing Kelsall 1957].
 - **Wild dog**, general review: hunting trips once or twice a day in the cool hours, sometimes at night [S32, full, introduction].
 - **Lion**: may rest up to 20-21 h a day (Schaller 1972). Moves a mean 4.5-15 km in 24 h, by area [S28, secondary].
 - **Harris's hawk**: gathers at daybreak, then hunts [S43, secondary]. In Arizona, breeding groups rarely went more than 0.8 km from an active nest, except to water [S40, abstract].
@@ -84,6 +87,11 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - Leaving the den: the male went first 22 of 29 times, the female 7. In travel the male was ahead 46 of 70 times, the female 24; that difference was not significant and came mostly from one summer [S11, full].
 - Starting is slow and social. The young wait for the parents to wake. The female may urge the male, lead off, and repeat this several times. Howling is part of it [S11, full].
 - A mate may refuse. One female (another pair) stayed lying while her mate howled 48 times [S11, full].
+- One East Fork departure: a friendly huddle of 7 or 8 minutes with tail wagging, then an old male led off. One female followed, joined the play, but stayed home. A quarter mile on, the four played, pushed and hugged, then set off again [S56, full, p. 33; wild].
+- Isle Royale, winter: of 61 cases, a breeding (alpha) wolf was first in line in 70 % (n = 43): the female 33 times, the male 6, side by side 4. Once, when the female fell behind, others led to the next point, then stopped and waited for her to take the front [S58, full, p. 72].
+- Without their breeders, six probable pups wavered for 15 minutes with false starts before all set off the same way [S58, full, p. 72; one case].
+- One wolf usually wakes the pack, going from wolf to wolf and touching noses until all are up. It need not be the leader, though the leader often did it [S57, full, p. 62].
+- Before closing on a scented moose the pack stops and "points" for 10 to 15 seconds, then often bunches, sniffs noses and wags tails before going [S57, full, pp. 119-120].
 - Yellowstone, three packs, winter: dominant breeders led in 64 % of 591 travel bouts and 71 % of 64 h. Males and females led about equally. Dominant breeders started new behaviour 70 % of the time, non-breeders 25 % [S12, abstract].
 - Subordinates were in the lead more often in large packs with many subordinate adults than in other packs [S12, abstract].
 
@@ -96,7 +104,7 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 
 **Lion:** female lions have no rank order; each is a "free agent" [S27, abstract]. Who starts a move: **no source found**.
 
-**Harris's hawk:** groups hop from perch to perch, watching each other. A bird that finds prey signals, for example by going level and head-bobbing, and the others converge [S43, secondary]. A single travel leader: **no source found**.
+**Harris's hawk:** groups hop from perch to perch, watching each other. A bird that finds prey signals, for example by going level and head-bobbing, and the others converge [S43, secondary]. In one Texas hunt a male started it by flying over a road, a female followed close, then four others joined [S59, full, p. 265]. A regular travel leader: **no source found**.
 
 **Ground hornbill:** in both study groups movement was clearly controlled by one of the dominant adults. When that bird left a feeding patch, the rest followed [S54, full; 2 wild groups, Natal].
 
@@ -108,7 +116,7 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 
 ## 4. Shape while moving
 
-- **Wolf:** moves in a line, often along river beds, game trails and old roads. The front animal is often a parent, but any wolf may run ahead for a time [S11, full]. In the breeding season the male tends to stay behind the female [S11, full]. The first in line is typically an alpha male or female [S18, secondary].
+- **Wolf:** moves in a line, often along river beds, game trails and old roads. The front animal is often a parent, but any wolf may run ahead for a time [S11, full]. In the breeding season the male tends to stay behind the female [S11, full]. The first in line is typically an alpha male or female [S18, secondary; S58, full]. In winter Isle Royale wolves usually walk single file, above all overland [S57, full, p. 50]. In deep snow the front wolf was often 25 to 50 yards (23-46 m) ahead, and the others rested and moved when it did [S57, full, p. 62]. In a courting pair, the female led with the male beside her, half a body length back [S57, full, p. 61]. One summer evening a pack went abreast and wide apart (section 1) [S56].
 - **African wild dog:** no line or other fixed shape when moving between chases; a loose, spread group [S30, full].
 - **Harris's hawk:** two half-groups that leapfrog [S43, secondary].
 - **Young:** wolf pups travel with adults from about 7-8 months, nearly full grown [S18, secondary]. Position of young or weak animals in a line: **no source found**.
@@ -120,6 +128,9 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Wild dog:** a "babysitter" may stay with pups while others hunt. Small packs can barely afford it; the data and model point to a threshold near five animals. Hwange, Zimbabwe, five years [S35, abstract].
 - **Harris's hawk:** parties scan from high perches for prey [S41, full]. That is hunting watch, not guard duty.
 - **Wolf:** resting adults lay for long periods, usually partly curled, with favourite spots [S49, full]. The report names no watcher.
+- **Wolf**, after a night hunt: a wolf may not change position for 3 or 4 hours and often does not even raise its head to look for intruders. It may raise up for a look at caribou nearby [S56, full, p. 29]. So a resting wolf pack need not show a watcher. One exception: with a strange wolf near, one male raised its head every 2 or 3 minutes for about two hours, which the author calls unusual [S56, full, p. 43].
+- **Wolf** waking and reunion are social moments: the large pack was most sociable on waking, on stopping to rest and on coming together again [S57, full, p. 62].
+- A resting pack can miss things: a moose browsed unnoticed for 20 minutes 100 yards downwind [S57, full, p. 119; one case].
 - **Meerkat** (added), 3 zoo groups of 6, 18 and 14: in two groups one guard at a time was the usual pattern (78 % and 63 %); two or more at once were rare. In the third, the whole group often guarded together (34 %). Members shared the job very unequally; in two groups the top female never stood guard [S55, full; captive, at least 30 video hours per zoo].
 - **Ground hornbill:** individuals often warned the rest of approaching vehicles or people [S54, full].
 - A rotating sentry, share of time with heads up, and how it changes with group size: **no source found** for wolf, wild dog, lion or hawk.
@@ -178,7 +189,8 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
   - A second experiment played loud recordings of lions and hyenas fighting. Hyenas came in 25 of 40 trials, and 91 % of 110 seen arrivals came at a lope.
   - A whoop is said to carry up to 5 km [S52, secondary].
 - **Wild dog:** the long-distance "hoo" call is used to find separated packmates [S53, secondary]. No distance or time found.
-- How fast an alarm spreads, flight distance and time to regroup: **no source found**.
+- **Wolf**, alarm passing through a resting pack [S56, full]: one wolf that saw a person howled and roused all the others; at least 10 got up and, after a brief look, galloped off (p. 39). Another, stalked at about 50 yards, loped to the resting group and roused them; one male slept on and left late, while the parents hung back and barked (pp. 36-37).
+- How fast an alarm spreads, a measured flight distance and time to regroup: **no source found**.
 
 ## 10. Hunters
 
@@ -187,7 +199,7 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 **Sharing and order at a kill**
 - **Wild dog:** shares without much fighting. Pups first, then dominants, then down the age groups [S32, full]. Another study says the oldest subordinates feed last [S30, full].
 - **Lion:** bigger age-sex classes dominate smaller ones. Within a class there is an "ownership rule": a female does not push another female off her spot [S23, full].
-- **Harris's hawk:** prey is shared in the group [S38, abstract]. Feeding order by rank: **no source found** in a primary text.
+- **Harris's hawk:** prey is shared in the group [S38, abstract]. In one Texas hunt, after a rabbit kill, an adult female carried the hindquarters to an adult male on a perch and dropped them, and he went down to them [S59, full, p. 265]. Feeding order by rank: **no source found** in a primary text.
 - **Wolf:** depends on the size of the prey. At an adult moose all ranks and ages feed at once with no rank privilege seen; at a musk ox calf the breeders may feed first and decide when others feed [S47, full; review citing field work].
   - Each wolf has an "ownership zone" around its mouth and tries to keep its piece whatever the other's rank [S47, full; Ellesmere, 13 summers].
   - Parents give pups priority, and restrict older young when food is short [S47, full].
@@ -222,7 +234,9 @@ All of this is my inference for a game watcher. It rests on living mammals and o
 | A straggler: the front animal stops, looks back and calls; a reunion is often silent | S50 (wolf) |
 | A calling clan mate can make a resting animal set off, often before the call ends; fight noise brings others at a lope | S51 (hyena) |
 | Sometimes one head up while others feed or rest | S55 (meerkat only, captive) |
-| On the move: loose and irregular, or a short line on a trail. Not a herd block | S30, S11 |
+| On the move: loose and irregular, single file on trails or snow, or abreast and far apart. Not a herd block | S30, S11, S56, S57 |
+| One wakes first and goes round the others before the party sets off | S57 |
+| Resting animals often lie for hours without a lookout | S56 |
 | Perching or waiting apart, then converging on a signal (flush, block, take turns) | S38, S43, S22 |
 | Some members watch while one hunts easy prey | S24 (lion) |
 | At food: on big prey wolves all feed together, each guarding its own mouthful; on small prey rank may decide; wild dog pups go first | S47, S23, S32 |
@@ -233,7 +247,7 @@ Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing
 ## Five findings that change how the group looks
 
 1. **A departure can be a vote.** Wild dog rallies often fail first: 26 % of first rallies led to leaving, 64 % of third ones (9/34, 5/8) [S29]. Strength: **medium** for wild dogs (five packs), **weak** as a dinosaur analogy.
-2. **A moving pack need not be a file.** Collared wild dogs travelled with no fixed shape, about 26 m from the pack centre [S30]. Wolves go in a line, often on trails [S11]. Strength: **medium** (one pack each).
+2. **A moving pack need not be a file.** Collared wild dogs travelled with no fixed shape, about 26 m from the pack centre [S30]. Wolves go in a line, often on trails [S11] and in winter snow [S57], yet one Alaskan pack once set off abreast, 46 to 69 m apart [S56]. Strength: **medium** (few packs; the abreast case is one evening).
 3. **A living theropod hunts by relay and flush.** Harris's hawk parties of 2-6 caught more, with more energy per bird, and took prey larger than themselves [S38]. The relay and flush tactics are a researcher's interview account [S43]. Strength: **strong** for the capture result (abstract only), **medium** for the tactics, **weak** for dromaeosaurs.
 4. **Cooperation may stop at togetherness.** One wild dog pack showed no coordinated chase [S30]; wolves stop gaining on elk above 4 [S13]; lions often watch one female take easy prey [S24]. Strength: **strong** that it varies by prey and habitat.
 5. **A pack need not queue to eat.** Wolves at an adult moose feed all together, at a musk ox calf breeders may go first, and each wolf guards its own mouthful [S47]. Strength: **medium** for wolves (one researcher's review and one pack), **weak** as a dinosaur analogy.
@@ -247,15 +261,15 @@ Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing
 | Full text of Roach & Brinkman 2007 | BioOne (empty page), Crossref, OpenAlex |
 | Full text of Maxwell & Ostrom 1995 and Frederickson 2020 (abstracts only) | Publisher closed; thesis used for the second |
 | Peer-reviewed description of the Utahraptor block | OpenAlex and web search |
-| Metres between resting pack or pride mates (only a den case, a rendezvous limit and 100 m shares found) | Europe PMC, PubMed, web, archive.org: wolves, wild dogs, lions, hyenas, dingoes |
+| Nearest-neighbour metres between resting pack or pride mates (only den, rendezvous and travel figures and 100 m shares found) | Europe PMC, PubMed, web, archive.org: wolves, wild dogs, lions, hyenas, dingoes |
 | Turn-taking watch in resting wolves, wild dogs, lions or hyenas (only meerkats found) | OpenAlex, Europe PMC, PubMed, web; a hyena vigilance thesis seen only as a search summary |
 | Stander 1992 roles and success figures (first hand) | Springer (503), OpenAlex, Europe PMC, web search |
 | Scheel & Packer 1991 text | OpenAlex, Semantic Scholar, scilit, university page (403); used the lab's own summary |
 | Bednarz 1988, Dawson & Mannan 1991, Coulson & Coulson 2013 full text | SORA and Digital Commons (bot check), University of Arizona repository (403), BioOne (bot check) |
 | Peterson 2002, MacNulty 2012, Cassidy 2015, Creel & Creel 1995 full text | Publishers and repositories closed or bot-checked |
-| Harris's hawk feeding order by rank; perch height and rank | Web, repository and archive.org searches |
+| Harris's hawk feeding order by rank; perch height and rank | Web, repository and archive.org searches; one hunt account with no rank [S59] |
 | Wild dog hoo call: distance heard, time to reunite | OpenAlex, Europe PMC, web; Robbins 2000 abstract gives no distance |
-| Alarm spread speed, flight distance, time to regroup | Not found in any source read |
+| Alarm spread speed, flight distance, time to regroup (wolf cases described, not timed [S56]) | Not found in any source read |
 
 ## Sources
 
@@ -316,3 +330,7 @@ Against **Gallimimus, Triceratops and Brachiosaurus** (plant eaters): no grazing
 | S53 | Riddell 2024, PhD thesis, James Cook University | https://researchonline.jcu.edu.au/91329/1/JCU_91329_Riddell_2024_thesis.pdf | secondary | citing Robbins 2000 |
 | S54 | Knight 1990, MSc thesis, Univ. Natal | https://hdl.handle.net/10413/5895 | full | southern ground hornbill groups |
 | S55 | Huels & Stoeger 2021, Zoo Biology 41:10 | https://doi.org/10.1002/zoo.21644 | full | 3 zoo meerkat groups |
+| S56 | Murie 1944, The Wolves of Mount McKinley, US National Park Service Fauna Series 5 | https://archive.org/details/nps-fauna-5 | full (pages used) | Wild wolf packs, Alaska |
+| S57 | Mech 1966, The Wolves of Isle Royale, US National Park Service Fauna Series 7 | https://archive.org/details/nps-fauna-7 | full (pages used) | Wild wolves, winters 1959-1961, pack of 15-16 and small packs |
+| S58 | Peterson 1977, Wolf ecology and prey relationships on Isle Royale, NPS Scientific Monograph 11 | https://archive.org/details/sms-11-1977 | full (pages used) | Wild wolves, winters, 61 lead cases |
+| S59 | Coulson & Coulson 1995, J. Raptor Res. 29:265 | https://archive.org/details/biostor-215778 | full | Wild Harris's hawks, Texas, 4 hunting incidents |

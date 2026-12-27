@@ -6,7 +6,7 @@
 - Mass death sites hold mixed ages (at least 4 to about a dozen or more). Group living is possible, not proven [S2, S3].
 - Face bite scars show that tyrannosaurids bit each other's faces from about half skull size [S5].
 - Young tyrannosaurids ate small prey [S7, S8]. Inference: they likely did not share the adults' hunt.
-- No living animal is a good match. In golden jackals and aplomado falcons pairs hunted better than singles; in black-backed jackals they did not [S48, S49]. Pair greeting, resting and leading have no fossil evidence.
+- No living animal is a good match. In golden jackals and aplomado falcons pairs hunted better than singles; in black-backed jackals they did not [S48, S49]. Pair greeting, resting and leading have no fossil evidence. Living black-backed jackal mates greet briefly [S55]. Bat-eared foxes greet by nuzzling and rest close together [S56, S57].
 
 Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`. "(my arithmetic)" and "Inference:" mark my own work.
 
@@ -21,6 +21,8 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 | Brown bear at salmon | Loners crowded on food; clear rank | Mammal; no pairs | Weak (carcass rank only) |
 | Wolf and coyote pairs (added) | Male and female that hunt and live together; GPS numbers | Mammal pack animals | Weak to fair |
 | Jackals (added) | Lasting pairs that hunt, eat and greet as a pair | Small mammals | Weak to fair for pair life |
+| Bat-eared fox (added) | Lasting pairs that forage, rest and greet together; rough distances given | Small insect eater | Weak for transfer; shows pair life only |
+| Falcons: aplomado, lanner, peregrine (added) | Pair hunts with counted success | Fly; far smaller | Fair for pair hunting only |
 | Southern ground hornbill (added) | Ground-walking bird predator in small family groups | Groups, not pairs; small; flies | Weak |
 | Vultures | Carcass crowds; measured waiting distances | Fly, scavenge only, no pair hunt | Weak; carcass only |
 
@@ -43,9 +45,11 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - A young ground hornbill seldom foraged closer than 10 m to the breeding pair of its group [S53, full; one bird, wild, Natal].
 - Verreaux's eagle mates spend 95% of the day together outside the breeding season [S24, secondary: quoting Gargett 1990].
 - Bonelli's eagle mates spend most of their time together outside the breeding season: resting, flying, hunting [S23, full; GPS and field observation].
+- Bat-eared foxes: group members resting before or during foraging huddled, lay or sat less than 5 m apart (n = 44) [S57, full; wild, Kalahari]. While foraging they were usually less than 30 m apart and rarely more than 200 m [S56, full; authors' summary for open ground]. Pairs and threes were the usual groups.
 - Who is kept away: adult male tigers were the pairing least often found close [S39, full]; Komodo newcomers and smaller dragons at food [S35, full]; most other bears keep clear of adult males [S42, abstract].
 - At food: a golden jackal pair ate at a carcass while two others watched from 200 to 300 m and did not approach (seen several times) [S48, full].
 - Around a feeding predator: white-backed vultures' mean closest approach was 1.8 yards to a black-backed jackal (10 records), 3.9 to a spotted hyaena (14), 4.5 to a cheetah (7) and 10.6 to a lion (10) [S54, full; wild, Serengeti]. That is about 1.6, 3.6, 4.1 and 9.7 m (my arithmetic).
+- Two kinds of big predator at one food source: at a garbage pit, not a carcass, wild wolves walked within a few yards of grizzly bears. One wolf kept feeding, tail toward four approaching bears, until they were 8 or 9 yards (about 7 to 8 m) away. One walked between two bears only 7 or 8 yards apart, watching them closely. After half an hour the wolves lay down to wait [S59, full, p. 207; Alaska].
 
 ## 2. The day
 
@@ -74,7 +78,9 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - Ground hornbills: in both study groups movement was clearly controlled by one of the dominant adults. When that bird left a patch, the rest followed [S53, full; 2 wild groups, Natal].
 - Bald eagles: the larger bird won 85% of 40 ranked contests; hungry birds beat fuller ones; age mattered little [S29, full; Alaska]. The author infers that most females (the larger sex) dominate most males.
 - Aplomado falcon pairs use a simple signal to coordinate a hunt [S49, abstract]; the male is said to start the attack and then give a "chip" call [S50, secondary: a personal comment by Hector].
-- No source found for how long a predator pair takes to decide to move, or for a start signal in a ground hunter.
+- Setting off together: bat-eared fox pairs and threes normally left a food patch at the same moment. In only 1.6% of cases did one leave first, and the rest followed within a minute [S57, full; wild].
+- Calls: on five occasions a bat-eared fox that found a patch "called" the others with a low whistle [S57, full]. A soft whine calls the cubs when moving off from the den, and calls another adult to a good food patch [S56, full].
+- No source found for how long a large predator pair takes to decide to move, or for its start signal.
 
 ## 4. Shape while moving
 
@@ -97,6 +103,7 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - Outside breeding, Bonelli's mates are together much of the time, also at rest [S23, full]; so are Verreaux's mates [S24, secondary].
 - Bald eagles feeding in groups: watchfulness fell as the group grew from 1 to 4 and rose again from 8 to 14, where the threat was other eagles. Birds with heads up kept their food more often [S31, abstract; wild, winter].
 - A male and female tiger twice rested along the same stream, but not together [S39, full].
+- Bat-eared foxes rest huddled, often with the chin on the other's rump, and groom each other often; 64.9% of noted grooming was on the face (n = 57) [S56, full].
 - Juvenile saltwater crocodiles rested with one eye open more when a human was there, and turned the open eye to the human or to other young crocodiles [S38, abstract; captive].
 - Ground hornbills often warned the rest of their group of approaching vehicles or people [S53, full].
 - No source found for turn-taking watch in any predator pair.
@@ -143,6 +150,7 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 **Living models**
 - Tiger: dispersal at 18.8 ± 1.5 months (Amur, 5 litters) [S17, abstract] or 19 to 28 months (Chitwan) [S16, abstract]. Young became half independent when the next litter was born [S16, abstract].
 - Tiger father: females rear young without direct male help [S39, full]. A male was at a few shared bait kills with female and young [S39, full]. In Thailand one male's GPS-estimated meetings with a mother rose as her young moved out [S14, full; one family].
+- One known bat-eared fox pair split the work when cubs were small: the male guarded them most of the time and foraged only about 3 to 4 hours a night, the female more than 8 [S57, full, p. 13].
 - Komodo hatchlings live in trees for 1 to 2 years and so avoid adults [S35 and S36, both citing earlier work: secondary]. Nesting females guard the nest [S35, full].
 - American alligator young stay in pods near the mother, typically a year, sometimes two or three [S41, secondary].
 
@@ -156,6 +164,7 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - Intruding tiger males kill small cubs: two cubs at one bait site, and two further cases [S39, full: citing McDougal and Panwar]. Females with small cubs avoid other tigers [S39, full].
 - Komodo dragons hiss to repel others [S35, full].
 - A jackal pair divided its kill; when a hyaena robbed the female, the male slipped away with his piece and later shared it [S48, full; one case].
+- Bat-eared foxes: a "mobbing bark" at a jackal near small cubs brought nearby pairs running to the pair defending its den [S56, full].
 - No source found for alarm speed, flight distance, or how a pair regroups.
 
 ## 10. Hunting
@@ -168,6 +177,7 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - Vultures waiting: with one or two birds, a predator may let one feed; with three or more it usually attacks any that come close, and most wait nearby. Waits can last hours or days when food is poor [S54, full].
 - Lappet-faced vultures usually wait until griffon vultures have torn an unopened carcass, then drive them off and dominate [S54, full].
 - Jackals: when different black-backed pairs or families met at a carcass there were threats and short chases [S48, full].
+- Jackal mates at food: in 7 of 15 food meetings inside a pair both fed on the same springhare (a large rodent) with no conflict. Between non-mates only 3 of 26 meetings were friendly. Twice one mate held other jackals off while the other fed, once the female and once the male [S55, full, p. 153].
 - Golden eagles in the Idaho study area: males passing prey to females for the nest is on record [S44, full].
 - Komodo: in 20 feedings on large prey, 70% had several dragons. Larger dragons dominate deer carcasses; smaller ones get in when prey is very large [S33, full].
 - Bald eagles: size and hunger decide (section 3) [S29, full]. Young birds start many of the attempts to take food [S30, full; Missouri].
@@ -186,10 +196,12 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - Jackals on gazelle fawns, chases with known numbers: golden jackal pairs killed in 5 of 5, singles in 1 of 7. Black-backed jackals in twos or threes killed in 6 of 8, singles in 3 of 4 [S48, full, Table 3; my counts]. Together: 11 of 13 against 4 of 11 (my arithmetic). The author found the gain significant in golden jackals only; small samples.
 - Aplomado falcons hunting birds: pairs 44%, singles 19%. Pairs chased together in 29% of 349 hunts. No larger prey resulted [S49, abstract; wild, eastern Mexico].
 - Lanner falcon pairs: 16 kills in 52 hunts, 31% [S50, full]. No lone-falcon rate from the same study.
+- Peregrine falcons, one mated pair over 7 summers: hunts together succeeded in 39.0% (n = 100) and solo hunts in 27.3%, not a significant difference [S58, full; wild, Alberta, 386 attacks]. Split by bird, the female alone took 37.1% and the male alone 24.1%.
 - No source found for tigers or Komodo dragons.
 
 **Pair greeting**
-- Black-backed jackal mates greet with a fixed ceremony, and grooming each other is common [S51, secondary: citing Ferguson et al. 1978, Kalahari; the original was not read].
+- Black-backed jackal mates that had been apart for a while greeted briefly, seldom more than 5 seconds: face to face, noses touching, ears slightly flattened, one or both tails wagging slightly [S55, full, p. 153; wild, Kalahari]. Of 28 meetings between mates that did not involve food, 23 were friendly [S55, p. 152].
+- Bat-eared fox greeting: the one arriving lowers its head a little, neck out, ears back, muzzle to the corner of the other's mouth; the other holds its head high and tail down. Nuzzling the mouth is common. They seem to know each other from up to 30 m [S56, full; wild and captive].
 - Verreaux's mates give chirping calls on reuniting [S28, secondary].
 - Komodo courtship: the male tongue-flicks along the female's hind legs and tail [S35, full]. This is courtship, not a daily greeting.
 
@@ -201,6 +213,7 @@ All of this is my inference. It is what could set this species apart at a glance
 - **Loose side-by-side travel.** When two move together, parallel paths some metres apart, not a tight file. Rests on: one tracksite [S1].
 - **Seasonal closeness.** Close partners outside breeding; more apart while rearing young. Rests on: wolves and coyotes [S21].
 - **Scarred faces and face-offs** in grown animals, none in small young. Rests on: bite lesions [S5].
+- **A brief hello.** Mates that meet again touch for a few seconds, then carry on. Rests on: jackals, seldom more than 5 seconds [S55]; bat-eared foxes also touch muzzles, but no duration is given [S56].
 - **Food is not shared equally.** The bigger or hungrier animal takes over; the other waits or tries to steal. Rests on: eagles, Komodo, bears [S29, S33, S42].
 - **Two work as two.** One draws the defender or starts the attack, the other takes the prey. Rests on: jackals and lanner falcons [S48, S50].
 - **A ring of waiters.** Smaller animals stand off a feeding predator, farther from the more dangerous one. Rests on: vultures and jackals [S48, S54].
@@ -210,7 +223,7 @@ All of this is my inference. It is what could set this species apart at a glance
 ## Five findings that change how the group looks
 
 1. **Parallel, metres apart.** Three tyrannosaurids walked parallel, gaps just over 2.5 m and 5.5 m [S1, full]. Strength: medium for that site, weak for *T. rex*.
-2. **A pair is not glued together.** Breeding wolf pairs were within 100 m 72% of winter time and 46% of pup-rearing time; coyotes 55% and 35% [S21, full]. One male and one female tiger were at least 1.6 km apart on 75% of days [S39, full]. In winter, arctic fox mates averaged 2.5 km apart even inside their range [S52, full]. Yet a hunting golden eagle pair flew 2 to 10 m apart [S44, full]. Strength: strong for those animals, weak for transfer.
+2. **A pair is not glued together.** Breeding wolf pairs were within 100 m 72% of winter time and 46% of pup-rearing time; coyotes 55% and 35% [S21, full]. One male and one female tiger were at least 1.6 km apart on 75% of days [S39, full]. In winter, arctic fox mates averaged 2.5 km apart even inside their range [S52, full]. Yet a hunting golden eagle pair flew 2 to 10 m apart [S44, full], and resting bat-eared foxes lay less than 5 m apart [S57, full]. Strength: strong for those animals, weak for transfer.
 3. **Grown animals fought face to face.** Bite lesions start at about half skull size and then mark about 60% [S5, full]. Strength: strong for biting; medium for how a fight looked.
 4. **Size and hunger set the order at food.** Larger bald eagle won 85% of 40 ranked contests; hungrier birds also won [S29, full]; larger Komodo dragons dominate deer carcasses [S33, full]. Others wait off: white-backed vultures came on average no closer than about 9.7 m to a feeding lion and 1.6 m to a jackal [S54, full; my conversion]. Strength: strong for those animals, weak for transfer.
 5. **Young ate other things than adults.** A 5 to 7 year old *Gorgosaurus* held two yearling small theropods [S7, full]. Strength: medium (one specimen, plus community patterns [S8, S9]).
@@ -219,18 +232,18 @@ All of this is my inference. It is what could set this species apart at a glance
 
 | Gap | What I searched |
 | --- | --- |
-| Mate distance in metres while resting or alarmed, large predators | OpenAlex, Europe PMC, web, archive.org: eagle mate distance, pair cohesion, carnivore pairs, tiger pairs, maned wolf, secretary bird |
-| Metres between big predators at one carcass (Komodo, crocodiles, bears) | OpenAlex, Europe PMC, web, archive.org; only vulture and jackal figures found [S48, S54] |
+| Mate distance in metres while resting or alarmed, large predators (small canids only: S56, S57) | OpenAlex, Europe PMC, web, archive.org: eagle mate distance, pair cohesion, carnivore pairs, tiger pairs, maned wolf, secretary bird |
+| Metres between big predators at one carcass (Komodo, crocodiles, bears) | OpenAlex, Europe PMC, web, archive.org; only vulture and jackal figures [S48, S54] and wolves with bears at a garbage pit [S59] |
 | Tyrannosaur activity hours | OpenAlex: diel activity, scleral ring |
 | Time budget of a predator pair; share of day active for Komodo | Web and OpenAlex: activity budget; PubMed (no hits); Harlow 2010 closed |
 | Long pair bonds in Komodo dragons | Web and OpenAlex: monogamy, pair bond; only unsourced web claims |
 | Measured feeding order or basking spacing in wild crocodilians | OpenAlex, Europe PMC, web, archive.org; IUCN 1989 volume [S47] gives tolerance and group spacing only; captive young only for hierarchy [S37]; Garrick & Lang 1977 abstract only |
-| A first-hand description of how mates greet | Only second-hand lines for jackals [S51] and Verreaux's eagle [S28] |
-| How long a pair takes to decide to move, and the start signal in a ground hunter (falcons only: S49, S50) | OpenAlex: leadership, pairs |
+| How mates of a large predator greet | OpenAlex, Europe PMC, web; first-hand only for small canids [S55, S56]; second-hand for Verreaux's eagle [S28] |
+| How long a large predator pair takes to decide to move, and its start signal (falcons and small foxes only: S49, S50, S57) | OpenAlex: leadership, pairs |
 | Alarm spread, flight distance, regrouping | Not found in any source opened |
 | Turn-taking watch or sentry in predator pairs | Not found in any source opened |
 
-Could not be read: Dinets 2014 (publisher, closed); Collopy 1983 and Collopy & Edwards 1989 (403; the archive.org scan is lending-only); Schaller 1967 (no clearly open copy used); Schroeder 2021 full text (bot check, 403); the Komodo *Naturwissenschaften* 2016 paper beyond its abstract; an AMNH alligator bulletin (403); two Komodo repository copies (403); Auffenberg 1981 (no open copy found); Ferguson et al. 1978 on jackals (Koedoe, copy not obtained); Hector's 1981 thesis (403); Dietz 1984 on maned wolves (lending-only copy, repository 403); a bald eagle pair-distance report (403).
+Could not be read: Dinets 2014 (publisher, closed); Collopy 1983 and Collopy & Edwards 1989 (403; the archive.org scan is lending-only); Schaller 1967 (no clearly open copy used); Schroeder 2021 full text (bot check, 403); the Komodo *Naturwissenschaften* 2016 paper beyond its abstract; an AMNH alligator bulletin (403); two Komodo repository copies (403); Auffenberg 1981 (no open copy found); Hector's 1981 thesis (403); Dietz 1984 on maned wolves (lending-only copy, repository 403); a bald eagle pair-distance report (403).
 
 ## Sources
 
@@ -284,7 +297,11 @@ Could not be read: Dinets 2014 (publisher, closed); Collopy 1983 and Collopy & E
 | S48 | Lamprecht 1978, Z. Säugetierkunde 43:210 | https://archive.org/details/biostor-182840 | full | Wild jackals, Serengeti; 24 counted fawn chases |
 | S49 | Hector 1986, Ethology 73:247 | https://doi.org/10.1111/j.1439-0310.1986.tb00915.x | abstract | 349 hunts, wild aplomado falcons, Mexico |
 | S50 | Leonardi 1999, J. Raptor Res. 33:123 | https://archive.org/details/biostor-215989 | full | 5 lanner pairs, Sicily |
-| S51 | Nattrass et al. 2017, CSSR Working Paper 399, Univ. Cape Town | https://doi.org/10.13140/rg.2.2.14650.70085 | secondary | Review of black-backed jackal |
 | S52 | Rioux et al. 2017, Polar Research 36 | https://doi.org/10.1080/17518369.2017.1316930 | full | 15 arctic fox pairs, 21 pair-years |
 | S53 | Knight 1990, MSc thesis, Univ. Natal | https://hdl.handle.net/10413/5895 | full | Southern ground hornbill groups, Natal |
 | S54 | Houston 1972, DPhil thesis, Oxford, ecology of Serengeti vultures | https://doi.org/10.5287/ora-g7ejen9n4 | full | Wild vultures at carcasses |
+| S55 | Ferguson 1978, Koedoe 21:151 | https://doi.org/10.4102/koedoe.v21i1.969 | full | Wild black-backed jackals, Kalahari; about 190 h, 116 interactions |
+| S56 | Nel & Bester 1983, Z. Säugetierkunde 48:277 | https://doi.org/10.5281/zenodo.13432365 | full | About 48 wild bat-eared foxes, 87 h 53 min, plus a captive group |
+| S57 | Nel 1990, Koedoe 33(2):9 | https://doi.org/10.4102/koedoe.v33i2.436 | full | Wild bat-eared foxes, 129 foraging groups, 220 h |
+| S58 | Dekker & Taylor 2005, J. Raptor Res. 39:394 | https://archive.org/details/biostor-216417 | full | 1 wild peregrine pair, 386 attacks, Alberta |
+| S59 | Murie 1944, The Wolves of Mount McKinley, US National Park Service Fauna Series 5 | https://archive.org/details/nps-fauna-5 | full (pages used) | Wild wolves and grizzlies, Alaska |

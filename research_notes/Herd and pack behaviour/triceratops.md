@@ -5,9 +5,9 @@
 2. Skull wounds on the frill fit horn-to-horn fights between Triceratops [S35][S36].
 3. The best living guide is the white rhino: small knots of companions within about one body length, adult males apart and spread out [S1].
 4. The best described ring is the musk ox's. It starts as a line facing the threat beside the lead bull and closes into a circle when attackers go round it. It can hold, drift apart or turn into flight [S37][S39][S20].
-5. Leading does not mean walking in front. A rhino move needs the cow to go along; bison cows start most moves [S1][S7][S10][S41].
+5. Leading does not mean walking in front. A rhino move needs the cow to go along; bison cows start most moves; buffalo cows are reported to set the direction while the herd still rests [S1][S7][S10][S41][S48].
 
-How to read the tags: `[S1, full]` means source S1, full text read. `abstract` = abstract only. `secondary` = stated by someone else about that work. For long or scanned works (S1, S6, S25, S33, S37 to S41) `full` means the relevant parts were read, not every page. Every number belongs to the living animal or fossil named beside it, never to Triceratops itself. "Body length" (BL) for white rhino uses Owen-Smith: spacing under 5 m is "about one body length or less", and 25 m is 5 to 6 BL [S1, full]. My metre-to-BL figures use 5 m per BL (my arithmetic); at 4 m per BL they would be a quarter larger.
+How to read the tags: `[S1, full]` means source S1, full text read. `abstract` = abstract only. `secondary` = stated by someone else about that work. For long or scanned works (S1, S6, S25, S33, S37 to S41, S50, S51) `full` means the relevant parts were read, not every page. Every number belongs to the living animal or fossil named beside it, never to Triceratops itself. "Body length" (BL) for white rhino uses Owen-Smith: spacing under 5 m is "about one body length or less", and 25 m is 5 to 6 BL [S1, full]. My metre-to-BL figures use 5 m per BL (my arithmetic); at 4 m per BL they would be a quarter larger.
 
 ## Living models used
 
@@ -18,7 +18,7 @@ How to read the tags: `[S1, full]` means source S1, full text read. `abstract` =
 | American bison | Horned herd animal; calves defended against wolves | Ruminant, much larger herds, fast runner | Fair |
 | European bison | Best data on who starts a move | Mostly semi-free, fed herds | Fair for moves only |
 | Musk ox | Horned herd that stands together; the classic "ring" | Much smaller body; Arctic; ruminant | Fair for defence, weak to fair for daily life |
-| African buffalo (added) | Known for herd defence and "voting" on direction (Prins) | I could open no full primary account of either; herds of hundreds | Weak |
+| African buffalo (added) | Known for herd defence and "voting" on direction (Prins) | Voting is known to me only from a blog that quotes Prins's book; herds of hundreds | Weak |
 | Defassa waterbuck (added) | How watching is shared inside a group | Antelope, no frill, small groups | Weak |
 | African elephant (bunching only) | Bunches around young when alarmed | No horns or frill; family society unlike any horned grazer | Weak |
 
@@ -38,7 +38,9 @@ Living models
 - Musk ox on the march (introduced, Dovrefjell, Norway): herds were loose; one of 8 animals (a bull, 4 cows, a young animal, 2 calves) spread over about 500 m [S40, full].
 - Forest buffalo (wild, one herd, Central African Republic): resting animals were more clumped in open clearings than in forest, though in the wet season the herd covered a larger, rounder area there. The abstract gives no metres [S45, abstract].
 - Musk ox (wild, Ellesmere, 1951; estimates): the bull usually rested 20 to 30 yards (18 to 27 m) from the rest of the herd. In undisturbed grazing, animals were often 300 to 400 yards (about 270 to 370 m) apart while all moved the same general way [S38, full, p. 16; metres my arithmetic].
-- Musk ox, American bison and African buffalo feeding or resting: No source found for measured nearest-neighbour distance.
+- Musk ox personal space (introduced herd, Dovrefjell; rut time). This is how near a lower-ranked animal may come before it is attacked, measured between heads. It is not the usual distance to a neighbour. Cow to cow 0.5 to 3.5 m by pair, generally wider with a wider rank gap. Calf to cow, calf or bull, and bull to cow in heat: 0 to 0.5 m (bull to one other cow: 2.5 to 3.5 m). Animals of about 1 year 0.25 to 0.5 m, not kept strictly. The lead bull kept younger bulls at about 5 m (aged 2) and 10 m (aged 3); in bachelor groups it was about 7 m [S40, full, pp. 69-71, Table 12].
+- Black rhino (wild, Masai Mara): a resting calf lies less than 2 m from its mother, both heads the same way [S50, full].
+- Musk ox, American bison and African buffalo feeding or resting: No source found for a measured nearest-neighbour distance.
 
 Fossil evidence
 - A ceratopsid tracksite (Alberta) shows parallel trackways that the authors call evenly spaced. They give no figure. The species is unknown and is probably not Triceratops [S30, full].
@@ -85,7 +87,11 @@ Living models
 - Musk ox, feeding: no one animal stayed in front [S37, full, p. 58].
 - Musk ox, between feeding areas (one herd of 3 bulls and a cow, later 15): the same bull started the move and kept the lead in 10 of 15. Twice he was not followed and came back [S37, full, p. 58]. The bulls of a herd had a straight-line rank order [S37, full, thesis abstract].
 - Musk ox, a disagreement: in Dovrefjell these moves were always led by an older cow, and a bull often followed several hundred metres behind [S40, full].
-- African buffalo: cows are reported to "vote" with body direction during rest, and the herd then goes the average way [S26, secondary, from Prins]. The goat study that cites it warns that copying can look like voting.
+- African buffalo "voting" (wild, Lake Manyara; Prins's book, quoted in a blog) [S48, secondary]:
+  - In the last hour or so before the evening grazing (from about 17:00), the herd lies at rest. One cow after another gets up, holds her head toward one direction for about 1 minute, and lies down. In a herd of about 950, normally about 5 stand at once, at most 15.
+  - At about 18:00 the herd wakes, and within 3 to 5 minutes all of it is walking. Animals set off on their own at first, but the same way.
+  - The path differs from the average of the cows' gazes by 3 degrees on average. Only cows "vote". Prins found no single leader. When the cows disagree strongly, the herd tends to split.
+- A goat study warns that copying can look like voting [S26, full].
 - African buffalo, place: Prins guessed that animals at the rear get poorer food and may split off for that reason. A guess, not a test [S24, secondary].
 
 Fossil evidence
@@ -118,7 +124,9 @@ Living models
 - An attending bull rests when the cow rests, farther off (mean 9.7 m) [S1, full, p. 506].
 - Head up: white rhino mothers were vigilant 19% of feeding time (range 3 to 48%). It did not fall in bigger groups (65 groups of 2 to 7) [S3, full]. Their "vigilant" includes ears forward while chewing.
 - Places in a resting herd (forest buffalo, clearings): the adult male was mostly central (20 of 24 records), females mostly in between (57 of 80), juveniles in between or on the edge (64 and 13 of 77) [S45, abstract].
-- Sentry, rhino: I saw no mention of a sentry or of taking turns in the parts of S1 I read.
+- Sentry, rhino: I saw no mention of a sentry or of taking turns in the parts of S1 I read. Other sources give rest places and sleep, not who watches (see No source found).
+- Black rhino (wild): a party of five (adults and a calf) rested close together late in the morning [S50, full].
+- African buffalo (wild, Lake Manyara, 1981 to 1985): vigilance was higher at night than by day, higher at the edge than in the centre, and highest in adult bulls. The authors add that it was not only a watch for predators [S49, abstract].
 - Sentry, musk ox: older reports of "sentries" are very likely an animal that got up during a rest to urinate and defecate [S37, full, p. 77].
 - Sentry, bison: there was no evidence that the bulls at the edges were sentinels [S41, full, p. 16].
 - Turns: Defassa waterbuck (wild, Central African Republic, 10-minute films, 42 groups of 2 or more) take no turns. Heads go up in waves together. In bigger groups each watches less, but the group has some head up more of the time [S43, full].
@@ -194,6 +202,7 @@ White rhino
 - Human scent: instant flight, downwind. Human seen: often hesitates [S1, full, pp. 665-666, 673].
 - Mild alarm: adolescents, or adolescents with a cow, stand rumps together facing out [S1, full, p. 669]. Owen-Smith reads this as a likely defence against hyenas or lions; he did not watch a predator test it [S1, full, p. 672].
 - Flight: together. Immature animals never ran off alone if others were near [S1, full, pp. 518-519]. A lagging animal has rejoined by scent trail [S1, full, p. 501].
+- Black rhino, one approach by the observer (on foot or by car is not said) to a resting party of five (wild, Masai Mara): the adult male and female ran one way, a second male the opposite way, and the mother and calf ran 800 m and stopped [S50, full]. One case: a rhino party need not flee together.
 
 American bison
 - Older cows are the most alert and usually lead the flight [S12, full].
@@ -225,6 +234,8 @@ Bunching around young (elephant only)
 African buffalo
 - Lions brought back to a South African park (Addo): herds merged into larger units that could be defended, and more young survived [S44, abstract].
 - A herd cornered in a capture pen forms a tight circle; a review calls this an effective defence against lions [S25, secondary]. I found no primary account that counts mobbing.
+- Who pays (wild, Lake Manyara): lions were the main cause of buffalo death in the study years. Adult bulls living apart ran a much higher risk (12.9% a year) than cows and young bulls in the herd (4.4% a year) [S49, abstract].
+- Buffalo horns can cripple or kill lions (Kruger; a general statement, no count) [S51, full, p. 121].
 
 ## 10. Hunters only
 Not a hunter.
@@ -240,15 +251,15 @@ Inference: everything in this section is my reasoning from the facts above. It i
 ## Five findings that change how the group looks
 1. **Companions, not an even herd.** White rhino cows and calves feed within 5 m (about 1 BL) 81 to 100% of the time, a cow and an adolescent 58%, two cows only 36%. Companions usually lie within about 1 m at rest, while cow groups sit merely near each other and territorial bulls spread out [S1]. Evidence: strong for white rhino; weak as a guide to Triceratops.
 2. **The ring is a line first, and it does not last.** Musk oxen run to the dominant bull and turn in a line abreast; a ring forms when wolves or people go round them [S37]. Calves hide between adults, which face out [S38]. Single animals charge and come back. The group can last through minutes to hours of wolf attack [S37], drift apart minutes after a disturbance stops [S39], or end in flight (86% and 96% of bear-suit approaches) [S20, preprint]. Evidence: strong that musk oxen bunch and face out, medium for the line-then-ring order (one study, with one case of ring first [S37, p. 130]); weak as a guide to Triceratops.
-3. **The one who decides need not walk in front.** Among white rhino companions a move fails unless the cow goes along, and the starter seldom walks in front [S1]. Bison cows start most moves and others decide whether to follow [S7][S10][S41]; dominant bison seem to steer some grazing moves from the middle or rear, though McHugh's clear leaders were usually in front [S41]. For musk ox the sources disagree: lead bull or older cow [S37][S40]. Evidence: medium.
+3. **The one who decides need not walk in front.** Among white rhino companions a move fails unless the cow goes along, and the starter seldom walks in front [S1]. Bison cows start most moves and others decide whether to follow [S7][S10][S41]; dominant bison seem to steer some grazing moves from the middle or rear, though McHugh's clear leaders were usually in front [S41]. Buffalo cows are reported to show the direction while the herd still rests, with no single leader [S48, secondary]. For musk ox the sources disagree: lead bull or older cow [S37][S40]. Evidence: medium.
 4. **Triceratops itself points to small groups or lone animals.** Mostly single finds; the two small Montana bonebeds are disputed; the Wyoming one holds at least five, subadults and adults. The thesis reads it as likely small herds; the peer-reviewed isotope paper says it might be too early to call it social [S34][S31][S32][S33][S46]. Big herds are shown for centrosaurine cousins, not Triceratops. Evidence: weak to medium.
 5. **Adults fought with their horns.** On whole frills, Triceratops had lesions on 10 of 69 and Centrosaurus on 3 of 87, about four times less [S35]. Evidence: medium to strong that fights happened; no evidence for how often.
 
 ## No source found
 - Triceratops: spacing, leader, daily routine, defence shape, herd size beyond the bonebeds, sex make-up (no sex difference is known [S33]). No group find after Darnell. Searched: OpenAlex, Europe PMC, Crossref and web for Triceratops bonebed, herd, gregarious, combat; S33 and S46.
-- Rhino sentry or turns in watching. Searched: word search in S1 text; web and Europe PMC.
-- Measured nearest-neighbour distance for feeding or resting musk ox (only estimates of spread in S38), American bison and African buffalo. Searched: Europe PMC, OpenAlex, web; the two forest buffalo papers opened only as abstracts.
-- African buffalo: who starts a move and "voting" from a source with its own data; mobbing of lions with counts; order inside a walking herd. Prins 1996 is a lending copy or did not load; Prins & Iason 1989 was not found; Tambling 2012 full text was refused.
+- Rhino sentry or turns in watching or resting. Searched: word search in S1; Mukinya's thesis [S50]; a camera-trap study of black rhino sleep (10.5665/sleep.2212; it does not say who else was awake); zoo studies of rhino behaviour; the repositories of Pretoria and Witwatersrand; rhinoresourcecenter; web and Europe PMC.
+- Measured nearest-neighbour distance for feeding or resting musk ox (only estimates of spread in S38, personal space in S40), American bison, African buffalo, cattle and yak. Searched: Europe PMC, OpenAlex, web and drone studies, Calgary and Alberta repositories, cattle theses. Two cattle theses opened give neighbour identity or distance to other collared animals only, not this measure.
+- African buffalo: metres between animals; order inside a walking herd; mobbing of lions with counts of buffalo and lions; bulls' and cows' parts in a defence. Prins's thesis page refused (403), his 1996 book is not open, Prins & Iason 1989 opened only as an abstract, and Sinclair's chapter is in an IUCN volume that did not download. Sinclair, Mloszewski and Schaller books are lending copies. Also searched: Pienaar 1969 [S51] (lion part read in part), repositories of Pretoria and Witwatersrand, Europe PMC, OpenAlex, web.
 - Could not be read (bot checks and refusals left alone): the HAL thesis of Ramos and HAL copy of a buffalo book, the CSIC and CORE copies of the Melletti papers, Ramos 2015 and Mathews 2009 full text, Penny's copy at rhinoresourcecenter (404, used the author manuscript), a 2023 zoo white rhino herd study (10.1002/zoo.21758, 403).
 
 ## Sources
@@ -302,3 +313,7 @@ Inference: everything in this section is my reasoning from the facts above. It i
 | S45 | Melletti et al. 2010, J Ethology 28:421 | https://doi.org/10.1007/s10164-009-0199-z | abstract | One forest buffalo herd |
 | S46 | de Rooij et al. 2022, Palaeogeogr Palaeoclimatol Palaeoecol 607:111274 (read in part) | https://doi.org/10.1016/j.palaeo.2022.111274 | full | Darnell bonebed teeth |
 | S47 | Naturalis press release, 2024 | [press release](https://www.naturalis.nl/en/about-us/media/press-releases/triceratops-teamed-up-research-shows-that-five-three-horned-dinosaurs) | secondary | Darnell bonebed |
+| S48 | Prins 1996, Ecology and Behaviour of the African Buffalo, quoted and summed up in the blog corvusfugit, "1996: How Buffalo Vote" (2017) | [blog page](https://corvusfugit.com/2017/10/09/1996-how-buffalo-vote) | secondary | Wild herds, Lake Manyara |
+| S49 | Prins & Iason 1989, Behaviour 108:262, Dangerous lions and nonchalant buffalo | https://doi.org/10.1163/156853989x00330 | abstract | Wild buffalo, Lake Manyara, 1981-85 |
+| S50 | Mukinya 1973, MSc thesis, Univ. Nairobi, black rhinoceros in Masai Mara (scan, OCR; parts read) | [PDF](https://rhinoresourcecenter.com/wp-content/uploads/2019/11/1572702740.pdf) | full | Wild black rhinos, Masai Mara |
+| S51 | Pienaar 1969, Koedoe 12:108, predator-prey relations in the Kruger National Park (lion pages read in part, from page images) | https://doi.org/10.4102/koedoe.v12i1.753 | full | Kill records and ranger reports, Kruger |

@@ -3,9 +3,9 @@
 ## In short
 - Wild ostrich groups are small and loose: about 3 birds on average, but up to 72 [S1][S2][S37].
 - A fossil ornithomimosaur herd at Angeac, France, was mostly young animals, juveniles to sub-adults [S41]. *Sinornithomimus* also has a herd of young. No fossil shows spacing, leading or alarm.
-- A bird in a bigger group holds its head up for less time [S40][S54]. No posted sentry was found for ratites, though the chukar posts one [S46].
+- A bird in a bigger group holds its head up for less time [S40][S54]. In greater rheas the gain was only from one bird to two or more [S57]. No posted sentry was found for ratites, though the chukar posts one [S46].
 - Ground-walking guineafowl stay close together, and any adult can start a move [S42][S43][S44].
-- In redshank flocks alarm passed through in under a second [S50]. Brant geese were back to normal within minutes [S53].
+- Ostrich parents can split the family to draw off a threat; in one case seen, it then came together again [S58]. Alarm passed through redshanks in under a second [S50]; geese took minutes to settle [S53][S60].
 
 Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each fact was read. `secondary` means a source reporting another source, or a non-research page. "Inference:" marks my reasoning. "(my arithmetic)" marks my sums.
 
@@ -37,6 +37,9 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 
 ## 1. Spacing
 - **Ostrich:** no neighbour distance in metres was found. One study counted birds under 100 m apart as one group [S2, full]. This is a counting rule, not a measured spacing.
+- **Greater rhea, personal space** (wild, Argentina, winter; observed while feeding and resting): a feeding bird defended about 0.5 to 1 m around itself. A bird lying on its legs opened its bill at another that came closer than 5 to 10 m, then threatened, then stood up if it came on [S57, full].
+- **Greater rhea, personal space** (captive, two zoos): standing or walking birds kept a few inches. A sitting bird's circle grew to several feet: it watched an intruder at about 20 feet (6 m) and gaped at 10 to 15 feet (3 to 4.6 m; my arithmetic) [S59, full].
+- Both measure the closest a neighbour may come. Neither is the usual distance between birds.
 - **Greater rhea** (wild, Argentina): under 50 m apart counted as one group [S8, full]. Also a counting rule.
 - **Lesser rhea** (wild, Patagonia; rule: under 100 m): density in the group's rectangle was 0.11 ± 0.37 birds per m² for adult groups and 0.78 ± 0.94 for groups with young [S11, full]. That is about 7 times denser with young (my arithmetic). The areas were judged by eye and the spread is very wide.
 - Lesser rhea groups got looser as they got bigger, and where livestock were likely [S11, full].
@@ -54,7 +57,7 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 - **Ostrich** (farm, 18 adults in 5 breeding groups): settled for the night close as a group, mostly without touching. Males often stayed farther from the hens [S28, full].
 - **Gallimimus body length:** 6.0 m [S26, secondary]. No source gives ratite spacing in body lengths, so none is converted.
 - **Centre against edge:** adult female saigas held the central third of a moving group (53.2 %) [S29, full]. Zebra: central animals watched less [S33, abstract]; the model details in the paper are mixed.
-- Metres for feeding against walking against alarmed: **No source found** for any ratite. Kiang give only the order (closer when vigilant) [S48]. Saiga spacing is for walking only.
+- Metres to the nearest neighbour, feeding against walking against alarmed: **No source found** for any ratite. The rhea figures above are personal space only. Kiang give only the order (closer when vigilant) [S48]. Saiga spacing is for walking only.
 
 ## 2. The day
 - **Ostrich, Namib desert** (wild): walked 7.5 h of 24 and roosted at night for 11.5 h [S5, abstract]. Walking between food patches took 62.2 % of field energy use [S5, abstract]. Foraged on gravel plains nearly 65 % of daytime and in washes 25.5 % [S5, abstract].
@@ -63,6 +66,7 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
   - Moving share: morning 9.2 %, midday 20.6 %, evening 29.1 %. Overall 19.75 %.
   - Feeding: 61.2 % in the dry season, 44.4 % in the wet.
   - Vigilance was small: about 4 to 8 % (season and sex splits).
+- **Greater rhea** (wild, Argentina, 1992-95; 101 watches of one bird, 07:00 to 19:00): feeding 75 %, watching 10.5 %, walking 6.8 %, resting 3.75 %, preening 2.9 % [S57, full]. Rheas walk while they feed. "Walking" counts only steps with the head level with the base of the neck or higher.
 - **Greater rhea** (wild): feeding plus vigilance made about 80 to 90 % of daytime [S8, secondary].
 - **Greater rhea** in spring (breeding): more watching, less feeding [S9, abstract].
 - **Lesser rhea** (wild, north-west Patagonia): 67 % of time foraging and 18 % vigilant on average [S54, abstract].
@@ -71,6 +75,7 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 - **Ostrich, Namib** (same study as S5, second-hand): walking 60 % and sitting under 3 % outside breeding [S28, secondary].
 - **Farm ostrich** (Germany): grazing was the commonest act in every season, 25 to 37 % of the time. Sitting was 12 % of the day in July [S28, full]. Fed farm birds walk far less than wild ones (the author's reading).
 - **Farm emus** (yearlings, Australia, 80 birds): sat more in heat and stood more in cool weather [S39, full].
+- **Ostrich at water** (wild, South West Africa; casual observation): in the midday quiet, when antelope lay in shade, ostriches often walked to a cattle trough, drank, rested, sometimes sand-bathed, and grazed their way back [S58, full].
 - **Sleep, ostrich** (6 captive females): sits still for deep sleep with head up and eyes often open. In REM sleep the eyes close and the head falls forward [S7, full].
 - **Night:** ostriches sit or lie 7 to 9 h [S28, secondary].
 - **Range:** ostrich male territory about 16 km², female range about 26 km² [S2, secondary]. Emus can travel up to 25 km for food and water [S12, secondary]. Ostrich daily distance per group: **No source found**.
@@ -80,6 +85,7 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 
 ## 3. Leading
 - **Ostrich herds:** adult males and main hens mostly lead. Groups of young birds are often led by single adult males [S28, secondary, citing Sauer and Bertram; originals not read].
+- **Greater rhea** (wild, breeding season): males spread their wings in display. The authors think this helps form a male's group of females and hold it together [S57, full; the authors' reading].
 - **Ostrich at night** (farm barn): when one bird stood up, the rest usually followed soon [S28, full].
 - **Ostrich, rhea, emu:** how one move is started and joined in the wild, **No source found**. The vulturine guineafowl is used below: it walks on open ground and moves as one group, though it is small and flies [S42][S44].
 - **Guineafowl, GPS** (2 wild groups, almost all adults tagged) [S43, full]:
@@ -113,7 +119,8 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 - **Ornithomimid tracks:** two animals at the same speed, same direction, turning together [S24, abstract]. The abstract does not say if they went side by side or one behind the other.
 - **Kiang** [S48, full]: feeding groups stood roughly side by side and loosely ordered; moving groups faced one way, strongly (order 0.96 of 1), and tended to string out one behind another; vigilant groups had no set pattern. Leaders sat toward the edge.
 - **Sheep driven by a dog:** bunched, lined up, often wider across than long; animals in front steered the flock most [S49, full].
-- **Ostrich:** file, front or cloud, **No source found**. Where young walk in a moving group, **No source found**.
+- **Ostrich, young birds in file** (wild, South West Africa): a herd of 80 to 100 one- and two-year-olds often crossed the bare salt pan at midday in single file. Four young birds flushed by a truck were also in file [S58, full].
+- **Ostrich, adults:** order in a walking group, **No source found**.
 
 ## 5. Rest and watch
 - **Ostrich** (wild, Serengeti, 34 adults, mornings, 5-minute watches) [S40, full]: head-up time fell as the group grew; the number of head raises did not change. Read by me from the graph (approximate, wide spread in small groups): about 100 s of 300 alone, 65 s in pairs, 45 to 50 s in 3 to 5 birds, 35 to 40 s in 6 or 7. That is about a third of the time alone against an eighth at 6 or 7 (my arithmetic).
@@ -125,8 +132,10 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 - **Zebra** (wild, Tanzania): watching fell as the mixed-species group grew [S33, full].
 - **Ostrich:** lone birds draw more attacks when their heads are down [S2, secondary].
 - **Greater rhea:** vigilance falls as group size grows. Males may watch more than females [S8, secondary].
+- **Greater rhea** (wild, winter): a lone bird watched more, and fed less, than a bird in a group of two or more. Each of its head-up spells was longer and each feeding spell shorter [S57, full].
 - **Waterbuck** (antelope): each watched less in bigger groups, but someone was watching more of the time. Watching came in waves: animals copied each other's head-up bouts [S13, abstract]. So turns are not always tidy.
 - **Sentinel** (one posted watcher) in ratites: **No source found**.
+- **Brent geese** (wild, England; feeding flocks, walking and flying): adults with young held their heads up more. These watchers, probably males, often gave the first warning, though they were not always first to fly [S60, full; the author calls them sentinels].
 - **A real sentry in a ground bird, the chukar** (wild coveys, Sinai desert) [S46, full]:
   - Sentries stood apart, mostly on rocks (60 % on high, 36 % on low, 4 % on the ground), upright in 86 % of behaviour periods, a posture feeding birds never took. They never fed on guard and gave all the alarm calls heard.
   - A sentry that left while the others still fed was replaced 81.5 % of the time. The relief usually came after it left, on average 49 ± 42 s later. A soft call was heard at 41 % of changes.
@@ -147,14 +156,19 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 - **Ostrich, Mara-Serengeti** (15 years of monthly counts): wet season 4.41 ± 5.17 (range 1 to 72, 672 groups), dry 2.49 ± 2.70 (1 to 29, 398 groups) [S37, abstract].
 - **Ostrich herds** of mixed families can reach several hundred; single-sex and all-young herds also occur [S28, secondary]. This disagrees with the smaller counted maxima above.
 - **Ostrich breeding groups, Karoo** (wild): 1 to 12 of one sex, most often 1 to 6 females and 1 to 3 males [S20, full].
+- **Ostrich, South West Africa** (wild, 1957-58; casual observation): mixed adult groups up to about 14; male parties up to 12; female parties 2 or 3; herds of young birds of 80 to 100, which kept to one area near water [S58, full].
 - **Greater rhea** (wild, 8 years): alone or 2 to 20. Typical group size 7.61, smaller in spring [S9, abstract].
 - **Lesser rhea:** adult groups 2 to 29 in the non-breeding season, mean 5.8. In breeding season up to 46 [S11, full]. Groups were larger in open ground in the breeding season [S11, full].
+- **Greater rhea** (wild, winter): mixed groups from 2 or 3 up to 46. Groups also differed by hour and grew towards dusk [S57, full].
 - **Vulturine guineafowl:** 18 stable groups of 13 to 65 birds in one Kenyan population [S45, secondary; S43 gives the same range for adults]. Groups split for part of the breeding season [S44, full]. A contrast with the loose ostrich.
 - **Stability:** ostrich groups form and split often [S2, secondary]. Adults are only half social and drawn together for short periods; large groups are quite rare [S1, secondary]. Rheas can leave and join freely, though this was rare while watched [S8, full].
-- Who leaves home and at what age: **No source found** in sources read.
+- Who leaves home and at what age: only the greater rhea male leaving his young from August is known (section 8) [S57]. For ostrich, birds of one and two years already lived in herds of their own [S58]; the age and way of leaving were not described. For emu, **No source found** in sources read.
 
 ## 7. Two groups meeting
-- **Ostrich:** adults tend to come together for short periods, then part [S1, secondary]. Breeding males hold territories [S2, secondary]. How two herds behave on meeting: **No source found**.
+- **Ostrich:** adults tend to come together for short periods, then part [S1, secondary]. Breeding males hold territories [S2, secondary].
+- **Ostrich, families** (wild, South West Africa): a pair stays away from the shared feeding groups, and apart from neighbour families, until its young are independent. Calling males keep rivals at a distance [S58, full; casual observation].
+- **Ostrich, young herd** (same study): a herd of 80 to 100 young birds never joined any of the many adult parties that came to the same water [S58, full].
+- How two non-breeding adult flocks behave when they meet (ostrich, rhea, emu): **No source found**.
 - **Vulturine guineafowl:** groups hold no territory and keep company with particular other groups [S43, full][S44, full]. Meeting groups can move together in hundreds, then split back into the same groups, without the fighting between groups usual in group-living birds [S45, secondary]. Up to five groups have shared one roost [S44, full].
 - **Horse:** family units stay well apart (see 1). The authors conclude that they still coordinate resting and moving across units, not only within one [S16, full].
 - **Other species:** ostriches are "constantly found in association" with buffalo, wildebeest, zebra, gazelles, hartebeest and warthog [S2, full; a statement in the discussion, not a measured test].
@@ -167,9 +181,11 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
 - **Ostrich creches:** dominant pairs compete to gather other parents' young into their own group [S27, secondary]. Joining chicks together is argued to thin each chick's risk [S2, secondary].
 - **Ostrich:** when families with 2 to 3 month chicks meet, one pair often ends up with all the chicks. Troops can later reach 100 young [S28, secondary]. Chicks under about 4 weeks sleep under the parents' wings [S28, secondary].
 - **Greater rhea:** males tend the chicks for 4 to 6 months. They feed less and watch more than males in adult groups [S10, abstract].
+- **Greater rhea** (wild): a male and his young stay together through the winter. From August the male leaves them; they may stay together or join other non-breeders. A male with chicks faces a caracara (a bird of prey) with wings spread and makes short chases, and does much the same to a person [S57, full].
+- **Ostrich** (wild): in every family seen with chicks, up to 21, there were only one cock and one hen [S58, full].
 - **Lesser rhea family groups:** mean 8.75 birds, range 2 to 28. 1 to 27 young (mean 7.5) with 1 to 9 males (mean 1.35) [S11, full].
 - **Emu:** the father stays with chicks 5 to 7 months and may take in other broods' chicks [S12, secondary].
-- Following distance in metres, and who fights for the young: **No source found**.
+- Following distance in metres: **No source found**.
 
 ## 9. Danger
 - **Ostrich flight distance** to a walking person. Sources disagree on what raises it:
@@ -189,11 +205,20 @@ Source ids are in `## Sources`. `full`, `abstract` and `secondary` say how each 
   - Many animals wait for a few others to react before joining (a "quorum"), which damps false alarms. In some birds over half to over three quarters of alarm departures had no real threat [S19, full review].
   - Grazing Merino sheep slowly spread out, then pack together fast when some switch behaviour. The waves come in all sizes [S25, abstract].
 - **Bunching:** mule deer met coyotes by merging groups and bunching; attacks went further when groups split. White-tailed deer fled without a set formation [S38, abstract].
+- **Ostrich family under threat** (wild, South West Africa; people, driving in at least two of the three cases) [S58, full]:
+  - Both parents run zigzag towards and away from the intruder with wings spread, and crouch with a drooping wing as if it were broken. They slow down if followed.
+  - They can take different parts. In one case the male drew the watchers one way while the female led all the chicks the other way. The display stopped once both were about 500 m off.
+  - Chicks of 1 to 2 weeks ran a short way, then pressed flat to the bare ground and stayed still.
+  - Chicks of about a month ran. In one case 3 chicks followed the parents aside while 16 ran about 2 km ahead of a truck. Once passed, they turned, ran back, and the family gathered again where the parents waited.
+- **Goose alarm, step by step** (brent geese, wild, England) [S60, full]:
+  - Mild alarm: heads up briefly, then feeding again. More: feeding stops longer, sometimes they walk off and call. Severe: they fly.
+  - A few geese taking off tended to take the whole flock with them.
+  - They came down in dense flocks and spread out little by little to feed. Effects rarely lasted more than 20 minutes after the disturbance ended.
 - **Flight shape** (44 plains zebra, one simulated stalk, drone; preprint): the herd lined up, movement started in waves, nearest-neighbour distance stayed fairly steady and widened shortly before they stopped; central animals were better aligned, but animals did not steadily crowd to the centre [S52, full].
 - **Driven sheep** moved at about 1.3 m/s while staying bunched and aligned [S49, full].
 - **Feeding again** (brant geese, wild, Alaska, 1,912 h): a disturbance usually meant heads up, then flight, then, after landing, more watching, shifting and preening before feeding. A response lasted 1 to 4 min on average by stimulus type, about half of it in the air [S53, full]. The end was when 90 % of birds were back to what they did before.
 - **After the scare** (zebra, lions): those that fled at once came back toward waterholes the next day; those that stayed at first stayed away 24 h longer [S34, abstract].
-- **Stand, scatter, regroup** in ratites, and time to feed again in ratites or walking herds: **No source found**.
+- **Time to feed again** in ratites or walking herds, and alarm spread in seconds in a walking group: **No source found**.
 
 ## 10. Hunters only
 Not a hunter. (Greater rheas are mainly plant eaters that also take invertebrates and small amphibians [S8, secondary].)
@@ -208,28 +233,29 @@ All of this is Inference. It rests on living birds and mammals, not on Gallimimu
 - **Loose while feeding, strung out while walking.** Rests on kiang and saiga [S48][S29]. Mammals.
 - **The whole group reacts almost at once, and settles again within minutes.** Rests on redshank and brant [S50][S53], both flying birds.
 - **A tight clot of young with one or a few adults.** Rests on [S1][S10][S11], and on the juvenile-only *Sinornithomimus* (already known).
+- **Parents that run at the danger while the young get away.** Wings spread, zigzag, then a regroup. Rests on ostrich [S58] and rhea [S57].
 - **Flight early and fast, from far off.** Running is the ostrich answer to a walking person [S2][S4]. A contrast with the hunters, and with large animals that may stand.
 
 ## Five findings that change how the group looks
 1. **Small, loose, variable groups.** Ostrich, Serengeti: mean 2.95, range 1 to 59, 85.1 % of groups 1 to 4 [S2]; another 15-year count 4.41 wet and 2.49 dry, up to 72 [S37]. Fossil herds could be far larger (61 to 70 dead together) [S21][S22]. Evidence: **strong** for ostrich, **medium** for carry-over.
-2. **A bird in a bigger group holds its head up less, but the group also acts together.** Serengeti ostrich head-up time fell from about a third alone to about an eighth at 6 or 7 [S40]; female ostriches and lesser rheas watch less in bigger groups [S3][S54]. Farm ostriches still settle and preen in step [S28]. Evidence: **medium**.
+2. **A bird in a bigger group holds its head up less, but the group also acts together.** Serengeti ostrich head-up time fell from about a third alone to about an eighth at 6 or 7 [S40]; female ostriches and lesser rheas watch less in bigger groups [S3][S54]. Farm ostriches still settle and preen in step [S28]. Evidence: **strong** that head-up time falls in a group, **medium** for the shares and for acting together.
 3. **Any adult may start a move, and a start nobody takes up is dropped.** Guineafowl: all adults start moves and others follow 70 to 90 % of the time; in a failed start the starter moves back [S43]; bullied birds start the exit from a rich patch [S42]. Ostrich adults are said to lead herds [S28]. Evidence: **medium** for guineafowl, **weak** for Gallimimus.
-4. **Young are packed close, with few minders.** Lesser rhea groups with young were about 7 times denser than adult groups, with 1 to 9 males for 1 to 27 young [S11]. The Angeac herd was juvenile-dominated [S41]. Evidence: **medium**.
+4. **Young are packed close, with few minders, who draw danger away.** Lesser rhea groups with young were about 7 times denser than adult groups, with 1 to 9 males for 1 to 27 young [S11]. Ostrich parents zigzag with wings spread while the chicks run or press flat; in one case the family was seen to gather again [S58]. The Angeac herd was juvenile-dominated [S41]. Evidence: **medium**; the ostrich split rests on three casual observations in one study.
 5. **The shape changes with what the group does.** Feeding kiang stood side by side, moving ones faced one way and strung out [S48]; saiga walked in single file 1.25 to 2.2 body lengths apart [S29]; caribou neighbours kept about 2 m ahead and behind [S14]. Evidence: **medium** for hoofed grazers, **weak** for Gallimimus.
 
 ## No source found
 | Gap | What was searched or tried |
 | --- | --- |
-| Ostrich or rhea neighbour distance in metres (feed, walk, rest, alarm) | OpenAlex, Europe PMC, web search. Burger & Gochfeld used this measure; only the abstract was open. Guineafowl give a 29 m bound only |
+| Ostrich, rhea or emu nearest-neighbour distance in metres (feed, walk, rest, alarm). Only rhea personal space is known [S57][S59] | OpenAlex, Europe PMC, web search, Brazilian and Argentine repositories, open Sauer 1959 [S58]. Burger & Gochfeld used this measure; only the abstract was open. Sauer 1966 (Living Bird) has a catalogue record only; Bertram's 1992 book is a lending copy; the Nairobi repository (Hurxthal) failed to load |
 | Neighbour distance in metres in cranes, geese, bustards, flamingos | OpenAlex, Europe PMC, web search. A greater flamingo study of this (1997, doi 10.1080/00212210.1997.10688892) had no open text or abstract |
 | Metres split by feeding, moving and alarmed, in any open-ground animal | Same searches. Kiang figures (S48) could not be fetched; King et al. 2012 sheep (doi 10.1016/j.cub.2012.05.008) refused (403) at publisher and repository |
 | Ostrich heads-up data of Bertram 1980 (doi 10.1016/S0003-3472(80)80030-3) | OpenAlex, Semantic Scholar, web search. Closed. S40 covers the group-size effect |
-| Who starts a move, and what non-followers do, in ostrich, rhea, emu | OpenAlex: leadership, collective movement, ratites |
+| Who starts a move, and what non-followers do, in ostrich, rhea, emu | OpenAlex: leadership, collective movement, ratites. S57, S58 and S59 do not say |
 | Sentinel in any ratite; Bertram's sentinel numbers | Europe PMC and web search. Only the second-hand lines in S8 and S28 |
-| Alarm spread speed, scatter and regroup in ratites or walking birds | OpenAlex and Europe PMC: startle cascade, escape wave, distraction display. Seconds only for redshank (S50) |
-| Time before feeding starts again in ratites or walking herds | OpenAlex and Europe PMC: resume foraging, recovery after predator. Only flying geese (S53) |
-| Wild emu and greater rhea time budgets in shares of the day | Dawson 1984 (S55) abstract has no percentages. Hough 1998 emu vigilance (doi 10.1071/MU98045) closed. Greater rhea 2010 (doi 10.1007/s10211-010-0080-7) refused. Menon's farmed-emu papers refused (403) |
-| Ratite groups meeting each other | OpenAlex and Europe PMC; only the lines in section 7 |
+| Alarm spread in seconds in ratites or walking groups | OpenAlex and Europe PMC: startle cascade, escape wave, kangaroo, sheep, gazelle. Seconds only for redshank (S50) |
+| Time before feeding starts again in ratites or walking herds | OpenAlex, Europe PMC and web: resume foraging, recovery after predator; cranes, bustards, hoofed herds. Only geese, which fly (S53, S60) |
+| Wild emu time budget in shares of the day | Dawson 1984 (S55) abstract has no percentages. Hough 1998 emu vigilance (doi 10.1071/MU98045) closed. Menon's farmed-emu papers refused (403) |
+| Non-breeding ratite flocks meeting each other; emu meetings | OpenAlex, Europe PMC, archive.org; only the lines in section 7. Coddington's emu work is at a publisher that refused; no thesis found |
 | Counted chicks per adult for ostrich creches | OpenAlex, Europe PMC; S37 abstract gives no ratio |
 | Farm studies by McKeegan & Deeming, Ross & Deeming | OpenAlex search did not return them. Ross & Deeming is named in S28 for males watching more |
 | Parallel ornithomimid trackways with spacing | OpenAlex, Europe PMC, web search. Only the pair in S24 |
@@ -296,3 +322,7 @@ All of this is Inference. It rests on living birds and mammals, not on Gallimimu
 | S54 | Barri et al. (2012) Emu 112:67-70 | [10.1071/MU10090](https://doi.org/10.1071/MU10090) | abstract | wild lesser rhea, Patagonia |
 | S55 | Dawson et al. (1984) Emu 84:93-102 | [10.1071/MU9840093](https://doi.org/10.1071/MU9840093) | abstract | wild emus, New South Wales |
 | S56 | Delacoux, Chimento & Kano (2026) PLoS Biol. 24:e3004106 | [10.1371/journal.pbio.3004106](https://doi.org/10.1371/journal.pbio.3004106) | full | captive pigeon flocks |
+| S57 | Reboreda & Fernández, studies on the behavioural ecology of the greater rhea (in Spanish; year not printed) | [PDF](https://www.produccion-animal.com.ar/produccion_de_nandues/91-comportamiento_nadu.pdf) | full (relevant parts) | wild greater rheas, Buenos Aires Province, 1992-95; 101 focal watches |
+| S58 | Sauer & Sauer (1959) Bonner zool. Beitr. 10:266-285, polygamy in the South African ostrich (in German) | [archive.org](https://archive.org/details/bonner-zoologische-beitraege-10-0266-0285) | full | wild ostriches, South West Africa, 1957-58; casual observations |
+| S59 | Raikow (1969) Wilson Bulletin 81:196-206 | [archive.org](https://archive.org/details/biostor-233186) | full (relevant parts) | captive greater rheas, two zoos |
+| S60 | Owens (1977) Wildfowl 28, responses of wintering Brent geese to human disturbance | [journal copy](https://tidsskrift.dk/Wildfowl/article/view/154366) | full (relevant parts) | wild brent geese, England, 1973-75; about 168 h |
