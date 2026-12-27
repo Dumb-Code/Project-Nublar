@@ -6,7 +6,7 @@
 - Mass death sites hold mixed ages (at least 4 to about a dozen or more). Group living is possible, not proven [S2, S3].
 - Face bite scars show that tyrannosaurids bit each other's faces from about half skull size [S5].
 - Young tyrannosaurids ate small prey [S7, S8]. Inference: they likely did not share the adults' hunt.
-- No living animal is a good match. In jackals and aplomado falcons pairs hunted better than singles [S48, S49]. Pair greeting, resting and leading have no fossil evidence.
+- No living animal is a good match. In golden jackals and aplomado falcons pairs hunted better than singles; in black-backed jackals they did not [S48, S49]. Pair greeting, resting and leading have no fossil evidence.
 
 Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`. "(my arithmetic)" and "Inference:" mark my own work.
 
@@ -73,7 +73,8 @@ Marks: `full` = full text opened (relevant parts read), `abstract`, `secondary`.
 - Bears at a salmon falls: rank was adult males, then females with young, single adult females, adolescents, subadults. The order between classes was mostly stable; reversals were common only between single adult females and adolescent males [S42, abstract; McNeil River, 1972-73]. Fishing success rose with rank.
 - Ground hornbills: in both study groups movement was clearly controlled by one of the dominant adults. When that bird left a patch, the rest followed [S53, full; 2 wild groups, Natal].
 - Bald eagles: the larger bird won 85% of 40 ranked contests; hungry birds beat fuller ones; age mattered little [S29, full; Alaska]. The author infers that most females (the larger sex) dominate most males.
-- No source found for how long a predator pair takes to decide to move, or what signal starts it.
+- Aplomado falcon pairs use a simple signal to coordinate a hunt [S49, abstract]; the male is said to start the attack and then give a "chip" call [S50, secondary: a personal comment by Hector].
+- No source found for how long a predator pair takes to decide to move, or for a start signal in a ground hunter.
 
 ## 4. Shape while moving
 
@@ -225,7 +226,7 @@ All of this is my inference. It is what could set this species apart at a glance
 | Long pair bonds in Komodo dragons | Web and OpenAlex: monogamy, pair bond; only unsourced web claims |
 | Measured feeding order or basking spacing in wild crocodilians | OpenAlex, Europe PMC, web, archive.org; IUCN 1989 volume [S47] gives tolerance and group spacing only; captive young only for hierarchy [S37]; Garrick & Lang 1977 abstract only |
 | A first-hand description of how mates greet | Only second-hand lines for jackals [S51] and Verreaux's eagle [S28] |
-| How long a pair takes to decide to move, and the start signal | OpenAlex: leadership, pairs |
+| How long a pair takes to decide to move, and the start signal in a ground hunter (falcons only: S49, S50) | OpenAlex: leadership, pairs |
 | Alarm spread, flight distance, regrouping | Not found in any source opened |
 | Turn-taking watch or sentry in predator pairs | Not found in any source opened |
 

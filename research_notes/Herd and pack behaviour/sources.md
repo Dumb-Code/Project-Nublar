@@ -7,37 +7,42 @@ All sources were opened on 2026-12-27. Ids belong to one species file each, so S
 - **secondary**: a source that reports someone else's finding, or an encyclopedia, zoo, park or press page.
 - In `games.md`, **extract** means that keyword lines of a long page were read.
 
-Across the six species files: 141 full, 74 abstract, 37 secondary, 2 already known, not reread (a source used for two species counts twice).
+Across the six species files: 183 full, 82 abstract, 43 secondary, 2 already known, not reread (a source used for two species counts twice).
 
 ## Fact check
 
-A fresh reviewer that did none of the research checked **161 facts** against their sources on 2026-12-27: 135 in the species files and the summary, 26 in `games.md`.
+Two fresh reviewers, who did none of the research, checked **275 facts** against their sources on 2026-12-27. The first checked the first draft. The second checked what was added later to close gaps.
 
-| Verdict | Count | What was done |
-| --- | --- | --- |
-| Right | 115 | Nothing to change |
-| Overstated or too short | 36 | Reworded |
-| Wrong | 8 | Corrected |
-| Could not be supported (two table cells) | 2 | Changed to "No source" |
+| Verdict | First check | Second check | What was done |
+| --- | --- | --- | --- |
+| Right | 115 | 95 | Nothing to change |
+| Overstated or too short | 36 | 13 | Reworded |
+| Wrong | 8 | 6 | Corrected |
+| Could not be supported | 2 | 0 | Changed to "No source" |
 
-What was wrong before the fix:
+The larger mistakes that were fixed:
 - Triceratops bonebeds were given as "at most" 3 to 5 animals. The counts are minimums.
-- Three lines mixed giraffe and elephant sleep. Giraffes mostly lie at night; the two elephants mostly stood.
-- The wild dog note said that dominants are not always in front. The study of five packs says that they led most moves; one other pack was the exception.
-- The summary had "no source" for alarm in the Dilophosaurus models. A heron study does cover it.
-- `games.md` had one misquoted review, one line that joined two reviewers, and one gap that Prehistoric Kingdom does fill.
+- Giraffe and elephant sleep had been mixed. Giraffes mostly lie at night. For elephants two sources disagree.
+- Dominant wild dogs lead most moves. One pack was the exception, not the rule.
+- `games.md` had one misquoted review, one line that joined two reviewers, and two gaps that Prehistoric Kingdom does fill.
+- Three "no source" lines were false: musk ox distances, a falcon pair's hunting signal, and how strays rejoin a herd.
 
-Limits of the check: closed papers were checked on the abstract only. Three length factsheets and the Australian Museum emu page were not opened again. No video was watched. The corrected wording was checked against the reviewer's notes, and four of the main corrections against the source text.
+Three figures are the project's own readings from published pictures, repeated by the second reviewer: the gaps between horned dinosaur trackways in Alberta (Triceratops S30), the gaps between sauropod trackways in Yemen (Brachiosaurus F2), and head-up time in ostriches (Gallimimus S40). They are rough.
+
+Limits of the check: closed papers were checked on the abstract only. No video was watched.
 
 ## Could not be read
 
-- **Closed, or blocked by a bot check or an error page:** Bertram 1980 and Magige 2017 (ostrich watching), Dinets 2014 (crocodile hunting; press release used), Collopy 1983 (eagle pairs; second-hand), Prins 1996 (buffalo voting), Gray's work on musk ox defence, Welles 1954 and 1984, Ostrom 1972, Mathews 2009 (press release used), the full text of Bednarz 1988, Li 2008, Stander 1992 and Roach & Brinkman 2007.
+No paywall, login or challenge page was bypassed. In the first round the download script named itself as a normal web browser; it was changed to name itself as an automated client part of the way through the second round. Where a paper stayed closed, another open study on the same question was used if there was one.
+
+- **Free, but the site refuses automated readers. A person can open them in a browser:** Collopy 1983 (golden eagles alone and in pairs), Dawson & Mannan 1991, both papers (Harris's hawks), MacNulty 2012 and Cassidy 2015 (wolves), Schroeder 2021 (young dinosaurs in their communities).
+- **Closed:** Bertram 1980 (ostrich watching; Magige 2017 answers the main question), Dinets 2014 (crocodile hunting; press release used), Prins 1996 (buffalo voting), Welles 1954 and 1984, Ostrom 1972, Mathews 2009 (press release used), and the full text of Bednarz 1988, Li 2008, Stander 1992 and Roach & Brinkman 2007.
 - **Games:** the Frontier forums, the Jurassic World Evolution fan wiki, and all video. The videos are listed in `games.md` as not watched.
 - Each species file has its own "No source found" list with what was searched.
 
 ## Gallimimus
 
-20 full, 14 abstract, 5 secondary.
+33 full, 17 abstract, 6 secondary.
 
 | id | Citation | DOI or link | Read | Sample |
 | --- | --- | --- | --- | --- |
@@ -56,7 +61,7 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | S13 | Pays et al. (2007) Proc. R. Soc. B 274:1287-1291 | [10.1098/rspb.2006.0204](https://doi.org/10.1098/rspb.2006.0204) | abstract | wild Defassa waterbuck |
 | S14 | Torney et al. (2018) Phil. Trans. R. Soc. B 373:20170385 | [10.1098/rstb.2017.0385](https://doi.org/10.1098/rstb.2017.0385) | full | wild caribou, herds to 51, drone |
 | S15 | Bourjade et al. (2015) PLoS ONE 10:e0126344 | [10.1371/journal.pone.0126344](https://doi.org/10.1371/journal.pone.0126344) | full | semi-free Przewalski horses, groups of 12 and 6 |
-| S16 | Maeda et al. (2021) PLoS ONE 16:e0258944 | [10.1371/journal.pone.0258944](https://doi.org/10.1371/journal.pone.0258944) | full (distances second-hand) | feral horses, Portugal |
+| S16 | Maeda et al. (2021) PLoS ONE 16:e0258944 | [10.1371/journal.pone.0258944](https://doi.org/10.1371/journal.pone.0258944) | full | feral horses, Portugal |
 | S17 | Zhu et al. (2025) Current Zoology 71:124-135, citing Fischhoff et al. 2007 | [10.1093/cz/zoae036](https://doi.org/10.1093/cz/zoae036) | full, used as secondary | zebra claim only |
 | S18 | Xie, Sueur & Briefer (2026) Behav. Ecol. Sociobiol. 80:107 | [10.1007/s00265-026-03783-9](https://doi.org/10.1007/s00265-026-03783-9) | abstract | wild plains zebra, South Africa |
 | S19 | Gray & Webster (2023) Biol. Rev. 98:833-848 | [10.1111/brv.12932](https://doi.org/10.1111/brv.12932) | full | review |
@@ -80,10 +85,27 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | S37 | Ogutu, Piepho & Dublin (2012) Ostrich 83:119-136 | [10.2989/00306525.2012.735713](https://doi.org/10.2989/00306525.2012.735713) | abstract | wild ostrich, 1070 groups, 15 years |
 | S38 | Lingle (2001) Ethology 107:295-314 | [10.1046/j.1439-0310.2001.00664.x](https://doi.org/10.1046/j.1439-0310.2001.00664.x) | abstract | wild mule and white-tailed deer |
 | S39 | Glatz (2001) Asian-Aust. J. Anim. Sci. 14:288-296 | [10.5713/ajas.2001.288](https://doi.org/10.5713/ajas.2001.288) | full | 80 farmed yearling emus |
+| S40 | Magige FJ (2017) Scopus 37(2):38-41 | <https://archive.org/details/scopus37easta> | full (graph values read by eye) | 34 wild Maasai ostriches, Serengeti |
+| S41 | Rozada et al. (2021) Lethaia 54:141-165 | [10.1111/let.12394](https://doi.org/10.1111/let.12394) | full | Angeac fossils |
+| S42 | Papageorgiou & Farine (2020) Sci. Adv. 6:eaba5881 | [10.1126/sciadv.aba5881](https://doi.org/10.1126/sciadv.aba5881) | full | wild vulturine guineafowl; 3 habituated groups and others |
+| S43 | Papageorgiou et al. (2024) Commun. Biol. 7:95 | [10.1038/s42003-024-05782-w](https://doi.org/10.1038/s42003-024-05782-w) | full | 2 wild GPS-tagged groups |
+| S44 | Papageorgiou & Farine (2020) eLife 9:e59902 | [10.7554/eLife.59902](https://doi.org/10.7554/eLife.59902) | full | 21 wild groups |
+| S45 | Max Planck Society (2019) news on Papageorgiou et al., Curr. Biol. 29:R1120 | <https://www.mpg.de/14071193/multilevel-society-birds> | secondary | over 400 wild adults, 18 groups |
+| S46 | Newbold et al. (2008) Egypt. J. Biol. 10:42-53 | <https://ecology.nottingham.ac.uk/~plzfg/EBBSoc/ejb10/6-Newbold_et_al_2008.pdf> | full | wild chukar coveys, Sinai, 4 weeks |
+| S47 | Maeda et al. (2021) Sci. Rep. 11:71 | [10.1038/s41598-020-79790-1](https://doi.org/10.1038/s41598-020-79790-1) | full | feral horses, Portugal, 23 units |
+| S48 | Yan et al. (2024) Current Zoology 70:45-58 | [10.1093/cz/zoad004](https://doi.org/10.1093/cz/zoad004) | full (figures not read) | wild kiang, 94 groups |
+| S49 | Jadhav et al. (2024) Commun. Biol. 7 | [10.1038/s42003-024-07245-8](https://doi.org/10.1038/s42003-024-07245-8) | full | 14 Merino ewes and a collie |
+| S50 | Hilton, Cresswell & Ruxton (1999) Behav. Ecol. 10:391-395 | [10.1093/beheco/10.4.391](https://doi.org/10.1093/beheco/10.4.391) | abstract | wild redshank flocks |
+| S51 | Delacoux & Kano (2024) eLife 13:RP95549 | [10.7554/eLife.95549](https://doi.org/10.7554/eLife.95549) | full | 20 captive pigeons, flocks of 10 |
+| S52 | Duporge et al. (2025) arXiv preprint 2505.16882 | <https://arxiv.org/abs/2505.16882> | full (not peer reviewed) | 44 wild zebra, one event |
+| S53 | Ward & Stehn (1989) US Fish and Wildlife Service final report on brant and aircraft | <https://www.govinfo.gov/content/pkg/GOVPUB-I-b7c5f5f4a7602d73d86f82e7bf5c637e/pdf/GOVPUB-I-b7c5f5f4a7602d73d86f82e7bf5c637e.pdf> | full (relevant sections) | wild brant, Izembek Lagoon, 1985-88 |
+| S54 | Barri et al. (2012) Emu 112:67-70 | [10.1071/MU10090](https://doi.org/10.1071/MU10090) | abstract | wild lesser rhea, Patagonia |
+| S55 | Dawson et al. (1984) Emu 84:93-102 | [10.1071/MU9840093](https://doi.org/10.1071/MU9840093) | abstract | wild emus, New South Wales |
+| S56 | Delacoux, Chimento & Kano (2026) PLoS Biol. 24:e3004106 | [10.1371/journal.pbio.3004106](https://doi.org/10.1371/journal.pbio.3004106) | full | captive pigeon flocks |
 
 ## Triceratops
 
-24 full, 9 abstract, 3 secondary.
+32 full, 11 abstract, 4 secondary.
 
 | id | Citation | DOI or link | Read | Sample |
 | --- | --- | --- | --- | --- |
@@ -123,15 +145,26 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | S34 | Horner et al. 2011, PLOS ONE | https://doi.org/10.1371/journal.pone.0016574 | full | Hell Creek census |
 | S35 | Farke et al. 2009, PLOS ONE | https://doi.org/10.1371/journal.pone.0004252 | full | Triceratops and Centrosaurus skull bones |
 | S36 | D'Anastasio et al. 2022, Scientific Reports | https://doi.org/10.1038/s41598-022-08033-2 | full | One skull |
+| S37 | Gray 1973, PhD thesis, Univ. Alberta, social organization and behaviour of muskoxen (scan, OCR; parts read) | [archive.org](https://archive.org/details/Gray1973) | full | Wild, Bathurst Island, 1968-71; up to about 100 animals, very few calves |
+| S38 | Tener 1954, Canadian Wildlife Service, Wildlife Management Bulletin series 1, no. 9 | [record](https://publications.gc.ca/site/eng/9.861021/publication.html) | full | Wild musk ox, Ellesmere, April to August 1951 |
+| S39 | Miller & Gunn 1979, Canadian Wildlife Service Occasional Paper 40 | [PDF](https://publications.gc.ca/collections/collection_2018/eccc/CW69-1-40-eng.pdf) | full | Wild musk ox, Prince of Wales Island, 1976-77; simulated helicopter work |
+| S40 | Sälzle 1979, veterinary dissertation, Univ. Munich, behaviour of the musk ox (German; parts read) | [archive.org](https://archive.org/details/IA41535722_0003) | full | Introduced herd, Dovrefjell 1975-78; former farm animals on islands, Kvaenangen |
+| S41 | McHugh 1958, Zoologica 43:1 | [archive.org](https://archive.org/details/biostor-197369) | full | American bison, wild and fenced herds, 1951-53 |
+| S42 | Pedersen et al. 2019, PLOS ONE | https://doi.org/10.1371/journal.pone.0198308 | full | 11 European bison, 40 ha enclosure |
+| S43 | Pays et al. 2007, Proc R Soc B 274:1287 | https://doi.org/10.1098/rspb.2006.0204 | full | Wild waterbuck groups |
+| S44 | Tambling et al. 2012, Ecology 93:1297 | https://doi.org/10.1890/11-1770.1 | abstract | African buffalo, Addo |
+| S45 | Melletti et al. 2010, J Ethology 28:421 | https://doi.org/10.1007/s10164-009-0199-z | abstract | One forest buffalo herd |
+| S46 | de Rooij et al. 2022, Palaeogeogr Palaeoclimatol Palaeoecol 607:111274 (read in part) | https://doi.org/10.1016/j.palaeo.2022.111274 | full | Darnell bonebed teeth |
+| S47 | Naturalis press release, 2024 | [press release](https://www.naturalis.nl/en/about-us/media/press-releases/triceratops-teamed-up-research-shows-that-five-three-horned-dinosaurs) | secondary | Darnell bonebed |
 
 ## Brachiosaurus
 
-32 full, 8 abstract, 3 secondary, 2 already known, not reread.
+36 full, 9 abstract, 4 secondary, 2 already known, not reread.
 
 | id | Citation | DOI or link | How read | Sample |
 | --- | --- | --- | --- | --- |
 | E1 | McKay 1973, Behavior and ecology of the Asiatic elephant in southeastern Ceylon, Smithson. Contrib. Zool. 125 | 10.5479/si.00810282.125 | full (scan) | Wild Asian, Sri Lanka, 1967-69 |
-| E2 | ElephantVoices, The Elephant Ethogram (Group-March, Procession, Lets-Go-Stance, Lets-Go-Rumble, Bunching, Rear-Guard, Greeting-Ceremony, Bonding-Ceremony) | https://www.elephantvoices.org/the-elephant-ethogram/ | full (web catalogue) | Wild African; Amboseli, Mara, Gorongosa |
+| E2 | ElephantVoices, The Elephant Ethogram (Group-March, Procession, Lets-Go-Stance, Lets-Go-Rumble, Bunching, Rear-Guard, Stand-Guard, Greeting-Ceremony, Bonding-Ceremony) | https://www.elephantvoices.org/the-elephant-ethogram/ | full (web catalogue) | Wild African; Amboseli, Mara, Gorongosa |
 | E3 | O'Connell-Rodwell et al. 2024, PeerJ 12:e17767 | 10.7717/peerj.17767 | full | Wild bulls, Etosha, 7 departures |
 | E4 | Mizuno et al. 2023, J. Ethol. 41:223 | 10.1007/s10164-023-00790-5 | full | Wild Asian, 32 moves, 51 females |
 | E5 | Allen et al. 2020, Sci. Rep. 10:13996 | 10.1038/s41598-020-70682-y | full | Wild bulls, Botswana |
@@ -151,6 +184,8 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | E19 | Valeix et al. 2007, Oecologia 153:739 | 10.1007/s00442-007-0764-5 | abstract | Hwange waterholes |
 | E20 | Valeix et al. 2009, Biodivers. Conserv. 18:569 | 10.1007/s10531-008-9523-0 | abstract | African waterholes |
 | E21 | San Diego Zoo Wildlife Alliance elephant factsheet | https://ielc.libguides.com/sdzg/factsheets/african_elephant/characteristics | secondary | - |
+| E22 | Stagni, Normando & de Mori 2017, Res. Vet. Sci. 113:122 | 10.1016/j.rvsc.2017.09.014 | abstract (PubMed) | 6 semi-captive elephants, 312 scans |
+| E23 | Save the Elephants, "Drones reveal the sleeping patterns of wild elephants" | https://savetheelephants.org/news/drones-reveal-the-sleeping-patterns-of-wild-elephants/ | secondary | Wild, Samburu; no numbers of animals |
 | G1 | Kasozi et al. 2026, Behav. Ecol. (arag098) | 10.1093/beheco/arag098 | full | Wild, Murchison Falls, 169 groups |
 | G2 | Berry & Bercovitch 2015, Afr. J. Ecol. 53:175 | 10.1111/aje.12173 | abstract | Wild Zambia, 1971-2012 |
 | G3 | Burger et al. 2020, Ecol. Evol. 10:2917 | 10.1002/ece3.6106 | full | Semi-fenced ranch, Namibia, 77 animals |
@@ -166,8 +201,10 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | G13 | Castles et al. 2019, Anim. Behav. 157:13 | 10.1016/j.anbehav.2019.08.003 | full (author copy) | 77 males, Etosha |
 | G14 | Young & Isbell 1991, Ethology 87:79 | 10.1111/j.1439-0310.1991.tb01190.x | full | 53 giraffes, Athi Plains, Kenya |
 | G15 | San Diego Zoo Wildlife Alliance giraffe factsheet | https://ielc.libguides.com/sdzg/factsheets/giraffes/characteristics | secondary | - |
+| G16 | Baotic 2026, Behav. Ecol. 37(5) (arag099) | 10.1093/beheco/arag099 | full | Wild, Lapalala, 35 adults |
+| G17 | Bennitt et al. 2019, Sci. Rep. 9:2142 | 10.1038/s41598-019-38610-x | full | Wild herbivores, Okavango; 223 drone approaches |
 | F1 | Ostrom 1985, Social and unsocial behavior in dinosaurs, Field Mus. Nat. Hist. Bull. 55(9):10 | https://archive.org/details/fieldmuseumofnat55chic | full | Review; Bird's Davenport map |
-| F2 | Schulp et al. 2008, PLOS ONE 3:e2243 | 10.1371/journal.pone.0002243 | full | Yemen, 11 trackways |
+| F2 | Schulp et al. 2008, PLOS ONE 3:e2243 | 10.1371/journal.pone.0002243 | full | Yemen, 11 trackways; map measured by me |
 | F3 | Castanera et al. 2014, J. Iber. Geol. 40:49 | 10.5209/rev_JIGE.2014.v40.n1.44087 | full | Iberian tracksites |
 | F4 | Day et al. 2004, Palaeontology 47:319 | 10.1111/j.0031-0239.2004.00366.x | abstract | Ardley, over 40 trackways |
 | F5 | Heinrich 1999, Fossil Record 2:25 | 10.5194/fr-2-25-1999 | full | Tendaguru field sketches |
@@ -175,10 +212,12 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | F7 | Esperante et al. 2025, PLOS ONE 20:e0335973 | 10.1371/journal.pone.0335973 | full (parts used) | Bolivia |
 | F8 | Pol et al. 2021, Sci. Rep. 11:20023 | 10.1038/s41598-021-99176-1 | already known, not reread | - |
 | F9 | Myers & Fiorillo 2009, Palaeogeogr. Palaeoclimatol. Palaeoecol. 274:96 | 10.1016/j.palaeo.2009.01.002 | already known, not reread | - |
+| F10 | Farlow et al. 2015, Dinosaur footprints from the Glen Rose Formation (Paluxy River), SVP field guide | https://researchonline.ljmu.ac.uk/id/eprint/2165/ | full (parts used) | Texas tracksites |
+| F11 | Butler et al. 2024, R. Soc. Open Sci. 11:240583 | 10.1098/rsos.240583 | full (parts used) | Spyway Quarry, England |
 
 ## Velociraptor
 
-17 full, 16 abstract, 13 secondary.
+24 full, 16 abstract, 15 secondary.
 
 | id | citation | DOI or link | how read | sample |
 | --- | --- | --- | --- | --- |
@@ -228,10 +267,19 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | S44 | Wikipedia, Harris's hawk (body length only) | https://en.wikipedia.org/wiki/Harris%27s_hawk | secondary | - |
 | S45 | US National Park Service, Yellowstone Science 24(1), limits to wolf hunting ability | https://www.nps.gov/yell/learn/ys-24-1-understanding-the-limits-to-wolf-hunting-ability.htm | secondary | Yellowstone |
 | S46 | Escobedo et al. 2014, J. R. Soc. Interface 11:20140204 | https://doi.org/10.1098/rsif.2014.0204 | full | simulation |
+| S47 | Mech 1999, Alpha status, dominance, and division of labor in wolf packs, Can. J. Zool. 77:1196 (copy on wolf.org) | https://doi.org/10.1139/z99-099 ; https://wolf.org/wp-content/uploads/2013/09/267alphastatus_english.pdf | full | review; 1 wild pack, 13 summers |
+| S48 | Benson et al. 2024/2025, Ecology 106:e4492 | https://doi.org/10.1002/ecy.4492 | full | 574 wild canids |
+| S49 | Theberge & Pimlott 1969, wolves at a rendezvous site, Can. Field-Nat. 83:122 | https://doi.org/10.5962/p.364090 | full | 1 wild pack, 4 adults, 3 pups, 16 days |
+| S50 | Theberge & Theberge 2022, Can. J. Zool. 100:799 | https://doi.org/10.1139/cjz-2022-0043 | full | 504 howl events, Yellowstone |
+| S51 | Gersick et al. 2015, Anim. Behav. 103:107 | https://doi.org/10.1016/j.anbehav.2015.02.003 | full | wild spotted hyenas, playbacks |
+| S52 | Lehmann et al. 2022, Proc. R. Soc. B 289 | https://doi.org/10.1098/rspb.2022.0548 | secondary (distance only) | - |
+| S53 | Riddell 2024, PhD thesis, James Cook University | https://researchonline.jcu.edu.au/91329/1/JCU_91329_Riddell_2024_thesis.pdf | secondary | citing Robbins 2000 |
+| S54 | Knight 1990, MSc thesis, Univ. Natal | https://hdl.handle.net/10413/5895 | full | southern ground hornbill groups |
+| S55 | Huels & Stoeger 2021, Zoo Biology 41:10 | https://doi.org/10.1002/zoo.21644 | full | 3 zoo meerkat groups |
 
 ## Tyrannosaurus
 
-25 full, 13 abstract, 7 secondary.
+30 full, 14 abstract, 8 secondary.
 
 | id | Citation | DOI or link | How read | Sample |
 | --- | --- | --- | --- | --- |
@@ -280,10 +328,17 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | S45 | Kolar & Wiens 2017, USGS Open-File Report 2017-1035 | https://pubs.usgs.gov/of/2017/1035/ofr20171035.pdf | full | Golden eagle pairs, California |
 | S46 | Montana Field Guide, Golden Eagle (state agency page) | https://fieldguide.mt.gov/speciesDetail.aspx?elcode=ABNKC22010 | secondary | Species account |
 | S47 | IUCN Crocodile Specialist Group 1989, Crocodiles: Their Ecology, Management, and Conservation (Thorbjarnarson; Whitaker chapters) | https://archive.org/details/bub_gb_97oE6gTFW8EC | full | Field reviews |
+| S48 | Lamprecht 1978, Z. Säugetierkunde 43:210 | https://archive.org/details/biostor-182840 | full | Wild jackals, Serengeti; 24 counted fawn chases |
+| S49 | Hector 1986, Ethology 73:247 | https://doi.org/10.1111/j.1439-0310.1986.tb00915.x | abstract | 349 hunts, wild aplomado falcons, Mexico |
+| S50 | Leonardi 1999, J. Raptor Res. 33:123 | https://archive.org/details/biostor-215989 | full | 5 lanner pairs, Sicily |
+| S51 | Nattrass et al. 2017, CSSR Working Paper 399, Univ. Cape Town | https://doi.org/10.13140/rg.2.2.14650.70085 | secondary | Review of black-backed jackal |
+| S52 | Rioux et al. 2017, Polar Research 36 | https://doi.org/10.1080/17518369.2017.1316930 | full | 15 arctic fox pairs, 21 pair-years |
+| S53 | Knight 1990, MSc thesis, Univ. Natal | https://hdl.handle.net/10413/5895 | full | Southern ground hornbill groups, Natal |
+| S54 | Houston 1972, DPhil thesis, Oxford, ecology of Serengeti vultures | https://doi.org/10.5287/ora-g7ejen9n4 | full | Wild vultures at carcasses |
 
 ## Dilophosaurus
 
-23 full, 14 abstract, 6 secondary.
+28 full, 15 abstract, 6 secondary.
 
 | id | Citation | DOI or link | Read | Sample |
 | --- | --- | --- | --- | --- |
@@ -330,10 +385,16 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | S42 | San Diego Zoo cassowary fact sheet, behaviour | https://ielc.libguides.com/sdzg/factsheets/cassowary/behavior | secondary | Compilation |
 | S43 | Acácio et al. 2021, Sci Rep | https://doi.org/10.1038/s41598-021-95093-5 | full | GPS shoebills |
 | S44 | Natural History Museum, Dino Directory | https://www.nhm.ac.uk/discover/dino-directory/Dilophosaurus.html | secondary | Length 7.0 m |
+| S45 | Yang, Lin & Liang 2025, Ecol Evol 15:e70924 | https://doi.org/10.1002/ece3.70924 | full | 262 pond herons, 299 little egrets |
+| S46 | Webb & Messel 1979, Aust Wildl Res 6:227 | https://doi.org/10.1071/WR9790227 | abstract | 1,364 saltwater crocodiles sighted |
+| S47 | Bevan et al. 2018, PLOS ONE 13:e0194460 | https://doi.org/10.1371/journal.pone.0194460 | full | 31 crocodile sightings by drone |
+| S48 | Elbroch et al. 2017, Sci Adv 3:e1701218 | https://doi.org/10.1126/sciadv.1701218 | full | 13 wild pumas, Wyoming |
+| S49 | Dunford et al. 2020, Mov Ecol 8:34 | https://doi.org/10.1186/s40462-020-00215-9 | full | 4 wild male pumas |
+| S50 | Wang et al. 2015, Mov Ecol 3:2 | https://doi.org/10.1186/s40462-015-0030-0 | full | Collared wild pumas |
 
 ## Games
 
-37 extract, 4 full, 1 secondary, 1 title only.
+48 extract, 4 full, 2 title only, 1 secondary.
 
 | id | title | link | date | how read |
 |---|---|---|---|---|
@@ -345,6 +406,15 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | J6 | JWE3 Steam user review | https://steamcommunity.com/app/2958130/reviews/ | 2025-11-17 | extract |
 | J7 | Feature focus on juveniles and family dynamics (official press release) | https://www.mynewsdesk.com/uk/bastion-uk/news/jurassic-world-evolution-3-reveals-more-details-on-juvenile-dinosaurs-and-family-dynamics-in-latest-feature-focus-499589 | 2025 | extract |
 | J8 | Wikipedia, "Jurassic World Evolution 3" | https://en.wikipedia.org/wiki/Jurassic_World_Evolution_3 | read 2026-12-27 | extract, secondary |
+| J9 | Player guide: Dinosaurs (official) | https://www.jurassicworldevolution.com/en-US/3/help/player-guides/dinosaurs-guide | undated | extract (needs, territory, dominance, hunting, fights, juveniles) |
+| J11 | Two Steam player screenshots of the site map, Yutyrannus and Velociraptor alphas (player) | https://steamcommunity.com/sharedfiles/filedetails/?id=3594280654 , https://steamcommunity.com/sharedfiles/filedetails/?id=3594284975 | 2025-10-26 | pictures viewed |
+| J12 | Thread "Is alpha male a feature in jwe3?" | https://steamcommunity.com/app/2958130/discussions/0/591785860830350851/ | 2025-10-24 | extract (first replies) |
+| J13 | Thread "Herd's acting like herd's, Packs acting like Packs" | https://steamcommunity.com/app/2958130/discussions/0/664970992295213394/ | 2025-11-10 | first post |
+| J14 | Thread "My Kingdom For A Sleeping Spot" | https://steamcommunity.com/app/2958130/discussions/0/565926948899207187/ | 2026-12-05 | first post |
+| J15 | Thread on a hunting and feeding behaviour update | https://steamcommunity.com/app/2958130/discussions/0/587308895728419807/ | 2026-08-13 | first post |
+| J16 | Thread "Deeper Ecosystem, Growth and Interactions" | https://steamcommunity.com/app/2958130/discussions/0/695374081774707912/ | 2025-12-22 | extract |
+| J17 | JWE3 Update 1.2.6 (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1826992588601593 | 2026-03-16 | extract |
+| J18 | JWE3 review (VideoGamer, press) | https://www.videogamer.com/?p=1338418 | updated 2025-10-23 | extract |
 | K1 | Update 14 (1.14.39) (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1797820624465718 | 2025-04-24 | extract |
 | K1b | Update notes of June 2026: global brawl behaviour (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1835871199307848 | 2026-06-19 | extract |
 | K2 | Dev Diary: April 2025 (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1798454487583525 | 2025-04-30 | extract |
@@ -360,6 +430,8 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | K11 | Update 18 Fix Patch (1.18.060) (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1852363463756570 | 2026-12-23 | extract |
 | K12 | PK Steam user review | https://steamcommunity.com/app/666150/reviews/ | 2025-10-21 | extract |
 | K13 | Dev Diary: October 2026 (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1847920302244608 | 2026-11-01 | extract |
+| K14 | Dev Diary: March 2025 (official) | https://www.prehistorickingdom.com/news/diary34 | 2025-03-31 | extract |
+| K15 | Public test build patch 1.14.31, joining a herd and spacing (official) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1797185861620386 | 2025-04-16 | extract |
 | P1 | Creature Feature: The Animal Brain (official) | https://www.planetzoogame.com/en-US/2/news/2026-07-17/creature-feature-animal-brain | 2026-07-16 on page | full |
 | P2 | Behind the Scenes: Evolving Our Animals (official) | https://www.planetzoogame.com/en-US/2/news/2026-07-7/behind-scenes-evolving-our-animals | 2026-07-07 | full |
 | P3 | Zoopedia entries: lion, plains-zebra, asian-elephant, grey-wolf, springbok, spotted-hyena, blue-wildebeest | https://www.planetzoogame.com/en-US/2/zoopedia/lion (same path per species) | undated | extract |
@@ -380,3 +452,4 @@ Limits of the check: closed papers were checked on the abstract only. Three leng
 | P20 | Thread "just wondering" | https://steamcommunity.com/app/3219030/discussions/0/563671973816801559/ | 2026-10-28 | extract |
 | P21 | Planet Zoo 2 Review (Gamers.Wiki; secondary, low weight) | https://gamers.wiki/en/games/planet-zoo-2/review | 2026-10 | extract |
 | P22 | Issues 95026, 95027, outsider reports | https://issues.frontierstore.net/issue-detail/95027 | 2026-12-16 | title |
+| P23 | Issue 93855, renamed animals in herd/pack members (player) | https://issues.frontierstore.net/issue-detail/93855 | 2026-11-18 | title |

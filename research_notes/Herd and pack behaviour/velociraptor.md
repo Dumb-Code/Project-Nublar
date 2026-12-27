@@ -175,7 +175,7 @@ None of this is from Velociraptor. It is all weaker than any living-animal study
 - **Spotted hyena, calling others in** (Masai Mara, playbacks 200 m from a lone resting hyena) [S51, full; wild]:
   - It moved in 22 of 29 "recruitment" whoop trials against 11 of 27 "display" trials.
   - In 24 of 33 trials with movement (73 %), it started before the call ended.
-  - In call-ins that drew at least one hyena, 91 % of 110 seen arrivals came at a lope.
+  - A second experiment played loud recordings of lions and hyenas fighting. Hyenas came in 25 of 40 trials, and 91 % of 110 seen arrivals came at a lope.
   - A whoop is said to carry up to 5 km [S52, secondary].
 - **Wild dog:** the long-distance "hoo" call is used to find separated packmates [S53, secondary]. No distance or time found.
 - How fast an alarm spreads, flight distance and time to regroup: **no source found**.
@@ -220,7 +220,7 @@ All of this is my inference for a game watcher. It rests on living mammals and o
 | Before leaving: a noisy greeting huddle that sometimes fizzles out, then another try | S11 (wolf), S29 (wild dog) |
 | A returning member is met at a run with tails high, then all lie down again | S49 (wolf) |
 | A straggler: the front animal stops, looks back and calls; a reunion is often silent | S50 (wolf) |
-| A call makes others come at a lope, some before it ends | S51 (hyena) |
+| A calling clan mate can make a resting animal set off, often before the call ends; fight noise brings others at a lope | S51 (hyena) |
 | Sometimes one head up while others feed or rest | S55 (meerkat only, captive) |
 | On the move: loose and irregular, or a short line on a trail. Not a herd block | S30, S11 |
 | Perching or waiting apart, then converging on a signal (flush, block, take turns) | S38, S43, S22 |

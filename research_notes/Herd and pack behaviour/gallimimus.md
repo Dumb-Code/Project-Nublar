@@ -2,7 +2,7 @@
 
 ## In short
 - Wild ostrich groups are small and loose: about 3 birds on average, but up to 72 [S1][S2][S37].
-- The one aged fossil ornithomimosaur herd was mostly young animals, juveniles to sub-adults [S41]. No fossil shows spacing, leading or alarm.
+- A fossil ornithomimosaur herd at Angeac, France, was mostly young animals, juveniles to sub-adults [S41]. *Sinornithomimus* also has a herd of young. No fossil shows spacing, leading or alarm.
 - A bird in a bigger group holds its head up for less time [S40][S54]. No posted sentry was found for ratites, though the chukar posts one [S46].
 - Ground-walking guineafowl stay close together, and any adult can start a move [S42][S43][S44].
 - In redshank flocks alarm passed through in under a second [S50]. Brant geese were back to normal within minutes [S53].
@@ -286,7 +286,7 @@ All of this is Inference. It rests on living birds and mammals, not on Gallimimu
 | S44 | Papageorgiou & Farine (2020) eLife 9:e59902 | [10.7554/eLife.59902](https://doi.org/10.7554/eLife.59902) | full | 21 wild groups |
 | S45 | Max Planck Society (2019) news on Papageorgiou et al., Curr. Biol. 29:R1120 | <https://www.mpg.de/14071193/multilevel-society-birds> | secondary | over 400 wild adults, 18 groups |
 | S46 | Newbold et al. (2008) Egypt. J. Biol. 10:42-53 | <https://ecology.nottingham.ac.uk/~plzfg/EBBSoc/ejb10/6-Newbold_et_al_2008.pdf> | full | wild chukar coveys, Sinai, 4 weeks |
-| S47 | Maeda et al. (2021) Sci. Rep. 11:1171 | [10.1038/s41598-020-79790-1](https://doi.org/10.1038/s41598-020-79790-1) | full | feral horses, Portugal, 23 units |
+| S47 | Maeda et al. (2021) Sci. Rep. 11:71 | [10.1038/s41598-020-79790-1](https://doi.org/10.1038/s41598-020-79790-1) | full | feral horses, Portugal, 23 units |
 | S48 | Yan et al. (2024) Current Zoology 70:45-58 | [10.1093/cz/zoad004](https://doi.org/10.1093/cz/zoad004) | full (figures not read) | wild kiang, 94 groups |
 | S49 | Jadhav et al. (2024) Commun. Biol. 7 | [10.1038/s42003-024-07245-8](https://doi.org/10.1038/s42003-024-07245-8) | full | 14 Merino ewes and a collie |
 | S50 | Hilton, Cresswell & Ruxton (1999) Behav. Ecol. 10:391-395 | [10.1093/beheco/10.4.391](https://doi.org/10.1093/beheco/10.4.391) | abstract | wild redshank flocks |

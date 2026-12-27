@@ -28,7 +28,7 @@ Body lengths used (my arithmetic on secondary figures): savanna elephant head-bo
 **Fossil evidence**
 - Yemen: 11 parallel sauropod trackways, large and small animals together, called evenly spaced [F2, full]. The text gives no spacing. I measured the site map (Figure 1A, 10 m scale bar): neighbouring trackways about 3 to 12 m apart, middle value 7.5 m, the whole front about 74 m (my measurement; rough, because the lines are not quite parallel). This is sideways distance between paths, not the gap between two animals at one moment. Hind prints were 43 to 70 cm long. The authors read the makers as neosauropods that were **not** titanosauriforms, so not brachiosaurids.
 - Iberia: the authors accept a herd only where parallel trackways have close, regular spacing [F3, full]. No metre value read.
-- **Brachiosaurid groups:** no trackway group is confirmed as brachiosaurid. At Spyway Quarry, England, an earlier study suggested brachiosaurids; a 2024 study could not name the maker beyond sauropod and found no definite trackways [F11, full]. The Early Cretaceous sauropod tracks at Paluxy River, Texas have several candidate makers, *Sauroposeidon* among them, unresolved [F10, full]. Davenport Ranch is also Early Cretaceous Texas [F1]; I read no test of its maker.
+- **Brachiosaurid groups:** no trackway group is confirmed as brachiosaurid. At Spyway Quarry, England, an earlier study suggested brachiosaurids; a 2024 study could not name the maker beyond sauropod and found no definite trackways [F11, full]. The Early Cretaceous sauropod tracks at Paluxy River, Texas have several candidate makers, *Sauroposeidon*, *Astrophocaudia* and *Cedarosaurus*. The authors call it unresolved, but note that the hind foot of *Cedarosaurus* seems to match the prints [F10, full]. Davenport Ranch is also Early Cretaceous Texas [F1]; I read no test of its maker.
 - **No source found** for spacing in metres at a second sauropod site, or in body lengths.
 
 **Elephants**
@@ -126,7 +126,7 @@ Body lengths used (my arithmetic on secondary figures): savanna elephant head-bo
 - Midday rest is the clear daytime peak in Amboseli [E13, secondary]. Sri Lankan records show far less rest [E1, full].
 - The two Chobe herds slept anywhere from 150 m to over 34 km apart on the same night [E15, full].
 - A guard posture is catalogued: typically an adult female places herself at the edge of her family, between it and a threat, and stays watchful, sometimes plucking half-heartedly at plants [E2, full].
-- At night (Samburu, infrared drones) sometimes the whole herd lies down; other times the matriarch stays standing, perhaps keeping watch, while calves and adults rest [E23, secondary; not yet published, no sample given].
+- At night (Samburu, infrared drones) sometimes the whole herd lies down; other times the matriarch stays standing, perhaps keeping watch, while calves and adults rest. They are said to lie down 2.5 h a night on average, in bouts of up to 2 h, more than half of them between 01:00 and 03:00. This disagrees with the two Chobe matriarchs [E15] [E23, secondary; not yet published, no sample given].
 - **No source found** for turns at watching, the share of time heads are up, or change with group size in elephant families.
 
 **Giraffes**
@@ -210,7 +210,7 @@ Body lengths used (my arithmetic on secondary figures): savanna elephant head-bo
 **Giraffes**
 - Where lions are commoner, calf groups use bush, not open grass: hiding rather than many eyes (6 years, 2,888 groups) [G9, abstract].
 - **Lion roars** (wild, Lapalala, South Africa, 35 adults, loudspeaker) raised watching more than an oxpecker's alarm call or a dove call did; females watched more than males. No coordinated flight or strongly synchronised watching was seen [G16, full]. Females were usually tested while their herd was spread out feeding.
-- **Drone approach** (wild, Okavango, 34 approaches to giraffe): they turned watchful at about 100 m and moved away at about 40 to 50 m [G17, full]. A machine, not a predator. In the same test elephants watched at about 100 m and moved only at about 20 m.
+- **Drone approach** (wild, Okavango, 17 level approaches to giraffe): they turned watchful at about 100 m and moved away at about 40 to 50 m. In 17 descents from above they watched at 50 to 80 m and moved at about 50 to 60 m [G17, full]. A machine, not a predator. In the same test elephants watched at about 100 m and moved only at about 20 m.
 - **No source found** for flight distance from people on foot or from predators, how alarm passes from animal to animal, or how a giraffe herd comes back together.
 
 ## 10. Hunters only
@@ -235,7 +235,7 @@ Inference throughout. Built on living-animal facts and trackways, not on *Brachi
 1. **Moving off is slow and negotiated** (elephant). A caller faces the way, rumbles about once a minute, sometimes for up to half an hour, while others come round [E2]. Fast Asian turns (median 65.5 s) show it is not always slow [E4]. Strength: medium.
 2. **Spacing changes with what the group does** (Asian and African elephant). Infants stray while adults feed, stay very close on the move, go to the centre when disturbed [E1, E2]. Strength: medium.
 3. **A tall browser herd can be very loose** (giraffe). Average 57.7 m to other giraffes, range 1 to 259 m [G4]; groups split in 67% of moves in one Uganda study [G1]. Strength: medium.
-4. **Rest differs by animal.** Elephants rest at midday [E13], and two wild ones slept about 2 h, mostly standing [E15]. Giraffes mostly lie at night while others stand watch [G3]. Strength: medium for the pattern, weak for exact shares.
+4. **Rest differs by animal.** Elephants rest at midday [E13], and two wild ones slept about 2 h, mostly standing [E15]; drone work in Samburu reports 2.5 h lying a night [E23, secondary]. Giraffes mostly lie at night while others stand watch [G3]. Strength: medium for the pattern, weak for exact shares.
 5. **Fossils support walking side by side, not a formation.** 23 parallel trackways at Davenport and 11 at about 3 km/h in Yemen, neighbours roughly 3 to 12 m apart sideways (my measurement) [F1, F2]; "young in the middle" is disputed and not clearly shown [F1]. Strength: strong that some sauropods moved in groups; weak for any order inside the group.
 
 ## No source found

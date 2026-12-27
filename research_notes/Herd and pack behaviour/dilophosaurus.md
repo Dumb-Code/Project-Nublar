@@ -4,7 +4,7 @@
 
 1. No fossil shows how Dilophosaurus lived with others. Skeletons close together and parallel tracks both have other explanations.
 2. No living animal is a good model. Brown bears, Komodo dragons, crocodilians, herons, leopards and cassowaries each explain one part.
-3. In those animals, solitary hunters gather mostly where food or a good place is concentrated. Size then often sets the order, though not at puma kills.
+3. In those animals, solitary hunters gather mostly where food or a good place is concentrated. Size then often sets the order. At puma kills no order was measured.
 4. "Loose group" can mean animals that share ground but are rarely close, or that feed apart and rest together. Solitary pumas that meet at a kill often end up sharing it [S48].
 5. Spacing is kept by displays and by size, not by a fixed distance. No source gives a distance for a dinosaur.
 
@@ -143,7 +143,7 @@ Dilophosaurus: no source found for its time budget. A scleral-ring study of 33 a
 - Leopard: mostly meet by scent, at shared marking trees used by 1 to 7 animals [S26, full].
 - **Puma meeting at a kill**, Wyoming, wild [S48, full; 13 pumas, 2012 to 2015]:
   - 81 cases of one puma tolerating another at its kill. Meetings at a carcass lasted 25 hours on average (range 2 to 121).
-  - 48 filmed meetings: short, intense display (raised head, stiff front legs, flat ears, hiss, growl), then calm eating together or in turns while the other rested nearby.
+  - 48 filmed meetings of pumas that were sharing food (cases without sharing are not described): short, intense display (raised head, stiff front legs, flat ears, hiss, growl), then calm eating together or in turns while the other rested nearby.
   - Females (40 to 48 kg) were more aggressive than the heavier males (55 to 75 kg): 2.8 against 1.2 on a 0 to 5 scale. Females sometimes swatted or charged. Males usually came in slowly, hunched to look smaller.
   - In winter, pumas met another puma every 11 to 12 days (the authors citing their earlier work).
 - Juvenile crocodilians differ by species in how aggressive they are (7 species, captive) [S22, full].
@@ -191,7 +191,7 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 - Numbers change with the place. One animal most of the time; two or three at a fishing shallows, a carcass or a resting bank. Rests on: bear, Komodo and shoebill gathering [S15, S24, S43].
 - Display does the spacing work. Crest dipped or raised, neck stretched up, one walks off, rarely a fight. Rests on: heron display ladder [S33]; bear give-ways [S24]. Crest use in Dilophosaurus itself is only argued [S1].
 - Size decides who waits. Rests on: bear ranks [S24]; Komodo feeding [S14, S15].
-- Meetings over food are loud and short, then settle into sharing, with one eating while the other lies near. Size does not always win. Rests on: puma kills [S48].
+- Meetings over food are loud and short, then settle into sharing, with one eating while the other lies near. The lighter females were the more aggressive, but males were given access more often than they gave it. Rests on: puma kills [S48].
 - Disturbed animals leave early and from far off, more so where they have learned to. Rests on: herons [S45]; crocodiles [S46, S47]. Weak for a dinosaur.
 - Long still periods, standing or sitting, with more activity near dawn, dusk or night. Rests on: alligator 20% active [S19]; puma 59% resting and 9% travelling [S49]; leopard night activity [S26, S28]. Weak for a dinosaur.
 - Feeding apart, resting nearer each other. Rests on: heron roosts [S33]; crocodile basking [S18].
@@ -199,7 +199,7 @@ Against Gallimimus, Triceratops, Brachiosaurus, Velociraptor and Tyrannosaurus:
 
 ## Five findings that change how the group looks
 
-1. **Food brings solitary hunters together, and size often sets the order.** Komodo: 70% of 20 large-prey feedings had several dragons [S15]. Bears: over half of conflicts are quiet give-ways; sparring, charges and fights are mostly started by larger bears [S24]. Pumas: a short hissing display at a kill, then shared or alternate eating; the lighter females were the more aggressive [S48]. Evidence: **medium** (unrelated animals; size does not always set the order; transfer to Dilophosaurus is inference).
+1. **Food brings solitary hunters together, and size often sets the order.** Komodo: 70% of 20 large-prey feedings had several dragons [S15]. Bears: over half of conflicts are quiet give-ways; sparring, charges and fights are mostly started by larger bears [S24]. Pumas: a short hissing display at a kill, then shared or alternate eating; the lighter females were the more aggressive [S48]. Evidence: **medium** (unrelated animals; no feeding order was measured in pumas; transfer to Dilophosaurus is inference).
 2. **Loose-flock spacing is wide, variable and held by display.** White-faced heron: the warning display comes at under 1 m in a high-tide crowd and at over 10 m when feeding; plumes and crest, then retreat [S33]. Grey heron: about 2 to 15 m in loose flocks, but about 20 to 30 m where single feeding places were held [S32]. Evidence: **weak** for a dinosaur (small birds).
 3. **The same animals can feed apart and rest together.** White-faced herons [S33]; Nile crocodiles basking together while territorial in water [S18]. Evidence: **medium** for the living animals, weak as transfer.
 4. **The fossils give no ground for a moving group.** Parallel Eubrontes tracks follow a shoreline and are random elsewhere [S4, S5]; the trackmaker is not proven; the skeleton triangle is a death site [S2]. Evidence: **strong** that group travel is not shown (it does not show the animals were solitary).
