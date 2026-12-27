@@ -63,7 +63,8 @@ Every cell is about the living models, or fossils where it says so. None is know
 | Rivals | Flocks merge and split back (guineafowl) | Stare, rarely fight | Greet kin; age ranks | Bigger side usually wins | Face bites (fossil) | Display, one gives way |
 | Young | Packed tight, few adults; parents draw danger off (ostrich) | At the cow's side, often in front | Close on the move | Fed by the pack | Ate other prey than adults (fossil) | With one parent, then alone |
 
-## Still no answer
+## Still no answer from research
+The lead has chosen how the game handles most of these: see `lead-answers.md`.
 - Fossil evidence of leaders, rest, watch or alarm in any of the six. None was found, so this rests on living animals.
 - Measured distance to the nearest mate, at rest or feeding, in ostrich, elephant cows, wolf, lion, musk ox and buffalo. Nearest help: a rhea defends 0.5 to 1 m when feeding and 5 to 10 m when lying [Gallimimus S57].
 - How fast alarm spreads in a walking herd, and how long a scattered group takes to come together again. Nearest help: fleeing elephants took about 4 minutes on average to clear a forest clearing [Brachiosaurus E25].
