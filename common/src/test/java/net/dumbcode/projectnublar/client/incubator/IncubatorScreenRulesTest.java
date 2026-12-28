@@ -401,6 +401,8 @@ class IncubatorScreenRulesTest {
         assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), both, 2, ArmEvent.AT_REST, none));
 
         EggSpot[] bed = {old};
+        // The same place and the same bed: a turn that starts under a still pointer.
+        assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 1, ArmEvent.AT_REST, none));
         assertFalse(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 1, turn, none), "on the way");
         assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 0, turn, turn.place()), "a drag");
         assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 1, turn(old), none), "in place");
