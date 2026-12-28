@@ -11,8 +11,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
@@ -22,6 +27,7 @@ import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoStatus;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
@@ -101,6 +107,13 @@ public final class DebugToolGameTests {
 
     private static final double SEARCH_BLOCKS = 10;
     private static final double SIZE_TOLERANCE = 1.0E-3;
+
+    /** The heights of an average adult Dilophosaurus: 3.01 blocks times 1.1 and 1.0. */
+    private static final double FEMALE_DILOPHOSAURUS = 3.311;
+
+    private static final double MALE_DILOPHOSAURUS = 3.01;
+    private static final double HEIGHT_TOLERANCE = 0.005;
+
     private static final int PLAYER_DISTANCE_BLOCKS = 2;
     private static final String VARIANT = "blue";
 
@@ -1211,6 +1224,105 @@ public final class DebugToolGameTests {
                 helper, animal.bodyBox().height(), 4.8, SIZE_TOLERANCE, "the box height");
         GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.AIR.defaultBlockState());
         animal.discard();
+    }
+
+    /** The gender size weights of the species file, with no roll: 3.311 and 3.01 blocks. */
+    public static void aSpawnedFemaleDilophosaurusIsTenPercentTaller(GameTestHelper helper) {
+        assertDilophosaurusHeight(helper, "female", FEMALE_DILOPHOSAURUS);
+        assertDilophosaurusHeight(helper, "male", MALE_DILOPHOSAURUS);
+        helper.succeed();
+    }
+
+    private static void assertDilophosaurusHeight(
+            GameTestHelper helper, String gender, double height) {
+        Dinosaur animal = spawn(helper, source(helper, MIDDLE), "dilophosaurus " + gender);
+        assertHeight(helper, animal, height, "the height of a " + gender);
+        GrowthGameTests.assertNear(
+                helper,
+                animal.bodyBox().height(),
+                height,
+                HEIGHT_TOLERANCE,
+                "the box height of a " + gender);
+        animal.discard();
+    }
+
+    /** The five species with no gender size weights: both sexes have the height of the file. */
+    public static void theOtherSpeciesAreEqual(GameTestHelper helper) {
+        for (EntityType<?> type : EntityInit.dinosaurTypes()) {
+            if (type == EntityInit.DILOPHOSAURUS.get()) {
+                continue;
+            }
+            String species = EntityType.getKey(type).getPath();
+            double height = SpeciesRegistry.get(type).growth().baseHeightBlocks();
+            for (Gender gender : Gender.values()) {
+                String arguments = species + " " + gender.getSerializedName();
+                Dinosaur animal = spawn(helper, source(helper, MIDDLE), arguments);
+                assertHeight(helper, animal, height, "the height of " + arguments);
+                animal.discard();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The size factor of the sex counts once: 3.311 blocks, and not 3.64. */
+    public static void theSizeStaysAfterAReloadAndAfterGrowth(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.DILOPHOSAURUS.get();
+        DinoData genome =
+                CloneRoll.averageOfSex(
+                        SpeciesRegistry.get(type), DefaultBase.cleanGenome(type), Gender.FEMALE);
+        Dinosaur young =
+                GrowthGameTests.place(
+                        helper, GrowthGameTests.create(helper, type), MIDDLE, genome, 0.5);
+        helper.assertTrue(
+                BodyMass.heightBlocks(young) < MALE_DILOPHOSAURUS, "the young has an adult's size");
+
+        young.setGrowthFraction(1);
+        assertHeight(helper, young, FEMALE_DILOPHOSAURUS, "the height after the growth");
+
+        CompoundTag saved = GrowthGameTests.save(helper, young);
+        young.discard();
+        Dinosaur loaded = GrowthGameTests.load(helper, type, saved);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        3 * GrowthCurve.PASS_TICKS,
+                        () -> {
+                            assertHeight(
+                                    helper,
+                                    loaded,
+                                    FEMALE_DILOPHOSAURUS,
+                                    "the height three passes after the load");
+                            loaded.setGrowthFraction(1);
+                            assertHeight(
+                                    helper,
+                                    loaded,
+                                    FEMALE_DILOPHOSAURUS,
+                                    "the height after one more pass");
+                        })
+                .thenSucceed();
+    }
+
+    /** A place 3.2 blocks high, from 0.3 above the floor to a roof at 3.5. */
+    public static void theRoomTestUsesTheRealSize(GameTestHelper helper) {
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(3), GrowthGameTests.topSlab());
+        CommandSourceStack floor = source(helper, MIDDLE);
+        CommandSourceStack source = floor.withPosition(floor.getPosition().add(0, 0.3, 0));
+
+        Component message = refusal(helper, source, "dilophosaurus female");
+        helper.assertTrue(
+                message.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(KEYS + "spawn.no_room"),
+                "the answer to a female is " + message);
+        helper.assertValueEqual(animalsAt(helper, MIDDLE), List.of(), "the animals");
+
+        spawn(helper, source, "dilophosaurus male").discard();
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(3), Blocks.AIR.defaultBlockState());
+        helper.succeed();
+    }
+
+    private static void assertHeight(
+            GameTestHelper helper, Dinosaur animal, double height, String what) {
+        GrowthGameTests.assertNear(
+                helper, BodyMass.heightBlocks(animal), height, HEIGHT_TOLERANCE, what);
     }
 
     /** Runs {@code debug spawn} and returns the one animal that it made. */

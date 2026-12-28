@@ -62,6 +62,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>A clone also remembers whether its egg came from the lab with a colour of the player ({@link
  * CloneVariation#coloursEdited()}).
  *
+ * <p>An adult that no egg gave, such as one of the debug command, rolls nothing: {@link
+ * #averageOfSex} gives it its genome.
+ *
  * <p>The colour buttons of the Edit tab call {@link #rollNatural} and {@link #rollRandom}. Every
  * method returns a new value and changes none of its arguments. Pure but for the random, the
  * donors' coats, which come from {@link GeneTable#current()}, and the numbers of {@link #roll},
@@ -78,6 +81,9 @@ public final class CloneRoll {
     /** The old gender gene: 2.0 is male, any other value female (decision 10). */
     private static final Genes.Gene GENDER =
             Objects.requireNonNull(Genes.byName("gender"), "gender");
+
+    private static final double MALE_GENE_VALUE = 2;
+    private static final double FEMALE_GENE_VALUE = 1;
 
     /** The four odd behaviours that a risky genome can hatch with. */
     private static final List<RiskBehaviour> RISK_BEHAVIOURS =
@@ -244,6 +250,51 @@ public final class CloneRoll {
                         .withPigment(pigment);
         HatchInput input = new HatchInput(babyId, EggOrigin.NEST, mother, father, sex);
         return roll(genome, species, input, rules, random);
+    }
+
+    /**
+     * Returns the genome of an average adult of one sex: no rolled variation, the fixed look of its
+     * pigment conditions ({@link PigmentRoll#fixedLook}), the gender gene set, and the size factor
+     * of the species for that sex (1 where it has none). What an earlier hatch rolled is gone, so
+     * the size factor never counts twice. The factor is not held to the height range of the skin
+     * set: the animal's body is ({@link MassRules#adultHeight}).
+     *
+     * @param species the species record of the animal: its gender size weights
+     * @param genome the genome; it does not change
+     * @param gender the sex of the animal
+     * @return a copy of {@code genome} with these values
+     * @throws NullPointerException if an argument is null
+     */
+    public static DinoData averageOfSex(SpeciesData species, DinoData genome, Gender gender) {
+        Objects.requireNonNull(species, "species");
+        Objects.requireNonNull(genome, "genome");
+        Objects.requireNonNull(gender, "gender");
+
+        double sizeFactor = genderSizeWeight(species, gender);
+        DinoData average = genome.withVariation(averageVariation(sizeFactor, genome.pigment()));
+        average.setGeneValue(GENDER, gender == Gender.MALE ? MALE_GENE_VALUE : FEMALE_GENE_VALUE);
+        return average;
+    }
+
+    /** Nothing rolled; genes that show a condition get the look that makes it visible. */
+    private static CloneVariation averageVariation(double sizeFactor, PigmentGenes pigment) {
+        CloneVariation none = CloneVariation.EMPTY;
+        PigmentLook look =
+                pigment.shown().isEmpty()
+                        ? none.pigmentLook()
+                        : new PigmentLook(
+                                PigmentRoll.fixedLook(pigment), Optional.empty(), Optional.empty());
+        return new CloneVariation(
+                none.statFactors(),
+                sizeFactor,
+                none.gender(),
+                none.riskBehaviour(),
+                none.randomGenePercents(),
+                none.layerColours(),
+                none.horns(),
+                none.yellowTips(),
+                none.coloursEdited(),
+                look);
     }
 
     /**
