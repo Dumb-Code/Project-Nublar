@@ -1,10 +1,16 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
+import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -13,6 +19,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
@@ -20,15 +28,40 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of animals that live on their own (F2.2): a hunter hunts for itself, and only a young
- * follows another animal. Run a test with {@code /test run projectnublar:<name>}, where the name is
- * the method name in lower case.
+ * GameTests of animals that live on their own (F2.2): each species has a whole day with no mate, a
+ * hunter hunts for itself, and only a young follows another animal. Run a test with {@code /test
+ * run projectnublar:<name>}, where the name is the method name in lower case.
  *
  * <p>Each test sets the clock to the morning and has an environment of its own, which puts it back.
  * {@link YoungFollowGameTests} has the other tests of the young.
  */
 public final class LoneAnimalGameTests {
     private static final int FLOOR_Y = WalkScenes.FLOOR_Y;
+
+    private static final int DAY_TICKS = 24_000;
+
+    /** The starting food and water: under 75 percent an animal looks for them. */
+    private static final float HALF_PERCENT = 50;
+
+    /** An animal walks at least this far in its day: the way to its food (a guess). */
+    private static final double LEAST_WALK_BLOCKS = 9;
+
+    /** The pens of the six species: from one wall to the next, in blocks. */
+    private static final int PEN_STEP_X = 37;
+
+    private static final int PEN_STEP_Z = 55;
+    private static final int PEN_COLUMNS = 3;
+
+    private static final int WALL_TOP = FLOOR_Y + 11;
+
+    private static final List<Species> SPECIES =
+            List.of(
+                    new Species(EntityInit.TYRANNOSAURUS_REX, Items.BEEF),
+                    new Species(EntityInit.VELOCIRAPTOR, Items.BEEF),
+                    new Species(EntityInit.DILOPHOSAURUS, Items.BEEF),
+                    new Species(EntityInit.TRICERATOPS, Items.WHEAT),
+                    new Species(EntityInit.BRACHIOSAURUS, Items.WHEAT),
+                    new Species(EntityInit.GALLIMIMUS, Items.WHEAT));
 
     /** Ticks for 12 blocks at the step of {@link BabyGameTests#stepEast}. */
     private static final int TWELVE_BLOCKS_TICKS = 240;
@@ -47,8 +80,117 @@ public final class LoneAnimalGameTests {
     /** The effect level at which no bite kills the prey. */
     private static final int PREY_RESISTANCE = 4;
 
+    /** A species and what it eats in {@link #eachSpeciesLivesADayAlone}. */
+    private record Species(Supplier<? extends EntityType<? extends Dinosaur>> type, Item food) {}
+
     private LoneAnimalGameTests() {
         throw new AssertionError("No LoneAnimalGameTests instances");
+    }
+
+    /**
+     * A whole day of each species, from one morning to the next. It begins hungry and thirsty, 9
+     * blocks from its food and its water, and later its sleep comes. Walls of stone, higher than
+     * the eyes of a Brachiosaurus, stand between the six, so none of them sees another animal.
+     */
+    public static void eachSpeciesLivesADayAlone(GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        helper.setTime(DrinkGameTests.MORNING);
+        buildPens(helper);
+        PlacedBlocks blocks = new PlacedBlocks(helper);
+        List<Day> days = new ArrayList<>();
+        for (int i = 0; i < SPECIES.size(); i++) {
+            int x = 1 + i % PEN_COLUMNS * PEN_STEP_X;
+            int z = 1 + i / PEN_COLUMNS * PEN_STEP_Z;
+            Species species = SPECIES.get(i);
+            blocks.feeder(new BlockPos(x + 18, FLOOR_Y, z + 22), species.food);
+            blocks.water(x + 18, z + 32);
+            CompoundTag needs = DrinkGameTests.savedNeeds(HALF_PERCENT);
+            needs.putFloat(MealGameTests.HUNGER_BAR_KEY, HALF_PERCENT);
+            BlockPos place = new BlockPos(x + 10, FLOOR_Y, z + 27);
+            days.add(
+                    new Day(
+                            helper,
+                            WalkScenes.loadDinosaur(helper, species.type.get(), needs, place)));
+        }
+        blocks.startSequence()
+                .thenExecuteFor(DAY_TICKS, () -> days.forEach(Day::watch))
+                .thenExecute(() -> days.forEach(Day::assertDidEverything))
+                .thenExecute(() -> days.forEach(day -> day.animal.discard()))
+                .thenSucceed();
+    }
+
+    /** Six pens in two rows, each of 36 by 54 blocks. */
+    private static void buildPens(GameTestHelper helper) {
+        int lastX = PEN_COLUMNS * PEN_STEP_X;
+        int lastZ = SPECIES.size() / PEN_COLUMNS * PEN_STEP_Z;
+        for (int x = 0; x <= lastX; x += PEN_STEP_X) {
+            fillStone(helper, new BlockPos(x, FLOOR_Y, 0), new BlockPos(x, WALL_TOP, lastZ));
+        }
+        for (int z = 0; z <= lastZ; z += PEN_STEP_Z) {
+            fillStone(helper, new BlockPos(0, FLOOR_Y, z), new BlockPos(lastX, WALL_TOP, z));
+        }
+    }
+
+    private static void fillStone(GameTestHelper helper, BlockPos from, BlockPos to) {
+        BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+    }
+
+    /** What one animal has done in its day. */
+    private static final class Day {
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private Vec3 last;
+        private float hunger;
+        private float thirst;
+
+        private double walkedBlocks;
+        private boolean hasEaten;
+        private boolean hasDrunk;
+        private boolean hasRested;
+        private boolean hasGotUp;
+
+        Day(GameTestHelper helper, Dinosaur animal) {
+            this.helper = helper;
+            this.animal = animal;
+            this.last = animal.position();
+        }
+
+        /** One tick. A meal or a drink counts when it fills the bar. */
+        void watch() {
+            this.helper.assertTrue(this.animal.isAlive(), this.animal + " died");
+            boolean isDown = Rest.isDown(this.animal);
+            Vec3 place = this.animal.position();
+            this.walkedBlocks += isDown ? 0 : place.subtract(this.last).horizontalDistance();
+            this.last = place;
+
+            float hungerNow = DinoNeedsUtils.getCurrentHunger(this.animal);
+            float thirstNow = DinoNeedsUtils.getCurrentThirst(this.animal);
+            this.hasEaten |= this.animal.isEating() && hungerNow > this.hunger;
+            this.hasDrunk |= this.animal.isDrinking() && thirstNow > this.thirst;
+            this.hunger = hungerNow;
+            this.thirst = thirstNow;
+
+            this.hasRested |= this.animal.isResting();
+            this.hasGotUp |= this.hasRested && !isDown;
+        }
+
+        void assertDidEverything() {
+            this.helper.assertTrue(
+                    this.walkedBlocks >= LEAST_WALK_BLOCKS
+                            && this.hasEaten
+                            && this.hasDrunk
+                            && this.hasRested
+                            && this.hasGotUp,
+                    "%s walked %.1f blocks, ate %s, drank %s, rested %s, got up %s"
+                            .formatted(
+                                    this.animal,
+                                    this.walkedBlocks,
+                                    this.hasEaten,
+                                    this.hasDrunk,
+                                    this.hasRested,
+                                    this.hasGotUp));
+        }
     }
 
     /** The adult is no parent of it. It walks 12 blocks, and the young stops beside it. */

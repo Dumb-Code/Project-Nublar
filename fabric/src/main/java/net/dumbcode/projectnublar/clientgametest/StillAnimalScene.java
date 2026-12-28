@@ -58,6 +58,7 @@ final class StillAnimalScene {
         // Before the first animal: the growth clock counts a jump of the day time.
         this.eggs.input.command("time set noon");
         this.eggs.input.gameMode(GameType.SPECTATOR);
+        TestSpecies.keepMainIdle(context);
     }
 
     // The checks.
@@ -158,7 +159,7 @@ final class StillAnimalScene {
 
     /**
      * Spawns a still animal of a growth fraction, side-on, and waits until the client shows it. It
-     * plays its main idle clip only, with the head up, as an animal of a herd that travels does.
+     * plays its main idle clip only, with the head up ({@link TestSpecies#keepMainIdle}).
      */
     UUID spawn(Body body, DinoData genome, double fraction, Vec3 feet) {
         UUID id =
@@ -166,9 +167,7 @@ final class StillAnimalScene {
                     Dinosaur animal = body.type().create(level, EntitySpawnReason.COMMAND);
                     require(animal != null, "Could not make a " + body);
                     animal.snapTo(feet.x, feet.y, feet.z, SIDE_ON, 0);
-                    // With no AI the server leaves the value of the herd as it is.
                     animal.setNoAi(true);
-                    animal.getEntityData().set(Dinosaur.HERD_TRAVELS, true);
                     animal.prepareSpawn(genome, fraction);
                     require(level.addFreshEntity(animal), body + " did not spawn at " + feet);
                     return animal.getUUID();

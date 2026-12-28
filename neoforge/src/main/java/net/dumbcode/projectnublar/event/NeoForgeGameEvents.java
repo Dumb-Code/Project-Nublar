@@ -23,7 +23,6 @@ import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.RecipeInit;
-import net.dumbcode.projectnublar.util.DebugFlags;
 import net.dumbcode.projectnublar.TestCode;
 import net.dumbcode.projectnublar.world.ChunkLoads;
 import net.dumbcode.projectnublar.world.LevelWork;
@@ -291,16 +290,6 @@ public final class NeoForgeGameEvents {
     @SubscribeEvent
     public static void forgetWeightClasses(ServerStoppedEvent event) {
         WeightClassReloadListener.forget();
-    }
-
-    /**
-     * Puts the debug switches of a server back ({@link DebugFlags#forgetServer}).
-     *
-     * @param event the end of a server
-     */
-    @SubscribeEvent
-    public static void forgetDebugSwitches(ServerStoppedEvent event) {
-        DebugFlags.forgetServer();
     }
 
     /**

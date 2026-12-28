@@ -53,11 +53,6 @@ public interface SearchControl {
     void setJourneyLimits(
             BlockPos goal, double jumpRiseBlocks, double stepRiseBlocks, boolean swimAllowed);
 
-    /** Sets the limits of each search to one goal, with each step that the animal can take. */
-    default void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed) {
-        this.setJourneyLimits(goal, jumpRiseBlocks, Double.POSITIVE_INFINITY, swimAllowed);
-    }
-
     /** Ends the limits of {@link #setJourneyLimits}. */
     void clearJourneyLimits();
 

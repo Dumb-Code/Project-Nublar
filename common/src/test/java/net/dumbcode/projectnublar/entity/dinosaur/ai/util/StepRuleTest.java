@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;

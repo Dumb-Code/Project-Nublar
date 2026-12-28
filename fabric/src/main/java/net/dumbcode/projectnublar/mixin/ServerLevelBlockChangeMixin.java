@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.mixin;
 
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.AreaWatch;
+import net.dumbcode.projectnublar.entity.dinosaur.AreaWatch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;

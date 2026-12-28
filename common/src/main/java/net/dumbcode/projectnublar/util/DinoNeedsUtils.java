@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.util;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
+import net.dumbcode.projectnublar.entity.dinosaur.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
@@ -103,12 +103,7 @@ public class DinoNeedsUtils {
         double health = entity.getHealth();
         double speed = entity.getSpeed();
 
-        int groupsize = 1;
-
-        if(entity instanceof Dinosaur dinosaur && dinosaur.hasGroup()){
-            ///TO-DO : Multiply threat by group size
-        }
-        return (float) ((attack * 2) + (defence * 1.7) + (health * 1.4) + (speed * 0.3) ) * groupsize;
+        return (float) ((attack * 2) + (defence * 1.7) + (health * 1.4) + (speed * 0.3) );
     }
 
     /**

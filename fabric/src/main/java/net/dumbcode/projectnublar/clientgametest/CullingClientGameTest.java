@@ -119,7 +119,7 @@ public final class CullingClientGameTest implements FabricClientGameTest {
         scene.lookFrom(feet.add(0, 5, -10), feet);
         UUID id = scene.spawn(type, fraction, feet, EAST);
         scene.runOnServer(id, animal -> animal.setNoAi(true));
-        scene.keepMainIdle(id);
+        TestSpecies.keepMainIdle(scene.context);
         scene.context.waitTicks(SETTLE_TICKS);
         return id;
     }

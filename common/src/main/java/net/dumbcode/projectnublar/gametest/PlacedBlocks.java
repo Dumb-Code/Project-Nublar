@@ -52,6 +52,11 @@ final class PlacedBlocks {
         return feeder(pos, food, true);
     }
 
+    /** A meat feeder with a stack of this food and its lid shut. */
+    PlacedBlocks feeder(BlockPos pos, Item food) {
+        return feeder(pos, food, false);
+    }
+
     private PlacedBlocks feeder(BlockPos pos, Item food, boolean isOpen) {
         set(pos, BlockInit.CARNIVORE_FEEDER_ONE.get());
         guarded(

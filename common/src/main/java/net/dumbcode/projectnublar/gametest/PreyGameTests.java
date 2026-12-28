@@ -22,7 +22,7 @@ import net.dumbcode.projectnublar.data.ReloadHooks;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PreyRules;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LargeCarnivoreFight;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LargeCarnivoreFight;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;

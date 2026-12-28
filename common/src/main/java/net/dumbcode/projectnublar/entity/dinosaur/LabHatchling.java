@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;

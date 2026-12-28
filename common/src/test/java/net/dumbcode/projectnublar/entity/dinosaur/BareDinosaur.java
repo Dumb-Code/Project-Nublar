@@ -53,7 +53,6 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
         animal.scale = 1;
         animal.genome = new DinoData();
         set(Dinosaur.class, animal, "drawnHandScale", 1.0F);
-        set(Dinosaur.class, animal, "drawnBodyHeight", 1.0F);
         set(Dinosaur.class, animal, "drawnReach", 1.0F);
         animal.useAnimator(new DinoAnimator(animal));
         set(Entity.class, animal, "entityData", animal.states());
@@ -104,7 +103,6 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
             for (EntityDataAccessor<Boolean> state : DinoAnimationUtils.dinoAnims().values()) {
                 put(values, state, false);
             }
-            put(values, HERD_TRAVELS, false);
             put(values, REVERSING, false);
             put(values, SIZE_RATIO, 1.0F);
             put(values, ACTION_VARIANT, (byte) 0);

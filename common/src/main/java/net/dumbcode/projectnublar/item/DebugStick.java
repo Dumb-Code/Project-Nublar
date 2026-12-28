@@ -7,13 +7,8 @@ import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Dominance;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdDebugVisuals;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdTimings;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecords;
+import net.dumbcode.projectnublar.entity.dinosaur.RoomRecord;
+import net.dumbcode.projectnublar.entity.dinosaur.RoomRecords;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DebugFlags;
@@ -44,14 +39,9 @@ import java.util.stream.Collectors;
 /**
  * The lead's in-game probe. Its combos (none hurts the animal):
  * <ul>
- *   <li><b>Use on a dinosaur</b> (stick in the main hand): its most urgent need and its
- *       activity above the hotbar, and the info dump in chat and the log. Only a creative player or
- *       a player with permission level 2 gets them, and nobody else sees them.</li>
- *   <li><b>Sneak-use on a dinosaur</b> (main hand): the herd travel spacing toggle (tight everywhere, or open in the open).
- *       The line above the hotbar names both spacings of that animal, in blocks, and the one in use now.</li>
- *   <li><b>Use on a dinosaur with the stick in the off hand</b>, main hand empty, sneaking or not: the herd
- *       debug visuals of that animal's herd on or off ({@code HerdDebugVisuals}; "Herd visuals: on/off").
- *       The off hand is only tried after the empty main hand passes, so the main-hand combos do not fire.</li>
+ *   <li><b>Use on a dinosaur</b>, sneaking or not: its most urgent need and its activity above the
+ *       hotbar, and the info dump in chat and the log. Only a creative player or a player with
+ *       permission level 2 gets them, and nobody else sees them.</li>
  *   <li><b>Sneak-use in the air</b>: the dinosaur colour layers off and on (client, frame-rate measuring).</li>
  * </ul>
  */
@@ -59,12 +49,6 @@ public class DebugStick extends Item {
 
     /** The line above the hotbar; its arguments are the names of the need and of the activity. */
     public static final String STATUS_KEY = "debug.projectnublar.status";
-
-    /**
-     * The line above the hotbar after the spacing toggle. Its arguments are the step from row to row and from lane to
-     * lane in open ground, the same two in tight ground, and the name of the one in use.
-     */
-    public static final String SPACING_KEY = "debug.projectnublar.spacing";
 
     /**
      * The path in the info dump. Its arguments are the number of the next node, the number of nodes, whether the path
@@ -87,16 +71,11 @@ public class DebugStick extends Item {
     /** {@link #ROOM_KEY} for ground that has changed since. */
     public static final String ROOM_STALE_KEY = "debug.projectnublar.room.stale";
 
-    /** The ground of the animal is not measured. The click asks for no measure. */
+    /** The ground of the animal is not measured. The click asks for one measure. */
     public static final String NO_ROOM_KEY = "debug.projectnublar.room.none";
 
     public DebugStick(Properties properties) {
         super(properties);
-    }
-
-    /** Returns the key of the name of a spacing in {@link #SPACING_KEY}. */
-    public static String spacingKey(HerdDebugVisuals.SpacingInUse inUse) {
-        return SPACING_KEY + "." + inUse.name().toLowerCase(Locale.ROOT);
     }
 
     /** Returns the key of the name of an end of a measure in {@link #ROOM_KEY}. */
@@ -110,55 +89,17 @@ public class DebugStick extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity interactionTarget, InteractionHand usedHand) {
-        if (interactionTarget instanceof Dinosaur dinosaur && usedHand == InteractionHand.OFF_HAND) {
-            // Off-hand use on a dinosaur: switch its herd's debug visuals. Consumed on both sides.
-            if (!dinosaur.level().isClientSide()) {
-                DinoGroup group = GroupManager.groupOf(dinosaur);
-                if (group == null) {
-                    player.sendOverlayMessage(Component.literal("Herd visuals: no herd"));
-                } else {
-                    group.setDebugVisuals(!group.debugVisuals());
-                    player.sendOverlayMessage(Component.literal("Herd visuals: " + (group.debugVisuals() ? "on" : "off")));
-                }
-            }
-            return InteractionResult.SUCCESS;
-        }
-        if (interactionTarget instanceof Dinosaur dinosaur && player.isShiftKeyDown()) {
-            // Sneak-use on a dinosaur: switch the herd travel spacing. Consumed on both sides, so the
-            // sneak-use in the air (colour layers) does not also fire.
-            if (dinosaur.level() instanceof ServerLevel level) {
-                DebugFlags.fixedTravelSpacing = !DebugFlags.fixedTravelSpacing;
-                player.sendOverlayMessage(spacingLine(dinosaur, level));
-            }
-            return InteractionResult.SUCCESS;
-        }
         if(interactionTarget instanceof Dinosaur dinosaur) {
             if (!dinosaur.level().isClientSide() && mayRead(player)) {
                 ServerLevel level = (ServerLevel) dinosaur.level();
                 player.sendOverlayMessage(statusLine(dinosaur));
                 List<Component> lines = new ArrayList<>();
                 lines.add(Component.literal(dinosaur.getName().getString() + " #" + dinosaur.getId() + " at " + dinosaur.blockPosition().toShortString()));
-                DinoGroup group = GroupManager.groupOf(dinosaur);
-                if (group == null) {
-                    lines.add(Component.literal("Group: none"));
-                } else {
-                    Dinosaur leader = GroupManager.leaderOf(group, level);
-                    lines.add(Component.literal("Group: " + group.size() + " members, leader: " + (dinosaur.isGroupLeader() ? "yes" : "no")
-                            + ", dominance: " + String.format("%.3f", Dominance.of(dinosaur))
-                            + (leader == null || leader == dinosaur ? "" : ", leader #" + leader.getId()
-                            + " at " + String.format("%.1f", dinosaur.distanceTo(leader)) + " blocks")));
-                    lines.add(Component.literal(group.describe(dinosaur.getUUID())));
-                    if (leader == dinosaur) {
-                        lines.add(Component.literal(group.describeSchedule(level.getGameTime())));
-                    }
-                }
-                // A leash restricts the animal to 5 blocks round the holder; journeys cannot leave a restriction.
+                // A leash restricts the animal to 5 blocks round the holder.
                 lines.add(Component.literal("Leashed: " + dinosaur.isLeashed() + ", restriction: " + (dinosaur.hasHome()
                         ? "centre " + dinosaur.getHomePosition().toShortString() + ", radius " + dinosaur.getHomeRadius()
                         : "none")));
                 addMovementDebug(dinosaur, level, lines);
-                lines.add(Component.literal(String.format("Herd AI: average %.3f ms/tick, worst %.3f ms (last %d ticks with herd work)",
-                        HerdTimings.averageMillis(), HerdTimings.worstMillis(), 600)));
                 lines.add(Component.literal("Health: " + dinosaur.getHealth() + ", hunger: " + DinoNeedsUtils.getCurrentHunger(dinosaur)
                         + ", thirst: " + DinoNeedsUtils.getCurrentThirst(dinosaur)
                         + ", stamina: " + DinoNeedsUtils.getCurrentStamina(dinosaur)));
@@ -173,6 +114,10 @@ public class DebugStick extends Item {
                     player.sendSystemMessage(line);
                     Constants.LOG.info("[debug stick] {}", line.getString());
                 }
+            }
+            if (player.isShiftKeyDown()) {
+                // Consumed on both sides, so the sneak-use in the air (colour layers) does not also fire.
+                return InteractionResult.SUCCESS;
             }
         }
         return super.interactLivingEntity(stack, player, interactionTarget, usedHand);
@@ -273,9 +218,12 @@ public class DebugStick extends Item {
                 : Component.translatable(CUT_CORNER_KEY, corner.toShortString(), walk.ticksSinceCutCorner());
     }
 
-    /** What is known of the animal's ground. It only reads: a click never starts a measure. */
+    /**
+     * What is known of the animal's ground. With no measure of it the click asks for one, which is done some ticks
+     * later; more clicks before that ask for none.
+     */
     private static Component roomLine(Dinosaur dinosaur, ServerLevel level) {
-        RoomRecord room = RoomRecords.peek(dinosaur);
+        RoomRecord room = RoomRecords.recordFor(dinosaur);
         return room == null
                 ? Component.translatable(NO_ROOM_KEY)
                 : Component.translatable(room.stale() ? ROOM_STALE_KEY : ROOM_KEY,
@@ -285,18 +233,6 @@ public class DebugStick extends Item {
 
     private static String withThousands(long number) {
         return String.format(Locale.ROOT, "%,d", number);
-    }
-
-    /** The two spacings of an animal and the one that it keeps now, after a use of the toggle. */
-    private static Component spacingLine(Dinosaur dinosaur, ServerLevel level) {
-        HerdDebugVisuals.Spacing spacing = HerdDebugVisuals.spacingOf(dinosaur, level);
-        return Component.translatable(SPACING_KEY, blocks(spacing.openPitch()), blocks(spacing.openLane()),
-                blocks(spacing.tightPitch()), blocks(spacing.tightLane()),
-                Component.translatable(spacingKey(spacing.inUse())));
-    }
-
-    private static String blocks(double blocks) {
-        return String.format(Locale.ROOT, "%.2f", blocks);
     }
 
     @Override

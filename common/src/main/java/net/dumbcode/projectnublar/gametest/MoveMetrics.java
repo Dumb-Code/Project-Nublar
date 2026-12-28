@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Locale;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
+import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * Measures how the animals of a scene walk, and writes one log line for the scene: the time to the
  * goal, the walked length against the straight line, the least gap between two bodies, the heading
  * changes and the stuck episodes. It reads places only, so the numbers mean the same for every
- * version of the herd code. It judges nothing: a test that needs a limit reads the number.
+ * version of the walk code. It judges nothing: a test that needs a limit reads the number.
  *
  * <p>{@link Walk} measures one order of one animal: its turns, its stops and how it comes to its
  * goal. {@link #noStandingTurn} is the one judge here: it fails a test in the tick in which a body
@@ -26,13 +26,13 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Call {@link #tick} once per game tick. The gap test compares each pair of animals, so its cost
  * grows with the square of their number: 66 pairs for 12 animals, 190 for 20, 1,225 for 50 and
- * 4,950 for 100. It is test code and lies outside the timed herd code.
+ * 4,950 for 100. It is test code.
  */
 final class MoveMetrics {
     /** An animal that moves less than this in a tick, in blocks, stands: it has no heading. */
     private static final double STILL_BLOCKS = 0.01;
 
-    /** A walk that turns this far from its last heading counts one change: the step of steering. */
+    /** A walk that turns this far from its last heading counts one change. */
     private static final float HEADING_CHANGE_DEGREES = 30;
 
     /** An animal that wants to walk and gets nowhere for this many ticks is stuck. */
@@ -235,12 +235,10 @@ final class MoveMetrics {
             }
         }
 
-        /** Whether a path, a wanted place or the herd steering moves the animal now. */
+        /** Whether a path or a wanted place moves the animal now. */
         private boolean wantsToWalk() {
             return this.animal.getNavigation().isInProgress()
-                    || this.animal.getMoveControl().hasWanted()
-                    || this.animal.getMoveControl() instanceof HerdMoveControl control
-                            && control.isSteering();
+                    || this.animal.getMoveControl().hasWanted();
         }
 
         private double blocksFromStart() {

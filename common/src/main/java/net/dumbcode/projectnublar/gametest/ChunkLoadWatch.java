@@ -41,10 +41,9 @@ import org.jetbrains.annotations.Nullable;
  */
 final class ChunkLoadWatch {
     /**
-     * The reach of a watch, in blocks. The farthest place that an animal looks at is the target of
-     * a roaming journey, at most 314 blocks from the leader ({@code JourneyPolicy.JOURNEY_MAX}).
-     * The rest is for a leader outside the arena, as in the scenes that lay their own ground: the
-     * farthest one begins 106 blocks from its arena.
+     * The reach of a watch, in blocks: far more than an animal looks ahead, also for an animal
+     * outside the arena, as in the scenes that lay their own ground. The farthest one begins 106
+     * blocks from its arena.
      */
     static final int REACH_BLOCKS = 512;
 

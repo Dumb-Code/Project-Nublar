@@ -73,7 +73,7 @@ public final class TestToolGameTests {
 
     private static final BlockPos BEHIND_THE_FENCE = new BlockPos(FENCE_X + 6, FLOOR_Y, 12);
 
-    /** The farthest target of a roaming journey, in blocks ({@code JourneyPolicy.JOURNEY_MAX}). */
+    /** Farther than any place that an animal looks at, in blocks. */
     private static final int FARTHEST_TARGET = 314;
 
     /** A reach that is shorter than that. */
@@ -346,9 +346,9 @@ public final class TestToolGameTests {
     }
 
     /**
-     * The reads that load land are the far ones. A read as far away as the farthest target of a
-     * journey is caught by a watch with the default reach, and a watch with a shorter reach does
-     * not hear of it.
+     * The reads that load land are the far ones. A read far beyond the places at which an animal
+     * looks is caught by a watch with the default reach, and a watch with a shorter reach does not
+     * hear of it.
      */
     public static void aLoadAtTheDistanceOfAJourneyTargetIsCaught(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

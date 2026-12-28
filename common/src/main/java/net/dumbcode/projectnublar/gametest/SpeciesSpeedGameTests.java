@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
+import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -421,7 +421,7 @@ public final class SpeciesSpeedGameTests {
         private static final int EDGE_TICKS = 10;
         private static final int KEPT_TICKS = SPAN_TICKS + 2 * EDGE_TICKS;
 
-        /** A slower animal stands: {@code HerdBodies.WALKING_SPEED}, in blocks per tick. */
+        /** A slower animal stands: {@code GroundSpeed.WALKING_SPEED}, in blocks per tick. */
         private static final double STANDS_BELOW = 0.01;
 
         private final double[] steps = new double[KEPT_TICKS];

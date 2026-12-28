@@ -45,8 +45,8 @@ class DinoActivityTest {
             ids.add(activity.id());
             keys.add(activity.translationKey());
         }
-        assertEquals(10, ids.size());
-        assertEquals(10, keys.size());
+        assertEquals(9, ids.size());
+        assertEquals(9, keys.size());
     }
 
     @Test

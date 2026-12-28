@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl.Turn;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
 import net.minecraft.util.Mth;
 import org.junit.jupiter.api.Test;
 

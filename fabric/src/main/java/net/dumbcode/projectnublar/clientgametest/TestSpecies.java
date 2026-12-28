@@ -5,7 +5,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
@@ -20,7 +23,9 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.util.InclusiveRange;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -29,8 +34,39 @@ import org.jetbrains.annotations.Nullable;
  * animal of such a set is one of the base set.
  */
 final class TestSpecies {
+    /** An animal that stands does no act. The calm time, in ticks, then says nothing (a guess). */
+    private static final IdleHabits NO_ACTS = onlyActs(new InclusiveRange<>(200, 400), Set.of());
+
     private TestSpecies() {
         throw new AssertionError("No instances");
+    }
+
+    /**
+     * Gives each animal that stands the same pose in each run, on this client until it leaves the
+     * world: it plays its main idle clip only, with the head up.
+     */
+    static void keepMainIdle(ClientGameTestContext context) {
+        context.waitFor(client -> !SpeciesRegistry.projections().isEmpty());
+        context.runOnClient(client ->
+                SpeciesRegistry.acceptProjections(
+                        SpeciesRegistry.projections().values().stream()
+                                .map(species -> withIdle(species, NO_ACTS))
+                                .toList()));
+    }
+
+    /**
+     * Returns the habits of an animal that does only some acts while it stands.
+     *
+     * @param calmTicks how long it is calm between two of them
+     * @param acts the names of their clips
+     */
+    static IdleHabits onlyActs(InclusiveRange<Integer> calmTicks, Set<String> acts) {
+        return new IdleHabits(
+                calmTicks,
+                IntStream.range(0, AnimationChoice.IDLE.size())
+                        .mapToObj(AnimationChoice.IDLE::name)
+                        .filter(name -> !acts.contains(name))
+                        .collect(Collectors.toMap(name -> name, _ -> 0)));
     }
 
     /**

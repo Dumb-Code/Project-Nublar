@@ -2,9 +2,9 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -275,8 +275,7 @@ public final class YoungFollowGameTests {
      * The pen is closed, and the water lies 18 blocks from it. So the adult is more than 16 blocks
      * from its young when it drinks, and it still comes back over the fence.
      */
-    public static void aLoneParentThatJumpedAFenceToDrinkComesBackToItsYoung(
-            GameTestHelper helper) {
+    public static void aGallimimusJumpsAFenceToDrinkAndGoesBackToItsYoung(GameTestHelper helper) {
         drinkBeyondAFence(helper, young -> {});
     }
 
@@ -308,6 +307,12 @@ public final class YoungFollowGameTests {
         ChunkLoadWatch.guard(helper);
         double[] farthest = new double[1];
         long[] drankAt = new long[1];
+        int[] jumps = new int[1];
+        boolean[] isInJump = new boolean[1];
+        helper.onEachTick(() -> {
+            jumps[0] += family.jumps() && !isInJump[0] ? 1 : 0;
+            isInJump[0] = family.jumps();
+        });
         helper.startSequence()
                 .thenWaitUntil(family::assertTogether)
                 .thenExecute(() -> BabyGameTests.makeThirsty(family.adult))
@@ -317,13 +322,16 @@ public final class YoungFollowGameTests {
                     helper.assertFalse(family.drinks(), "it still drinks");
                 })
                 .thenExecute(() -> {
+                    helper.assertTrue(jumps[0] > 0, "it did not jump out of the pen");
                     helper.assertTrue(
                             farthest[0] > 16, "it was only " + farthest[0] + " blocks away");
+                    jumps[0] = 0;
                     drankAt[0] = helper.getTick();
                     whenItHasDrunk.accept(family.young);
                 })
                 .thenWaitUntil(() -> family.assertIsWestOf(FENCE_X, 4.5))
                 .thenExecute(() -> {
+                    helper.assertTrue(jumps[0] > 0, "it did not jump back into the pen");
                     // 24 blocks at 0.13 blocks per tick and up to 40 ticks before each walk.
                     long ticks = helper.getTick() - drankAt[0];
                     helper.assertTrue(ticks < 400, "it came back only after " + ticks + " ticks");
@@ -446,12 +454,15 @@ public final class YoungFollowGameTests {
                     "it is at " + place + ", " + away + " blocks from its young");
         }
 
+        boolean jumps() {
+            return this.adult.getMoveControl() instanceof HerdMoveControl control
+                    && control.moveOperation() == MoveOperation.JUMP;
+        }
+
         void assertDoesNotJump() {
-            boolean jumps =
-                    this.adult.getMoveControl() instanceof HerdMoveControl control
-                            && control.moveOperation() == MoveOperation.JUMP;
             this.helper.assertFalse(
-                    jumps, "it jumps at " + LandPathGameTests.relative(this.helper, this.adult));
+                    this.jumps(),
+                    "it jumps at " + LandPathGameTests.relative(this.helper, this.adult));
         }
 
         void end() {

@@ -5,8 +5,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing;
+import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -46,9 +45,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * GameTests of the two boxes of a dinosaur (F2.2). By its movement box, the torso and the legs, it
  * meets blocks. Its body box, with the neck and the head, takes hits and clicks, and all that
- * stands for its size counts it: its room to grow, its distances in a herd and the boats that it
- * fits in. Run a test with {@code /test run projectnublar:<name>}, where the name is the method
- * name in lower case.
+ * stands for its size counts it: its room to grow, the room beside it and the boats that it fits
+ * in. Run a test with {@code /test run projectnublar:<name>}, where the name is the method name in
+ * lower case.
  *
  * <p>The arena is 24 x 24 blocks with walls 4 high, under an open sky, because a Brachiosaurus is
  * higher than vanilla's barrier roof.
@@ -754,13 +753,11 @@ public final class MovementBoxGameTests {
     // The distances between animals.
 
     /**
-     * The distances of a Gallimimus count the 0.8 blocks by which it walks: the graze spacing, the
-     * least gap between two trunks, the room beside it that makes a place tight, and the distance
-     * at which a calf stops.
+     * The distances of a Gallimimus count the 0.8 blocks by which it walks: the room beside it that
+     * makes a place tight, and the distance at which a calf stops.
      *
      * <p>The passage is 5 blocks wide. One animal has 3.0 blocks of room to one side and one has
-     * 2.5; the limit is 2.6. The two stand one behind the other, 8 blocks apart and half a block
-     * out of line: 6.387 blocks from trunk to trunk.
+     * 2.5; the limit is 2.6.
      */
     public static void aGallimimusHasTheDistancesOfItsMovementBox(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
@@ -775,9 +772,6 @@ public final class MovementBoxGameTests {
         faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
         Dinosaur tight = LandPathGameTests.walker(helper, type, MIDDLE, 1);
         faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
-        assertNear(helper, HerdSpacing.grazeSpacingOf(open), 3.8, "the graze spacing");
-        assertNear(
-                helper, HerdSpacing.spareGapOf(open, tight), 5.387, "the gap above the least one");
 
         // At 0.7 of its growth: with the widths of the two bodies it would stop at 4 blocks.
         Dinosaur parent = BabyGameTests.parentAt(helper, type, BabyGameTests.at(17.5, 16.5));
@@ -790,14 +784,6 @@ public final class MovementBoxGameTests {
                             helper.assertFalse(
                                     isOnTightGround(open), "3.0 blocks of room is tight");
                             helper.assertTrue(isOnTightGround(tight), "2.5 blocks of room is open");
-                            // The gap counts the headings, so both look straight along the way.
-                            faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
-                            faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
-                            double spare = HerdSpacing.spareGapOf(open, tight);
-                            // The trunks may still have the heading of that turn in this tick.
-                            helper.assertTrue(
-                                    Math.abs(spare - 5.887) < 0.05,
-                                    "the gap above the least one in tight ground is " + spare);
                             // The first one goes to a place of the other kind, so it did look.
                             faceEast(helper, open, new Vec3(9.5, FLOOR_Y, 3.75));
                         })

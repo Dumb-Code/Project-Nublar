@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -38,12 +37,20 @@ final class WalkTry {
      */
     boolean mayWalk(Dinosaur animal) {
         if (BrainUtil.getTargetOfEntity(animal) != null
-                || HerdNeeds.isDown(animal)
-                || HerdNeeds.eatsOrDrinks(animal)
+                || Rest.isDown(animal)
+                || eatsOrDrinks(animal)
                 || animal.isPassenger()) {
             return false;
         }
         return this.isOnItsWay(animal) || !NeedWalkNavigation.isOnNeedWalk(animal);
+    }
+
+    /** Whether an animal eats or drinks where it is, from the moment at which it stops for that. */
+    private static boolean eatsOrDrinks(Dinosaur animal) {
+        return animal.isEating()
+                || animal.isDrinking()
+                || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get())
+                || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_DRINKING.get());
     }
 
     /**

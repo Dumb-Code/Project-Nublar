@@ -114,7 +114,7 @@ public final class SearchCount {
     /**
      * Returns how many blocks the newest search of any animal read from the level while the count
      * was on. A block that is read twice counts twice. The collision test of {@code BodyFit} does
-     * not count: the animals of a herd share its answers beyond one search.
+     * not count: its answers live beyond one search.
      */
     public static long blockReads() {
         return blockReads;

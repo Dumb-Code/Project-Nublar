@@ -21,8 +21,6 @@ public enum DinoActivity {
     FEED(4),
     /** It rests or sits. */
     REST(5),
-    /** It travels with its herd. */
-    HERD_TRAVEL(6),
     /** It breeds. */
     BREED(7),
     /** It does something with its group. */

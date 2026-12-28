@@ -14,7 +14,7 @@ import java.util.function.Predicate;
  * random one of the candidates it has. A state with no candidate in the file plays its {@link #resolve fallback}:
  * run falls back to walk; rest to the lie-down clip, held on its last frame; eat, drink and get up fall back to the
  * idle choice, so the model does not freeze in its base pose. Dead has no fallback: a corpse plays nothing rather than
- * idles (controller ruling). A get-up fallback, and every idle while the herd travels or the animal floats, plays the
+ * idles (controller ruling). A get-up fallback, and every idle while the animal floats, plays the
  * main idle only ({@link #mainIdleOnly}, P13b). A model with no main idle stands still in its place
  * ({@link #pickIdle}): no other idle ever replaces it.
  * {@code DinoAnimationAvailability} answers "does the file of this model have this name" and caches the
@@ -29,10 +29,6 @@ public enum AnimationChoice {
     FLINCH(Loop.HOLD, DinoAnimator.REACTION_TRANSITION_TICKS, "flinch"),
     /** The roar state ({@code ThreatDisplay}). */
     ROAR(Loop.LOOP, "roar", "calling", "call"),
-    /** One-shot: the herd leader calls before a roaming journey. */
-    CALL(Loop.HOLD, "calling", "call"),
-    /** One-shot: the herd leader keeps watch while the herd grazes. */
-    SENTRY(Loop.HOLD, "sentry"),
     /** One-shot: a threat came close. */
     STARTLED(Loop.HOLD, "startled"),
     /**
@@ -310,18 +306,16 @@ public enum AnimationChoice {
 
     /**
      * Whether an idle plays only the main idle ({@link #MAIN_IDLE}, {@code misc.idle}; a model without it stands
-     * still) with the always-on sway, and no variants (P13b): while the animal's herd travels, the journey's pauses included
-     * (ruling 3b), and for a get-up that falls back to the idle because the species has no get-up animation
-     * (ruling 3c: the Gallimimus). A look left or right then does not start each time the herd stops or an animal
+     * still) with the always-on sway, and no variants (P13b): for a get-up that falls back to the idle because the
+     * species has no get-up animation (ruling 3c: the Gallimimus). A look left or right then does not start each time an animal
      * gets up. Also while the animal floats in deep water: the variants are made for land, and one that sniffs the
      * ground puts its eyes under water.
      *
-     * @param state       the state the idle plays for: {@link #IDLE} for a standing idle, or the state that fell
-     *                    back to the idle ({@link #resolve})
-     * @param herdTravels the server's synced flag: the animal's herd is in TRAVEL
-     * @param floats      the server's synced flag: the animal is in deep water, whether it moves or not
+     * @param state  the state the idle plays for: {@link #IDLE} for a standing idle, or the state that fell
+     *               back to the idle ({@link #resolve})
+     * @param floats the server's synced flag: the animal is in deep water, whether it moves or not
      */
-    public static boolean mainIdleOnly(AnimationChoice state, boolean herdTravels, boolean floats) {
-        return herdTravels || floats || state == GET_UP;
+    public static boolean mainIdleOnly(AnimationChoice state, boolean floats) {
+        return floats || state == GET_UP;
     }
 }

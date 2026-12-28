@@ -11,7 +11,6 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Surface;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;

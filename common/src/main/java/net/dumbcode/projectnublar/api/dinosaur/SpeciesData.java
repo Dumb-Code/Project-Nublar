@@ -343,7 +343,7 @@ public record SpeciesData(
         };
     }
 
-    /** A plain loop: the herd code asks every tick, for every leader and resting animal. */
+    /** A plain loop: each animal asks every tick. */
     private static boolean inAny(List<SleepWindow> windows, int dayTick) {
         for (SleepWindow window : windows) {
             if (window.contains(dayTick)) {

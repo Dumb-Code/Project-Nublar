@@ -57,7 +57,7 @@ public final class MealGameTests {
     private static final float VERY_HUNGRY_SHARE = 0.5F;
 
     /** The save key of the hunger bar. The data names no maximum, so it holds percents. */
-    private static final String HUNGER_BAR_KEY = "hunger_bar";
+    static final String HUNGER_BAR_KEY = "hunger_bar";
 
     /** The blend into a clip. */
     private static final int BLEND_TICKS = 10;

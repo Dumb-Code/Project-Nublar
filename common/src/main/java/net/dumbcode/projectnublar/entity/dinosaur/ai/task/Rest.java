@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -16,7 +15,7 @@ import java.util.function.ToIntFunction;
 
 /**
  * The animal sits down, then rests. It starts when the animal is tired, or when its sleep window has begun
- * ({@link HerdNeeds#sleepsNow}, Task 42). In its sleep window it sleeps on until the window ends; outside it, it
+ * ({@link #sleepsNow}, Task 42). In its sleep window it sleeps on until the window ends; outside it, it
  * gets up at full stamina. A starving or dehydrated animal gets up at once, in its window too, to
  * eat or drink; a tired one ({@link DinoNeedsUtils#isTired}) first rests until it is no longer
  * tired. An animal that is tired from a swim ({@link Dinosaur#isWaterTired}) counts as tired until it may swim again,
@@ -36,6 +35,59 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         super(sitTicks);
     }
 
+    /** Returns whether an animal is down: it sits down, rests or gets up. */
+    public static boolean isDown(Dinosaur dinosaur) {
+        return Rules.isDown(dinosaur.isSitting(), dinosaur.isResting(), dinosaur.isRising(),
+                BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get()),
+                BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get()));
+    }
+
+    /** {@link Rules#sleepsNow} for an animal: besides tiredness, the start test. */
+    private static boolean sleepsNow(Dinosaur dinosaur) {
+        long dayTime = dinosaur.level().getOverworldClockTime();
+        return Rules.sleepsNow(dinosaur.getSpeciesData().inSleepWindow(dayTime),
+                isRising(dinosaur), dinosaur.onGround() && !dinosaur.isInWater(),
+                DinoNeedsUtils.isDehydratedOrStarving(dinosaur));
+    }
+
+    /** The animal gets up from a rest: the get-up state, or the getting-up memory (fix round 1, item 2). */
+    private static boolean isRising(Dinosaur dinosaur) {
+        return dinosaur.isRising() || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get());
+    }
+
+    /** The plain logic of a rest. It is a class of its own, because no unit test can load a behaviour. */
+    static final class Rules {
+        private Rules() {
+            throw new AssertionError("No instances");
+        }
+
+        /**
+         * P13a item 1: an animal is down while it sits down, rests or gets up. The memories cover the ticks the
+         * animation states do not: the rest sets its resting memory before the sit state shows, and sets the
+         * getting-up memory one tick before the get-up behaviour starts.
+         */
+        static boolean isDown(boolean sitting, boolean resting, boolean rising, boolean restingMemory,
+                boolean gettingUpMemory) {
+            return sitting || resting || rising || restingMemory || gettingUpMemory;
+        }
+
+        /**
+         * Task 42 (backlog F2.0 "Sleep windows"): the animal lies down because its sleep window has begun, tired or
+         * not. The rest starts on this or on tiredness, and keeps the sleeper down until the window ends. No sleep
+         * starts while the animal gets up, off dry ground, or with an empty hunger or thirst bar (it must eat or
+         * drink; the rest also gets it up then, unless it is tired).
+         *
+         * @param inSleepWindow        the day time is in the species' sleep window
+         * @param rising               the animal gets up from a rest ({@link Rest#isRising})
+         * @param onDryGround          the animal stands on the ground and not in water
+         * @param starvingOrDehydrated its hunger or thirst bar is at zero
+         */
+        static boolean sleepsNow(boolean inSleepWindow, boolean rising, boolean onDryGround,
+                boolean starvingOrDehydrated) {
+            return inSleepWindow && !rising && onDryGround && !starvingOrDehydrated;
+        }
+    }
+
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
         // Nobody lies down in deep water. A rest that the water reaches ends in SwimEffort.
@@ -47,7 +99,7 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         if (BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DEHYDRATED.get()) || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_STARVING.get())){
             return waterTired || tired && BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_EXHAUSTED.get());
         }
-        return (tired || HerdNeeds.sleepsNow(dinosaur))
+        return (tired || sleepsNow(dinosaur))
                 && !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
     }
 

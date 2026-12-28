@@ -5,9 +5,9 @@ import java.util.function.ToIntFunction;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Spreads the scans of a herd over the ticks of a scan period. SmartBrainLib makes every sensor due
- * on the first tick of its animal and once in each period after it, so animals that load together
- * would scan together for good.
+ * Spreads the scans of the animals over the ticks of a scan period. SmartBrainLib makes every
+ * sensor due on the first tick of its animal and once in each period after it, so animals that load
+ * together would scan together for good.
  */
 public final class SensorSpread {
     private SensorSpread() {
@@ -29,8 +29,7 @@ public final class SensorSpread {
 
     /**
      * Returns the ticks from now to the next scan of an animal, 1 to {@code periodTicks}. That scan
-     * comes one tick before the game time plus the id is a multiple of the period: at that multiple
-     * a herd leader looks at what its scans have found, before its brain runs.
+     * comes one tick before the game time plus the id is a multiple of the period.
      */
     public static int ticksToNextScan(long gameTime, int entityId, int periodTicks) {
         return periodTicks - Math.floorMod(gameTime + entityId + 1, periodTicks);

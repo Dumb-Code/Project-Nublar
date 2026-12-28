@@ -110,11 +110,6 @@ public record BodySpine(
         return 2 * Math.max(front.farthestEdge(), rear.farthestEdge());
     }
 
-    /** Returns the length of the trunk from the chest to the hip, in blocks. */
-    public double trunkLength() {
-        return chestReach + hipReach;
-    }
-
     /**
      * Returns the distance between two origins at which the chest of this animal is just behind the
      * tail tip of the animal ahead, in blocks. Both animals are adults of their base height.

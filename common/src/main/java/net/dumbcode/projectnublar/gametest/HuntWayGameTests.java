@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;

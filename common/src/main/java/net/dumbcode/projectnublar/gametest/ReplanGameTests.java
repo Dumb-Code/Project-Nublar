@@ -13,12 +13,12 @@ import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.FencePower;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
+import net.dumbcode.projectnublar.entity.dinosaur.BendBrake;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BendBrake;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -1351,11 +1351,11 @@ public final class ReplanGameTests {
 
         void askForNextTick() {
             long next = this.helper.getLevel().getGameTime() + 1;
-            this.waiting.removeIf(id -> SearchAdmission.admitAll(id, next, this.gate()));
+            this.waiting.removeIf(id -> this.gate().admit(id, next));
         }
 
         void leave() {
-            this.waiting.forEach(id -> SearchAdmission.withdraw(id, this.gate()));
+            this.waiting.forEach(this.gate()::withdraw);
         }
     }
 

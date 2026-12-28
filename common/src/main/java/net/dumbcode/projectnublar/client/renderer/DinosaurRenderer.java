@@ -13,12 +13,10 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
@@ -42,11 +40,9 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -100,17 +96,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             DataTicket.create("projectnublar_dinosaur_hand_scale", Float.class);
     private static final DataTicket<Matrix4f> EGG_CLIMB =
             DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
-    private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
-    /** The height of the whole body, in blocks: the movement box of a tall animal ends below its back. */
-    private static final DataTicket<Float> BODY_HEIGHT =
-            DataTicket.create("projectnublar_dinosaur_body_height", Float.class);
 
     /** How far the drawn body can reach from the position of the animal, in blocks. */
     private static final DataTicket<Float> REACH = DataTicket.create("projectnublar_dinosaur_reach", Float.class);
 
-    private static final Identifier LEADER_CROWN = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/misc/leader_crown.png");
-    private static final float CROWN_SIZE = 0.6F;
-    private static final float CROWN_GAP = 0.5F;
     /** The culling box is the model's bind-pose bounds plus 25 %, for poses that reach further. */
     private static final float CULLING_MARGIN = 1.25F;
     /**
@@ -212,11 +201,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         Matrix4f climb = animatable.eggClimbPose(partialTick);
         if (climb != null) {
             renderState.addGeckolibData(EGG_CLIMB, climb);
-        }
-        boolean leads = animatable.isGroupLeader();
-        renderState.addGeckolibData(GROUP_LEADER, leads);
-        if (leads) {
-            renderState.addGeckolibData(BODY_HEIGHT, animatable.drawnBodyHeight());
         }
         renderState.addGeckolibData(REACH, animatable.drawnReach(
                 reach(animatable.modelBounds(), animatable.scaleFactor() * CULLING_MARGIN)));
@@ -505,31 +489,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             // The layers and the outline are done with the render state now.
             this.submitted.end(around);
         }
-        // A crown would show where an animal is that this player cannot see.
-        if (renderState.getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer) {
-            submitLeaderCrown(renderState, poseStack, submitNodeCollector, camera);
-        }
-    }
-
-    /** A crown facing the camera just above the body, at full brightness so it reads at night too. */
-    private static void submitLeaderCrown(LivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        poseStack.pushPose();
-        poseStack.translate(0.0F, renderState.getGeckolibData(BODY_HEIGHT) + CROWN_GAP + CROWN_SIZE / 2F, 0.0F);
-        poseStack.mulPose(camera.orientation);
-        // On 26.2 the camera rotation turns the quad's front to the viewer with +x to the right, as vanilla's XP orb
-        // uses it, so no flip: the 1.20.1 x flip now shows the back, which the text render type culls.
-        poseStack.scale(CROWN_SIZE, CROWN_SIZE, CROWN_SIZE);
-        collector.submitCustomGeometry(poseStack, RenderTypes.text(LEADER_CROWN), (pose, consumer) -> {
-            crownVertex(consumer, pose, -0.5F, -0.5F, 0F, 1F);
-            crownVertex(consumer, pose, 0.5F, -0.5F, 1F, 1F);
-            crownVertex(consumer, pose, 0.5F, 0.5F, 1F, 0F);
-            crownVertex(consumer, pose, -0.5F, 0.5F, 0F, 0F);
-        });
-        poseStack.popPose();
-    }
-
-    private static void crownVertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float u, float v) {
-        consumer.addVertex(pose, x, y, 0F).setColor(255, 255, 255, 255).setUv(u, v).setLight(LightCoordsUtil.FULL_BRIGHT);
     }
 
     @Override

@@ -83,7 +83,7 @@ public final class DebugPoseClientGameTest implements FabricClientGameTest {
         // The client knows an animal only near the camera.
         scene.lookFrom(new Vec3(0.5, GROUND_Y + 5, z - 20), new Vec3(0.5, GROUND_Y + 2, z));
         UUID id = scene.spawnWithNoWill(type, 1, new Vec3(0.5, GROUND_Y, z), EAST);
-        scene.keepMainIdle(id);
+        TestSpecies.keepMainIdle(scene.context);
         AABB body = scene.onClient(id, AnimalScene::modelBox);
         scene.look(body.expandTowards(GOAL_BLOCKS, 1, 0), FROM_NORTH);
         scene.context.waitTicks(SETTLE_TICKS);

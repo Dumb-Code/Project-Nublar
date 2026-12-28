@@ -9,9 +9,9 @@ import com.geckolib.animation.state.AnimationTimeline;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
@@ -74,12 +74,7 @@ public final class CutBlendClientGameTest implements FabricClientGameTest {
 
     /** An animal that does nothing but sniff at the ground while it stands. */
     private static final IdleHabits ONLY_SNIFFS =
-            new IdleHabits(
-                    new InclusiveRange<>(0, 0),
-                    IntStream.range(0, AnimationChoice.IDLE.size())
-                            .mapToObj(AnimationChoice.IDLE::name)
-                            .filter(name -> !name.equals(SNIFF))
-                            .collect(Collectors.toMap(name -> name, _ -> 0)));
+            TestSpecies.onlyActs(new InclusiveRange<>(0, 0), Set.of(SNIFF));
 
     /** GeckoLib's name for the empty clip of a blend to rest. */
     private static final String REST_BLEND = "internal.wait";

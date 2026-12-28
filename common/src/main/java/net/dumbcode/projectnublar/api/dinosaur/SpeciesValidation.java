@@ -582,7 +582,7 @@ public final class SpeciesValidation {
         breaks.minNotAboveMax("group.group_size_min", group.groupSizeMin(),
                 "group.group_size_max", group.groupSizeMax());
         SpeciesData.DominanceWeights weights = group.dominanceWeights();
-        // Each weight alone in 0 to 1, so Dominance.compute keeps its 0 to 1 result.
+        // Each weight alone in 0 to 1, so their weighted sum stays in 0 to 1.
         breaks.within("group.dominance_weights.age", weights.age(), 0, MAX_WEIGHT);
         breaks.within("group.dominance_weights.size", weights.size(), 0, MAX_WEIGHT);
         breaks.within("group.dominance_weights.aggression", weights.aggression(), 0, MAX_WEIGHT);

@@ -2,8 +2,8 @@ package net.dumbcode.projectnublar.gametest;
 
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;

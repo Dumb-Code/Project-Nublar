@@ -107,6 +107,7 @@ final class HerdCostCases {
      */
     static HerdCostCases place(
             ClientGameTestContext context, TestSingleplayerContext world, Vec3 ground) {
+        TestSpecies.keepMainIdle(context);
         // The camera goes there first: a client gets no animal from far away.
         look(context, world, ground);
         BlockPos middle = BlockPos.containing(ground.add(MIDDLE));
@@ -203,9 +204,9 @@ final class HerdCostCases {
     }
 
     /**
-     * Adds an adult with no AI that stands side-on and plays its main idle clip only, with the head
-     * up. The client has its body turned from the first frame on, so it also stands right in a
-     * frozen world, where no tick turns a body. Server thread only.
+     * Adds an adult with no AI that stands side-on. The client has its body turned from the first
+     * frame on, so it also stands right in a frozen world, where no tick turns a body. Its scene
+     * asks for the main idle clip alone ({@link TestSpecies#keepMainIdle}). Server thread only.
      *
      * @return its id
      */
@@ -215,9 +216,7 @@ final class HerdCostCases {
         animal.snapTo(feet.x, feet.y, feet.z, StillAnimalScene.SIDE_ON, 0);
         animal.setYBodyRot(StillAnimalScene.SIDE_ON);
         animal.setYHeadRot(StillAnimalScene.SIDE_ON);
-        // With no AI the server leaves the value of the herd as it is.
         animal.setNoAi(true);
-        animal.getEntityData().set(Dinosaur.HERD_TRAVELS, true);
         animal.prepareSpawn(genome, 1);
         require(level.addFreshEntity(animal), body + " did not spawn at " + feet);
         return animal.getUUID();

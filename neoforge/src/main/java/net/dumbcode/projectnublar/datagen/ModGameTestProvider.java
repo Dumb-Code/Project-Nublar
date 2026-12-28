@@ -203,6 +203,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> CLOCK_ENVIRONMENTS =
             Set.of(
+                    environment("eachspecieslivesadayalone"),
                     environment("ayoungstillfollowsanadult"),
                     environment("alonehunterstillhunts"),
                     environment("ahungryraptornolongersharesitstarget"),
@@ -212,7 +213,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("thebondofayoungendswhenitismorethanhalfgrown"),
                     environment("aparentbehindawallwinsoverastrangerinsight"),
                     environment("alonegallimimuswithayoungwandersroundanoakfenceandnotoverit"),
-                    environment("aloneparentthatjumpedafencetodrinkcomesbacktoitsyoung"),
+                    environment("agallimimusjumpsafencetodrinkandgoesbacktoitsyoung"),
                     environment("aloneparentthatjumpedafencetodrinkcomesbacktoayoungthatleansonit"),
                     environment("alonebrachiosaurusthatsteppedoverabanktodrinkcomesbacktoitsyoungbelowit"),
                     environment("ananimalthatclimbedoutstandsabodylengthfromtheedgewithinonehundredticks"),
@@ -2127,7 +2128,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("afrozenanimaltakesanewgrowthfraction",
                     WalkScenes.ARENA, 20, GROWTH_OFF, true, true),
             growthTest("anadultkeepsitsbreedingcooldown", 80),
-            growthTest("dominanceriseswiththegrowthfraction", 20),
             growthTest("agoldendandeliondoesnothing", 20),
             ownGrowthTest("ahatchlingeatsanddrinksatonceafterthehatch", 1200),
             growthTest("afedyounganimalkeepsitsgrowth", 20),
@@ -2345,10 +2345,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             trackTest("ayoungtakesanotheradultwhenitsownisoutofreach", 240),
             ownGrowthTest("thebondofayoungendswhenitismorethanhalfgrown", 200),
             ownGrowthTest("alonegallimimuswithayoungwandersroundanoakfenceandnotoverit", 12000),
-            trackTest("aloneparentthatjumpedafencetodrinkcomesbacktoitsyoung", 3000),
+            trackTest("agallimimusjumpsafencetodrinkandgoesbacktoitsyoung", 3000),
             trackTest("aloneparentthatjumpedafencetodrinkcomesbacktoayoungthatleansonit", 3000),
             trackTest("alonebrachiosaurusthatsteppedoverabanktodrinkcomesbacktoitsyoungbelowit", 4000),
             // Animals that live on their own (F2.2), registered by GameTestInit.
+            new TestEntry("eachspecieslivesadayalone", WalkScenes.FIELD, 24_400, environment("eachspecieslivesadayalone"), true, true),
             ownGrowthTest("ayoungstillfollowsanadult", 400),
             ownGrowthTest("alonehunterstillhunts", 900),
             ownGrowthTest("ahungryraptornolongersharesitstarget", 200),
@@ -3504,7 +3505,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("thepathlineshowstherealendbesidetheaskedtarget", 100),
             ownGrowthTest("acutcornerisshownfor200ticks", 1200),
             ownGrowthTest("theroomlinereadsenclosedwithitsfloorcells", 300),
-            ownGrowthTest("beforethefirstfilltwentyclicksqueuenofill", 60),
+            ownGrowthTest("beforethefirstfilltwentyclicksqueueonefill", 300),
             trackTest("theroutecommandcomparestwoasksandchangesnopath", 500),
             ownGrowthTest("theroutecommandtakestheanimalinsightandnotthewatchedone", 100),
             ownGrowthTest("anaskforapinonlandthatisnotloadedkeepsthelastroute", 100),

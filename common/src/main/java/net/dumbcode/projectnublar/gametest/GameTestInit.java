@@ -2009,8 +2009,6 @@ public final class GameTestInit {
                 () -> GrowthGameTests::aFrozenAnimalTakesANewGrowthFraction);
         TEST_FUNCTIONS.register("anadultkeepsitsbreedingcooldown",
                 () -> GrowthGameTests::anAdultKeepsItsBreedingCooldown);
-        TEST_FUNCTIONS.register("dominanceriseswiththegrowthfraction",
-                () -> GrowthGameTests::dominanceRisesWithTheGrowthFraction);
         TEST_FUNCTIONS.register("agoldendandeliondoesnothing",
                 () -> GrowthGameTests::aGoldenDandelionDoesNothing);
         TEST_FUNCTIONS.register("ahatchlingeatsanddrinksatonceafterthehatch",
@@ -2393,13 +2391,15 @@ public final class GameTestInit {
                 () -> YoungFollowGameTests::theBondOfAYoungEndsWhenItIsMoreThanHalfGrown);
         TEST_FUNCTIONS.register("alonegallimimuswithayoungwandersroundanoakfenceandnotoverit",
                 () -> YoungFollowGameTests::aLoneGallimimusWithAYoungWandersRoundAnOakFenceAndNotOverIt);
-        TEST_FUNCTIONS.register("aloneparentthatjumpedafencetodrinkcomesbacktoitsyoung",
-                () -> YoungFollowGameTests::aLoneParentThatJumpedAFenceToDrinkComesBackToItsYoung);
+        TEST_FUNCTIONS.register("agallimimusjumpsafencetodrinkandgoesbacktoitsyoung",
+                () -> YoungFollowGameTests::aGallimimusJumpsAFenceToDrinkAndGoesBackToItsYoung);
         TEST_FUNCTIONS.register("aloneparentthatjumpedafencetodrinkcomesbacktoayoungthatleansonit",
                 () -> YoungFollowGameTests::aLoneParentThatJumpedAFenceToDrinkComesBackToAYoungThatLeansOnIt);
         TEST_FUNCTIONS.register("alonebrachiosaurusthatsteppedoverabanktodrinkcomesbacktoitsyoungbelowit",
                 () -> YoungFollowGameTests::aLoneBrachiosaurusThatSteppedOverABankToDrinkComesBackToItsYoungBelowIt);
         // F2.2: animals that live on their own.
+        TEST_FUNCTIONS.register("eachspecieslivesadayalone",
+                () -> LoneAnimalGameTests::eachSpeciesLivesADayAlone);
         TEST_FUNCTIONS.register("ayoungstillfollowsanadult",
                 () -> LoneAnimalGameTests::aYoungStillFollowsAnAdult);
         TEST_FUNCTIONS.register("alonehunterstillhunts",
@@ -4185,8 +4185,8 @@ public final class GameTestInit {
                 () -> DebugToolGameTests::aCutCornerIsShownFor200Ticks);
         TEST_FUNCTIONS.register("theroomlinereadsenclosedwithitsfloorcells",
                 () -> DebugToolGameTests::theRoomLineReadsEnclosedWithItsFloorCells);
-        TEST_FUNCTIONS.register("beforethefirstfilltwentyclicksqueuenofill",
-                () -> DebugToolGameTests::beforeTheFirstFillTwentyClicksQueueNoFill);
+        TEST_FUNCTIONS.register("beforethefirstfilltwentyclicksqueueonefill",
+                () -> DebugToolGameTests::beforeTheFirstFillTwentyClicksQueueOneFill);
         TEST_FUNCTIONS.register("theroutecommandcomparestwoasksandchangesnopath",
                 () -> DebugToolGameTests::theRouteCommandComparesTwoAsksAndChangesNoPath);
         TEST_FUNCTIONS.register("theroutecommandtakestheanimalinsightandnotthewatchedone",

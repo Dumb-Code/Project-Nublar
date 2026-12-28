@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public record RouteReport(
         SearchResult result, boolean reaches, Route route, int placesLookedAt, int placeLimit) {
-    /** A report keeps so many places of a route, as many as the debug visuals of a herd draw. */
+    /** A report keeps so many places of a route. */
     public static final int KEPT_PLACES = 24;
 
     /** What {@link #firstDifference} says of two equal routes. */

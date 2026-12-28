@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
-import java.util.Arrays;
 import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
@@ -10,8 +10,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.FallbackBudget;
 import net.dumbcode.projectnublar.world.SearchAdmission;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -106,8 +104,6 @@ final class PathSearch {
     /** A kept second search ends when nobody asked for it for longer than this. In ticks. */
     private static final int KEPT_TICKS = 20;
 
-    private static final SearchAdmission[] NO_GATES = {};
-
     private final FenceAwareNavigation navigation;
     private final Mob mob;
     private final Level level;
@@ -134,11 +130,6 @@ final class PathSearch {
 
     /** The game time at which it asked last. */
     private long waitingAskTime;
-
-    /**
-     * The gates that refused it. Its herd can have others for it by the time it leaves the line.
-     */
-    private SearchAdmission[] waitingGates = NO_GATES;
 
     /** Whether it belongs to a walk target. Then it ends when the animal has none any more. */
     private boolean waitsForWalk;
@@ -400,15 +391,15 @@ final class PathSearch {
 
     private void leaveLine() {
         if (this.waiting != null) {
-            SearchAdmission.withdraw(this.mob.getUUID(), this.waitingGates);
+            // Only a server makes a request wait.
+            gateOf((ServerLevel) this.level).withdraw(this.mob.getUUID());
             this.waiting = null;
-            this.waitingGates = NO_GATES;
         }
     }
 
     /**
      * Gives up the open request of a walk whose walk target is gone. Else it would hold back others
-     * for 20 ticks: a herd of a large species has one place in a tick. Call it in each tick.
+     * for 20 ticks. Call it in each tick.
      */
     void tick() {
         if (this.waiting != null && this.waitsForWalk && this.walkTarget() == null) {
@@ -471,31 +462,17 @@ final class PathSearch {
             return false;
         }
         this.dropOpenRequestsForOthers(now.goal);
-        SearchAdmission[] gates = this.gates(now.goal);
-        this.leaveOtherLines(gates);
-        if (!SearchAdmission.admitAll(this.mob.getUUID(), gameTime, gates)) {
+        if (this.level instanceof ServerLevel server
+                && !gateOf(server).admit(this.mob.getUUID(), gameTime)) {
             this.waiting = now.goal;
             this.waitingAskTime = gameTime;
-            this.waitingGates = gates;
             this.waitsForWalk = this.walkTarget() != null;
             this.waitsForReplan = this.isReplan;
             this.refuse(now, gameTime);
             return false;
         }
         this.waiting = null;
-        this.waitingGates = NO_GATES;
         return true;
-    }
-
-    /**
-     * Leaves the line of each gate that refused the request before and that it does not pass now.
-     */
-    private void leaveOtherLines(SearchAdmission[] gates) {
-        for (SearchAdmission old : this.waitingGates) {
-            if (!Arrays.asList(gates).contains(old)) {
-                SearchAdmission.withdraw(this.mob.getUUID(), old);
-            }
-        }
     }
 
     private void refuse(Request now, long gameTime) {
@@ -526,20 +503,9 @@ final class PathSearch {
                 && !this.waiting.isSameAs(goal);
     }
 
-    /**
-     * The gates that a search passes, in the order of asking: those of the herd, then the level.
-     */
-    private SearchAdmission[] gates(Goal goal) {
-        if (!(this.level instanceof ServerLevel server)) {
-            return NO_GATES;
-        }
-        SearchAdmission[] ofHerd =
-                this.mob instanceof Dinosaur dinosaur
-                        ? FallbackBudget.gatesOf(dinosaur, goal.places().iterator().next())
-                        : NO_GATES;
-        SearchAdmission[] all = Arrays.copyOf(ofHerd, ofHerd.length + 1);
-        all[ofHerd.length] = SearchAdmission.of(server, TravelKeys.pathBudgetPerTick());
-        return all;
+    /** The gate of the level, which each search passes. */
+    private static SearchAdmission gateOf(ServerLevel level) {
+        return SearchAdmission.of(level, TravelKeys.pathBudgetPerTick());
     }
 
     // The search.
@@ -864,9 +830,8 @@ final class PathSearch {
                 || this.mob.getY() < this.level.getMinY()) {
             return null;
         }
-        SearchAdmission gate = SearchAdmission.of(server, TravelKeys.pathBudgetPerTick());
         if (server.tickRateManager().runsNormally()
-                && !SearchAdmission.admitNoQueue(this.mob.getUUID(), server.getGameTime(), gate)) {
+                && !gateOf(server).admitNoQueue(this.mob.getUUID(), server.getGameTime())) {
             this.lastResult = SearchResult.REFUSED;
             return null;
         }

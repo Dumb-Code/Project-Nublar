@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CornerCost;
+import net.dumbcode.projectnublar.entity.dinosaur.CornerCost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.PathNavigationRegion;

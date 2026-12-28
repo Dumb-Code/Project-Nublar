@@ -42,13 +42,11 @@ class AnimationChoiceTest {
     }
 
     @Test
-    void roarAndCallUseTheGallimimusCallingAnimation() {
+    void aRoarUsesTheGallimimusCallingAnimation() {
         int[] roar = AnimationChoice.ROAR.availableIndices(GALLIMIMUS::contains);
         assertEquals("calling", AnimationChoice.ROAR.name(roar[0]));
-        int[] call = AnimationChoice.CALL.availableIndices(GALLIMIMUS::contains);
-        assertEquals("calling", AnimationChoice.CALL.name(call[0]));
-        int[] other = AnimationChoice.CALL.availableIndices(Set.of("call", "call2")::contains);
-        assertEquals("call", AnimationChoice.CALL.name(other[0]));
+        int[] other = AnimationChoice.ROAR.availableIndices(Set.of("call", "call2")::contains);
+        assertEquals("call", AnimationChoice.ROAR.name(other[0]));
     }
 
     @Test
@@ -71,13 +69,13 @@ class AnimationChoiceTest {
     @Test
     void lengthIsTheFirstAvailableCandidateInTicksRoundedUp() {
         // Seconds from the files: gallimimus calling 2.625 s, dilophosaurus call 2.5 s.
-        Map<String, Double> gallimimus = Map.of("calling", 2.625D, "sentry", 4.74D, "flinch", 1.2083D);
-        assertEquals(53, AnimationChoice.CALL.lengthTicks(gallimimus));
-        assertEquals(95, AnimationChoice.SENTRY.lengthTicks(gallimimus));
+        Map<String, Double> gallimimus = Map.of("calling", 2.625D, "startled", 3.7083D, "flinch", 1.2083D);
+        assertEquals(53, AnimationChoice.ROAR.lengthTicks(gallimimus));
+        assertEquals(75, AnimationChoice.STARTLED.lengthTicks(gallimimus));
         assertEquals(25, AnimationChoice.FLINCH.lengthTicks(gallimimus));
-        assertEquals(50, AnimationChoice.CALL.lengthTicks(Map.of("call", 2.5D, "call2", 1.75D)));
+        assertEquals(50, AnimationChoice.ROAR.lengthTicks(Map.of("call", 2.5D, "call2", 1.75D)));
         assertEquals(AnimationChoice.LENGTH_NOT_DEFINED, AnimationChoice.STARTLED.lengthTicks(Map.of("calling", 2.625D)));
-        assertEquals(AnimationChoice.LENGTH_UNKNOWN, AnimationChoice.CALL.lengthTicks(Map.of("calling", Double.NaN)),
+        assertEquals(AnimationChoice.LENGTH_UNKNOWN, AnimationChoice.ROAR.lengthTicks(Map.of("calling", Double.NaN)),
                 "present without animation_length: unknown");
     }
 
@@ -105,7 +103,7 @@ class AnimationChoiceTest {
         assertSame(AnimationChoice.WALK, AnimationChoice.resolve(AnimationChoice.RUN, false));
         assertNull(AnimationChoice.resolve(AnimationChoice.WALK, false));
         assertNull(AnimationChoice.resolve(AnimationChoice.ATTACK, false));
-        assertNull(AnimationChoice.resolve(AnimationChoice.SENTRY, false));
+        assertNull(AnimationChoice.resolve(AnimationChoice.STARTLED, false));
         assertNull(AnimationChoice.resolve(AnimationChoice.IDLE, false), "idle has no fallback of its own");
     }
 
@@ -237,22 +235,15 @@ class AnimationChoiceTest {
         // The flinch state outlasts the animation by a tick or two; a loop restarted the flinch just before it cleared.
         assertSame(AnimationChoice.Loop.HOLD, AnimationChoice.FLINCH.loop());
     }
-    @Test
-    void theIdlePlaysOnlyTheMainIdleWhileTheHerdTravels() {
-        // P13b item 1 (ruling 3b): no idle acts while the herd is on a journey, pauses included.
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, true, false));
-        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, false),
-                "grazing: the acts play as before");
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, true, false), "an eat that falls back to the idle, on a journey");
-        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.DRINK, false, false), "a drink fallback while grazing keeps the variants");
-    }
 
     @Test
     void aFloatingAnimalPlaysOnlyTheMainIdle() {
         // The variants are made for land: one that sniffs the ground puts its eyes under water.
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, true));
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, false, true), "an eat that falls back to the idle");
-        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, false), "on land the variants play");
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, true));
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, true), "an eat that falls back to the idle");
+        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false), "on land the variants play");
+        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.DRINK, false),
+                "a drink that falls back to the idle keeps the variants");
     }
 
     @Test
@@ -261,8 +252,7 @@ class AnimationChoiceTest {
         int[] getUp = AnimationChoice.GET_UP.availableIndices(GALLIMIMUS::contains);
         assertEquals(0, getUp.length);
         assertSame(AnimationChoice.IDLE, AnimationChoice.resolve(AnimationChoice.GET_UP, false));
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, false, false));
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, true, false));
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, false));
         // The main idle is the first idle candidate, and the Gallimimus has it.
         int[] idles = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
         assertEquals("misc.idle", AnimationChoice.IDLE.name(idles[0]));

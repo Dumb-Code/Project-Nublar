@@ -148,10 +148,8 @@ class DinosaurFieldsTest {
                                     + " 30 seconds"),
                     // The synced values of the animal.
                     notSaved("Dinosaur.SHOULD_TICK_STAMINA", NEXT_TICK),
-                    notSaved("Dinosaur.GROUP_LEADER", NO_WRITER),
                     notSaved(
                             "Dinosaur.ONE_SHOT", "a one-shot clip that a load cuts does not go on"),
-                    notSaved("Dinosaur.HERD_TRAVELS", NO_WRITER),
                     notSaved("Dinosaur.IS_EATING_STATE", BEHAVIOUR_FLAG),
                     notSaved("Dinosaur.IS_DRINKING_STATE", BEHAVIOUR_FLAG),
                     notSaved("Dinosaur.IS_NESTING_STATE", NO_WRITER),
@@ -183,9 +181,6 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),
                     notSaved(
-                            "Dinosaur.legSearch",
-                            "a herd grazes after a load, and its next journey asks for its own legs"),
-                    notSaved(
                             "Dinosaur.youngGuard",
                             "a jump away from its young: after a load the young takes an adult that"
                                     + " it sees, and the animal strolls again"),
@@ -206,7 +201,6 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.cullingMemory", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
-                    notSaved("Dinosaur.drawnBodyHeight", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnReach", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(

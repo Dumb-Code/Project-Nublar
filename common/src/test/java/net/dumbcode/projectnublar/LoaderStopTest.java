@@ -29,17 +29,6 @@ class LoaderStopTest {
                         + "[^}]*LevelWork\\.finishAll\\(event\\.getServer\\(\\)\\)");
     }
 
-    @Test
-    void theDebugSwitchesDoNotGoOnInTheNextWorld() throws IOException {
-        assertHas(
-                FABRIC,
-                "SERVER_STOPPED\\.register\\(\\s*server -> DebugFlags\\.forgetServer\\(\\)\\)");
-        assertHas(
-                NEOFORGE,
-                "@SubscribeEvent\\s+public static void \\w+\\(ServerStoppedEvent event\\) \\{"
-                        + "[^}]*DebugFlags\\.forgetServer\\(\\)");
-    }
-
     private static void assertHas(Path file, String call) throws IOException {
         String source = Files.readString(RepositoryFiles.resolve(file));
         assertTrue(Pattern.compile(call).matcher(source).find(), file + " has no " + call);

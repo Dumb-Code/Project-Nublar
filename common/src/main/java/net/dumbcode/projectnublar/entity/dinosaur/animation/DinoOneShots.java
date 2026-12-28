@@ -1,11 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,35 +9,25 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.tslat.smartbrainlib.util.BrainUtil;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
  * The server's one-shot animation triggers for one dinosaur (fix P10). The current action goes to the client in
  * the synced byte {@link Dinosaur#ONE_SHOT}; the server clears it after the animation length.
- * <ul>
- *   <li><b>Calling</b>: the herd leader calls when it starts a roaming journey ({@link #beginJourneyCall});
- *       the journey's first walk waits for the call, at most {@link OneShotAction#JOURNEY_CALL_MAX_WAIT_TICKS}
- *       ({@code HerdLeading} counts the wait down). A species without a call sets off at once.</li>
- *   <li><b>Sentry</b>: a check every 200-400 ticks with a 30% chance, while the herd leader stands in GRAZE and
- *       is not eating, drinking or resting, and does not float in deep water: the clip is a stand on land. It ends
- *       early when that stops being true.</li>
- *   <li><b>Startled</b>: a survival or adventure player, a hostile mob, or a carnivore dinosaur from another herd
- *       comes within {@link StartleWatch#RADIUS} ({@link StartleWatch}: an approach, not a standing neighbour).
- *       It reads the brain's nearby-entity memory, not the world. Not while attacking, dead or resting.</li>
- * </ul>
- * A one-shot does not stop movement; only the journey-start call holds the leader's first walk.
+ * <p>
+ * <b>Startled</b>: a survival or adventure player, a hostile mob, or a carnivore dinosaur comes within
+ * {@link StartleWatch#RADIUS} ({@link StartleWatch}: an approach, not a standing neighbour). It reads the brain's
+ * nearby-entity memory, not the world. Not while attacking, dead or resting.
+ * <p>
+ * A one-shot does not stop movement.
  */
 public final class DinoOneShots {
-    private static final long UNSET = -1L;
     private static final double STARTLE_RADIUS_SQR = StartleWatch.RADIUS * StartleWatch.RADIUS;
 
     private final Dinosaur dinosaur;
     private final OneShotState state = new OneShotState();
     private final StartleWatch startle = new StartleWatch();
-    private long nextSentryCheck = UNSET;
-    private int journeyCallWait;
 
     public DinoOneShots(Dinosaur dinosaur) {
         this.dinosaur = dinosaur;
@@ -56,72 +42,24 @@ public final class DinoOneShots {
             }
             return;
         }
-        if (this.state.current() == OneShotAction.SENTRY && !sentryAllowed()) {
-            this.state.clear();
+        if (this.state.tick()) {
             sync();
-        } else if (this.state.tick()) {
-            sync();
-        }
-        long now = this.dinosaur.level().getGameTime();
-        if (now >= this.nextSentryCheck) {
-            if (this.nextSentryCheck != UNSET && sentryAllowed() && OneShotAction.sentryRollPasses(this.dinosaur.getRandom().nextDouble())) {
-                start(OneShotAction.SENTRY);
-            }
-            this.nextSentryCheck = OneShotAction.nextSentryCheck(now, this.dinosaur.getRandom().nextDouble());
         }
         if (this.dinosaur.tickCount % StartleWatch.CHECK_TICKS == 0) {
-            checkStartle(now);
+            checkStartle(this.dinosaur.level().getGameTime());
         }
     }
 
-    /**
-     * The herd leader starts a roaming journey: it calls, and the journey's first walk waits.
-     *
-     * @return the ticks the first walk waits, or 0 when there is no call (the species has none, or a startle plays)
-     */
-    public int beginJourneyCall() {
-        int callTicks = start(OneShotAction.CALLING);
-        this.journeyCallWait = OneShotAction.journeyWaitTicks(callTicks);
-        return this.journeyCallWait;
-    }
-
-    /** A roaming journey's first walk still waits for the call. */
-    public boolean journeyCallWaiting() {
-        return this.journeyCallWait > 0;
-    }
-
-    /** Counts the journey-start wait down by one tick. @return true on the tick the wait ends */
-    public boolean countDownJourneyCall() {
-        return this.journeyCallWait > 0 && --this.journeyCallWait == 0;
-    }
-
-    public void cancelJourneyCall() {
-        this.journeyCallWait = 0;
-    }
-
-    /** Starts {@code action} for its animation length. @return the length in ticks, or 0 when it did not start */
-    private int start(OneShotAction action) {
+    /** Starts {@code action} for its animation length, if the model has the clip and no higher action plays. */
+    private void start(OneShotAction action) {
         int ticks = action.lengthTicks(DinoAnimationLengths.lengthTicks(this.dinosaur.drawnModel(), action.choice()));
-        if (!this.state.start(action, ticks)) {
-            return 0;
+        if (this.state.start(action, ticks)) {
+            sync();
         }
-        sync();
-        return ticks;
     }
 
     private void sync() {
         this.dinosaur.getEntityData().set(Dinosaur.ONE_SHOT, this.state.current().id());
-    }
-
-    /** The herd leader stands on land in GRAZE and is not eating, drinking, resting, roaring or attacking. */
-    private boolean sentryAllowed() {
-        Dinosaur dino = this.dinosaur;
-        if (!dino.isIdle() || resting(dino) || SwimEffort.swims(dino)
-                || BrainUtil.hasMemory(dino, MemoryModuleType.WALK_TARGET) || dino.getNavigation().isInProgress()) {
-            return false;
-        }
-        DinoGroup group = GroupManager.groupOf(dino);
-        return group != null && GroupManager.isLeader(dino) && group.state() == HerdState.GRAZE;
     }
 
     private void checkStartle(long now) {
@@ -129,9 +67,8 @@ public final class DinoOneShots {
         this.startle.beginCheck();
         List<LivingEntity> nearby = BrainUtil.getMemory(dino, MemoryModuleType.NEAREST_LIVING_ENTITIES);
         if (nearby != null) {
-            DinoGroup group = GroupManager.groupOf(dino);
             for (LivingEntity other : nearby) {
-                if (other.isAlive() && dino.distanceToSqr(other) < STARTLE_RADIUS_SQR && isThreat(other, group)) {
+                if (other.isAlive() && dino.distanceToSqr(other) < STARTLE_RADIUS_SQR && isThreat(other)) {
                     this.startle.inside(other.getId());
                 }
             }
@@ -142,15 +79,12 @@ public final class DinoOneShots {
         }
     }
 
-    /** A survival or adventure player, a hostile mob, or a carnivore dinosaur that is not in this animal's herd. */
-    private static boolean isThreat(LivingEntity other, @Nullable DinoGroup group) {
+    /** A survival or adventure player, a hostile mob, or a carnivore dinosaur. */
+    private static boolean isThreat(LivingEntity other) {
         if (other instanceof Player player) {
             return !player.isCreative() && !player.isSpectator();
         }
-        if (other instanceof Enemy) {
-            return true;
-        }
-        return other instanceof CarnivoreDinosaur carnivore && (group == null || GroupManager.groupOf(carnivore) != group);
+        return other instanceof Enemy || other instanceof CarnivoreDinosaur;
     }
 
     /** Sitting down, resting or getting up. */

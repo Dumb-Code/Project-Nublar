@@ -18,20 +18,6 @@ public final class DebugFlags {
      */
     public static volatile boolean drawHiddenSides = false;
 
-    /**
-     * When true, herd travel rows use the tight spacing everywhere (3.2 for Gallimimus) instead of the open
-     * spacing in open ground (4.2), so the lead can compare the two (plan review decision 9). Server side.
-     */
-    public static volatile boolean fixedTravelSpacing = false;
-
     private DebugFlags() {
-    }
-
-    /**
-     * Puts the server's switches back. The entry point of each loader calls it when a server has stopped, so
-     * in single player they do not go on in the next world.
-     */
-    public static void forgetServer() {
-        fixedTravelSpacing = false;
     }
 }

@@ -427,10 +427,10 @@ public final class PathSearchGameTests {
                         () -> {
                             takePlaces(helper, PLACES - 1);
                             helper.assertFalse(
-                                    SearchAdmission.admitNoQueue(
-                                            UUID.randomUUID(),
-                                            helper.getLevel().getGameTime(),
-                                            gateOf(helper)),
+                                    gateOf(helper)
+                                            .admitNoQueue(
+                                                    UUID.randomUUID(),
+                                                    helper.getLevel().getGameTime()),
                                     "the animal that waits holds no place");
                             end.accept(waiting);
                         })
@@ -1749,7 +1749,8 @@ public final class PathSearchGameTests {
 
     private static void limit(
             GameTestHelper helper, Dinosaur animal, BlockPos goal, double rise, boolean maySwim) {
-        SearchControl.of(animal).setJourneyLimits(helper.absolutePos(goal), rise, maySwim);
+        double anyStep = Double.POSITIVE_INFINITY;
+        SearchControl.of(animal).setJourneyLimits(helper.absolutePos(goal), rise, anyStep, maySwim);
     }
 
     private static void assertWay(
@@ -1965,7 +1966,7 @@ public final class PathSearchGameTests {
         long now = helper.getLevel().getGameTime();
         for (int i = 0; i < count; i++) {
             helper.assertTrue(
-                    SearchAdmission.admitAll(UUID.randomUUID(), now, gateOf(helper)),
+                    gateOf(helper).admit(UUID.randomUUID(), now),
                     "the tick has fewer than " + count + " places");
         }
     }
@@ -2004,7 +2005,7 @@ public final class PathSearchGameTests {
         void assertComesBefore(Dinosaur animal) {
             boolean hasAsked = !searchesOf(animal).isEmpty();
             if (!hasAsked) {
-                this.waiting.forEach(id -> SearchAdmission.withdraw(id, gateOf(this.helper)));
+                this.waiting.forEach(gateOf(this.helper)::withdraw);
                 this.waiting.clear();
                 this.fill();
                 this.askForNextTick();
@@ -2014,7 +2015,7 @@ public final class PathSearchGameTests {
 
         void askForNextTick() {
             long next = this.helper.getLevel().getGameTime() + 1;
-            this.waiting.removeIf(id -> SearchAdmission.admitAll(id, next, gateOf(this.helper)));
+            this.waiting.removeIf(id -> gateOf(this.helper).admit(id, next));
         }
     }
 

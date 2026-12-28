@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.minecraft.util.Mth;
 
 /**

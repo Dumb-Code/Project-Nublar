@@ -90,6 +90,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DinoAnimatorTest {
     private static final Identifier FEMALE = Constants.modLoc("tyrannosaurus_rex");
     private static final Identifier MALE = Constants.modLoc("tyrannosaurus_rex_male");
+    private static final Identifier VELOCIRAPTOR = Constants.modLoc("velociraptor");
     private static final Identifier BRACHIOSAURUS = Constants.modLoc("brachiosaurus");
     private static final Identifier SORNA = Constants.modLoc("brachiosaurus_sorna");
 
@@ -707,25 +708,16 @@ class DinoAnimatorTest {
     void aDrinkSoonAfterAWalkTakesThePoseThatShows(String name) throws IOException {
         BakedAnimations file = MissingClipPoseTest.load(name);
         for (int tick = 1; tick < DinoAnimator.MOVEMENT_TRANSITION_TICKS; tick++) {
-            for (boolean isOnJourney : new boolean[] {false, true}) {
-                String what = "%s, tick %d, on a journey %s".formatted(name, tick, isOnJourney);
-                DinoAnimatorTest drinks = soonAfterAWalk(name, file, tick, isOnJourney);
-                DinoAnimatorTest stands = soonAfterAWalk(name, file, tick, isOnJourney);
-                assertTakesOver(drinks, stands, Dinosaur.IS_DRINKING_STATE, 0, what);
-            }
+            DinoAnimatorTest drinks = soonAfterAWalk(name, file, tick);
+            DinoAnimatorTest stands = soonAfterAWalk(name, file, tick);
+            String what = "%s, tick %d".formatted(name, tick);
+            assertTakesOver(drinks, stands, Dinosaur.IS_DRINKING_STATE, 0, what);
         }
     }
 
-    /**
-     * An animal some ticks after the first frame in which its walk no longer plays.
-     *
-     * @param isOnJourney whether it plays its main idle alone. The Triceratops and the Sorna
-     *     Velociraptor have none
-     */
-    private static DinoAnimatorTest soonAfterAWalk(
-            String name, BakedAnimations file, int ticks, boolean isOnJourney) {
+    /** An animal some ticks after the first frame in which its walk no longer plays. */
+    private static DinoAnimatorTest soonAfterAWalk(String name, BakedAnimations file, int ticks) {
         DinoAnimatorTest scene = awake(name, file);
-        scene.animal.getEntityData().set(Dinosaur.HERD_TRAVELS, isOnJourney);
         scene.play(40);
         while (nameOfClip(scene.legs).equals("move.walk")) {
             scene.firstFrameOfATick(0);
@@ -1163,10 +1155,11 @@ class DinoAnimatorTest {
     }
 
     @Test
-    void aCallThatBeganOutOfViewIsInItsMiddleWhenTheAnimalComesBack() throws IOException {
-        walkInView();
-        this.animal.getEntityData().set(Dinosaur.ONE_SHOT, OneShotAction.CALLING.id());
-        assertInTheMiddleAfterFifteenTicks("call");
+    void aFrightThatBeganOutOfViewIsInItsMiddleWhenTheAnimalComesBack() throws IOException {
+        // The Tyrannosaurus has no clip for it.
+        walkInView(VELOCIRAPTOR);
+        this.animal.getEntityData().set(Dinosaur.ONE_SHOT, OneShotAction.STARTLED.id());
+        assertInTheMiddleAfterFifteenTicks(VELOCIRAPTOR, "startled");
     }
 
     /** The legs stand between two turns, and the second turn is over after 5 ticks. */
@@ -1252,18 +1245,27 @@ class DinoAnimatorTest {
 
     /** A Tyrannosaurus that walks, awake, before the player looks away. */
     private void walkInView() throws IOException {
+        walkInView(FEMALE);
+    }
+
+    private void walkInView(Identifier model) throws IOException {
         load(FEMALE);
         load(MALE);
-        this.animal.model = FEMALE;
+        load(model);
+        this.animal.model = model;
         this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
         play(40);
     }
 
     /** The state begins as the player looks away, and he looks back 15 ticks later. */
     private void assertInTheMiddleAfterFifteenTicks(String clip) {
+        assertInTheMiddleAfterFifteenTicks(FEMALE, clip);
+    }
+
+    private void assertInTheMiddleAfterFifteenTicks(Identifier model, String clip) {
         tickOutOfView(15);
         drawFrameAfterAGap();
-        assertPlays(this.body, FEMALE, clip);
+        assertPlays(this.body, model, clip);
         assertEquals(0.75, this.body.getCurrentAnimationTime(), 0.05);
     }
 
@@ -1615,8 +1617,6 @@ class DinoAnimatorTest {
             checkAction(fps, order, Species.TYRANNOSAURUS, AnimationChoice.ATTACK, "attack2");
             checkAction(fps, order, Species.TYRANNOSAURUS, AnimationChoice.EAT, "eat2");
             checkAction(fps, order, Species.BRACHIOSAURUS, AnimationChoice.DRINK, "Drinking2");
-            checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.CALL, "calling");
-            checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.SENTRY, "sentry");
             checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.STARTLED, "startled");
         }
     }
@@ -1629,12 +1629,7 @@ class DinoAnimatorTest {
         scene.eating = choice == AnimationChoice.EAT;
         scene.drinking = choice == AnimationChoice.DRINK;
         scene.shot =
-                switch (choice) {
-                    case CALL -> OneShotAction.CALLING;
-                    case SENTRY -> OneShotAction.SENTRY;
-                    case STARTLED -> OneShotAction.STARTLED;
-                    default -> OneShotAction.NONE;
-                };
+                choice == AnimationChoice.STARTLED ? OneShotAction.STARTLED : OneShotAction.NONE;
         scene.variant = scene.shot == OneShotAction.NONE ? 1 : 0;
         if (order == Order.TICK_FIRST) {
             scene.tick();
@@ -1646,7 +1641,7 @@ class DinoAnimatorTest {
             scene.tick();
         }
         scene.play(fps / 4);
-        if (choice == AnimationChoice.CALL) {
+        if (choice == AnimationChoice.STARTLED) {
             assertFirstPostKeyReached(scene.body, "hips");
         } else if (choice == AnimationChoice.DRINK) {
             assertFirstPostKeyReached(scene.body, "ChestCubee");

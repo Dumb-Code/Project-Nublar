@@ -22,7 +22,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.GrowthPass;
 import net.dumbcode.projectnublar.entity.dinosaur.NublarSaveContainer;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Dominance;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -919,19 +918,6 @@ public final class GrowthGameTests {
                 .thenExecuteAfter(
                         40, () -> assertNear(helper, adult.getAge(), 5_960, 1, "the cooldown"))
                 .thenSucceed();
-    }
-
-    /** Of three animals with the same genes the older one always ranks above the younger one. */
-    public static void dominanceRisesWithTheGrowthFraction(GameTestHelper helper) {
-        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        float hatchling = Dominance.of(spawn(helper, type, 0));
-        float half = Dominance.of(spawn(helper, type, MIDDLE.east(4), 0.5));
-        float adult = Dominance.of(spawn(helper, type, MIDDLE.west(4), 1));
-
-        helper.assertTrue(
-                hatchling < half, "dominance of a hatchling " + hatchling + ", half grown " + half);
-        helper.assertTrue(half < adult, "dominance half grown " + half + ", adult " + adult);
-        helper.succeed();
     }
 
     /** Vanilla's golden dandelion locks the age of a baby animal; it does nothing here. */

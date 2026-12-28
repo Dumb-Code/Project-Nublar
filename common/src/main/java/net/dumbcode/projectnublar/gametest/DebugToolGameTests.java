@@ -31,13 +31,13 @@ import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoStatus;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
+import net.dumbcode.projectnublar.entity.dinosaur.RoomRecord.Result;
+import net.dumbcode.projectnublar.entity.dinosaur.RoomRecords;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RoutePins;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord.Result;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecords;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.platform.Services;
@@ -153,7 +153,7 @@ public final class DebugToolGameTests {
     /** The holder gets the status line and the info lines; a player on the same server nothing. */
     public static void theStickShowsNeedAndActivityToItsHolderOnly(GameTestHelper helper) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
-        setStatus(animal, UrgentNeed.HUNGER.id(), DinoActivity.HERD_TRAVEL.id());
+        setStatus(animal, UrgentNeed.HUNGER.id(), DinoActivity.FEED.id());
         ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
         ServerPlayer other = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
         PlayerList online = helper.getLevel().getServer().getPlayerList();
@@ -167,7 +167,7 @@ public final class DebugToolGameTests {
             useStick(holder, animal);
             helper.assertValueEqual(
                     messages(holder, true),
-                    List.of(status("need.hunger", "activity.herd_travel")),
+                    List.of(status("need.hunger", "activity.feed")),
                     "the lines above the holder's hotbar");
             List<Component> lines = messages(holder, false);
             helper.assertTrue(
@@ -209,8 +209,8 @@ public final class DebugToolGameTests {
     }
 
     /**
-     * The need with the lowest bar wins over another set flag, and rest wins over the herd's
-     * travel. The animal's own server ticks put both in the synced bytes that the stick shows.
+     * The need with the lowest bar wins over another set flag. The animal's own server ticks put
+     * need and activity in the synced bytes that the stick shows.
      */
     public static void aThirstyRestingAnimalShowsThirstAndRest(GameTestHelper helper) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), 1);
@@ -238,7 +238,6 @@ public final class DebugToolGameTests {
         DinoNeedsUtils.setCurrentHunger(animal, 0.6F * DinoNeedsUtils.getMaxHunger(animal));
         DinoNeedsUtils.setCurrentThirst(animal, 0.3F * DinoNeedsUtils.getMaxThirst(animal));
         animal.getEntityData().set(Dinosaur.IS_RESTING_STATE, true);
-        animal.getEntityData().set(Dinosaur.HERD_TRAVELS, true);
     }
 
     private static void setStatus(Dinosaur animal, byte need, byte activity) {
@@ -404,13 +403,7 @@ public final class DebugToolGameTests {
      * of date in the next tick. Then the test sets the two other ends of a measure.
      */
     public static void theRoomLineReadsEnclosedWithItsFloorCells(GameTestHelper helper) {
-        for (BlockPos pos :
-                BlockPos.betweenClosed(
-                        PEN_FIRST, FLOOR_Y, PEN_FIRST, PEN_LAST, FLOOR_Y, PEN_LAST)) {
-            if (isOnEdge(pos.getX()) || isOnEdge(pos.getZ())) {
-                helper.setBlock(pos, Blocks.OAK_FENCE);
-            }
-        }
+        buildPen(helper);
         Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), MIDDLE, 1);
         ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
         ChunkLoadWatch.guard(helper);
@@ -436,6 +429,16 @@ public final class DebugToolGameTests {
                     animal.discard();
                 })
                 .thenSucceed();
+    }
+
+    private static void buildPen(GameTestHelper helper) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        PEN_FIRST, FLOOR_Y, PEN_FIRST, PEN_LAST, FLOOR_Y, PEN_LAST)) {
+            if (isOnEdge(pos.getX()) || isOnEdge(pos.getZ())) {
+                helper.setBlock(pos, Blocks.OAK_FENCE);
+            }
+        }
     }
 
     private static boolean isOnEdge(int at) {
@@ -464,21 +467,33 @@ public final class DebugToolGameTests {
                 "the age of the measure is " + line.get(4));
     }
 
-    /** Clicks only read: none of twenty starts a measure of the ground. */
-    public static void beforeTheFirstFillTwentyClicksQueueNoFill(GameTestHelper helper) {
-        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+    /** The first click asks for one measure of the ground, and the next nineteen ask for none. */
+    public static void beforeTheFirstFillTwentyClicksQueueOneFill(GameTestHelper helper) {
+        buildPen(helper);
+        Dinosaur animal =
+                LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 1);
+        helper.assertValueEqual(
+                RoomRecords.queuedMeasures(animal), 0, "the measures before the first click");
         ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
         for (int click = 0; click < 20; click++) {
             helper.assertValueEqual(
                     infoLine(helper, holder, animal, "room.none"), List.of(), "the line");
-            helper.assertFalse(RoomRecords.isMeasureQueued(animal), "a click asks for a measure");
+            helper.assertValueEqual(
+                    RoomRecords.queuedMeasures(animal), 1, "the measures after click " + click);
         }
         helper.startSequence()
-                .thenExecuteAfter(
-                        SETTLE_TICKS,
-                        () ->
-                                helper.assertTrue(
-                                        RoomRecords.peek(animal) == null, "the ground is measured"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                RoomRecords.peek(animal) != null, "the pen is not measured"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            infoLine(helper, holder, animal, "room").get(3),
+                            1,
+                            "the version of the ground");
+                    helper.assertValueEqual(
+                            RoomRecords.queuedMeasures(animal), 0, "the measures after that click");
+                    animal.discard();
+                })
                 .thenSucceed();
     }
 
@@ -875,11 +890,8 @@ public final class DebugToolGameTests {
         int admitted = 0;
         for (int i = 0; i < askers; i++) {
             UUID stranger = UUID.randomUUID();
-            admitted +=
-                    SearchAdmission.admitAll(stranger, helper.getLevel().getGameTime(), gate)
-                            ? 1
-                            : 0;
-            SearchAdmission.withdraw(stranger, gate);
+            admitted += gate.admit(stranger, helper.getLevel().getGameTime()) ? 1 : 0;
+            gate.withdraw(stranger);
         }
         return admitted;
     }

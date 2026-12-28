@@ -3,10 +3,9 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,9 +26,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * GameTests of the box by which paths, steering and the guard test the way (F2.2): it is the box
- * that the game moves, at its real size. Run a test with {@code /test run projectnublar:<name>},
- * where the name is the method name in lower case.
+ * GameTests of the box by which paths and walks test the way (F2.2): it is the box that the game
+ * moves, at its real size. Run a test with {@code /test run projectnublar:<name>}, where the name
+ * is the method name in lower case.
  *
  * <p>In most of the tests the animals have no behaviours: they go where the test sends them, by a
  * path ({@link LandPathGameTests#findPath}) or straight on ({@link #goStraight}). The arena is 24 x
@@ -73,9 +72,6 @@ public final class BodyFitGameTests {
     private static final int PASSAGE_FIRST = 18;
 
     private static final int PASSAGE_LAST = 19;
-
-    /** No animal presses against a wall for more ticks in a row than this (the lead's rule). */
-    private static final int WALL_PRESS_TICKS = 40;
 
     /** The west side of the rail of a fence, and of a wall between two walls, in their block. */
     private static final double FENCE_SIDE = 0.375;
@@ -224,13 +220,9 @@ public final class BodyFitGameTests {
                                 WALL_X + 1,
                                 LOW_GAP_TOP,
                                 LOW_GAP_LAST + 1));
-        HerdMoveControl control = (HerdMoveControl) animal.getMoveControl();
-        helper.onEachTick(() -> {
-            helper.assertFalse(
-                    animal.getBoundingBox().intersects(gap), "its body is in the low gap");
-            helper.assertTrue(
-                    control.wallBlockedTicks() <= WALL_PRESS_TICKS, "it presses against a wall");
-        });
+        helper.onEachTick(() ->
+                helper.assertFalse(
+                        animal.getBoundingBox().intersects(gap), "its body is in the low gap"));
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(

@@ -2,7 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;

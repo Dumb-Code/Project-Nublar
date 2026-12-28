@@ -28,8 +28,7 @@ import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.client.screen.AdvancedGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdDebugVisuals;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord;
+import net.dumbcode.projectnublar.entity.dinosaur.RoomRecord;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -893,18 +892,8 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugPoseCommand.NO_LENGTH_KEY, "The clip %s has no length. Add the ticks.");
     }
 
-    /** The lines of the Debug Stick on spacing, path and ground (F2.2). */
+    /** The lines of the Debug Stick on path and ground (F2.2). */
     private void addDebugStickLines() {
-        add(DebugStick.SPACING_KEY,
-                "Spacing, rows / lanes: open %s / %s, tight %s / %s. In use: %s");
-        for (HerdDebugVisuals.SpacingInUse inUse : HerdDebugVisuals.SpacingInUse.values()) {
-            add(DebugStick.spacingKey(inUse), switch (inUse) {
-                case OPEN -> "open";
-                case TIGHT -> "tight";
-                case OPENING -> "from tight to open";
-                case TIGHT_EVERYWHERE -> "tight everywhere (comparing)";
-            });
-        }
         add(DebugStick.PATH_KEY, "Path: %s/%s nodes, reaches target: %s, navigation done: %s,"
                 + " ends at %s (asked %s, %s from it)");
         add(DebugStick.CUT_CORNER_KEY, "Cut corner at %s, %s ticks ago");
@@ -946,9 +935,9 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugRouteCommand.NO_ANIMAL_KEY, "Look at a dinosaur at most %s blocks away");
     }
 
-    /** The name of a constant in lower case with spaces: {@code herd travel}. */
+    /** The name of a constant in lower case. */
     private static String wordsOf(Enum<?> constant) {
-        return constant.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return constant.name().toLowerCase(Locale.ROOT);
     }
 
     /** The names of the genes and of their groups, which the Sequencer's gene views show. */

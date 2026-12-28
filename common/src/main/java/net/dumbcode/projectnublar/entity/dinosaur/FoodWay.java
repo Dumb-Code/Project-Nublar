@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.function.Predicate;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;

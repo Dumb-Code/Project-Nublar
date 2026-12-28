@@ -20,7 +20,7 @@ public final class DinoStatus {
 
     /**
      * Returns what the animal does now, the first that holds: a fight (an attack target), a hunt,
-     * feeding (it eats or drinks), rest (it rests or sits), travel with its herd, else idle.
+     * feeding (it eats or drinks), rest (it rests or sits), else idle.
      *
      * @param animal the animal
      * @return the activity
@@ -38,7 +38,7 @@ public final class DinoStatus {
         if (animal.isResting() || animal.isSitting()) {
             return DinoActivity.REST;
         }
-        return animal.herdTravels() ? DinoActivity.HERD_TRAVEL : DinoActivity.IDLE;
+        return DinoActivity.IDLE;
     }
 
     /**

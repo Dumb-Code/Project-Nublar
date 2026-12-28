@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.FoodWay;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -131,8 +131,8 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
 
     /**
      * Until the clip starts, a walk to the feeder that is over where the animal stands takes the place of any other, as
-     * food on the ground and water have it. So the animal stands still, and neither its herd nor a stroll moves it off
-     * before it eats. While it eats, it has no walk at all.
+     * food on the ground and water have it. So the animal stands still, and no stroll moves it off before it eats.
+     * While it eats, it has no walk at all.
      */
     @Override
     protected void tick(E dinosaur) {

@@ -141,8 +141,6 @@ final class LookStudio {
             animal.setYBodyRot(StillAnimalScene.SIDE_ON);
             animal.setYHeadRot(StillAnimalScene.SIDE_ON);
             animal.setNoAi(true);
-            // It plays its main idle clip only.
-            animal.getEntityData().set(Dinosaur.HERD_TRAVELS, true);
             animal.prepareSpawn(genome, 1);
             require(level.addFreshEntity(animal), body + " did not spawn");
         });

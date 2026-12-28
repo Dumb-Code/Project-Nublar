@@ -45,11 +45,11 @@ import java.util.function.Function;
  *       backward ({@link Dinosaur#REVERSING}) it plays the walk from its end ({@link ReversedClip}), or the legs stand.
  *       It stops for a dead animal, so a corpse that knockback slides does not walk.</li>
  *   <li>{@link #main}, in priority order: dead, flinch, roar, attack, the server's one-shot action
- *       ({@link OneShotAction}: call, sentry, startled), sit down, get up, rest, drink, eat, swim, standing idle.
+ *       ({@link OneShotAction}: startled), sit down, get up, rest, drink, eat, swim, standing idle.
  *       Eat, drink and get up play the idle choice when the model has none of their names; dead plays
  *       nothing then (base pose). A rest with no clip of its own keeps the last frame of the lie-down clip
- *       ({@link ModelClips#rest}). A get-up with no animation of its own, and every idle while the herd travels
- *       ({@link Dinosaur#herdTravels}) or the animal floats in deep water, play the main idle only (P13b). An animal
+ *       ({@link ModelClips#rest}). A get-up with no animation of its own, and every idle while the
+ *       animal floats in deep water, play the main idle only (P13b). An animal
  *       whose model has no main idle stands still in its place ({@link ModelClips#STAND_STILL}).</li>
  *   <li>{@link #turnPose}: while the animal steps through a turn, the species' turn pose, added to the walk on the
  *       bones of the body ({@link TurnPoseController}). Only the Tyrannosaurus and the Velociraptor have one.</li>
@@ -750,7 +750,7 @@ public final class DinoAnimator {
             return play(state, AnimationChoice.SWIM, clips.first(AnimationChoice.SWIM));
         }
         if (!legsMove() && dino.isIdle()) {
-            return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, dino.herdTravels(), floats()));
+            return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, floats()));
         }
         return stop(state);
     }
@@ -816,7 +816,7 @@ public final class DinoAnimator {
             return set(state, animation);
         }
         if (AnimationChoice.resolve(choice, false) == AnimationChoice.IDLE) {
-            return idle(state, AnimationChoice.mainIdleOnly(choice, this.dinosaur.herdTravels(), floats()));
+            return idle(state, AnimationChoice.mainIdleOnly(choice, floats()));
         }
         return stop(state);
     }
@@ -846,10 +846,10 @@ public final class DinoAnimator {
      * model, and so on. The blend into an act that sniffs at the ground, and out of it, is as long
      * as that of a drink.
      * <p>
-     * {@code mainOnly} (P13b, {@link AnimationChoice#mainIdleOnly}: the herd travels, the animal
+     * {@code mainOnly} (P13b, {@link AnimationChoice#mainIdleOnly}: the animal
      * floats, or a get-up with no get-up animation): the main idle plays ({@link
      * ModelClips#mainIdle}), and an act that plays blends out. The calm time begins when that is
-     * over. So the first act comes one whole calm time after the herd stops travelling, the animal
+     * over. So the first act comes one whole calm time after the animal
      * leaves the water or is up, not at once. A model with no main idle stands still for as long as
      * the main idle would play, and never plays another idle in its place.
      * <p>

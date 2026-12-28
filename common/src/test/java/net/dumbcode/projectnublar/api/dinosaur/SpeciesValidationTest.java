@@ -466,7 +466,7 @@ class SpeciesValidationTest {
     void aNoteInANestedRecordStaysAllowed() {
         JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
         json.getAsJsonObject("group").getAsJsonObject("dominance_weights")
-                .addProperty("_note", "the constants of Dominance.java");
+                .addProperty("_note", "half of it is the age");
         json.getAsJsonObject("behaviour").getAsJsonArray("sleep_windows").get(0)
                 .getAsJsonObject().addProperty("_note", "the night sleep");
 
@@ -921,8 +921,8 @@ class SpeciesValidationTest {
     }
 
     /**
-     * Each weight on its own stays in 0 to 1, so {@code Dominance.compute} keeps its 0 to 1
-     * result: age 2, size -1 and aggression 0 sum to 1 but break the rule twice.
+     * Each weight on its own stays in 0 to 1, so their weighted sum stays there too: age 2,
+     * size -1 and aggression 0 sum to 1 but break the rule twice.
      */
     @Test
     void eachDominanceWeightIsWithinZeroToOne() {

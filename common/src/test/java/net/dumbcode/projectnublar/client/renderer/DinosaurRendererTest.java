@@ -20,7 +20,6 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -81,7 +80,6 @@ class DinosaurRendererTest {
                     "animatable.restartClipsIfModelChanged();",
                     "animatable.drawnHandScale()",
                     "CullingMemory.around(",
-                    "getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer",
                     "state.addGeckolibData(DinoGlowLayer.GLOW_MARKS, marks);",
                     "if (eyes != null && DinoGlowLayer.eyesShine(",
                     "TallLight.atHead(animal)",
@@ -94,11 +92,9 @@ class DinosaurRendererTest {
                     "FarPose.decide(drawn, animal.getId(), Math.sqrt(state.distanceToCameraSq),",
                     "this.entityRenderDispatcher.camera.getFov(),",
                     "FarPose.largestSide(animal.adultBodyBox(), BodyMass.sizeRatio(animal)),",
-                    "renderState.addGeckolibData(BODY_HEIGHT, animatable.drawnBodyHeight());",
                     "renderState.addGeckolibData(REACH, animatable.drawnReach(",
                     // The bones are one object for all animals of a model: no lambda for each one.
                     "PosedBody.of(bones.drawn(), pass, bones, pass.getGeckolibData(FarPose.DRAWN),",
-                    "renderState.getGeckolibData(BODY_HEIGHT) + CROWN_GAP",
                     "aimedAt instanceof DinosaurPart part",
                     "state.addGeckolibData(FarPose.DRAWN, drawn);",
                     "drawn.view() == DrawnSkin.View.BACK",
@@ -150,18 +146,12 @@ class DinosaurRendererTest {
     }
 
     @Test
-    void theReachAndTheBodyHeightAreTheSameObjectsUntilTheyChange() {
+    void theReachIsTheSameObjectUntilItChanges() {
         BareDinosaur animal = BareDinosaur.make();
         Float reach = animal.drawnReach(7.25F);
         assertEquals(7.25F, reach);
         assertSame(reach, animal.drawnReach(7.25F));
         assertEquals(7.5F, animal.drawnReach(7.5F));
-
-        Float height = animal.drawnBodyHeight();
-        assertEquals(animal.adultBodyBox().height(), height);
-        assertSame(height, animal.drawnBodyHeight());
-        animal.getEntityData().set(Dinosaur.SIZE_RATIO, 0.5F);
-        assertEquals(animal.adultBodyBox().height() / 2, animal.drawnBodyHeight());
     }
 
     /** The code of the renderer: no comment, and each line break as one space. */

@@ -122,7 +122,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 && !dinosaur.isInterrupted();
     }
 
-    /** From its arrival on the animal counts as one that drinks, so no mate moves it off. */
+    /** From its arrival on the animal counts as one that drinks, so no stroll moves it off. */
     @Override
     protected void start(E dinosaur) {
         this.isFull = false;

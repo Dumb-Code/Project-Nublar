@@ -46,19 +46,12 @@ class BodySpineTest {
     }
 
     @Test
-    void theTrunkLengthIsChestReachPlusHipReach() {
-        assertEquals(5.55, shipped("brachiosaurus").trunkLength(), DELTA);
-        assertEquals(1.63, shipped("gallimimus").trunkLength(), DELTA);
-    }
-
-    @Test
     void aSpeciesWithNoSpineGetsOneTrunkSquareOfItsBox() {
         BodySpine spine = BodySpine.ofBox(1.2, 2.6);
 
         BodySpine.TrunkBox square = new BodySpine.TrunkBox(0, 1.2, 0, 2.6);
         assertEquals(new BodySpine(0, 0, 0, 0, 0.6, square, square), spine);
         assertEquals(1.2, spine.clearWidth(), DELTA);
-        assertEquals(0, spine.trunkLength(), DELTA);
         assertEquals(0, spine.chestRulePitch(spine), DELTA);
     }
 

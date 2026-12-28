@@ -276,15 +276,6 @@ final class AnimalScene {
         return animal;
     }
 
-    /**
-     * Gives an animal that stands the same pose in each run, on this client only: an animal of a
-     * herd on its way plays no other idle clip than the main one.
-     */
-    void keepMainIdle(UUID id) {
-        this.context.runOnClient(client ->
-                animal(client.level, id).getEntityData().set(Dinosaur.HERD_TRAVELS, true));
-    }
-
     /** Takes an animal out of the world and waits until the client has none. */
     void discard(UUID id) {
         runOnServer(id, Dinosaur::discard);
