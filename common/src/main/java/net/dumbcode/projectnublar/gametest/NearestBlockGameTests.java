@@ -157,17 +157,26 @@ public final class NearestBlockGameTests {
         helper.succeed();
     }
 
-    /** It starves beside a fence and is then fed: its next scan forgets the fence. */
+    /**
+     * An animal that starves looks for no fence 5 blocks away. One that was told of the fence and
+     * is then fed forgets it in its next scan.
+     */
     public static void aFedAnimalForgetsTheFencesAfterOneScan(GameTestHelper helper) {
-        helper.setBlock(MIDDLE.east(5), BlockInit.ELECTRIC_FENCE.get());
+        BlockPos fence = MIDDLE.east(5);
+        helper.setBlock(fence, BlockInit.ELECTRIC_FENCE.get());
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 1);
         // The animal has no AI, so only this test ticks its sensors.
         List<ExtendedSensor<Dinosaur>> sensors = sensors(animal);
         DinoNeedsUtils.setCurrentHunger(animal, 0);
         sensors.forEach(sensor -> sensor.tick(helper.getLevel(), animal));
-        List<BlockInWorld> fences = BrainUtil.getMemory(animal, SBLMemoryTypes.NEARBY_BLOCKS.get());
-        helper.assertTrue(fences != null && fences.size() == 1, "it knows the fences " + fences);
+        helper.assertFalse(
+                BrainUtil.hasMemory(animal, SBLMemoryTypes.NEARBY_BLOCKS.get()),
+                "a starving animal looks for fences");
 
+        BrainUtil.setMemory(
+                animal,
+                SBLMemoryTypes.NEARBY_BLOCKS.get(),
+                List.of(new BlockInWorld(helper.getLevel(), helper.absolutePos(fence), true)));
         DinoNeedsUtils.setCurrentHunger(animal, DinoNeedsUtils.getMaxHunger(animal));
         int period = NublarConfig.fenceSensorScanIntervalTicks();
         helper.onEachTick(() -> sensors.forEach(sensor -> sensor.tick(helper.getLevel(), animal)));

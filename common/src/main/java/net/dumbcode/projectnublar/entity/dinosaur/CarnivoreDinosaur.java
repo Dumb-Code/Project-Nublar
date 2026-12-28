@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.data.CladeResolution;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -9,6 +11,7 @@ import net.minecraft.world.entity.animal.golem.AbstractGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 public abstract class CarnivoreDinosaur extends Dinosaur {
     /** How many times its own threat score a starving hunter counts. */
@@ -37,9 +40,9 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
      * {@inheritDoc}
      *
      * <p>Only an adult hunts, and only possible prey ({@link #isPreyKind}) that is not too strong
-     * ({@link #isStrongEnoughFor}). A hunter that does not starve also spares a player that it
-     * trusts, its owner, and a target behind a fence. That last test reads each block between the
-     * two, so it comes after all the others.
+     * ({@link #isStrongEnoughFor}) and not behind a fence. It never hunts its family or its group. A
+     * hunter that does not starve also spares a player that it trusts and its owner. The fence test
+     * reads each block between the two, so it comes after all the others.
      */
     @Override
     public boolean canTarget(LivingEntity target) {
@@ -49,18 +52,27 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
         if (this.getType() == target.getType() && !this.avoidsItsOwnSpecies(target)) {
             return false;
         }
-        if (this.isFamily(target)) {
+        if (this.isFamily(target) || this.isGroupMate(target)) {
             return false;
         }
-        if (target instanceof ServerPlayer player && this.getReputationForPlayer(player) > 50) {
-            return DinoNeedsUtils.starving(this);
+        if (target instanceof ServerPlayer player
+                && this.getReputationForPlayer(player) > 50
+                && !DinoNeedsUtils.starving(this)) {
+            return false;
         }
         if (this.isTame() && this.getOwner() == target && !DinoNeedsUtils.starving(this)) {
             return false;
         }
         return this.isStrongEnoughFor(target)
-                && (DinoNeedsUtils.starving(this)
-                        || DinoNeedsUtils.isTargetInsideEnclosure(target, this));
+                && DinoNeedsUtils.isTargetInsideEnclosure(target, this);
+    }
+
+    /** Whether a target is a member of this animal's own group. */
+    private boolean isGroupMate(LivingEntity target) {
+        @Nullable DinoGroup group = GroupManager.groupOf(this);
+        return group != null
+                && target instanceof Dinosaur other
+                && GroupManager.groupOf(other) == group;
     }
 
     /**

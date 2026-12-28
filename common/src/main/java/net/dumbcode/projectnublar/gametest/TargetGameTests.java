@@ -42,8 +42,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.registry.SBLMemoryTypes;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,7 +66,7 @@ public final class TargetGameTests {
     /** The morning of day 0: outside the sleep windows of all six species for each whole test. */
     private static final long MORNING = 1_000L;
 
-    private static final BlockPos HUNTER_POS = new BlockPos(8, FLOOR_Y, 12);
+    static final BlockPos HUNTER_POS = new BlockPos(8, FLOOR_Y, 12);
 
     /** 6 blocks from the hunter. */
     private static final BlockPos PREY_POS = new BlockPos(14, FLOOR_Y, 12);
@@ -72,7 +74,7 @@ public final class TargetGameTests {
     private static final BlockPos LATE_PREY_POS = new BlockPos(12, FLOOR_Y, 17);
 
     /** The middle of an electric fence that runs from north to south. */
-    private static final BlockPos WIRE_POS = new BlockPos(13, FLOOR_Y, 12);
+    static final BlockPos WIRE_POS = new BlockPos(13, FLOOR_Y, 12);
 
     private static final long DAY_TICKS = 24_000L;
 
@@ -775,7 +777,7 @@ public final class TargetGameTests {
                             pig.setHealth(WEAK_HEALTH);
                             assertWalks(helper, hunter, pig, true, 1);
                             DinoNeedsUtils.setCurrentHunger(hunter, STARVING);
-                            assertWalks(helper, hunter, pig, true, 0);
+                            assertWalks(helper, hunter, pig, true, 1);
                         })
                 .thenSucceed();
     }
@@ -857,8 +859,9 @@ public final class TargetGameTests {
     }
 
     /**
-     * The hunter starves and stands at the wires, with a cow behind them. The cow goes away in the
-     * middle of the attack on the fence: the attack pose ends with it, and the fence stays whole.
+     * The hunter stands at the wires, with a cow behind them. Nothing in the game gives an animal
+     * the wish to break a fence, so the test gives it. The cow goes away in the middle of the
+     * attack on the fence: the attack pose ends with it, and the fence stays whole.
      */
     public static void aHunterThatLosesItsPreyAtAFenceEndsItsAttackPose(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
@@ -874,8 +877,12 @@ public final class TargetGameTests {
                     hunter[0].setPos(wire.add(-1.1, 0, 0));
                 })
                 .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stopWalking(hunter[0]))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(hunter[0].isAttacking(), "it does not attack the fence"))
+                .thenWaitUntil(() -> {
+                    if (!hunter[0].isAttacking()) {
+                        sendAtWire(helper, hunter[0], cow);
+                        helper.fail("it does not attack the fence");
+                    }
+                })
                 .thenExecuteAfter(
                         5,
                         () -> {
@@ -896,16 +903,25 @@ public final class TargetGameTests {
                 .thenSucceed();
     }
 
+    /** Gives the hunter its prey, the wish to break a fence and the place of one wire. */
+    private static void sendAtWire(GameTestHelper helper, Dinosaur hunter, Mob prey) {
+        BrainUtil.setTargetOfEntity(hunter, prey);
+        BrainUtil.setMemory(hunter, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
+        BrainUtil.setMemory(
+                hunter,
+                SBLMemoryTypes.NEARBY_BLOCKS.get(),
+                List.of(new BlockInWorld(helper.getLevel(), helper.absolutePos(WIRE_POS), true)));
+    }
+
     /**
-     * Meat falls after the last look of the sensors, so the hunter picks its prey behind the wires
-     * and then sees the meat: no hunt starts, and no wish to break the fence is left. With the meat
-     * gone the hunt starts with the wish. Then the cow stands on the hunter's side, and the next
-     * hunt takes an old wish away. The hunter sees between the wires; a post would hide the cow.
+     * Meat falls after the last look of the sensors, so the hunter picks its prey and then sees the
+     * meat: no hunt starts. With the meat gone the hunt starts. Neither gives a hunter that starves
+     * beside a fence the wish to break it.
      */
     public static void aHuntThatDoesNotStartLeavesNoWishToBreakAFence(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         placeElectricFence(helper);
-        Mob cow = spawnStillCow(helper, WIRE_POS.east(3));
+        Mob cow = spawnStillCow(helper, HUNTER_POS.east(3));
         Dinosaur[] hunter = new Dinosaur[1];
         ItemEntity[] beef = new ItemEntity[1];
         NearestVisibleLivingEntities[] lastSeen = new NearestVisibleLivingEntities[1];
@@ -927,26 +943,11 @@ public final class TargetGameTests {
                         SCAN_TICKS / 2,
                         () -> {
                             assertNoTargets(helper, List.of(hunter[0]));
-                            assertWantsToBreakAFence(helper, hunter[0], false);
+                            assertNoWishToBreakAFence(helper, hunter[0]);
                         })
                 .thenExecute(() -> beef[0].discard())
                 .thenWaitUntil(() -> assertTargets(helper, hunter[0], cow))
-                .thenExecute(() -> {
-                    assertWantsToBreakAFence(helper, hunter[0], true);
-                    cow.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(HUNTER_POS.east(3))));
-                    BrainUtil.setMemory(hunter[0], MemoryModuleType.NEAREST_ATTACKABLE, cow);
-                    BrainUtil.clearMemory(hunter[0], MemoryModuleType.ATTACK_TARGET);
-                })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(hunter[0].huntTarget() == null, "the hunt is not over"))
-                .thenExecute(() -> {
-                    // Only now: the end of a hunt takes its own wish away.
-                    BrainUtil.setMemory(
-                            hunter[0], MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
-                    BrainUtil.clearMemory(hunter[0], MemoryModuleType.NEAREST_ATTACKABLE);
-                })
-                .thenWaitUntil(() -> assertTargets(helper, hunter[0], cow))
-                .thenExecute(() -> assertWantsToBreakAFence(helper, hunter[0], false))
+                .thenExecute(() -> assertNoWishToBreakAFence(helper, hunter[0]))
                 .thenSucceed();
     }
 
@@ -963,16 +964,14 @@ public final class TargetGameTests {
         helper.assertTrue(isNew && seen != null && seen.contains(prey), "no new list with " + prey);
     }
 
-    private static void assertWantsToBreakAFence(
-            GameTestHelper helper, Dinosaur hunter, boolean expected) {
-        helper.assertValueEqual(
+    static void assertNoWishToBreakAFence(GameTestHelper helper, Dinosaur hunter) {
+        helper.assertFalse(
                 BrainUtil.hasMemory(hunter, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get()),
-                expected,
-                "the wish to break a fence");
+                "it wants to break a fence");
     }
 
     /** Two posts and the wires between them, as a player makes them. */
-    private static void placeElectricFence(GameTestHelper helper) {
+    static void placeElectricFence(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
         player.setItemInHand(
                 InteractionHand.MAIN_HAND, new ItemStack(ItemInit.WIRE_SPOOL.get(), 64));
@@ -997,12 +996,12 @@ public final class TargetGameTests {
     }
 
     /** The save of the wires in one block, which says of each whether it is broken. */
-    private static CompoundTag saveWire(GameTestHelper helper) {
+    static CompoundTag saveWire(GameTestHelper helper) {
         return helper.getBlockEntity(WIRE_POS, BlockEntityElectricFence.class)
                 .saveCustomOnly(helper.getLevel().registryAccess());
     }
 
-    private static void stopWalking(Dinosaur animal) {
+    static void stopWalking(Dinosaur animal) {
         animal.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
     }
 

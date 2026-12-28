@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Lifecycle;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.ByteArrayInputStream;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -20,6 +22,7 @@ import net.dumbcode.projectnublar.data.ReloadHooks;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PreyRules;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LargeCarnivoreFight;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -35,6 +38,9 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.AbstractPackResources;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackType;
@@ -42,6 +48,7 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.tags.TagLoader;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -93,6 +100,20 @@ public final class PreyGameTests {
     private static final float HUNGRY = 50F;
 
     private static final float STARVING = 0F;
+
+    /** The share of the hunger bar at which an animal is hungry, and far from starving. */
+    private static final float HUNGRY_SHARE = 0.5F;
+
+    /** How long a test watches a hunter that starves: twenty scans of the entity sensor. */
+    private static final int LONG_WATCH_TICKS = 400;
+
+    /** A hunter trusts a player whose reputation is above 50. */
+    private static final int TRUSTED = 60;
+
+    /** Gives a player a threat of 562: more than ten times that of a wounded Velociraptor. */
+    private static final float TOUGH_HEALTH = 400F;
+
+    private static final float WOUNDED_HEALTH = 1F;
 
     /** How long a test watches that no target comes: five scans of the 20-tick entity sensor. */
     private static final int WATCH_TICKS = 100;
@@ -539,6 +560,105 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Only a Tyrannosaurus hunts its own species, and only while it starves. The other one of its
+     * pair is no family. The stranger that comes later is of no group, so it is prey.
+     */
+    public static void aStarvingTyrannosaurusSparesItsPackMate(GameTestHelper helper) {
+        removeLeftovers(helper);
+        Dinosaur mate =
+                GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
+        Dinosaur hunter = spawnHunter(helper, HUNTER_POS);
+        formPack(helper, List.of(hunter, mate));
+        helper.assertFalse(hunter.isFamily(mate), "the two are family");
+        Dinosaur[] stranger = new Dinosaur[1];
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stand(hunter, STARVING))
+                .thenExecuteFor(LONG_WATCH_TICKS, () -> assertStarvesInPeace(helper, hunter))
+                .thenExecute(() -> {
+                    HerdScenes.assertOneHerd(helper, List.of(hunter, mate));
+                    stranger[0] =
+                            GrowthGameTests.spawn(
+                                    helper, EntityInit.TYRANNOSAURUS_REX.get(), LATE_PREY_POS, 1);
+                })
+                .thenWaitUntil(() -> assertHunts(helper, hunter, stranger[0]))
+                .thenSucceed();
+    }
+
+    // Prey behind a fence, and a player that the hunter trusts.
+
+    /** It sees the cow between the wires. With one wire gone it hunts the cow. */
+    public static void aStarvingHunterLeavesPreyBehindAFence(GameTestHelper helper) {
+        Dinosaur hunter = spawnRaptorAtFence(helper);
+        Mob cow = spawnPrey(helper, EntityTypes.COW, TargetGameTests.WIRE_POS.east(3));
+        leavesItUntilTheFenceIsOpen(helper, hunter, cow);
+    }
+
+    /** The trust protects no player from a hunter that starves; the fence does. */
+    public static void aStarvingHunterLeavesATrustedPlayerBehindAFence(GameTestHelper helper) {
+        Dinosaur hunter = spawnRaptorAtFence(helper);
+        Player player = joinTrustedPlayer(helper, hunter, TargetGameTests.WIRE_POS.east(3));
+        leavesItUntilTheFenceIsOpen(helper, hunter, player);
+    }
+
+    private static void leavesItUntilTheFenceIsOpen(
+            GameTestHelper helper, Dinosaur hunter, LivingEntity prey) {
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stand(hunter, STARVING))
+                .thenExecuteFor(LONG_WATCH_TICKS, () -> assertStarvesInPeace(helper, hunter))
+                .thenExecute(() -> helper.setBlock(TargetGameTests.WIRE_POS, Blocks.AIR))
+                .thenWaitUntil(() -> assertHunts(helper, hunter, prey))
+                .thenSucceed();
+    }
+
+    /** It is hungry, but it does not starve. The cow that comes later is hunted. */
+    public static void aFedHunterSparesATrustedPlayer(GameTestHelper helper) {
+        Dinosaur hunter = spawnRaptor(helper, HUNTER_POS);
+        joinTrustedPlayer(helper, hunter, PREY_POS);
+        Mob[] cow = new Mob[1];
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stand(hunter, HUNGRY_SHARE))
+                .thenExecuteFor(LONG_WATCH_TICKS, () -> assertHuntsNothing(helper, hunter))
+                .thenExecute(() -> cow[0] = spawnPrey(helper, EntityTypes.COW, LATE_PREY_POS))
+                .thenWaitUntil(() -> assertHunts(helper, hunter, cow[0]))
+                .thenSucceed();
+    }
+
+    /** It hunts the player as soon as he is the weaker one. */
+    public static void aStarvingWeakHunterSparesATrustedPlayer(GameTestHelper helper) {
+        Dinosaur hunter = spawnRaptor(helper, HUNTER_POS);
+        Player player = joinTrustedPlayer(helper, hunter, PREY_POS);
+        float health = player.getHealth();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            stand(hunter, STARVING);
+                            hunter.setHealth(WOUNDED_HEALTH);
+                            setToughness(player, TOUGH_HEALTH);
+                        })
+                .thenExecuteFor(
+                        LONG_WATCH_TICKS,
+                        () -> {
+                            assertStarvesInPeace(helper, hunter);
+                            helper.assertFalse(
+                                    hunter.isStrongEnoughFor(player),
+                                    "the player is weaker, so this proves nothing");
+                        })
+                .thenExecute(() -> setToughness(player, health))
+                .thenWaitUntil(() -> assertHunts(helper, hunter, player))
+                .thenSucceed();
+    }
+
+    public static void aStarvingStrongHunterTakesATrustedPlayerInTheOpen(GameTestHelper helper) {
+        Dinosaur hunter = spawnRaptor(helper, HUNTER_POS);
+        Player player = joinTrustedPlayer(helper, hunter, PREY_POS);
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stand(hunter, STARVING))
+                .thenWaitUntil(() -> assertHunts(helper, hunter, player))
+                .thenSucceed();
+    }
+
     /** The empty bar ends a hunt only. */
     public static void theFightOfTwoTyrannosaurusDoesNotEndAtAnEmptyBar(GameTestHelper helper) {
         removeLeftovers(helper);
@@ -581,6 +701,54 @@ public final class PreyGameTests {
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), pos, 1);
         hunter.setNoAi(false);
         return hunter;
+    }
+
+    /** An adult Velociraptor with its AI, on a morning and with no other animal near. */
+    private static Dinosaur spawnRaptor(GameTestHelper helper, BlockPos pos) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        removeLeftovers(helper);
+        helper.setTime(MORNING);
+        Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, 1);
+        hunter.setNoAi(false);
+        return hunter;
+    }
+
+    /** The hunter of {@link #spawnRaptor}, on the west side of an electric fence with no power. */
+    private static Dinosaur spawnRaptorAtFence(GameTestHelper helper) {
+        TargetGameTests.placeElectricFence(helper);
+        return spawnRaptor(helper, TargetGameTests.HUNTER_POS);
+    }
+
+    /** The animal cannot leave its place from now on, and it has this share of its hunger bar. */
+    private static void stand(Dinosaur animal, float hungerShare) {
+        animal.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        DinoNeedsUtils.setCurrentHunger(animal, hungerShare * DinoNeedsUtils.getMaxHunger(animal));
+    }
+
+    /** Makes one group of animals that have none, now. */
+    private static void formPack(GameTestHelper helper, List<Dinosaur> animals) {
+        ServerLevel level = helper.getLevel();
+        for (Dinosaur animal : animals) {
+            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
+        }
+        HerdScenes.assertOneHerd(helper, animals);
+    }
+
+    /** A player of the server in survival mode whom this animal trusts. */
+    private static Player joinTrustedPlayer(GameTestHelper helper, Dinosaur animal, BlockPos pos) {
+        Player player = new ServerTestPlayer(helper, pos);
+        Map<Player, Integer> reputation = new HashMap<>();
+        reputation.put(player, TRUSTED);
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.PLAYER_REPUTATION.get(), reputation);
+        helper.assertValueEqual(
+                animal.getReputationForPlayer(player), TRUSTED, "the reputation of the player");
+        return player;
+    }
+
+    /** Sets the maximum of the health and the health, which counts most in a threat score. */
+    private static void setToughness(LivingEntity entity, float health) {
+        entity.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+        entity.setHealth(health);
     }
 
     /** A Tyrannosaurus with an open feeder at the east end of the arena, not hungry yet. */
@@ -639,6 +807,11 @@ public final class PreyGameTests {
         helper.assertTrue(hunter.isAlive(), "the hunter is dead");
         LivingEntity target = BrainUtil.getTargetOfEntity(hunter);
         helper.assertTrue(target == null, "the hunter has the target " + target);
+    }
+
+    private static void assertStarvesInPeace(GameTestHelper helper, Dinosaur hunter) {
+        assertHuntsNothing(helper, hunter);
+        helper.assertTrue(DinoNeedsUtils.starving(hunter), "the hunter does not starve");
     }
 
     private static void assertHasTarget(
@@ -873,6 +1046,40 @@ public final class PreyGameTests {
                     this.helper.setBlock(pos, Blocks.STONE);
                 }
             }
+        }
+    }
+
+    /**
+     * A player of the server in survival mode, in the world and with no client. He leaves by
+     * himself soon after the end of the test, however it ends.
+     */
+    private static final class ServerTestPlayer extends ServerPlayer {
+        private static final int LEAVE_AFTER_TICKS = 3;
+
+        private int ticksWithoutTest;
+
+        ServerTestPlayer(GameTestHelper helper, BlockPos pos) {
+            super(
+                    helper.getLevel().getServer(),
+                    helper.getLevel(),
+                    new GameProfile(UUID.randomUUID(), "test-prey"),
+                    ClientInformation.createDefault());
+            // The listener's constructor sets itself as the player's connection.
+            new DebugToolGameTests.KeepingListener(this);
+            this.setGameMode(GameType.SURVIVAL);
+            this.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(pos)));
+            helper.getLevel().addNewPlayer(this);
+            helper.onEachTick(() -> this.ticksWithoutTest = 0);
+        }
+
+        @Override
+        public void tick() {
+            this.ticksWithoutTest++;
+            if (this.ticksWithoutTest > LEAVE_AFTER_TICKS) {
+                this.level().removePlayerImmediately(this, Entity.RemovalReason.DISCARDED);
+                return;
+            }
+            super.tick();
         }
     }
 
