@@ -48,6 +48,10 @@ final class EggAssetFilesTest {
     private static final double CRACK_OFFSET = 0.02;
     private static final double EPSILON = 1.0E-6;
     private static final int PIECES = 7;
+
+    /** The pieces that hold a part of the code; each has a twin with no code. */
+    private static final List<Integer> STAMPED_PIECES = List.of(0, 2, 3, 4);
+
     // Alpha bytes of the approved style B cracks before the split, in EGGS and stage order.
     private static final String APPROVED_CRACK_MASK =
             "ea791cc08e4474a890b2681236c2001d770e173ba180b812cfc263ef85c54542";
@@ -81,6 +85,9 @@ final class EggAssetFilesTest {
                 String name = egg + "_piece_" + i + ".json";
                 expected.add("models/egg/" + name);
                 expected.add("items/egg/" + name);
+            }
+            for (int i : STAMPED_PIECES) {
+                expected.add("models/egg/" + egg + "_piece_" + i + "_plain.json");
             }
             expected.add("items/egg/" + egg + ".json");
             expected.add("items/egg/" + egg + "_shell.json");

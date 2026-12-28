@@ -244,10 +244,9 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.input.gameMode(GameType.SPECTATOR);
         scene.look(new AABB(SPOT.add(-2.5, 0, -0.6), SPOT.add(1.5, 2.6, 0.6)), EggScene.FRONT);
         EggPushGameTests.Pass pass =
-                scene.onServer(
-                        level ->
-                                new EggPushGameTests.Pass(
-                                        spawnWalker(level), EggScene.egg(level, egg.id())));
+                scene.onServer(level ->
+                        new EggPushGameTests.Pass(
+                                spawnWalker(level), EggScene.egg(level, egg.id())));
         UUID walker = pass.animalId();
         scene.context.waitFor(client -> client.level.getEntity(walker) instanceof Dinosaur);
         WalkTarget goal = new WalkTarget(SPOT.add(WALK_BLOCKS, 0, 0), WALK_SPEED, 0);

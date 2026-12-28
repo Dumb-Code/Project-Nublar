@@ -916,6 +916,10 @@ public final class GameTestInit {
                 () -> IncubatorLidAndSaveGameTests::aReturnWithNoPowerSurvivesASaveAndAReload);
         TEST_FUNCTIONS.register("areloadedincubatorwithanopenlidplaysnomotion",
                 () -> IncubatorLidAndSaveGameTests::aReloadedIncubatorWithAnOpenLidPlaysNoMotion);
+        TEST_FUNCTIONS.register("areadycreativeeggisstillplain",
+                () -> IncubatorLidAndSaveGameTests::aReadyCreativeEggIsStillPlain);
+        TEST_FUNCTIONS.register("adeadcreativeeggisstillplain",
+                () -> IncubatorLidAndSaveGameTests::aDeadCreativeEggIsStillPlain);
         TEST_FUNCTIONS.register("twoclientcopiesofoneincubatorgivethesamearmandlidatthirtyand144framespersecond",
                 () -> IncubatorLidAndSaveGameTests::twoClientCopiesOfOneIncubatorGiveTheSameArmAndLidAtThirtyAnd144FramesPerSecond);
         // The Incubator's sounds, and its arm in a copy (F1.8 Task 14).
@@ -1307,6 +1311,15 @@ public final class GameTestInit {
                 () -> EggOpeningGameTests::aBabySavedDuringTheOpeningLoadsAsANormalBaby);
         TEST_FUNCTIONS.register("theplacedeggtheshellandthebabyshareoneheading",
                 () -> EggOpeningGameTests::thePlacedEggTheShellAndTheBabyShareOneHeading);
+        TEST_FUNCTIONS.register("acreativeegghasnostamponthebedthegroundandinitsshell",
+                () -> EggOpeningGameTests::aCreativeEggHasNoStampOnTheBedTheGroundAndInItsShell);
+        TEST_FUNCTIONS.register("aprintedeggkeepsitsstampinallthree",
+                () -> EggOpeningGameTests::aPrintedEggKeepsItsStampInAllThree);
+        TEST_FUNCTIONS.register("anoldplacedeggkeepsitsstamp",
+                () -> PlacedEggGameTests::anOldPlacedEggKeepsItsStamp);
+        // F1.15 E4: the push of a placed egg.
+        TEST_FUNCTIONS.register("agallimimuspassrecordsitspush",
+                () -> EggPushGameTests::aGallimimusPassRecordsItsPush);
         // The drive id and the hatch ledger (F1.5 Task 9).
         TEST_FUNCTIONS.register("ahatchreachesitsdrivethenexttimeitisinasequencer",
                 () -> HatchLedgerGameTests::aHatchReachesItsDriveTheNextTimeItIsInASequencer);

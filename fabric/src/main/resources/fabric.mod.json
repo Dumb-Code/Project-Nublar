@@ -135,6 +135,7 @@
             "net.dumbcode.projectnublar.clientgametest.HerdTravelCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CrowdFlatWorldClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.LooksClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.DebugPoseClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DistanceClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleBuildClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleNightClientGameTest",

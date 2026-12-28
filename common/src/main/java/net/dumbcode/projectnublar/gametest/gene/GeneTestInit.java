@@ -407,6 +407,31 @@ public final class GeneTestInit {
      * it once, after {@code ProjectNublar.init()}.
      */
     public static void loadClass() {
+        // The debug pose command (F1.15 T5).
+        TEST_FUNCTIONS.register(
+                "aclipthatthemodellacksisrefused",
+                () -> DebugPoseGameTests::aClipThatTheModelLacksIsRefused);
+        TEST_FUNCTIONS.register(
+                "withnowatchthereisnopreview",
+                () -> DebugPoseGameTests::withNoWatchThereIsNoPreview);
+        TEST_FUNCTIONS.register(
+                "morethansixhundredticksarerefused",
+                () -> DebugPoseGameTests::moreThanSixHundredTicksAreRefused);
+        TEST_FUNCTIONS.register(
+                "aclipwithnolengthneedstheticks",
+                () -> DebugPoseGameTests::aClipWithNoLengthNeedsTheTicks);
+        TEST_FUNCTIONS.register(
+                "thesuggestionsaretheclipnamesofthedrawnmodel",
+                () -> DebugPoseGameTests::theSuggestionsAreTheClipNamesOfTheDrawnModel);
+        TEST_FUNCTIONS.register(
+                "aquotednamewithaspaceisfoundandtheticksareread",
+                () -> DebugPoseGameTests::aQuotedNameWithASpaceIsFoundAndTheTicksAreRead);
+        TEST_FUNCTIONS.register(
+                "apreviewchangesnothingontheserver",
+                () -> DebugPoseGameTests::aPreviewChangesNothingOnTheServer);
+        TEST_FUNCTIONS.register(
+                "onlytheoperatorgetsthepayload",
+                () -> DebugPoseGameTests::onlyTheOperatorGetsThePayload);
         TEST_FUNCTIONS.register();
     }
 }
