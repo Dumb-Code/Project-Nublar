@@ -106,8 +106,13 @@ public final class IncubatorGameTests {
     /** A pane x whose egg would cut the one in the middle, 13.77 px in the model. */
     private static final int NEAR_PX = 60;
 
-    /** A pane x whose egg fits beside the one in the middle. */
-    private static final int LEFT_PX = 16;
+    /**
+     * The pane y of two eggs at {@link IncubatorFixtures#MID_PX}, one behind the other. However the
+     * two lean, a third egg fits at {@link IncubatorFixtures#RIGHT_PX} between them.
+     */
+    private static final int BACK_PY = 35;
+
+    private static final int FRONT_PY = 85;
 
     /** The count of an egg that dies in its next stalled tick, which is the 6,000th. */
     private static final int LAST_STALLED_TICK = 5999;
@@ -696,13 +701,13 @@ public final class IncubatorGameTests {
         var incubator = place(helper, MASTER);
         assertRows(helper, incubator);
         plantMatter(incubator, 2);
-        putEgg(helper, incubator, rexEgg(), MID_PX, MID_PY);
-        putEgg(helper, incubator, rexEgg(), RIGHT_PX, MID_PY);
+        putEgg(helper, incubator, rexEgg(), MID_PX, BACK_PY);
+        putEgg(helper, incubator, rexEgg(), MID_PX, FRONT_PY);
         assertRows(helper, incubator, TaskRow.BAR, TaskRow.BAR);
 
         incubator.queueRolls(new float[] {1, FAILING_ROLL});
         finish(helper, incubator, 2);
-        putEgg(helper, incubator, rexEgg(), LEFT_PX, MID_PY);
+        putEgg(helper, incubator, rexEgg(), RIGHT_PX, MID_PY);
         assertRows(helper, incubator, TaskRow.DONE, TaskRow.FAILED, TaskRow.BAR);
 
         incubator.removeItem(0, 1);
