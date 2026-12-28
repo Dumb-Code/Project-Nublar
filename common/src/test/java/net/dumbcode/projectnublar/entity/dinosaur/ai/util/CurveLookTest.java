@@ -1,0 +1,372 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.pathfinder.Path;
+import org.junit.jupiter.api.Test;
+
+/** The work of a look: what it skips and what it does in one tick, on the fakes of the planner. */
+class CurveLookTest {
+
+    /** Radius, seconds of a calm half turn and run of the adults (design, section 4). */
+    private static final double[][] ADULTS = {
+        {5, 4, 6.5}, {4, 6, 4.0}, {6, 9.5, 2.9}, {2.5, 2.5, 8.6}, {2, 1.4, 7.5}, {2.5, 2.7, 6.3}
+    };
+
+    @Test
+    void noCurveLeadsInsideTheCircle() {
+        for (double[] adult : ADULTS) {
+            Limits limits =
+                    new Limits(adult[0], Math.PI / (adult[1] * 20), 0.17, 0.01, 0.01, 0.0279);
+            for (double pace : new double[] {0.0279, adult[2] / 40, adult[2] / 20}) {
+                CurveLook.Walk walk = new CurveLook.Walk(pace, false, limits);
+                Pose from = new Pose(0, 0, 0, pace, 0);
+                int inside = 0;
+                for (double x = 0; x <= 20; x += 0.5) {
+                    for (double z = -8; z <= 12; z += 0.5) {
+                        if (CurveLook.isInsideTheCircle(from, x, z, walk)) {
+                            inside++;
+                            String place = adult[0] + " at " + pace + " to " + x + ", " + z;
+                            assertNull(
+                                    CurveStep.curveTo(
+                                            from, x, z, Double.NaN, pace, pace, limits, false),
+                                    place);
+                        }
+                    }
+                }
+                // Four places in each square block of the circle.
+                double circle = Math.max(limits.radius(), pace / limits.calmRate());
+                assertTrue(inside > 0.6 * 4 * Math.PI * circle * circle, "only " + inside);
+            }
+        }
+    }
+
+    @Test
+    void curvesThatArePlayedOverSeveralTicksGiveTheSameChoice() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            Path[] paths = {
+                WalkPlannerTest.path(0, -10),
+                WalkPlannerTest.path(3, 0, 6, 0, 6, 9, 0, 9, 0, 20),
+                WalkPlannerTest.path(5, 5, -5, 5, -5, -5)
+            };
+            for (Path path : paths) {
+                WalkPlannerTest.Scene noLimit =
+                        new WalkPlannerTest.Scene(
+                                species,
+                                species.run,
+                                WalkPlannerTest.NO_LIMIT,
+                                WalkPlannerTest.NO_LIMIT);
+                noLimit.body.posts.add(new BlockPos(3, 0, 6));
+                noLimit.planner.adopt(path, 0);
+                noLimit.tickToCurve();
+                WalkPlannerTest.Scene scene =
+                        new WalkPlannerTest.Scene(species, species.run, 64, 1);
+                scene.body.posts.add(new BlockPos(3, 0, 6));
+                scene.planner.adopt(path, 0);
+                assertTrue(scene.tickToCurve() > 1);
+                assertEquals(noLimit.planner.curve(), scene.planner.curve(), species.name());
+            }
+        }
+    }
+
+    @Test
+    void aDeadEndEndsTheLookSoon() {
+        // A path of 60 places has 240 candidates. Tested one by one they take over 800 ticks.
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            for (int z = -3; z <= 4; z++) {
+                scene.body.posts.add(new BlockPos(-2, 0, z));
+                scene.body.posts.add(new BlockPos(2, 0, z));
+            }
+            scene.body.posts.add(new BlockPos(0, 0, 4));
+            int[] places = new int[120];
+            for (int i = 0; i < 60; i++) {
+                places[2 * i + 1] = -i - 3;
+            }
+            scene.planner.adopt(WalkPlannerTest.path(places), 0);
+            int ticks = 0;
+            while (scene.route.failed.isEmpty()) {
+                scene.planner.tick();
+                assertNull(scene.planner.curve());
+                assertTrue(++ticks < 200, species.name());
+            }
+        }
+    }
+
+    @Test
+    void theRecordTellsTheWorkAndTheReasons() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.BRACHIOSAURUS;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        scene.planner.recordLooks(true);
+        scene.body.posts.add(new BlockPos(0, 0, -5));
+        scene.planner.adopt(WalkPlannerTest.path(0, -10), 0);
+        int ticks = scene.tickToCurve();
+        CurveLook.LookRecord looks = scene.planner.looks();
+        assertEquals(ticks, looks.ticks());
+        assertEquals(ticks, looks.worstTicks());
+        assertTrue(looks.worstIntervals() > WalkPlanner.TESTS_PER_TICK);
+        assertTrue(looks.toString().contains(looks.worstIntervals() + " intervals"));
+    }
+
+    @Test
+    void aFarGapInAWallIsNoLongLook() {
+        // The goal lies behind a wall, straight ahead, and the path leads through a gap 40 blocks
+        // along it. Each place behind the wall is near and closed.
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            for (int x = -30; x < 39; x++) {
+                scene.body.posts.add(new BlockPos(x, 0, 12));
+            }
+            int[] places = new int[2 * 100];
+            for (int i = 0; i < 100; i++) {
+                places[2 * i] = i < 6 ? 0 : i < 46 ? i - 6 : i < 60 ? 40 : 99 - i;
+                places[2 * i + 1] = i < 6 ? i : i < 46 ? 6 : i < 60 ? i - 40 : 19;
+            }
+            scene.planner.adopt(WalkPlannerTest.path(places), 0);
+            int ticks = scene.tickToCurve();
+            assertTrue(ticks < 40, species + " stood for " + ticks);
+        }
+    }
+
+    @Test
+    void aDirectPlaceThatMovesOnIsWalkedTo() {
+        // To a place behind it a Brachiosaurus has a curve of more than 64 tests.
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.BRACHIOSAURUS;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        double z = -3.5;
+        for (int i = 0; i < 1200; i++) {
+            z -= i < 1000 ? 0.05 : 0;
+            scene.planner.direct(0.5, 0, z, 1);
+            scene.planner.tick();
+        }
+        assertEquals(z, scene.body.pose().z(), 10);
+    }
+
+    @Test
+    void aDirectPlaceThatStopsIsNotOverrun() {
+        // It runs away, slower than the animal, and stops when the animal can still brake.
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            Limits limits = species.limits;
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.run);
+            double braking = species.run * species.run / (2 * limits.brake());
+            double z = 10.5;
+            boolean isStanding = false;
+            for (int i = 0; i < 1500; i++) {
+                isStanding |= z - scene.body.pose().z() < braking + 1;
+                z += isStanding ? 0 : 0.75 * species.run;
+                scene.planner.direct(0.5, 0, z, 1);
+                scene.planner.tick();
+                assertTrue(scene.body.pose().z() < z + 0.5, species + " overran it");
+            }
+            assertTrue(isStanding);
+            // This body stands still when nothing drives it; a real one brakes to its rest.
+            Pose end = scene.body.pose();
+            double rest = end.z() + end.speed() * end.speed() / (2 * limits.brake());
+            assertEquals(z, rest, 0.5, species.name());
+        }
+    }
+
+    @Test
+    void aDirectPlaceThatComesNearerAndStopsIsNotOverrun() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.run);
+            meetPlaceThatStops(scene, species.name());
+        }
+        WalkPlannerTest.Scene young = young();
+        young.body.pace = 0.16;
+        meetPlaceThatStops(young, "young");
+    }
+
+    /** A place comes towards the body and stops 2 blocks beyond its braking distance. */
+    private static void meetPlaceThatStops(WalkPlannerTest.Scene scene, String name) {
+        double brake = scene.body.limits.brake();
+        double z = 40.5;
+        boolean isStanding = false;
+        for (int i = 0; i < 1000; i++) {
+            Pose pose = scene.body.pose();
+            isStanding |= z - pose.z() < pose.speed() * pose.speed() / (2 * brake) + 2;
+            z -= isStanding ? 0 : 0.1;
+            scene.planner.direct(0.5, 0, z, 1);
+            scene.planner.tick();
+        }
+        assertTrue(isStanding);
+        Pose end = scene.body.pose();
+        assertEquals(z, end.z() + end.speed() * end.speed() / (2 * brake), 0.5, name);
+    }
+
+    @Test
+    void aDirectPlaceThatMovedOnceIsNotOverrun() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.run);
+            for (int i = 0; i < 1000; i++) {
+                scene.planner.direct(0.5, 0, i == 0 ? 10.5 : 20.5, 1);
+                scene.planner.tick();
+            }
+            Pose end = scene.body.pose();
+            double rest = end.z() + end.speed() * end.speed() / (2 * species.limits.brake());
+            assertEquals(20.5, rest, 0.5, species.name());
+        }
+    }
+
+    @Test
+    void aNearDirectPlaceThatTremblesIsWalkedTo() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.BRACHIOSAURUS;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        for (int i = 0; i < 100; i++) {
+            scene.planner.direct(i % 2 == 0 ? 0.1 : 0.9, 0, -1.5, 1);
+            scene.planner.tick();
+        }
+        assertTrue(scene.body.pose().z() > 1, "still at " + scene.body.pose());
+    }
+
+    @Test
+    void aDirectPlaceThatMovedALittleIsReached() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            walkToPlaceThatMoved(scene, species.name());
+        }
+        walkToPlaceThatMoved(young(), "young");
+    }
+
+    /** Returns a young Triceratops: radius 2, half a turn in 5 seconds, stroll 1.4 (design, 4). */
+    private static WalkPlannerTest.Scene young() {
+        WalkPlannerTest.Scene young =
+                new WalkPlannerTest.Scene(WalkPlannerTest.Species.TRICERATOPS, 0.07);
+        young.body.limits =
+                new Limits(2, Math.PI / 100, Math.toRadians(10), 3.6 / 400, 5.0 / 400, 0.0279);
+        return young;
+    }
+
+    @Test
+    void aDirectPlaceIsFollowedInAnyRhythm() {
+        for (int every : new int[] {1, 2, 5, 10}) {
+            for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+                follow(new WalkPlannerTest.Scene(species, species.stroll), every, species.name());
+            }
+            follow(young(), every, "young");
+        }
+    }
+
+    /** Follows a place that begins 4 blocks behind the body and moves on by 0.05 in a tick. */
+    private static void follow(WalkPlannerTest.Scene scene, int every, String name) {
+        double z = -3.5;
+        for (int i = 0; i < 1000; i++) {
+            z -= i % every == 0 ? 0.05 * every : 0;
+            scene.planner.direct(0.5, 0, z, 1);
+            scene.planner.tick();
+        }
+        Pose end = scene.body.pose();
+        double left = Math.hypot(end.x() - 0.5, end.z() - z);
+        assertTrue(left < 15, name + ", each " + every + " ticks: " + left + " blocks behind");
+    }
+
+    private static void walkToPlaceThatMoved(WalkPlannerTest.Scene scene, String name) {
+        double x = 0.5;
+        for (int i = 0; i < 1500; i++) {
+            x = i < 20 ? 0.5 : 1.4;
+            scene.planner.direct(x, 0, 15.5, 1);
+            scene.planner.tick();
+        }
+        Pose end = scene.body.pose();
+        assertTrue(Math.hypot(end.x() - x, end.z() - 15.5) <= 0.5, name + " ends at " + end);
+    }
+
+    @Test
+    void aFarDirectPlaceAtFullPaceIsFollowed() {
+        for (WalkPlannerTest.Species species :
+                new WalkPlannerTest.Species[] {
+                    WalkPlannerTest.Species.TRICERATOPS, WalkPlannerTest.Species.BRACHIOSAURUS
+                }) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.run);
+            for (int i = 1; i <= 600; i++) {
+                scene.planner.direct(0.5, 0, 20.5 + i * species.run, 1);
+                scene.planner.tick();
+            }
+            double way = scene.body.pose().z() - 0.5;
+            assertTrue(way > 0.8 * 600 * species.run, species + " came " + way + " blocks far");
+        }
+    }
+
+    @Test
+    void aLineUpComesBeforeTheNearerPlaces() {
+        // From places near the gate, and from places with the gate 24 and more places ahead.
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            for (int start = 0; start < 60; start++) {
+                int x = start % 15 * 2 - 14;
+                int row = start / 15;
+                lineUp(
+                        species,
+                        new Pose(x + 0.5, -7.5 - 3 * row, start, 0, 0),
+                        WalkPlannerTest.path(
+                                x, -8 - 3 * row, x, -3 * row / 2, x / 2, 4, 0, 6, 0, 8, 0, 14));
+                int first = -16 - 3 * row;
+                int[] places = new int[2 * (15 - first)];
+                for (int i = 0; i < places.length / 2; i++) {
+                    places[2 * i] = Integer.signum(x) * Math.max(0, Math.abs(x) - i);
+                    places[2 * i + 1] = first + i;
+                }
+                lineUp(
+                        species,
+                        new Pose(x + 0.5, first + 0.5, start, 0, 0),
+                        WalkPlannerTest.path(places));
+            }
+        }
+    }
+
+    /** Walks through a gate in a wall at z = 8, if the way onto its line is free. */
+    private static void lineUp(WalkPlannerTest.Species species, Pose from, Path path) {
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        scene.body.pose = from;
+        for (int side = 2; side < 60; side++) {
+            scene.body.posts.add(new BlockPos(-side, 0, 8));
+            scene.body.posts.add(new BlockPos(side, 0, 8));
+        }
+        scene.route.passPoint = new BlockPos(0, 0, 8);
+        scene.route.lineYaw = 0;
+        scene.planner.adopt(path, 0);
+        if (canLineUp(scene, species)) {
+            scene.tickToCurve();
+            assertTrue(scene.planner.isLiningUp(), species + " from " + from);
+            scene.walk(path);
+        }
+    }
+
+    private static boolean canLineUp(WalkPlannerTest.Scene scene, WalkPlannerTest.Species species) {
+        Curve line =
+                CurveStep.curveTo(
+                        scene.body.pose, 0.5, 8.5, 0, species.stroll, 0, species.limits, false);
+        return line != null
+                && WalkPlannerTest.play(line, species.limits).stream()
+                        .noneMatch(pose -> scene.body.overlaps(pose, 0.2));
+    }
+
+    @Test
+    void aWayOnThatIsClosedIsLookedForOnce() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.TYRANNOSAURUS;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        for (int z = 0; z <= 24; z++) {
+            scene.body.posts.add(new BlockPos(-3, 0, z));
+            scene.body.posts.add(new BlockPos(3, 0, z));
+        }
+        for (int x = -2; x <= 2; x++) {
+            scene.body.posts.add(new BlockPos(x, 0, 24));
+        }
+        scene.planner.adopt(WalkPlannerTest.path(0, 20, 20, 20), 0);
+        scene.tickToCurve();
+        int before = scene.body.tests;
+        int ticks = 0;
+        while (scene.planner.curve() != null) {
+            scene.planner.tick();
+            ticks++;
+        }
+        assertEquals(20.5, scene.body.pose.z(), 0.5);
+        // Some 11 tests per tick for the braking distance, and one look.
+        assertTrue(scene.body.tests - before < 20 * ticks, scene.body.tests + " in " + ticks);
+    }
+}

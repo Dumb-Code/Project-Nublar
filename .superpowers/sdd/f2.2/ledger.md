@@ -139,3 +139,10 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - 7,323 unit tests, 0 failed. 900 server GameTests on Fabric (the classes that W1 changed): 17 fail, and the same 17 fail on 885d908de without W1. F1.15 has the list. Left out: 7 that F1.15 names as failing.
 - NeoForge GameTests: not run for W1, they come with W3.
 - W3 has started in a worktree of its own (Opus, xhigh). W2 is built and in review.
+
+### W9, done 2026-12-28
+
+- 4 review rounds in all, by one fresh Opus. Last round: closed, with one condition (a standing request is exact at once when it is near), built with its test.
+- 65 tests of its own. In the reviewer's walks: no body in a block, no step without a test, no walk without an arrival or a failed corner. Gate starts that fail though a free line-up exists: 0 / 8 / 6 / 0 / 0 / 0 of 120 each (Tyrannosaurus, Triceratops, Brachiosaurus, Gallimimus, Velociraptor, Dilophosaurus); 16 / 41 / 35 / 14 / 0 / 5 before the last rounds.
+- Full run with W1 and F1.15's second part: 7,388 unit tests, 0 failed; both loaders compile; the style check passes.
+- The plan's text of W9 to W12 is corrected to what the reviews found.
