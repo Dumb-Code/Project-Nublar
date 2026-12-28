@@ -76,6 +76,9 @@ final class PowerLines {
 
     private final NetworkStep.Live liveStep = new NetworkStep.Live();
 
+    /** The result of {@link #linesOf}: a line that waits is looked at in each tick. */
+    private final List<Line> linesOfRecord = new ArrayList<>();
+
     /** The position that the current read uses; never kept past one read. */
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
@@ -975,9 +978,12 @@ final class PowerLines {
                         changed, absent, owed, generatorTicks, userNear, record.waitedTicks()));
     }
 
-    /** Returns the lines that the members of {@code record} are on, each once. */
+    /**
+     * Returns the lines that the members of {@code record} are on, each once, up to the next call.
+     */
     private List<Line> linesOf(LineRecord record) {
-        List<Line> found = new ArrayList<>();
+        List<Line> found = this.linesOfRecord;
+        found.clear();
         for (LineRecord.Member member : record.members()) {
             Line line = this.lineByMember.get(member.pos());
             if (line != null && !found.contains(line)) {
