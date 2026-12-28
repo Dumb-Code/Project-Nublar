@@ -265,11 +265,14 @@ public final class AwayLineBehindGameTests {
                                         for (int i = 0; i < 3; i++) {
                                             setLoaded(this.lab, i, false);
                                         }
-                                        for (BlockEntity part : this.placed) {
-                                            this.helper.assertTrue(
-                                                    part.isRemoved(), "still in memory: " + part);
-                                        }
-                                    }));
+                                    }))
+                    // The server takes a chunk out of the memory only in a tick with time left, and
+                    // a chunkWait leaves none.
+                    .thenWaitUntil(() -> {
+                        for (BlockEntity part : this.placed) {
+                            this.helper.assertTrue(part.isRemoved(), "still in memory: " + part);
+                        }
+                    });
         }
 
         void comeBackWithNoMiddle(GameTestSequence sequence) {

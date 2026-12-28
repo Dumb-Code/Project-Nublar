@@ -436,11 +436,14 @@ public final class LineRecordGameTests {
                                     for (int i = 0; i < placed.length; i++) {
                                         setLoaded(lab, i, false);
                                     }
-                                    for (BlockEntity part : placed) {
-                                        helper.assertTrue(
-                                                part.isRemoved(), "still in memory: " + part);
-                                    }
                                 }))
+                // The server takes a chunk out of the memory only in a tick with time left, and a
+                // chunkWait leaves none.
+                .thenWaitUntil(() -> {
+                    for (BlockEntity part : placed) {
+                        helper.assertTrue(part.isRemoved(), "still in memory: " + part);
+                    }
+                })
                 .thenWaitUntil(
                         chunkWait(
                                 helper,
