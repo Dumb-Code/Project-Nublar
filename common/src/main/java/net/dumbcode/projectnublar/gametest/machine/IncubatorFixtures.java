@@ -341,7 +341,7 @@ public final class IncubatorFixtures {
     }
 
     /** Fills the bed with the nine eggs of five models that the fit rule was measured with. */
-    static void fillBed(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static void fillBed(GameTestHelper helper, IncubatorBlockEntity incubator) {
         fillBed(helper, incubator, EGG_PLACES);
     }
 
@@ -393,7 +393,7 @@ public final class IncubatorFixtures {
     }
 
     /** Puts leaves in the slot and runs the ticks in which all that fit go into the gauge. */
-    static void takeIn(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
+    public static void takeIn(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
         plantMatter(incubator, count);
         for (int i = 0; i < count; i++) {
             tick(helper, incubator);
@@ -554,7 +554,7 @@ public final class IncubatorFixtures {
     }
 
     /** Sets the wait for a turn of the eggs in the places 0, 1 and so on, in ticks. */
-    static void setTurnWaits(
+    public static void setTurnWaits(
             GameTestHelper helper, IncubatorBlockEntity incubator, int... waitTicks) {
         editSave(
                 helper,

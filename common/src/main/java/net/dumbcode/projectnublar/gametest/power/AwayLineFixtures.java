@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.api.AwayMember;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -217,7 +218,7 @@ public final class AwayLineFixtures {
 
     /**
      * Returns true when a member's line has a record, the last feed was in the present tick, and
-     * every member is loaded and did that tick too.
+     * every member that is not behind is loaded and did that tick too.
      */
     static boolean owesNothing(ServerLevel level, BlockPos member) {
         long now = level.getGameTime();
@@ -226,6 +227,9 @@ public final class AwayLineFixtures {
             return false;
         }
         for (LineRecord.Member known : record.members()) {
+            if (known.behind()) {
+                continue;
+            }
             BlockPos pos = BlockPos.of(known.pos());
             if (!level.isLoaded(pos)
                     || !(level.getBlockEntity(pos) instanceof AwayMember found)
@@ -234,6 +238,14 @@ public final class AwayLineFixtures {
             }
         }
         return record.fedTo() == now;
+    }
+
+    /** Fails unless the line of the member at the absolute place has the verdict now. */
+    static void assertVerdict(GameTestHelper helper, BlockPos member, Verdict expected) {
+        helper.assertValueEqual(
+                PowerNetworkManager.get(helper.getLevel()).verdictAt(member),
+                expected,
+                "the verdict for " + member);
     }
 
     private static LineRecord recordAt(ServerLevel level, BlockPos member) {
@@ -513,8 +525,8 @@ public final class AwayLineFixtures {
         }
 
         /**
-         * Returns true when the line's last feed was in the present tick, and every member is
-         * loaded and did that tick too.
+         * Returns true when the line's last feed was in the present tick, and every member that is
+         * not behind is loaded and did that tick too.
          */
         public boolean owesNothing() {
             return AwayLineFixtures.owesNothing(this.level, this.generator);

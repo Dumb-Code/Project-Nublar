@@ -988,21 +988,21 @@ public final class GeneratorGameTests {
                 "the last stick was lost");
 
         // The stick finishes on this tick. The next save must distinguish this from idle.
-        long now = helper.getLevel().getGameTime();
-        burning.putLong("last_burn_game_time", now - 199);
+        burning.putInt("burn_ticks_left", 1);
         loaded.read(burning);
         loaded.step();
         CompoundTag between = loaded.save();
         helper.assertValueEqual(loaded.burnTicksLeft(), 0, "last tick of the stick");
         helper.assertTrue(between.getCompoundOrEmpty("projectnublar")
                 .getBooleanOr("burning", false), "lost the last burning tick");
-        between.putLong("last_burn_game_time", now - 5);
+        // A save that is read into a generator of the world brings no time away.
+        between.putLong("last_burn_game_time", helper.getLevel().getGameTime() - 5);
         AdvancedBase resumed = new AdvancedBase(helper);
         resumed.read(between);
         resumed.step();
-        helper.assertValueEqual(resumed.burnTicksLeft(), 3195, "coal after five ticks");
-        helper.assertValueEqual(resumed.buffer().getEnergy(), 2400,
-                "only the three present ticks made FE");
+        helper.assertValueEqual(resumed.burnTicksLeft(), 3199, "coal after its first tick");
+        helper.assertValueEqual(resumed.buffer().getEnergy(),
+                between.getIntOr("energy", -1) + 800, "one tick's FE more than the save held");
         helper.assertValueEqual(resumed.save().getCompoundOrEmpty("projectnublar")
                 .getCompoundOrEmpty("future").getIntOr("value", -1), 42, "unknown value");
         helper.succeed();

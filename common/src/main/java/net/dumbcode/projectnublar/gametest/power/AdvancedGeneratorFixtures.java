@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -374,9 +375,23 @@ public record AdvancedGeneratorFixtures(
         assertState(State.ON);
     }
 
+    /**
+     * Sets the generator's line back by some ticks and replays them at once, so the next tick is a
+     * live one. The line must be whole and must have fed.
+     */
     void ageBurnClock(int ticks) {
+        var level = helper.getLevel();
+        var manager = PowerNetworkManager.get(level);
+        BlockPos pos = core.getBlockPos();
+        manager.setBackForTests(pos, ticks);
+        manager.settleForTests(pos, level.getGameTime());
+        AwayLineFixtures.hold(level, pos, false);
+    }
+
+    /** Leaves the lit item this many ticks to burn, through the save. */
+    void burnTicksLeft(int ticks) {
         CompoundTag tag = save();
-        tag.putLong("last_burn_game_time", helper.getLevel().getGameTime() - ticks);
+        tag.putInt("burn_ticks_left", ticks);
         GridMemoryFixtures.load(helper, core, tag);
     }
 

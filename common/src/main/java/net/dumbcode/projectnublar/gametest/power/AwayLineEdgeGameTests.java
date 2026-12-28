@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.assertVerdict;
 import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.assertWithinOneTick;
 import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.setLoaded;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR_Y;
@@ -101,10 +102,6 @@ public final class AwayLineEdgeGameTests {
 
     private static PowerNetworkManager manager(GameTestHelper helper) {
         return PowerNetworkManager.get(helper.getLevel());
-    }
-
-    private static void assertVerdict(GameTestHelper helper, BlockPos member, Verdict expected) {
-        helper.assertValueEqual(manager(helper).verdictAt(member), expected, "the verdict");
     }
 
     private static void assertAtWork(GameTestHelper helper, Lab... labs) {

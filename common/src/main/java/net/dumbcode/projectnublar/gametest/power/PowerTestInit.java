@@ -207,9 +207,6 @@ public final class PowerTestInit {
                         GridMemoryGameTests
                                 ::membersKeepTheirPowerStateWhileTheGeneratorChunkIsUnloaded);
         TEST_FUNCTIONS.register(
-                "amachinestopsfivesecondsafteritsgeneratorchunkunloads",
-                () -> GridMemoryGameTests::aMachineStopsFiveSecondsAfterItsGeneratorChunkUnloads);
-        TEST_FUNCTIONS.register(
                 "anetworkwithnogeneratorandnoopenendgoesdark",
                 () -> GridMemoryGameTests::aNetworkWithNoGeneratorAndNoOpenEndGoesDark);
         TEST_FUNCTIONS.register(

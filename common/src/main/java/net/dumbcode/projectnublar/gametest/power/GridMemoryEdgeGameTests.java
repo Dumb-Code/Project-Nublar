@@ -7,13 +7,17 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.fillB
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.load;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
+import static net.dumbcode.projectnublar.power.rule.LineWait.SETTLE_WAIT_TICKS;
 
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
+import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetwork;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -28,15 +32,15 @@ import net.minecraft.world.level.block.state.BlockState;
  * GameTests of the edges of grid memory (F1.11 Task 7, review fix rounds 1 and 2): a consumer that
  * a rebuild leaves on no network goes unpowered, but one at the edge of a chunk that went away
  * keeps its flag; a full, powered consumer that loads from a save drains again; and a network whose
- * generator is away never trips (plan decision 29), so its loaded side shares the supply of the
- * generator that ticks. {@link PowerTestInit} registers the bodies, and {@code ModGameTestProvider}
- * writes their test instances.
+ * generator is away never trips (plan decision 29): after the wait of its line, its loaded side
+ * shares the supply of the generator that ticks. {@link PowerTestInit} registers the bodies, and
+ * {@code ModGameTestProvider} writes their test instances.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 100 for {@code
  * aconsumerleftonnonetworkgoesunpowered} (a few ticks to fill, then 2 + 37 ticks); 60 for {@code
  * afullpoweredconsumerfromasavedrainsagain} (a few ticks to fill, then 3 ticks); 1200 for {@code
  * anetworkwithanawaygeneratordoesnottrip} (the chunks load and the machines start, the away chunk
- * goes, then about 5 + 20 ticks, and the away chunk loads again); 200 for {@code
+ * goes, then about 400 + 5 + 20 ticks, and the away chunk loads again); 200 for {@code
  * aconsumeratanunloadedchunkedgekeepsitsflag} (the chunks load and the consumer fills, the away
  * chunk goes, then 2 ticks, and the away chunk loads again).
  */
@@ -61,8 +65,8 @@ public final class GridMemoryEdgeGameTests {
     /** How long the mixed test watches the machines share the supply. */
     private static final int SHARE_WATCH_TICKS = 20;
 
-    /** Cobblestone in each machine: two runs, more than the test lasts. */
-    private static final int MACHINE_COBBLESTONE = 2;
+    /** Cobblestone in each machine: 1,600 ticks of work, more than the test lasts. */
+    private static final int MACHINE_COBBLESTONE = 8;
 
     /**
      * The region of the mixed test ({@link GridMemoryFixtures#regionChunk}); {@link
@@ -152,18 +156,22 @@ public final class GridMemoryEdgeGameTests {
 
     /**
      * A network whose generator is away never trips (plan decision 29): a run with a generator at
-     * each end, both burning coal, and 13 working Test Machines south of the run's first conduits.
-     * The test lets the far generator's chunk go, then places a 14th machine, so the network
-     * computes its sums while the far generator is away: the machines' draw is more than the home
-     * generator's output. For 20 ticks the home generator is not tripped, the network is powered
-     * and not in grid memory, every machine works every tick, and the machines share the home
-     * generator's output: their energy drops each tick by exactly their draw less that output.
+     * each end, both burning coal, and 14 working Test Machines south of the run's first conduits,
+     * which draw more than one generator gives. The test lets the far generator's chunk go. The
+     * line does not feed for 400 ticks. Then it replays them without the far generator: the
+     * machines get all of the home generator's output for each tick, and it does not trip. In the
+     * 20 live ticks after it the home generator is not tripped, the network is powered and not in
+     * grid memory, every machine works every tick from its buffer, and the machines share the
+     * output: their energy drops each tick by exactly their draw less that output.
      */
     public static void aNetworkWithAnAwayGeneratorDoesNotTrip(GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, MIXED_REGION, UNLOADED_CHUNKS_APART);
         GeneratorBlockEntity[] home = new GeneratorBlockEntity[1];
         TestMachineBlockEntity[] machines = new TestMachineBlockEntity[MACHINES];
         ShareWatch[] watch = new ShareWatch[1];
+        long[] lastFeed = new long[1];
+        long[] deliveredFe = new long[1];
+        boolean[] fedEarly = new boolean[1];
 
         helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
@@ -172,17 +180,38 @@ public final class GridMemoryEdgeGameTests {
                     run.placeGenerator().setItem(0, new ItemStack(Items.COAL));
                     home[0] = run.placeHomeGenerator();
                     home[0].setItem(0, new ItemStack(Items.COAL));
-                    for (int i = 0; i < MACHINES - 1; i++) {
+                    for (int i = 0; i < MACHINES; i++) {
                         machines[i] = placeWorkingMachine(run, i);
                     }
                 })
-                .thenWaitUntil(() -> assertWorking(helper, machines, MACHINES - 1))
+                .thenWaitUntil(() -> assertWorking(helper, machines))
                 .thenExecute(() -> run.setAwayForced(false))
                 .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> {
-                    machines[MACHINES - 1] = placeWorkingMachine(run, MACHINES - 1);
+                    lastFeed[0] = lastFeedOf(run, home[0]);
+                    deliveredFe[0] = deliveredFe(machines);
                 })
-                .thenWaitUntil(() -> assertWorking(helper, machines, MACHINES))
+                .thenWaitUntil(() -> {
+                    fedEarly[0] |=
+                            run.level.getGameTime() - lastFeed[0] < SETTLE_WAIT_TICKS
+                                    && lastFeedOf(run, home[0]) != lastFeed[0];
+                    helper.assertTrue(
+                            AwayLineFixtures.owesNothing(run.level, home[0].getBlockPos()),
+                            "the line still waits");
+                })
+                .thenExecute(() -> {
+                    helper.assertFalse(fedEarly[0], "the line fed before 400 ticks");
+                    assertNotTripped(helper, run, home[0]);
+                    helper.assertValueEqual(
+                            deliveredFe(machines) - deliveredFe[0],
+                            (run.level.getGameTime() - lastFeed[0])
+                                    * NublarConfig.basicOutputFePerTick(),
+                            "FE for the machines since the far generator's last tick");
+                    for (TestMachineBlockEntity machine : machines) {
+                        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+                    }
+                })
+                .thenWaitUntil(() -> assertWorking(helper, machines))
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
@@ -204,6 +233,25 @@ public final class GridMemoryEdgeGameTests {
                     run.clear(0, null);
                 })
                 .thenSucceed();
+    }
+
+    /** Returns the game time of the last feed of the generator's line; fails with no record. */
+    private static long lastFeedOf(SplitRun run, GeneratorBlockEntity generator) {
+        LineRecord record = PowerNetworkManager.get(run.level).recordAt(generator.getBlockPos());
+        run.helper.assertTrue(record != null, "the line has no record");
+        return record.fedTo();
+    }
+
+    /** Returns the FE that the machines hold and the FE that their work used. */
+    private static long deliveredFe(TestMachineBlockEntity[] machines) {
+        long sum = 0;
+        for (TestMachineBlockEntity machine : machines) {
+            sum +=
+                    machine.storedFe()
+                            + PowerFlowFixtures.work(machine)
+                                    * NublarConfig.machineBaseDrawFePerTick();
+        }
+        return sum;
     }
 
     /**
@@ -253,8 +301,11 @@ public final class GridMemoryEdgeGameTests {
     }
 
     /**
-     * The near generator and its consumer are in the away chunk. While it is unloaded the network
-     * still knows the consumer's contact, and only the home generator offers power.
+     * A generator at each end of a run, and a consumer beside the far end's one. That generator is
+     * switched off and empty when its chunk goes with the consumer. The home generator has no user
+     * near it, so its line waits with no limit. When the chunk is back, only the home generator
+     * offers power, and the loss at the consumer is that of the whole run. With the generator
+     * beside it on again, the consumer has no loss.
      */
     public static void withTheNearGeneratorAwayTheFarGeneratorsLineCounts(GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, LOSS_REGION, UNLOADED_CHUNKS_APART);
@@ -270,26 +321,41 @@ public final class GridMemoryEdgeGameTests {
                     run.placeConsumer(run.runLength());
                 })
                 .thenWaitUntil(() -> assertBothOffering(run, consumer))
-                .thenExecute(() -> run.setAwayForced(false))
+                .thenExecute(() -> {
+                    run.generator().setSwitchedOn(false);
+                    run.generator().getEnergyStorage().setEnergy(0);
+                    run.setAwayForced(false);
+                })
                 .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecuteAfter(
                         1,
                         () -> {
                             run.assertAwayNotLoaded();
-                            helper.assertValueEqual(
-                                    far[0].lastTickGameTime(),
-                                    run.level.getGameTime(),
-                                    "last home generator tick");
-                            assertLineLoss(run, consumer, run.runLength() * 25);
+                            AwayLineFixtures.assertVerdict(
+                                    helper, far[0].getBlockPos(), Verdict.WAIT);
+                            helper.assertTrue(
+                                    far[0].lastTickGameTime() < run.level.getGameTime(),
+                                    "the home generator does not wait");
                             run.setAwayForced(true);
                         })
-                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
-                .thenWaitUntil(chunkWait(helper, () -> assertBothOffering(run, consumer)))
+                .thenWaitUntil(
+                        chunkWait(helper, () -> assertOnlyFarOffering(run, far[0], consumer)))
+                .thenExecute(() -> run.generator().setSwitchedOn(true))
+                .thenWaitUntil(() -> assertBothOffering(run, consumer))
                 .thenExecute(() -> {
                     run.level.setBlockAndUpdate(consumer, Blocks.AIR.defaultBlockState());
                     run.clear(0, null);
                 })
                 .thenSucceed();
+    }
+
+    private static void assertOnlyFarOffering(
+            SplitRun run, GeneratorBlockEntity far, BlockPos consumer) {
+        run.assertAllLoaded();
+        run.helper.assertTrue(
+                AwayLineFixtures.owesNothing(run.level, far.getBlockPos()),
+                "the line still owes time");
+        assertLineLoss(run, consumer, run.runLength() * 25);
     }
 
     private static void assertBothOffering(SplitRun run, BlockPos consumer) {
@@ -361,10 +427,9 @@ public final class GridMemoryEdgeGameTests {
                 which + " is not full and powered: " + consumer.energyFe() + " FE");
     }
 
-    /** Fails unless the first {@code count} machines work and are powered. */
-    private static void assertWorking(
-            GameTestHelper helper, TestMachineBlockEntity[] machines, int count) {
-        for (int i = 0; i < count; i++) {
+    /** Fails unless each machine works and is powered. */
+    private static void assertWorking(GameTestHelper helper, TestMachineBlockEntity[] machines) {
+        for (int i = 0; i < machines.length; i++) {
             helper.assertTrue(
                     machines[i].isActive() && machines[i].isPowered(),
                     "machine " + i + " does not work yet");
@@ -373,8 +438,7 @@ public final class GridMemoryEdgeGameTests {
 
     /**
      * Fails unless the home generator is not tripped and burns, and the run's network is powered
-     * and not in grid memory. (A member that joins while the far generator is away builds the
-     * network again without it: an open network whose only generator is the home one.)
+     * and not in grid memory.
      */
     private static void assertNotTripped(
             GameTestHelper helper, SplitRun run, GeneratorBlockEntity home) {

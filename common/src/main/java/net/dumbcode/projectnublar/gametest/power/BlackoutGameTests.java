@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -571,6 +572,7 @@ public final class BlackoutGameTests {
                 .thenExecute(() -> {
                     run.assertAwayNotLoaded();
                     var after = loadedMachine(helper, before[0]);
+                    AwayLineFixtures.assertVerdict(helper, after.getBlockPos(), Verdict.WAIT);
                     assertLine(helper, after, "lit");
                     assertLit(helper, after);
                     assertFull(helper, after);
@@ -694,6 +696,8 @@ public final class BlackoutGameTests {
                         125,
                         () -> {
                             helper.assertTrue(run.assertNetwork().holdsGridMemory(), "memory lost");
+                            AwayLineFixtures.assertVerdict(
+                                    helper, machine[0].getBlockPos(), Verdict.WAIT);
                             assertLine(helper, machine[0], "dark");
                             assertDark(helper, machine[0]);
                             assertRoomForOneFe(helper, machine[0]);

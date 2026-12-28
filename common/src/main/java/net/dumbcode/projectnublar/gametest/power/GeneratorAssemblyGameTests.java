@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -559,7 +560,10 @@ public final class GeneratorAssemblyGameTests {
                             "no live line to the Sequencer");
                     lit.run();
                 })
-                .thenExecute(() -> helper.getLevel().removeBlock(generator.getBlockPos(), false))
+                .thenExecute(() -> {
+                    helper.getLevel().removeBlock(generator.getBlockPos(), false);
+                    AwayLineFixtures.assertVerdict(helper, machine.getBlockPos(), Verdict.DROP);
+                })
                 .thenExecuteAfter(
                         1,
                         () -> {
