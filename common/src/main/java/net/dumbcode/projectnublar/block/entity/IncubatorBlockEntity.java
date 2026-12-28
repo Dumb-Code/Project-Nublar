@@ -345,13 +345,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     @Override
     public void setChanged() {
         super.setChanged();
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel)) {
             return;
         }
         for (int place = 0; place < EGG_PLACES; place++) {
             // The count too: one egg incubates, and a stack of eggs does not.
             if (!ItemStack.matches(eggStack(place), known[place])) {
-                stackChanged(place, server.getGameTime());
+                stackChanged(place);
             }
         }
     }
@@ -376,9 +376,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return getItem(SLOT_FIRST_EGG + place);
     }
 
-    private void stackChanged(int place, long gameTime) {
+    private void stackChanged(int place) {
         // First: the arm lets go of the egg that was there, not of the one that comes.
-        arm.placeChanged(place, gameTime);
+        arm.placeChanged(place, motionTime());
         // Update the other eggs before this place knows its new egg.
         refreshEggTimes();
         readStack(place);
@@ -485,7 +485,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         if (spot == null) {
             return false;
         }
-        arm.eggMoved(place, player.level().getGameTime());
+        arm.eggMoved(place, motionTime());
         bed[place].spot = spot;
         bed[place].drawSpin(player.level().getRandom());
         markSyncDirty();

@@ -72,6 +72,13 @@ final class FaultSmoke {
         this.backPuffDue = true;
     }
 
+    /** Drops every puff still to come. */
+    void clear() {
+        this.powerLostAt = NO_LOSS;
+        this.lossPuffsDone = 0;
+        this.backPuffDue = false;
+    }
+
     /** Returns true while a puff is still to come. */
     boolean pending() {
         return this.backPuffDue || this.powerLostAt != NO_LOSS;

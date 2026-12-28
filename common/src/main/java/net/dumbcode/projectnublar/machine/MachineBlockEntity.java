@@ -1684,13 +1684,29 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     private void work(Level level) {
-        if (this.heldForTests || (!this.cellsChecked && !finishLoad(level))) {
+        if (waits() || (!this.cellsChecked && !finishLoad(level))) {
             return;
         }
         long now = level.getGameTime();
         doTick(level, now);
         this.awayClock = now;
         this.lastDoneTick = now;
+    }
+
+    /** Returns true while the machine may not tick, because its line is not whole. */
+    private boolean waits() {
+        return this.heldForTests;
+    }
+
+    /**
+     * Returns the game time at which the machine's motions stand: that of its last tick while it
+     * waits, else that of the level. A motion that a player starts in the wait begins there, and
+     * the clock takes it along when the wait ends.
+     */
+    protected final long motionTime() {
+        return waits()
+                ? this.awayClock
+                : Objects.requireNonNull(this.level, "level").getGameTime();
     }
 
     /**
@@ -1769,7 +1785,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     @Override
     public final void raiseAwayClock(long gameTime) {
-        if (gameTime > this.awayClock) {
+        if (this.awayClock != NO_CLOCK && gameTime > this.awayClock) {
             moveAwayClock(gameTime);
         }
     }
@@ -1783,6 +1799,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         long before = this.awayClock;
         this.awayClock = gameTime;
         if (before != NO_CLOCK && gameTime > before) {
+            // The puffs go by the game time, so all that were still to come would come at once.
+            this.faultSmoke.clear();
             awayClockJumped(before, gameTime - before);
         }
     }

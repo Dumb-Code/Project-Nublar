@@ -1,12 +1,17 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.DUE;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.FIRST_TURN;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertNear;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertRests;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.now;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.pose;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.reach;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withEggs;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withRex;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.RIGHT_PX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECOND;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.FLOOR_Y;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assemble;
@@ -14,6 +19,7 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertProgress;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.fillInput;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.holdsKey;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.savedAndLoaded;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.RETURN;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.TURN;
@@ -24,6 +30,7 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
+import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
@@ -32,6 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -83,6 +91,7 @@ public final class MachineAwayGameTests {
     /** Only a tick that ran says so. A clock that is set, forward or back, is no tick. */
     public static void didTickIsSetOnlyByATick(GameTestHelper helper) {
         TestMachineBlockEntity machine = assemble(helper, MACHINE);
+        machine.raiseAwayClock(now(helper));
         helper.assertValueEqual(machine.awayClock(), NO_CLOCK, "the clock of a new machine");
         helper.startSequence()
                 .thenExecuteAfter(
@@ -328,6 +337,114 @@ public final class MachineAwayGameTests {
                 incubator.lid().heightPx(now + 5_000, 0),
                 lid.heightPx(now, 0),
                 "the height of the lid");
+    }
+
+    /**
+     * A player takes the egg that the arm turns, or moves it, while the Incubator waits. The arm
+     * goes back from where it stood. When the wait ends, 100 ticks later, the way back takes its 65
+     * ticks, and the arm comes for the next egg 75 ticks after the end of the wait.
+     */
+    public static void anEggTakenInTheWaitSendsTheArmBackFromWhereItStood(GameTestHelper helper) {
+        IncubatorBlockEntity taken = withEggs(helper, MASTER, DUE + 1, DUE);
+        IncubatorBlockEntity moved = withEggs(helper, SECOND, DUE + 1, DUE);
+        ServerPlayer player = makeMenuPlayer(helper, SECOND);
+        long[] times = new long[2];
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    reach(helper, taken, TURN, 1, 120);
+                    reach(helper, moved, TURN, 1, 120);
+                })
+                .thenExecute(() -> {
+                    times[0] = now(helper);
+                    taken.setHeldForTests(true);
+                    moved.setHeldForTests(true);
+                })
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            ArmFrame stood = pose(taken.armEvent(), times[0]);
+                            helper.assertFalse(taken.removeItem(0, 1).isEmpty(), "no egg");
+                            assertGoesBack(helper, taken, times[0], stood);
+
+                            stood = pose(moved.armEvent(), times[0]);
+                            helper.assertTrue(
+                                    moved.moveEgg(player, 0, RIGHT_PX, MID_PY), "no move");
+                            assertGoesBack(helper, moved, times[0], stood);
+                        })
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            times[1] = now(helper);
+                            for (IncubatorBlockEntity incubator : List.of(taken, moved)) {
+                                incubator.skipAway(times[1]);
+                                incubator.setHeldForTests(false);
+                                helper.assertValueEqual(
+                                        incubator.armEvent().startGameTime(),
+                                        times[1],
+                                        "the start of the way back after the wait");
+                            }
+                        })
+                .thenExecuteAfter(
+                        ArmTimeline.RETURN_TICKS - 1,
+                        () -> {
+                            helper.assertValueEqual(taken.armEvent().kind(), RETURN, "the arm");
+                            helper.assertValueEqual(moved.armEvent().kind(), RETURN, "the arm");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertRests(helper, taken);
+                            assertRests(helper, moved);
+                        })
+                .thenExecuteAfter(
+                        ArmTimeline.SEARCH_AFTER_RETURN_TICKS - ArmTimeline.RETURN_TICKS - 1,
+                        () -> {
+                            assertRests(helper, taken);
+                            assertRests(helper, moved);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            reach(helper, taken, TURN, 1, 0);
+                            reach(helper, moved, TURN, 1, 0);
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertGoesBack(
+            GameTestHelper helper, IncubatorBlockEntity incubator, long heldAt, ArmFrame stood) {
+        ArmEvent back = incubator.armEvent();
+        helper.assertValueEqual(back.kind(), RETURN, "the arm");
+        helper.assertValueEqual(back.startGameTime(), heldAt, "the start of the way back");
+        assertNear(helper, back.from().x(), stood.x, "the hand's x");
+        assertNear(helper, back.from().y(), stood.y, "the hand's y");
+        assertNear(helper, back.from().z(), stood.z, "the hand's z");
+    }
+
+    /**
+     * A machine that loses its power puffs three times in 20 ticks. When a wait comes after the
+     * first puff and is given up, the other two do not come at once.
+     */
+    public static void aWaitDropsTheSmokeThatWasStillToCome(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, MACHINE);
+        fillInput(machine, 1);
+        machine.getEnergyStorage().setEnergy(0);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(machine.puffs(), 1, "puffs"))
+                .thenExecute(() -> machine.setHeldForTests(true))
+                .thenExecuteAfter(
+                        50,
+                        () -> {
+                            machine.skipAway(now(helper));
+                            machine.setHeldForTests(false);
+                        })
+                .thenExecuteAfter(
+                        30,
+                        () -> {
+                            helper.assertTrue(machine.isDark(), "it has power");
+                            helper.assertValueEqual(machine.puffs(), 1, "puffs after the wait");
+                        })
+                .thenSucceed();
     }
 
     // A save in the middle.

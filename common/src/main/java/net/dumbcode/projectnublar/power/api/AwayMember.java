@@ -39,7 +39,8 @@ public interface AwayMember {
 
     /**
      * Moves the clock forward and keeps the credit: the line ran without the block. Does nothing
-     * for a clock at or after {@code gameTime}.
+     * for a clock at or after {@code gameTime}, nor for {@link #NO_CLOCK}: a block with no clock
+     * owes no time, and a raise would make it owe the time from {@code gameTime} on.
      */
     void raiseAwayClock(long gameTime);
 
