@@ -709,10 +709,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return clipTicks > 0 ? clipTicks + DEATH_CLIP_LEAD_TICKS : DEATH_TICKS_WITHOUT_CLIP;
     }
 
-    /** The ticks in which this animal gets up: the length of the clip that its model has for it, or a fixed time. */
+    /**
+     * The ticks in which this animal gets up: the blend into the clip that its model has for it and
+     * the whole clip, or a fixed time.
+     */
     int getUpTicks() {
         int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.GET_UP);
-        return clipTicks > 0 ? clipTicks : GET_UP_TICKS_WITHOUT_CLIP;
+        return clipTicks > 0
+                ? AnimationChoice.blendTicks(null, AnimationChoice.GET_UP) + clipTicks
+                : GET_UP_TICKS_WITHOUT_CLIP;
     }
 
     /**

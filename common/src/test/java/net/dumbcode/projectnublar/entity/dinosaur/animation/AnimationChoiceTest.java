@@ -243,9 +243,13 @@ class AnimationChoiceTest {
         }
         entries.put(AnimationChoice.FLINCH, 2);
         entries.put(AnimationChoice.ATTACK, 2);
-        // The server counts one blend into a death, whatever the animal did before.
+        // The server's time for a fright and for a death does not know what the animal did before.
         Set<AnimationChoice> ownEntry =
-                Set.of(AnimationChoice.FLINCH, AnimationChoice.ATTACK, AnimationChoice.DEAD);
+                Set.of(
+                        AnimationChoice.FLINCH,
+                        AnimationChoice.ATTACK,
+                        AnimationChoice.STARTLED,
+                        AnimationChoice.DEAD);
 
         for (AnimationChoice to : AnimationChoice.values()) {
             int entry = entries.get(to);

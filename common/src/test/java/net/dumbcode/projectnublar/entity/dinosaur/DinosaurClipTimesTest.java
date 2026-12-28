@@ -25,12 +25,15 @@ class DinosaurClipTimesTest {
         TestBootstrap.ensure();
     }
 
-    /** The clip of the Brachiosaurus lasts 7 seconds, and that of the Tyrannosaurus 3.38. */
+    /**
+     * The blend of 10 ticks and the clip, which lasts 7 seconds for the Brachiosaurus and 3.38 for
+     * the Tyrannosaurus.
+     */
     @Test
     void anAnimalGetsUpInTheTimeOfTheClipOfItsModel() {
-        assertEquals(140, getUpTicksOf("brachiosaurus_sorna"));
-        assertEquals(140, getUpTicksOf("brachiosaurus"));
-        assertEquals(68, getUpTicksOf("tyrannosaurus_rex"));
+        assertEquals(150, getUpTicksOf("brachiosaurus_sorna"));
+        assertEquals(150, getUpTicksOf("brachiosaurus"));
+        assertEquals(78, getUpTicksOf("tyrannosaurus_rex"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("velociraptor_sorna"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("velociraptor"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("triceratops"), "its clip has no length");

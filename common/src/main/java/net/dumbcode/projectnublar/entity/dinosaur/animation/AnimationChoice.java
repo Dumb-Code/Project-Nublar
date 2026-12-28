@@ -119,15 +119,15 @@ public enum AnimationChoice {
      * of their two entries ({@link #entryTicks}). So a head that takes 10 ticks down to the water
      * takes 10 ticks up again.
      * <p>
-     * A hit, a bite and a death have their own entry after every state. The first two must not lag,
-     * and the server counts that one blend for each death
-     * ({@code Dinosaur.DEATH_CLIP_LEAD_TICKS}).
+     * A hit, a bite, a fright and a death have their own entry after every state. The first two
+     * must not lag. The server gives the last two a time that knows nothing of the state before
+     * them, so a longer blend would cut the end of the clip.
      *
      * @param from the state whose clip played last, or null when none did
      * @param to   the state whose clip starts
      */
     public static int blendTicks(@Nullable AnimationChoice from, AnimationChoice to) {
-        boolean hasItsOwn = to == FLINCH || to == ATTACK || to == DEAD;
+        boolean hasItsOwn = to == FLINCH || to == ATTACK || to == STARTLED || to == DEAD;
         return from == null || hasItsOwn ? to.entryTicks : Math.max(from.entryTicks, to.entryTicks);
     }
 
