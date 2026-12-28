@@ -78,7 +78,7 @@ final class EggsInNest {
 
     /**
      * Works out the lid, the arm and the eggs of this frame from the synced values. While the
-     * Incubator waits for its line, all of them stand.
+     * Incubator waits for its line, all of them stand, and only an open screen moves the lid.
      */
     void sample(IncubatorBlockEntity machine, long now, float partOfNow, boolean moving) {
         long gameTime = machine.poseTime(now);
@@ -86,6 +86,8 @@ final class EggsInNest {
         ArmEvent event = machine.armEvent();
         if (moving) {
             samplePose(event, machine.lid(), gameTime, partialTick);
+            long lidTime = machine.lidTime(now);
+            lidPx = machine.lid().heightPx(lidTime, lidTime == now ? partOfNow : 0);
         }
 
         boolean assembled = machine.isAssembled();

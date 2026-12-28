@@ -263,14 +263,25 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns the game time for the pose of the arm, of the lid and of an egg that the arm holds.
-     * Every reader of {@link #armEvent} and {@link #lid} on a client takes its time from here.
+     * Returns the game time for the pose of the arm and of an egg that the arm holds. Every reader
+     * of {@link #armEvent} on a client takes its time from here.
      *
      * @param gameTime the game time of the level
      */
     public long poseTime(long gameTime) {
         long heldAt = poseHeldAt();
         return heldAt == NO_CLOCK ? gameTime : heldAt;
+    }
+
+    /**
+     * Returns the game time for the height of the {@link #lid}: that of the arm, but the level's
+     * own for a move that a screen began in the wait.
+     *
+     * @param gameTime the game time of the level
+     */
+    public long lidTime(long gameTime) {
+        long armTime = poseTime(gameTime);
+        return lid.flipGameTime() > armTime ? gameTime : armTime;
     }
 
     /**
@@ -790,19 +801,42 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     private void moveArmAndLid(long gameTime, int advanced) {
         boolean firstCheck = !lidReady;
-        if (firstCheck) {
-            // Before the arm moves on: a turn that starts now still waits for the lid.
+        // Before the arm moves on: a turn that starts now still waits for the lid.
+        settleLid(gameTime);
+        arm.tick(gameTime, advanced);
+        LidLift next = lid.flipped(wantsLid(gameTime), gameTime);
+        if (next.up() != lid.up() && !firstCheck) {
+            playLidSound(next.up());
+        }
+        setLid(next);
+    }
+
+    /** Shows the lid with no motion at the first check after a load or a replay. */
+    private void settleLid(long gameTime) {
+        if (!lidReady) {
             lidReady = true;
             arm.endFutureMove(gameTime);
             setLid(LidLift.settled(wantsLid(gameTime)));
         }
-        arm.tick(gameTime, advanced);
-        LidLift next = lid.flipped(wantsLid(gameTime), gameTime);
-        if (next.up() != lid.up() && !firstCheck) {
-            playStateSound(
-                    next.up() ? SoundInit.INCUBATOR_LID_OPEN : SoundInit.INCUBATOR_LID_CLOSE);
+    }
+
+    /**
+     * The arm stands and wants the lid as it did, so only the screen moves the lid. It starts from
+     * where the lid stands and moves in the time of the level.
+     */
+    @Override
+    protected void poseInWait(long gameTime) {
+        long armTime = poseTime(gameTime);
+        settleLid(armTime);
+        boolean up = wantsLid(armTime);
+        if (up != lid.up()) {
+            playLidSound(up);
+            setLid(new LidLift(up, gameTime, lid.ticks(lidTime(gameTime), 0)));
         }
-        setLid(next);
+    }
+
+    private void playLidSound(boolean up) {
+        playStateSound(up ? SoundInit.INCUBATOR_LID_OPEN : SoundInit.INCUBATOR_LID_CLOSE);
     }
 
     private boolean wantsLid(long gameTime) {
@@ -816,11 +850,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
     }
 
-    /** The arm and a lid that moves go on where they stood. */
+    /** The arm and a lid that stood in its move go on where they stood. */
     @Override
     protected void awayClockJumped(long from, long ticks) {
         arm.delay(ticks);
-        if (lid.moving(from)) {
+        if (lid.flipGameTime() <= from && lid.moving(from)) {
             setLid(lid.delayed(ticks));
         }
     }

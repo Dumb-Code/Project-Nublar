@@ -55,8 +55,12 @@ import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.AwayMember.Readiness;
 import net.dumbcode.projectnublar.power.api.PowerLine;
+import net.dumbcode.projectnublar.printer.rule.Blend;
+import net.dumbcode.projectnublar.printer.rule.PrinterPose;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -625,9 +629,134 @@ public final class MachineAwayGameTests {
         assertNear(helper, drawn.z, stood.z, "the hand's z");
         assertNear(
                 helper,
-                client.lid().heightPx(shown, 0),
+                client.lid().heightPx(client.lidTime(now(helper)), 0),
                 server.lid().heightPx(time, 0),
                 "the height of the lid");
+    }
+
+    /**
+     * A player opens the screens of three machines that wait: the lids of the Incubator and of the
+     * Egg Printer lift and the door of the Sequencer swings open, and all shut with the screens.
+     * The save is the same after it, so it cost no work and no time.
+     */
+    public static void anOpenScreenMovesTheLidsAndTheDoorInTheWait(GameTestHelper helper) {
+        BlockPos incubatorPos = new BlockPos(5, FLOOR_Y, 5);
+        BlockPos printerPos = new BlockPos(12, FLOOR_Y, 5);
+        BlockPos sequencerPos = new BlockPos(6, FLOOR_Y, 13);
+        List<MachineBlockEntity> machines =
+                List.of(
+                        IncubatorFixtures.place(helper, incubatorPos),
+                        EggPrinterFixtures.place(helper, printerPos),
+                        SequencerGameTests.placeAssembled(helper, sequencerPos));
+        List<ServerPlayer> players =
+                List.of(
+                        makeMenuPlayer(helper, incubatorPos),
+                        makeMenuPlayer(helper, printerPos),
+                        makeMenuPlayer(helper, sequencerPos));
+        List<CompoundTag> saves = new ArrayList<>();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            for (MachineBlockEntity machine : machines) {
+                                machine.setHeldForTests(true);
+                                saves.add(save(helper, machine));
+                            }
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertOpened(helper, machines, 0);
+                            for (int i = 0; i < machines.size(); i++) {
+                                MachineBlockEntity machine = machines.get(i);
+                                Services.PLATFORM.openMenu(
+                                        players.get(i), machine, machine.getBlockPos());
+                                helper.assertTrue(machine.screenOpen(), "no screen of " + machine);
+                            }
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            var client = clientOf(helper, (IncubatorBlockEntity) machines.get(0));
+                            helper.assertTrue(
+                                    client.lid().moving(client.lidTime(now(helper))),
+                                    "the lid jumped");
+                        })
+                .thenExecuteAfter(
+                        30,
+                        () -> {
+                            assertOpened(helper, machines, 1);
+                            players.forEach(ServerPlayer::closeContainer);
+                        })
+                .thenExecuteAfter(
+                        30,
+                        () -> {
+                            assertOpened(helper, machines, 0);
+                            for (int i = 0; i < machines.size(); i++) {
+                                helper.assertValueEqual(
+                                        save(helper, machines.get(i)),
+                                        saves.get(i),
+                                        "the save after the wait");
+                            }
+                        })
+                .thenSucceed();
+    }
+
+    private static IncubatorBlockEntity clientOf(
+            GameTestHelper helper, IncubatorBlockEntity incubator) {
+        var client = new IncubatorBlockEntity(incubator.getBlockPos(), incubator.getBlockState());
+        read(helper, client, updateTag(helper, incubator));
+        return client;
+    }
+
+    /**
+     * Checks how far a client shows the lids of the Incubator and the Egg Printer and the door of
+     * the Sequencer open, and that the renderer draws the last two exactly while they are.
+     *
+     * @param share 0 for shut, 1 for open
+     */
+    private static void assertOpened(
+            GameTestHelper helper, List<MachineBlockEntity> machines, int share) {
+        long now = now(helper);
+        IncubatorBlockEntity incubator = clientOf(helper, (IncubatorBlockEntity) machines.get(0));
+        assertNear(
+                helper,
+                incubator.lid().heightPx(incubator.lidTime(now), 0),
+                share * LidLift.LIFT_PX,
+                "the lid of the Incubator");
+
+        MachineBlockEntity printer = machines.get(1);
+        var printerClient =
+                new EggPrinterBlockEntity(printer.getBlockPos(), printer.getBlockState());
+        read(helper, printerClient, updateTag(helper, printer));
+        Blend printerLid = printerClient.lidBlend();
+        float target = printerLid.active() ? PrinterPose.LID_OPEN_DEGREES : 0;
+        assertNear(
+                helper,
+                printerLid.value(target, now, 0),
+                share * PrinterPose.LID_OPEN_DEGREES,
+                "the lid of the Egg Printer");
+
+        MachineBlockEntity sequencer = machines.get(2);
+        var door = new SequencerBlockEntity(sequencer.getBlockPos(), sequencer.getBlockState());
+        read(helper, door, updateTag(helper, sequencer));
+        assertNear(
+                helper,
+                DoorSwing.angle(
+                        door.screenOpen(),
+                        door.screenFlipGameTime(),
+                        door.doorAngleAtFlip(),
+                        now,
+                        0),
+                share * DoorSwing.OPEN_ANGLE,
+                "the door of the Sequencer");
+
+        for (MachineBlockEntity machine : List.of(printer, sequencer)) {
+            helper.assertValueEqual(
+                    machine.getBlockState().getValue(MachineBlock.ANIMATED),
+                    share == 1,
+                    "the moving model of the " + machine.definition().name());
+        }
     }
 
     // A save in the middle.

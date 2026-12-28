@@ -1709,8 +1709,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Sends a sync in the first tick of a wait, and later only one that a change asks for, such as
-     * an egg that a player puts in. Each has stopped clocks at the counted progress, so the bars of
-     * a client stand. The flags and the look stay as they are.
+     * an egg that a player puts in or a screen that opens. Each has stopped clocks at the counted
+     * progress, so the bars of a client stand. The flags stay as they are.
      */
     private void showWait(Level level) {
         long now = level.getGameTime();
@@ -1718,10 +1718,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.waitShown = true;
             this.syncDueAt = now;
         }
-        if (now >= this.syncDueAt) {
+        if (this.syncDueAt != NO_SYNC_DUE) {
             stopClocks();
-            sendSync(level);
         }
+        poseInWait(now);
+        showLook(level, now);
+    }
+
+    /**
+     * Moves what an open screen moves, such as a lid, in each tick of a wait, before the look and a
+     * due sync go out. It changes nothing that the machine works with. The base does nothing: it
+     * swings the door itself.
+     *
+     * @param gameTime the game time of the level
+     */
+    protected void poseInWait(long gameTime) {
     }
 
     /**
@@ -1780,19 +1791,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         int endedRuns = doRules();
         List<MachineTask> all = tasks();
-        boolean heldProgress = false;
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
             boolean runEnded = (endedRuns & 1 << i) != 0;
             updateClock(i, task, this.working && task.running(), runEnded, now);
-            if (!task.running() && task.progressTicks() > 0) {
-                heldProgress = true;
-            }
         }
         if (this.working) {
             this.lastWorkGameTime = now;
         }
-        updateEdges(level, now, heldProgress);
+        updateEdges(level, now);
     }
 
     /** Makes the rules dirty after a data load or a load of the server config file. */
@@ -2501,9 +2508,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * It asks for the next tick while one is needed ({@link #staysAwake}). A machine with screens
      * ({@link #hasScreens}) plays {@code powerDown} when its powered flag falls, even at idle. It
      * stays {@code ANIMATED} through the power motion after a powered flag change and, with power,
-     * while a job that does not run holds progress ({@code heldProgress}).
+     * while a job that does not run holds progress ({@link #holdsProgress}).
      */
-    private void updateEdges(Level level, long now, boolean heldProgress) {
+    private void updateEdges(Level level, long now) {
         beforeEdges(now);
         this.edgeChecks++;
         boolean working = this.working;
@@ -2523,11 +2530,29 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.flags = newFlags;
             markSyncDirty();
         }
+        boolean lookMoves = showLook(level, now);
+        sendDuePuffs(level, now);
+        // The next tick must run for a sync that is not due yet, for the end of the look (the
+        // active look, door swing or power motion), for a puff still to come or because the
+        // machine asks. Held progress keeps the renderer until a change to the job or power wakes
+        // the work loop.
+        this.edgesPending = staysAwake(this.syncDueAt != NO_SYNC_DUE, lookMoves,
+                this.faultSmoke.pending(), needsTick(now), countsToDark());
+    }
+
+    /**
+     * Sets the block state to the look of this tick, by the flags as they are, or sends a sync that
+     * is due.
+     *
+     * @return true while the active look, a door swing, the power motion or a pose still has to end
+     */
+    private boolean showLook(Level level, long now) {
+        boolean working = this.working;
         BlockState state = getBlockState();
         boolean assembled = isAssembled();
         boolean staticModel = hasStaticModel();
         boolean screens = staticModel && hasScreens();
-        boolean showHeldProgress = screens && isPowered() && heldProgress;
+        boolean showHeldProgress = screens && isPowered() && holdsProgress();
         boolean turningOff = isDark() && this.darkSinceGameTime != NO_POWER_FLIP
                 && now - this.darkSinceGameTime < ACTIVE_LOOK_TICKS;
         boolean timedLook = animated(assembled, working || turningOff, now, this.lastWorkGameTime)
@@ -2543,16 +2568,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         } else if (now >= this.syncDueAt) {
             sendSync(level);
         }
-        sendDuePuffs(level, now);
-        // The next tick must run for a sync that is not due yet, for the end of the look (the
-        // active look, door swing or power motion), for a puff still to come or because the
-        // machine asks. Held progress keeps the renderer until a change to the job or power wakes
-        // the work loop.
-        boolean lookMoves = staticModel && assembled && !working
+        return staticModel && assembled && !working
                 && (timedLook || DoorSwing.moving(this.screenOpen, this.screenFlipGameTime,
                         this.doorAngleAtFlip, now, 0.0F));
-        this.edgesPending = staysAwake(this.syncDueAt != NO_SYNC_DUE, lookMoves,
-                this.faultSmoke.pending(), needsTick(now), countsToDark());
+    }
+
+    /** Returns true while a job that does not run has progress. */
+    private boolean holdsProgress() {
+        List<MachineTask> all = tasks();
+        for (int i = 0; i < all.size(); i++) {
+            MachineTask task = all.get(i);
+            if (!task.running() && task.progressTicks() > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Returns false for a machine whose model does not fit one block model. */

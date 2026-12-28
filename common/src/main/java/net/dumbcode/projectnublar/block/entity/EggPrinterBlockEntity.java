@@ -459,10 +459,18 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
             // A config reload changed the cost: a run that cannot pay it pauses with its progress.
             markRulesDirty();
         }
-        if (replaying()) {
-            // The rest is look, which the first live tick settles.
-            return;
+        if (!replaying()) {
+            // This is look, which the first live tick after a replay settles.
+            movePose(now);
         }
+    }
+
+    @Override
+    protected void poseInWait(long now) {
+        movePose(now);
+    }
+
+    private void movePose(long now) {
         RunClock clock = clock(EggPrinterMachine.PRINT_TASK);
         boolean printing = live();
         EggShow next = display(printing);
