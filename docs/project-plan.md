@@ -43,7 +43,7 @@ These packages are not done yet. The numbers are the build order: no package wai
 | F1.8 Incubator | Nothing. It is built and waits for the lead's in-game check |
 | F1.12 Lab recipes and advancements | F1.8 |
 | F1.15 The lab works while you are away | F1.8 and your go. Its task plan is written |
-| F2.2 Walking and pathfinding | Nothing. Its scope waits for your review |
+| F2.2 Walking and pathfinding | F1.15. The task plan is ready |
 | F2.3 Behaviour model and gene effects | F2.2 |
 | F2.5 Needs, stress and sleep | F2.2, F2.3 |
 | F2.6 Clip timing and baked poses | F2.3, F2.5 |

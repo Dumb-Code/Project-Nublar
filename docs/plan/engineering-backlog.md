@@ -4524,7 +4524,7 @@ The work order stands in the design, section 7. The rule numbers are those of it
 
 #### Scope: take the herd code out
 
-The steps stand in build order; the new walking above is built between them (design, section 7). After each one the mod builds, its tests run and the game is playable. The old herds work until step 7.
+The herd leaves at the start of the package, completely, before the new walking is built (lead, 2026-12-27): the old herd steering would have to be kept alive through every step after it. The task plan holds the build order: `docs/superpowers/plans/2026-12-27-f2.2-walking-and-pathfinding.md`, W1 to W5. After each task the mod builds, its tests run and the game is playable. The numbers below name the work, not the order.
 
 - [ ] **1. Tests and an old world first.** Save a world with herds from the 0.0.36 build. Give every test of one body a fixture of its own.
   - 55 GameTest classes and helpers import the herd package. 22 more use its test scenes without an import. `HerdGameTests` also holds growth, health and eating tests that stay.
@@ -13921,3 +13921,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-24 (lead: answers during the build of F2.4):** D1120 to D1143. Piebald has four patterns and vitiligo two, a second condition adds its colour on top of the first, the Dilophosaurus has two skin sets, every male Sorna clone has head quills, and herds draw at more than 100 fps at 1440p on Fancy. F2.4 is in `m1/fossil-to-egg`.
 - **2026-12-26 (draft, waits for the lead's review):** M2 in a new order: one animal walks, then lives by its needs, then joins a herd or a pack. F2.2 becomes walking and pathfinding and opens again. New package F2.10 herds and packs. Needs and food move up to F2.5 and F2.9. The marching system of the old F2.2 (wedge, bands, slots, timed journeys, graze spots) is out.
 - **2026-12-27 (lead):** clip timing, body parts, and legs, necks and tails come before food and herds: F2.6, F2.7 and F2.8. Food is F2.9, herds and packs F2.10, attacks F2.11. F2.2 is paths and movement only; strolls, pauses, mood and genes are F2.3. Any dinosaur that can clear a fence may jump it, calm or not, alone or in a herd, power on or off; the jump gene counts (changes D40, D754 and D1119).
+- **2026-12-27 (lead):** the old herd code leaves F2.2 at its start, not at step 7. The task plan of F2.2 is written and checked by Codex.
