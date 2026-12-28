@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Answer;
@@ -20,9 +21,12 @@ import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.SpotChec
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.TimeText;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.UpgradeText;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
+import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
+import net.dumbcode.projectnublar.incubator.rule.HandPose;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorFacts;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorState;
@@ -39,6 +43,11 @@ class IncubatorScreenRulesTest {
     private static final int MID_PX = 58;
 
     private static final int MID_PY = 60;
+
+    /** A place on the way of the egg that the arm turns, and beside the ends of that way. */
+    private static final int WAY_PX = 14;
+
+    private static final int WAY_PY = 54;
 
     private static final int ROUNDS = 5;
     private static final int CALLS = 1000;
@@ -366,11 +375,50 @@ class IncubatorScreenRulesTest {
     void anEggFitsOnlyBesideTheOtherEggs() {
         var check = new SpotCheck(ArmClearance::spotFits);
         var bed = new EggSpot[9];
-        assertTrue(check.fits(MID_PX, MID_PY, EggShapes.ROUND, bed, 0));
-        assertFalse(check.fits(MID_PX, MID_PY, -1, bed, 0), "an egg that the bed refuses");
+        assertTrue(fitsAtRest(check, MID_PX, EggShapes.ROUND, bed, 0));
+        assertFalse(fitsAtRest(check, MID_PX, -1, bed, 0), "an egg that the bed refuses");
         bed[0] = uprightEgg(MID_PX, MID_PY);
-        assertFalse(check.fits(MID_PX, MID_PY, EggShapes.ROUND, bed, 1), "an egg lies there");
-        assertTrue(check.fits(MID_PX + 60, MID_PY, EggShapes.ROUND, bed, 1), "far beside it");
+        assertFalse(fitsAtRest(check, MID_PX, EggShapes.ROUND, bed, 1), "an egg lies there");
+        assertTrue(fitsAtRest(check, MID_PX + 60, EggShapes.ROUND, bed, 1), "far beside it");
+    }
+
+    private static boolean fitsAtRest(SpotCheck check, int px, int shape, EggSpot[] bed, int eggs) {
+        return check.fits(px, MID_PY, shape, bed, eggs, ArmEvent.AT_REST, ArmEvent.NO_PLACE);
+    }
+
+    /**
+     * The server refuses an egg on the way of an egg that the arm swings to a new direction, so the
+     * square is red and the chip says "No room here" until the end of the turn.
+     */
+    @Test
+    void anEggOnTheWayOfATurnHasNoRoomUntilTheTurnEnds() {
+        EggSpot old = EggSpot.of(13.5F, 0, 80, 0, EggShapes.TYRANNOSAURUS);
+        EggSpot next = EggSpot.of(old.x(), old.z(), 47, -60, old.shape());
+        ArmEvent turn = turn(old).endingAt(next, 2);
+        var check = new SpotCheck(ArmClearance::spotFits);
+        EggSpot[] both = {old, next};
+        int none = ArmEvent.NO_PLACE;
+        assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), both, 2, ArmEvent.AT_REST, none));
+
+        EggSpot[] bed = {old};
+        assertFalse(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 1, turn, none), "on the way");
+        assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 0, turn, turn.place()), "a drag");
+        assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), bed, 1, turn(old), none), "in place");
+        ArmEvent back = turn.startReturn(155, HandPose.REST, false);
+        EggSpot[] turned = {next};
+        assertTrue(check.fits(WAY_PX, WAY_PY, old.shape(), turned, 1, back, none), "after it");
+
+        // Nine eggs and a way are more than the rule has room for, so it is not asked.
+        var full = new EggSpot[IncubatorRules.EGG_PLACES];
+        Arrays.fill(full, old);
+        var yes = new SpotCheck((x, z, shape, others, count) -> true);
+        assertFalse(yes.fits(WAY_PX, WAY_PY, old.shape(), full, full.length, turn, none));
+    }
+
+    private static ArmEvent turn(EggSpot egg) {
+        HandPose grip = ArmSolver.grip(egg);
+        float degrees = EggShapes.gripDegrees(egg.shape());
+        return new ArmEvent(ArmEvent.Kind.TURN, 4, 0, 1, HandPose.REST, grip, degrees, 0, 0);
     }
 
     @Test
@@ -408,7 +456,8 @@ class IncubatorScreenRulesTest {
                 new SpotCheck((x, z, shape, others, eggs) -> ++count % 2 == 1);
 
         private void look(int expectedScans, int px, int py, int shape, EggSpot[] bed, int eggs) {
-            boolean fits = check.fits(px, py, shape, bed, eggs);
+            boolean fits =
+                    check.fits(px, py, shape, bed, eggs, ArmEvent.AT_REST, ArmEvent.NO_PLACE);
             assertEquals(expectedScans, count, "scans");
             assertEquals(expectedScans % 2 == 1, fits, "the answer of scan " + expectedScans);
         }

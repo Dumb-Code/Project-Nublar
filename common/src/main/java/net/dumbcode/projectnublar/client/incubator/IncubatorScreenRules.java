@@ -13,6 +13,8 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Queue;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
+import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
@@ -418,14 +420,20 @@ final class IncubatorScreenRules {
 
     /**
      * Whether an egg fits at the pointer. It keeps its last answer: the scan runs only when the
-     * place, the egg or the bed changed, not in each frame. Client thread only.
+     * place, the egg, the bed or the move of the arm changed, not in each frame. Client thread
+     * only.
      */
     static final class SpotCheck {
         private static final int NOT_ASKED = Integer.MIN_VALUE;
 
         private final SpotRule rule;
-        private final EggSpot[] bed = new EggSpot[EGG_PLACES];
+        private final EggSpot[] bed = new EggSpot[ArmClearance.MOST_EGGS];
+
+        /** The eggs that lie in {@link #bed}. The way of the egg that the arm swings follows. */
         private int eggs;
+
+        private ArmEvent move = ArmEvent.AT_REST;
+        private int movedPlace;
         private int px = NOT_ASKED;
         private int py;
         private int shape;
@@ -436,37 +444,56 @@ final class IncubatorScreenRules {
         }
 
         /**
-         * Returns what the server says to an egg at this place of the pane.
+         * Returns what the server says to an egg at this place of the pane. An egg that the arm
+         * swings to a new direction takes the room of its whole way until the end of its turn.
          *
          * @param shape the index of the egg's model, or below 0 for an egg that the bed refuses
          * @param others the spots of the eggs that stay on the bed, with no gap
-         * @param count the number of these spots
+         * @param count the number of these spots; a full bed has no room
+         * @param move the move of the arm
+         * @param movedPlace the place of the egg that the player drags, whose way is free, or -1
          */
-        boolean fits(int px, int py, int shape, EggSpot[] others, int count) {
-            if (changed(px, py, shape, others, count)) {
-                fits =
-                        shape >= 0
-                                && rule.fits(
-                                        IncubatorRules.nestX(px),
-                                        IncubatorRules.nestZ(py),
-                                        shape,
-                                        bed,
-                                        eggs);
+        boolean fits(
+                int px,
+                int py,
+                int shape,
+                EggSpot[] others,
+                int count,
+                ArmEvent move,
+                int movedPlace) {
+            if (changed(px, py, shape, others, count, move, movedPlace)) {
+                fits = shape >= 0 && count < EGG_PLACES && scan();
             }
             return fits;
         }
 
+        private boolean scan() {
+            int taken = move.place() == movedPlace ? eggs : move.addWay(bed, eggs);
+            return rule.fits(IncubatorRules.nestX(px), IncubatorRules.nestZ(py), shape, bed, taken);
+        }
+
         /** Remembers the question and returns whether it differs from the last one. */
-        private boolean changed(int px, int py, int shape, EggSpot[] others, int count) {
+        private boolean changed(
+                int px,
+                int py,
+                int shape,
+                EggSpot[] others,
+                int count,
+                ArmEvent move,
+                int movedPlace) {
             if (this.px == px
                     && this.py == py
                     && this.shape == shape
+                    && this.movedPlace == movedPlace
+                    && this.move.equals(move)
                     && Arrays.equals(bed, 0, eggs, others, 0, count)) {
                 return false;
             }
             this.px = px;
             this.py = py;
             this.shape = shape;
+            this.move = move;
+            this.movedPlace = movedPlace;
             System.arraycopy(others, 0, bed, 0, count);
             eggs = count;
             return true;
