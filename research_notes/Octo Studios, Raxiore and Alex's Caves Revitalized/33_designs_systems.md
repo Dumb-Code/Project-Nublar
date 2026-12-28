@@ -1362,15 +1362,15 @@ Shut cage (F4.5): keep the state and do not call advanced, so the animal sleeps 
 
 ---
 
-## C4: The trail of a tagged animal
+## C4: The trail of a pinned animal
 
 **What the player sees:** the fence is broken and the raptor is gone. The tablet or the tracking beacon shows not only its last place but the way that it took: a smooth line that fades with age, and the time at each point. The player sees that it went round the lake and turned back toward the visitors.
 
 **Why it beats the plan:** the plan keeps only one last position per animal (BL 11701). **Package:** the tablet and the tracking beacon, Unassigned backlog; not in Beta. **Rows:** LC81, LC83, LC271.
 
-**State:** `TrackTrail` per tagged animal in the park roster, server only, saved. 128 places at least 8 blocks apart: 1 km of way in 2 KB. An animal that rests writes nothing. A jump of more than 64 blocks starts a new trail. **Synced:** one packet when the player opens the page of that animal.
+**State:** `TrackTrail` per pinned animal in the park roster, server only, saved. 128 places at least 8 blocks apart: 1 km of way in 2 KB. An animal that rests writes nothing. A jump of more than 64 blocks starts a new trail. **Synced:** one packet when the player opens the page of that animal.
 
-**Update:** at the 20-tick step of a tagged animal. **Cost at 100 tagged animals:** five distance tests per tick. **Config:** none; the numbers are constants (guess).
+**Update:** at the 20-tick step of a pinned animal. **Cost at 100 pinned animals:** five distance tests per tick. **Config:** none; the numbers are constants (guess).
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/track/TrackTrail.java
@@ -1379,7 +1379,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.track;
 import java.util.Arrays;
 
 /**
- * Where a tagged animal has been: its last {@value #MOST_POINTS} places, at least {@value #STEP}
+ * Where a pinned animal has been: its last {@value #MOST_POINTS} places, at least {@value #STEP}
  * blocks apart. An animal that rests or grazes on one spot writes nothing. A jump of more than
  * {@value #JUMP} blocks starts a new trail, so no line crosses the land that it never walked.
  *
@@ -1573,7 +1573,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The trail of a tagged animal. */
+/** The trail of a pinned animal. */
 class TrackTrailTest {
     private static final double CLOSE = 1.0E-9;
 

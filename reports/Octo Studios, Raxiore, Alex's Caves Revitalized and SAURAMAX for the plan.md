@@ -45,86 +45,86 @@ Known and already planned, seen again: a flinch at each point of damage (audit 1
 
 ## 3. What to build
 
-"Asks" means that part of the design changes a decision or adds a mechanic. That part stays off until section 7 is answered.
+The last column: "answered" is decided, "open" is a question that the planned work needs, and "idea" is not needed by the plan and stays out of the packages unless the lead picks it (section 7). An empty field changes no decided rule; the lead still sees it when its package is planned.
 
 ### Walking, turning and clips
 
-| Design | What changes in game | Package | Asks |
+| Design | What changes in game | Package | Status |
 |---|---|---|---|
 | B1 | The tail of a walking T. rex, Velociraptor and Triceratops runs as a wave from hip to tip, in time with the legs. Measured today: 5.3°, 4.7° and 0° for the whole tail; the Raxiores T. rex swings 82° | F2.11 | |
-| B2 | A walking animal bends into its curve and its tail rolls; a small lean on top | F2.11 | lean |
+| B2 | A walking animal bends into its curve and its tail rolls; a small lean on top | F2.11 | lean: idea |
 | B3 | A T. rex bows its whole body to look down at you, the tail as counterweight | F2.11 | |
-| MV1 | A giant's turn gathers and dies away; a change of side first ends the old turn | F2.2 | yes |
+| MV1 | A giant's turn gathers and dies away; a change of side first ends the old turn | F2.2 | build-up: idea |
 | MV2, MV8 | Feet step as far as the turn carries them; no stop at small bends | F2.2 | |
-| MV4 | Within 16 blocks the pupils follow you before the head does | F2.11 | yes |
+| MV4 | Within 16 blocks the pupils follow you before the head does | F2.11 | idea |
 | MV7 | A herd on a slope reads its ground once and not once per foot | F2.9 | |
 
 ### Daily life
 
-| Design | What changes in game | Package | Asks |
+| Design | What changes in game | Package | Status |
 |---|---|---|---|
 | A2 | The mouth meets the food: a measured reach for each species and up to 6 standing places in one path search | F2.13 | |
-| A3 | On calm days animals stand in the shallows | F2.3 | yes |
+| A3 | On calm days animals stand in the shallows | F2.3 | idea |
 | A6 | Two animals walk up, face each other, call and answer. One shared rule for all such scenes | F2.18, F2.22 | |
-| A7 | A small young crosses deep water on its parent's back | F2.22 | yes |
-| A8 | Wild parrots sit on a calm giant and fly up when it moves | F2.8 | yes |
+| A7 | A small young crosses deep water on its parent's back | F2.22 | idea |
+| A8 | Wild parrots sit on a calm giant and fly up when it moves | F2.8 | idea |
 | A9 | A wet animal stops and shakes itself dry | F2.3 | |
-| CO8 | A calm animal looks at who walks past the fence, not only at who stands still | F2.3 | yes |
-| G4 | Morning sun and noon shade | F2.12 | yes |
-| G5 | "Today it fancies chicken": one wish a day, worth double | F2.23 | yes |
+| CO8 | A calm animal looks at who walks past the fence, not only at who stands still | F2.3 | idea |
+| G4 | Morning sun and noon shade | F2.12 | idea |
+| G5 | "Today it fancies chicken": one wish a day, worth double | F2.23 | idea |
 | G6 | In a crowded pen a search for shade or a nest goes on where it stopped | F2.12, F2.22 | |
-| G8 | Dinosaurs look up, come and call when a jukebox plays | F2.18 | yes |
+| G8 | Dinosaurs look up, come and call when a jukebox plays | F2.18 | idea |
 
 ### Hunting, fighting and wounds
 
-| Design | What changes in game | Package | Asks |
+| Design | What changes in game | Package | Status |
 |---|---|---|---|
-| H1 | **The raptor stops when you look at it.** Look away and it creeps on; walk home and it keeps up behind you. In a pack only the one that you watch stands still | F2.19 | yes |
-| G1, CO6 | **The Triceratops charge.** Its heading locks 0.4 s before it runs. No path search in the run. A wall dazes it. A longer run-up hits harder (×0.75 at 6 blocks to ×1.5 at 16) | F2.21 | yes |
+| H1 | **The raptor stops when you look at it.** Look away and it creeps on; walk home and it keeps up behind you. In a pack only the one that you watch stands still | F2.19 | answered |
+| G1, CO6 | **The Triceratops charge.** Its heading locks 0.4 s before it runs. No path search in the run. A wall dazes it. A longer run-up hits harder (×0.75 at 6 blocks to ×1.5 at 16) | F2.21 | answered |
 | G2 | The raptor leap takes its time from the clip (9 ticks in the air) and lands when the clip lands | F2.19 | |
-| CO1 | **A wound bleeds.** Running costs blood, lying down closes the wound, and the spots lead you to the animal | F2.16 | yes |
-| CO2, H2 | An animal judges a fight by who would fall first. A raptor respects diamond armour; three raptors do not take on a T. rex, four may | F2.19, F2.21 | yes |
-| CO3 | The pause between two strikes follows the fight: longer after a stopped strike, shorter in a stand-off | F2.21 | yes |
-| CO4 | A clever hunter learns to which side you dodge its claws | F2.21 | yes |
+| CO1 | **A wound bleeds.** Running costs blood, lying down closes the wound, and the spots lead you to the animal | F2.16 | answered |
+| CO2, H2 | An animal judges a fight by who would fall first. A raptor respects diamond armour; three raptors do not take on a T. rex, four may | F2.19, F2.21 | answered |
+| CO3 | The pause between two strikes follows the fight: longer after a stopped strike, shorter in a stand-off | F2.21 | answered |
+| CO4 | A clever hunter learns to which side you dodge its claws | F2.21 | idea |
 | CO5 | It turns on the one who hurts it most; one arrow is not enough for a T. rex | F2.21 | |
-| H4 | Four stages of anger that you can read: calm, uneasy, warning, attack. The leader calls the all-clear | F2.21 | yes |
-| H5 | A horn chips, breaks and grows back. The bones are in the model already | F2.16 | yes |
-| H6 | Two Triceratops lock horns over the lead; nobody is hurt | F2.18 | yes |
-| G3 | Unguarded eggs are stolen. A sprint catches the thief, and one hit makes it drop the egg | F2.13, F2.22 | yes |
+| H4 | Four stages of anger that you can read: calm, uneasy, warning, attack. The leader calls the all-clear | F2.21 | idea |
+| H5 | A horn chips, breaks and grows back. The bones are in the model already | F2.16 | idea |
+| H6 | Two Triceratops lock horns over the lead; nobody is hurt | F2.18 | idea |
+| G3 | Unguarded eggs are stolen. A sprint catches the thief, and one hit makes it drop the egg | F2.13, F2.22 | idea |
 | G7 | Far hunters plan a third as often, for the same chase | F2.19 | |
 | CO7 | A mount has a tap and a hold on one key, only with an empty hand | R05 | |
 
 ### Genetics, darts, lab and screens
 
-| Design | What changes in game | Package | Asks |
+| Design | What changes in game | Package | Status |
 |---|---|---|---|
-| H3 | Courage, patience and judgement come from genes that exist, so each animal has a character | F2.3, F1.5 | birth draw |
-| C2 | The dart works like a drug: the animal runs on, slows and falls. A T. rex takes three | F4.5 | yes |
-| C5 | The first DNA of a species decodes its name letter by letter | F1.4 | yes |
-| C1 | An optional strand puzzle at Synthesis lowers the risk of a failed egg by up to a quarter | after F1.6 | yes |
-| C4 | The tracker shows the trail of a pinned animal | after the Beta | yes |
+| H3 | Courage, patience and judgement come from genes that exist, so each animal has a character | F2.3, F1.5 | birth draw: idea |
+| C2 | The dart works like a drug: the animal runs on, slows and falls. A T. rex takes three | F4.5 | open |
+| C5 | The first DNA of a species decodes its name letter by letter | F1.4 | idea |
+| C1 | An optional strand puzzle at Synthesis lowers the risk of a failed egg by up to a quarter | after F1.6 | idea |
+| C4 | The tracker shows the trail of a pinned animal | after the Beta | idea |
 | E3 | The hover box marks the value that just changed | F2.17 | |
-| E4 | The order wheel takes a flick, the wheel or the mouse | R04 | yes |
+| E4 | The order wheel takes a flick, the wheel or the mouse | R04 | open |
 | E5 | The logo grid of a paddock sign works by keyboard, also with 150 logos | F3.4 | |
-| E7 | A bite shows at the window's edge while a machine screen is open | F1.10 | yes |
+| E7 | A bite shows at the window's edge while a machine screen is open | F1.10 | idea |
 
 ### Effects and world
 
-| Design | What changes in game | Package | Asks |
+| Design | What changes in game | Package | Status |
 |---|---|---|---|
-| B4 | The shake lasts as long as the roar and tilts toward the giant, also for one behind you | F2.14 | yes |
-| MV3 | Water trembles with the steps of a T. rex that you do not hear yet | F2.14 | yes |
+| B4 | The shake lasts as long as the roar and tilts toward the giant, also for one behind you | F2.14 | longer shake: idea |
+| MV3 | Water trembles with the steps of a T. rex that you do not hear yet | F2.14 | open |
 | B5 | Any food fits the jaw that carries it | F2.13 | |
 | B6 | A tail or claw swipe leaves one round arc at any frame rate | F2.14 | |
 | MV5 | Fossil land generates faster, with every fossil in the same place | F1.1 | |
-| MV6 | Some land is rich in one species, so travel and trade pay off | F1.1 | yes |
+| MV6 | Some land is rich in one species, so travel and trade pay off | F1.1 | idea |
 | H7 | Horsetail grows at the water, fallen trunks lie in the forest | R01 | |
 
 **Build first:** the faults of section 2 with A1, A5, E1 and E2, then B1. For F2.19 and F2.21, start with H1 and G1.
 
 ## 4. Small additions to packages that exist
 
-Each is one line in its package. Numbers are start values. None needs an answer.
+Each is one line in its package. Numbers are start values. None changes a decided rule, and none goes in before its package is planned with the lead.
 
 | Package | Additions |
 |---|---|
@@ -172,53 +172,70 @@ Each is one line in its package. Numbers are start values. None needs an answer.
 
 Nublar was searched for each of these, and none was found.
 
-## 7. Questions for the lead
+## 7. Decisions of the lead
 
-The first answer is the recommended one. D-numbers show a decision that would change.
+D-numbers show a decision of the plan that would change.
+
+### Answered on 2026-12-28
+
+| Subject | Answer |
+|---|---|
+| You look at a stalking raptor (H1) | It stands still, or it slips into cover. Cover within about 4 blocks, distance, character and some chance decide together |
+| You walk at a lone raptor (H1) | It leaves for good, backs off and returns, or attacks. Courage and hunger, your weapon and armour, distance and some chance decide together |
+| Roar before the jump (H1) | None after a stalk |
+| Triceratops charge (G1, CO6) | 6.4 blocks per second. A run-up of 16 blocks hits twice as hard as one of 6 |
+| Wounds (CO1) | They bleed, and an animal can die of it |
+| A hunter follows blood | No, this is scope creep. The plan has no scent trails in the Beta, and a hunter that loses its prey has a search already (D712). Taken out of the design |
+| Judging a fight (CO2, H2) | By who would fall first, armour included (changes D963). An animal with poor judgement can be wrong |
+| Leaving a lost fight (H2) | At 20 to 40 % health by courage (was 30 % for all, D523). A parent with its young near stays longer |
+| Pause between strikes (CO3) | It follows the fight, 0.5 to 7 seconds (changes D529) |
+
+The code of H1 has the raptor that stands still and the one that leaves. The way to cover and the attack need a design when F2.19 is planned.
+
+### Needed by planned work
 
 | # | Question | Recommended |
 |---|---|---|
-| 1 | H1: does a stalking raptor or Dilophosaurus stand still while you look at it (D521)? Can you drive off a lone one by walking at it? | Yes to both. A stare holds it for 30 s |
-| 2 | H1: must it roar before it strikes, as every animal does today? | No after a stalk |
-| 3 | G1: how fast is the charge? | 6.4 blocks per second; a sprint is 5.6 |
-| 4 | CO6: may a long ram hit twice as hard as a short one? | Yes |
-| 5 | CO1: do wounds bleed, and may an animal die of it? | Yes; never while it lies down |
-| 6 | CO1: may a hunter follow the blood of its own prey (D712)? | Yes, spots within 16 blocks |
-| 7 | CO2, H2: a new measure of strength (D963), and courage that moves the 30 % retreat line (D523)? | Yes, after a playtest |
-| 8 | CO3: a pause of 10 to 140 ticks that follows the fight, in place of 20 to 60 at random (D529)? | Yes |
-| 9 | CO4: may a clever animal aim at the side to which you always dodge? | Yes, 20° at most |
-| 10 | H4: do light blows add up to anger, in place of an attack at the first scratch? | Yes; a heavy blow is answered at once |
-| 11 | H5: do horns break, and grow back in two days per stage? Does a broken one drop an item? | Yes; no item in the Beta |
-| 12 | H6: may the loser of a horn contest walk backward (D753)? | Yes, up to 3 s |
-| 13 | G3: may Gallimimus, Velociraptor and Dilophosaurus steal eggs that a player placed? | Yes, never from an Incubator |
-| 14 | A strike costs stamina: 3 %, or 8 % for a heavy one? | Yes |
-| 15 | A3: which species stand in the shallows? | All but the Velociraptor |
-| 16 | A7: do small young ride through deep water? | Yes, Brachiosaurus and Triceratops |
-| 17 | A8: do wild parrots land on calm plant eaters? | Yes, 3 at most, with a switch |
-| 18 | CO8: does a calm animal look at a walker up to 16 blocks away? | Yes |
-| 19 | G4, G5, G8: sun and shade, a daily food wish, music? | Yes to all; missing shade costs nothing |
-| 20 | H3: is each animal born a little different in character (D725, D726)? | Yes, ±0.15, inherited |
-| 21 | MV1: do heavy animals need 10 to 15 ticks to reach their full turn, not 5 (D965)? | Yes, but not in a hunt |
-| 22 | B2: a lean of up to 5° in a curve already in the Beta (D337)? | Yes |
-| 23 | MV4: may the pupils move by one texel now (D745)? | Yes |
-| 24 | B4: may a roar shake the screen for up to 3 s, not about 1 (D324)? | Yes |
-| 25 | Does a rider feel only a quarter of his own mount's steps (D489)? | Yes |
-| 26 | C2: does the dart need 1 to 3 s to work? Does a badly hurt animal need fewer darts? | Yes to both |
-| 27 | A faint streak behind the dart, so that you see a miss? | Yes |
-| 28 | C1: an optional strand puzzle at Synthesis? | Yes, after a mock-up |
-| 29 | C5: does a new species' name decode once? | Yes |
-| 30 | Lab slots glow softly when they accept the item on your cursor? | Yes |
-| 31 | E7: a red window edge when you are bitten in a machine screen? | Yes |
-| 32 | May the paleontologist buy spare DNA tubes for 1 emerald, 8 a day? | Yes |
-| 33 | MV6: may land favour one fossil species (D542)? | Yes, 3 times as often, in areas of about 256 blocks |
-| 34 | A4: is the left flank of a Brachiosaurus safe until it turns? | Yes, a rule to learn |
-| 35 | C4: does the tracker show where a pinned animal has been? | Yes, after the Beta |
-| 36 | A coloured light flash at a fence short circuit, without a shader (D491)? | After the Beta |
-| 37 | Head icons of the species on Xaero's minimap? | Yes, a few JSON files |
-| 38 | Does the player put a found skeleton together once, piece by piece, for its exhibit? | Yes, when the skeletal builder is planned |
-| 39 | MV3: how far away do a giant's steps move water? F2.14 gives rings only where a body part crosses the surface | 32 blocks; the step sound carries 20 |
-| 40 | E1: when two status panels would cover each other, does the rear one shrink to a dot? Does the Incubator show one row per egg? | Yes to both |
-| 41 | E4: does letting go of the key pick the order on the wheel? | Yes; a click works too |
+| 1 | C2: does the dart need 1 to 3 s to work? Does a badly hurt animal need fewer darts? | Yes to both |
+| 2 | A4: is the left flank of a Brachiosaurus safe until it turns? | Yes, a rule to learn |
+| 3 | E1: when two status panels would cover each other, does the rear one shrink to a dot? Does the Incubator show one row per egg? | Yes to both |
+| 4 | MV3: how far away do a giant's steps move water? F2.14 gives rings only where a body part crosses the surface | 32 blocks; the step sound carries 20 |
+| 5 | E4: does letting go of the key pick the order on the wheel? | Yes; a click works too |
+
+### Not needed by the plan
+
+These add something or change a rule that is decided. **None is in a package.** They stay a list of ideas until the lead picks one.
+
+| # | Idea | If picked |
+|---|---|---|
+| 6 | CO4: may a clever animal aim at the side to which you always dodge? | Yes, 20° at most |
+| 7 | H4: do light blows add up to anger, in place of an attack at the first scratch? | Yes; a heavy blow is answered at once |
+| 8 | H5: do horns break, and grow back in two days per stage? Does a broken one drop an item? | Yes; no item in the Beta |
+| 9 | H6: may the loser of a horn contest walk backward (D753)? | Yes, up to 3 s |
+| 10 | G3: may Gallimimus, Velociraptor and Dilophosaurus steal eggs that a player placed? | Yes, never from an Incubator |
+| 11 | A strike costs stamina: 3 %, or 8 % for a heavy one? | Yes |
+| 12 | A3: which species stand in the shallows? | All but the Velociraptor |
+| 13 | A7: do small young ride through deep water? | Yes, Brachiosaurus and Triceratops |
+| 14 | A8: do wild parrots land on calm plant eaters? | Yes, 3 at most, with a switch |
+| 15 | CO8: does a calm animal look at a walker up to 16 blocks away? | Yes |
+| 16 | G4, G5, G8: sun and shade, a daily food wish, music? | Yes to all; missing shade costs nothing |
+| 17 | H3: is each animal born a little different in character (D725, D726)? | Yes, ±0.15, inherited |
+| 18 | MV1: do heavy animals need 10 to 15 ticks to reach their full turn, not 5 (D965)? | Yes, but not in a hunt |
+| 19 | B2: a lean of up to 5° in a curve already in the Beta (D337)? | Yes |
+| 20 | MV4: may the pupils move by one texel now (D745)? | Yes |
+| 21 | B4: may a roar shake the screen for up to 3 s, not about 1 (D324)? | Yes |
+| 22 | Does a rider feel only a quarter of his own mount's steps (D489)? | Yes |
+| 23 | A faint streak behind the dart, so that you see a miss? | Yes |
+| 24 | C1: an optional strand puzzle at Synthesis? | Yes, after a mock-up |
+| 25 | C5: does a new species' name decode once? | Yes |
+| 26 | Lab slots glow softly when they accept the item on your cursor? | Yes |
+| 27 | E7: a red window edge when you are bitten in a machine screen? | Yes |
+| 28 | May the paleontologist buy spare DNA tubes for 1 emerald, 8 a day? | Yes |
+| 29 | MV6: may land favour one fossil species (D542)? | Yes, 3 times as often, in areas of about 256 blocks |
+| 30 | C4: does the tracker show where a pinned animal has been? | Yes, after the Beta |
+| 31 | A coloured light flash at a fence short circuit, without a shader (D491)? | After the Beta |
+| 32 | Head icons of the species on Xaero's minimap? | Yes, a few JSON files |
+| 33 | Does the player put a found skeleton together once, piece by piece, for its exhibit? | Yes, when the skeletal builder is planned |
 
 ## 8. Coverage of the topics asked for
 
@@ -238,7 +255,7 @@ The first answer is the recommended one. D-numbers show a decision that would ch
 
 ## 9. What was checked and what was not
 
-- **Checked:** each of the 3,077 rows has exactly one verdict (by script). All Java blocks of the designs were built into a scratch copy of the mod with Java 25: 372 tests pass, and the Fabric side compiles.
+- **Checked:** each of the 3,077 rows has exactly one verdict (by script). All Java blocks of the designs were built into a scratch copy of the mod with Java 25: 368 tests pass, and the Fabric side compiles.
 - **Reviewed:** two fresh reviewers read all designs and faults against the code, the plan and the 26.2 sources. Their findings are worked in. The repairs were built and tested, but not reviewed again. Codex was not available for this.
 - **Not checked:** nothing ran in the game. The call sites (`text` and `diff` blocks) are not compiled. Costs at 100 animals are estimates, except the MV5 search. The gain of MV5 for a whole chunk is unknown until BH.1 profiles it.
 - **Start values** are for the playtest. Each design names the source of its numbers or says that it is a guess.

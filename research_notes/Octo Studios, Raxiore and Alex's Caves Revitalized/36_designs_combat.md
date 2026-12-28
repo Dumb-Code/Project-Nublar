@@ -9,7 +9,7 @@ Eight designs. Each number is a start value that you tune in game. "Theirs" mean
 
 | Title | Package | Default |
 |---|---|---|
-| CO1 A deep wound bleeds and leaves a trail | F2.16, F2.19 | on; hunters follow it: off until the lead says yes |
+| CO1 A deep wound bleeds and leaves a trail | F2.16 | on |
 | CO2 Carnivores judge a fight by who would fall first | F2.19, F2.21 | off (D963 names the present score) |
 | CO3 The pause between two strikes follows the fight | F2.21 | off (D529 has fixed limits) |
 | CO4 A clever hunter learns to which side you dodge | F2.7, F2.21 | on |
@@ -24,11 +24,11 @@ Build order: CO5, CO6 and CO4 with their F2.7 and F2.21 tasks; CO1 after the D70
 
 ## CO1 A deep wound bleeds and leaves a trail
 
-**What the player sees.** A Tyrannosaurus bites a Triceratops into the same part of the body for the fourth time, and the wound opens: blood drips. If it runs, it loses more blood and leaves spots on the grass. If it can lie down in peace, the wound closes and it lives. You can follow the spots to a hurt animal that ran into the woods. So can the raptor that bit it.
+**What the player sees.** A Tyrannosaurus bites a Triceratops into the same part of the body for the fourth time, and the wound opens: blood drips. If it runs, it loses more blood and leaves spots on the grass. If it can lie down in peace, the wound closes and it lives. You can follow the spots to a hurt animal that ran into the woods.
 
-**Why it beats the plan.** The plan has wounds that slow an animal (D707) and a hunter that searches the last seen spot (D712). It has no bleeding at all, so a hurt animal has no choice to make and you have nothing to follow. Here one state gives the choice, the trail and the reason to rest.
+**Why it beats the plan.** The plan has wounds that slow an animal (D707) and no bleeding at all, so a hurt animal has no choice to make and you have nothing to follow. Here one state gives the choice, the trail and the reason to rest.
 
-**Package.** F2.16 (state, drips), F2.14 (spots on the ground), F2.19 (the hunter follows).
+**Package.** F2.16 (state, drips), F2.14 (spots on the ground). The spots are for the player only: the lead ruled out a hunter that follows them (2026-12-28, scope), and the plan has no scent trails in the Beta.
 **Source rows.** SM39, SM40, SM42, SM43, SM89, XB123, XB129, XB186, LC2, LC125, LA11.
 
 **State**
@@ -37,7 +37,6 @@ Build order: CO5, CO6 and CO4 with their F2.7 and F2.21 tasks; CO1 after the D70
 |---|---|---|---|
 | `units` (open wound, 0 to 1,200) | `Bleeding` | yes, key `bleed_units` | no |
 | `nextPulse` (game time) | `Bleeding` | no | no |
-| 24 spots | `BloodTrail` | no | no |
 | `BLEED_LEVEL` byte 0 to 3 | `Dinosaur` | no | yes, only when it changes |
 
 **Steps**
@@ -54,16 +53,14 @@ Build order: CO5, CO6 and CO4 with their F2.7 and F2.21 tasks; CO1 after the D70
 
 3. The health falls with `setHealth`. A real hit would play the flinch and would make vanilla ignore an equal bite for 10 ticks.
 4. While a wound is open the animal does not heal, as D771 does for a hungry one. The heal timer starts new when the wound is closed.
-5. The animal leaves a spot each 3 blocks. The server keeps the last 24 (72 blocks) for the hunter.
-6. A hunter that lost its own prey goes from the last seen spot to the next spot that it can see within 16 blocks. It ends when no newer spot is in sight. Another hunter does not follow, so no crowd comes.
 
 Source of the values: theirs is 600 clot units per hit at 3 per tick (200 ticks standing), blood loss 2, 3 and 4 for still, walk and run. Ours keeps the 200 ticks and makes the gap between run and stand larger, because a dinosaur here has only its health. The four times faster close at rest is theirs (13 against 3 per tick). The line for a wound is D707's. By vanilla's armour rule a Tyrannosaurus bite takes 8.7 % of a Triceratops and 4.9 % of a Brachiosaurus, so a line for a single hit would let only small animals bleed.
 
-**Keys** (`SpeciesCoreConfig`, new section `wounds`): `bleeding` (true), `bleeding_kills` (true), `hunters_follow_blood` (false).
+**Keys** (`SpeciesCoreConfig`, new section `wounds`): `bleeding` (true), `bleeding_kills` (true).
 
 **Client.** The level picks the drip rate: a drop each 20, 10 or 5 ticks at the wound section of the animal, with the "Blood drip particle" of the Art list (row is missing now, so use the vanilla `BlockParticleOption` of redstone block as stand-in). The trail on the ground is flat marks of the F2.14 footprint system, under the same limit of 2,000 marks (D407). `WalkDrops` lays them by way and not by time, so a slow and a fast animal leave the same trail: one mark per 4, 2.5 or 1.5 blocks at level 1, 2 or 3. They are marks and not particles, because vanilla shows no new particle more than 32 blocks from the camera, and the trail matters most when the animal is out of sight. A client that does not track the animal lays no marks.
 
-**Cost at 100 animals.** An animal with no wound costs one compare per tick. One that bleeds adds one distance test per tick and one pulse per 40 ticks. The 24 spots take less than 1 kB per animal. A hunter that searches reads 24 spots, once per spot it reaches. One byte is synced when the level changes.
+**Cost at 100 animals.** An animal with no wound costs one compare per tick. One that bleeds adds one pulse per 40 ticks. One byte is synced when the level changes.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/api/dinosaur/BleedRules.java
@@ -158,145 +155,25 @@ public final class BleedRules {
 ```
 
 ```java
-// file: common/src/main/java/net/dumbcode/projectnublar/api/dinosaur/BloodTrail.java
-package net.dumbcode.projectnublar.api.dinosaur;
-
-import java.util.Arrays;
-
-/**
- * The last places where one bleeding animal lost blood, oldest first out. A hunter that lost
- * sight of its prey follows them from spot to spot. It holds plain numbers, no entity. Not saved.
- *
- * <p>Not thread-safe.
- */
-public final class BloodTrail {
-    /** The most spots that one animal keeps. */
-    public static final int SPOTS = 24;
-
-    /** The least way between two spots, in blocks. With all spots the trail is 72 blocks long. */
-    public static final double SPACING_BLOCKS = 3;
-
-    /** A hunter reads a spot for this many ticks. */
-    public static final int FRESH_TICKS = 2_400;
-
-    /** The answer when there is no spot. */
-    public static final int NONE = -1;
-
-    private static final int AXES = 3;
-    private static final long EMPTY = Long.MIN_VALUE;
-
-    private final double[] places = new double[SPOTS * AXES];
-    private final long[] times = new long[SPOTS];
-    private int newest = NONE;
-
-    /** Makes a trail with no spot. */
-    public BloodTrail() {
-        Arrays.fill(this.times, EMPTY);
-    }
-
-    /**
-     * Leaves a spot, unless the last one is nearer than {@link #SPACING_BLOCKS}.
-     *
-     * @param now the game time
-     * @return whether there is a new spot
-     */
-    public boolean leave(double x, double y, double z, long now) {
-        if (this.newest != NONE
-                && this.distanceSquared(this.newest, x, y, z) < SPACING_BLOCKS * SPACING_BLOCKS) {
-            return false;
-        }
-        int slot = (this.newest + 1) % SPOTS;
-        this.places[slot * AXES] = x;
-        this.places[slot * AXES + 1] = y;
-        this.places[slot * AXES + 2] = z;
-        this.times[slot] = now;
-        this.newest = slot;
-        return true;
-    }
-
-    /**
-     * Returns the next spot for a hunter: the oldest one that is newer than the spot it comes from,
-     * fresh, and in its sight range.
-     *
-     * @param after the time of the spot that the hunter comes from, or the time it lost sight
-     * @param rangeBlocks how far the hunter sees a spot
-     * @param now the game time
-     * @return the slot of the spot, for {@link #x}, {@link #y}, {@link #z} and {@link #time}, or
-     *     {@link #NONE}
-     */
-    public int nextAfter(
-            long after, double x, double y, double z, double rangeBlocks, long now) {
-        int best = NONE;
-        for (int slot = 0; slot < SPOTS; slot++) {
-            long time = this.times[slot];
-            if (time == EMPTY || time <= after || now - time > FRESH_TICKS) {
-                continue;
-            }
-            boolean isOlder = best == NONE || time < this.times[best];
-            if (isOlder && this.distanceSquared(slot, x, y, z) <= rangeBlocks * rangeBlocks) {
-                best = slot;
-            }
-        }
-        return best;
-    }
-
-    /** Returns the x of a spot. */
-    public double x(int slot) {
-        return this.places[slot * AXES];
-    }
-
-    /** Returns the y of a spot. */
-    public double y(int slot) {
-        return this.places[slot * AXES + 1];
-    }
-
-    /** Returns the z of a spot. */
-    public double z(int slot) {
-        return this.places[slot * AXES + 2];
-    }
-
-    /** Returns the game time of a spot. */
-    public long time(int slot) {
-        return this.times[slot];
-    }
-
-    private double distanceSquared(int slot, double x, double y, double z) {
-        double dx = this.x(slot) - x;
-        double dy = this.y(slot) - y;
-        double dz = this.z(slot) - z;
-        return dx * dx + dy * dy + dz * dz;
-    }
-}
-```
-
-```java
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/Bleeding.java
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import com.mojang.serialization.Codec;
 import net.dumbcode.projectnublar.api.dinosaur.BleedRules;
-import net.dumbcode.projectnublar.api.dinosaur.BloodTrail;
 
 /**
- * The open wounds of one dinosaur on the server: the units of {@link BleedRules}, which are saved,
- * and the {@link BloodTrail} that it leaves, which is not. An animal that does not bleed costs one
- * compare per tick.
+ * The open wounds of one dinosaur on the server: the units of {@link BleedRules}, which are saved.
+ * An animal that does not bleed costs one compare per tick.
  */
 public final class Bleeding {
     private static final String UNITS_KEY = "bleed_units";
 
     private final Dinosaur animal;
-    private final BloodTrail trail = new BloodTrail();
     private int units;
     private long nextPulse;
 
     Bleeding(Dinosaur animal) {
         this.animal = animal;
-    }
-
-    /** Returns the spots of blood that this animal left. */
-    public BloodTrail trail() {
-        return this.trail;
     }
 
     /** Returns whether a wound is open. */
@@ -323,7 +200,6 @@ public final class Bleeding {
             return;
         }
         long now = this.animal.level().getGameTime();
-        this.trail.leave(this.animal.getX(), this.animal.getY(), this.animal.getZ(), now);
         if (now < this.nextPulse) {
             return;
         }
@@ -428,72 +304,6 @@ class BleedRulesTest {
             assertTrue(pulses < 1_000, "the wound never closes");
         }
         return lost;
-    }
-}
-```
-
-```java
-// file: common/src/test/java/net/dumbcode/projectnublar/api/dinosaur/BloodTrailTest.java
-package net.dumbcode.projectnublar.api.dinosaur;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import org.junit.jupiter.api.Test;
-
-/** The spots that a bleeding animal leaves and how a hunter follows them. */
-class BloodTrailTest {
-    private static final double SIGHT_BLOCKS = 8;
-
-    @Test
-    void spotsStandThreeBlocksApart() {
-        BloodTrail trail = new BloodTrail();
-        assertTrue(trail.leave(0, 64, 0, 10));
-        assertFalse(trail.leave(2.9, 64, 0, 20));
-        assertTrue(trail.leave(3, 64, 0, 30));
-    }
-
-    @Test
-    void aHunterGoesFromSpotToSpotToTheNewest() {
-        BloodTrail trail = straightTrail(10);
-        double x = 0;
-        long after = -1;
-        int steps = 0;
-        for (int slot = trail.nextAfter(after, x, 64, 0, SIGHT_BLOCKS, 100);
-                slot != BloodTrail.NONE;
-                slot = trail.nextAfter(after, x, 64, 0, SIGHT_BLOCKS, 100)) {
-            assertEquals(steps * 3.0, trail.x(slot));
-            x = trail.x(slot);
-            after = trail.time(slot);
-            steps++;
-        }
-        assertEquals(10, steps);
-        assertEquals(27.0, x);
-    }
-
-    @Test
-    void aSpotOutOfSightOrTooOldIsNotRead() {
-        BloodTrail trail = straightTrail(1);
-        assertEquals(BloodTrail.NONE, trail.nextAfter(-1, 8.1, 64, 0, SIGHT_BLOCKS, 100));
-        assertNotEquals(BloodTrail.NONE, trail.nextAfter(-1, 8, 64, 0, SIGHT_BLOCKS, 100));
-        assertEquals(BloodTrail.NONE, trail.nextAfter(-1, 0, 64, 0, SIGHT_BLOCKS, 2_401));
-    }
-
-    @Test
-    void theOldestSpotGoesFirst() {
-        BloodTrail trail = straightTrail(BloodTrail.SPOTS + 1);
-        int slot = trail.nextAfter(-1, 0, 64, 0, SIGHT_BLOCKS, 100);
-        assertEquals(3.0, trail.x(slot));
-    }
-
-    private static BloodTrail straightTrail(int spots) {
-        BloodTrail trail = new BloodTrail();
-        for (int i = 0; i < spots; i++) {
-            trail.leave(i * 3.0, 64, 0, i);
-        }
-        return trail;
     }
 }
 ```
@@ -1985,7 +1795,7 @@ F2.3 idle pool, act "Look at ...", at its start:
 | # | Question | Recommended |
 |---|---|---|
 | 1 | CO1: may an animal die from a wound that still bleeds? | Yes. A lying animal never does. One wound costs a runner 10 %, and three open wounds (the limit) cost it 30 % |
-| 2 | CO1: may a hunter follow the blood of its own prey (adds to D712)? | Yes, only that hunter and only what it sees within 16 blocks |
+| 2 | CO1: may a hunter follow the blood of its own prey (adds to D712)? | Answered 2026-12-28: no, scope. Removed |
 | 3 | CO2: new strength in place of the present score (D963)? | Yes, after a playtest with the key on |
 | 4 | CO3: a pause that follows the fight (never under 10 ticks), in place of 20 to 60 (D529)? | Yes, with the key off until F2.21 is built |
 | 5 | CO4: may a clever animal aim at your usual side? | Yes, at most 20° and never beside one who stands still |
@@ -1998,4 +1808,4 @@ F2.3 idle pool, act "Look at ...", at its start:
 ## Changes that the plan would need (proposals only; no plan file was changed)
 
 - F2.15 event list: add "attack snarl" at the start and "bite hit" at the hit (see fault N1 in the ledger).
-- F2.16: CO1, started by the D707 wound. F2.19: CO1 step 6, CO2. F2.21: CO3, CO4, CO5, CO6. F2.3: CO8. R05: CO7 and decision 8.
+- F2.16: CO1, started by the D707 wound. F2.19: CO2. F2.21: CO3, CO4, CO5, CO6. F2.3: CO8. R05: CO7 and decision 8.

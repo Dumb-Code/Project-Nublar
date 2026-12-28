@@ -2154,10 +2154,10 @@ Vanilla puts the fallen oak into the random choice of the trees (`VegetationFeat
 
 | # | Question | Recommendation |
 |---|---|---|
-| H1-a | Does a raptor that stalks a player stand still while he looks at it? | Yes, for players only. A stare holds it for 30 seconds, then it grows bolder. Animals keep D521 |
-| H1-b | Can a player drive off a lone raptor by walking at it? | Yes for one raptor from more than about 10 blocks away. A pack of four needs four times as long, so it comes to a bite first |
-| H1-c | Must a raptor that stalked you roar before it strikes, as every animal does before its first hit on a player? | No for a stalk: you saw it, or could have. Until you decide it warns first |
-| H2-a | Does courage move the health at which a fighter breaks off, from 30 % for all to 20 to 40 %? | Yes. Until you decide it is 30 % for all |
+| H1-a | Does a raptor that stalks a player stand still while he looks at it? | Answered 2026-12-28: it stands still, or it slips into cover. Cover near, distance, character and some chance decide together. The code here has the stand only; F2.19 needs the score and the way to cover |
+| H1-b | Can a player drive off a lone raptor by walking at it? | Answered 2026-12-28: it leaves for good, backs off and returns, or attacks. Courage and hunger, your weapon and armour, distance and some chance decide together. The code here has the leaving only |
+| H1-c | Must a raptor that stalked you roar before it strikes, as every animal does before its first hit on a player? | Answered 2026-12-28: no roar after a stalk |
+| H2-a | Does courage move the health at which a fighter breaks off, from 30 % for all to 20 to 40 %? | Answered 2026-12-28: yes, 20 to 40 % by courage, and about 10 points lower with its own young near |
 | H3-a | Is an animal born with a small character of its own beside its genes (±0.15, inherited)? D725 and D726 say no for genes and intelligence | Yes at ±0.15, shown on the scan card. It ships at 0 until you decide |
 | H4-a | Does a light blow (below 5 % of the health) make a large plant eater angry step by step and not attack at once? Today's rule is "after damage, no display" | Yes. A heavy blow is still answered at once |
 | H5-a | Do broken horns grow back? Those of the real animal do not | Yes, in two steps of two days each. The key 0 makes a break last for ever |
