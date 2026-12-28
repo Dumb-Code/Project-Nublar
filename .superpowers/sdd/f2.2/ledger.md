@@ -54,3 +54,12 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 5. W9 and W11: a young animal at a sprint turns up to 20 degrees in a tick and misses 4 to 14 % of the lines at a quarter of the size. The planner must try its slower paces there.
 6. W7's "about 673 ticks" belongs to 0.56 b/s; at 0.0279 b/t it is about 676.
 7. A5: see A1, the count of "30 ticks after the stop".
+
+### Told by the F1.15 build, 2026-12-28 (branch `m1/f1.15-build`; check against the merged code in Step 0)
+
+- D15 landed as planned (`d714e91f9`): `CloneRoll.averageOfSex`. The factor of the sex is in `variation().sizeFactor()`. `variation().gender()` stays empty: read the sex with `DinoData.gender()`. For every test that fixes sex and size.
+- D6a: `MealRounds.finish(long now)`, not `finish()`. For W17.
+- T5: a clip preview in `DinoAnimator` and `Dinosaur.previewClip`. It returns before the dead check in `main` and stops the other three controllers only while a preview runs. No synced field. For A3.
+- Its order from here: E3 to E6, M7, T3a, T3b, then D4. No other D task is built yet.
+- Fabric GameTests on its start commit, on 4 cores: 2 required ones fail, both herd walks (`aherdthatwalkstotheedgeofthelandloadsnochunk`, `twoherdsofsixtriceratopspassagaptwowide...`). For W1 and W3.
+- One test run at a time: two at once run out of memory on 15 GB.
