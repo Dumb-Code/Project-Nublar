@@ -675,6 +675,48 @@ class HeadlightFieldTest {
      * sends light and sends chunks again. When the cars are gone the client has the light of the
      * server, and no light block. Every chunk stays loaded here.
      */
+    /** Every place is asked at most for the light that a cell can bring there through free air. */
+    @Test
+    void theMostLightOfTheCellsFallsByOneWithEachBlock() {
+        assertEquals(0, field.strongestAt(NEAR), "no car yet");
+        drive(1, 0.5);
+        assertEquals(14, field.strongestAt(NEAR));
+        assertEquals(10, field.strongestAt(NEAR.north(3).above()));
+        assertEquals(13, field.strongestAt(MIDDLE));
+        assertEquals(0, field.strongestAt(NEAR.north(14)));
+
+        // The cell of a block that the server has put there shines no more.
+        world.serverPuts(NEAR, stone);
+        world.serverPuts(NEAR.above(), stone);
+        world.serverPuts(NEAR.above(2), stone);
+        drive(1, 0.5);
+        assertTrue(field.strongestAt(NEAR) < 14);
+        step();
+        assertEquals(0, field.strongestAt(MIDDLE), "the car is gone");
+        drive(1, 0.5);
+        field.leave();
+        assertEquals(0, field.strongestAt(MIDDLE), "the player has left the game");
+    }
+
+    @Test
+    void onlyACarWithTheRealLightGlows() {
+        for (int id = 1; id <= 3; id++) {
+            LightCellsTest.note(field, id, VehicleSpec.JEEP, 8.5, 64.0, 0.5, 0.0F).distance =
+                    10.0 * id;
+        }
+        step();
+        assertEquals(
+                List.of(14, 14, 0), List.of(field.glowOf(1), field.glowOf(2), field.glowOf(3)));
+        assertTrue(field.isRanked(3), "the third one has the soft light");
+        softLight = true;
+        drive(1, 0.5);
+        assertEquals(10, field.glowOf(1));
+        assertEquals(0, field.glowOf(2), "its lights are off");
+        realLight = false;
+        drive(1, 0.5);
+        assertEquals(0, field.glowOf(1), "the setting is off");
+    }
+
     @Test
     void whateverTheServerSendsNoLightStaysWhenTheCarsAreGone() {
         for (int seed = 0; seed < 60; seed++) {

@@ -83,6 +83,16 @@ public final class HeadlightField {
     /** The sections in which the light has changed, each with the tick of its last change. */
     private final Long2IntOpenHashMap changedSections = new Long2IntOpenHashMap();
 
+    /** The cells that shine since the last {@link #step}, for {@link #mostFromCells}. */
+    private final long[] shiningPlaces = new long[REAL_LIGHT_CARS * LightCells.PER_CAR];
+
+    private final int[] shiningLevels = new int[REAL_LIGHT_CARS * LightCells.PER_CAR];
+
+    private int shining;
+
+    /** The least light on a vehicle that has the real light since the last {@link #step}. */
+    private int glow;
+
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
     /** Made once: a walk makes no garbage for it. */
@@ -263,6 +273,27 @@ public final class HeadlightField {
         return FIELD.isRanked(vehicle.getId());
     }
 
+    /**
+     * Returns the block light that a vehicle and its riders have at least while its own headlights
+     * give the real light, else 0. It is as bright as the nearest cell can be, so nobody sees on
+     * the vehicle where its cells stand: they come up to its lamps before a wall or a hill.
+     *
+     * @param vehicle the vehicle
+     */
+    public static int glow(VehicleEntity vehicle) {
+        return FIELD.glowOf(vehicle.getId());
+    }
+
+    /**
+     * Returns the most block light that the cells of all vehicles can give to a block: the light of
+     * each one with a free way to it. It is 0 when no cell is near.
+     *
+     * @param place the block
+     */
+    static int mostFromCells(BlockPos place) {
+        return FIELD.strongestAt(place);
+    }
+
     /** Runs at the end of each client tick, after every vehicle was {@link #seen}. */
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -342,6 +373,22 @@ public final class HeadlightField {
         return car != null && car.ranked;
     }
 
+    /** As {@link #glow}, from the entity id. */
+    int glowOf(int id) {
+        LightCells.Car car = find(id);
+        return car != null && car.hasRealLight ? glow : 0;
+    }
+
+    /** As {@link #mostFromCells}. */
+    int strongestAt(BlockPos place) {
+        int most = 0;
+        for (int i = 0; i < shining; i++) {
+            int way = LightCells.blocksBetween(place, shiningPlaces[i]);
+            most = Math.max(most, shiningLevels[i] - way);
+        }
+        return most;
+    }
+
     /** Forgets the vehicles that this client has not ticked in this tick. */
     private void dropUnseen() {
         for (int i = cars.size() - 1; i >= 0; i--) {
@@ -359,6 +406,7 @@ public final class HeadlightField {
     void leave() {
         cars.clear();
         cells.clear();
+        shining = 0;
         changedSections.clear();
         home.clear();
     }
@@ -394,12 +442,20 @@ public final class HeadlightField {
                 changed = true;
             }
         }
+        glow = realLight ? LightCells.level(0, softLight) : 0;
         if (realLight) {
             ask(world, softLight, looks);
         }
+        shining = 0;
         // The new cells come first: a section that never runs empty costs less light work.
         for (int i = 0; i < cells.size(); i++) {
-            lay(world, cells.get(i));
+            Cell cell = cells.get(i);
+            lay(world, cell);
+            if (cell.wanted > 0) {
+                shiningPlaces[shining] = cell.pos.asLong();
+                shiningLevels[shining] = cell.wanted;
+                shining++;
+            }
         }
         for (int i = cells.size() - 1; i >= 0; i--) {
             Cell cell = cells.get(i);

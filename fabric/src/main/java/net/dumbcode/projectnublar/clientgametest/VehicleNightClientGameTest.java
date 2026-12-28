@@ -119,10 +119,21 @@ import net.minecraft.world.phys.Vec3;
  *       its place ahead of the vehicle and its brightness; over the kerb it only bends with the
  *       step. A fault: it jumps, pulses, flickers, swims over the road or lags behind.
  *   <li>With {@code _both} the game's own light is on too. It moves on in jumps of 2 blocks, so its
- *       pale bands and patches slide back a little and jump on every few views, and the body of the
- *       vehicle gets lighter and darker with them. That is known and right. A fault: the whole
- *       light goes out, blinks or leaves its place ahead of the vehicle.
+ *       pale bands and patches slide back a little and jump on every few views. A fault: the whole
+ *       light goes out, blinks or leaves its place ahead of the vehicle, or the body of the vehicle
+ *       gets lighter or darker from any view to the next.
  * </ul>
+ *
+ * <p><b>From the driver's seat.</b> {@link NightDriverView} draws the same drive as the driver sees
+ * it, over his hands and the dashboard: {@code f43_night_jeep_driver_real_light_on}, {@code
+ * _driver_real_light_on_rule_off} and {@code _driver_real_light_off}, each 20 views, and for the
+ * Jeep {@code _driver_convoy} and {@code _driver_convoy_real_light_off} behind another Jeep with
+ * its lights off. {@code _driver_patches} marks the places that the code measures in pink. A fault
+ * in every one but {@code _rule_off}: the hood, the dashboard or the hands get lighter or darker
+ * from any view to the next. {@code _rule_off} shows the flicker that the rule takes away.
+ *
+ * <p>{@link NightTwoVehicles} takes no picture. It logs what the lights key of one Jeep changes on
+ * another one.
  *
  * <p><b>With a shader pack.</b> {@code NUBLAR_IRIS_DIR} runs this scene with Iris, as {@link
  * DinosaurRecolourIrisClientGameTest} says. The light on the road is then about as strong against
@@ -168,7 +179,16 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
     }
 
     private static void plain(VehicleScene scene) {
+        // It looks at the road before the first vehicle comes.
         EmptyRoad road = new EmptyRoad(scene);
+        // Flicker can harm a player, so its result comes before all others.
+        for (VehicleKind kind : VehicleKind.values()) {
+            NightDriverView view = new NightDriverView(scene, kind);
+            NightRoads.part(scene, NightVehicle.name(kind) + ": the driver's view", view::sheets);
+        }
+        NightDriverView jeepView = new NightDriverView(scene, VehicleKind.JEEP);
+        NightRoads.part(scene, "jeep: behind another one", jeepView::convoy);
+        NightRoads.part(scene, "two Jeeps", new NightTwoVehicles(scene)::run);
         for (VehicleKind kind : VehicleKind.values()) {
             Looks looks = new Looks(scene, kind);
             looks.part("the flat road", looks::flatRoad);
