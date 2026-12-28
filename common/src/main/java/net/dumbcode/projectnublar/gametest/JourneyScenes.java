@@ -255,7 +255,8 @@ final class JourneyScenes {
             DinoNeedsUtils.updateHungryFlag(animal);
             DinoNeedsUtils.setCurrentThirst(
                     animal, thirst / FULL * DinoNeedsUtils.getMaxThirst(animal));
-            // As in play: the signal stands from a thirst tick until the bar is full again.
+            // As in play, the signal stands until the bar is full. Here it can also begin above the
+            // line of 75 %.
             if (thirst < FULL) {
                 BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
             } else {
