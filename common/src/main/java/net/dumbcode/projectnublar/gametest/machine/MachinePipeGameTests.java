@@ -136,6 +136,7 @@ public final class MachinePipeGameTests {
         machine.setItem(input, sample);
         machine.setItem(chip, chipStack);
         machine.setItem(upgrade, other);
+        AllowedTick.allow(machine, helper.getLevel());
         MachineBlockEntity.serverTick(
                 helper.getLevel(), machine.getBlockPos(), machine.getBlockState(), machine);
         var task = machine.tasks().getFirst();

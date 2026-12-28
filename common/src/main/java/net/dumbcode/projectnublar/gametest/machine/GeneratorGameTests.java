@@ -151,6 +151,7 @@ public final class GeneratorGameTests {
         helper.assertTrue(hopper.isEmpty(), "items in the hopper before ignition");
         helper.assertValueEqual(generator.countItem(Items.LAVA_BUCKET), 1, "lava before ignition");
 
+        AllowedTick.allow(generator, helper.getLevel());
         generator.tick(helper.getLevel(), generator.getBlockPos(), generator.getBlockState(),
                 generator);
         helper.assertTrue(generator.burnTicksLeft() > 0, "the lava did not light");
@@ -1188,6 +1189,7 @@ public final class GeneratorGameTests {
         }
 
         void step() {
+            AllowedTick.allow(this, this.helper.getLevel());
             tick(this.helper.getLevel(), getBlockPos(), getBlockState(), this);
             this.helper.assertValueEqual(this.enumerations, 1, "first tick scans once");
         }

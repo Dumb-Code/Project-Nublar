@@ -91,7 +91,9 @@ import java.util.function.Consumer;
  * lit. It burns nothing, its fuel time stands, and it gives nothing to outside blocks. A replayed
  * tick burns fuel and makes energy by the rules of a live tick, with no sound, no smoke and no
  * change of the block; {@link #endReplay} then sets the look of now. The clock of the generator is
- * {@code last_burn_game_time}. In this version only a GameTest makes a generator wait.
+ * {@code last_burn_game_time}. While its line gives verdicts ({@link PowerHooks#awaitsVerdict}),
+ * the generator does only the ticks that the line allows, the replay takes the place of the
+ * catch-up burn above, and a save that is read in a level brings no time away.
  *
  * <p>Power network: a generator is a source of its power network ({@link PowerSource}). Each tick
  * the network offers what the buffer holds, at most the rated output (the config output for the
@@ -237,6 +239,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** True from the first tick that the generator may not do to the next one that it does. */
     private boolean waiting;
     private boolean replaying;
+    /** The game time of the last tick that the line allowed; not saved. */
+    private long allowedTick = NO_CLOCK;
     private boolean heldForTests;
     /** True while an overload has tripped the generator: it lights no fuel. Saved and synced. */
     private boolean tripped;
@@ -553,7 +557,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         this.burnTicksLeft = Math.max(0, input.getIntOr(BURN_TICKS_LEFT_TAG, 0));
         this.litItemBurnTicks = Math.max(0, input.getIntOr(LIT_ITEM_BURN_TICKS_TAG, 0));
-        this.lastBurnGameTime = input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
+        // Only a chunk load brings time that the generator owes: it reads the save with no level.
+        this.lastBurnGameTime = PowerHooks.awaitsVerdict(this.level)
+                ? this.level.getGameTime()
+                : input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
         this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
         this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, this.rules.startsOff());
         BlockState state = getBlockState();
@@ -686,7 +693,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * line, and outside blocks get nothing from it.
      */
     protected final boolean mayTick() {
-        return !this.heldForTests;
+        return !this.heldForTests
+                && (!PowerHooks.awaitsVerdict(this.level)
+                        || this.allowedTick == this.level.getGameTime());
     }
 
     /** Returns true while the generator waits, and so what it shows stands. */
@@ -749,9 +758,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected void awayClockJumped(long ticks) {
     }
 
-    /** Does nothing: a generator may do each tick while no test holds it. */
     @Override
     public final void allowTick(long gameTime) {
+        this.allowedTick = gameTime;
     }
 
     @Override
@@ -854,7 +863,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return this.heldForTests;
     }
 
-    /** GameTest switch: a held generator waits, as for its line. */
+    @Override
     public final void setHeldForTests(boolean held) {
         this.heldForTests = held;
     }
@@ -1494,7 +1503,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (this.switchedOff || this.tripped) {
             return false;
         }
-        if (lit || this.burnTicksLeft > 0) {
+        // A line replays the time away tick by tick, so nothing is left to catch up with.
+        if ((lit || this.burnTicksLeft > 0) && !PowerHooks.awaitsVerdict(this.level)) {
             burnWhileAway(fuelValues, elapsedTicks - ONE_TICK);
         }
         if (this.burnTicksLeft == 0 && !lightNextItem(fuelValues)) {

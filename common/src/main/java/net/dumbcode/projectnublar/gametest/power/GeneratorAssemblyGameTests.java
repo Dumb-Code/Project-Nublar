@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
@@ -459,6 +460,7 @@ public final class GeneratorAssemblyGameTests {
 
     private static void tick(AdvancedGeneratorFixtures placed) {
         var core = placed.core();
+        AllowedTick.allow(core, placed.helper().getLevel());
         core.tick(placed.helper().getLevel(), core.getBlockPos(), core.getBlockState(), core);
     }
 

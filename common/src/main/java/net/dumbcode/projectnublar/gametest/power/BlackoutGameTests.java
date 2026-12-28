@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -297,6 +298,7 @@ public final class BlackoutGameTests {
 
     private static void checkOnce(GameTestHelper helper, MachineBlockEntity machine, int checks) {
         for (int i = 0; i < 3; i++) {
+            AllowedTick.allow(machine, helper.getLevel());
             MachineBlockEntity.serverTick(
                     helper.getLevel(), machine.getBlockPos(), machine.getBlockState(), machine);
         }

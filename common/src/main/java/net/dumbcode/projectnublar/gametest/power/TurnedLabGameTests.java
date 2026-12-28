@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
@@ -601,6 +602,7 @@ public final class TurnedLabGameTests {
     }
 
     private static void tickPrinter(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        AllowedTick.allow(printer, helper.getLevel());
         MachineBlockEntity.serverTick(
                 helper.getLevel(), printer.getBlockPos(), printer.getBlockState(), printer);
     }
@@ -627,6 +629,7 @@ public final class TurnedLabGameTests {
             helper.assertValueEqual(pipe.fill(0, Fluids.WATER, 50, false), 0, "early fill");
             helper.assertFalse(pipe.canDrain(0, Fluids.WATER), "offered a drain");
             helper.assertValueEqual(pipe.drain(0, Fluids.WATER, 50, false), 0, "early drain");
+            AllowedTick.allow(machine, helper.getLevel());
             MachineBlockEntity.serverTick(
                     helper.getLevel(), master, machine.getBlockState(), machine);
             helper.assertValueEqual(pipe.getAmount(0), 250, "saved water");
@@ -736,6 +739,7 @@ public final class TurnedLabGameTests {
             }
             // Give the new master a payable job. An empty idle machine would also do no work.
             printer.definition().rig().accept(printer);
+            AllowedTick.allow(printer, level);
             MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
             helper.assertValueEqual(EggPrinterFixtures.progress(printer), 0, "work while waiting");
             helper.assertValueEqual(printer.edgeChecks(), 0, "ran work checks");
@@ -745,9 +749,11 @@ public final class TurnedLabGameTests {
             helper.assertTrue(previous.isAir(), "occupied source position");
             try {
                 placeHalf(helper, template, master, source);
+                AllowedTick.allow(printer, level);
                 MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
                 checkPrinter(helper, master, 15);
                 printer.removeItem(EggPrinterMachine.SLOT_SYRINGE_OUTPUT, 1);
+                AllowedTick.allow(printer, level);
                 MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
                 helper.assertValueEqual(
                         printer.countItem(ItemInit.SYRINGE.get()), 0, "second take");
@@ -885,8 +891,10 @@ public final class TurnedLabGameTests {
         var loads = second.consumers(List.of(side.west(), side.north(), side.south()), draw);
 
         var level = helper.getLevel();
+        AllowedTick.allow(branch, level);
         branch.tick(level, branch.getBlockPos(), branch.getBlockState(), branch);
         var manager = PowerNetworkManager.get(level);
+        AllowedTick.allow(trip, level);
         trip.tick(level, trip.getBlockPos(), trip.getBlockState(), trip);
         helper.assertTrue(trip.staysTripped(), "missing kept trip");
         helper.assertTrue(engine.isHandoverPending(), "second engine already loaded");
@@ -897,6 +905,7 @@ public final class TurnedLabGameTests {
         helper.assertValueEqual(network.demandFePerTick(), overload ? 900 : 600, "line draw");
         helper.assertValueEqual(network.supplyFePerTick(), 0, "supply before handover");
 
+        AllowedTick.allow(engine, level);
         engine.tick(level, engine.getBlockPos(), engine.getBlockState(), engine);
         helper.assertValueEqual(engine.breakerState(), State.ON, "breaker before recount");
         helper.assertValueEqual(GeneratorSounds.tripEvents(engine), 0, "early trip sound");
@@ -925,6 +934,7 @@ public final class TurnedLabGameTests {
         helper.assertTrue(original.energyOnOfferFe() > 0, "no offer before hold");
         var core = generator(helper, mirrorGenerator(helper));
         core.setTripped(true);
+        AllowedTick.allow(core, helper.getLevel());
         core.tick(helper.getLevel(), core.getBlockPos(), core.getBlockState(), core);
         helper.assertFalse(core.isTripped(), "stopped engine tripped");
         helper.assertValueEqual(core.energyOnOfferFe(), 0, "lost the hold");
@@ -951,6 +961,7 @@ public final class TurnedLabGameTests {
         core.showLoad(90, 60);
         core.showLineLoss(10);
         core.leaveForOutside(0);
+        AllowedTick.allow(core, level);
         core.tick(level, core.getBlockPos(), core.getBlockState(), core);
         helper.assertTrue(core.isOverloaded(), "lost the ride");
         var shown = core.getUpdateTag(level.registryAccess());

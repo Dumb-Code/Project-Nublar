@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetwork;
@@ -606,6 +607,7 @@ public final class GeneratorAwayGameTests {
         AdvancedGeneratorBlockEntity live = AdvancedGeneratorFixtures.place(helper).core();
         set(helper, live, 100, 0, 0);
         live.setRiding(true);
+        AllowedTick.allow(live, helper.getLevel());
         live.tick(helper.getLevel(), live.getBlockPos(), live.getBlockState(), live);
         live.setTripped(true);
         assertAlarms(helper, live, 1);

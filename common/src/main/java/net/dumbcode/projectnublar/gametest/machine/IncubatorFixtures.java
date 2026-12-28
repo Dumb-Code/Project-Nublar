@@ -459,6 +459,7 @@ public final class IncubatorFixtures {
      * game tick, so a test of more than one of them waits for the world's own ticks.
      */
     static void tick(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        AllowedTick.allow(incubator, helper.getLevel());
         MachineBlockEntity.serverTick(
                 helper.getLevel(), incubator.getBlockPos(), incubator.getBlockState(), incubator);
     }

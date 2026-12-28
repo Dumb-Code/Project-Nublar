@@ -217,7 +217,10 @@ public class ProjectNublarFabric implements ModInitializer {
         // At the stop, not at a start: the next world's data load runs before its server starts.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WeightClassReloadListener.forget());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> DebugFlags.forgetServer());
-        // The power network manager of each server level runs at the end of the level's tick.
+        // The power network manager of each server level says at the start of the level's tick which
+        // generators and machines may tick, and runs the networks at its end.
+        ServerTickEvents.START_LEVEL_TICK.register(
+                level -> PowerNetworkManager.get(level).beforeTick(level));
         ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
         // The growth clock looks at the overworld's day time only; it skips the other levels.
         ServerTickEvents.END_LEVEL_TICK.register(

@@ -77,8 +77,8 @@ import org.jetbrains.annotations.Nullable;
  * marks it invalid. This finds a member that left with no hook (a world editor) and a neighbour
  * that loaded with no hook.
  *
- * <p><b>Energy.</b> After the membership pass, the tick feeds each network once ({@link
- * PowerNetwork#feed}): the generators' offer goes to the endpoints by the split of plan decision 7.
+ * <p><b>Energy.</b> After the membership pass, the tick runs each network once ({@link
+ * PowerNetwork#run}): the generators' offer goes to the endpoints by the split of plan decision 7.
  * The tick runs at the end of the level's tick, after every block entity ticked: a generator has
  * burned and a machine has paid its draw, so the fill lands in the room that the draw left, and the
  * machine sees it as energy that came in at its next tick. A network computes its demand and supply
@@ -91,20 +91,24 @@ import org.jetbrains.annotations.Nullable;
  * loaded.
  *
  * <p><b>Grid memory.</b> Before its sums and its feed, each network checks its generators ({@link
- * PowerNetwork#updateGridMemory}): a network that is open or has a generator that is away (its
- * chunk is not loaded or does not tick), and has no generator that ticks, keeps its last {@code
- * powered} flag and skips its sums, its feed and its consumers' news for that tick. A network that
- * a pass builds from the conductors of a powered network starts powered, so it keeps the flag when
- * the pass ran while a generator was away.
+ * PowerNetwork#holdsGridMemory}): a network that is open or has a generator that is away (its chunk
+ * is not loaded or does not tick), and has no generator that ticks, keeps its last {@code powered}
+ * flag and skips its sums, its feed and its consumers' news for that tick. A network that a pass
+ * builds from the conductors of a powered network starts powered, so it keeps the flag when the
+ * pass ran while a generator was away.
  *
  * <p><b>Lines.</b> The networks that share a lab machine are one line. The generators and the lab
  * machines on it are its members ({@link AwayMember}); every other user is the rest. The manager
  * keeps a {@link LineRecord} for each line with a finished generator: while no network of the line
  * is in grid memory, it makes the record again after each sums pass and notes the time of each feed
  * in it. The record keeps the parts that are not loaded. From the record and the loaded blocks the
- * manager works out what the line may do in the tick that comes ({@link LineWait.Verdict}). Nothing
- * acts on that verdict yet. The manager finds a member by its position at each use and keeps no
- * block entity, because another one can take its place.
+ * manager works out what the line may do in the tick that comes ({@link LineWait.Verdict}), before
+ * the block entities tick ({@link #beforeTick}). A member does only a tick that its line allowed.
+ * While a part of the line is away, the line waits: its members stand still, and its networks keep
+ * their state. After the tick a line feeds only when each member that was allowed did its tick, and
+ * at most once for a game time. The manager finds a member by its position at each use and keeps no
+ * block entity, because another one can take its place. In play the verdicts are still switched off
+ * ({@link #setAwayReplayForTests}): each member ticks, and the catch-up burn of a generator runs.
  *
  * <p><b>Machine tabs.</b> The machines on one network show each other as tabs ({@link
  * #machinesLinkedTo}): the loader entry points set it as the lookup of {@code MachineNetworks},
@@ -175,6 +179,9 @@ public final class PowerNetworkManager extends SavedData {
 
     /** The conductors whose own hook ran in this pass while their chunk was not there. */
     private final LongOpenHashSet unloadedConductors = new LongOpenHashSet();
+
+    /** Whether the lines get a verdict before each tick; see {@link #setAwayReplayForTests}. */
+    private boolean awayReplay;
 
     /** The lines that the networks make, with their records. */
     private final PowerLines lines;
@@ -268,7 +275,7 @@ public final class PowerNetworkManager extends SavedData {
         if (!this.queued.isEmpty() || !this.invalid.isEmpty()) {
             updateMembership(level);
         }
-        moveEnergy(level);
+        this.sumsComputed += this.lines.runNetworks(level, this.awayReplay);
         this.lines.updateRecords(level);
     }
 
@@ -321,28 +328,6 @@ public final class PowerNetworkManager extends SavedData {
         this.unloadedConductors.clear();
         tellOrphans(level);
         this.lines.groupIfStale();
-    }
-
-    /**
-     * Computes the sums of each network that needs them and feeds each network once, except a
-     * network in grid memory; then tells the consumers of each network whose flag or members
-     * changed.
-     */
-    private void moveEnergy(ServerLevel level) {
-        for (int i = 0; i < this.networks.size(); i++) {
-            PowerNetwork network = this.networks.get(i);
-            if (network.updateGridMemory(level, this.cursor)) {
-                continue;
-            }
-            if (network.needsSums()) {
-                network.computeSums(level, this.cursor);
-                this.sumsComputed++;
-            }
-            network.feed(level, this.cursor);
-        }
-        for (int i = 0; i < this.networks.size(); i++) {
-            this.networks.get(i).tellConsumersIfDue(level, this.cursor, this);
-        }
     }
 
     /**
@@ -876,15 +861,32 @@ public final class PowerNetworkManager extends SavedData {
     }
 
     /**
-     * Works out what each line may do in the tick that comes. For the start of a level tick, before
-     * its block entities tick. Nothing acts on the verdicts yet, and no loader calls this method.
+     * Gives each line its verdict for the tick that comes; the level tick hook of each loader calls
+     * it at the start of the level's tick, before its block entities tick. It allows the generators
+     * and lab machines that may tick, and lets the other lines wait. A line that owes time gives it
+     * up. It does nothing in frozen time, and nothing while the time away is switched off ({@link
+     * #setAwayReplayForTests}).
      *
      * @param level this manager's level
      */
     public void beforeTick(ServerLevel level) {
-        if (level.tickRateManager().runsNormally()) {
-            this.lines.beforeTick(level, comingTick(level));
+        if (!this.awayReplay || !level.tickRateManager().runsNormally()) {
+            return;
         }
+        // A block that came since the last tick is on no network yet, but it may tick.
+        for (int i = 0; i < this.queued.size(); i++) {
+            long pos = this.queued.getLong(i);
+            this.lines.noteMember(chunkAt(level, pos), pos);
+        }
+        this.lines.beforeTick(level, comingTick(level));
+    }
+
+    /**
+     * GameTest switch: with it off (the default) the manager gives no verdict, every member ticks
+     * as it did before, and the generator's catch-up burn runs.
+     */
+    public void setAwayReplayForTests(boolean on) {
+        this.awayReplay = on;
     }
 
     /**
@@ -1062,6 +1064,11 @@ public final class PowerNetworkManager extends SavedData {
         @Override
         public void demandChanged(ServerLevel level, BlockPos pos) {
             get(level).demandChanged(pos);
+        }
+
+        @Override
+        public boolean awaitsVerdict(ServerLevel level) {
+            return get(level).awayReplay;
         }
 
         @Override

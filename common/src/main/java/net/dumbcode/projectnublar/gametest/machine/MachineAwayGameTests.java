@@ -1357,6 +1357,7 @@ public final class MachineAwayGameTests {
 
         // A live tick has found every cell of this one before.
         TestMachineBlockEntity broken = assemble(helper, MACHINE);
+        AllowedTick.allow(broken, level);
         MachineBlockEntity.serverTick(level, broken.getBlockPos(), broken.getBlockState(), broken);
         level.setBlock(helper.absolutePos(MACHINE.above()), Blocks.AIR.defaultBlockState(), SILENT);
         helper.assertValueEqual(broken.prepareReplay(), Readiness.GONE, "with a cell gone");

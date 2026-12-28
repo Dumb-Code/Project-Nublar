@@ -2,8 +2,10 @@ package net.dumbcode.projectnublar.power;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.power.api.AwayMember;
@@ -22,6 +24,12 @@ import org.jetbrains.annotations.Nullable;
  * LineRecord} for each group with a finished generator, and what each line may do in the tick that
  * comes ({@link LineWait.Verdict}).
  *
+ * <p>Before a tick of the level each line gets its verdict ({@link #beforeTick}), and only a member
+ * that was allowed does its tick. After the block entities ticked, the networks of a line run once
+ * for that game time, when each member that was allowed did its tick; else the line waits ({@link
+ * #runNetworks}). So the clocks of the members and the time of the last feed always say which ticks
+ * the line still owes.
+ *
  * <p>It finds a member by its position at each use and keeps no block entity, because another one
  * can take its place. It loads no chunk. Game-thread only; {@link PowerNetworkManager} owns it.
  */
@@ -36,6 +44,8 @@ final class PowerLines {
 
     private final List<Line> lines = new ArrayList<>();
     private final Long2ObjectOpenHashMap<Line> lineByMember = new Long2ObjectOpenHashMap<>();
+    private final Reference2ObjectOpenHashMap<PowerNetwork, Line> lineByNetwork =
+            new Reference2ObjectOpenHashMap<>();
 
     /** True when a network or a member came or went since the last {@link #groupLines}. */
     private boolean stale;
@@ -46,6 +56,14 @@ final class PowerLines {
     private final List<LineRecord> records;
     private final Long2ObjectOpenHashMap<LineRecord> recordByMember =
             new Long2ObjectOpenHashMap<>();
+
+    /** The loaded members that no record knows. */
+    private final LongArrayList membersWithNoRecord = new LongArrayList();
+
+    /** True when a member or a record came or went since {@link #membersWithNoRecord} was made. */
+    private boolean membersChanged = true;
+
+    private final NetworkStep.Live liveStep = new NetworkStep.Live();
 
     /** The position that the current read uses; never kept past one read. */
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -75,18 +93,390 @@ final class PowerLines {
         return this.recordByMember.get(member);
     }
 
-    /** Works out the verdict of each line for the tick of the game time {@code comingTick}. */
-    void beforeTick(ServerLevel level, long comingTick) {
-        for (int i = 0; i < this.records.size(); i++) {
-            verdictOf(level, this.records.get(i), comingTick);
-        }
-    }
-
     /** Returns the verdict of a member's line; {@code RUN} for a member that no record knows. */
     LineWait.Verdict verdictAt(ServerLevel level, long member, long comingTick) {
         LineRecord record = recordAt(member);
-        return record == null ? LineWait.Verdict.RUN : verdictOf(level, record, comingTick);
+        return record == null
+                ? LineWait.Verdict.RUN
+                : LineWait.verdict(find(level, record, comingTick).state());
     }
+
+    // Before a tick of the level: the verdicts.
+
+    /**
+     * Gives each line its verdict for the tick of the game time {@code comingTick}: allows the
+     * members that may tick, and lets the others wait. A line of which a GameTest holds a member
+     * gets nothing. A line at work costs a few reads for each member and makes no object.
+     */
+    void beforeTick(ServerLevel level, long comingTick) {
+        if (this.membersChanged) {
+            findMembersWithNoRecord();
+        }
+        for (int i = 0; i < this.membersWithNoRecord.size(); i++) {
+            AwayMember member = tickingMember(level, this.membersWithNoRecord.getLong(i));
+            if (member != null && !member.isHeldForTests()) {
+                allowAlone(member, comingTick);
+            }
+        }
+        for (int i = 0; i < this.records.size(); i++) {
+            LineRecord record = this.records.get(i);
+            if (isAtWork(level, record, comingTick - 1)) {
+                allow(level, record, comingTick);
+            } else if (!isHeldForTests(level, record)) {
+                decide(level, record, comingTick);
+            }
+        }
+    }
+
+    private void findMembersWithNoRecord() {
+        this.membersChanged = false;
+        this.membersWithNoRecord.clear();
+        LongIterator members = this.loadedMembers.iterator();
+        while (members.hasNext()) {
+            long pos = members.nextLong();
+            if (!this.recordByMember.containsKey(pos)) {
+                this.membersWithNoRecord.add(pos);
+            }
+        }
+    }
+
+    /** Returns the member at {@code pos} when its chunk ticks blocks; else null. */
+    private @Nullable AwayMember tickingMember(ServerLevel level, long pos) {
+        LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
+        return chunk != null
+                        && ticksBlocks(level, chunk)
+                        && chunk.getBlockEntity(this.cursor.set(pos)) instanceof AwayMember member
+                ? member
+                : null;
+    }
+
+    /** Lets a member tick for which no line waits. It gives up the time that it owes. */
+    private static void allowAlone(AwayMember member, long comingTick) {
+        if (member.awayClock() != comingTick - 1) {
+            member.skipAway(comingTick - 1);
+        }
+        member.allowTick(comingTick);
+    }
+
+    /**
+     * Returns true for a line that only goes on: it fed in the last tick, each member that is not
+     * behind ticks and did the last tick, all of them are on one line, and nobody else is on it.
+     */
+    private boolean isAtWork(ServerLevel level, LineRecord record, long lastTick) {
+        if (record.fedTo() != lastTick) {
+            return false;
+        }
+        Line line = null;
+        List<LineRecord.Member> members = record.members();
+        for (int i = 0; i < members.size(); i++) {
+            LineRecord.Member member = members.get(i);
+            LevelChunk chunk = PowerNetworkManager.chunkAt(level, member.pos());
+            boolean ticks = chunk != null && ticksBlocks(level, chunk);
+            if (member.behind()) {
+                if (ticks) {
+                    return false;
+                }
+                continue;
+            }
+            Line own = this.lineByMember.get(member.pos());
+            AwayMember found = ticks ? memberAt(chunk, member) : null;
+            if (found == null
+                    || found.awayClock() != lastTick
+                    || found.isHeldForTests()
+                    || own == null
+                    || (line != null && line != own)) {
+                return false;
+            }
+            line = own;
+        }
+        return line != null && !hasMemberNotIn(line, record);
+    }
+
+    private boolean isHeldForTests(ServerLevel level, LineRecord record) {
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = loadedMember(level, member);
+            if (found != null && found.isHeldForTests()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Allows the tick of each member that is not behind; all of them must be here. */
+    private void allow(ServerLevel level, LineRecord record, long comingTick) {
+        List<LineRecord.Member> members = record.members();
+        for (int i = 0; i < members.size(); i++) {
+            LineRecord.Member member = members.get(i);
+            AwayMember found = member.behind() ? null : loadedMember(level, member);
+            if (found != null) {
+                found.allowTick(comingTick);
+            }
+        }
+        record.allowTick(comingTick);
+    }
+
+    /** Works out the verdict of a line and does what it says. */
+    private void decide(ServerLevel level, LineRecord known, long comingTick) {
+        long lastTick = comingTick - 1;
+        Found found = find(level, known, comingTick);
+        LineWait.Verdict verdict = LineWait.verdict(found.state());
+        if (verdict == LineWait.Verdict.DROP) {
+            drop(level, known, comingTick);
+            return;
+        }
+        LineRecord record = takeBack(level, known, found, comingTick);
+        switch (verdict) {
+            case RUN -> run(level, record, comingTick);
+            case SETTLE -> giveUp(level, record, comingTick);
+            case SETTLE_WITHOUT_ABSENT -> {
+                record = leaveAbsentBehind(level, record, found);
+                if (found.state().owed() == 0) {
+                    run(level, record, comingTick);
+                } else {
+                    giveUp(level, record, comingTick);
+                }
+            }
+            default -> waitForLine(level, record, found.state().waitHasLimit(), comingTick);
+        }
+    }
+
+    /** Lets a line go on that owes time: it gives the time up, as long as nothing replays it. */
+    private void giveUp(ServerLevel level, LineRecord record, long comingTick) {
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = member.behind() ? null : loadedMember(level, member);
+            if (found != null) {
+                found.skipAway(comingTick - 1);
+            }
+        }
+        run(level, record, comingTick);
+    }
+
+    private void run(ServerLevel level, LineRecord record, long comingTick) {
+        repairClocks(level, record, comingTick - 1);
+        record.setFedTo(comingTick - 1);
+        allow(level, record, comingTick);
+    }
+
+    /**
+     * Gives each member that is here a clock that the line can go on from: a block with no clock,
+     * or with one in the future, owes nothing, and nobody owes a tick in which the line fed.
+     */
+    private void repairClocks(ServerLevel level, LineRecord record, long lastTick) {
+        if (record.fedTo() > lastTick) {
+            record.setFedTo(lastTick);
+        }
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = member.behind() ? null : loadedMember(level, member);
+            if (found == null) {
+                continue;
+            }
+            if (found.awayClock() == AwayMember.NO_CLOCK || found.awayClock() > lastTick) {
+                found.skipAway(lastTick);
+            } else {
+                found.raiseAwayClock(record.fedTo());
+            }
+        }
+    }
+
+    private void waitForLine(
+            ServerLevel level, LineRecord record, boolean hasLimit, long comingTick) {
+        record.waitTick(comingTick, hasLimit);
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = member.behind() ? null : loadedMember(level, member);
+            if (found != null) {
+                found.keepBaseline();
+            }
+        }
+    }
+
+    /**
+     * Gives up the time that the loaded members owe, and lets those that tick go on. The end of the
+     * tick makes the record again.
+     */
+    private void drop(ServerLevel level, LineRecord record, long comingTick) {
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = loadedMember(level, member);
+            if (found == null) {
+                continue;
+            }
+            found.skipAway(comingTick - 1);
+            if (tickingMember(level, member.pos()) != null) {
+                found.allowTick(comingTick);
+            }
+        }
+        record.drop(comingTick);
+        this.changed = true;
+    }
+
+    /**
+     * Takes back each member that was left behind and is on the line again: the line ran without
+     * it, so it owes nothing up to the last feed. One that ticks and is not on the line runs alone.
+     *
+     * @return the record with those members taken back
+     */
+    private LineRecord takeBack(
+            ServerLevel level, LineRecord record, Found found, long comingTick) {
+        if (!record.hasBehind()) {
+            return record;
+        }
+        List<LineRecord.Member> members = new ArrayList<>(record.members());
+        boolean anyBack = false;
+        for (int i = 0; i < members.size(); i++) {
+            LineRecord.Member member = members.get(i);
+            AwayMember ticking = member.behind() ? tickingMember(level, member.pos()) : null;
+            if (ticking == null) {
+                continue;
+            }
+            if (found.main() != null
+                    && stateOf(level, member, found.main(), found.open()) == MemberState.HERE) {
+                ticking.raiseAwayClock(record.fedTo());
+                members.set(i, member.withBehind(false));
+                anyBack = true;
+            } else {
+                allowAlone(ticking, comingTick);
+            }
+        }
+        return anyBack ? replaceMembers(record, members, found) : record;
+    }
+
+    /** Marks each member that is away as behind: the line goes on without it. */
+    private LineRecord leaveAbsentBehind(ServerLevel level, LineRecord record, Found found) {
+        List<LineRecord.Member> members = new ArrayList<>(record.members());
+        members.replaceAll(member ->
+                stateOf(level, member, found.main(), found.open()) == MemberState.HERE
+                        ? member
+                        : member.withBehind(true));
+        return replaceMembers(record, members, found);
+    }
+
+    /** Puts a record with other marks in place of {@code record}; its networks count anew. */
+    private LineRecord replaceMembers(
+            LineRecord record, List<LineRecord.Member> members, Found found) {
+        LineRecord made = record.withMembers(members);
+        this.records.set(this.records.indexOf(record), made);
+        indexRecord(made);
+        if (found.main() != null) {
+            for (PowerNetwork network : found.main().networks) {
+                network.markSumsDirty();
+                network.requestConsumerUpdate();
+            }
+        }
+        this.manager.setDirty();
+        return made;
+    }
+
+    // The tick of the level: the networks run.
+
+    /**
+     * Runs each network whose line may run in this tick, then lets each of them tell its consumers
+     * a change. The networks of a line that waits keep their state, as in grid memory. A line that
+     * ran for this game time already does nothing.
+     *
+     * @param withVerdicts false while no line gets a verdict: then each network runs
+     * @return how many networks computed their sums
+     */
+    int runNetworks(ServerLevel level, boolean withVerdicts) {
+        startTick(level, withVerdicts);
+        List<PowerNetwork> networks = this.manager.networks();
+        int sums = 0;
+        for (int i = 0; i < networks.size(); i++) {
+            PowerNetwork network = networks.get(i);
+            Line line = this.lineByNetwork.get(network);
+            if (line.turn == LineTurn.WAITS) {
+                network.hold();
+            } else if (line.turn == LineTurn.RUNS) {
+                this.liveStep.start(level, line.record);
+                sums += network.run(this.liveStep) ? 1 : 0;
+            }
+        }
+        for (int i = 0; i < networks.size(); i++) {
+            PowerNetwork network = networks.get(i);
+            Line line = this.lineByNetwork.get(network);
+            if (line.turn == LineTurn.RUNS) {
+                this.liveStep.start(level, line.record);
+                network.tellConsumersIfDue(this.liveStep, this.manager);
+            }
+        }
+        return sums;
+    }
+
+    private void startTick(ServerLevel level, boolean withVerdicts) {
+        long gameTime = level.getGameTime();
+        if (withVerdicts) {
+            for (int i = 0; i < this.records.size(); i++) {
+                LineRecord record = this.records.get(i);
+                if (record.isAllowed(gameTime) && !haveTicked(level, record, gameTime)) {
+                    record.takeBackLeave();
+                }
+            }
+        }
+        for (int i = 0; i < this.lines.size(); i++) {
+            Line line = this.lines.get(i);
+            line.turn = LineTurn.RUNS;
+            line.record = null;
+            line.dropped = false;
+            line.runsAlone = false;
+            if (withVerdicts) {
+                startTick(line, gameTime);
+            }
+        }
+    }
+
+    /**
+     * Returns true when each member that was allowed did the tick of {@code gameTime}. A chunk can
+     * stop to tick after the verdict. A member that is gone since then counts as nobody.
+     */
+    private boolean haveTicked(ServerLevel level, LineRecord record, long gameTime) {
+        List<LineRecord.Member> members = record.members();
+        for (int i = 0; i < members.size(); i++) {
+            LineRecord.Member member = members.get(i);
+            if (member.behind()) {
+                continue;
+            }
+            LevelChunk chunk = PowerNetworkManager.chunkAt(level, member.pos());
+            if (chunk == null) {
+                return false;
+            }
+            AwayMember found = memberAt(chunk, member);
+            if (found != null && !found.didTick(gameTime)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Finds what a line may do in this tick, from the records that know its members. */
+    private void startTick(Line line, long gameTime) {
+        boolean waits = false;
+        boolean ran = false;
+        boolean hasBehind = false;
+        int generators = line.generators.size();
+        for (int i = 0; i < generators + line.machines.size(); i++) {
+            long pos =
+                    i < generators
+                            ? line.generators.getLong(i)
+                            : line.machines.getLong(i - generators);
+            LineRecord record = this.recordByMember.get(pos);
+            if (record == null) {
+                continue;
+            }
+            if (record.isDropped(gameTime)) {
+                line.dropped = true;
+            } else if (record.isBehind(pos)) {
+                hasBehind = true;
+            } else {
+                line.record = record;
+                ran |= record.fedTo() == gameTime;
+                waits |= record.fedTo() != gameTime && !record.isAllowed(gameTime);
+            }
+        }
+        line.runsAlone = hasBehind && line.record == null && !line.dropped;
+        if (waits || ran) {
+            line.turn = waits ? LineTurn.WAITS : LineTurn.RAN;
+        }
+    }
+
+    // The lines and their records.
 
     /** Notes that a network came or went. */
     void markStale() {
@@ -97,7 +487,9 @@ final class PowerLines {
     void noteMember(@Nullable LevelChunk chunk, long pos) {
         boolean stands =
                 chunk != null && chunk.getBlockEntity(this.cursor.set(pos)) instanceof AwayMember;
-        this.stale |= stands ? this.loadedMembers.add(pos) : this.loadedMembers.remove(pos);
+        boolean isNew = stands ? this.loadedMembers.add(pos) : this.loadedMembers.remove(pos);
+        this.stale |= isNew;
+        this.membersChanged |= isNew;
     }
 
     /** Groups the lines again when a network or a member came or went. */
@@ -113,6 +505,7 @@ final class PowerLines {
         this.changed = true;
         this.lines.clear();
         this.lineByMember.clear();
+        this.lineByNetwork.clear();
         for (int i = 0; i < this.manager.networks().size(); i++) {
             PowerNetwork network = this.manager.networks().get(i);
             Line line = new Line(network);
@@ -135,6 +528,11 @@ final class PowerLines {
                 }
             }
         }
+        for (Line line : this.lines) {
+            for (PowerNetwork network : line.networks) {
+                this.lineByNetwork.put(network, line);
+            }
+        }
     }
 
     private void joinLines(Line kept, Line joining) {
@@ -152,30 +550,57 @@ final class PowerLines {
 
     /**
      * Notes this tick's feed in the record of each line that ran, and makes the record again when a
-     * network of the line computed its sums. A line ran when one of its networks fed from a
-     * generator; its other networks may be in grid memory. After a change of the lines, a record
-     * with no generator left goes.
+     * network of the line computed its sums, or when the line got the verdict {@code DROP}. A line
+     * fed when one of its networks fed from a generator; its other networks may be in grid memory.
+     * After a change of the lines, a record with no generator left goes.
      */
     void updateRecords(ServerLevel level) {
+        long gameTime = level.getGameTime();
         for (int i = 0; i < this.lines.size(); i++) {
             Line line = this.lines.get(i);
-            if (!line.hasFed()) {
+            // The members that were left behind must not take the record away from their old line.
+            if (line.turn != LineTurn.RUNS || line.runsAlone) {
                 continue;
             }
-            LineRecord record = this.recordByMember.get(line.generators.getLong(0));
+            boolean fed = line.hasFed();
+            LineRecord record = line.record;
+            if (record == null && fed) {
+                record = this.recordByMember.get(line.generators.getLong(0));
+            }
             long sums = line.sumsComputed();
             // Another part of a line that was split may have taken the record of both.
-            if (record == null || line.recordedSums != sums) {
+            if (line.dropped || (fed && (record == null || line.recordedSums != sums))) {
                 record = makeRecordAgain(level, line);
                 line.recordedSums = sums;
             }
-            record.setFedTo(level.getGameTime());
-            this.manager.setDirty();
+            if (record != null) {
+                record.setFedTo(gameTime);
+                this.manager.setDirty();
+            }
         }
         if (this.changed) {
             this.changed = false;
+            for (int i = 0; i < this.records.size(); i++) {
+                if (this.records.get(i).isDropped(gameTime)) {
+                    forgetGoneMembers(level, this.records.get(i), gameTime);
+                }
+            }
             dropRecordsWithNoGenerator(level);
         }
+    }
+
+    /** Makes a dropped record again when none of its members is on a line. */
+    private void forgetGoneMembers(ServerLevel level, LineRecord record, long gameTime) {
+        List<LineRecord.Member> members = new ArrayList<>(record.members());
+        members.removeIf(member ->
+                PowerNetworkManager.chunkAt(level, member.pos()) != null
+                        && loadedMember(level, member) == null);
+        LineRecord made = new LineRecord(members, record.networks(), gameTime);
+        made.keepCountsOf(record);
+        this.records.set(this.records.indexOf(record), made);
+        unindexRecord(record);
+        indexRecord(made);
+        this.manager.setDirty();
     }
 
     private void dropRecordsWithNoGenerator(ServerLevel level) {
@@ -379,6 +804,7 @@ final class PowerLines {
     }
 
     private void indexRecord(LineRecord record) {
+        this.membersChanged = true;
         for (LineRecord.Member member : record.members()) {
             this.recordByMember.put(member.pos(), record);
         }
@@ -386,12 +812,18 @@ final class PowerLines {
 
     private void removeRecord(LineRecord record) {
         this.records.remove(record);
+        unindexRecord(record);
+    }
+
+    private void unindexRecord(LineRecord record) {
+        this.membersChanged = true;
         for (LineRecord.Member member : record.members()) {
             this.recordByMember.remove(member.pos(), record);
         }
     }
 
-    private LineWait.Verdict verdictOf(ServerLevel level, LineRecord record, long comingTick) {
+    /** Looks for the members of {@code record} and counts what the verdict goes by. */
+    private Found find(ServerLevel level, LineRecord record, long comingTick) {
         List<Line> recordLines = linesOf(record);
         Line main = mainLineOf(level, record, recordLines);
         boolean open = false;
@@ -416,9 +848,11 @@ final class PowerLines {
                 changed |= state == MemberState.GONE;
             }
         }
-        // The count of the wait comes with the first line that waits.
-        return LineWait.verdict(
-                new LineWait.LineState(changed, absent, owed, generatorTicks, userNear, 0));
+        return new Found(
+                main,
+                open,
+                new LineWait.LineState(
+                        changed, absent, owed, generatorTicks, userNear, record.waitedTicks()));
     }
 
     /** Returns the lines that the members of {@code record} are on, each once. */
@@ -538,6 +972,14 @@ final class PowerLines {
                 : null;
     }
 
+    /**
+     * Returns {@code member} when it stands in a chunk that is loaded, also in one with no tick.
+     */
+    private @Nullable AwayMember loadedMember(ServerLevel level, LineRecord.Member member) {
+        LevelChunk chunk = PowerNetworkManager.chunkAt(level, member.pos());
+        return chunk == null ? null : memberAt(chunk, member);
+    }
+
     /** Asks what vanilla asks before it ticks a block entity in {@code chunk}. */
     private static boolean ticksBlocks(ServerLevel level, LevelChunk chunk) {
         long pos = chunk.getPos().pack();
@@ -553,7 +995,7 @@ final class PowerLines {
      */
     private boolean owesTime(
             ServerLevel level, LineRecord.Member member, long fedTo, long comingTick) {
-        AwayMember found = memberAt(PowerNetworkManager.chunkAt(level, member.pos()), member);
+        AwayMember found = loadedMember(level, member);
         long clock = found.awayClock();
         return clock != AwayMember.NO_CLOCK && Math.max(clock, fedTo) < comingTick - 1;
     }
@@ -562,11 +1004,10 @@ final class PowerLines {
     void setBackForTests(ServerLevel level, BlockPos member, long ticks) {
         LineRecord record = recordForTests(member);
         for (LineRecord.Member known : record.members()) {
-            LevelChunk chunk = PowerNetworkManager.chunkAt(level, known.pos());
-            AwayMember found = chunk == null ? null : memberAt(chunk, known);
+            AwayMember found = loadedMember(level, known);
             if (found != null && found.awayClock() != AwayMember.NO_CLOCK) {
                 found.skipAway(found.awayClock() - ticks);
-                chunk.markUnsaved();
+                PowerNetworkManager.chunkAt(level, known.pos()).markUnsaved();
             }
         }
         record.setFedTo(record.fedTo() - ticks);
@@ -613,6 +1054,18 @@ final class PowerLines {
         /** The {@link #sumsComputed} at which the line's record was last made; -1 before that. */
         private long recordedSums = -1;
 
+        // What startTick found for the present tick.
+        private LineTurn turn = LineTurn.RUNS;
+
+        /** The record whose members the line has, but for those that are behind or dropped. */
+        private @Nullable LineRecord record;
+
+        /** True when the record of a member got the verdict {@code DROP} for this tick. */
+        private boolean dropped;
+
+        /** True when each recorded member of the line was left behind by its own line. */
+        private boolean runsAlone;
+
         private Line(PowerNetwork network) {
             this.networks.add(network);
             this.generators.addAll(network.sources());
@@ -648,6 +1101,22 @@ final class PowerLines {
             return sums;
         }
     }
+
+    /** What a line does in the present tick. */
+    private enum LineTurn {
+        RUNS,
+        WAITS,
+        /** It ran for this game time already. */
+        RAN
+    }
+
+    /**
+     * How a line stands before a tick.
+     *
+     * @param main the line of the members that are here, or null
+     * @param open whether a part between two members can still load
+     */
+    private record Found(@Nullable Line main, boolean open, LineWait.LineState state) {}
 
     /** How the manager finds a member of a record. */
     private enum MemberState {

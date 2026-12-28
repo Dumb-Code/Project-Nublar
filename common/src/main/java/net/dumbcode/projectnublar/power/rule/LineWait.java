@@ -45,7 +45,7 @@ public final class LineWait {
      * @param owed the members that owe time
      * @param generatorTicks whether a generator of the line ticks
      * @param userNear whether a lab machine is here or another user of the line is loaded
-     * @param waitedTicks the ticks in a row that the line has waited
+     * @param waitedTicks the ticks in a row that the line has waited with a limit
      */
     public record LineState(
             boolean membersChanged,
@@ -53,7 +53,15 @@ public final class LineWait {
             int owed,
             boolean generatorTicks,
             boolean userNear,
-            int waitedTicks) {}
+            int waitedTicks) {
+        /**
+         * Returns true when the line does not wait longer than {@link #SETTLE_WAIT_TICKS}: a lab
+         * stands still beside a generator that works. A generator alone harms nobody.
+         */
+        public boolean waitHasLimit() {
+            return this.generatorTicks && this.userNear;
+        }
+    }
 
     /** Returns what a line in this state does in the tick that comes. */
     public static Verdict verdict(LineState state) {
@@ -63,9 +71,7 @@ public final class LineWait {
         if (state.absent() == 0) {
             return state.owed() == 0 ? Verdict.RUN : Verdict.SETTLE;
         }
-        // Only a lab that stands still beside a working generator has a reason to go on alone.
-        boolean waitHasLimit = state.generatorTicks() && state.userNear();
-        return waitHasLimit && state.waitedTicks() >= SETTLE_WAIT_TICKS
+        return state.waitHasLimit() && state.waitedTicks() >= SETTLE_WAIT_TICKS
                 ? Verdict.SETTLE_WITHOUT_ABSENT
                 : Verdict.WAIT;
     }

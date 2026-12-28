@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import com.mojang.serialization.MapCodec;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import java.util.Set;
@@ -8,6 +9,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -33,6 +35,12 @@ public final class PowerTestInit {
     /** The test functions of lab power, one per GameTest body. */
     public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
             DeferredRegister.create(Constants.MODID, Registries.TEST_FUNCTION);
+
+    /** The environment types of the tests of lab power. */
+    public static final DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>>
+            ENVIRONMENT_TYPES =
+                    DeferredRegister.create(
+                            Constants.MODID, Registries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     private static final String CONSUMER_NAME = "gametest_consumer";
 
@@ -74,6 +82,7 @@ public final class PowerTestInit {
                     () -> new BlockEntityType<>(TestCableBlockEntity::new, Set.of(CABLE.get())));
 
     static {
+        ENVIRONMENT_TYPES.register("away_replay", () -> AwayReplayTestEnvironment.CODEC);
         TEST_FUNCTIONS.register(
                 "aplacedconduitjoinsthenetworknexttoit",
                 () -> PowerNetworkGameTests::aPlacedConduitJoinsTheNetworkNextToIt);
@@ -1385,5 +1394,6 @@ public final class PowerTestInit {
         BLOCKS.register();
         BLOCK_ENTITIES.register();
         TEST_FUNCTIONS.register();
+        ENVIRONMENT_TYPES.register();
     }
 }

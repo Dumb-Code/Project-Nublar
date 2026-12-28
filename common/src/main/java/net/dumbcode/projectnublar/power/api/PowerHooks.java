@@ -37,6 +37,11 @@ public final class PowerHooks {
                 public void demandChanged(ServerLevel level, BlockPos pos) {}
 
                 @Override
+                public boolean awaitsVerdict(ServerLevel level) {
+                    return false;
+                }
+
+                @Override
                 public boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
                     return false;
                 }
@@ -93,6 +98,17 @@ public final class PowerHooks {
     }
 
     /**
+     * Returns true when a generator or a lab machine may do only the ticks that its line allowed
+     * ({@link AwayMember#allowTick}).
+     *
+     * @param level the caller's level, or null
+     * @return false on the client, while the caller has no level, and until a handler is installed
+     */
+    public static boolean awaitsVerdict(@Nullable Level level) {
+        return level instanceof ServerLevel serverLevel && handler.awaitsVerdict(serverLevel);
+    }
+
+    /**
      * Returns whether the block is a network member, independent of the face.
      *
      * @param level the level, or any block getter that holds {@code pos}
@@ -129,6 +145,12 @@ public final class PowerHooks {
          * @param pos the position of a consumer or a generator
          */
         void demandChanged(ServerLevel level, BlockPos pos);
+
+        /**
+         * Returns true when the members of {@code level} may do only the ticks that their line
+         * allowed.
+         */
+        boolean awaitsVerdict(ServerLevel level);
 
         /**
          * Returns whether the neighbour is a network member.

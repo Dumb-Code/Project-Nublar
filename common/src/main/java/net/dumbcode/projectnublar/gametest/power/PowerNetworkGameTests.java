@@ -158,7 +158,7 @@ public final class PowerNetworkGameTests {
     }
 
     // A frozen level cannot advance a GameTest sequence. Do all calls in one server tick.
-    private static void runFrozenTicks(GameTestHelper helper, int steps) {
+    static void runFrozenTicks(GameTestHelper helper, int steps) {
         ServerLevel level = helper.getLevel();
         PowerNetworkManager manager = PowerNetworkManager.get(level);
         TickRateManager clock = level.tickRateManager();
@@ -171,13 +171,16 @@ public final class PowerNetworkGameTests {
             clock.tick();
             helper.assertFalse(clock.runsNormally(), "time still running");
             for (int tick = 0; tick < 200; tick++) {
+                manager.beforeTick(level);
                 manager.tick(level);
             }
             if (steps == 1) {
                 clock.setFrozenTicksToRun(1);
                 clock.tick();
+                manager.beforeTick(level);
                 manager.tick(level);
                 clock.tick();
+                manager.beforeTick(level);
                 manager.tick(level);
             }
         } finally {

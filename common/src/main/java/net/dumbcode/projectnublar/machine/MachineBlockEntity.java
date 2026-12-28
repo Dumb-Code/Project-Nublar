@@ -430,6 +430,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private long awayClock = NO_CLOCK;
     /** As {@link #awayClock}, but only a tick, live or replayed, sets it; never saved. */
     private long lastDoneTick = NO_CLOCK;
+    /** The game time of the last tick that the line allowed, or {@link #NO_CLOCK}; never saved. */
+    private long allowedTick = NO_CLOCK;
     private boolean heldForTests;
     /** True from {@link #beginReplay} to {@link #endReplay}, both in one level tick. */
     private boolean replaying;
@@ -1747,9 +1749,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.waitShown ? this.awayClock : NO_CLOCK;
     }
 
-    /** Returns true while the machine may not tick, because its line is not whole. */
+    /** Returns true while the machine may not tick, because its line did not allow the tick. */
     private boolean waits() {
-        return this.heldForTests;
+        return this.heldForTests
+                || (PowerHooks.awaitsVerdict(this.level)
+                        && this.allowedTick != this.level.getGameTime());
     }
 
     /**
@@ -1890,9 +1894,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     protected void awayClockJumped(long from, long ticks) {
     }
 
-    /** Does nothing: a machine may do each tick while no test holds it. */
     @Override
     public final void allowTick(long gameTime) {
+        this.allowedTick = gameTime;
     }
 
     @Override
@@ -2079,7 +2083,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.heldForTests;
     }
 
-    /** GameTest switch: a held machine waits, as for its line. */
+    @Override
     public final void setHeldForTests(boolean held) {
         this.heldForTests = held;
     }

@@ -4,14 +4,17 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.block
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -19,15 +22,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The labs of the tests of a power line that is not whole. A lab lies far west of its test, in a
  * region of its own ({@link GridMemoryFixtures#regionChunk}): a Basic Generator at the west end of
- * a run of conduits, and at the east end a Processor and a GameTest consumer. The generator has no
- * fuel, and the Processor is empty.
+ * a run of conduits, and at the east end a Processor and a GameTest consumer. A compact lab stands
+ * in the arena of its test: a Processor and a generator that touches it. The generator has no fuel,
+ * and the Processor is empty; {@link Lab#stock} gives them work.
  */
 public final class AwayLineFixtures {
     /**
@@ -74,6 +82,22 @@ public final class AwayLineFixtures {
     public static Lab away(GameTestHelper helper, int region, int chunks) {
         Lab lab = new Lab(helper, region, chunks);
         lab.build();
+        return lab;
+    }
+
+    /**
+     * Builds a Processor with a generator at its east side, in the arena of the test. It has no
+     * conduit and no other user.
+     *
+     * @param helper the running test
+     * @param master the place of the Processor's master, relative to the arena; the machine takes
+     *     the blocks to the west and to the south of it
+     * @param generator the block of the generator, Basic or Creative
+     */
+    public static Lab compact(GameTestHelper helper, BlockPos master, Block generator) {
+        Lab lab = new Lab(helper, helper.absolutePos(master));
+        lab.level.setBlockAndUpdate(lab.generator, generator.defaultBlockState());
+        ProcessorFixtures.place(lab.level, lab.processor);
         return lab;
     }
 
@@ -155,13 +179,29 @@ public final class AwayLineFixtures {
 
     /** One lab. All positions are absolute. */
     public static final class Lab {
+        private static final int WATER_MB = 2_500;
+        private static final int TUBES = 10;
+
         private final GameTestHelper helper;
         private final ServerLevel level;
-        private final ChunkPos first;
+
+        /** The chunk of the generator in a lab of away chunks; else null. */
+        private final @Nullable ChunkPos first;
+
         private final int parts;
         private final BlockPos generator;
         private final BlockPos processor;
-        private final BlockPos consumer;
+        private final @Nullable BlockPos consumer;
+
+        private Lab(GameTestHelper helper, BlockPos processor) {
+            this.helper = helper;
+            this.level = helper.getLevel();
+            this.first = null;
+            this.parts = 0;
+            this.generator = processor.east();
+            this.processor = processor;
+            this.consumer = null;
+        }
 
         private Lab(GameTestHelper helper, int region, int parts) {
             this.helper = helper;
@@ -219,7 +259,7 @@ public final class AwayLineFixtures {
 
         /** Returns the position of the consumer, beside {@link #lastConduit}. */
         BlockPos consumer() {
-            return this.consumer;
+            return Objects.requireNonNull(this.consumer, "a compact lab has no consumer");
         }
 
         /** Returns the conduit that touches the Processor. */
@@ -240,6 +280,32 @@ public final class AwayLineFixtures {
         /** Returns the Processor now; fails when it is gone. Its chunk must be loaded. */
         ProcessorBlockEntity processor() {
             return blockEntityAt(this.helper, this.processor, ProcessorBlockEntity.class);
+        }
+
+        /**
+         * Gives the generator coal, and the Processor fossils with all that ten runs need: an iron
+         * tank with {@value #WATER_MB} mB of water, ten tubes and a new filter.
+         */
+        public void stock(int coal, int fossils) {
+            if (coal > 0) {
+                generatorEntity().setItem(0, new ItemStack(Items.COAL, coal));
+            }
+            ProcessorBlockEntity machine = processor();
+            machine.setItem(
+                    ProcessorBlockEntity.SLOT_TANK_UPGRADE,
+                    new ItemStack(ItemInit.IRON_TANK_UPGRADE.get()));
+            machine.setItem(
+                    ProcessorBlockEntity.SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+            machine.setItem(
+                    ProcessorBlockEntity.SLOT_TEST_TUBE,
+                    new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), TUBES));
+            machine.setItem(
+                    ProcessorBlockEntity.SLOT_INPUT,
+                    FossilItem.pristineRexSkull().copyWithCount(fossils));
+            this.helper.assertValueEqual(
+                    machine.getFluidTank().fill(0, Fluids.WATER, WATER_MB, false),
+                    WATER_MB,
+                    "mB of water that went in");
         }
 
         /** Moves the clocks of the loaded members and the last feed back by {@code ticks}. */
@@ -285,6 +351,26 @@ public final class AwayLineFixtures {
             }
         }
 
+        /**
+         * Lets the chunk of a part go inside the next tick of the level: after the lines got their
+         * verdicts, and before the chunks and the block entities tick. A command block does it,
+         * because the game runs scheduled block ticks at that point.
+         *
+         * @param index the number of the part
+         * @param place the absolute place of the command block, in a chunk that ticks
+         */
+        void letGoInsideTheNextTick(int index, BlockPos place) {
+            this.level.setBlockAndUpdate(place, Blocks.COMMAND_BLOCK.defaultBlockState());
+            CommandBlockEntity commandBlock =
+                    blockEntityAt(this.helper, place, CommandBlockEntity.class);
+            BlockPos corner = part(index).getWorldPosition();
+            commandBlock
+                    .getCommandBlock()
+                    .setCommand("forceload remove " + corner.getX() + " " + corner.getZ());
+            commandBlock.markConditionMet();
+            this.level.scheduleTick(place, Blocks.COMMAND_BLOCK, 1);
+        }
+
         private void assertTicks(int index) {
             this.helper.assertTrue(
                     this.level.isPositionTickingWithEntitiesLoaded(part(index).pack()),
@@ -298,7 +384,7 @@ public final class AwayLineFixtures {
                     "part " + index + " of the lab is loaded");
         }
 
-        /** Removes the lab and lets its chunks go. Every part must be loaded. */
+        /** Removes a lab of away chunks and lets the chunks go. Every part must be loaded. */
         void clear() {
             List<BlockPos> blocks = new ArrayList<>();
             processor()

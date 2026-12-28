@@ -23,9 +23,7 @@ import net.dumbcode.projectnublar.power.rule.LineLossSplit;
 import net.dumbcode.projectnublar.power.rule.OverloadRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -40,19 +38,19 @@ import org.jetbrains.annotations.Nullable;
  * builds the networks again from the loaded blocks. An endpoint that touches two networks is an
  * endpoint of both: each network feeds it and counts its demand.
  *
- * <p><b>Energy.</b> Once per level tick the manager feeds the network ({@link #feed}): each source
- * that is not tripped makes a normal offer up to its rated output. The network adds any ride shares
- * described below. {@link LineLossSplit} pays each running consumer's rated draw, then other energy
- * blocks, then consumer buffers. Each endpoint has its own storage, and the sources pay in even
- * shares for what the endpoints took, including line loss. If the offer cannot pay for even one
- * wanted FE, it is lost and the network goes dark in that feed. Each source then hears what is left
- * of its normal offer ({@link PowerSource#leaveForOutside}). Only that may go to blocks on no
- * network (other mods' cables) before the next feed. The network is {@link #isPowered() powered}
- * while the offer is usable and its {@link FlickerGuard} does not hold it; a change of the flag
- * raises {@link #version()} and tells each consumer once, after every network of the level fed
- * ({@link #tellConsumersIfDue}): a consumer is powered while any network that feeds it is. The
- * demand and supply sums are computed after a membership change, a {@code demandChanged} or a path
- * pass ({@link #needsSums()}). A quiet feed allocates nothing.
+ * <p><b>Energy.</b> Once per level tick the manager runs the network ({@link #run}) and it feeds:
+ * each source that is not tripped makes a normal offer up to its rated output. The network adds any
+ * ride shares described below. {@link LineLossSplit} pays each running consumer's rated draw, then
+ * other energy blocks, then consumer buffers. Each endpoint has its own storage, and the sources
+ * pay in even shares for what the endpoints took, including line loss. If the offer cannot pay for
+ * even one wanted FE, it is lost and the network goes dark in that feed. Each source then hears
+ * what is left of its normal offer ({@link PowerSource#leaveForOutside}). Only that may go to
+ * blocks on no network (other mods' cables) before the next feed. The network is {@link
+ * #isPowered() powered} while the offer is usable and its {@link FlickerGuard} does not hold it; a
+ * change of the flag raises {@link #version()} and tells each consumer once, after every network of
+ * the level fed ({@link #tellConsumersIfDue}): a consumer is powered while any network that feeds
+ * it is. The demand and supply sums are computed after a membership change, a {@code demandChanged}
+ * or a path pass ({@link #markSumsDirty}). A quiet feed allocates nothing.
  *
  * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
  * {@link ConduitPaths} before the split. Each endpoint keeps the loss of its cheapest line. The
@@ -90,7 +88,11 @@ import org.jetbrains.annotations.Nullable;
  * stops being so (the overload rule changes). A network built from the conductors of a powered
  * network starts powered, so a network built again while its generator is away keeps the flag too.
  * A machine saves the last line state. Work still needs energy, so without a feed it runs on its
- * own charge for at most {@code power.unpowered_run_ticks}.
+ * own charge for at most {@code power.unpowered_run_ticks}. A network whose line waits for a part
+ * keeps its state in the same way ({@link #hold}), and its machines wait with it.
+ *
+ * <p><b>Steps.</b> A tick of the network is a {@link NetworkStep}: it says which game time it is,
+ * and which generators and users take part. So a tick of the past runs by the rules of a live one.
  *
  * <p>Game-thread only.
  */
@@ -281,7 +283,8 @@ public final class PowerNetwork {
 
     /**
      * Returns true while the network keeps its last {@code powered} flag (grid memory): it is open
-     * or a generator of it is away, and none of its generators ticks.
+     * or a generator of it is away, and none of its generators ticks. Also true while its line
+     * waits ({@link #hold}).
      */
     public boolean holdsGridMemory() {
         return this.gridMemory;
@@ -454,11 +457,6 @@ public final class PowerNetwork {
         this.sumsDirty = true;
     }
 
-    /** Returns true when the sums must be computed before the next feed. */
-    boolean needsSums() {
-        return this.sumsDirty;
-    }
-
     /**
      * Starts the network powered: the manager built it from conductors of a network that was
      * powered, so a network built again while its generator is away keeps the flag (grid memory). A
@@ -469,43 +467,79 @@ public final class PowerNetwork {
     }
 
     /**
+     * Does one tick: checks grid memory, computes the sums when they are due and feeds once. A
+     * network in grid memory does nothing. The consumers hear of a change later ({@link
+     * #tellConsumersIfDue}).
+     *
+     * @param step the tick, of the level or of the past
+     * @return true when it computed the sums
+     */
+    boolean run(NetworkStep step) {
+        if (updateGridMemory(step)) {
+            return false;
+        }
+        boolean sumsDue = this.sumsDirty;
+        if (sumsDue) {
+            computeSums(step);
+        }
+        feed(step);
+        return sumsDue;
+    }
+
+    /**
+     * Returns true when a tick after that of {@code gameTime} runs as it did, while the members of
+     * the line stay as they are: nothing is left to compute or to tell, and neither a ride nor a
+     * flicker hold comes to its end.
+     */
+    boolean isAtRest(long gameTime) {
+        return this.gridMemory
+                || (!this.sumsDirty
+                        && !this.consumersToTell
+                        && !this.riding
+                        && !this.flickerGuard.isHolding(gameTime));
+    }
+
+    /** Lets the network wait with its line: it keeps its last state, as in grid memory. */
+    void hold() {
+        this.gridMemory = true;
+    }
+
+    /**
      * Updates grid memory before the network's sums and feed, and returns it (see the class note):
      * true while the network is open or a generator of it is away, and none of its generators
-     * ticks. A source is away while its chunk is not loaded, or while its last tick is older than
-     * the level's game time; a loaded chunk with no source block entity at the position (a broken
-     * generator that the manager has not handled yet) counts as neither. This scan also records
-     * trips the network can clear and trips only the player can clear. The network computes fresh
-     * sums when it leaves grid memory, its partly-away state changes, or it gains its first kept
-     * trip or loses its last. Each source is read through the chunk that holds it now.
+     * ticks. A source is away while its chunk is not loaded, while the line runs without it, or
+     * while its last tick is older than the step; a loaded chunk with no source block entity at the
+     * position (a broken generator that the manager has not handled yet) counts as neither. This
+     * scan also records trips the network can clear and trips only the player can clear. The
+     * network computes fresh sums when it leaves grid memory, its partly-away state changes, or it
+     * gains its first kept trip or loses its last.
      *
-     * @param level the network's level
-     * @param cursor a position that the reads may change
+     * @param step the tick
      * @return true when the network keeps its last state this tick: no sums, no feed, no event
      */
-    boolean updateGridMemory(ServerLevel level, BlockPos.MutableBlockPos cursor) {
-        long gameTime = level.getGameTime();
-        boolean away = false;
+    private boolean updateGridMemory(NetworkStep step) {
+        long gameTime = step.gameTime();
+        boolean away = step.lacksSource(this);
         boolean ticking = false;
         boolean keptTrip = false;
         this.trippedAtTickStart = false;
         for (int i = 0; i < this.sources.size(); i++) {
-            long pos = this.sources.getLong(i);
-            LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
-            if (chunk == null) {
+            PowerSource source = step.source(this.sources.getLong(i));
+            if (source == null) {
+                continue;
+            }
+            boolean kept = source.staysTripped();
+            keptTrip |= kept;
+            this.trippedAtTickStart |= source.isTripped() && !kept;
+            if (source.lastTickGameTime() >= gameTime) {
+                ticking = true;
+            } else {
                 away = true;
-            } else if (chunk.getBlockEntity(cursor.set(pos)) instanceof PowerSource source) {
-                boolean kept = source.staysTripped();
-                keptTrip |= kept;
-                this.trippedAtTickStart |= source.isTripped() && !kept;
-                if (source.lastTickGameTime() >= gameTime) {
-                    ticking = true;
-                } else {
-                    away = true;
-                }
             }
         }
-        boolean partly = away || isOpen();
-        boolean holds = partly && !ticking;
+        boolean holds = (away || isOpen()) && !ticking;
+        // The past of a line trips as that of a loaded line, whatever part is still not loaded.
+        boolean partly = away || (isOpen() && !step.replays());
         if (partly != this.partlyAway
                 || (this.gridMemory && !holds)
                 || keptTrip != this.hasKeptTrip) {
@@ -525,10 +559,9 @@ public final class PowerNetwork {
      * Otherwise the starts must match the feed, even if a fuelled generator's chunk is loaded but
      * does not tick. Kept trips are a fallback for pricing only.
      *
-     * @param level the network's level
-     * @param cursor a position that the reads may change
+     * @param step the tick
      */
-    void computeSums(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+    private void computeSums(NetworkStep step) {
         boolean restart = this.pathsComputed == 0 || this.trippedAtTickStart;
         boolean hasStart = false;
         if (this.startCandidates.length != this.sources.size()) {
@@ -538,8 +571,8 @@ public final class PowerNetwork {
         long supply = 0;
         for (int i = 0; i < this.sources.size(); i++) {
             ConduitPaths.Start start = ConduitPaths.Start.NONE;
-            if (blockEntityAt(level, this.sources.getLong(i), cursor)
-                    instanceof PowerSource source) {
+            PowerSource source = step.source(this.sources.getLong(i));
+            if (source != null) {
                 hasReserve |= rideReserveFe(source) > 0;
                 boolean keptTrip = source.staysTripped();
                 boolean supplies = !keptTrip && source.isSwitchedOn() && source.hasFuel();
@@ -560,7 +593,7 @@ public final class PowerNetwork {
             this.pathsDirty |= ConduitPaths.selectStarts(this.startCandidates, this.starts);
         }
         updatePaths();
-        computeLoad(level, cursor);
+        computeLoad(step);
         this.supplyFePerTick = supply;
         this.sumsDirty = false;
         this.sumsComputed++;
@@ -570,20 +603,28 @@ public final class PowerNetwork {
         boolean overloaded = isOverloaded(state);
         this.riding = overloaded && !this.trippedAtTickStart && hasReserve;
         boolean trip = state == OverloadRule.State.HOLD || (overloaded && !this.riding);
-        tellSources(level, cursor, trip);
+        tellSources(step, trip);
     }
 
-    /** Prices the loaded consumers at the loss of their current lines. */
-    private void computeLoad(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+    /**
+     * Prices the consumers at the loss of their current lines, and each remembered load at its own.
+     */
+    private void computeLoad(NetworkStep step) {
         long demand = 0;
         long price = 0;
         for (int i = 0; i < this.endpoints.size(); i++) {
             long pos = this.endpoints.getLong(i);
-            if (blockEntityAt(level, pos, cursor) instanceof PowerConsumer consumer) {
+            if (step.receiver(pos) instanceof PowerConsumer consumer) {
                 int draw = Math.max(0, consumer.ratedDrawFePerTick());
                 demand += draw;
                 price += ConduitLoss.price(draw, this.lineLosses.get(pos));
             }
+        }
+        List<LineRecord.RestLoad> loads = step.restLoads(this);
+        for (int i = 0; i < loads.size(); i++) {
+            LineRecord.RestLoad load = loads.get(i);
+            demand += load.drawFePerTick();
+            price += ConduitLoss.price(load.drawFePerTick(), load.lossTenThousandths());
         }
         this.demandFePerTick = demand;
         this.loadFePerTick = ConduitLoss.wholeFe(price);
@@ -601,10 +642,10 @@ public final class PowerNetwork {
     }
 
     /** A rebuilt network must also clear old ride flags and buffer holds on its first sums. */
-    private void tellSources(ServerLevel level, BlockPos.MutableBlockPos cursor, boolean tripped) {
+    private void tellSources(NetworkStep step, boolean tripped) {
         for (int i = 0; i < this.sources.size(); i++) {
-            if (blockEntityAt(level, this.sources.getLong(i), cursor)
-                    instanceof PowerSource source) {
+            PowerSource source = step.source(this.sources.getLong(i));
+            if (source != null) {
                 source.setRiding(this.riding);
                 source.setTripped(tripped);
             }
@@ -615,32 +656,30 @@ public final class PowerNetwork {
      * Moves one tick's energy from the sources to the endpoints (see the class note), sets the
      * {@code powered} flag, and shows the load to the sources when the refresh is due. An offer too
      * small to pay any receiver is lost. Consumers hear of a change after every network fed ({@link
-     * #tellConsumersIfDue}). It reads each block through the chunk that holds it now, so it loads
-     * no chunk.
+     * #tellConsumersIfDue}).
      *
-     * @param level the network's level
-     * @param cursor a position that the reads may change
+     * @param step the tick
      */
-    void feed(ServerLevel level, BlockPos.MutableBlockPos cursor) {
-        long gameTime = level.getGameTime();
-        long offer = this.sources.isEmpty() ? 0L : readOffers(level, cursor);
+    private void feed(NetworkStep step) {
+        long gameTime = step.gameTime();
+        long offer = this.sources.isEmpty() ? 0L : readOffers(step);
         boolean pathsChanged = updatePaths();
         if (this.riding && pathsChanged) {
-            computeLoad(level, cursor);
+            computeLoad(step);
             if (!OverloadRule.trips(
                     this.loadFePerTick, this.supplyFePerTick, NublarConfig.overloadTrips())) {
                 this.riding = false;
-                tellSources(level, cursor, false);
+                tellSources(step, false);
             }
         }
         if (this.riding) {
-            offer = addRideOffer(level, cursor, offer);
+            offer = addRideOffer(step, offer);
         }
-        LineLossSplit shares =
-                offer > 0 && !this.endpoints.isEmpty() ? splitOffer(level, cursor, offer) : null;
+        boolean hasReceivers = !this.endpoints.isEmpty() || !step.restLoads(this).isEmpty();
+        LineLossSplit shares = offer > 0 && hasReceivers ? splitOffer(step, offer) : null;
         boolean discard = shares != null && shares.isUnpayable();
         setPowered(offer > 0 && !discard, gameTime);
-        if (Math.floorMod(gameTime + this.id, LOAD_REFRESH_TICKS) == 0) {
+        if (!step.replays() && Math.floorMod(gameTime + this.id, LOAD_REFRESH_TICKS) == 0) {
             showLoad();
         }
         if (shares != null) {
@@ -652,7 +691,9 @@ public final class PowerNetwork {
             Arrays.fill(this.tickConsumers, null);
             Arrays.fill(this.tickStorages, null);
         }
-        leaveRestForOutside();
+        if (!step.replays()) {
+            leaveRestForOutside();
+        }
         Arrays.fill(this.tickSources, null);
     }
 
@@ -705,7 +746,7 @@ public final class PowerNetwork {
      * Records each normal offer before any ride and resets the amount sent to zero. Tripped and
      * unloaded sources offer nothing. Outside a restart, a nonzero offer sets the line starts.
      */
-    private long readOffers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+    private long readOffers(NetworkStep step) {
         int count = this.sources.size();
         if (this.tickSources.length != count) {
             this.tickSources = new PowerSource[count];
@@ -718,11 +759,7 @@ public final class PowerNetwork {
         long offer = 0L;
         boolean startsChanged = false;
         for (int i = 0; i < count; i++) {
-            PowerSource source =
-                    blockEntityAt(level, this.sources.getLong(i), cursor)
-                                    instanceof PowerSource found
-                            ? found
-                            : null;
+            PowerSource source = step.source(this.sources.getLong(i));
             int given =
                     source == null || source.isTripped()
                             ? 0
@@ -749,7 +786,7 @@ public final class PowerNetwork {
     }
 
     /** Covers this feed's shortfall or ends the ride before delivery. */
-    private long addRideOffer(ServerLevel level, BlockPos.MutableBlockPos cursor, long offer) {
+    private long addRideOffer(NetworkStep step, long offer) {
         long need = OverloadRule.rideNeedFe(this.loadFePerTick, offer);
         long reserve = 0;
         for (int i = 0; i < this.tickSources.length; i++) {
@@ -759,12 +796,12 @@ public final class PowerNetwork {
         if (CappedShares.split(need, this.reserves, this.extras) > 0) {
             this.riding = false;
             boolean trip = NublarConfig.overloadTrips();
-            tellSources(level, cursor, trip);
+            tellSources(step, trip);
             if (!trip) {
                 return offer;
             }
             // A Creative Generator can still feed the network over its own lines.
-            long remaining = readOffers(level, cursor);
+            long remaining = readOffers(step);
             updatePaths();
             return remaining;
         }
@@ -838,50 +875,51 @@ public final class PowerNetwork {
      * grid memory tells nothing and keeps the news for later. The manager calls it after every
      * network fed.
      *
-     * @param level the network's level
-     * @param cursor a position that the reads may change
+     * @param step the tick
      * @param manager the level's manager, which knows the other networks
      */
-    void tellConsumersIfDue(
-            ServerLevel level, BlockPos.MutableBlockPos cursor, PowerNetworkManager manager) {
+    void tellConsumersIfDue(NetworkStep step, PowerNetworkManager manager) {
         if (!this.consumersToTell || this.gridMemory) {
             return;
         }
         this.consumersToTell = false;
         for (int i = 0; i < this.endpoints.size(); i++) {
             long pos = this.endpoints.getLong(i);
-            if (blockEntityAt(level, pos, cursor) instanceof PowerConsumer consumer) {
+            if (step.receiver(pos) instanceof PowerConsumer consumer) {
                 consumer.powerLineChanged(this.powered ? PowerLine.LIT : manager.lineAt(pos));
             }
         }
     }
 
     /** Plans the feed before the powered flag is set, including the last FE of a buffer. */
-    private LineLossSplit splitOffer(
-            ServerLevel level, BlockPos.MutableBlockPos cursor, long offer) {
+    private LineLossSplit splitOffer(NetworkStep step, long offer) {
         int count = this.endpoints.size();
-        LineLossSplit tickSplit = splitFor(count);
+        List<LineRecord.RestLoad> loads = step.restLoads(this);
+        LineLossSplit tickSplit = splitFor(count + loads.size());
         int otherOffer = (int) Math.min(offer, Integer.MAX_VALUE);
         for (int i = 0; i < count; i++) {
             long pos = this.endpoints.getLong(i);
-            setReceiver(
-                    tickSplit,
-                    i,
-                    blockEntityAt(level, pos, cursor),
-                    otherOffer,
-                    this.lineLosses.get(pos));
+            setReceiver(tickSplit, i, step.receiver(pos), otherOffer, this.lineLosses.get(pos));
+        }
+        for (int i = 0; i < loads.size(); i++) {
+            LineRecord.RestLoad load = loads.get(i);
+            tickSplit.setConsumer(count + i, load.drawFePerTick(), 0, load.lossTenThousandths());
         }
         tickSplit.split(offer);
         return tickSplit;
     }
 
-    /** Charges the actual deliveries, rounding once across all endpoints. */
+    /**
+     * Charges the actual deliveries, rounding once across all endpoints. A remembered load, after
+     * the endpoints, takes its whole share.
+     */
     private long fillEndpoints(LineLossSplit shares) {
         long price = 0;
         for (int i = 0; i < this.tickConsumers.length; i++) {
             int amount = shares.amount(i);
             if (amount > 0) {
-                price += shares.price(i, fillReceiver(i, amount));
+                boolean remembered = i >= this.endpoints.size();
+                price += shares.price(i, remembered ? amount : fillReceiver(i, amount));
             }
         }
         return ConduitLoss.wholeFe(price);
@@ -952,13 +990,6 @@ public final class PowerNetwork {
                 this.tickSources[i].sendFe(this.sent[i]);
             }
         }
-    }
-
-    /** Returns the block entity at {@code pos} when its chunk is loaded now; it loads nothing. */
-    private static @Nullable BlockEntity blockEntityAt(
-            ServerLevel level, long pos, BlockPos.MutableBlockPos cursor) {
-        LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
-        return chunk == null ? null : chunk.getBlockEntity(cursor.set(pos));
     }
 
     @Override
