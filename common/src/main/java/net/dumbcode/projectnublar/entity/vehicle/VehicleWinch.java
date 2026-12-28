@@ -258,6 +258,11 @@ public final class VehicleWinch {
                         - VehicleSpec.offsetZ(winch.forward(), winch.left(), yaw));
     }
 
+    /** Returns the height of the hook of a vehicle; a block must hold it. */
+    static double hookHeight(VehicleEntity vehicle) {
+        return vehicle.winchBlock().getY() + (double) vehicle.winchOffset().y();
+    }
+
     /**
      * Returns whether something reels a vehicle in: its hook is on a block, and its driver holds
      * the gas or the motor of the winch is on. Both sides know it.

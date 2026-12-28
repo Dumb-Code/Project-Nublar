@@ -539,8 +539,8 @@ public final class VehicleMoveCheck {
          */
         private int cableTicks;
 
-        /** The height of the vehicle at which its winch was as high as its hook. */
-        private double cableTop;
+        /** The height of the hook toward which the cable has pulled last. */
+        private double hookY;
 
         /**
          * The way in blocks that the vehicle may still make in the air on its cable. Below 0 it was
@@ -819,7 +819,7 @@ public final class VehicleMoveCheck {
          * lifts it ({@link WinchRule#highest}). A cable with no speed holds nothing.
          */
         boolean canHang(double height, double winchSpeed) {
-            double highest = WinchRule.highest(stoodAt, cableTop) + CarSpace.EDGE_FALL;
+            double highest = WinchRule.highest(stoodAt, hookY) + CarSpace.EDGE_FALL;
             return cableTicks > 0 && winchSpeed > 0.0 && height <= highest + ROUNDING;
         }
 
@@ -839,23 +839,19 @@ public final class VehicleMoveCheck {
          * Notes that the cable pulls. The height stays for as long as the news of the end of the
          * pull can be on its way.
          *
-         * @param top the height of the vehicle at which its winch is as high as its hook
+         * @param height the height of the hook, in the coordinates of the world
          */
-        void pullsUpTo(double top) {
+        void pullsUpTo(double height) {
             cableTicks = CABLE_NEWS_TICKS;
-            cableTop = top;
+            hookY = height;
         }
 
         /** Counts one tick of the server for the cable. */
         private void watchTheCable(VehicleEntity vehicle) {
-            Vec3 way =
-                    vehicle.flag(VehicleEntity.WINCH_PULL)
-                            ? VehicleWinch.wayToBlock(vehicle)
-                            : null;
-            if (way == null) {
-                cableTicks = Math.max(0, cableTicks - 1);
+            if (vehicle.flag(VehicleEntity.WINCH_PULL) && vehicle.winchBlock() != null) {
+                pullsUpTo(VehicleWinch.hookHeight(vehicle));
             } else {
-                pullsUpTo(vehicle.getY() + way.y);
+                cableTicks = Math.max(0, cableTicks - 1);
             }
             cableWay = Math.min(cableWay + cableWayPerTick(vehicle), savedCableWay(vehicle));
         }

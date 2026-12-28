@@ -20,7 +20,8 @@ public final class WinchRule {
 
     /**
      * So high above the ground that it stood on a car on its cable can rise whatever the height of
-     * its hook, in blocks. To a higher hook it rises until its winch is as high ({@link #highest}).
+     * its hook, in blocks. To a higher hook it rises until its wheels are as high ({@link
+     * #highest}).
      */
     public static final double MOST_RISE = 3.0;
 
@@ -173,10 +174,10 @@ public final class WinchRule {
      *
      * @param wayX the way from the winch to the hook, in blocks to the east
      * @param wayZ the way from the winch to the hook, in blocks to the south
-     * @param up how much higher the hook is than the winch, in blocks; any sign
+     * @param hookY the height of the hook, in the coordinates of the world
      * @param lever the way from the rear point of the car to its winch, in blocks
      */
-    public record Cable(double wayX, double wayZ, double up, double lever) {}
+    public record Cable(double wayX, double wayZ, double hookY, double lever) {}
 
     // ---- The hook ----
 
@@ -357,7 +358,7 @@ public final class WinchRule {
         car.rearWheelTravel += more;
 
         if (winch.lifted) {
-            double room = highest(winch.ground, height + cable.up()) - height;
+            double room = highest(winch.ground, cable.hookY()) - height;
             lift(winch, car, holds, room, values.winchLiftSpeed() * DT);
         }
     }
@@ -367,10 +368,11 @@ public final class WinchRule {
      * model and the guard of the server both ask it.
      *
      * @param ground the height of the ground that it stood on last
-     * @param atTheHook the height of the car when its winch is as high as its hook
+     * @param hookY the height of its hook: a hook on the ground of a bank brings the car over the
+     *     edge
      */
-    public static double highest(double ground, double atTheHook) {
-        return Math.max(ground + MOST_RISE, atTheHook);
+    public static double highest(double ground, double hookY) {
+        return Math.max(ground + MOST_RISE, hookY);
     }
 
     /**

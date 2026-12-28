@@ -482,16 +482,28 @@ class WinchRuleTest {
         assertTrue(z > 1.0, "it gets over a bank of 3 blocks: " + z);
     }
 
+    /** On the ground of the bank the hook is just as high as the wheels must come. */
     @Test
-    void theLiftEndsWhenTheOutletIsAsHighAsTheHook() {
+    void theLiftEndsWhenTheWheelsAreAsHighAsTheHook() {
         hookAt(0.0, 5.0, 9.0);
         ground();
         bank(5.0);
-        for (int tick = 0; tick < 200; tick++) {
+        for (int tick = 0; tick < 220; tick++) {
             tick(GAS);
-            assertTrue(y <= 5.0 - WINCH_UP + EXACT, "it rises above its hook: " + y);
+            assertTrue(y <= 5.0 + EXACT, "it rises above its hook: " + y);
         }
-        assertEquals(5.0 - WINCH_UP, y, EXACT);
+        assertEquals(5.0, y, 1.0E-6);
+        assertTrue(z > 1.0, "it gets over a bank of 5 blocks: " + z);
+        assertFalse(winch.isLifted());
+    }
+
+    @Test
+    void aHookBelowTheEdgeOfADeepBankLeavesTheCarHanging() {
+        hookAt(0.0, 4.5, 9.0);
+        ground();
+        bank(5.0);
+        ticks(GAS, 220);
+        assertEquals(4.5, y, EXACT);
         assertTrue(winch.isLifted());
     }
 
@@ -507,7 +519,7 @@ class WinchRuleTest {
 
     @Test
     void aCarHangsAtAHigherBankAndFallsWhenTheDriverLetsGo() {
-        hookAt(0.0, 3.5, 9.0);
+        hookAt(0.0, 2.5, 9.0);
         ground();
         bank(7.0);
         ticks(GAS, 200);
@@ -732,8 +744,7 @@ class WinchRuleTest {
         double oldYaw = car.heading + car.slip;
         CarModel.step(car, WinchRule.keys(winch, car, held), JEEP, 3.37, 1.0, 1.0, false);
         if (pulls) {
-            WinchRule.Cable cable =
-                    new WinchRule.Cable(wayX, wayZ, hookY - y - WINCH_UP, NOSE - REAR);
+            WinchRule.Cable cable = new WinchRule.Cable(wayX, wayZ, hookY, NOSE - REAR);
             WinchRule.pull(winch, car, held, cable, y, JEEP.extras());
         }
 

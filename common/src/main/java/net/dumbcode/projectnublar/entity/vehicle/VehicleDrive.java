@@ -434,7 +434,7 @@ public final class VehicleDrive {
                     new WinchRule.Cable(
                             cable.x,
                             cable.z,
-                            cable.y,
+                            VehicleWinch.hookHeight(vehicle),
                             spec.winchPoint().forward() - spec.rearPoint()),
                     vehicle.getY(),
                     handling.extras());
