@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -123,15 +124,14 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
 
         /** The block columns under the body on each axis, as the path search counts them. */
         int columns() {
-            return Mth.floor(this.width + 1.0F);
+            return BlockReads.cells(this.width);
         }
 
         /** The box of the body on a node, with its feet at a height. */
         AABB boxAt(BlockPos node, double feet) {
-            double middle = this.columns() / 2.0;
             double half = this.width / 2.0;
-            double x = node.getX() + middle;
-            double z = node.getZ() + middle;
+            double x = ProbeGrid.nodeCentre(node.getX(), this.width);
+            double z = ProbeGrid.nodeCentre(node.getZ(), this.width);
             return new AABB(x - half, feet, z - half, x + half, feet + this.height, z + half);
         }
     }

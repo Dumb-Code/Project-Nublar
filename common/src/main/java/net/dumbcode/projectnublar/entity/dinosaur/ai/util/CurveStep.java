@@ -315,7 +315,7 @@ public final class CurveStep {
      * @param curve the curve
      * @param now the pose of the body
      */
-    static boolean isAtEnd(Curve curve, Pose now) {
+    public static boolean isAtEnd(Curve curve, Pose now) {
         return isAtEnd(curve, now.x, now.z, now.yaw, now.speed);
     }
 

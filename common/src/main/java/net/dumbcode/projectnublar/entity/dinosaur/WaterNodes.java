@@ -139,7 +139,7 @@ public final class WaterNodes {
             BodyProfile profile = BodyMass.profile(animal);
             double height = heightOf(animal);
             return new Body(
-                    Mth.floor(animal.getBbWidth() + 1.0F),
+                    BlockReads.cells(animal.getBbWidth()),
                     animal.getBbWidth(),
                     animal.bodyBox().height(),
                     height,

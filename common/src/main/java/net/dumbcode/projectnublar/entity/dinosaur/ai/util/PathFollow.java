@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.TurnCircle;
@@ -24,6 +25,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
@@ -215,10 +217,10 @@ final class PathFollow {
 
     /**
      * Vanilla's rule, with one change: each distance is measured from the place that the body walks
-     * to ({@link Path#getEntityPosAtNode}). Vanilla measures from the middle of the node's own
-     * block, half a block or more beside that place for a body wider than a block, so a wide body
-     * can circle a node that it already stood on. NeoForge corrects one of the two tests, so
-     * without this the loaders also walk differently.
+     * to ({@link ProbeGrid#placeOnPath}). Vanilla measures from the middle of the node's own block,
+     * half a block or more beside that place for a body wider than a block, so a wide body can
+     * circle a node that it already stood on. NeoForge corrects one of the two tests, so without
+     * this the loaders also walk differently.
      *
      * <p>A wide body walks on to {@link #END_TOLERANCE} from the last node; vanilla's half body
      * width would end the path of the widest species more than a block before it. The last place
@@ -261,7 +263,7 @@ final class PathFollow {
         }
         this.takeOffTicks = 0;
         Vec3 feet = this.feet();
-        Vec3 place = path.getNextEntityPos(this.mob);
+        Vec3 place = ProbeGrid.nextOnPath(path, this.mob);
         boolean isLast = path.getNextNodeIndex() == path.getNodeCount() - 1;
         if (width > 1.0F && isLast) {
             reach = END_TOLERANCE;
@@ -331,7 +333,7 @@ final class PathFollow {
 
     /** Aims at the next place of the path, with no test whether the body reached it. */
     void aimAtNextPlace() {
-        Vec3 place = this.navigation.getPath().getNextEntityPos(this.mob);
+        Vec3 place = ProbeGrid.nextOnPath(this.navigation.getPath(), this.mob);
         this.mob
                 .getMoveControl()
                 .setWantedPosition(
@@ -360,7 +362,7 @@ final class PathFollow {
      * the next plan of the path decides.
      */
     private void walkToTakeOff(Path path) {
-        Vec3 place = path.getNextEntityPos(this.mob);
+        Vec3 place = ProbeGrid.nextOnPath(path, this.mob);
         boolean isThere =
                 Math.abs(this.mob.getY() - place.y)
                                 < this.navigation.getMaxVerticalDistanceToWaypoint()
@@ -394,7 +396,7 @@ final class PathFollow {
     /** Starts the jump to the next but one place of the path when its flight is free now. */
     private boolean startJump(Path path, Dinosaur dinosaur, HerdMoveControl control) {
         int next = path.getNextNodeIndex();
-        Vec3 aim = path.getEntityPosAtNode(this.mob, next + 1);
+        Vec3 aim = ProbeGrid.placeOnPath(path, next + 1, this.mob);
         JumpEdge.Jumper body = JumpEdge.Jumper.of(dinosaur);
         if (body == null || LabHatchling.blocksMove(dinosaur, aim.x, aim.z)) {
             return false;
@@ -512,15 +514,16 @@ final class PathFollow {
             return false;
         }
         Vec3 back = place.subtract(feet);
-        Vec3 on = path.getEntityPosAtNode(this.mob, after).subtract(feet);
+        Vec3 on = ProbeGrid.placeOnPath(path, after, this.mob).subtract(feet);
         boolean isNear = on.lengthSqr() < back.lengthSqr() || back.lengthSqr() < 0.5;
         return isNear && on.normalize().dot(back.normalize()) < 0.0;
     }
 
     /**
-     * Corrects the place that vanilla walks to, the next path node. Near an open door the body
-     * walks on the door's line instead, and in a turn it slows down. Call it after vanilla's tick,
-     * while the path goes on.
+     * Corrects the place that vanilla walks to: vanilla's middle of the next path node lies half a
+     * block beside ours for a body of whole blocks ({@link ProbeGrid#nodeCentre}). Near an open
+     * door the body walks on the door's line instead, and in a turn it slows down. Call it after
+     * vanilla's tick, while the path goes on.
      */
     void steer() {
         MoveControl<?> control = this.mob.getMoveControl();
@@ -540,6 +543,8 @@ final class PathFollow {
         if (this.isLinedUp) {
             control.setWantedPosition(
                     aim.x, this.navigation.groundYAt(aim), aim.z, this.navigation.speedModifier());
+        } else {
+            this.aimAtNextPlace();
         }
         if (this.mob instanceof Dinosaur dinosaur && control instanceof HerdMoveControl own) {
             this.aimIntoBend(dinosaur, own);
@@ -605,8 +610,8 @@ final class PathFollow {
         }
         Vec3 aside =
                 blocksToLane(
-                        path.getEntityPosAtNode(this.mob, next - 1),
-                        path.getEntityPosAtNode(this.mob, next),
+                        ProbeGrid.placeOnPath(path, next - 1, this.mob),
+                        ProbeGrid.placeOnPath(path, next, this.mob),
                         this.mob.position());
         double blocks = aside.length();
         if (blocks == 0 || blocks > LANE_BLOCKS) {
@@ -638,7 +643,8 @@ final class PathFollow {
     }
 
     /** Whether an area lies in land that is loaded: no look ahead may load any. */
-    static boolean isLoaded(Level level, double minX, double minZ, double maxX, double maxZ) {
+    static boolean isLoaded(
+            CollisionGetter level, double minX, double minZ, double maxX, double maxZ) {
         int lastX = SectionPos.blockToSectionCoord(maxX);
         int lastZ = SectionPos.blockToSectionCoord(maxZ);
         for (int x = SectionPos.blockToSectionCoord(minX); x <= lastX; x++) {

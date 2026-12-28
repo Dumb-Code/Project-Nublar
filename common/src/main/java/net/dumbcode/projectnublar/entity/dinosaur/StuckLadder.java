@@ -343,7 +343,7 @@ final class StuckLadder {
         }
         Path path = this.dinosaur.getNavigation().getPath();
         if (path != null && !path.isDone()) {
-            Vec3 end = path.getEntityPosAtNode(this.dinosaur, path.getNodeCount() - 1);
+            Vec3 end = ProbeGrid.placeOnPath(path, path.getNodeCount() - 1, this.dinosaur);
             if (this.isBeyond(end, PATH_END_BLOCKS)
                     || Math.abs(end.y - this.dinosaur.getY()) > PATH_END_BLOCKS) {
                 return true;
@@ -467,7 +467,7 @@ final class StuckLadder {
         Vec3 from = this.dinosaur.position();
         // The first place is where the animal stands.
         for (int i = 1; i < path.getNodeCount(); i++) {
-            Vec3 to = path.getEntityPosAtNode(this.dinosaur, i);
+            Vec3 to = ProbeGrid.placeOnPath(path, i, this.dinosaur);
             if (SnapRung.crossesFence(level, body, from, to, StuckLadder::isElectricFence)) {
                 return true;
             }

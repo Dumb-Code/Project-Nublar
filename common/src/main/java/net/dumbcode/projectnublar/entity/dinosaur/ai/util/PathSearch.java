@@ -4,6 +4,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
@@ -770,7 +771,7 @@ final class PathSearch {
         int nearest = 0;
         double least = Double.POSITIVE_INFINITY;
         for (int i = 0; i < path.getNodeCount(); i++) {
-            double way = path.getEntityPosAtNode(this.mob, i).distanceToSqr(here);
+            double way = ProbeGrid.placeOnPath(path, i, this.mob).distanceToSqr(here);
             if (way < least) {
                 nearest = i;
                 least = way;
@@ -925,8 +926,8 @@ final class PathSearch {
      */
     private double riseOfStep(Path path, int number) {
         // A wide body stands up to 1.5 blocks beside the block of its node.
-        Vec3 from = path.getEntityPosAtNode(this.mob, number - 1);
-        Vec3 to = path.getEntityPosAtNode(this.mob, number);
+        Vec3 from = ProbeGrid.placeOnPath(path, number - 1, this.mob);
+        Vec3 to = ProbeGrid.placeOnPath(path, number, this.mob);
         boolean isKnown =
                 path.getNode(number - 1).type != PathType.WATER
                         && this.level.isLoaded(BlockPos.containing(from))
@@ -948,7 +949,7 @@ final class PathSearch {
         if (body == null || !this.isLoadedRound(from, to, body.columns())) {
             return Double.POSITIVE_INFINITY;
         }
-        double feet = this.navigation.groundYAt(path.getEntityPosAtNode(this.mob, landing - 1));
+        double feet = this.navigation.groundYAt(ProbeGrid.placeOnPath(path, landing - 1, this.mob));
         JumpEdge edge = JumpEdge.findBetween(this.level, FenceJump.IN_WORLD, body, from, feet, to);
         return edge == null ? Double.POSITIVE_INFINITY : edge.top() - feet;
     }

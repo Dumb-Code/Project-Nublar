@@ -3,10 +3,10 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -96,7 +96,7 @@ record DoorAim(Direction way, double doorCentre, double line) {
 
         /** Whether an open gate stands in the footprint of a body at a path node. */
         boolean isOpenGateAt(BlockGetter level, BlockPos node, float width) {
-            int cells = Mth.floor(width + 1F);
+            int cells = BlockReads.cells(width);
             for (BlockPos cell :
                     BlockPos.betweenClosed(node, node.offset(cells - 1, 0, cells - 1))) {
                 BlockState state = level.getBlockState(cell);
@@ -167,10 +167,11 @@ record DoorAim(Direction way, double doorCentre, double line) {
         return Math.abs(centre.x - feet.x) <= reach && Math.abs(centre.z - feet.z) <= reach;
     }
 
-    /** Where the middle of the body stands at a path node, as {@link Path#getEntityPosAtNode}. */
+    /** Where the middle of the body stands at a path node, as {@link ProbeGrid#placeOnPath}. */
     private static Vec3 centreOf(Path path, int index, float width) {
-        double half = Mth.floor(width + 1F) / 2.0;
-        return Vec3.atLowerCornerOf(path.getNodePos(index)).add(half, 0, half);
+        Node node = path.getNode(index);
+        return new Vec3(
+                ProbeGrid.nodeCentre(node.x, width), node.y, ProbeGrid.nodeCentre(node.z, width));
     }
 
     /** The way from the path node before a door to the one after it. */
@@ -246,7 +247,7 @@ record DoorAim(Direction way, double doorCentre, double line) {
      */
     static @Nullable DoorAim of(
             BlockGetter level, BlockPos node, Vec3i travel, float width, Gates gates) {
-        int cells = Mth.floor(width + 1F);
+        int cells = BlockReads.cells(width);
         BlockPos door = openDoor(level, node, node.offset(cells - 1, 0, cells - 1), gates);
         if (door == null) {
             return null;

@@ -1,10 +1,16 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+
 /**
  * The places at which {@link BodyFit} tests a body: a grid of a quarter of a block, so that two
- * tests of nearly one place share the answer. Pure.
+ * tests of nearly one place share the answer. And the one answer to where a body stands at a place
+ * of its path ({@link #nodeCentre}). Pure.
  */
-final class ProbeGrid {
+public final class ProbeGrid {
 
     /** The step of the grid, in blocks. */
     static final double QUANTUM = 0.25D;
@@ -36,14 +42,36 @@ final class ProbeGrid {
     }
 
     /**
-     * Returns where a body with this hitbox width stands, on one axis, when vanilla walks it to a
-     * path node: the node plus half its footprint in whole blocks ({@code Path.getEntityPosAtNode}:
-     * node + floor(width + 1) / 2, the footprint that {@code NodeEvaluator.prepare} sizes). A body
-     * of 2 columns stands a whole block past the node, so its box lies inside the columns that the
-     * path checked.
+     * Returns where the middle of a body stands at a path node, on one axis: the node plus half its
+     * footprint in whole blocks ({@link BlockReads#cells}). A body of 2 columns stands a whole
+     * block past the node, so its box lies inside the columns that the search tested. Every reader
+     * of a path asks this. Vanilla's {@code Path.getEntityPosAtNode} counts one column more for a
+     * body of exactly 1, 2 or 3 blocks, and so its place lies half a block beside this one.
+     *
+     * @param node the place of the node on the axis: the lowest column of the footprint
+     * @param width the width of the movement box, in blocks
      */
-    static double nodeCentre(int node, double hitboxWidth) {
-        return node + Math.floor(hitboxWidth + 1.0D) * 0.5D;
+    public static double nodeCentre(int node, double width) {
+        return node + BlockReads.cells((float) width) * 0.5D;
+    }
+
+    /**
+     * Returns where a body stands at a place of its path ({@link #nodeCentre}), with the height of
+     * the node.
+     *
+     * @param path the path
+     * @param index the number of the place
+     * @param body the body that walks the path
+     */
+    public static Vec3 placeOnPath(Path path, int index, Entity body) {
+        Node node = path.getNode(index);
+        double width = body.getBbWidth();
+        return new Vec3(nodeCentre(node.x, width), node.y, nodeCentre(node.z, width));
+    }
+
+    /** Returns where a body stands at the next place of its path, as {@link #placeOnPath}. */
+    public static Vec3 nextOnPath(Path path, Entity body) {
+        return placeOnPath(path, path.getNextNodeIndex(), body);
     }
 
     /**

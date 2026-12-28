@@ -177,3 +177,10 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - From F1.15: a vehicle that turns carries its animals round (`VehicleDeck`, `turnFromBody`): W10 gives the control one method for it. The record for paths over parked vehicles (its V20) is for W18: `docs/superpowers/handoffs/2026-12-28-f1.15-v20-record-for-f2.2.md`. Open: a hungry plant eater takes a plant outside its fence and stands at the fence.
 - The steady speeds before W10 stand in `docs/performance/f2.2-walk-before.json`.
 - W10 is in work.
+
+### W8 done, 2026-12-28
+
+- Builder and reviewer: Opus, xhigh. First review: not ready (seven faults: a Triceratops and a Velociraptor could not step up a block, a body went over edges in a curve, a body a little past an edge or in a block never got free). Two fix rounds. The re-review ran about 1 million random steps against a copy of the game's collision.
+- The six width GameTests pass on Fabric after round 1. Round 2 changed `SweptBody` only, which no animal uses before W10; its unit tests pass (1,067 in `entity/dinosaur`), and its GameTests run with W10.
+- The builder's round 2 was not reviewed a third time: its points were the reviewer's own tried fixes.
+- `required-tests.txt` gets the 11 newest unit tests of `SweptBodyTest` with the next full unit run.

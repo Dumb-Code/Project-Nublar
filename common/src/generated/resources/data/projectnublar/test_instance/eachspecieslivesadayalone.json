@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachspecieslivesadayalone",
+  "function": "projectnublar:eachspecieslivesadayalone",
+  "max_ticks": 24400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

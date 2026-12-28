@@ -288,7 +288,7 @@ public final class WalkMeasureGameTests {
      * The paces of each walk. W10 adds the approved ones here (amble, stroll, top), each with its
      * wish: {@code animal.paceModifier(wish)}. This is the only place that names them.
      */
-    private enum Pace {
+    enum Pace {
         WALK {
             @Override
             double modifier(Dinosaur animal) {
@@ -439,7 +439,7 @@ public final class WalkMeasureGameTests {
     }
 
     /** What the body can do: the numbers of the design, at its size, its age and its genes. */
-    private static CurveStep.Limits limits(Body body, Dinosaur animal) {
+    static CurveStep.Limits limits(Body body, Dinosaur animal) {
         double adultTurn = animal.skinSet().numbers().turnRateDegrees();
         double topTurn = animal.maxTurnDegrees();
         double calmTurn = 180 / (body.species().halfTurnSeconds() * TICKS_PER_SECOND);

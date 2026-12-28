@@ -162,7 +162,7 @@ public final class BendBrake {
     /** A place of the body, measured as the nodes of its path are. */
     private static Vec3 onNodes(Dinosaur animal, Path path, Vec3 place) {
         Node next = path.getNextNode();
-        return place.subtract(path.getNextEntityPos(animal)).add(next.x, next.y, next.z);
+        return place.subtract(ProbeGrid.nextOnPath(path, animal)).add(next.x, next.y, next.z);
     }
 
     /**

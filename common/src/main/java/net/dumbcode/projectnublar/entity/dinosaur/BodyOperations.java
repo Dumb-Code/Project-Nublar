@@ -146,7 +146,7 @@ final class BodyOperations {
         }
         BlockPos ledge = LedgeSearch.findLedgeAt(this.dinosaur, path, path.getNextNodeIndex());
         // The aim for a wide body: its middle at that place, not the place's own block.
-        Vec3 aim = path.getNextEntityPos(this.dinosaur);
+        Vec3 aim = ProbeGrid.nextOnPath(path, this.dinosaur);
         if (ledge != null && ClimbOut.isInReach(this.dinosaur, ledge, aim)) {
             this.nextKickTime = now + KICK_WAIT_TICKS;
             this.ledgeSearch.noteKick(ClimbOut.tryKick(this.dinosaur, ledge, aim));

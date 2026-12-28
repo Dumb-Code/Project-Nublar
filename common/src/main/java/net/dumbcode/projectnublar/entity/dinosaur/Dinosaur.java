@@ -46,6 +46,7 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
@@ -495,6 +496,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean charging;
     /** Server: what blocks are for the body ({@link #blockFilter()}). */
     private final BlockFilter.OfAnimal blockFilter = new BlockFilter.OfAnimal(this);
+    /** Server: {@link #sweptBody()}; null before the first call. */
+    private @Nullable SweptBody sweptBody;
     /** Server: the leaves and logs that the body breaks on its way. */
     private final BodyBreaks bodyBreaks = new BodyBreaks(this);
     /**
@@ -900,6 +903,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public BlockFilter blockFilter() {
         return this.blockFilter.now();
+    }
+
+    /** Returns the tests of the ways of this body, with what they keep of it. The server's only. */
+    public SweptBody sweptBody() {
+        if (this.sweptBody == null) {
+            this.sweptBody = new SweptBody(this);
+        }
+        return this.sweptBody;
     }
 
     /** {@link ChargeFlag}: sets whether this animal charges. */

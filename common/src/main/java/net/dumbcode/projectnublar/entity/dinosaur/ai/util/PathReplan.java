@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.world.FenceReports;
@@ -190,7 +191,7 @@ final class PathReplan {
         }
         double[] places = new double[3 * path.getNodeCount()];
         for (int i = 0; i < path.getNodeCount(); i++) {
-            Vec3 place = path.getEntityPosAtNode(this.mob, i);
+            Vec3 place = ProbeGrid.placeOnPath(path, i, this.mob);
             places[3 * i] = place.x;
             places[3 * i + 1] = place.y;
             places[3 * i + 2] = place.z;

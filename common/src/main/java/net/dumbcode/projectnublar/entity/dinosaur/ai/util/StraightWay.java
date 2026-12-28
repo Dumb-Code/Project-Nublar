@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -181,7 +182,7 @@ final class StraightWay {
         if (isWholeDue) {
             this.nextCheckTime = this.nextTime(now);
         }
-        Vec3 way = path.getNextEntityPos(this.animal).subtract(this.animal.position());
+        Vec3 way = ProbeGrid.nextOnPath(path, this.animal).subtract(this.animal.position());
         this.standHere();
         if (!this.isNearFree(way)) {
             this.drop(path);
@@ -208,7 +209,7 @@ final class StraightWay {
         AABB body = start;
         Vec3 from = this.animal.position();
         for (int i = path.getNextNodeIndex(); near > 0 && i < path.getNodeCount(); i++) {
-            Vec3 place = path.getEntityPosAtNode(this.animal, i);
+            Vec3 place = ProbeGrid.placeOnPath(path, i, this.animal);
             Vec3 way = place.subtract(from);
             if (!this.isLevelWalkTo(path, i)) {
                 return false;
@@ -254,7 +255,7 @@ final class StraightWay {
             if (path.getNode(i) instanceof JumpEdge.Landing) {
                 return false;
             }
-            Vec3 place = path.getEntityPosAtNode(this.animal, i);
+            Vec3 place = ProbeGrid.placeOnPath(path, i, this.animal);
             Vec3 way = place.subtract(from);
             int rowBefore = row;
             int rowAfter = path.getNode(i).y;
@@ -395,7 +396,8 @@ final class StraightWay {
         int nearest = this.firstSkipped;
         double least = Double.POSITIVE_INFINITY;
         for (int i = this.firstSkipped; i < this.place; i++) {
-            Vec3 aside = path.getEntityPosAtNode(this.animal, i).subtract(this.animal.position());
+            Vec3 place = ProbeGrid.placeOnPath(path, i, this.animal);
+            Vec3 aside = place.subtract(this.animal.position());
             if (aside.horizontalDistanceSqr() < least) {
                 least = aside.horizontalDistanceSqr();
                 nearest = i;
@@ -423,7 +425,7 @@ final class StraightWay {
         this.standHere();
         int next = path.getNextNodeIndex();
         for (int i = this.lastLevelPlace(path); i > next; i--) {
-            Vec3 goal = path.getEntityPosAtNode(this.animal, i);
+            Vec3 goal = ProbeGrid.placeOnPath(path, i, this.animal);
             Vec3 way = goal.subtract(this.animal.position());
             // The move control ends the walk of a lone lab hatchling when its next place lies
             // outside its home. So it goes place by place to the edge.

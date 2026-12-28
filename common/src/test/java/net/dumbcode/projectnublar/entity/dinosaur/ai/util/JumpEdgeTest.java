@@ -117,6 +117,13 @@ class JumpEdgeTest {
     }
 
     @Test
+    void aBodyOfExactlyTwoBlocksJumpsWithTwoColumns() {
+        Jumper two = Jumper.of(2, 2.6F, STEP, 1);
+        assertEquals(2, two.columns());
+        assertEquals(new AABB(3, 5, 4, 5, 7.6F, 6), two.boxAt(new BlockPos(3, 0, 4), 5));
+    }
+
+    @Test
     void aStepIsNoJump() {
         this.setLedge(FRONT, 1);
         assertEquals(List.of(), this.kinds(velociraptor(1)));

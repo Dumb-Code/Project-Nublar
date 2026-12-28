@@ -67,7 +67,7 @@ final class RoomRules {
 
     /** Returns how many columns a body covers on one axis, as the path search counts them. */
     static int columnsOf(double width) {
-        return Mth.floor(width + 1);
+        return BlockReads.cells((float) width);
     }
 
     /** Returns the middle of a body in a cell, on one axis. */

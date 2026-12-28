@@ -68,13 +68,38 @@ class ProbeGridTest {
     }
 
     @Test
-    void nodeCentreIsWhereVanillaWalksTheBody() {
-        // Path.getEntityPosAtNode: node + floor(hitbox width + 1) / 2, so a 2-column body stands a
-        // whole block past the node, a 1-column body half a block.
+    void nodeCentreIsTheMiddleOfTheColumnsOfTheBody() {
+        // A 2-column body stands a whole block past the node, a 1-column body half a block.
         assertEquals(11.0D, ProbeGrid.nodeCentre(10, 1.2D), EPSILON);
         assertEquals(10.5D, ProbeGrid.nodeCentre(10, 0.6D), EPSILON);
         assertEquals(12.0D, ProbeGrid.nodeCentre(10, 3.4D), EPSILON);
         assertEquals(-4.0D, ProbeGrid.nodeCentre(-5, 1.2D), EPSILON);
+    }
+
+    /** Vanilla's place for each of these bodies lies half a block farther. */
+    @Test
+    void aBodyOfWholeBlocksStandsInTheMiddleOfThem() {
+        assertEquals(10.5D, ProbeGrid.nodeCentre(10, 1.0D), EPSILON);
+        assertEquals(11.0D, ProbeGrid.nodeCentre(10, 2.0D), EPSILON);
+        assertEquals(11.5D, ProbeGrid.nodeCentre(10, 3.0D), EPSILON);
+        assertEquals(12.0D, ProbeGrid.nodeCentre(10, 3.01D), EPSILON);
+    }
+
+    /**
+     * A body a little wider than one block does not fit into one, so it needs the place of a body
+     * of two. All widths that are not whole have the place that vanilla gives them.
+     */
+    @Test
+    void aWidthThatIsNotWholeHasThePlaceOfVanilla() {
+        assertEquals(10.5D, ProbeGrid.nodeCentre(10, 0.9996D), EPSILON);
+        assertEquals(11.0D, ProbeGrid.nodeCentre(10, 1.0004D), EPSILON);
+        for (int i = 1; i < 3500; i++) {
+            float width = i / 1000F + 0.0004F;
+            double vanilla = 10 + Math.floor(width + 1.0F) / 2;
+            assertEquals(vanilla, ProbeGrid.nodeCentre(10, width), EPSILON, "width " + width);
+        }
+        // The next float above 1: vanilla's collision still lets it into a gap of 1.
+        assertEquals(10.5D, ProbeGrid.nodeCentre(10, Math.nextUp(1F)), EPSILON);
     }
 
     @Test

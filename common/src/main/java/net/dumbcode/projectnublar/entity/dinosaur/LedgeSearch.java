@@ -11,7 +11,6 @@ import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.block.state.BlockState;
@@ -301,7 +300,7 @@ final class LedgeSearch {
     private @Nullable Vec3 findExit(Path path) {
         for (int i = 0; i < path.getNodeCount(); i++) {
             if (findLedgeAt(this.animal, path, i) != null) {
-                return path.getEntityPosAtNode(this.animal, i);
+                return ProbeGrid.placeOnPath(path, i, this.animal);
             }
         }
         return null;
@@ -364,9 +363,9 @@ final class LedgeSearch {
         }
         Predicate<BlockState> readAsAir = ThinCover.readAsAir(animal);
         BlockFilter filter = animal.blockFilter();
-        // Vanilla's path search counts floor(width + 1) columns, from the place on.
-        int last = Mth.floor(animal.getBbWidth());
-        Vec3 aim = path.getEntityPosAtNode(animal, index);
+        // The path search counts the columns of the body from the place on.
+        int last = BlockReads.cells(animal.getBbWidth()) - 1;
+        Vec3 aim = ProbeGrid.placeOnPath(path, index, animal);
         BlockPos ledge = null;
         for (BlockPos pos :
                 BlockPos.betweenClosed(

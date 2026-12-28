@@ -44,6 +44,7 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyRoom;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
@@ -100,7 +101,7 @@ public final class SkinSetGameTests {
     /** The values of the synced one-shot byte: nothing and a fright. */
     private static final int NO_ONE_SHOT = 0;
 
-    private static final int FRIGHT = 3;
+    private static final int FRIGHT = OneShotAction.STARTLED.id();
 
     /** The clip of a fright of {@link #FRIGHT_MODEL}. */
     private static final double FRIGHT_SECONDS = 3.7083;

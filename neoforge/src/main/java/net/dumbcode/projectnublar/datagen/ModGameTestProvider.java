@@ -3523,6 +3523,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("eachspecieswalksthroughadoorwaythreewideandsixhigh", 2600),
             ownGrowthTest("eachspecieswalksupapathofslabs", 2600),
             ownGrowthTest("nospeciesentersagapnarrowerthanitsbodyandeachwalksthroughawiderone", 3400),
+            // A body of whole blocks in a gap of its width (F2.2), registered by GameTestInit.
+            ownGrowthTest("itpassesagapofitsownwidth", 1200),
+            ownGrowthTest("itcomestoeveryplaceofitspath", 1200),
+            ownGrowthTest("anarrowergapgivesnopath", 600),
+            trackTest("whatthesearchcrossesthestepcrosses", 3600),
+            trackTest("thesweptbodyisfreewherethesearchleads", 300),
             ownGrowthTest("ahunterattheedgeofthelandloadsnochunk", 400),
             ownGrowthTest("ahardpushattheedgeofthelandloadsnochunk", 400),
             ownGrowthTest("alowersteplimitforapathtotheedgeofthelandloadsnochunk", 400),

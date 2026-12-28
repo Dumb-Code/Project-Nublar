@@ -13,8 +13,8 @@ package net.dumbcode.projectnublar.entity.dinosaur;
  *       so a body must be moved about 0.6 before it falls. A centre exactly on a rim line counts (half the
  *       body on ground, as on a vanilla rim node); a quarter past it does not.</li>
  *   <li><b>Path nodes</b> ({@link #nodeEdge}, every dinosaur's {@code FenceAwareNodeEvaluator}): over the
- *       vanilla footprint (floor(width + 1) columns square) a node with ground under every column is
- *       {@link Edge#FULL}; one with its centre over ground but a drop beside it is a {@link Edge#RIM} (costly,
+ *       footprint of the search ({@link BlockReads#cells} columns square) a node with ground under every column
+ *       is {@link Edge#FULL}; one with its centre over ground but a drop beside it is a {@link Edge#RIM} (costly,
  *       so routes keep one block in from a rim where they can); one whose centre is not over ground (for the
  *       Gallimimus: ground under only 1 of its 4 columns, a pit's corner point) is a {@link Edge#HANG}
  *       (blocked). A column grounds a node when its ground lies at most one step down
@@ -25,7 +25,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
  * </ul>
  * Pure: {@code BodyFit} reads the blocks and hands one result per block column.
  */
-final class GroundSupport {
+public final class GroundSupport {
 
     /** A column whose scan met a hazard (fluid, fire, fences ...) before ground: the body may not stand there. */
     static final double HAZARD = Double.POSITIVE_INFINITY;
@@ -50,7 +50,8 @@ final class GroundSupport {
 
     /** The ground top of one block column under a body, NaN if it has none within the drop, {@link #HAZARD} if a hazard comes first. */
     @FunctionalInterface
-    interface ColumnTop {
+    public interface ColumnTop {
+        /** Returns the height of the ground in a block column. */
         double top(int x, int z);
     }
 
@@ -91,6 +92,28 @@ final class GroundSupport {
      * centre is not over ground ({@link #centreSupported}). Before P12c any column with ground was enough.
      */
     static double standTop(double x, double z, double halfWidth, ColumnTop columns) {
+        return standTop(x, z, halfWidth, false, columns);
+    }
+
+    /**
+     * Returns the height of the ground under a body on its way, or NaN when nothing carries it:
+     * {@link #standTop} for a body that can be anywhere between two path nodes. At a node the
+     * middle of a body with an even number of columns lies on the line between two of them, and
+     * ground under one of the two is enough ({@link #nodeEdge}). So the search leads such a body
+     * over a gap one block wide. Between the two nodes its middle is over the gap, and there the
+     * ground on both sides of the gap carries it.
+     *
+     * @param x the middle of the body
+     * @param z the middle of the body
+     * @param width the width of the movement box, in blocks
+     * @param columns the ground of each column
+     */
+    public static double walkTop(double x, double z, float width, ColumnTop columns) {
+        return standTop(x, z, width / 2D, BlockReads.cells(width) % 2 == 0, columns);
+    }
+
+    private static double standTop(
+            double x, double z, double halfWidth, boolean bridgesGap, ColumnTop columns) {
         int centreMinX = centreColumnMin(x);
         int centreMaxX = centreColumnMax(x);
         int centreMinZ = centreColumnMin(z);
@@ -103,23 +126,37 @@ final class GroundSupport {
                 if (column == HAZARD) {
                     return Double.NaN;
                 }
+                boolean isCentre =
+                        bx >= centreMinX
+                                && bx <= centreMaxX
+                                && bz >= centreMinZ
+                                && bz <= centreMaxZ;
                 if (Double.isNaN(column)) {
+                    centreGrounded += isCentre && bridgesGap && isGapOfOne(bx, bz, columns) ? 1 : 0;
                     continue;
                 }
                 if (Double.isNaN(top) || column > top) {
                     top = column;
                 }
-                if (bx >= centreMinX && bx <= centreMaxX && bz >= centreMinZ && bz <= centreMaxZ) {
-                    centreGrounded++;
-                }
+                centreGrounded += isCentre ? 1 : 0;
             }
         }
         int centreColumns = (centreMaxX - centreMinX + 1) * (centreMaxZ - centreMinZ + 1);
         return centreSupported(centreGrounded, centreColumns) ? top : Double.NaN;
     }
 
+    /** Whether a column with no ground has ground on both sides of it, along one of the axes. */
+    private static boolean isGapOfOne(int x, int z, ColumnTop columns) {
+        return (isGround(columns.top(x - 1, z)) && isGround(columns.top(x + 1, z)))
+                || (isGround(columns.top(x, z - 1)) && isGround(columns.top(x, z + 1)));
+    }
+
+    private static boolean isGround(double top) {
+        return !Double.isNaN(top) && top != HAZARD;
+    }
+
     /**
-     * What the path node at (nodeX, nodeZ) stands on, over the vanilla footprint of {@code footprint} columns
+     * What the path node at (nodeX, nodeZ) stands on, over the footprint of {@code footprint} columns
      * square from the node (the body stands at node + footprint / 2 on each axis,
      * {@link ProbeGrid#nodeCentre}). For the Gallimimus (footprint 2): 4 of 4 columns grounded is
      * {@link Edge#FULL}, 2 or 3 a {@link Edge#RIM}, 1 a {@link Edge#HANG}, 0 {@link Edge#NONE}. A one-column

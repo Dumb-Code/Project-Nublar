@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
@@ -104,13 +104,13 @@ final class CutCorner {
         return !in.equals(path.getNodePos(index + 1).subtract(at));
     }
 
-    /** Where the middle of the body stands at a place, as {@link Path#getEntityPosAtNode}. */
+    /** Where the middle of the body stands at a place, as {@link ProbeGrid#placeOnPath}. */
     private static Vec3 middleOf(Node node, double half) {
         return new Vec3(node.x + half, node.y, node.z + half);
     }
 
     private static double halfOf(float width) {
-        return Mth.floor(width + 1F) / 2.0;
+        return ProbeGrid.nodeCentre(0, width);
     }
 
     /** Returns the corner; null when there is none, or when it is too old. */

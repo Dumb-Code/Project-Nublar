@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -69,6 +70,12 @@ public final class FitWalkGameTests {
 
     private static final double TOLERANCE = 1.0E-3;
 
+    /** So near to a place of its path the middle of a body has come to it (a guess). */
+    private static final double PLACE_BLOCKS = 0.5;
+
+    /** An animal may come no nearer to the next place of its path for so many ticks. */
+    private static final int STALL_TICKS = 20;
+
     /** An animal that stays out comes so near to the wall with its front. */
     private static final double NEAR_BLOCKS = 2;
 
@@ -81,14 +88,23 @@ public final class FitWalkGameTests {
     /**
      * An adult of one species.
      *
+     * @param size its size against an adult of the base height
      * @param width the width of the box that meets blocks, in blocks
      * @param height the height of that box, in blocks
      * @param walkSpeed its walk, in blocks per second
      */
-    private record Adult(
-            EntityType<? extends Dinosaur> type, double width, double height, double walkSpeed) {}
+    record Adult(
+            EntityType<? extends Dinosaur> type,
+            double size,
+            double width,
+            double height,
+            double walkSpeed) {
+        Adult(EntityType<? extends Dinosaur> type, double width, double height, double walkSpeed) {
+            this(type, 1, width, height, walkSpeed);
+        }
+    }
 
-    private static List<Adult> adults() {
+    static List<Adult> adults() {
         return List.of(
                 new Adult(EntityInit.VELOCIRAPTOR.get(), 0.67, 1.53, 2.2),
                 new Adult(EntityInit.GALLIMIMUS.get(), 0.8, 2.39, 2.8),
@@ -231,7 +247,7 @@ public final class FitWalkGameTests {
     }
 
     /** The blocks of a test, and its walks, one after the other. No chunk may load in it. */
-    private static final class Scene {
+    static final class Scene {
         private final GameTestHelper helper;
         private final GameTestSequence sequence;
         private final List<AABB> solids = new ArrayList<>();
@@ -270,6 +286,17 @@ public final class FitWalkGameTests {
                     new BlockPos(x, y, toZ),
                     Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
             this.solids.add(new AABB(x, y, fromZ, x + 1, y + 0.5, toZ + 1));
+        }
+
+        /** Sets a line of stairs that lead up to higher x or to lower x. */
+        void fillStairs(int x, int fromZ, int toZ, Direction up) {
+            this.place(
+                    new BlockPos(x, FLOOR_Y, fromZ),
+                    new BlockPos(x, FLOOR_Y, toZ),
+                    Blocks.STONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, up));
+            this.solids.add(new AABB(x, FLOOR_Y, fromZ, x + 1, FLOOR_Y + 0.5, toZ + 1));
+            double high = up == Direction.EAST ? x + 0.5 : x;
+            this.solids.add(new AABB(high, FLOOR_Y, fromZ, high + 0.5, FLOOR_Y + 1, toZ + 1));
         }
 
         /** Hangs a chain from the top of a wall to the ground. */
@@ -324,6 +351,15 @@ public final class FitWalkGameTests {
 
         /** The animal finds a way to the goal and gets there in its time. */
         void walk(Adult adult, Vec3 start, BlockPos goal) {
+            this.walk(adult, start, goal, false);
+        }
+
+        /** As {@link #walk}, and on its way the body comes to each place of its path. */
+        void walkEachPlace(Adult adult, Vec3 start, BlockPos goal) {
+            this.walk(adult, start, goal, true);
+        }
+
+        private void walk(Adult adult, Vec3 start, BlockPos goal, boolean isEachPlaceWatched) {
             this.spawn(adult, start);
             this.sequence
                     .thenExecuteAfter(
@@ -333,6 +369,9 @@ public final class FitWalkGameTests {
                                 this.helper.assertTrue(
                                         path.canReach(), this.walk.name() + " finds no way");
                                 this.walk.startClock(goal);
+                                if (isEachPlaceWatched) {
+                                    this.walk.watchPlaces(path);
+                                }
                             })
                     .thenWaitUntil(() -> this.walk.assertArrived(goal))
                     .thenExecute(this::discard);
@@ -391,10 +430,30 @@ public final class FitWalkGameTests {
         /** How far the front of the body has come, in x. */
         private double front = Double.NEGATIVE_INFINITY;
 
+        /** The places that the body has to come to, one after the other. */
+        private final List<Vec3> places = new ArrayList<>();
+
+        /** The place that it comes to next, its smallest distance yet, and the ticks since then. */
+        private int nextPlace;
+
+        private double nearest = Double.POSITIVE_INFINITY;
+        private int stallTicks;
+
         Walk(GameTestHelper helper, Adult adult, Vec3 start, List<AABB> solids) {
             this.helper = helper;
             this.adult = adult;
-            this.animal = LandPathGameTests.walker(helper, adult.type, LandPathGameTests.START, 1);
+            this.animal =
+                    GrowthGameTests.place(
+                            helper,
+                            GrowthGameTests.create(helper, adult.type),
+                            LandPathGameTests.START,
+                            GrowthGameTests.withSizeRoll(adult.type, adult.size),
+                            1);
+            this.animal.setNoAi(false);
+            this.animal.removeFreeWill();
+            float width = this.animal.getBbWidth();
+            helper.assertTrue(
+                    width == (float) adult.width, this.name() + " is " + width + " blocks wide");
             Vec3 place = helper.absoluteVec(start);
             this.animal.snapTo(place.x, place.y, place.z, EAST, 0);
             this.animal.setYBodyRot(EAST);
@@ -412,12 +471,48 @@ public final class FitWalkGameTests {
             this.ticksLeft = (int) (ticks * SPARE_FACTOR) + SPARE_TICKS;
         }
 
+        /**
+         * The middle of the body at a place is the middle of the whole blocks that it needs there.
+         * The test reckons that itself.
+         */
+        void watchPlaces(Path path) {
+            double half = Math.ceil(this.adult.width) / 2;
+            for (int i = 0; i < path.getNodeCount(); i++) {
+                // Not relativePos: in a test that is not turned it turns the place round.
+                Vec3 node = Vec3.atLowerCornerOf(path.getNode(i).asBlockPos());
+                this.places.add(this.helper.relativeVec(node).add(half, 0, half));
+            }
+            this.stallTicks = 0;
+        }
+
+        private void checkPlaces() {
+            Vec3 now = this.place();
+            this.stallTicks++;
+            while (this.nextPlace < this.places.size()) {
+                double left = this.places.get(this.nextPlace).subtract(now).horizontalDistance();
+                if (left >= PLACE_BLOCKS) {
+                    if (left < this.nearest - TOLERANCE) {
+                        this.nearest = left;
+                        this.stallTicks = 0;
+                    }
+                    break;
+                }
+                this.nextPlace++;
+                this.nearest = Double.POSITIVE_INFINITY;
+                this.stallTicks = 0;
+            }
+            this.helper.assertTrue(
+                    this.nextPlace == this.places.size() || this.stallTicks <= STALL_TICKS,
+                    this.name() + " at " + now + " comes no nearer to place " + this.nextPlace);
+        }
+
         void keepBefore(int column) {
             this.farthestFront = column + TOLERANCE;
         }
 
         void tick() {
             this.verdict.check(this.animal);
+            this.checkPlaces();
             Vec3 place = this.place();
             this.front = Math.max(this.front, place.x + this.adult.width / 2);
             this.helper.assertTrue(
@@ -439,6 +534,9 @@ public final class FitWalkGameTests {
             this.helper.assertTrue(
                     left.horizontalDistance() < ARRIVAL_BLOCKS && Math.abs(left.y) < TOLERANCE,
                     this.name() + " is on its way");
+            this.helper.assertTrue(
+                    this.nextPlace == this.places.size(),
+                    this.name() + " has not come to place " + this.nextPlace);
         }
 
         private Vec3 place() {

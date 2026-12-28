@@ -4,14 +4,21 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.CornerCost;
-import net.dumbcode.projectnublar.entity.dinosaur.NodeSupport;
-import net.dumbcode.projectnublar.entity.dinosaur.PathProbe;
-import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.NodeSupport;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
+import net.dumbcode.projectnublar.entity.dinosaur.PathProbe;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
@@ -37,19 +44,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Predicate;
-
 /**
  * The dinosaurs' node evaluator: vanilla walking paths with these changes.
  * <ul>
  *   <li>Electric fences and wire are {@link PathType#FENCE} (impassable) unless every need of the
  *       animal is at zero, when they are open and the animal walks up to break them. The exemption covers
- *       a node whose own footprint (the columns vanilla types, floor(hitbox width + 1) square) holds the
+ *       a node whose own footprint (the columns that the search types, {@link BlockReads#cells} square) holds the
  *       fence.</li>
  *   <li>A node at which the movement box of the animal does not fit is {@link PathType#BLOCKED}
  *       ({@link PathProbe#fitsAt}), for every dinosaur, with a herd or alone, at the real size of the box.
@@ -227,6 +227,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     @Override
     public void prepare(PathNavigationRegion region, Mob mob) {
         super.prepare(region, mob);
+        // Vanilla takes a body of exactly 1, 2 or 3 blocks for one block more.
+        this.entityWidth = BlockReads.cells(mob.getBbWidth());
+        this.entityDepth = this.entityWidth;
+        this.entityHeight = BlockReads.cells(mob.getBbHeight());
         this.cache = SearchCache.ofThread();
         CollisionGetter blocks = this.cache.begin(region);
         this.currentContext = new PathfindingContext(blocks, mob);
@@ -1027,8 +1031,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     private boolean readRoomToRise(double rise) {
         double half = this.mob.getBbWidth() / 2.0;
-        double middleX = this.from.x + this.entityWidth / 2.0;
-        double middleZ = this.from.z + this.entityDepth / 2.0;
+        double middleX = ProbeGrid.nodeCentre(this.from.x, this.mob.getBbWidth());
+        double middleZ = ProbeGrid.nodeCentre(this.from.z, this.mob.getBbWidth());
         double head = this.fromFeet + this.mob.getBbHeight();
         AABB above = new AABB(middleX - half, head, middleZ - half, middleX + half, head + rise, middleZ + half);
         return BlockReads.isFreeFor(

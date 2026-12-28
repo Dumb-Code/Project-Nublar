@@ -49,7 +49,7 @@ public final class CornerCost {
                     spine.tailReach() * ratio,
                     middleOf(spine.front()) * ratio,
                     middleOf(spine.rear()) * ratio,
-                    Mth.floor(animal.getBbWidth() + 1.0F));
+                    BlockReads.cells(animal.getBbWidth()));
         }
 
         private static double middleOf(BodySpine.TrunkBox trunk) {

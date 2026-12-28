@@ -95,18 +95,7 @@ final class TurnRoom {
     }
 
     private static AABB boxAt(TrunkBox box, double sizeRatio, Vec3 feet, double yaw) {
-        double radians = Math.toRadians(yaw);
-        double ahead = box.ahead() * sizeRatio;
-        double x = feet.x - Math.sin(radians) * ahead;
-        double z = feet.z + Math.cos(radians) * ahead;
-        double half = box.side() * sizeRatio / 2;
-        return new AABB(
-                        x - half,
-                        feet.y + box.bottom() * sizeRatio,
-                        z - half,
-                        x + half,
-                        feet.y + box.top() * sizeRatio,
-                        z + half)
+        return Trunk.boxAt(box, sizeRatio, feet.x, feet.y, feet.z, Math.toRadians(yaw))
                 .deflate(TOLERANCE);
     }
 

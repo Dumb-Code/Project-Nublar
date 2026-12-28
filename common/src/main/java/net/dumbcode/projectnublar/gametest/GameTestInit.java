@@ -4075,6 +4075,16 @@ public final class GameTestInit {
                 () -> FitWalkGameTests::eachSpeciesWalksUpAPathOfSlabs);
         TEST_FUNCTIONS.register("nospeciesentersagapnarrowerthanitsbodyandeachwalksthroughawiderone",
                 () -> FitWalkGameTests::noSpeciesEntersAGapNarrowerThanItsBodyAndEachWalksThroughAWiderOne);
+        TEST_FUNCTIONS.register("itpassesagapofitsownwidth",
+                () -> GapGameTests::itPassesAGapOfItsOwnWidth);
+        TEST_FUNCTIONS.register("itcomestoeveryplaceofitspath",
+                () -> GapGameTests::itComesToEveryPlaceOfItsPath);
+        TEST_FUNCTIONS.register("anarrowergapgivesnopath",
+                () -> GapGameTests::aNarrowerGapGivesNoPath);
+        TEST_FUNCTIONS.register("whatthesearchcrossesthestepcrosses",
+                () -> GapGameTests::whatTheSearchCrossesTheStepCrosses);
+        TEST_FUNCTIONS.register("thesweptbodyisfreewherethesearchleads",
+                () -> GapGameTests::theSweptBodyIsFreeWhereTheSearchLeads);
         TEST_FUNCTIONS.register("agallimimusthatwalkstotheedgeofthelandloadsnochunk",
                 () -> EdgeOfLandGameTests::aGallimimusThatWalksToTheEdgeOfTheLandLoadsNoChunk);
         TEST_FUNCTIONS.register("ahunterattheedgeofthelandloadsnochunk",

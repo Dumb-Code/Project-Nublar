@@ -226,6 +226,10 @@ class DinosaurFieldsTest {
                             "Dinosaur.blockFilter",
                             "what blocks are for the body, from the species file and the growth"),
                     notSaved(
+                            "Dinosaur.sweptBody",
+                            "it holds the tests of the way that is planned now, and a load plans"
+                                    + " again"),
+                    notSaved(
                             "Dinosaur.bodyBreaks",
                             "it counts inside one tick; the leaves and drops that still wait run at"
                                     + " the stop of the server"),

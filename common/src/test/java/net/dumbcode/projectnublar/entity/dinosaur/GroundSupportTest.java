@@ -84,6 +84,24 @@ class GroundSupportTest {
         assertEquals(GROUND, GroundSupport.standTop(1D, 1D, HALF, rim), EPSILON, "2 of 4: half the hitbox on ground");
     }
 
+    /** At a node before and after the gap the middle of the body lies on the edge of the gap. */
+    @Test
+    void aBodyOfTwoColumnsGoesOverAGapOfOneBlock() {
+        GroundSupport.ColumnTop gap = tops("##.##", "##.##", "##.##", "##.##");
+        for (double x = 1.25; x <= 3.75; x += 0.25) {
+            assertEquals(GROUND, GroundSupport.walkTop(x, 1.5, 1.45F, gap), EPSILON, "at " + x);
+            assertEquals(GROUND, GroundSupport.walkTop(1.5, x, 1.45F, (bx, bz) -> gap.top(bz, bx)), EPSILON);
+        }
+        assertTrue(Double.isNaN(GroundSupport.walkTop(2.5, 1.5, 0.8F, gap)), "a body of one");
+        assertTrue(Double.isNaN(GroundSupport.walkTop(2.5, 1.5, 2.37F, gap)), "a body of three");
+
+        GroundSupport.ColumnTop wide = tops("##..##", "##..##", "##..##", "##..##");
+        assertEquals(GROUND, GroundSupport.walkTop(2, 1.5, 1.45F, wide), EPSILON);
+        assertTrue(Double.isNaN(GroundSupport.walkTop(2.25, 1.5, 1.45F, wide)), "two blocks");
+        GroundSupport.ColumnTop burning = tops("##.HH", "##.HH", "##.HH", "##.HH");
+        assertTrue(Double.isNaN(GroundSupport.walkTop(2.1, 1.5, 1.45F, burning)));
+    }
+
     @Test
     void aHazardUnderAnyColumnStillRefuses() {
         GroundSupport.ColumnTop hazard = tops("#H..", "#H..", "#H..");

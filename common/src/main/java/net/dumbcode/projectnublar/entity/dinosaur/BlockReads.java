@@ -37,9 +37,10 @@ import org.jetbrains.annotations.Nullable;
 public final class BlockReads {
     /**
      * A body this little wider than a whole number of blocks counts as that number ({@link
-     * #cells}).
+     * #cells}): the tolerance of vanilla's collision, on both sides of the body. A body that is
+     * wider than that does not fit into so many blocks.
      */
-    private static final float CELL_TOLERANCE = 0.001F;
+    private static final double CELL_TOLERANCE = 2 * BodyFit.EPSILON;
 
     /** Two heights this close are equal for a step. In blocks. */
     private static final double SAME_HEIGHT = 1.0E-4;
@@ -148,9 +149,11 @@ public final class BlockReads {
 
     /**
      * Returns how many block columns a body covers on one axis when it stands in line with the
-     * blocks.
+     * blocks: a body of exactly 2 blocks covers 2. The search, the walk and each reader of a path
+     * count this way; vanilla counts one more for a body of whole blocks. It holds for the rows
+     * that a body covers too.
      *
-     * @param width the hitbox width, in blocks
+     * @param width the width or the height of the movement box, in blocks
      */
     public static int cells(float width) {
         return Mth.ceil(width - CELL_TOLERANCE);
@@ -232,6 +235,22 @@ public final class BlockReads {
                 && (!touchesHazard(level, body, filter)
                         || (touchesBlock(level, ahead, BlockReads::isHarmful, filter)
                                 && !touchesBlock(level, body, BlockReads::isHarmful, filter)));
+    }
+
+    /**
+     * Returns whether a body that goes on into a box comes to a block that hurts it, such as fire,
+     * lava, a cactus or powder snow, and touches none yet. It is the part of {@link #entersHazard}
+     * that the path search refuses too: water, rails, honey and the cell of an open gate are ways
+     * for it. The boxes are as in {@link #touchesHazard(BlockGetter, AABB)}.
+     *
+     * @param level the blocks to read, all in loaded chunks
+     * @param body the box of the body now
+     * @param ahead the box where it goes
+     * @param filter what blocks are for the body
+     */
+    public static boolean entersHarm(BlockGetter level, AABB body, AABB ahead, BlockFilter filter) {
+        return touchesBlock(level, ahead, BlockReads::isHarmful, filter)
+                && !touchesBlock(level, body, BlockReads::isHarmful, filter);
     }
 
     /** Whether a block hurts a body that touches it or stands on it. */

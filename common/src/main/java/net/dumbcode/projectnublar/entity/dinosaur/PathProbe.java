@@ -72,11 +72,11 @@ public final class PathProbe {
 
     /**
      * Does the box fit where the body stands at the node (nodeX, nodeY, nodeZ)? Asked of {@link
-     * BodyFit#fits} at the position vanilla walks the body to ({@link ProbeGrid#nodeCentre}), with
-     * the feet where they rest there ({@link BodyFit#feetAt}: on a slab under the node, on a carpet
-     * in it). Blocks are read through {@code region}, the path's own chunk view, which never loads
-     * a chunk; an unloaded chunk reads as air there, as it does for vanilla's typing, so the answer
-     * is "fits" and vanilla's type stands. Cells without a collision shape settle it without the
+     * BodyFit#fits} where the body stands at the node ({@link ProbeGrid#nodeCentre}), with the feet
+     * where they rest there ({@link BodyFit#feetAt}: on a slab under the node, on a carpet in it).
+     * Blocks are read through {@code region}, the path's own chunk view, which never loads a chunk;
+     * an unloaded chunk reads as air there, as it does for vanilla's typing, so the answer is
+     * "fits" and vanilla's type stands. Cells without a collision shape settle it without the
      * collision query ({@link BodyFit#boxCellsEmpty}). In an open doorway the body also fits beside
      * the panel ({@link #fitsBesidePanel}).
      */
@@ -199,7 +199,7 @@ public final class PathProbe {
      */
     private boolean fitsBesidePanel(
             BlockGetter region, BlockPos node, double x, double feetY, double z) {
-        int cells = Mth.floor(this.width + 1D);
+        int cells = BlockReads.cells((float) this.width);
         for (BlockPos cell : BlockPos.betweenClosed(node, node.offset(cells - 1, 0, cells - 1))) {
             BlockState door = region.getBlockState(cell);
             if (!BodyFit.isOpenDoor(door)) {

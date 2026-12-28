@@ -181,6 +181,7 @@ class RoomRulesTest {
         assertEquals(1, RoomRules.columnsOf(0.8));
         assertEquals(2, RoomRules.columnsOf(1.45));
         assertEquals(3, RoomRules.columnsOf(2.37));
+        assertEquals(2, RoomRules.columnsOf(2), "a body of exactly two blocks");
         assertEquals(7.5, RoomRules.middleOf(7, 1));
         assertEquals(7, RoomRules.middleOf(7, 2));
         assertEquals(7, RoomRules.cellOf(6.6, 2));

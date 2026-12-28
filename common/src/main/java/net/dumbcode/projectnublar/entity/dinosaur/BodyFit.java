@@ -299,11 +299,11 @@ public final class BodyFit {
 
     /**
      * The rim rules for this dinosaur's next path computation, or {@code null} for a body one
-     * column wide (floor(width + 1) = 1, vanilla's footprint): it lies inside its column, so it has
-     * no rim to hang over.
+     * column wide ({@link BlockReads#cells}): it lies inside its column, so it has no rim to hang
+     * over.
      */
     public static @Nullable NodeSupport nodeSupport(Dinosaur dinosaur) {
-        int footprint = Mth.floor(dinosaur.getBbWidth() + 1.0F);
+        int footprint = BlockReads.cells(dinosaur.getBbWidth());
         return footprint < 2 ? null : new NodeSupport(dinosaur, footprint);
     }
 
@@ -613,7 +613,21 @@ public final class BodyFit {
      *     of its step
      */
     boolean holdsStepStopper(ServerLevel level, Dinosaur walker, AABB zone) {
-        BlockFilter filter = walker.blockFilter();
+        return holdsStepStopper(level, walker.blockFilter(), zone);
+    }
+
+    /**
+     * Returns whether a step in a box could take a body onto a block that stops a step (D387): the
+     * one answer for the move that the game makes, for the places of {@link #standY} and for the
+     * ways that {@code SweptBody} tests.
+     *
+     * @param level the blocks; it loads no chunk
+     * @param filter what blocks are for the body
+     * @param zone the box of the body over the way of its move, from the feet to the highest place
+     *     of its step
+     */
+    public static boolean holdsStepStopper(CollisionGetter level, BlockFilter filter, AABB zone) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int feetRow = Mth.floor(zone.minY);
         for (int bx = Mth.floor(zone.minX); bx <= Mth.floor(zone.maxX); bx++) {
             for (int bz = Mth.floor(zone.minZ); bz <= Mth.floor(zone.maxZ); bz++) {
@@ -622,16 +636,16 @@ public final class BodyFit {
                 }
                 // A fence one row under the feet reaches half a block into the box.
                 for (int by = feetRow - 1; by <= Mth.floor(zone.maxY); by++) {
-                    BlockState state = level.getBlockState(this.pos.set(bx, by, bz));
-                    if (state.isAir() || state.isCollisionShapeFullBlock(level, this.pos)) {
+                    BlockState state = level.getBlockState(pos.set(bx, by, bz));
+                    if (state.isAir() || state.isCollisionShapeFullBlock(level, pos)) {
                         continue;
                     }
-                    VoxelShape shape = BlockReads.shape(level, this.pos, state, filter);
-                    if (meets(shape, this.pos, zone)
+                    VoxelShape shape = BlockReads.shape(level, pos, state, filter);
+                    if (meets(shape, pos, zone)
                             && hasSurfaceIn(shape, by, zone)
                             && (by < feetRow
-                                    ? isOpenFence(level, this.pos, filter)
-                                    : BlockReads.stopsStep(level, this.pos, filter))) {
+                                    ? isOpenFence(level, pos, filter)
+                                    : BlockReads.stopsStep(level, pos, filter))) {
                         return true;
                     }
                 }
@@ -728,7 +742,7 @@ public final class BodyFit {
      * hides the fence, and the step goes onto that block. Leaves that the walker goes through hide
      * nothing.
      */
-    private static boolean isOpenFence(ServerLevel level, BlockPos pos, BlockFilter filter) {
+    private static boolean isOpenFence(BlockGetter level, BlockPos pos, BlockFilter filter) {
         BlockPos above = pos.above();
         return BlockReads.isFenceLike(level, pos)
                 && !BlockReads.isFullBlock(level, above, level.getBlockState(above), filter);
@@ -754,7 +768,7 @@ public final class BodyFit {
      * Whether a block column can be read without loading its chunk: the question of vanilla's own
      * collision test.
      */
-    static boolean isColumnLoaded(ServerLevel level, int bx, int bz) {
+    static boolean isColumnLoaded(CollisionGetter level, int bx, int bz) {
         return level.getChunkForCollisions(
                         SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz))
                 != null;
@@ -861,11 +875,11 @@ public final class BodyFit {
 
     /**
      * Where the feet rest at a path node: the highest {@link ProbeGrid#columnFeet} over the columns
-     * of the box (vanilla's footprint, floor(width + 1) square: half the box width each side of the
-     * node centre lands on exactly those columns), read from the node cell row and the row below,
-     * or the node floor when every column is a hole (a cell vanilla only falls through). Only what
-     * lies under the box lifts the feet ({@link #topUnder}): not a ladder on the wall beside it,
-     * and not the panel of an open door. Reads through the path's region (no chunk loads).
+     * of the box ({@link BlockReads#cells} square: half the box width each side of the node centre
+     * lands on exactly those columns), read from the node cell row and the row below, or the node
+     * floor when every column is a hole (a cell vanilla only falls through). Only what lies under
+     * the box lifts the feet ({@link #topUnder}): not a ladder on the wall beside it, and not the
+     * panel of an open door. Reads through the path's region (no chunk loads).
      */
     double feetAt(BlockGetter region, PathProbe probe, double x, int nodeY, double z) {
         double half = probe.width / 2D;
