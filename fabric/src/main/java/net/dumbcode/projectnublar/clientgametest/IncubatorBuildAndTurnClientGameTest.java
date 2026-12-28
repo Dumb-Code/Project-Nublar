@@ -75,8 +75,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>F1.15 E7 (PT9, {@link IncubatorArmScenes}). What to look for: {@code f115_pt9_<egg>_closed} is
  * the claw before it moves the egg, {@code f115_pt9_<egg>_spin} is it half way to the new
- * direction. The camera looks across the claw, with one finger at each side of the egg. No finger
- * cuts the shell, and the gap to the widest box of the egg is one pixel of the model at most.
+ * direction. The camera looks across the claw, with one finger at each side of the egg. The tips of
+ * both fingers touch the shell and do not cut it, which the scene also checks.
  */
 public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGameTest {
     static final WindowSize WINDOW = new WindowSize(1280, 960, 2);

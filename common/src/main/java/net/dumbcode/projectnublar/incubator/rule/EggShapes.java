@@ -40,8 +40,15 @@ public final class EggShapes {
         {{1.5F, 0, 1}, {2, 1, 9}, {1.5F, 8.5F, 11.5F}, {1, 10.6F, 12.6F}}
     };
 
-    /** The smallest opening at which no finger cuts the egg, rounded up to a hundredth. */
-    private static final float[] gripDegreesByShape = {23.41F, 11.9F, 15.99F, 15.99F, 7.91F};
+    /**
+     * The smallest opening at which no drawn finger cuts the egg, rounded up to a hundredth. The
+     * texture draws only the outer face of a finger's cube. The invisible rest reaches into the
+     * egg.
+     */
+    private static final float[] gripDegreesByShape = {-4.77F, -9.59F, -8.62F, -8.62F, -14.46F};
+
+    /** As above, for the whole cubes of the fingers. */
+    private static final float[] fitDegreesByShape = {23.41F, 11.9F, 15.99F, 15.99F, 7.91F};
 
     private EggShapes() {
         throw new AssertionError("No instances");
@@ -87,12 +94,21 @@ public final class EggShapes {
 
     /**
      * Returns the opening of each finger at which the claw touches the egg, with the finger tips
-     * 1.5 px below the egg's top end.
+     * 1.5 px below the egg's top end. It is below 0, because the fingers lean in to the egg.
      *
      * @throws IndexOutOfBoundsException if no model has this index
      */
     public static float gripDegrees(int shape) {
         return gripDegreesByShape[shape];
+    }
+
+    /**
+     * Returns the opening of each finger with which the fit rule tests a closed claw. There the
+     * whole cubes of the fingers touch the egg, so the rule keeps a little more room beside the
+     * claw than the drawn fingers need.
+     */
+    static float fitDegrees(int shape) {
+        return fitDegreesByShape[shape];
     }
 
     /**

@@ -48,6 +48,9 @@ class ArmSweepTest {
     /** The fingers touch the egg that they hold. This is only the room for rounded numbers. */
     private static final double TOUCH_PX = 0.001;
 
+    /** The steps between the points of a finger's face that are looked up in the held egg. */
+    private static final int FACE_STEPS = 6;
+
     /**
      * How far a finger corner may go in half a tick. The largest move over the six beds is 0.916
      * px, where the folded arm turns about its axis. A claw that snaps round moves by 5 px.
@@ -809,7 +812,7 @@ class ArmSweepTest {
                 float spin = ArmTimeline.eggSpin(event, tick, partialTick);
                 ArmClearance.placeEgg(heldEgg(move, ticks), spin, held, 0);
                 gap = Math.min(gap, Math.min(palmGap(), heldEggGap(move.egg(), 0)));
-                fingersInEggPx = Math.max(fingersInEggPx, -fingerGap());
+                fingersInEggPx = Math.max(fingersInEggPx, fingersInEgg());
                 eggInTrayPx = Math.max(eggInTrayPx, depthInTray(held));
             }
             if (-gap > deepestPx) {
@@ -864,10 +867,54 @@ class ArmSweepTest {
             return smallestGap(arm, ArmClearance.FIRST_FINGER, held, 0, BOXES, 0);
         }
 
-        /** Returns the gap from the held egg to the fingers, 0 for fingers that do not cut it. */
-        private double fingerGap() {
-            int first = ArmClearance.FIRST_FINGER;
-            return smallestGap(held, BOXES, arm, first, arm.size() - first, 0);
+        /**
+         * Returns how far the fingers reach into the held egg. Only the outer face of a finger is
+         * drawn: the low end on x of the first one and the high end of the second one.
+         */
+        private double fingersInEgg() {
+            double deepest = 0;
+            int left = ArmClearance.FIRST_FINGER;
+            for (int across = 0; across <= FACE_STEPS; across++) {
+                for (int along = 0; along <= FACE_STEPS; along++) {
+                    deepest = Math.max(deepest, depthInEgg(left, 0, across, along));
+                    deepest = Math.max(deepest, depthInEgg(left + 1, 1, across, along));
+                }
+            }
+            return deepest;
+        }
+
+        /** Returns how deep a point of a finger's face on x is in the held egg, 0 for outside. */
+        private double depthInEgg(int finger, int face, int across, int along) {
+            double[] point = new double[3];
+            for (int axis = 0; axis < 3; axis++) {
+                double start = arm.corner(finger, face, axis);
+                double onY = arm.corner(finger, face + 2, axis) - start;
+                double onZ = arm.corner(finger, face + 4, axis) - start;
+                point[axis] = start + (onY * across + onZ * along) / FACE_STEPS;
+            }
+            double deepest = 0;
+            for (int box = 0; box < BOXES; box++) {
+                deepest = Math.max(deepest, depthInBox(box, point));
+            }
+            return deepest;
+        }
+
+        private double depthInBox(int box, double[] point) {
+            double depth = Double.MAX_VALUE;
+            for (int own = 0; own < 3; own++) {
+                double length = 0;
+                double place = 0;
+                for (int axis = 0; axis < 3; axis++) {
+                    double start = held.corner(box, 0, axis);
+                    double edge = held.corner(box, 1 << own, axis) - start;
+                    length += edge * edge;
+                    place += edge * (point[axis] - start);
+                }
+                length = Math.sqrt(length);
+                place /= length;
+                depth = Math.min(depth, Math.min(place, length - place));
+            }
+            return depth;
         }
 
         /** Returns the smallest gap between the held egg and the others, or the known gap. */

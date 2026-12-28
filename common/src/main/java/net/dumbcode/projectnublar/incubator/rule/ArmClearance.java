@@ -271,9 +271,7 @@ public final class ArmClearance {
      */
     private static void setFitPose(LyingEgg egg, int pose, ArmFrame out) {
         ArmSolver.setGrip(egg, out);
-        if (pose < OPEN_POSES) {
-            out.claw = ArmTimeline.CLAW_OPEN;
-        }
+        out.claw = pose < OPEN_POSES ? ArmTimeline.CLAW_OPEN : EggShapes.fitDegrees(egg.shape);
         if (pose < 6) {
             int quarters = 3 - pose / 2;
             out.y = CARRY_Y + (out.y - CARRY_Y) * quarters / 4;

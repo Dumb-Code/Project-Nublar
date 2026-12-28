@@ -8,11 +8,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +26,8 @@ import org.junit.jupiter.api.Test;
  * <p>The grip is worked out in the plane in which the fingers open. A point there has its distance
  * out from the middle of the hand and its depth from the finger joints toward the tips. Each finger
  * is 3 px wide across that plane, wider than every egg, so a box that is clear in the plane is
- * clear.
+ * clear. The claw is closed when the outer faces of the fingers touch the egg, because the texture
+ * draws no other face. The fit rule closes it until the whole cubes touch.
  */
 class EggShapesTest {
     private static final List<String> MODELS =
@@ -33,6 +37,14 @@ class EggShapesTest {
     private static final double GRIP_DEPTH_PX = 1.5;
     private static final double ANGLE_TOLERANCE = 0.2;
     private static final double WIDEST_OPENING = 40;
+
+    /** The part of a finger's cube that counts: its drawn outer face, or the whole of it. */
+    private static final double FACE = 1.0E-6;
+
+    private static final double WHOLE = 1;
+
+    /** How far a finger may stay from the widest box of the egg that it holds. */
+    private static final double FARTHEST_FINGER_PX = 1;
 
     private static JsonArray bones;
 
@@ -113,21 +125,90 @@ class EggShapesTest {
 
     @Test
     void eachGripAngleIsTheAngleAtWhichTheFingersTouchTheEgg() {
+        double[] drawn = {-4.8, -9.6, -8.6, -8.6, -14.5};
         double[] planned = {23.3, 11.9, 15.9, 15.9, 7.9};
         for (int shape = 0; shape < MODELS.size(); shape++) {
-            double touch = touchDegrees(shape);
-            assertEquals(planned[shape], touch, ANGLE_TOLERANCE, MODELS.get(shape));
-            assertEquals(touch, EggShapes.gripDegrees(shape), ANGLE_TOLERANCE, MODELS.get(shape));
+            String model = MODELS.get(shape);
+            double touch = touchDegrees(shape, FACE);
+            assertEquals(drawn[shape], touch, ANGLE_TOLERANCE, model);
+            assertEquals(touch, EggShapes.gripDegrees(shape), ANGLE_TOLERANCE, model);
+            double wholeTouch = touchDegrees(shape, WHOLE);
+            assertEquals(planned[shape], wholeTouch, ANGLE_TOLERANCE, model);
+            assertEquals(wholeTouch, EggShapes.fitDegrees(shape), ANGLE_TOLERANCE, model);
         }
     }
 
     @Test
     void atTheGripAngleAFingerIsWithinATwentiethOfAPixelOfTheEggAndCutsNoBox() {
         for (int shape = 0; shape < MODELS.size(); shape++) {
-            double gap = fingerGap(shape, EggShapes.gripDegrees(shape));
-            assertTrue(gap >= 0, MODELS.get(shape) + " is cut by " + -gap + " px");
-            assertTrue(gap <= 0.05, MODELS.get(shape) + " is " + gap + " px away");
+            double drawn = fingerGap(shape, EggShapes.gripDegrees(shape), FACE);
+            double whole = fingerGap(shape, EggShapes.fitDegrees(shape), WHOLE);
+            for (double gap : new double[] {drawn, whole}) {
+                assertTrue(gap >= 0, MODELS.get(shape) + " is cut by " + -gap + " px");
+                assertTrue(gap <= 0.05, MODELS.get(shape) + " is " + gap + " px away");
+            }
         }
+    }
+
+    /** The claw ends beside the widest box or, on an egg with a long top, a little above it. */
+    @Test
+    void theClosedClawIsAtMostOnePixelFromTheWidestBox() {
+        for (int shape = 0; shape < MODELS.size(); shape++) {
+            double[] widest = eggFiles.get(shape)[0];
+            double length = 0;
+            for (double[] box : eggFiles.get(shape)) {
+                widest = box[0] > widest[0] ? box : widest;
+                length = Math.max(length, box[2]);
+            }
+            double[][] egg = eggInHand(widest, length);
+            float grip = EggShapes.gripDegrees(shape);
+            for (double[][] finger :
+                    List.of(
+                            finger("RoboticHand5", -1, grip, FACE),
+                            finger("RoboticHand6", 1, grip, FACE))) {
+                double gap = gap(finger, egg);
+                assertTrue(gap <= FARTHEST_FINGER_PX, MODELS.get(shape) + ": " + gap + " px");
+            }
+        }
+    }
+
+    /** The file mirrors x, so east is the low end of a cube on x and west is the high end. */
+    @Test
+    void theTextureDrawsOnlyTheOuterFaceOfEachFinger() throws IOException {
+        BufferedImage texture;
+        try (var stream =
+                EggShapesTest.class.getResourceAsStream(
+                        "/assets/projectnublar/textures/block/incubator.png")) {
+            texture = ImageIO.read(Objects.requireNonNull(stream, "texture"));
+        }
+        assertEquals(List.of("east"), drawnFaces("RoboticHand5", texture));
+        assertEquals(List.of("west"), drawnFaces("RoboticHand6", texture));
+    }
+
+    private static List<String> drawnFaces(String finger, BufferedImage texture) {
+        JsonObject cube = bone(finger).getAsJsonArray("cubes").get(0).getAsJsonObject();
+        List<String> drawn = new ArrayList<>();
+        for (var face : cube.getAsJsonObject("uv").entrySet()) {
+            if (isDrawn(face.getValue().getAsJsonObject(), texture)) {
+                drawn.add(face.getKey());
+            }
+        }
+        return drawn;
+    }
+
+    private static boolean isDrawn(JsonObject face, BufferedImage texture) {
+        int width = (int) value(face, "uv_size", 0);
+        int height = (int) value(face, "uv_size", 1);
+        int left = (int) value(face, "uv", 0) + Math.min(0, width);
+        int top = (int) value(face, "uv", 1) + Math.min(0, height);
+        for (int x = left; x < left + Math.abs(width); x++) {
+            for (int y = top; y < top + Math.abs(height); y++) {
+                if (texture.getRGB(x, y) >>> 24 != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Test
@@ -142,14 +223,14 @@ class EggShapesTest {
     }
 
     /** Halves the range between a cut and a clear opening. */
-    private static double touchDegrees(int shape) {
-        double cut = 0;
+    private static double touchDegrees(int shape, double part) {
+        double cut = -WIDEST_OPENING;
         double clear = WIDEST_OPENING;
-        assertTrue(fingerGap(shape, cut) < 0);
-        assertTrue(fingerGap(shape, clear) > 0);
+        assertTrue(fingerGap(shape, cut, part) < 0);
+        assertTrue(fingerGap(shape, clear, part) > 0);
         for (int i = 0; i < 40; i++) {
             double middle = (cut + clear) / 2;
-            if (fingerGap(shape, middle) < 0) {
+            if (fingerGap(shape, middle, part) < 0) {
                 cut = middle;
             } else {
                 clear = middle;
@@ -159,9 +240,9 @@ class EggShapesTest {
     }
 
     /** Returns the smallest gap between a finger and a box of the egg; below 0 they cut. */
-    private static double fingerGap(int shape, double openDegrees) {
-        double[][] left = finger("RoboticHand5", -1, openDegrees);
-        double[][] right = finger("RoboticHand6", 1, openDegrees);
+    private static double fingerGap(int shape, double openDegrees, double part) {
+        double[][] left = finger("RoboticHand5", -1, openDegrees, part);
+        double[][] right = finger("RoboticHand6", 1, openDegrees, part);
         double smallest = Double.MAX_VALUE;
         double length = 0;
         for (double[] box : eggFiles.get(shape)) {
@@ -174,8 +255,12 @@ class EggShapesTest {
         return smallest;
     }
 
-    /** Returns the corners of a finger that opens about its joint, in the plane of the fingers. */
-    private static double[][] finger(String name, int side, double openDegrees) {
+    /**
+     * Returns the corners of a finger that opens about its joint, in the plane of the fingers.
+     *
+     * @param part the part of its cube that counts, from the outer face on
+     */
+    private static double[][] finger(String name, int side, double openDegrees, double part) {
         JsonObject bone = bone(name);
         JsonObject cube = bone.getAsJsonArray("cubes").get(0).getAsJsonObject();
         double handMiddle = value(bone("RoboticHand4"), "pivot", 0);
@@ -185,7 +270,9 @@ class EggShapesTest {
         int[][] ends = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
         double[][] corners = new double[ends.length][];
         for (int i = 0; i < ends.length; i++) {
-            double x = value(cube, "origin", 0) + ends[i][0] * value(cube, "size", 0);
+            double width = value(cube, "size", 0);
+            double outer = value(cube, "origin", 0) + (side > 0 ? width : 0);
+            double x = outer - side * ends[i][0] * width * part;
             double z = value(cube, "origin", 2) + ends[i][1] * value(cube, "size", 2);
             double out = side * (x - handMiddle) - jointOut;
             double depth = value(bone, "pivot", 2) - z;
