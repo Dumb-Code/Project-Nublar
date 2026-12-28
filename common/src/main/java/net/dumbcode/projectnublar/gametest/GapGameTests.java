@@ -750,10 +750,7 @@ public final class GapGameTests {
         String places() {
             StringBuilder text = new StringBuilder();
             for (Herd herd : this.herds) {
-                for (Dinosaur animal : herd.animals) {
-                    text.append(' ').append(herd.describe(animal));
-                }
-                text.append(';');
+                text.append(herd.places()).append(';');
             }
             return text.toString();
         }
@@ -895,7 +892,15 @@ public final class GapGameTests {
         void assertAllThrough() {
             this.helper.assertTrue(
                     this.countThrough() == this.animals.size(),
-                    "only " + this.countThrough() + " of a herd are through");
+                    "only " + this.countThrough() + " of a herd are through:" + this.places());
+        }
+
+        String places() {
+            StringBuilder text = new StringBuilder();
+            for (Dinosaur animal : this.animals) {
+                text.append(' ').append(this.describe(animal));
+            }
+            return text.toString();
         }
 
         String describe(Dinosaur animal) {

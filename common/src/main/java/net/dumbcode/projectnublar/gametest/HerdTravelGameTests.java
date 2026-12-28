@@ -610,7 +610,10 @@ public final class HerdTravelGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(
                     ticksApart[0] >= BANDS_APART_TICKS,
-                    "the bands walked apart for only " + ticksApart[0] + " ticks");
+                    "the bands walked apart for only "
+                            + ticksApart[0]
+                            + " ticks; at the end of the walk: "
+                            + travel.bandsAtLastStep);
             travel.assertInFormation(
                     3,
                     () -> {
@@ -970,6 +973,9 @@ public final class HerdTravelGameTests {
         /** What was not true yet in the latest tick of the close-up. */
         @Nullable private String unmet;
 
+        /** The bands in the latest tick of the walk, for the message of a test that fails. */
+        private String bandsAtLastStep = "no walk";
+
         /** Who came through the corridor on a path of its own, on which it may pass its mates. */
         private final Set<UUID> passers = new HashSet<>();
 
@@ -1298,17 +1304,35 @@ public final class HerdTravelGameTests {
         /** Whether the leader walks and each later band is at its distance from the one ahead. */
         boolean walksInOpenBands(int bands) {
             if (!this.isUnderWay
-                    || this.herd().journeyPhase() != JourneyState.Phase.WALKING
-                    || this.herd().bandCount() != bands) {
+                    || this.herd().journeyPhase() != JourneyState.Phase.WALKING) {
                 return false;
             }
-            for (int band = 1; band < bands; band++) {
+            int count = this.herd().bandCount();
+            StringBuilder state = new StringBuilder(count + " bands, " + this.farthestFromSlot());
+            boolean isOpen = count == bands;
+            for (int band = 1; count == bands && band < bands; band++) {
                 double blocks = this.blocksToBandAhead(band);
-                if (Math.abs(blocks - OPEN_BAND_STEP) > GAP_TOLERANCE) {
-                    return false;
+                isOpen &= Math.abs(blocks - OPEN_BAND_STEP) <= GAP_TOLERANCE;
+                state.append(String.format(", band %d is %.1f blocks behind", band, blocks));
+            }
+            this.bandsAtLastStep = state.toString();
+            return isOpen;
+        }
+
+        /** Names the follower that is farthest from its slot. */
+        private String farthestFromSlot() {
+            Dinosaur last = this.leader();
+            double most = 0;
+            for (Dinosaur animal : this.animals) {
+                double blocks = animal == this.leader() ? 0 : this.herd().blocksFromSlot(animal);
+                if (blocks > most) {
+                    most = blocks;
+                    last = animal;
                 }
             }
-            return true;
+            return String.format(
+                    "%d in band %d is %.1f blocks from its slot",
+                    last.getId(), this.herd().bandOf(last.getUUID()), most);
         }
 
         void assertBandGap(int band, double least, double most) {

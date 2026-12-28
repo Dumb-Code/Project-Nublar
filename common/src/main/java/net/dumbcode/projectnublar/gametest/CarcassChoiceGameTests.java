@@ -87,6 +87,12 @@ public final class CarcassChoiceGameTests {
     /** From the graze spot of a pack follower to its carcass. */
     private static final int BLOCKS_FROM_SPOT = 8;
 
+    /**
+     * The area of a pack of two reaches 4.9 blocks from its leader. A graze spot is more than 3.7
+     * blocks from the leader, so at the scale 1 of the other tests, 3.3 blocks, there is none.
+     */
+    private static final double PACK_AREA_SCALE = 1.5;
+
     /** Under a third of its stamina a swimmer wants a bank. */
     private static final float TIRED_SHARE = 0.3F;
 
@@ -284,8 +290,9 @@ public final class CarcassChoiceGameTests {
                     .tryStart(helper.getLevel(), raptor, helper.getLevel().getGameTime());
             raptor.setNoAi(false);
         }
-        DinoGroup group = HerdGameTests.herdOf(pack);
+        DinoGroup group = HerdScenes.herdOf(pack);
         helper.assertTrue(group != null, "the two are no pack");
+        group.setAreaScale(PACK_AREA_SCALE);
         group.pinGraze(true);
         Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
         Dinosaur follower = leader == pack.get(0) ? pack.get(1) : pack.get(0);

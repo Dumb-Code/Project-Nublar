@@ -97,8 +97,14 @@ public final class GrazeGameTests {
     /** The way to that water, and before it one walk to a fern. */
     private static final int DRINK_TICKS = 800;
 
-    /** In the middle of five bare rows between two fields of carpet. */
-    private static final BlockPos CARPET_START = new BlockPos(11, FLOOR_Y, ROW);
+    /**
+     * The middle of the arena. A look for plants from here reaches no other arena. Near a wall it
+     * does, and the animal walks to the grass there again and again.
+     */
+    private static final BlockPos MIDDLE = new BlockPos(11, FLOOR_Y, ROW);
+
+    /** The ferns stand farther than this from the middle, so an animal there has to walk to one. */
+    private static final int BARE_BLOCKS = 5;
 
     /** The walk to a plant 12 blocks away, and some room. */
     private static final int GIVE_UP_TICKS = 400;
@@ -202,18 +208,22 @@ public final class GrazeGameTests {
 
     // Leaves.
 
-    /** The crown of one tree is 5 to 8 blocks high, and the leaves of the other one 13. */
+    /**
+     * The crown of one tree is 5 to 8 blocks high, and the leaves of the other one 13. The low
+     * crown is so wide that a few looks find it.
+     */
     public static void aBrachiosaurusEatsLeavesInItsReach(GameTestHelper helper) {
         PlacedBlocks blocks = arena(helper).stoneFloor();
-        BlockPos low = new BlockPos(13, FLOOR_Y + LOW_LEAVES, 10);
+        BlockPos low = new BlockPos(13, FLOOR_Y + LOW_LEAVES, 3);
+        BlockPos lowEnd = low.offset(4, 3, 17);
         BlockPos trunk = new BlockPos(15, FLOOR_Y, ROW);
         blocks.fill(trunk, trunk.above(8), Blocks.OAK_LOG)
-                .leaves(low, low.offset(1, 3, 4))
-                .leaves(low.offset(3, 0, 0), low.offset(4, 3, 4));
+                .leaves(low, low.offset(1, 3, 17))
+                .leaves(low.offset(3, 0, 0), lowEnd);
         BlockPos high = new BlockPos(6, FLOOR_Y + HIGH_LEAVES, 4);
         blocks.leaves(high, high.offset(8, 1, 3));
         Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), START);
-        int lowBefore = countLeaves(helper, low, low.offset(4, 3, 4));
+        int lowBefore = countLeaves(helper, low, lowEnd);
         int highBefore = countLeaves(helper, high, high.offset(8, 1, 3));
         helper.onEachTick(() -> {
             BlockPos plant = plantOf(helper, brachiosaurus);
@@ -230,7 +240,7 @@ public final class GrazeGameTests {
                             "its bar is at " + share);
                 })
                 .thenExecute(() -> {
-                    int eaten = lowBefore - countLeaves(helper, low, low.offset(4, 3, 4));
+                    int eaten = lowBefore - countLeaves(helper, low, lowEnd);
                     helper.assertTrue(eaten >= 3, "only " + eaten + " leaves are gone");
                     helper.assertValueEqual(
                             countLeaves(helper, high, high.offset(8, 1, 3)),
@@ -323,15 +333,15 @@ public final class GrazeGameTests {
 
     // What it does not get, and what comes first.
 
-    /** All plants stand in a pen. It walks to the fence, and it does not try that plant again. */
+    /**
+     * A fence stands round the animal, and all plants behind it. It walks to the fence, and it does
+     * not try that plant again.
+     */
     public static void aPlantBehindAFenceIsLeftAfterOneTry(GameTestHelper helper) {
-        BlockPos middle = new BlockPos(14, FLOOR_Y, ROW);
         PlacedBlocks blocks =
-                arena(helper)
-                        .floor(Blocks.COARSE_DIRT)
-                        .fencePen(middle, 3)
-                        .fill(middle.offset(-2, 0, -2), middle.offset(2, 0, 2), Blocks.FERN);
-        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+                arena(helper).floor(Blocks.COARSE_DIRT).fencePen(MIDDLE, BARE_BLOCKS);
+        fillRound(blocks, Blocks.FERN);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
         int before = countPlants(helper);
         BlockPos[] first = new BlockPos[1];
         helper.onEachTick(() -> {
@@ -339,7 +349,7 @@ public final class GrazeGameTests {
             if (fern == null
                     || !helper.getLevel().getBlockState(fern).is(Blocks.FERN)
                     || !BrainUtil.hasMemory(triceratops, MemoryModuleType.WALK_TARGET)) {
-                // It also looks about, and at the grass outside the arena.
+                // It also looks about.
                 return;
             }
             helper.assertFalse(hasFailed(helper, triceratops, fern), "it goes back to " + fern);
@@ -415,7 +425,7 @@ public final class GrazeGameTests {
         PlacedBlocks blocks = arena(helper).floor(Blocks.COARSE_DIRT);
         Set<BlockPos> plants = new HashSet<>();
         for (BlockPos pos : BlockPos.betweenClosed(floor(FIRST, FIRST), floor(LAST, LAST))) {
-            int fromStart = Math.abs(pos.getX() - CARPET_START.getX());
+            int fromStart = Math.abs(pos.getX() - MIDDLE.getX());
             if (fromStart >= 6 && pos.getX() % 3 == 2 && pos.getZ() % 3 == 2) {
                 blocks.fill(pos, pos, Blocks.GRASS_BLOCK);
                 plants.add(helper.absolutePos(pos));
@@ -423,7 +433,7 @@ public final class GrazeGameTests {
                 blocks.fill(pos.above(), pos.above(), Blocks.MOSS_CARPET);
             }
         }
-        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), CARPET_START);
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
         BlockPos[] first = new BlockPos[1];
         long[] startTime = new long[1];
         blocks.startSequence()
@@ -455,41 +465,41 @@ public final class GrazeGameTests {
      * before the first bite.
      */
     public static void aPlantThatAMateAteIsForgotten(GameTestHelper helper) {
-        BlockPos middle = new BlockPos(14, FLOOR_Y, ROW);
-        BlockPos from = middle.offset(-2, 0, -2);
-        BlockPos to = middle.offset(2, 0, 2);
-        PlacedBlocks blocks =
-                arena(helper).floor(Blocks.COARSE_DIRT).fill(from, to, Blocks.FERN);
-        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        PlacedBlocks blocks = arena(helper).floor(Blocks.COARSE_DIRT);
+        fillRound(blocks, Blocks.FERN);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
+        BlockPos[] fern = new BlockPos[1];
         WalkTarget[] walk = new WalkTarget[1];
         blocks.startSequence()
                 .thenWaitUntil(() -> {
+                    fern[0] = plantOf(helper, triceratops);
                     walk[0] = BrainUtil.getMemory(triceratops, MemoryModuleType.WALK_TARGET);
-                    helper.assertTrue(
-                            walk[0] != null && looksAtOneOf(helper, triceratops, from, to),
-                            "it goes to no fern");
-                    blocks.fill(from, to, Blocks.AIR);
+                    helper.assertTrue(fern[0] != null && walk[0] != null, "it goes to no fern");
+                    fillRound(blocks, Blocks.AIR);
                 })
                 .thenExecuteAfter(
                         FORGET_TICKS,
                         () -> {
-                            assertHasNoPlant(helper, triceratops, from, to);
+                            helper.assertFalse(
+                                    looksAt(triceratops, fern[0]), "it looks at the bare place");
                             helper.assertFalse(
                                     BrainUtil.getMemory(triceratops, MemoryModuleType.WALK_TARGET)
                                             == walk[0],
                                     "it still goes there");
-                            blocks.fill(from, to, Blocks.FERN);
+                            fillRound(blocks, Blocks.FERN);
                         })
                 .thenWaitUntil(() -> {
+                    fern[0] = plantOf(helper, triceratops);
                     helper.assertTrue(
-                            isAtFood(triceratops) && !triceratops.isEating(),
+                            fern[0] != null && isAtFood(triceratops) && !triceratops.isEating(),
                             "it does not begin a meal");
-                    blocks.fill(from, to, Blocks.AIR);
+                    fillRound(blocks, Blocks.AIR);
                 })
                 .thenExecuteAfter(
                         FORGET_TICKS,
                         () -> {
-                            assertHasNoPlant(helper, triceratops, from, to);
+                            helper.assertFalse(
+                                    looksAt(triceratops, fern[0]), "it looks at the bare place");
                             helper.assertFalse(isAtFood(triceratops), "its meal goes on");
                         })
                 .thenSucceed();
@@ -498,21 +508,6 @@ public final class GrazeGameTests {
     /** Whether it has begun a meal. The clip starts a moment later. */
     private static boolean isAtFood(Dinosaur animal) {
         return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
-    }
-
-    private static void assertHasNoPlant(
-            GameTestHelper helper, Dinosaur animal, BlockPos from, BlockPos to) {
-        helper.assertFalse(looksAtOneOf(helper, animal, from, to), "it looks at the bare place");
-    }
-
-    private static boolean looksAtOneOf(
-            GameTestHelper helper, Dinosaur animal, BlockPos from, BlockPos to) {
-        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
-            if (looksAt(animal, helper.absolutePos(pos))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** It stands on a meadow, and one wheat fills its bar by 10 points. */
@@ -614,6 +609,23 @@ public final class GrazeGameTests {
     private static PlacedBlocks meadow(GameTestHelper helper) {
         return arena(helper)
                 .fill(floor(FIRST, FIRST).above(), floor(LAST, LAST).above(), Blocks.SHORT_GRASS);
+    }
+
+    /**
+     * One block on the whole floor but for the middle. The places are more than half of the columns
+     * at which a look from the middle can read, so with a plant there each look finds one.
+     */
+    private static void fillRound(PlacedBlocks blocks, Block block) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(floor(FIRST, FIRST).above(), floor(LAST, LAST).above())) {
+            int fromMiddle =
+                    Math.max(
+                            Math.abs(pos.getX() - MIDDLE.getX()),
+                            Math.abs(pos.getZ() - MIDDLE.getZ()));
+            if (fromMiddle > BARE_BLOCKS) {
+                blocks.fill(pos, pos, block);
+            }
+        }
     }
 
     /** A block of the floor. */
