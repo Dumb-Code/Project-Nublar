@@ -663,7 +663,27 @@ public final class AwayLineFixtures {
          * @param west blocks from the last conduit to that one
          */
         void addTestMachine(int west) {
-            BlockPos master = lastConduit().west(west).south();
+            addTestMachine(lastConduit().west(west).south());
+        }
+
+        /**
+         * Places a finished Test Machine in the first part, at a conduit that leaves the run.
+         *
+         * @param east blocks from the generator to the conduit of the run
+         * @return the conduit between the run and the machine, which stands south of it
+         */
+        BlockPos addTestMachineOnBranch(int east) {
+            BlockPos branch = this.generator.east(east).south();
+            this.level.setBlockAndUpdate(
+                    branch,
+                    Block.updateFromNeighbourShapes(
+                            BlockInit.POWER_CONDUIT.get().defaultBlockState(), this.level, branch));
+            this.added.add(branch);
+            addTestMachine(branch.south());
+            return branch;
+        }
+
+        private void addTestMachine(BlockPos master) {
             var registration = TestMachineInit.MACHINE;
             this.level.setBlockAndUpdate(
                     master,
