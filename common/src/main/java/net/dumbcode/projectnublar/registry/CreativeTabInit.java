@@ -224,6 +224,9 @@ public class CreativeTabInit {
                                     output.accept(creativeEgg(type, GenderChoice.MALE));
                                     output.accept(creativeEgg(type, GenderChoice.FEMALE));
                                 }
+                                for (ItemInit.SpawnEgg egg : ItemInit.SPAWN_EGGS) {
+                                    output.accept(egg.item().get());
+                                }
 
                                 output.accept(ItemInit.DEV_STICK.get());
                             })

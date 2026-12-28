@@ -1214,8 +1214,8 @@ public final class HerdGameTests {
      * has {@code ENTITY_DATA}) starts at full health. Vanilla saves the fresh animal, merges the
      * item's data in and loads the result, so the animal is loaded with the default health 20;
      * its first tick must still raise it to the species maximum. The item is a plain stick with
-     * the component: the mod has no spawn egg yet, and {@code SpawnEggItem} spawns through the
-     * same {@code EntityType.spawn} call.
+     * the component, which spawns through the same {@code EntityType.spawn} call as
+     * {@code SpawnEggItem} and has no look and no sex of its own ({@link SpawnEggGameTests}).
      */
     public static void spawnEggDinosaurStartsAtFullHealth(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();

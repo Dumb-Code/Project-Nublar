@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
+import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.minecraft.core.BlockPos;
@@ -74,6 +75,15 @@ public class DataComponentInit {
     public static final DeferredSupplier<DataComponentType<Boolean>> PLAIN_SHELL = COMPONENTS.register("plain_shell",
             () -> DataComponentType.<Boolean>builder()
                     .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
+
+    /**
+     * The look and the sex of the animal that a spawn egg makes ({@code projectnublar:spawn_egg}).
+     * Each spawn egg has it by default, and then for a female.
+     */
+    public static final DeferredSupplier<DataComponentType<SpawnEggChoice>> SPAWN_EGG =
+            COMPONENTS.register("spawn_egg", () -> DataComponentType.<SpawnEggChoice>builder()
+                    .persistent(SpawnEggChoice.CODEC)
+                    .networkSynchronized(SpawnEggChoice.STREAM_CODEC).build());
 
     /** The fence post a wire spool is linked to ({@code projectnublar:fence_position}). */
     public static final DeferredSupplier<DataComponentType<BlockPos>> FENCE_POSITION = COMPONENTS.register("fence_position",

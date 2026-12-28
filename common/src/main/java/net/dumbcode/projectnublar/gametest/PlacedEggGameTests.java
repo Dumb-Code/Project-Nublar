@@ -59,7 +59,10 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -652,6 +655,25 @@ public final class PlacedEggGameTests {
             hit(helper, egg, mode);
             assertOneCrackedEgg(helper).discard();
         }
+        helper.succeed();
+    }
+
+    /** A Cracked Artificial Egg holds no data. The recipe for bone meal takes one of a stack. */
+    public static void aCrackedEggStacksToSixtyFour(GameTestHelper helper) {
+        ItemStack stack = new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get(), 64);
+        helper.assertValueEqual(stack.getMaxStackSize(), 64, "cracked eggs in one stack");
+
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
+        InventoryMenu menu = player.inventoryMenu;
+        menu.getSlot(InventoryMenu.CRAFT_SLOT_START).set(stack);
+        menu.clicked(InventoryMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(
+                ItemStack.matches(menu.getCarried(), new ItemStack(Items.BONE_MEAL, 3)),
+                "the recipe gives " + menu.getCarried());
+        helper.assertValueEqual(
+                menu.getSlot(InventoryMenu.CRAFT_SLOT_START).getItem().getCount(),
+                63,
+                "cracked eggs left");
         helper.succeed();
     }
 

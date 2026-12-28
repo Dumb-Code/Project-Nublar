@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
@@ -68,6 +69,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -3776,6 +3778,42 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public boolean canBreed() {
         return NublarFeatures.breeding() && this.isAdult();
+    }
+
+    /**
+     * Server: gives an animal of a spawn egg of the mod a genome of its own, with the look and the
+     * sex that the egg holds now: an average adult, or a hatchling when the egg was used on an
+     * adult. Vanilla calls this after {@link #finalizeSpawn} and before it loads the entity data of
+     * the stack, so data on the stack wins.
+     */
+    @Override
+    protected void applyImplicitComponents(DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        SpawnEggChoice choice = components.get(DataComponentInit.SPAWN_EGG.get());
+        if (choice != null) {
+            this.prepareSpawn(choice.genome(this.getType(), this.getSpeciesData()),
+                    this.isBaby() ? 0.0D : 1.0D);
+        }
+    }
+
+    /**
+     * Returns the spawn egg of this species and look. Vanilla takes any egg of the entity type, and
+     * a species can have two.
+     */
+    @Override
+    public @Nullable ItemStack getPickResult() {
+        return ItemInit.spawnEggOf(this.getType(), this.skinSet().id())
+                .map(ItemStack::new).orElse(null);
+    }
+
+    /**
+     * A spawn egg on an animal of its species gives a female hatchling, and a male one while the
+     * player sneaks. Vanilla makes the hatchling here and asks the egg item nothing.
+     */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+        return SpawnEggChoice.useWithSexOf(player, player.getItemInHand(hand),
+                () -> super.interact(player, hand, location));
     }
 
     @Override

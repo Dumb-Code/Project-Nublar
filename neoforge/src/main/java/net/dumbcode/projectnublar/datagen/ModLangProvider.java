@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
@@ -37,6 +38,7 @@ import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.item.DebugStick;
+import net.dumbcode.projectnublar.item.DinosaurSpawnEggItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
@@ -410,6 +412,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.HOT_BULB,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
+        addSpawnEggs();
         addMachineFramework();
         addDebugTools();
         addCarriedPigment();
@@ -419,6 +422,29 @@ public class ModLangProvider extends LanguageProvider {
         addVehicles();
         addVehicleKeys();
         addVehicleSubtitles();
+    }
+
+    /** The spawn eggs, by the name of the species and of the look where it has one. */
+    private void addSpawnEggs() {
+        add(DinosaurSpawnEggItem.SEXES_KEY, "Use: female. Sneak and use: male.");
+        addSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "%s Nublar Spawn Egg");
+        addSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "%s Sorna Spawn Egg");
+        addSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.DILOPHOSAURUS, "jptg", "%s JPTG Spawn Egg");
+        addSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "%s Nublar Spawn Egg");
+        addSpawnEgg(EntityInit.TRICERATOPS, "sorna", "%s Sorna Spawn Egg");
+        addSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "%s Nublar Spawn Egg");
+        addSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "%s Sorna Spawn Egg");
+        addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.GALLIMIMUS, "jw", "%s JW Spawn Egg");
+    }
+
+    private void addSpawnEgg(DeferredSupplier<? extends EntityType<?>> species, String lookSet,
+            String text) {
+        Item egg = ItemInit.spawnEggOf(species.get(), lookSet).orElseThrow();
+        addSpeciesName(egg.getDescriptionId(), fullSpeciesName(species.getId()),
+                name -> text.formatted(name));
     }
 
     /**

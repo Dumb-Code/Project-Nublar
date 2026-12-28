@@ -205,6 +205,7 @@ public class ModModelProvider extends ModelProvider {
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
         meatItems(itemModels);
+        spawnEggItems(itemModels);
         vehicleItems(itemModels);
 
         // One item each, whose look comes from the data of the stack.
@@ -366,15 +367,24 @@ public class ModModelProvider extends ModelProvider {
     private static void meatItems(ItemModelGenerators itemModels) {
         for (ItemInit.Meat meat : ItemInit.MEATS) {
             String texture = "item/meat/" + meat.species().getPath();
-            meatItem(itemModels, meat.raw().get(), texture + "_raw");
-            meatItem(itemModels, meat.cooked().get(), texture + "_cooked");
+            flatItem(itemModels, meat.raw().get(), texture + "_raw");
+            flatItem(itemModels, meat.cooked().get(), texture + "_cooked");
         }
     }
 
-    private static void meatItem(ItemModelGenerators itemModels, Item item, String texture) {
+    /** The flat model {@code item/<item id>} with this texture, and the definition that uses it. */
+    private static void flatItem(ItemModelGenerators itemModels, Item item, String texture) {
         Identifier model =
                 flatModel(itemModels, ModelLocationUtils.getModelLocation(item), texture);
         itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+    }
+
+    /** The spawn eggs: flat items with the textures {@code item/spawn_egg/<item id>}. */
+    private static void spawnEggItems(ItemModelGenerators itemModels) {
+        for (ItemInit.SpawnEgg egg : ItemInit.SPAWN_EGGS) {
+            String texture = "item/spawn_egg/" + egg.item().getId().getPath();
+            flatItem(itemModels, egg.item().get(), texture);
+        }
     }
 
     /**

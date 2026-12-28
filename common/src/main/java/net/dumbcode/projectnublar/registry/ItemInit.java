@@ -3,12 +3,16 @@ package net.dumbcode.projectnublar.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import java.util.List;
+import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DebugStick;
+import net.dumbcode.projectnublar.item.DinosaurSpawnEggItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.item.FossilItem;
@@ -26,6 +30,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.food.Foods;
 import net.minecraft.world.item.Item;
@@ -126,7 +131,7 @@ public class ItemInit {
 
     public static final DeferredSupplier<Item> CRACKED_ARTIFICIAL_EGG =
             ITEMS.register("cracked_artificial_egg",
-                    () -> new Item(getItemProperties("cracked_artificial_egg").stacksTo(1)));
+                    () -> new Item(getItemProperties("cracked_artificial_egg")));
     public static final DeferredSupplier<Item> UNINCUBATED_EGG =
             ITEMS.register("unincubated_egg", () -> new UnincubatedEggItem(getItemProperties("unincubated_egg")));
 
@@ -194,6 +199,63 @@ public class ItemInit {
     private static DeferredSupplier<Item> registerFood(String name, FoodProperties food) {
         return ITEMS.register(name, () -> new Item(getItemProperties(name).food(food).component(
                 DataComponents.TOOLTIP_STYLE, TooltipFamily.FOSSILS.styleId())));
+    }
+
+    /**
+     * The spawn eggs, one for each species and look, in the order of the Eggs tab. The second look
+     * of a species is the first entry of {@code look.variants} in its file.
+     */
+    public static final List<SpawnEgg> SPAWN_EGGS = List.of(
+            registerSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna"),
+            registerSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.DILOPHOSAURUS, "jptg"),
+            registerSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.TRICERATOPS, "sorna"),
+            registerSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna"),
+            registerSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.GALLIMIMUS, "jw"));
+
+    /**
+     * The spawn egg of one look of a species.
+     *
+     * @param species the entity type id of the dinosaur
+     * @param lookSet the id of the skin set, {@link SkinSets#BASE} for the first look
+     * @param item the spawn egg
+     */
+    public record SpawnEgg(Identifier species, String lookSet, DeferredSupplier<Item> item) {}
+
+    private static SpawnEgg registerSpawnEgg(
+            DeferredSupplier<? extends EntityType<?>> species, String lookSet) {
+        String look = lookSet.equals(SkinSets.BASE) ? "" : "_" + lookSet;
+        String name = species.getId().getPath() + look + "_spawn_egg";
+        return new SpawnEgg(species.getId(), lookSet, ITEMS.register(name,
+                () -> new DinosaurSpawnEggItem(getItemProperties(name).spawnEgg(species.get())
+                        .component(DataComponentInit.SPAWN_EGG.get(),
+                                new SpawnEggChoice(lookSet, false))
+                        .component(DataComponents.TOOLTIP_STYLE, TooltipFamily.EGGS.styleId()))));
+    }
+
+    /**
+     * Returns the spawn egg of an animal. A look with no egg of its own, such as one that a data
+     * pack adds, gives the egg of the first look.
+     *
+     * @param species the species of the animal
+     * @param lookSet the id of the skin set that it wears
+     * @return the item; empty for a species with no spawn egg
+     */
+    public static Optional<Item> spawnEggOf(EntityType<?> species, String lookSet) {
+        Identifier id = EntityType.getKey(species);
+        return findSpawnEgg(id, lookSet).or(() -> findSpawnEgg(id, SkinSets.BASE));
+    }
+
+    private static Optional<Item> findSpawnEgg(Identifier species, String lookSet) {
+        return SPAWN_EGGS.stream()
+                .filter(egg -> egg.species().equals(species) && egg.lookSet().equals(lookSet))
+                .findFirst()
+                .map(egg -> egg.item().get());
     }
 
     /** Registers a plain item that stacks to one. */
