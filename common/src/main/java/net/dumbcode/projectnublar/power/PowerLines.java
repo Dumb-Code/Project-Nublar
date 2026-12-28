@@ -344,6 +344,9 @@ final class PowerLines {
      * it, so it owes nothing up to the last feed. One that ticks beside the line, or has lost its
      * cable for certain, runs alone. With nobody on the line, one that can still join it waits.
      *
+     * <p>When one with a generator of its own ticks beside the line, the line makes its record
+     * again at its next feed, without that one ({@link #livesApart}).
+     *
      * @return the record with those members taken back
      */
     private LineRecord takeBack(
@@ -366,6 +369,10 @@ final class PowerLines {
                 anyBack = true;
             } else if (found.main() != null || state == MemberState.GONE || !ticking.takesPart()) {
                 allowAlone(ticking, comingTick);
+                if (found.main() != null
+                        && hasTickingGenerator(level, this.lineByMember.get(member.pos()))) {
+                    countAnew(found.main());
+                }
             }
         }
         return anyBack ? replaceMembers(record, members, found) : record;
@@ -388,13 +395,29 @@ final class PowerLines {
         this.records.set(this.records.indexOf(record), made);
         indexRecord(made);
         if (found.main() != null) {
-            for (PowerNetwork network : found.main().networks) {
-                network.markSumsDirty();
-                network.requestConsumerUpdate();
-            }
+            countAnew(found.main());
         }
         this.manager.setDirty();
         return made;
+    }
+
+    private static void countAnew(Line line) {
+        for (PowerNetwork network : line.networks) {
+            network.markSumsDirty();
+            network.requestConsumerUpdate();
+        }
+    }
+
+    private boolean hasTickingGenerator(ServerLevel level, @Nullable Line line) {
+        if (line == null) {
+            return false;
+        }
+        for (int i = 0; i < line.generators.size(); i++) {
+            if (tickingMember(level, line.generators.getLong(i)) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Asks each member of a line that owes time whether it is whole, and notes the line. */
@@ -739,6 +762,7 @@ final class PowerLines {
     /**
      * Replaces the records that know a member of {@code line} by one new record: the members and
      * the users that are on the line now, and from the old records what is not loaded, as it was.
+     * Another line that lives apart from this one makes a record of its own at its next feed.
      */
     private LineRecord makeRecordAgain(ServerLevel level, Line line) {
         List<LineRecord> replaced = recordsOf(line);
@@ -747,7 +771,8 @@ final class PowerLines {
         for (LineRecord record : replaced) {
             for (LineRecord.Member member : record.members()) {
                 if (this.lineByMember.get(member.pos()) != line) {
-                    if (canComeBack(level, line, member)) {
+                    if (!livesApart(level, line, record, member)
+                            && canComeBack(level, line, member)) {
                         absent.add(member);
                     }
                 } else if (member.behind()) {
@@ -790,6 +815,24 @@ final class PowerLines {
             }
         }
         return found;
+    }
+
+    /**
+     * Returns true when one of the two, {@code line} or a member that is on another line, was left
+     * behind and the other one ran on, and the member's line has a generator that ticks. Then each
+     * has its own time away. While the chunks of one lab load, neither is behind the other.
+     */
+    private boolean livesApart(
+            ServerLevel level, Line line, LineRecord record, LineRecord.Member member) {
+        if (!hasTickingGenerator(level, this.lineByMember.get(member.pos()))) {
+            return false;
+        }
+        for (LineRecord.Member known : record.members()) {
+            if (!known.behind() && this.lineByMember.get(known.pos()) == line) {
+                return member.behind();
+            }
+        }
+        return !member.behind();
     }
 
     /**
