@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 import java.util.function.Predicate;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 
 /**
  * A thirsty animal drinks from the water in its reach: it stands still for a moment, and then it
@@ -45,6 +46,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The block this drink is at. The sensor can change or clear the memory during the drink. */
     private @Nullable BlockPos drinkSpot;
     private final DrinkRounds rounds = new DrinkRounds();
+    private final HeldPlace place = new HeldPlace();
     /** The game time at which the clip starts if the animal stands still until then. */
     private long clipTime;
     /** The last round filled the bar, so the drink is over. */
@@ -126,10 +128,16 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.isFull = false;
         this.clipTime = dinosaur.level().getGameTime() + MealRounds.SETTLE_TICKS;
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_DRINKING.get(), true);
+        // The walk looks at the water that the sensor holds, which can be another block.
+        NeedLook.endOther(
+                dinosaur,
+                BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get()));
     }
 
+    /** No walk to the water is set while the animal drinks, so the drink holds its place itself. */
     @Override
     protected void tick(E dinosaur) {
+        this.place.hold(dinosaur, new BlockPosTracker(this.drinkSpot));
         long now = dinosaur.level().getGameTime();
         if (!dinosaur.isDrinking()) {
             if (!dinosaur.standsOrIsInWater()) {
@@ -160,6 +168,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
         if (!entity.isDrinking()) {
             // It only stood still for a moment: no drink began, and its way to the water goes on.
+            this.place.leave(entity);
             return;
         }
         long now = entity.level().getGameTime();

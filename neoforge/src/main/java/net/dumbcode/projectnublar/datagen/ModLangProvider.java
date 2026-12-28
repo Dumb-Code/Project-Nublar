@@ -462,6 +462,10 @@ public class ModLangProvider extends LanguageProvider {
         addEntityType(VehicleInit.JEEP, "Jeep");
         addEntityType(VehicleInit.TRUCK, "FMTV Truck");
         addEntityType(VehicleInit.SECTION, "Vehicle");
+        addItem(VehicleInit.JEEP_ROLL_BAR, "Jeep (Roll Bar)");
+        addItem(VehicleInit.JEEP_SOFT_TOP, "Jeep (Soft Top)");
+        addItem(VehicleInit.JEEP_OPEN, "Jeep (Open)");
+        addItem(VehicleInit.FMTV_TRUCK, "FMTV Truck");
         addItem(VehicleInit.WHEEL, "Vehicle Wheel");
         addItem(VehicleInit.SEATS, "Vehicle Seats");
         addItem(VehicleInit.JEEP_BODY, "Jeep Body");
@@ -480,7 +484,8 @@ public class ModLangProvider extends LanguageProvider {
         String winch = "message.projectnublar.vehicle.winch.";
         add(winch + "stop_first", "Stop the Jeep first");
         add(winch + "held_by", "%s holds the hook");
-        add(winch + "one_hook", "You hold a hook already");
+        add(winch + "on_another_cable", "That vehicle is on another cable");
+        add(winch + "no_reel", "The winch does not reel a vehicle in. Drive off to drag it");
         add(winch + "too_far", "Too far: %s of %s blocks");
         add(winch + "block_gone", "That block is gone");
         add(winch + "cable_ended", "The cable ended. The hook is back on the Jeep");
@@ -519,9 +524,18 @@ public class ModLangProvider extends LanguageProvider {
         add("gui.projectnublar.vehicle.stalled", "Engine stalled");
         add("gui.projectnublar.vehicle.cable", "Winch: %s of %s blocks");
         add("gui.projectnublar.vehicle.cable_long", "Winch: %s/%s blocks");
+        // The same two in a narrow window.
+        add("gui.projectnublar.vehicle.stalled_short", "Stalled");
+        add("gui.projectnublar.vehicle.cable_short", "%s/%s b");
+        // Under the crosshair of who carries the hook of a winch; the last three start with a key.
+        String hook = "gui.projectnublar.vehicle.hook.";
+        add(hook + "length", "Hook: %s of %s blocks");
+        add(hook + "attach", "%s attach");
+        add(hook + "hook_vehicle", "%s hook this vehicle");
+        add(hook + "put_back", "%s put the hook back");
     }
 
-    /** One subtitle for each of the 27 vehicle sounds. */
+    /** One subtitle for each of the 33 vehicle sounds. */
     private void addVehicleSubtitles() {
         String subtitle = "subtitles.projectnublar.vehicle.";
         add(subtitle + "jeep_engine.idle", "Jeep idles");
@@ -551,6 +565,13 @@ public class ModLangProvider extends LanguageProvider {
         add(subtitle + "winch.winch", "Winch pulls");
         add(subtitle + "drift_charge.small", "Drift charges");
         add(subtitle + "drift_charge.full", "Drift fully charged");
+        // F1.15 V16a: the held horn, the three loose grounds and the deep fall.
+        add(subtitle + "jeep_horn.loop", "Jeep honks");
+        add(subtitle + "truck_horn.loop", "Truck honks");
+        add(subtitle + "drift_and_drive_on_grass.grass", "Tires roll on grass");
+        add(subtitle + "drift_and_drive_on_sand.sand", "Tires roll on sand");
+        add(subtitle + "drift_and_drive_on_mud.mud", "Tires roll through mud");
+        add(subtitle + "landing.heavy", "Vehicle lands hard");
     }
 
     private void addSyringe() {

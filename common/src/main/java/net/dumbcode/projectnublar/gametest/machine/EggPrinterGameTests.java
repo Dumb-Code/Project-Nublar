@@ -596,6 +596,8 @@ public final class EggPrinterGameTests {
     public static void aPickupWithTheNextJobReadyLetsThePlatformRiseInTenTicks(
             GameTestHelper helper) {
         var printer = ready(helper, MASTER, 2);
+        // The second print ends in this test too, and a chance roll could break its egg.
+        printer.queueRolls(new float[] {0.8F, 0.8F});
         finish(helper, printer);
         helper.startSequence()
                 .thenExecuteAfter(

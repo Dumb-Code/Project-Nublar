@@ -1021,6 +1021,12 @@ public final class PowerTestInit {
                         TurnedLabGameTests
                                 ::aMirroredMachineWhoseSourceCellLoadsLaterWaitsAndThenTakesItsContents);
         TEST_FUNCTIONS.register(
+                "preparereplaytakesahandoverandgivesupthetime",
+                () -> TurnedLabGameTests::prepareReplayTakesAHandoverAndGivesUpTheTime);
+        TEST_FUNCTIONS.register(
+                "preparereplaywaitsforahandoversource",
+                () -> TurnedLabGameTests::prepareReplayWaitsForAHandoverSource);
+        TEST_FUNCTIONS.register(
                 "amirroredmachinewhosemasterisbrokenbeforeitsfirsttickdropsitscontentsonce",
                 () ->
                         TurnedLabGameTests
@@ -1260,6 +1266,111 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "breakingageneratorsendsoneburstatthebrokencell",
                 () -> GeneratorShapeGameTests::breakingAGeneratorSendsOneBurstAtTheBrokenCell);
+        TEST_FUNCTIONS.register(
+                "aheldgeneratorburnsnothing",
+                () -> GeneratorAwayGameTests::aHeldGeneratorBurnsNothing);
+        TEST_FUNCTIONS.register(
+                "anunfinishedgeneratorrestartsitsclockineachtick",
+                () -> GeneratorAwayGameTests::anUnfinishedGeneratorRestartsItsClockInEachTick);
+        TEST_FUNCTIONS.register(
+                "aswitchonsetstheclockandnotickflag",
+                () -> GeneratorAwayGameTests::aSwitchOnSetsTheClockAndNoTickFlag);
+        TEST_FUNCTIONS.register(
+                "araisedclockkeepstheticksofanopenstart",
+                () -> GeneratorAwayGameTests::aRaisedClockKeepsTheTicksOfAnOpenStart);
+        TEST_FUNCTIONS.register(
+                "replayedgeneratorticksequalliveticks",
+                () -> GeneratorAwayGameTests::replayedGeneratorTicksEqualLiveTicks);
+        TEST_FUNCTIONS.register(
+                "areplaylightsthenextitem", () -> GeneratorAwayGameTests::aReplayLightsTheNextItem);
+        TEST_FUNCTIONS.register(
+                "theenginestartisreplayedatitsowntick",
+                () -> GeneratorAwayGameTests::theEngineStartIsReplayedAtItsOwnTick);
+        TEST_FUNCTIONS.register(
+                "thelitchangetimeisequalafterareplay",
+                () -> GeneratorAwayGameTests::theLitChangeTimeIsEqualAfterAReplay);
+        TEST_FUNCTIONS.register(
+                "areplayedtripclearsetsthereplayedtime",
+                () -> GeneratorAwayGameTests::aReplayedTripClearSetsTheReplayedTime);
+        TEST_FUNCTIONS.register(
+                "ageneratorreplayissilent", () -> GeneratorAwayGameTests::aGeneratorReplayIsSilent);
+        TEST_FUNCTIONS.register(
+                "areplayplaysnotripandnowarning",
+                () -> GeneratorAwayGameTests::aReplayPlaysNoTripAndNoWarning);
+        TEST_FUNCTIONS.register(
+                "areplaytellsthenetworkwhenthefuelends",
+                () -> GeneratorAwayGameTests::aReplayTellsTheNetworkWhenTheFuelEnds);
+        TEST_FUNCTIONS.register(
+                "areplaygivesnothingtooutsidecables",
+                () -> GeneratorAwayGameTests::aReplayGivesNothingToOutsideCables);
+        TEST_FUNCTIONS.register(
+                "passrestburnsfuelandmakesnoenergy",
+                () -> GeneratorAwayGameTests::passRestBurnsFuelAndMakesNoEnergy);
+        TEST_FUNCTIONS.register(
+                "passrestofanoffgeneratorburnsnothing",
+                () -> GeneratorAwayGameTests::passRestOfAnOffGeneratorBurnsNothing);
+        TEST_FUNCTIONS.register(
+                "thetickafterthefuelendsisnotatrest",
+                () -> GeneratorAwayGameTests::theTickAfterTheFuelEndsIsNotAtRest);
+        TEST_FUNCTIONS.register(
+                "astartingengineisnotatrest",
+                () -> GeneratorAwayGameTests::aStartingEngineIsNotAtRest);
+        TEST_FUNCTIONS.register(
+                "preparereplaytakesthehandoverofamirroredcore",
+                () -> GeneratorAwayGameTests::prepareReplayTakesTheHandoverOfAMirroredCore);
+        TEST_FUNCTIONS.register(
+                "preparereplaywaitswhilethesourcecellisaway",
+                () -> GeneratorAwayGameTests::prepareReplayWaitsWhileTheSourceCellIsAway);
+        TEST_FUNCTIONS.register(
+                "preparereplaywaitswhileacellisaway",
+                () -> GeneratorAwayGameTests::prepareReplayWaitsWhileACellIsAway);
+        TEST_FUNCTIONS.register(
+                "alinewithageneratorgetsarecord",
+                () -> LineRecordGameTests::aLineWithAGeneratorGetsARecord);
+        TEST_FUNCTIONS.register(
+                "therecordkeepsamemberwhosechunkisnotloaded",
+                () -> LineRecordGameTests::theRecordKeepsAMemberWhoseChunkIsNotLoaded);
+        TEST_FUNCTIONS.register(
+                "amachineontwolinesgivesonerecordwithtwonetworks",
+                () -> LineRecordGameTests::aMachineOnTwoLinesGivesOneRecordWithTwoNetworks);
+        TEST_FUNCTIONS.register(
+                "themanagersavesitsrecords", () -> LineRecordGameTests::theManagerSavesItsRecords);
+        TEST_FUNCTIONS.register(
+                "anunfinishedgeneratorisinnorecord",
+                () -> LineRecordGameTests::anUnfinishedGeneratorIsInNoRecord);
+        TEST_FUNCTIONS.register(
+                "aloadedlinegetstheverdictrun",
+                () -> LineRecordGameTests::aLoadedLineGetsTheVerdictRun);
+        TEST_FUNCTIONS.register(
+                "amachinewhosechunkdoesnottickcountsasaway",
+                () -> LineRecordGameTests::aMachineWhoseChunkDoesNotTickCountsAsAway);
+        TEST_FUNCTIONS.register(
+                "themiddlechunkloadslastandthelinewaits",
+                () -> LineRecordGameTests::theMiddleChunkLoadsLastAndTheLineWaits);
+        TEST_FUNCTIONS.register(
+                "acorewithacellinachunkthatisnotloadedgivesanopenend",
+                () -> LineRecordGameTests::aCoreWithACellInAChunkThatIsNotLoadedGivesAnOpenEnd);
+        TEST_FUNCTIONS.register(
+                "asplitlinegetstheverdictdrop",
+                () -> LineRecordGameTests::aSplitLineGetsTheVerdictDrop);
+        TEST_FUNCTIONS.register(
+                "twojoinedlinesgettheverdictdrop",
+                () -> LineRecordGameTests::twoJoinedLinesGetTheVerdictDrop);
+        TEST_FUNCTIONS.register(
+                "arecordwithamemberthatisgonegetstheverdictdrop",
+                () -> LineRecordGameTests::aRecordWithAMemberThatIsGoneGetsTheVerdictDrop);
+        TEST_FUNCTIONS.register(
+                "alinethatwasbuiltongetstheverdictdrop",
+                () -> LineRecordGameTests::aLineThatWasBuiltOnGetsTheVerdictDrop);
+        TEST_FUNCTIONS.register(
+                "ageneratorthatgetsitslastpartgivestheverdictdrop",
+                () -> LineRecordGameTests::aGeneratorThatGetsItsLastPartGivesTheVerdictDrop);
+        TEST_FUNCTIONS.register(
+                "anewblockatanoldmembersplaceowesnothing",
+                () -> LineRecordGameTests::aNewBlockAtAnOldMembersPlaceOwesNothing);
+        TEST_FUNCTIONS.register(
+                "thetickthatcomesisrightineverydimension",
+                () -> LineRecordGameTests::theTickThatComesIsRightInEveryDimension);
     }
 
     private PowerTestInit() {

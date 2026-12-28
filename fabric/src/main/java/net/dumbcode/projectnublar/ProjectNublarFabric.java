@@ -181,6 +181,11 @@ public class ProjectNublarFabric implements ModInitializer {
                 ReloadHooks.afterDataLoad(registries);
             }
         });
+        // The hook of a winch comes before every other use of a block, so it is registered first.
+        // SUCCESS on the client sends the one packet of the click, and nothing else uses the block.
+        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+                VehicleHooks.useBlock(player, hit)
+                        ? InteractionResult.SUCCESS : InteractionResult.PASS);
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.
@@ -192,10 +197,6 @@ public class ProjectNublarFabric implements ModInitializer {
                 Constants.modLoc("weight_classes"), Constants.modLoc("species"));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())
-                        ? InteractionResult.SUCCESS : InteractionResult.PASS);
-        // SUCCESS on the client sends the one packet of the click, and nothing else uses the block.
-        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
-                VehicleHooks.useBlock(player, hit)
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
         // LEAVE fires before the player is saved, so the vehicle that he rides stays in the park.
         ServerPlayerEvents.JOIN.register(VehicleHooks::onJoin);

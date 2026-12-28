@@ -267,6 +267,7 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
             }
             this.outputCounts[i] = count;
         }
+        this.messages.settled(this.menu.settlements());
         switch (this.messages.read(this.menu.waterMb(), this.menu.tankMb(), newTube != null, now)) {
             case TUBE -> showTube(Objects.requireNonNull(newTube), now);
             case WATER ->

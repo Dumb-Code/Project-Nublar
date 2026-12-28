@@ -25,6 +25,9 @@ final class VehicleRenderKeys {
     /** The bit of the part that shows see-through, or {@link GhostPart#NONE}. */
     static final DataTicket<Integer> GHOST_PART = ticket("ghost_part", Integer.class);
 
+    /** Whether the see-through part has no room; it counts only with a part. */
+    static final DataTicket<Boolean> GHOST_BLOCKED = ticket("ghost_blocked", Boolean.class);
+
     /** How far the front wheels have turned, in radians; it grows on the way forward. */
     static final DataTicket<Float> WHEEL_SPIN = ticket("wheel_spin", Float.class);
 

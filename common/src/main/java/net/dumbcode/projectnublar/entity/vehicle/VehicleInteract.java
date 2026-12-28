@@ -64,6 +64,11 @@ public final class VehicleInteract {
             return InteractionResult.PASS;
         }
 
+        // First of all: who carries a hook puts it on, with a Wrench or a part in his hand too.
+        if (hand == InteractionHand.MAIN_HAND
+                && VehicleWinch.useOnVehicle(vehicle, player, place)) {
+            return InteractionResult.SUCCESS;
+        }
         ItemStack held = player.getItemInHand(hand);
         if (held.getItem() instanceof VehiclePartItem item) {
             Vec3 way = place.subtract(vehicle.position());
@@ -90,14 +95,6 @@ public final class VehicleInteract {
                 VehicleRadio.insert(vehicle, player, held);
             }
             return InteractionResult.SUCCESS;
-        }
-        if (hand == InteractionHand.MAIN_HAND
-                && !player.isSecondaryUseActive()
-                && VehicleWinch.isOnTheBumper(vehicle, place)) {
-            InteractionResult forTheHook = VehicleWinch.useBumper(vehicle, player);
-            if (forTheHook != InteractionResult.PASS) {
-                return forTheHook;
-            }
         }
         if (player.isSecondaryUseActive()) {
             return !isOnTheDeck(vehicle, clicked) && takesDiscOut(vehicle, player, hand)
@@ -218,6 +215,8 @@ public final class VehicleInteract {
         if (vehicle.level() instanceof ServerLevel level) {
             float yaw = vehicle.getYRot();
             vehicle.addPart(bit);
+            VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(vehicle.kind(), bit);
+            vehicle.setPaint(VehiclePaint.fromItem(held, vehicle.paint(), zones));
             held.consume(1, player);
             VehicleBuild.playBuildSound(
                     level,

@@ -19,9 +19,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -32,9 +34,14 @@ import net.minecraft.world.phys.Vec3;
  * else it is flat, with those of the client tests. {@link FramePerformance} says what each number
  * means.
  *
+ * <p>At the end the player looks through his own eyes, out of a Jeep and out of a truck, with the
+ * gauge on the screen and without it (F1.15 V14b): the median frame with the gauge may be 0.1 ms
+ * longer.
+ *
  * <p>Every stage saves a picture of its end. A correct one shows the row of vehicles on the stone
  * road from behind the player's Jeep. The herds stand at the left of the road, and the row has
- * passed them by then.
+ * passed them by then. Those of the gauge show the driver's view at night, with three lamps and the
+ * message of the winch on the gauge of the Jeep and two lamps on that of the truck.
  *
  * <p>Opt-in, as it takes long: the test runs only when the selection names it.
  */
@@ -89,6 +96,11 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
                     "headlight_beam",
                     "tail_light_glow");
 
+    /** The log for the hook of the Jeep. */
+    private static final BlockState LOG = Blocks.OAK_LOG.defaultBlockState();
+
+    private static final int LOG_X = 11;
+
     private static final int HERD_X = 30;
     private static final int HERD_Z = 70;
     private static final int SKIN_TICKS = 60;
@@ -121,6 +133,7 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
             scene.part(
                     "past the herds at night",
                     () -> run.pastTheHerds("8 vehicles drive at night past 30 walking dinosaurs"));
+            scene.part("the gauge", run::theDriversViewWithTheGauge);
             scene.input.command("time set noon");
             scene.part(
                     "past the herds by day",
@@ -228,6 +241,42 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
                     }
                     herds.forEach(Entity::discard);
                 });
+            }
+        }
+
+        /**
+         * Times the driver's view at night with the gauge and without it. The vehicle stands with
+         * its lights and its handbrake on, and the hook of the Jeep is on a log. So the gauge draws
+         * as much as it can at one time in a game, and the two views differ by nothing else.
+         */
+        private void theDriversViewWithTheGauge() {
+            int ground = VehicleScene.GROUND_Y;
+            for (VehicleKind kind : VehicleKind.values()) {
+                String name = "the driver's view, " + VehicleRun.word(kind);
+                UUID id = VehicleRun.parked(scene, kind, 0, 0);
+                try (Restore _ = scene.withHud()) {
+                    NightRoads.awaitLights(scene, id, true);
+                    if (kind == VehicleKind.JEEP) {
+                        scene.box(LOG, LOG_X, ground, 0, LOG_X, ground + 3, 0);
+                        scene.hookByHand(id, new BlockPos(LOG_X, ground + 1, 0));
+                    }
+                    scene.hold(VehicleKeys.HANDBRAKE);
+                    for (boolean isOn : new boolean[] {true, false}) {
+                        String view = name + (isOn ? ", with the gauge" : ", no gauge");
+                        try (Restore _ = scene.setting("speed_display", isOn);
+                                FramePerformance frames = timer()) {
+                            frames.settled(
+                                    view, WARM_UP_FRAMES, STANDING_FRAMES, 0, ServerPace::text);
+                        }
+                        if (isOn) {
+                            picture("gauge_" + VehicleRun.word(kind));
+                        }
+                    }
+                } finally {
+                    scene.box(
+                            Blocks.AIR.defaultBlockState(), LOG_X, ground, 0, LOG_X, ground + 3, 0);
+                }
+                VehicleRun.leave(scene, id);
             }
         }
 

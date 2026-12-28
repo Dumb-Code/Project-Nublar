@@ -13,7 +13,7 @@ public final class VehicleExtras {
     /** The variation with no roof and no roll bar. */
     private static final int OPEN = 3;
 
-    /** The server looks for an anchor, or for room for the roof, at most once in these ticks. */
+    /** The server listens to the same key of a rider at most once in these ticks. */
     private static final int TICKS_BETWEEN_ACTIONS = 2;
 
     private VehicleExtras() {

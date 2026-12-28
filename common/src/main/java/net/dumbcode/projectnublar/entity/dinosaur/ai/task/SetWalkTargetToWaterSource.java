@@ -80,6 +80,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         }
         if (this.walkTry.hasFailed(entity, this.target) && !Drink.inReach(entity, this.target)) {
             entity.failedGoals().addWater(level, this.target, level.getGameTime());
+            NeedLook.end(entity, this.target);
             // The sensor's next scan finds another water.
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
             return false;

@@ -96,6 +96,11 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     }
 
     @Override
+    BlockPos foodPos() {
+        return this.feeder.getBlockPos();
+    }
+
+    @Override
     boolean isFoodInReach(E dinosaur, double slack) {
         BlockPos pos = this.feeder.getBlockPos();
         return dinosaur.level().getBlockEntity(pos) == this.feeder && this.feeder.holdsFoodFor(dinosaur)

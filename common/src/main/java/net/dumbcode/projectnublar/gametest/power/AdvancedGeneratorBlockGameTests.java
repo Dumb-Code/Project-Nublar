@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.PART_SETS;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.build;
@@ -471,19 +472,6 @@ public final class AdvancedGeneratorBlockGameTests {
         }
         helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "orphan dropped loot");
         helper.succeed();
-    }
-
-    /** Returns the last loaded block in this row, looking east or west toward the source. */
-    static BlockPos edgeMaster(ServerLevel level, BlockPos origin, Direction sourceSide) {
-        int x = SectionPos.blockToSectionCoord(origin.getX());
-        int z = SectionPos.blockToSectionCoord(origin.getZ());
-        var chunks = level.getChunkSource();
-        int step = sourceSide == Direction.WEST ? -1 : 1;
-        while (chunks.getChunkNow(x + step, z) != null) {
-            x += step;
-        }
-        int edge = SectionPos.sectionToBlockCoord(x, step > 0 ? 15 : 0);
-        return new BlockPos(edge, level.getMaxY() - 2, origin.getZ());
     }
 
     /** Loads only the owner and gets its loot before any tick or neighbour update. */

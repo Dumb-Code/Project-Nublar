@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.client.vehicle.VehicleView;
@@ -35,6 +36,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -51,12 +53,12 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Scene 2, part 2 (F4.3): what a driver sees on his seat, with the HUD on: his hands on the wheel,
- * the instruments on the dashboard, the speed disc and the list of the keys. {@link
+ * the instruments on the dashboard, the gauge and the list of the keys. {@link
  * VehicleSeatItemsClientGameTest} has the items in his hands and the keys.
  *
  * <p>In code: both arms are on the wheel with empty hands; the needle of all four models is drawn
  * in every frame and turns by 180 degrees from rest to top speed; the list has the lines of its
- * rider at its place, at GUI scale 1, 2 and 3 and in a narrow window (F1.15); the disc shows the
+ * rider at its place, at GUI scale 1, 2 and 3 and in a narrow window (F1.15); the gauge shows the
  * speed of the car, and neither a passenger nor a driver with the setting off has one. In each Jeep
  * the right door opens for a guest who gets in on the right, while the left one stays shut (F1.15).
  * At night a Jeep with roll bars or a soft top draws six beams, the open Jeep and the truck draw
@@ -97,13 +99,27 @@ import org.lwjgl.glfw.GLFW;
  *       square brackets, none cut by the edge. The last line stands at the same height in all four.
  *   <li>{@code f115_seat_keys_narrow_jeep_driver}, {@code _truck_driver}, {@code _jeep_passenger}
  *       and {@code _truck_passenger}: the same in a small window. The list stands in the left half,
- *       8 GUI pixels from the edge, and the disc of the driver at the right.
+ *       8 GUI pixels from the edge, and the small gauge of the driver at the right.
  *   <li>{@code f115_seat_keys_hook}: the driver of a Jeep whose hook is on a log: "Winch pull [W]"
  *       and under it "Winch off [R]" stand in the place of "Winch [R]".
  *   <li>{@code f43_seat_hud}: three whole pictures. The parked Jeep: at the right is the list of
- *       the keys, and at the lower right a dark round disc with the number 0. The truck at top
- *       speed: the disc shows 20, and the list is gone. The slow Jeep from outside: the disc stands
- *       at the same place, with one digit in its middle.
+ *       the keys, and at the lower right the round gauge with 00 and N. The truck at top speed: its
+ *       steel gauge shows 20 and D, and the list is gone. The slow Jeep from outside: the gauge
+ *       stands at the same place.
+ *   <li>{@code f115_gauge_jeep}, {@code f115_gauge_truck}: the gauge at GUI scale 3 in the states
+ *       of the page (F1.15 V14b), from left to right and from the top down: driving, boost, full
+ *       drift charge, handbrake at rest, song, left-handed player with a torch and the attack
+ *       indicator, snow, stalled in deep water, night, and for the Jeep the winch pulling. Lay each
+ *       cell beside {@code jeep-<state>.png} or {@code truck-<state>.png} in {@code
+ *       docs/mockups/f1.15/vehicle-hud/shots/}: every mark, digit, lamp and colour of the gauge
+ *       stands at the same place 4 GUI pixels from the corner. The speed of the drift and of the
+ *       winch and the length of the cable differ. In {@code truck-handbrake.png} the page has no
+ *       needle in the small rev dial; the game has one, at the left, as in {@code
+ *       truck-stalled.png}. Nothing of the gauge touches the hotbar or the slot with the torch.
+ *   <li>{@code f115_gauge_jeep_scale_1}, {@code _2} and {@code _4}, {@code f115_gauge_jeep_narrow}
+ *       and the same for the truck: driving at the other GUI scales and in the small window. Each
+ *       pixel of the gauge is a sharp square. The narrow one looks as {@code jeep-narrow.png} and
+ *       {@code truck-narrow.png} and stands over the level of the hotbar.
  *   <li>{@code f115_seat_arms}: eight cells of the parked vehicle, the lower middle of the driver's
  *       view: one line for the Jeep with roll bars, one for the truck. In each line from left to
  *       right: a skin with wide arms, wheel straight; the same at full lock to the left; a skin
@@ -328,7 +344,8 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                 part(scene, "the list of the keys", () -> theListStandsAtItsPlace(scene));
                 part(scene, "the hook on a log", () -> theListSaysHowToPull(scene));
                 part(scene, "the cost of the instruments", () -> timeTheInstruments(scene));
-                part(scene, "the speed disc", () -> theDiscShowsTheSpeed(scene, sheets.hud));
+                part(scene, "the gauge", () -> theGaugeShowsTheSpeed(scene, sheets.hud));
+                VehicleGaugePictures.take(scene);
                 part(
                         scene,
                         "the Jeep's door on a slope",
@@ -619,7 +636,7 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
         actions.add(winch, "Winch pull");
         JudgeSheet sheet = JudgeSheet.whole("f115_seat_keys_hook", 1, List.of("hook"));
         try (VehicleRun run = new VehicleRun(scene, id, "a jeep with its hook on a log")) {
-            scene.context.getInput().pressKey(VehicleKeys.WINCH);
+            scene.hookByHand(id, new BlockPos(logX, ground + 1, 0));
             run.until("the hook is on the log", 20, now -> now.car().winchBlock() != null);
             run.ticks(LIST_TICKS, now -> {});
             run.ticks(
@@ -868,22 +885,22 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
         scene.box(Blocks.AIR.defaultBlockState(), -4, up - 1, -4, 4, up - 1, 4);
     }
 
-    // ---- The speed disc ----
+    // ---- The gauge ----
 
-    private static void theDiscShowsTheSpeed(VehicleScene scene, JudgeSheet hud) {
+    private static void theGaugeShowsTheSpeed(VehicleScene scene, JudgeSheet hud) {
         UUID jeep = parked(scene, VehicleKind.JEEP, 0, 0);
-        try (VehicleRun run = new VehicleRun(scene, jeep, "jeep with its speed disc")) {
-            run.ticks(3, now -> requireDisc(run, now, "0"));
+        try (VehicleRun run = new VehicleRun(scene, jeep, "jeep with its gauge")) {
+            run.ticks(3, now -> requireSpeed(run, now, "0"));
             scene.hold(VehicleKeys.GAS);
             run.atMost(7);
-            run.ticks(20, now -> requireDisc(run, now, speedOf(now.car())));
+            run.ticks(20, now -> requireSpeed(run, now, speedOf(now.car())));
             scene.ownView(CameraType.THIRD_PERSON_BACK);
             scene.turnView(EAST + 30, 14);
-            run.ticks(6, now -> requireDisc(run, now, speedOf(now.car())));
+            run.ticks(6, now -> requireSpeed(run, now, speedOf(now.car())));
             run.ticks(
                     1,
                     now -> {
-                        requireDisc(run, now, speedOf(now.car()));
+                        requireSpeed(run, now, speedOf(now.car()));
                         run.check(
                                 now.car().car().speed > 6,
                                 "the Jeep outside goes at only " + now.car().car().speed);
@@ -891,16 +908,16 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                     });
             scene.ownView(CameraType.FIRST_PERSON);
             run.atMost(28);
-            run.ticks(30, now -> requireDisc(run, now, speedOf(now.car())));
+            run.ticks(30, now -> requireSpeed(run, now, speedOf(now.car())));
             try (Restore _ = scene.setting("speed_display", false)) {
-                run.ticks(3, now -> requireDisc(run, now, null));
+                run.ticks(3, now -> requireSpeed(run, now, null));
             }
-            run.ticks(1, now -> requireDisc(run, now, speedOf(now.car())));
+            run.ticks(1, now -> requireSpeed(run, now, speedOf(now.car())));
         }
-        stop(scene, jeep, "jeep after the disc");
+        stop(scene, jeep, "jeep after the gauge");
         scene.seat(jeep, 1);
         try (VehicleRun run = new VehicleRun(scene, jeep, "a passenger")) {
-            run.ticks(3, now -> requireDisc(run, now, null));
+            run.ticks(3, now -> requireSpeed(run, now, null));
         }
         leave(scene, jeep);
     }
@@ -909,24 +926,27 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
         return Long.toString(Math.round(Math.abs(car.car().speed)));
     }
 
-    private static void requireDisc(
+    private static void requireSpeed(
             VehicleRun run, VehicleRun.Moment now, @Nullable String wanted) {
-        String shown = disc(now.client());
+        String shown = gaugeSpeed(now.client());
         run.check(
                 Objects.equals(shown, wanted),
                 now.tick(),
-                "the disc shows " + shown + ", not " + wanted);
+                "the gauge shows " + shown + ", not " + wanted);
     }
 
-    /** Returns the number in the speed disc, or null when the HUD draws none. */
-    static @Nullable String disc(Minecraft client) {
-        // The disc moves its pose and writes at its origin. Nothing else of the HUD does that.
-        return VehicleRun.hudText(client).stream()
-                .filter(text -> text.x() == 0 && text.y() == 0)
-                .map(text -> text.value())
-                .filter(text -> text.chars().allMatch(Character::isDigit))
-                .findFirst()
-                .orElse(null);
+    /** Returns the speed that the gauge shows, or null when the HUD draws none. */
+    static @Nullable String gaugeSpeed(Minecraft client) {
+        // The large digits move the pose and stand at its origin. Nothing else of the HUD does
+        // that.
+        String digits =
+                VehicleRun.hudText(client).stream()
+                        .filter(text -> text.x() == 0 && text.y() == 0)
+                        .map(GuiProbe.DrawnText::value)
+                        .filter(text -> text.chars().allMatch(Character::isDigit))
+                        .collect(Collectors.joining());
+        // The Jeep writes a leading zero.
+        return digits.isEmpty() ? null : Integer.toString(Integer.parseInt(digits));
     }
 
     // ---- The aim on a slope ----

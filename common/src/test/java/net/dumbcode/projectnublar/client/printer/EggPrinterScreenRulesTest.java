@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.Glow;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.Look;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.OutputHistory;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.TimeText;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.UpgradeText;
 import net.dumbcode.projectnublar.printer.rule.PrintFacts;
@@ -148,6 +149,19 @@ class EggPrinterScreenRulesTest {
         assertFalse(EggPrinterScreenRules.eggArrived(EggOutput.EGG, EggOutput.EMPTY));
         assertTrue(EggPrinterScreenRules.eggArrived(EggOutput.EMPTY, EggOutput.EGG));
         assertTrue(EggPrinterScreenRules.eggArrived(EggOutput.OTHER, EggOutput.EGG));
+    }
+
+    @Test
+    void anEggThatCameWhileThePrinterWasAwayGivesNoMessage() {
+        var outputs = new OutputHistory();
+        outputs.keep(EggOutput.EMPTY);
+        outputs.settled(1);
+        assertFalse(outputs.eggArrived(EggOutput.EGG));
+        outputs.keep(EggOutput.EGG);
+
+        outputs.keep(EggOutput.EMPTY);
+        outputs.settled(1);
+        assertTrue(outputs.eggArrived(EggOutput.EGG), "the next egg is news");
     }
 
     @Test

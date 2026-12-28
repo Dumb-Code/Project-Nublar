@@ -9,28 +9,29 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * Server-to-client: where another player stands on the truck's deck or on a roof, as his own client
- * has told it ({@code DeckPlacePayload}) and the server has checked it. It goes to every player who
- * sees him, at most once per tick.
+ * Server-to-client: where another player or an animal stands on the truck's deck or on a roof. The
+ * place of a player is the one that his own client has told ({@code DeckPlacePayload}) and the
+ * server has checked; an animal has the place that the server gives it. It goes to every player who
+ * sees the rider, at most once per tick.
  *
- * @param playerId the entity id of the player on top
+ * @param riderId the entity id of the player or the animal on top
  * @param vehicleId the entity id of the vehicle
- * @param rides true while he rides along on it; false once, when he has left it
+ * @param rides true while the rider goes along on it; false once, when he has left it
  * @param forward blocks ahead of the vehicle's place
  * @param left blocks to the left of it
  * @param up blocks above it
  */
 public record DeckRiderPayload(
-        int playerId, int vehicleId, boolean rides, float forward, float left, float up)
+        int riderId, int vehicleId, boolean rides, float forward, float left, float up)
         implements CustomPacketPayload {
     /** The payload id, {@code projectnublar:deck_rider}. */
     public static final Type<DeckRiderPayload> TYPE = new Type<>(Constants.modLoc("deck_rider"));
 
-    /** The player, the vehicle, whether he rides, then his place. */
+    /** The rider, the vehicle, whether he rides, then his place. */
     public static final StreamCodec<RegistryFriendlyByteBuf, DeckRiderPayload> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.VAR_INT,
-                    DeckRiderPayload::playerId,
+                    DeckRiderPayload::riderId,
                     ByteBufCodecs.VAR_INT,
                     DeckRiderPayload::vehicleId,
                     ByteBufCodecs.BOOL,

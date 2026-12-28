@@ -39,7 +39,8 @@ public interface AwayMember {
 
     /**
      * Moves the clock forward and keeps the credit: the line ran without the block. Does nothing
-     * for a clock at or after {@code gameTime}.
+     * for a clock at or after {@code gameTime}, nor for {@link #NO_CLOCK}: a block with no clock
+     * owes no time, and a raise would make it owe the time from {@code gameTime} on.
      */
     void raiseAwayClock(long gameTime);
 
@@ -53,8 +54,8 @@ public interface AwayMember {
     void allowTick(long gameTime);
 
     /**
-     * Returns true when the block's own tick of {@code gameTime} ran to its end. Only a tick sets
-     * it: a clock that was set does not.
+     * Returns true when {@code gameTime} is the last tick that the block did to its end, live or
+     * replayed. Only a tick sets it: a clock that was set does not, nor does {@link #passRest}.
      */
     boolean didTick(long gameTime);
 

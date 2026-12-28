@@ -372,6 +372,14 @@ final class IncubatorScreenRules {
         }
 
         /**
+         * Forgets what the places showed, so that the next look gives no message. What became of
+         * the eggs while the Incubator was away is no news of now.
+         */
+        void forgetEggs() {
+            Arrays.fill(kinds, null);
+        }
+
+        /**
          * Adds plant matter that came in. A stack goes in unit by unit and gives one message, which
          * names all of it at the first unit.
          *

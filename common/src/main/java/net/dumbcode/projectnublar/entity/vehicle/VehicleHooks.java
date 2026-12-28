@@ -62,13 +62,14 @@ public final class VehicleHooks {
     }
 
     /**
-     * Takes a click on a block for the winch hook that the player carries. Both sides ask it, and
-     * before the block's own use: a chest or a door stays shut. Each loader calls it from its own
-     * event, because the common one does not tell the clicked place.
+     * Takes a click on a block for the winch hook that the player carries, or for one that is on
+     * the block. Both sides ask it, and before the block's own use: a chest or a door stays shut.
+     * Each loader calls it from its own event, because the common one does not tell the clicked
+     * place.
      *
      * @param player the player who clicks
      * @param hit the clicked block and place
-     * @return whether the click was for the hook; then nothing else may use it
+     * @return whether the click was for a hook; then nothing else may use it
      */
     public static boolean useBlock(Player player, BlockHitResult hit) {
         return VehicleWinch.useOnBlock(player, hit);
@@ -141,7 +142,9 @@ public final class VehicleHooks {
                     VehicleActionPayload.LIGHTS,
                     VehicleActionPayload.ROOF ->
                     vehicle.seatOf(sender) != SavedSeats.NONE;
-            case VehicleActionPayload.WINCH, VehicleActionPayload.HORN ->
+            case VehicleActionPayload.WINCH,
+                    VehicleActionPayload.HORN,
+                    VehicleActionPayload.HORN_OFF ->
                     vehicle.seatOf(sender) == 0;
             default -> false;
         };
@@ -164,6 +167,7 @@ public final class VehicleHooks {
             case VehicleActionPayload.SEAT -> VehicleSeats.next(vehicle, sender);
             case VehicleActionPayload.LIGHTS -> VehicleLights.toggle(vehicle);
             case VehicleActionPayload.HORN -> VehicleNoise.horn(vehicle);
+            case VehicleActionPayload.HORN_OFF -> VehicleNoise.hornOff(vehicle);
             default -> VehicleExtras.action(vehicle, sender, payload.action());
         }
     }

@@ -1,8 +1,11 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
 import java.util.Objects;
+import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -17,6 +20,9 @@ import org.jetbrains.annotations.Nullable;
  * The colours of a vehicle in one number: five bits per zone, 0 for the artist's own colour, else
  * the id of the dye + 1. The vehicle syncs this number. The body and the stripes have the save keys
  * of a machine; the number and the seats have a key of their own here.
+ *
+ * <p>A part that comes off takes the colours of its zones with it on its item, and gives them back
+ * when it goes on again.
  */
 public final class VehiclePaint {
     /** The saved colour of the number. */
@@ -75,6 +81,92 @@ public final class VehiclePaint {
         int packed = colour == null ? 0 : colour.getId() + 1;
         return (paint & ~(ZONE_MASK << zone.firstBit)) | (packed << zone.firstBit);
     }
+
+    // ---- The colours on the items of the parts ----
+
+    /**
+     * Returns the zones whose colours go with a part, or none. The first one is the colour that the
+     * item of the part shows.
+     *
+     * @param kind the kind of vehicle
+     * @param bit the part bit
+     */
+    static Zone[] zonesOf(VehicleKind kind, int bit) {
+        if (bit == VehicleSpec.BODY) {
+            return new Zone[] {Zone.BODY, Zone.STRIPES, Zone.NUMBER};
+        }
+        return bit == kind.spec().seatsBit() ? new Zone[] {Zone.SEATS} : new Zone[0];
+    }
+
+    /**
+     * Writes the colours of some zones onto the item of a part. A zone with no dye writes nothing,
+     * so a part with no colour stacks with a new one.
+     *
+     * @param stack the new item of the part
+     * @param paint the colours of the vehicle
+     * @param zones the zones that go with the part ({@link #zonesOf})
+     */
+    static void onItem(ItemStack stack, int paint, Zone[] zones) {
+        int others = 0;
+        for (Zone zone : zones) {
+            DyeColor colour = colour(paint, zone);
+            DataComponentType<DyeColor> own = componentOf(zone, zones);
+            if (own == null) {
+                others = with(others, zone, colour);
+            } else {
+                stack.set(own, colour);
+            }
+        }
+        if (others != 0) {
+            stack.set(DataComponentInit.VEHICLE_PAINT.get(), others);
+        }
+    }
+
+    /**
+     * Returns the colours of a vehicle after a part has gone on: the zones of the part have the
+     * colours of its item, also none, and the others keep theirs.
+     *
+     * @param stack the item of the part
+     * @param paint the colours of the vehicle before
+     * @param zones the zones that go with the part ({@link #zonesOf})
+     */
+    static int fromItem(ItemStack stack, int paint, Zone[] zones) {
+        int others = stack.getOrDefault(DataComponentInit.VEHICLE_PAINT.get(), 0);
+        int result = paint;
+        for (Zone zone : zones) {
+            DataComponentType<DyeColor> own = componentOf(zone, zones);
+            result = with(result, zone, own == null ? colour(others, zone) : stack.get(own));
+        }
+        return result;
+    }
+
+    /**
+     * Returns the colours of a vehicle after a part has come off: its zones have none.
+     *
+     * @param paint the colours of the vehicle before
+     * @param zones the zones that go with the part ({@link #zonesOf})
+     */
+    static int without(int paint, Zone[] zones) {
+        int result = paint;
+        for (Zone zone : zones) {
+            result = with(result, zone, null);
+        }
+        return result;
+    }
+
+    /**
+     * Returns the component that holds the colour of a zone alone: that of the paint for the first
+     * zone of the part, and that of the glass for the stripes, as {@link VehicleEntity#dye} names
+     * them. All other zones share one number, and this is null.
+     */
+    private static @Nullable DataComponentType<DyeColor> componentOf(Zone zone, Zone[] zones) {
+        if (zone == zones[0]) {
+            return MachinePartItem.BODY_DYE;
+        }
+        return zone == Zone.STRIPES ? MachinePartItem.GLASS_DYE : null;
+    }
+
+    // ---- Dyes ----
 
     /**
      * Colours one zone with a dye, or clears it with a wet sponge. A dye is used up only when the
@@ -137,6 +229,8 @@ public final class VehiclePaint {
                 && click.getItemInHand().is(Items.WET_SPONGE)
                 && player.mayBuild();
     }
+
+    // ---- The save ----
 
     /**
      * Saves the colours of the number and the seats. A zone with no dye has no key. The body and

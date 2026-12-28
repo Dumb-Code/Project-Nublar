@@ -4,11 +4,13 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleExtras;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,13 +23,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -59,6 +64,9 @@ public final class VehicleHookGameTests {
 
     private static final double NOSE = 2.8;
     private static final double CABLE_HEIGHT = 0.8;
+
+    /** On the body of a Jeep and of a truck, whose deck is higher than the bumper of a Jeep. */
+    private static final double CLICK_HEIGHT = 1.2;
 
     /** So long the server has looked after the hook. */
     private static final int SOME_TICKS = 3;
@@ -187,26 +195,44 @@ public final class VehicleHookGameTests {
                 .thenSucceed();
     }
 
+    /** He clicks the bumper of a second Jeep: that Jeep keeps its hook and takes his. */
     public static void aPlayerHoldsOneHookOnly(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, new BlockPos(6, 1, 6));
         VehicleEntity other = jeep(helper, new BlockPos(17, 1, 6));
-        VehicleTestRig.Connected player = VehicleTestRig.connectedPlayer(helper, PLACE);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        SOME_TICKS,
-                        () -> {
-                            take(helper, jeep, player.player());
-                            click(helper, other, player.player(), NOSE, 0.0);
-                            assertOnBumper(helper, other, "of the second Jeep");
-                            assertHeldBy(helper, jeep, player.player());
-                            helper.assertValueEqual(
-                                    texts(player, Component.translatable(TEXT + "one_hook")),
-                                    1,
-                                    "texts");
-                            click(helper, jeep, player.player(), NOSE, 0.0);
-                            take(helper, other, player.player());
-                        })
-                .thenSucceed();
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, PLACE).player();
+        take(helper, jeep, player);
+        click(helper, other, player, NOSE, 0.0);
+        assertOnBumper(helper, other, "of the second Jeep");
+        assertHookedAt(helper, jeep, other, other.spec().nose());
+        helper.assertValueEqual(jeep.winchHolderId(), 0, "who has the hook");
+        helper.succeed();
+    }
+
+    /** Only a finished Jeep gives its hook, and only to a player who does not sneak. */
+    public static void theHookGoesBackOnAJeepWithAPartOffAndWithSneak(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, PLACE);
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        take(helper, jeep, player);
+        player.setShiftKeyDown(true);
+        click(helper, jeep, player, NOSE, 0.0);
+        assertOnBumper(helper, jeep, "after a click with sneak");
+        click(helper, jeep, player, NOSE, 0.0);
+        assertOnBumper(helper, jeep, "after a second click with sneak");
+
+        player.setShiftKeyDown(false);
+        take(helper, jeep, player);
+        VehicleBuildGameTests.takeDoorsOff(jeep);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VehicleInit.WRENCH.get()));
+        player.setShiftKeyDown(true);
+        click(helper, jeep, player, 0.0, 0.0);
+        helper.assertFalse(jeep.isComplete(), "every part is on");
+        player.setShiftKeyDown(false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        click(helper, jeep, player, NOSE, 0.0);
+        assertOnBumper(helper, jeep, "of a Jeep with a part off");
+        click(helper, jeep, player, NOSE, 0.0);
+        assertOnBumper(helper, jeep, "after a second click on that Jeep");
+        helper.succeed();
     }
 
     // ---- Put it on a block ----
@@ -298,7 +324,201 @@ public final class VehicleHookGameTests {
         helper.succeed();
     }
 
+    // ---- Put it on a vehicle ----
+
+    /** The middle of the body parts the two ends. An empty hand takes the hook off its own end. */
+    public static void aHookOnAVehicleTakesItsNearerEnd(GameTestHelper helper) {
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        VehicleEntity jeep = jeep(helper, new BlockPos(5, 1, 12));
+        for (VehicleKind kind : VehicleKind.values()) {
+            VehicleEntity other = VehicleTestRig.built(helper, kind, new BlockPos(18, 1, 14), 0.0F);
+            double nose = other.spec().nose();
+            double tail = other.spec().tail();
+            double middle = (nose + tail) / 2.0;
+            for (double clicked : new double[] {nose, middle + 0.1, middle - 0.1, tail}) {
+                boolean isAtNose = clicked > middle;
+                double end = isAtNose ? nose : tail;
+                take(helper, jeep, player);
+                click(helper, other, player, clicked, 0.0);
+                assertHookedAt(helper, jeep, other, end);
+
+                click(helper, other, player, middle, 0.0);
+                helper.assertValueEqual(other.seatOf(player), 0, "his seat after the middle");
+                player.stopRiding();
+                assertHookedAt(helper, jeep, other, end);
+                click(helper, other, player, isAtNose ? nose - 0.4 : tail + 0.4, 0.0);
+                assertOnBumper(helper, jeep, "after a click on the hooked end");
+                assertOnBumper(helper, other, "of the other vehicle");
+            }
+            other.discard();
+        }
+        helper.succeed();
+    }
+
+    /** The Wrench takes no part off the other Jeep then, and the part stays in the hand. */
+    public static void aCarriedHookComesBeforeAWrenchAndAPart(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(5, 1, 12));
+        VehicleEntity other = jeep(helper, new BlockPos(18, 1, 14));
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        for (Item held : new Item[] {VehicleInit.WRENCH.get(), VehicleInit.WHEEL.get()}) {
+            take(helper, jeep, player);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+            click(helper, other, player, other.spec().tail(), 0.0);
+            assertHookedAt(helper, jeep, other, other.spec().tail());
+            helper.assertTrue(other.isComplete(), "a part is off after a click with " + held);
+            helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "what he holds");
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            click(helper, other, player, other.spec().tail(), 0.0);
+            assertOnBumper(helper, jeep, "after a click on the hooked end");
+        }
+        helper.succeed();
+    }
+
+    /** Another Jeep takes it, and so does its own bumper. */
+    public static void aJeepTakesNotItsOwnHook(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(6, 1, 6));
+        VehicleEntity other = jeep(helper, new BlockPos(17, 1, 6));
+        VehicleTestRig.Connected player = VehicleTestRig.connectedPlayer(helper, PLACE);
+        putOnVehicle(helper, jeep, other, other.spec().tail());
+        click(helper, other, player.player(), other.spec().tail(), 0.0);
+
+        take(helper, jeep, player.player());
+        click(helper, jeep, player.player(), 0.0, 0.0);
+        assertHeldBy(helper, jeep, player.player());
+        helper.assertValueEqual(jeep.seatOf(player.player()), -1, "his seat");
+        helper.assertValueEqual(
+                texts(player, Component.translatable(TEXT + "on_another_cable")), 1, "texts");
+        click(helper, jeep, player.player(), NOSE, 0.0);
+        assertOnBumper(helper, jeep, "after a click on its own bumper");
+        helper.succeed();
+    }
+
+    /** The hook of the second Jeep is in a hand and then on a block; at last it is back. */
+    public static void aJeepWhoseOwnHookIsOutTakesNoHook(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(6, 1, 6));
+        VehicleEntity other = jeep(helper, new BlockPos(17, 1, 6));
+        BlockPos stone = new BlockPos(17, 1, 14);
+        helper.setBlock(stone, Blocks.STONE);
+        VehicleTestRig.Connected player = VehicleTestRig.connectedPlayer(helper, PLACE);
+        ServerPlayer second = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        Component refusal = Component.translatable(TEXT + "on_another_cable");
+        take(helper, other, second);
+        take(helper, jeep, player.player());
+        click(helper, other, player.player(), 0.0, 0.0);
+        assertHeldBy(helper, jeep, player.player());
+        helper.assertValueEqual(texts(player, refusal), 1, "texts while a player has it");
+
+        clickBlock(helper, second, stone);
+        assertHookedOn(helper, other, stone);
+        click(helper, other, player.player(), 0.0, 0.0);
+        assertHeldBy(helper, jeep, player.player());
+        helper.assertValueEqual(texts(player, refusal), 2, "texts while a block has it");
+
+        clickBlock(helper, second, stone);
+        assertOnBumper(helper, other, "after a second click on the block");
+        click(helper, other, player.player(), 0.0, 0.0);
+        assertHookedAt(helper, jeep, other, other.spec().nose());
+        helper.succeed();
+    }
+
+    // ---- Take it off ----
+
+    /** Two Jeeps are on one chest. Each click takes one hook off, and then the chest opens. */
+    public static void anEmptyHandOnTheHookedBlockTakesItOff(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(6, 1, 6));
+        VehicleEntity other = jeep(helper, new BlockPos(17, 1, 6));
+        helper.setBlock(AHEAD, Blocks.CHEST);
+        putOn(helper, jeep, AHEAD);
+        putOn(helper, other, AHEAD);
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        ServerPlayer second = VehicleTestRig.connectedPlayer(helper, BESIDE_TOO).player();
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        clickBlock(helper, player, AHEAD);
+        helper.assertTrue(player.containerMenu != player.inventoryMenu, "a stick opens no chest");
+        player.closeContainer();
+        assertHookedOn(helper, jeep, AHEAD);
+        assertHookedOn(helper, other, AHEAD);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        clickBlock(helper, player, AHEAD);
+        helper.assertTrue(
+                VehicleWinch.isOnBumper(jeep) != VehicleWinch.isOnBumper(other),
+                "one click takes one hook off");
+        clickBlock(helper, second, AHEAD);
+        assertOnBumper(helper, jeep, "after the click of a second player");
+        assertOnBumper(helper, other, "after the click of a second player");
+        helper.assertTrue(
+                player.containerMenu == player.inventoryMenu
+                        && second.containerMenu == second.inventoryMenu,
+                "the chest has opened");
+        clickBlock(helper, player, AHEAD);
+        helper.assertTrue(player.containerMenu != player.inventoryMenu, "the chest is shut");
+        player.closeContainer();
+        helper.succeed();
+    }
+
+    /** The key of a passenger does nothing. With the hook on the bumper nobody's key does. */
+    public static void theWinchKeyInTheSeatTakesItOff(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, PLACE);
+        helper.setBlock(AHEAD, Blocks.OAK_LOG);
+        putOn(helper, jeep, AHEAD);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        VehicleTestRig.Connected passenger = VehicleTestRig.connectedPlayer(helper, BESIDE);
+        jeep.setRider(1, passenger.player());
+        VehicleActionPayload key =
+                new VehicleActionPayload(jeep.getId(), VehicleActionPayload.WINCH);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SOME_TICKS,
+                        () -> {
+                            helper.assertValueEqual(jeep.seatOf(passenger.player()), 1, "his seat");
+                            key.handle(passenger.player());
+                            assertHookedOn(helper, jeep, AHEAD);
+                            key.handle(driver.player());
+                            assertOnBumper(helper, jeep, "after the key of the driver");
+                        })
+                .thenExecuteAfter(
+                        SOME_TICKS,
+                        () -> {
+                            key.handle(driver.player());
+                            assertOnBumper(helper, jeep, "after a second press");
+                        })
+                .thenSucceed();
+    }
+
     // ---- It stays ----
+
+    /** While the arm of the piston comes back, its base is a moving block with no outline. */
+    public static void aPistonThatComesBackKeepsTheHook(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, PLACE);
+        BlockPos power = AHEAD.east();
+        helper.setBlock(
+                AHEAD,
+                Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.UP));
+        helper.setBlock(power, Blocks.REDSTONE_BLOCK);
+        boolean[] hasMoved = new boolean[1];
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertBlockProperty(AHEAD, PistonBaseBlock.EXTENDED, true))
+                .thenExecuteAfter(
+                        SOME_TICKS,
+                        () -> {
+                            putOn(helper, jeep, AHEAD);
+                            helper.setBlock(power, Blocks.AIR);
+                        })
+                .thenExecuteFor(
+                        10,
+                        () -> {
+                            hasMoved[0] |= helper.getBlockState(AHEAD).is(Blocks.MOVING_PISTON);
+                            assertHookedOn(helper, jeep, AHEAD);
+                        })
+                .thenExecute(() -> {
+                    helper.assertTrue(hasMoved[0], "the piston has not moved: no test");
+                    helper.assertBlockProperty(AHEAD, PistonBaseBlock.EXTENDED, false);
+                })
+                .thenSucceed();
+    }
 
     public static void theHookStaysWhenTheDriverGetsOutAndAnotherGetsIn(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, PLACE);
@@ -411,6 +631,28 @@ public final class VehicleHookGameTests {
         helper.succeed();
     }
 
+    /** One player is near the Jeep and one near the other vehicle, and both read it. */
+    public static void aHookedVehicleThatIsGoneLetsTheHookComeLoose(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(5, 1, 12), -90.0F);
+        VehicleEntity other = jeep(helper, new BlockPos(30, 1, 12));
+        VehicleTestRig.Connected near =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(5, 1, 8));
+        VehicleTestRig.Connected far =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(34, 1, 12));
+        withRange(
+                24.0,
+                () -> {
+                    putOnVehicle(helper, jeep, other, other.spec().tail());
+                    other.discard();
+                });
+        assertOnBumper(helper, jeep, "after the hooked vehicle has gone");
+        Component loose = Component.translatable(TEXT + "came_loose");
+        helper.assertValueEqual(texts(near, loose), 1, "texts beside the Jeep");
+        helper.assertValueEqual(texts(far, loose), 1, "texts beside the other vehicle");
+        helper.succeed();
+    }
+
     /**
      * The chunk of the Jeep stays loaded without ticks, so the test makes its tick. With ticks the
      * game keeps every chunk loaded to which a cable of the usual length can reach.
@@ -478,11 +720,16 @@ public final class VehicleHookGameTests {
         return level.isPositionTickingWithEntitiesLoaded(chunk.pack());
     }
 
-    /** Its driver goes along, and another player stays behind. Both read once what became of it. */
+    /**
+     * The hook of the Jeep that travels comes back, and so does the hook of a second Jeep on it.
+     * Its driver goes along, and another player stays behind. Both read it for each hook.
+     */
     public static void aPortalBringsTheHookBack(GameTestHelper helper) {
         PortalExit exit = PortalExit.inTheEnd(helper);
         exit.floor(Blocks.STONE);
         VehicleEntity jeep = jeep(helper, PLACE);
+        VehicleEntity second = jeep(helper, new BlockPos(5, 1, 6));
+        putOnVehicle(helper, second, jeep, jeep.spec().tail());
         helper.setBlock(AHEAD, Blocks.OAK_LOG);
         putOn(helper, jeep, AHEAD);
         VehicleTestRig.Connected behind = VehicleTestRig.connectedPlayer(helper, BESIDE);
@@ -493,14 +740,17 @@ public final class VehicleHookGameTests {
                         SOME_TICKS,
                         () -> {
                             assertHookedOn(helper, jeep, AHEAD);
+                            helper.assertValueEqual(
+                                    second.winchEntityId(), jeep.getId(), "the second hook");
                             exit.send(jeep);
                         })
                 .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(jeep)))
                 .thenExecute(() -> {
                     try {
                         assertOnBumper(helper, exit.arrived(jeep), "behind the portal");
-                        helper.assertValueEqual(texts(driver, loose), 1, "texts of the driver");
-                        helper.assertValueEqual(texts(behind, loose), 1, "texts before it");
+                        assertOnBumper(helper, second, "of the second Jeep");
+                        helper.assertValueEqual(texts(driver, loose), 2, "texts of the driver");
+                        helper.assertValueEqual(texts(behind, loose), 2, "texts before it");
                     } finally {
                         exit.clear();
                     }
@@ -531,10 +781,10 @@ public final class VehicleHookGameTests {
         carriedUntil(
                 helper,
                 player,
-                jeep -> {
-                    click(helper, jeep, player, 0.0, 1.0);
-                    helper.assertValueEqual(jeep.seatOf(player), 0, "his seat");
-                });
+                _ ->
+                        helper.assertTrue(
+                                player.startRiding(helper.spawn(EntityTypes.MINECART, BESIDE)),
+                                "he does not ride"));
     }
 
     /** Lets a player carry a hook for some ticks, then does something that ends it. */
@@ -596,7 +846,7 @@ public final class VehicleHookGameTests {
         return VehicleTestRig.built(helper, VehicleKind.JEEP, at, 0.0F);
     }
 
-    /** Clicks with the main hand on a place of a Jeep, 0.8 above its own place. */
+    /** Clicks with the main hand on a place of a vehicle. */
     static void click(
             GameTestHelper helper, VehicleEntity jeep, Player player, double forward, double left) {
         float yaw = jeep.getYRot();
@@ -604,7 +854,7 @@ public final class VehicleHookGameTests {
                 jeep.position()
                         .add(
                                 VehicleSpec.offsetX(forward, left, yaw),
-                                CABLE_HEIGHT,
+                                CLICK_HEIGHT,
                                 VehicleSpec.offsetZ(forward, left, yaw));
         for (int index = 0; index < jeep.spec().sections().size(); index++) {
             VehicleSectionEntity section = jeep.section(index);
@@ -640,10 +890,25 @@ public final class VehicleHookGameTests {
 
     /** Puts the hook of a Jeep on a block by the hand of a player who then goes away. */
     static void putOn(GameTestHelper helper, VehicleEntity jeep, BlockPos block) {
+        putOn(helper, jeep, block, Vec3.atCenterOf(helper.absolutePos(block)));
+    }
+
+    /** As {@link #putOn(GameTestHelper, VehicleEntity, BlockPos)}, at a point in the level. */
+    static void putOn(GameTestHelper helper, VehicleEntity jeep, BlockPos block, Vec3 point) {
         ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
         take(helper, jeep, player);
-        clickBlock(helper, player, block);
+        clickBlock(helper, player, block, point);
         assertHookedOn(helper, jeep, block);
+        player.discard();
+    }
+
+    /** As {@link #putOn}, on a place of a vehicle. */
+    static void putOnVehicle(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity other, double forward) {
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        take(helper, jeep, player);
+        click(helper, other, player, forward, 0.0);
+        helper.assertValueEqual(jeep.winchEntityId(), other.getId(), "what holds the hook");
         player.discard();
     }
 
@@ -694,7 +959,7 @@ public final class VehicleHookGameTests {
     }
 
     /** Returns how often a player has read a text above his hotbar. */
-    private static int texts(VehicleTestRig.Connected player, Component text) {
+    static int texts(VehicleTestRig.Connected player, Component text) {
         List<Packet<?>> sent = player.sent();
         int count = 0;
         for (Packet<?> packet : sent) {
@@ -713,6 +978,17 @@ public final class VehicleHookGameTests {
 
     private static void assertHookedOn(GameTestHelper helper, VehicleEntity jeep, BlockPos block) {
         VehicleWinchGameTests.assertHookedOn(helper, jeep, block);
+    }
+
+    /** Checks that a hook is on one end of a vehicle: in its middle, 0.8 above the ground. */
+    private static void assertHookedAt(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity other, double end) {
+        helper.assertValueEqual(jeep.winchEntityId(), other.getId(), "what holds the hook");
+        Vec3 place = other.position().add(0.0, CABLE_HEIGHT, end);
+        Vec3 hook = VehicleWinch.hook(jeep);
+        helper.assertTrue(
+                hook != null && hook.closerThan(place, EXACT),
+                "the hook is at " + hook + ", not at " + place);
     }
 
     private static void assertOnBumper(GameTestHelper helper, VehicleEntity jeep, String when) {

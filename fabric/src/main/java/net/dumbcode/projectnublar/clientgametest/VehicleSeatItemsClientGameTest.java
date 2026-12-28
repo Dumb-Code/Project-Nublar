@@ -5,7 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.EAST;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.leave;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.part;
-import static net.dumbcode.projectnublar.clientgametest.VehicleSeatClientGameTest.disc;
+import static net.dumbcode.projectnublar.clientgametest.VehicleSeatClientGameTest.gaugeSpeed;
 import static net.dumbcode.projectnublar.clientgametest.VehicleSeatClientGameTest.requireHandsOnTheWheel;
 
 import java.util.List;
@@ -57,9 +57,9 @@ import org.lwjgl.glfw.GLFW;
  *       wheel.
  *   <li>{@code f43_seat_narrow}: a small window of 640 by 480 pixels, for a left-handed player with
  *       a torch in his other hand. The slot with the torch is at the right end of the hotbar. The
- *       disc and the list stand above it: neither covers the slot, the hotbar or the other one. The
- *       game's own line "Press ... to Dismount" may lie on the list for the first seconds: note it,
- *       it is no fault.
+ *       gauge and the list stand above it: neither covers the slot, the hotbar or the other one.
+ *       The game's own line "Press ... to Dismount" may lie on the list for the first seconds: note
+ *       it, it is no fault.
  * </ul>
  */
 public final class VehicleSeatItemsClientGameTest implements FabricClientGameTest {
@@ -99,7 +99,7 @@ public final class VehicleSeatItemsClientGameTest implements FabricClientGameTes
                             "the items, main hand " + mainArm,
                             () -> theDriverUsesHisItems(scene, mainArm));
                 }
-                part(scene, "a narrow window", () -> theDiscStandsClearInANarrowWindow(scene));
+                part(scene, "a narrow window", () -> theGaugeStandsClearInANarrowWindow(scene));
             }
             scene.report();
         } finally {
@@ -280,7 +280,7 @@ public final class VehicleSeatItemsClientGameTest implements FabricClientGameTes
 
     // ---- The narrow window ----
 
-    private static void theDiscStandsClearInANarrowWindow(VehicleScene scene) {
+    private static void theGaugeStandsClearInANarrowWindow(VehicleScene scene) {
         scene.input.give(Map.of(EMPTY_SLOT, ItemStack.EMPTY));
         scene.change(level ->
                 scene.input
@@ -300,7 +300,7 @@ public final class VehicleSeatItemsClientGameTest implements FabricClientGameTes
                 scene.check(
                         client.player.getOffhandItem().is(Items.TORCH),
                         "He holds no torch in his other hand");
-                scene.check("0".equals(disc(client)), "The small window shows no speed disc");
+                scene.check("0".equals(gaugeSpeed(client)), "The small window shows no gauge");
                 client.gui.hud.getChat().clearMessages(false);
             });
             // At the real size of the window: the HUD must not be laid out for another one.

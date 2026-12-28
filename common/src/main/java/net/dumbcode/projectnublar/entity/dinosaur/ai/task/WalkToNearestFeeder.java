@@ -146,6 +146,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
             if (this.walkTry.hasFailed(entity, this.target)) {
                 entity.failedGoals().addFeeder(this.target, entity.level().getGameTime());
             }
+            NeedLook.end(entity, this.target);
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
         }
         this.target = null;

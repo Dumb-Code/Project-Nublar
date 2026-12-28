@@ -253,7 +253,11 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
         return egg;
     }
 
+    /** Shows and plays the break. The roll and the Cracked Artificial Egg are not its work. */
     private void breakEgg(ServerLevel server, ItemStack syringe) {
+        if (replaying()) {
+            return;
+        }
         var bits = PlacedEggEntity.shellBits(speciesOf(syringe));
         var side = getBlockState().getValue(MachineBlock.FACING).getCounterClockWise();
         double x = worldPosition.getX() + 0.5 + side.getStepX() * 0.5;
@@ -269,7 +273,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     /** Plays a state event at the master and counts it for the server GameTests. */
     @Override
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
-        if (event == null || !(level instanceof ServerLevel)) {
+        if (event == null || replaying() || !(level instanceof ServerLevel)) {
             return;
         }
         super.playStateSound(event);
@@ -333,7 +337,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     @Override
     public void setChanged() {
         super.setChanged();
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel)) {
             return;
         }
         ItemStack input = getItem(SLOT_SYRINGE);
@@ -355,7 +359,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
         if (pickup || changed) {
             // Consuming the last syringe happens after the output fills, at zero progress.
             if (pickup || task.progressTicks() > 0 || (!occupied && lastClock.running())) {
-                resetPlatform(server.getGameTime(), occupied || readyAfterIntake());
+                resetPlatform(ruleTime(), occupied || readyAfterIntake());
             }
             task.restartPrint();
         }
@@ -455,6 +459,18 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
             // A config reload changed the cost: a run that cannot pay it pauses with its progress.
             markRulesDirty();
         }
+        if (!replaying()) {
+            // This is look, which the first live tick after a replay settles.
+            movePose(now);
+        }
+    }
+
+    @Override
+    protected void poseInWait(long now) {
+        movePose(now);
+    }
+
+    private void movePose(long now) {
         RunClock clock = clock(EggPrinterMachine.PRINT_TASK);
         boolean printing = live();
         EggShow next = display(printing);
@@ -504,6 +520,11 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
         lastClock = clock;
         show = next;
         species = type;
+    }
+
+    @Override
+    protected void afterReplay(ServerLevel level) {
+        poseReady = false;
     }
 
     private EggShow display(boolean printing) {

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.ghost.GhostTextures;
 import net.dumbcode.projectnublar.client.vehicle.VehicleBonesTest.Drawing;
 import net.dumbcode.projectnublar.client.vehicle.VehicleBonesTest.Pass;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -17,13 +18,14 @@ import net.dumbcode.projectnublar.entity.vehicle.VehiclePartItem.Part;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Which part a player sees see-through, and that the ghost pass draws that part only. */
+/** Which part a player sees see-through, in which colour, and that the ghost pass draws it only. */
 class GhostPartTest {
     private static final VehicleSpec JEEP = VehicleSpec.JEEP;
     private static final VehicleSpec TRUCK = VehicleSpec.TRUCK;
@@ -32,10 +34,20 @@ class GhostPartTest {
     private static final int TRUCK_CAB = 7;
     private static final int TRUCK_DECK = 8;
     private static final int CAB_WITH_NO_DOOR = 0b11_1111_1111;
+    private static final int ORANGE = 0xFF891C;
+    private static final int RED = 0xFF5555;
 
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+        for (String name : List.of("jeep_roll_bar", "truck_fmtv")) {
+            GhostTextures.withNoGame(texture(name), ORANGE);
+            GhostTextures.withNoGame(texture(name), RED);
+        }
+    }
+
+    private static Identifier texture(String name) {
+        return Constants.modLoc("textures/entity/vehicle/" + name + ".png");
     }
 
     @Test
@@ -83,10 +95,24 @@ class GhostPartTest {
     /** Sneak with the Wrench takes a part off, and the wheel in the other hand gets no turn. */
     @Test
     void noGhostFromTheOtherHandWhileTheWrenchTakesAPartOff() {
-        assertNull(GhostPart.firstToGoOn(null, true, Part.WHEEL));
-        assertEquals(Part.WHEEL, GhostPart.firstToGoOn(null, false, Part.WHEEL));
-        assertEquals(Part.CAB, GhostPart.firstToGoOn(Part.CAB, false, Part.WHEEL));
-        assertNull(GhostPart.firstToGoOn(null, false, null));
+        assertNull(GhostPart.firstToGoOn(null, true, Part.WHEEL, false));
+        assertEquals(Part.WHEEL, GhostPart.firstToGoOn(null, false, Part.WHEEL, false));
+        assertEquals(Part.CAB, GhostPart.firstToGoOn(Part.CAB, false, Part.WHEEL, false));
+        assertNull(GhostPart.firstToGoOn(null, false, null, false));
+    }
+
+    /**
+     * A main hand with no part gets in, dyes the Jeep or changes its roof, so the off hand has no
+     * turn. A door in the main hand goes on.
+     */
+    @Test
+    void aDoorInTheOffHandHasNoGhostOnACompleteVehicle() {
+        boolean complete = JEEP.isComplete(JEEP.requiredParts());
+        Part door = Part.JEEP_DOOR;
+        assertNull(GhostPart.firstToGoOn(null, false, door, complete));
+        assertEquals(door, GhostPart.firstToGoOn(door, false, null, complete));
+        boolean noSeats = JEEP.isComplete(0b1_1111);
+        assertEquals(door, GhostPart.firstToGoOn(null, false, door, noSeats));
     }
 
     @Test
@@ -104,6 +130,39 @@ class GhostPartTest {
         assertEquals(
                 VehicleBonesTest.CAB,
                 ghost(new Drawing(VehicleKind.TRUCK, "truck_fmtv"), BODY, TRUCK_CAB));
+    }
+
+    @Test
+    void aPartOutOfOrderHasNoGhost() {
+        assertEquals(NONE, next(TRUCK, BODY, Part.SEATS, 0.0, 0.0), "no cab yet");
+        assertEquals(NONE, next(TRUCK, BODY, Part.TRUCK_DOOR, 0.0, 1.8), "no cab yet");
+        assertEquals(NONE, next(JEEP, BODY, Part.SEATS, 0.0, 0.0), "no wheel yet");
+    }
+
+    @Test
+    void theSeatsHaveAGhost() throws IOException {
+        assertEquals(5, next(JEEP, 0b1_1111, Part.SEATS, 0.0, 0.0));
+        assertEquals(9, next(TRUCK, BODY | 1 << TRUCK_CAB, Part.SEATS, 0.0, 0.0));
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        assertEquals(
+                List.of(pass("jeep_roll_bar", ORANGE)),
+                jeep.passes(layer(jeep), frame(0b1_1111, 5)));
+    }
+
+    /**
+     * A cab under a low ceiling is still the next part, so it shows, in red. {@code
+     * VehicleBuild.hasRoomFor} gives the answer to the click and to the ghost, and the GameTest
+     * {@code aCabDoesNotGoOnUnderALowBeam} asks it in a level.
+     */
+    @Test
+    void theGhostIsRedWhereTheClickWouldSayNoRoom() throws IOException {
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        EntityRenderState frame = frame(BODY, TRUCK_CAB);
+        frame.addGeckolibData(VehicleRenderKeys.GHOST_BLOCKED, true);
+        assertEquals(List.of(pass("truck_fmtv", RED)), truck.passes(layer(truck), frame));
+
+        frame.addGeckolibData(VehicleRenderKeys.GHOST_BLOCKED, false);
+        assertEquals(List.of(pass("truck_fmtv", ORANGE)), truck.passes(layer(truck), frame));
     }
 
     /** The doors hang on the cab in the model, but the click with a cab puts none on. */
@@ -179,17 +238,16 @@ class GhostPartTest {
     }
 
     @Test
-    void theGhostIsDrawnOnceAtAThirdOfItsOpacity() throws IOException {
+    void theGhostIsDrawnOnceInOrangeAtHalfOpacity() throws IOException {
         Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
-        List<Pass> passes = jeep.passes(layer(jeep), frame(BODY, 3));
-
-        assertEquals(1, passes.size());
         assertEquals(
-                RenderTypes.entityTranslucent(
-                        Constants.modLoc("textures/entity/vehicle/jeep_roll_bar.png")),
-                passes.getFirst().type());
-        // 34 % of 255 is 86.
-        assertEquals(0x56FFFFFF, passes.getFirst().colour());
+                List.of(pass("jeep_roll_bar", ORANGE)), jeep.passes(layer(jeep), frame(BODY, 3)));
+    }
+
+    /** The mixed texture has the colour. It is drawn in white, and 50 % of 255 is 127. */
+    private static Pass pass(String name, int colourRgb) {
+        Identifier mixed = GhostTextures.withNoGame(texture(name), colourRgb);
+        return new Pass(RenderTypes.entityTranslucent(mixed), 0x7FFFFFFF);
     }
 
     @Test

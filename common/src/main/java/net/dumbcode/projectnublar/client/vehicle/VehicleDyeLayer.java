@@ -99,7 +99,7 @@ final class VehicleDyeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRe
                 DETAILS_ORDER,
                 number,
                 VehiclePaint.colour(paint, VehiclePaint.Zone.NUMBER));
-        // The colour stays while the seats are off, but a pass would draw nothing then.
+        // With the seats off a pass would draw nothing.
         int parts = pass.getOrDefaultGeckolibData(VehicleRenderKeys.PARTS, NO_PARTS);
         if ((parts & seatsPart) != 0) {
             paint(

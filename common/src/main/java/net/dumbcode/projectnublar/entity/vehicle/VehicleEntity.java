@@ -74,6 +74,11 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /** The synced bit of a car radio that plays. The server writes it. */
     public static final int RADIO_ON = 131_072;
 
+    /**
+     * The synced bit of a winch motor that a click from outside has started. The server writes it.
+     */
+    public static final int WINCH_MOTOR = 1 << 19;
+
     /** The entity event of a rider who gets in or out on the left. */
     public static final byte EVENT_DOOR_LEFT = 64;
 
@@ -383,7 +388,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /**
      * Returns whether a state bit is on.
      *
-     * @param bit one of the driver bits, {@link #LIGHTS}, {@link #WINCH_PULL} or {@link #RADIO_ON}
+     * @param bit one of the driver bits, {@link #LIGHTS}, {@link #WINCH_PULL}, {@link #RADIO_ON} or
+     *     {@link #WINCH_MOTOR}
      */
     public boolean flag(int bit) {
         return (flags() & bit) != 0;
@@ -663,6 +669,10 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         super.onSyncedDataUpdated(accessor);
         if (PARTS.equals(accessor)) {
             placeSections();
+        } else if (WINCH_BLOCK.equals(accessor)
+                || WINCH_ENTITY.equals(accessor)
+                || WINCH_HOLDER.equals(accessor)) {
+            VehicleWinch.noteHook(this);
         }
     }
 
@@ -686,7 +696,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
         if (!level().isClientSide()) {
-            VehicleWinch.comeLoose(this);
+            VehicleWinch.goesAway(this);
             riders.dot.hide(this);
             sections.discard();
         }
@@ -721,6 +731,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (client) {
             VehicleClientHooks.tick.accept(this);
         } else {
+            VehicleDeck.carryAnimals(this);
             exactPose.tick(this);
         }
     }
@@ -787,10 +798,12 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     /**
      * Forgets the way since the last tick, points the car along its new yaw and takes the sections
-     * along at once: where no chunk ticks, no later tick would do it.
+     * along at once: where no chunk ticks, no later tick would do it. Nobody on the deck comes
+     * along.
      */
     private void relocated() {
         pressedUpTo = null;
+        deck.startWayAt(this);
         car.faceYaw(getYRot());
         placeSections();
     }
@@ -879,7 +892,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     @Override
     public ItemStack getPickResult() {
-        return new ItemStack(kind.bodyItem());
+        return new ItemStack(
+                isComplete() ? VehicleBuild.finishedItem(kind, variation()) : kind.bodyItem());
     }
 
     // ---- Fixed answers. Vanilla's own fit for isPushable, canBeCollidedWith and maxUpStep:

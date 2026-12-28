@@ -40,6 +40,9 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
     /** The plant is eaten, and the animal has not looked for the next one yet. */
     private boolean seeksNext;
 
+    /** The looks since the last bite of a first choice that gave the animal nothing. */
+    private int emptyScans;
+
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return WalkToPlant.MEMORY_REQUIREMENTS;
@@ -53,12 +56,34 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         BrainUtil.setMemory(animal, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(plant));
     }
 
+    /**
+     * Returns how many looks in a row gave the animal nothing. Only a bite of its first choice sets
+     * them back, because it can see leaves behind a fence all the time.
+     */
+    int emptyScans() {
+        return this.emptyScans;
+    }
+
+    /** Counts a look that found no plant, or a plant that the animal could not get to. */
+    void countEmptyScan() {
+        this.emptyScans++;
+    }
+
     /** Forgets the plant, and the look at it ends. */
     void forgetPlant(E animal) {
         NeedLook.end(animal, this.plant);
         this.food = null;
         this.plant = null;
         this.seeksNext = false;
+    }
+
+    /**
+     * Returns whether the plant still stands: another animal can eat it first. One in a chunk that
+     * is not loaded counts as gone. There must be a plant.
+     */
+    boolean isPlantThere(E animal) {
+        return animal.level().isLoaded(this.plant)
+                && animal.level().getBlockState(this.plant).is(this.food.blocks());
     }
 
     /** Returns whether the place of the plant is in eating reach. There must be a plant. */
@@ -80,17 +105,28 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         return animal.bodyBoxInWorld().distanceToSqr(column) <= reach * reach;
     }
 
+    /** Forgets a plant that is gone, and one that the animal has moved away from. */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
-        return this.plant != null && !animal.isInterrupted() && this.isFoodInReach(animal, 0);
+        if (this.plant == null || animal.isInterrupted()) {
+            return false;
+        }
+        if (this.isFoodInReach(animal, 0)) {
+            return true;
+        }
+        this.forgetPlant(animal);
+        return false;
     }
 
-    /** Another animal can eat the plant first. The look for the next one does not end the meal. */
+    @Override
+    BlockPos foodPos() {
+        return this.plant;
+    }
+
+    /** The look for the next plant does not end the meal. */
     @Override
     boolean isFoodInReach(E animal, double slack) {
-        return this.seeksNext
-                || animal.level().getBlockState(this.plant).is(this.food.blocks())
-                        && this.isInReach(animal, slack);
+        return this.seeksNext || this.isInReach(animal, slack) && this.isPlantThere(animal);
     }
 
     @Override
@@ -100,6 +136,9 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
             return;
         }
         DinoNeedsUtils.feedAmount(animal, this.food.points());
+        if (this.food.afterEmptyScans() == 0) {
+            this.emptyScans = 0;
+        }
         ServerLevel level = (ServerLevel) animal.level();
         if (level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             takeAway(level, animal, this.plant);
@@ -168,9 +207,11 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         }
     }
 
+    /** The plant goes too when no clip began: the animal looks for one again. */
     @Override
     protected void stop(E animal) {
         super.stop(animal);
+        this.forgetPlant(animal);
         BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
     }
 

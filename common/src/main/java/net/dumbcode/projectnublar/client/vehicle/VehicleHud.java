@@ -1,25 +1,27 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
-import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.util.Util;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What a rider reads on the screen: the list of his keys while the vehicle stands, and for the
- * driver his speed in a small dark disc in the lower right corner. Both go away while a screen is
- * open and with their settings.
+ * driver the gauge in the lower right corner ({@link GaugeLayout}). Both go away while a screen is
+ * open and with their settings. Who carries the hook of a winch reads its line ({@link WinchHud});
+ * the server takes the hook from him when he gets in, so he never has both.
  *
  * <p>Each loader draws {@link #extract} as a HUD layer above the hotbar ({@link #LAYER_ID}). So the
  * chat, the boss bars and the subtitles are drawn over it, never under it. Client thread only.
@@ -30,31 +32,8 @@ public final class VehicleHud {
 
     private static final int WHITE = 0xFFFFFFFF;
 
-    /** The middle of the disc, from the right and from the lower edge, in GUI pixels. */
-    static final int DISC_INSET = 26;
-
-    static final int DISC_RADIUS = 20;
-    private static final int DISC_COLOUR = 0xD913161B;
-    private static final int RIM_COLOUR = 0xFFB7BDC2;
-
-    /** The digits are drawn at this scale; they are 7 pixels high in the font. */
-    private static final int DIGIT_SCALE = 2;
-
-    private static final int DIGIT_HEIGHT = 7;
-
-    /** The disc cannot change, so its rows are worked out once. */
-    private static final List<Strip> DISC = disc();
-
     /** Lines of this age are made anew, in case a key has changed while the HUD was hidden. */
     private static final int LIST_LIFE_TICKS = 20;
-
-    /** Half of vanilla's hotbar, and the slot for the other hand beside it, in GUI pixels. */
-    private static final int HALF_HOTBAR = 91;
-
-    private static final int OTHER_HAND_SLOT = 29;
-
-    /** The hotbar with its frame for the chosen slot. */
-    private static final int HOTBAR_HEIGHT = 23;
 
     /**
      * A vehicle that goes less than this in a tick stands, in blocks. The place of a parked one can
@@ -85,27 +64,32 @@ public final class VehicleHud {
     /** The width of the widest of the lines. */
     private static int listWidth;
 
-    /** The number in the disc. */
-    private static int shownSpeed;
+    /** What the driver's client knows of his vehicle, and what his gauge shows of it. */
+    private static final Dashboard.Car car = new Dashboard.Car();
 
-    private static Component speedText = Component.literal("0");
+    private static final Dashboard dashboard = new Dashboard();
+
+    /** The gauge of the running ride, or null while the player drives nothing. */
+    private static @Nullable GaugeLayout gauge;
 
     private VehicleHud() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * Draws the layer, for the rider of a vehicle.
+     * Draws the layer, for the rider of a vehicle and for who carries a hook.
      *
      * @param graphics the HUD's graphics
      * @param deltaTracker the time of the frame
      */
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        WinchHud.draw(graphics);
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || !(player.getVehicle() instanceof VehicleEntity vehicle)) {
             vehicleId = 0;
             lines = List.of();
+            gauge = null;
             return;
         }
 
@@ -113,6 +97,9 @@ public final class VehicleHud {
         if (minecraft.gui.screen() != null || minecraft.gui.hud.isHidden()) {
             // The screen can be the one that changes a key or the language.
             lines = List.of();
+            if (gauge != null) {
+                gauge.forgetTexts();
+            }
             return;
         }
 
@@ -123,12 +110,12 @@ public final class VehicleHud {
             lines = List.of();
         }
         if (showsSpeed(seat, VehicleConfig.looks().speedDisplay())) {
-            CarState car = vehicle.car();
             // A vehicle with a player in it moves on in a frozen game.
-            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
-            int up = lift(graphics.guiWidth(), player.getMainArm());
-            int speed = wholeSpeed(Mth.lerp(partialTick, car.oldSpeed, car.speed));
-            drawSpeed(graphics, up, minecraft.font, speed);
+            car.read(vehicle, deltaTracker.getGameTimeDeltaPartialTick(true));
+            Dashboard.of(car, dashboard);
+            drawGauge(graphics, vehicle);
+        } else {
+            gauge = null;
         }
     }
 
@@ -155,30 +142,12 @@ public final class VehicleHud {
             vehicleId = id;
             movedAt = tick - KeyList.STILL_TICKS;
             lines = List.of();
+            gauge = null;
         }
         if (way > STILL_WAY) {
             movedAt = tick;
         }
         return tick - movedAt;
-    }
-
-    /**
-     * Returns by how much the disc stands higher than usual, in GUI pixels. In a narrow window the
-     * slot for the other hand of a left-handed player would lie under it.
-     *
-     * @param guiWidth the width of the window in GUI pixels
-     * @param mainArm the main hand of the player; the other hand's slot is on the opposite side
-     */
-    static int lift(int guiWidth, HumanoidArm mainArm) {
-        int hotbarEnd = guiWidth / 2 + HALF_HOTBAR;
-        if (mainArm == HumanoidArm.LEFT) {
-            hotbarEnd += OTHER_HAND_SLOT;
-        }
-        if (hotbarEnd <= guiWidth - DISC_INSET - DISC_RADIUS) {
-            return 0;
-        }
-        int freeUnderDisc = DISC_INSET - DISC_RADIUS - 1;
-        return HOTBAR_HEIGHT + 1 - freeUnderDisc;
     }
 
     // ---- The list of the keys ----
@@ -216,10 +185,10 @@ public final class VehicleHud {
         return widest;
     }
 
-    // ---- The speed ----
+    // ---- The gauge ----
 
     /**
-     * Returns whether a rider sees the disc.
+     * Returns whether a rider sees the gauge.
      *
      * @param seat his seat; 0 is the driver's
      * @param wanted the setting "speed_display"
@@ -228,80 +197,54 @@ public final class VehicleHud {
         return seat == 0 && wanted;
     }
 
-    /** Returns the number that the driver reads for a speed; reverse has no sign. */
-    static int wholeSpeed(double blocksPerSecond) {
-        return (int) Math.round(Math.abs(blocksPerSecond));
+    private static void drawGauge(GuiGraphicsExtractor graphics, VehicleEntity vehicle) {
+        Font font = Minecraft.getInstance().font;
+        if (gauge == null) {
+            gauge = new GaugeLayout(font);
+        }
+        gauge.fit(vehicle.kind(), graphics.guiWidth(), graphics.guiHeight());
+        gauge.show(dashboard, Util.getMillis(), vehicle.tickCount, MotionSettings.reducedMotion());
+        for (int i = 0; i < gauge.size(); i++) {
+            draw(graphics, font, gauge.item(i));
+        }
     }
 
-    private static void drawSpeed(GuiGraphicsExtractor graphics, int up, Font font, int speed) {
-        if (speed != shownSpeed) {
-            shownSpeed = speed;
-            speedText = Component.literal(Integer.toString(speed));
+    private static void draw(GuiGraphicsExtractor graphics, Font font, GaugeLayout.Item item) {
+        GaugeLayout.Sprite sprite = item.sprite;
+        if (sprite == null) {
+            write(graphics, font, item);
+        } else if (sprite.frames() == 1) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    sprite.id(),
+                    item.x,
+                    item.y,
+                    item.width,
+                    item.height);
+        } else {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    sprite.id(),
+                    sprite.width(),
+                    sprite.height(),
+                    sprite.frameX(item.frame),
+                    sprite.frameY(item.frame),
+                    item.x,
+                    item.y,
+                    item.width,
+                    item.height);
         }
-        int x = graphics.guiWidth() - DISC_INSET;
-        int y = graphics.guiHeight() - DISC_INSET - up;
-        for (int i = 0; i < DISC.size(); i++) {
-            Strip strip = DISC.get(i);
-            graphics.fill(
-                    x + strip.left, y + strip.top, x + strip.right, y + strip.bottom, strip.colour);
-        }
+    }
 
-        // The width in the font ends with the gap after the last digit, one pixel wide.
-        int half = (font.width(speedText) - 1) * DIGIT_SCALE / 2;
+    private static void write(GuiGraphicsExtractor graphics, Font font, GaugeLayout.Item item) {
+        if (item.scale == 1) {
+            graphics.text(font, item.text, item.x, item.y, item.colour, false);
+            return;
+        }
         graphics.pose().pushMatrix();
-        graphics.pose().translate(x - half, y - DIGIT_HEIGHT * DIGIT_SCALE / 2);
-        graphics.pose().scale(DIGIT_SCALE);
-        graphics.text(font, speedText, 0, 0, WHITE, false);
+        graphics.pose().translate(item.x, item.y);
+        graphics.pose().scale(item.scale);
+        graphics.text(font, item.text, 0, 0, item.colour, false);
         graphics.pose().popMatrix();
-    }
-
-    /**
-     * One filled rectangle of the disc, seen from its middle pixel. The right and the lower edge do
-     * not belong to it.
-     */
-    record Strip(int left, int top, int right, int bottom, int colour) {}
-
-    /**
-     * Returns the disc as rectangles that do not overlap: a dark inside and a rim one pixel wide.
-     * Rows that look the same are one rectangle.
-     */
-    static List<Strip> disc() {
-        List<Strip> strips = new ArrayList<>();
-        int top = -DISC_RADIUS;
-        while (top <= DISC_RADIUS) {
-            int outer = halfWidth(top);
-            int inner = halfInside(top);
-            int bottom = top + 1;
-            while (halfWidth(bottom) == outer && halfInside(bottom) == inner) {
-                bottom++;
-            }
-            if (inner < 0) {
-                strips.add(new Strip(-outer, top, outer + 1, bottom, RIM_COLOUR));
-            } else {
-                strips.add(new Strip(-outer, top, -inner, bottom, RIM_COLOUR));
-                strips.add(new Strip(-inner, top, inner + 1, bottom, DISC_COLOUR));
-                strips.add(new Strip(inner + 1, top, outer + 1, bottom, RIM_COLOUR));
-            }
-            top = bottom;
-        }
-        return List.copyOf(strips);
-    }
-
-    /** Returns how far a row of the disc reaches to each side of its middle; −1 = no pixel. */
-    private static int halfWidth(int row) {
-        if (Math.abs(row) > DISC_RADIUS) {
-            return -1;
-        }
-        // Almost half a pixel more than the radius makes a rounder circle.
-        int square = DISC_RADIUS * (DISC_RADIUS + 1) - row * row;
-        return (int) Math.round(Math.sqrt(square));
-    }
-
-    /**
-     * Returns how far the dark inside of a row reaches; −1 = the row is rim only. A pixel of the
-     * inside has a pixel of the disc on every side, so the rim is closed.
-     */
-    private static int halfInside(int row) {
-        return Math.min(halfWidth(row) - 1, halfWidth(Math.abs(row) + 1));
     }
 }

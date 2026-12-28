@@ -13,6 +13,8 @@ import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
 
 /** A hungry animal eats from a stack of food on the ground, one item with each bite ({@link RoundMeal}). */
 public class Eat<E extends Dinosaur> extends RoundMeal<E> {
@@ -31,6 +33,7 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     /** Two scans of the sensor that finds food on the ground, one in each 20 ticks. */
     private static final int NEXT_BITE_TICKS = 40;
 
+    private final HeldPlace place = new HeldPlace();
     private ItemEntity foodItem;
 
     @Override
@@ -61,6 +64,27 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
         return this.foodItem.isAlive() && !stack.isEmpty()
                 && DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), stack.getItem().getDescriptionId())
                 && inReach(dinosaur, this.foodItem, slack);
+    }
+
+    @Override
+    BlockPos foodPos() {
+        return this.foodItem.blockPosition();
+    }
+
+    /** No walk to the item is set while the animal eats, so the meal holds its place itself. */
+    @Override
+    protected void tick(E dinosaur) {
+        super.tick(dinosaur);
+        this.place.hold(dinosaur, new EntityTracker(this.foodItem, false));
+    }
+
+    /** Without a clip the walk to the item goes on, and it sets its target again. */
+    @Override
+    protected void stop(E dinosaur) {
+        if (!dinosaur.isEating()) {
+            this.place.leave(dinosaur);
+        }
+        super.stop(dinosaur);
     }
 
     @Override

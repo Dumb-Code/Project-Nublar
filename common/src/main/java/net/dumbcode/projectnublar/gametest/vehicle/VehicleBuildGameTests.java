@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.TruckEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleBuild;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -45,7 +46,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The GameTests of building a vehicle and taking it back: parts, Wrench and dye (F4.3). The hits
- * are in {@link VehicleHitGameTests}, which uses the helpers below that are not private.
+ * are in {@link VehicleHitGameTests} and the finished vehicles of the creative tab in {@link
+ * VehicleCreativeGameTests}; both use the helpers below that are not private.
  *
  * <p>The part bits: 0 the body; Jeep 1 to 4 the wheels (front left, rear left, front right, rear
  * right), 5 the seats, 6 the left door, 7 the right one; truck 1 to 6 the wheels (front, middle and
@@ -62,7 +64,7 @@ public final class VehicleBuildGameTests {
     static final Vec3 BESIDE = new Vec3(18.5, 1.0, 12.5);
 
     private static final String PART_FIRST = "message.projectnublar.vehicle.part_first";
-    private static final String NO_ROOM = "message.projectnublar.vehicle.no_room";
+    static final String NO_ROOM = "message.projectnublar.vehicle.no_room";
     private static final String NO_PLACE = "message.projectnublar.vehicle.no_place";
     private static final String WRONG_DOOR = "message.projectnublar.vehicle.wrong_door";
 
@@ -332,7 +334,8 @@ public final class VehicleBuildGameTests {
 
     /**
      * The beam is 2 blocks above the ground, the chassis 1.9 blocks high and the cab 3.81. The deck
-     * makes the truck no higher, so it goes on there.
+     * makes the truck no higher, so it goes on there. The see-through cab asks {@code hasRoomFor}
+     * too, for its red.
      */
     public static void aCabDoesNotGoOnUnderALowBeam(GameTestHelper helper) {
         VehicleEntity truck = body(helper, VehicleKind.TRUCK, TRUCK_PLACE);
@@ -343,9 +346,14 @@ public final class VehicleBuildGameTests {
         hold(player.player(), VehicleInit.TRUCK_CAB.get(), 1);
         assertRefused(helper, player.player(), truck, 0.0, 0.0);
         assertLastText(helper, player, Component.translatable(NO_ROOM));
+        int withCab = 0b1_1000_0001;
+        helper.assertFalse(
+                VehicleBuild.hasRoomFor(truck, truck.variation(), withCab), "room under the beam");
 
         fill(helper, new BlockPos(9, 3, 14), new BlockPos(15, 3, 14), Blocks.AIR);
-        assertPlaced(helper, player.player(), truck, 0.0, 0.0, 0b1_1000_0001);
+        helper.assertTrue(
+                VehicleBuild.hasRoomFor(truck, truck.variation(), withCab), "no room in the open");
+        assertPlaced(helper, player.player(), truck, 0.0, 0.0, withCab);
         helper.succeed();
     }
 
@@ -803,7 +811,7 @@ public final class VehicleBuildGameTests {
      * A survival player whose texts can be read. The test server starts every connected player in
      * creative mode, in which no part and no dye is ever used up.
      */
-    private static VehicleTestRig.Connected connected(GameTestHelper helper) {
+    static VehicleTestRig.Connected connected(GameTestHelper helper) {
         VehicleTestRig.Connected connected =
                 VehicleTestRig.connectedPlayer(helper, BlockPos.containing(BESIDE));
         connected.player().setGameMode(GameType.SURVIVAL);
@@ -812,22 +820,22 @@ public final class VehicleBuildGameTests {
         return connected;
     }
 
-    private static void look(Player player, float yaw, float pitch) {
+    static void look(Player player, float yaw, float pitch) {
         player.setYRot(yaw);
         player.setXRot(pitch);
     }
 
-    private static void hold(Player player, Item item, int count) {
+    static void hold(Player player, Item item, int count) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, count));
     }
 
     /** Uses the item in his hand on the block that he looks at. */
-    private static InteractionResult useAhead(Player player) {
+    static InteractionResult useAhead(Player player) {
         return player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
     }
 
     /** Clicks a vehicle one block above the ground, at a place in the vehicle's own frame. */
-    private static InteractionResult click(
+    static InteractionResult click(
             Player player, VehicleEntity vehicle, double forward, double left) {
         float yaw = vehicle.getYRot();
         Vec3 place =
@@ -897,12 +905,12 @@ public final class VehicleBuildGameTests {
         return truck;
     }
 
-    private static List<VehicleEntity> vehicles(GameTestHelper helper) {
+    static List<VehicleEntity> vehicles(GameTestHelper helper) {
         return helper.getLevel()
                 .getEntitiesOfClass(VehicleEntity.class, helper.getBounds(), Entity::isAlive);
     }
 
-    private static VehicleEntity theOnlyVehicle(GameTestHelper helper) {
+    static VehicleEntity theOnlyVehicle(GameTestHelper helper) {
         List<VehicleEntity> found = vehicles(helper);
         helper.assertValueEqual(found.size(), 1, "vehicles in the test");
         return found.getFirst();
@@ -942,7 +950,7 @@ public final class VehicleBuildGameTests {
 
     // ---- The world ----
 
-    private static void fill(GameTestHelper helper, BlockPos from, BlockPos to, Block block) {
+    static void fill(GameTestHelper helper, BlockPos from, BlockPos to, Block block) {
         BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos, block));
     }
 
@@ -998,7 +1006,7 @@ public final class VehicleBuildGameTests {
                 Integer.toBinaryString(vehicle.parts()), Integer.toBinaryString(expected), "parts");
     }
 
-    private static void assertHeld(GameTestHelper helper, Player player, Item item, int count) {
+    static void assertHeld(GameTestHelper helper, Player player, Item item, int count) {
         ItemStack held = player.getMainHandItem();
         helper.assertTrue(
                 held.is(item) && held.getCount() == count,
@@ -1051,7 +1059,7 @@ public final class VehicleBuildGameTests {
     }
 
     /** Checks the last text above the hotbar, and forgets it. */
-    private static void assertLastText(
+    static void assertLastText(
             GameTestHelper helper, VehicleTestRig.Connected player, Component expected) {
         List<Component> texts = texts(player);
         helper.assertTrue(
@@ -1078,7 +1086,7 @@ public final class VehicleBuildGameTests {
         }
     }
 
-    private static List<ItemEntity> items(GameTestHelper helper) {
+    static List<ItemEntity> items(GameTestHelper helper) {
         return helper.getLevel()
                 .getEntitiesOfClass(ItemEntity.class, helper.getBounds(), Entity::isAlive);
     }

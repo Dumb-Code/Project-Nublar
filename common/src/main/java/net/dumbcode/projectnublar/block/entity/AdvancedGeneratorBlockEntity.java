@@ -118,7 +118,7 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
             case AdvancedGeneratorMenu.STARTING -> starting ? 1 : 0;
             case AdvancedGeneratorMenu.HELD -> held ? 1 : 0;
             case AdvancedGeneratorMenu.TRIP_SECONDS ->
-                    riding ? AdvancedGeneratorDisplay.tripSeconds(tripAtGameTime, gameTime()) : 0;
+                    riding ? AdvancedGeneratorDisplay.tripSeconds(tripAtGameTime, ruleTime()) : 0;
             default -> super.menuValue(index);
         };
     }
@@ -143,6 +143,11 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
+        // An unfinished generator is on no line, so it never waits for one.
+        if (AdvancedGeneratorBlock.isComplete(state) && !mayTick()) {
+            super.tick(level, pos, state, be);
+            return;
+        }
         boolean handoverReady = cellsChecked || takeHandover();
         if (handoverReady && !cellsChecked && level instanceof ServerLevel server) {
             cellsChecked = checkPartCells(server, state);
@@ -166,10 +171,6 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
             markForSave();
             markShown();
         }
-        if (starting && BreakerRule.engineStarts(now - stateGameTime)) {
-            changeBreaker(State.ON, now);
-        }
-        energyBeforeBurn = buffer().getEnergy();
         super.tick(level, pos, state, be);
         warnIfDue(level);
         // A push during the base tick can empty the pre-burn sample. The next sample will
@@ -177,6 +178,56 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
         if (energyBeforeBurn > 0 && buffer().getEnergy() == 0) {
             trackLight(now, isLit());
         }
+    }
+
+    @Override
+    protected void beforeBurn(long gameTime) {
+        if (starting && BreakerRule.engineStarts(gameTime - stateGameTime)) {
+            changeBreaker(State.ON, gameTime);
+        }
+        energyBeforeBurn = buffer().getEnergy();
+    }
+
+    @Override
+    public void replayTick(long gameTime) {
+        super.replayTick(gameTime);
+        // A live tick does this when it samples the energy to show.
+        trackLight(gameTime, energyBeforeBurn > 0 || isLit());
+    }
+
+    @Override
+    public long restTicks() {
+        return starting ? 0L : super.restTicks();
+    }
+
+    /** The engine start goes on where it stood: the click that it counts from moves too. */
+    @Override
+    protected void awayClockJumped(long ticks) {
+        if (starting) {
+            stateGameTime += ticks;
+            markForSave();
+            markShown();
+        }
+    }
+
+    @Override
+    public Readiness prepareReplay() {
+        var server = (ServerLevel) level;
+        if (!handoverChecked) {
+            var part = handoverSource(server);
+            if (part != null) {
+                takeSave(server, part);
+                // The contents are those of another core, which owed its time to another line.
+                skipAway(server.getGameTime());
+            } else if (!handoverChecked) {
+                return Readiness.WAIT;
+            }
+        }
+        cellsChecked = checkPartCells(server, getBlockState());
+        if (isRemoved()) {
+            return Readiness.GONE;
+        }
+        return cellsChecked ? Readiness.READY : Readiness.WAIT;
     }
 
     // The feed that starts a ride can also trip it. Wait for the next burn before warning.
@@ -225,9 +276,13 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
             return true;
         }
         var part = handoverSource(server);
-        if (part == null) {
-            return handoverChecked;
+        if (part != null) {
+            takeSave(server, part);
         }
+        return handoverChecked;
+    }
+
+    private void takeSave(ServerLevel server, AdvancedGeneratorPartBlockEntity part) {
         // The network counted no supply from the empty core. Keep its hold until the
         // first fuel tick asks the network to count the restored engine too.
         boolean networkHold = held;
@@ -249,7 +304,6 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
         held = networkHold;
         setChanged();
         markShown();
-        return true;
     }
 
     @Override
@@ -366,7 +420,11 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
         }
         long now = level.getGameTime();
         switch (BreakerRule.onClick(breakerState(), now - stateGameTime)) {
-            case START -> changeBreaker(State.STARTING, now);
+            case START -> {
+                changeBreaker(State.STARTING, now);
+                // The generator was off before this click, so it burns nothing for that time.
+                restartBurnClock();
+            }
             case STOP, CLEAR_TRIP -> changeBreaker(State.OFF, now);
             case NONE -> {}
         }
@@ -386,7 +444,7 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
             return;
         }
         switch (breakerState()) {
-            case ON -> changeBreaker(State.TRIPPED, gameTime());
+            case ON -> changeBreaker(State.TRIPPED, ruleTime());
             case OFF, STARTING -> held = true;
             case TRIPPED -> {}
         }
@@ -407,7 +465,7 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
         }
 
         super.setTripped(next == State.TRIPPED);
-        if (next == State.TRIPPED && level != null) {
+        if (next == State.TRIPPED && level != null && !replaying()) {
             sounds.playTrip(level, soundPos());
         }
         boolean on = next == State.ON || next == State.TRIPPED;
@@ -465,7 +523,7 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public void showTripIn(int ticks) {
-        long trip = gameTime() + ticks;
+        long trip = ruleTime() + ticks;
         if (tripAtGameTime == 0 || Math.abs(trip - tripAtGameTime) > TRIP_TIME_SLACK_TICKS) {
             tripAtGameTime = trip;
             markShown();
@@ -502,14 +560,17 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
     public void sendFe(int amountFe) {
         super.sendFe(amountFe);
         if (buffer().getEnergy() == 0) {
-            trackLight(gameTime(), isLit());
+            trackLight(ruleTime(), isLit());
         }
     }
 
     @Override
     protected int shownEnergyFe() {
+        if (isWaiting()) {
+            return super.shownEnergyFe();
+        }
         // The base samples here after burning and before deciding whether to send this tick.
-        trackLight(gameTime(), energyBeforeBurn > 0 || isLit());
+        trackLight(ruleTime(), energyBeforeBurn > 0 || isLit());
         return energyBeforeBurn;
     }
 
@@ -629,10 +690,6 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
             key += AdvancedGeneratorDisplay.tripSeconds(tripAtGameTime, gameTime);
         }
         return key ^ ((long) syncsRead() << Integer.SIZE);
-    }
-
-    private long gameTime() {
-        return level == null ? 0L : level.getGameTime();
     }
 
     /**

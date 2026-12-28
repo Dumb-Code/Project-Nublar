@@ -14,13 +14,14 @@ import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The GameTests of the winch (F4.3): what the hook holds, the pull, the lift and the server's
- * guard.
+ * The GameTests of the winch (F4.3): how long the hook holds, the pull, the lift and the server's
+ * guard. A player on foot puts each hook on ({@link VehicleHookGameTests}).
  *
  * <p>A Jeep at yaw 0 looks to the south (+z). Its winch is 2.8 blocks ahead of its place and 0.8
  * above the ground. A hole has its bank at z 12, so row 1 behind the edge is z 12.
@@ -32,7 +33,16 @@ public final class VehicleWinchGameTests {
 
     static final BlockPos LOG = new BlockPos(12, 1, 17);
 
+    /** In a post or a trunk on a bank of 2 blocks, 5 blocks behind its edge. */
+    private static final BlockPos ON_THE_BANK = new BlockPos(12, 4, 17);
+
     static final float SOUTH = 0.0F;
+
+    /** The depth of a hole that is deeper than the 3 blocks of a low hook. */
+    private static final int DEEP = 5;
+
+    /** The cable lifts a Jeep by 1 block per second. */
+    private static final int TICKS_PER_BLOCK = 20;
 
     static final int SOFT_TOP = 2;
 
@@ -45,96 +55,30 @@ public final class VehicleWinchGameTests {
 
     // ---- The hook ----
 
-    /** One log is nearer but behind, and one is nearer but far to the side. */
-    public static void theWinchHooksTheNearestLogAheadAndNotOneBehind(GameTestHelper helper) {
-        VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 8));
-        helper.setBlock(new BlockPos(12, 1, 3), Blocks.OAK_LOG);
-        helper.setBlock(new BlockPos(16, 1, 13), Blocks.OAK_LOG);
-        helper.setBlock(new BlockPos(12, 1, 21), Blocks.OAK_LOG);
-        helper.setBlock(LOG, Blocks.OAK_LOG);
-        press(jeep, VehicleActionPayload.WINCH);
-        assertHookedOn(helper, jeep, LOG);
-        helper.succeed();
-    }
-
-    /** The log is 24.2 blocks from the winch, and one block nearer 23.2. The Jeep looks east. */
-    public static void noAnchorBeyondSixteenBlocks(GameTestHelper helper) {
-        VehicleEntity jeep =
-                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(5, 1, 12), -90.0F);
-        VehicleTestRig.mockDriver(helper, jeep);
-        BlockPos near = new BlockPos(31, 1, 12);
-        helper.setBlock(new BlockPos(32, 1, 12), Blocks.OAK_LOG);
-        helper.startSequence()
-                .thenExecute(() -> {
-                    press(jeep, VehicleActionPayload.WINCH);
-                    helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on from too far");
-                    helper.setBlock(near, Blocks.OAK_LOG);
-                })
-                .thenExecuteAfter(
-                        BETWEEN_KEYS,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, near);
-                        })
-                .thenSucceed();
-    }
-
-    /** A wall stands between the Jeep and the log. */
-    public static void theHookDoesNotGoThroughAWall(GameTestHelper helper) {
-        VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
-        helper.setBlock(LOG, Blocks.OAK_LOG);
-        fill(helper, new BlockPos(8, 1, 12), new BlockPos(16, 4, 12), Blocks.STONE);
-        press(jeep, VehicleActionPayload.WINCH);
-        helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on through the wall");
-        helper.succeed();
-    }
-
+    /** An empty hand on the front of a truck gets in, as anywhere on it. */
     public static void theTruckHasNoWinch(GameTestHelper helper) {
-        VehicleEntity truck =
-                VehicleTestRig.built(helper, VehicleKind.TRUCK, new BlockPos(12, 1, 12), SOUTH);
-        VehicleTestRig.mockDriver(helper, truck);
-        helper.setBlock(LOG, Blocks.OAK_LOG);
-        press(truck, VehicleActionPayload.WINCH);
-        helper.assertFalse(VehicleWinch.isHooked(truck), "a truck has a winch");
+        VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, MIDDLE, SOUTH);
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, NORTH_SIDE).player();
+        VehicleHookGameTests.click(helper, truck, player, truck.spec().nose(), 0.0);
+        helper.assertTrue(VehicleWinch.isOnBumper(truck), "a truck has a winch");
+        helper.assertValueEqual(truck.seatOf(player), 0, "his seat");
         helper.succeed();
     }
 
-    public static void onlyTheDriverCanHook(GameTestHelper helper) {
-        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, NORTH_SIDE, SOUTH);
-        helper.setBlock(LOG, Blocks.OAK_LOG);
-        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
-        VehicleTestRig.Connected passenger = VehicleTestRig.connectedPlayer(helper, MIDDLE);
-        jeep.setRider(1, passenger.player());
-        VehicleActionPayload key =
-                new VehicleActionPayload(jeep.getId(), VehicleActionPayload.WINCH);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            helper.assertValueEqual(jeep.seatOf(passenger.player()), 1, "his seat");
-                            key.handle(passenger.player());
-                            helper.assertFalse(
-                                    VehicleWinch.isHooked(jeep), "a passenger used the winch");
-                            key.handle(driver.player());
-                            assertHookedOn(helper, jeep, LOG);
-                        })
-                .thenSucceed();
-    }
-
-    /** The key again and a broken log: each takes the hook off. */
+    /** The key of the driver and a broken log: each takes the hook off. */
     public static void theCableLetsGoWhenTheLogIsBroken(GameTestHelper helper) {
         VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
         helper.setBlock(LOG, Blocks.OAK_LOG);
         helper.startSequence()
-                .thenExecute(() -> press(jeep, VehicleActionPayload.WINCH))
+                .thenExecute(() -> putOn(helper, jeep, LOG))
                 .thenExecuteAfter(
                         BETWEEN_KEYS,
                         () -> {
                             assertHookedOn(helper, jeep, LOG);
                             press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertFalse(VehicleWinch.isHooked(jeep), "the key again");
+                            helper.assertFalse(VehicleWinch.isHooked(jeep), "after the key");
+                            putOn(helper, jeep, LOG);
                         })
-                .thenExecuteAfter(BETWEEN_KEYS, () -> press(jeep, VehicleActionPayload.WINCH))
                 .thenExecuteAfter(
                         BETWEEN_KEYS,
                         () -> {
@@ -156,8 +100,7 @@ public final class VehicleWinchGameTests {
         helper.setBlock(log, Blocks.OAK_LOG);
         helper.startSequence()
                 .thenExecute(() -> {
-                    press(jeep, VehicleActionPayload.WINCH);
-                    assertHookedOn(helper, jeep, log);
+                    putOn(helper, jeep, log);
                     moveBack(jeep, 18.0);
                 })
                 .thenExecuteAfter(
@@ -184,6 +127,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         VehicleTestRig.Connected passenger = VehicleTestRig.connectedPlayer(helper, MIDDLE);
         jeep.setRider(1, passenger.player());
+        putOn(helper, jeep, LOG);
         helper.startSequence()
                 .thenExecuteAfter(
                         2,
@@ -191,8 +135,9 @@ public final class VehicleWinchGameTests {
                             VehicleExtras.action(
                                     jeep, passenger.player(), VehicleActionPayload.ROOF);
                             helper.assertValueEqual(jeep.variation(), SOFT_TOP, "the roof");
-                            VehicleExtras.action(jeep, driver.player(), VehicleActionPayload.WINCH);
                             assertHookedOn(helper, jeep, LOG);
+                            VehicleExtras.action(jeep, driver.player(), VehicleActionPayload.WINCH);
+                            helper.assertFalse(VehicleWinch.isHooked(jeep), "after his key");
                         })
                 .thenSucceed();
     }
@@ -206,8 +151,7 @@ public final class VehicleWinchGameTests {
         Vec3 tail = helper.absoluteVec(new Vec3(12.5, 1.8, 14.41));
         helper.startSequence()
                 .thenExecute(() -> {
-                    press(jeep, VehicleActionPayload.WINCH);
-                    helper.assertValueEqual(jeep.winchEntityId(), ahead.getId(), "the anchor");
+                    putOnTheTail(helper, jeep, ahead);
                     assertHookAt(helper, jeep, tail);
                     Vec3 place = ahead.position();
                     ahead.snapTo(place.x + 1.5, place.y, place.z + 0.5, SOUTH, 0.0F);
@@ -230,7 +174,8 @@ public final class VehicleWinchGameTests {
 
     // ---- The pull ----
 
-    public static void theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas(GameTestHelper helper) {
+    /** With a cable on a block: the gas, the motor, and neither of them. */
+    public static void theWinchPullBitIsOnOnlyWhileTheCarReels(GameTestHelper helper) {
         VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
         helper.setBlock(LOG, Blocks.OAK_LOG);
         helper.startSequence()
@@ -239,9 +184,11 @@ public final class VehicleWinchGameTests {
                         2,
                         () -> {
                             assertPulls(helper, jeep, false, "with no cable");
-                            VehicleTestRig.hold(jeep, 0);
-                            press(jeep, VehicleActionPayload.WINCH);
+                            VehicleTestRig.hold(jeep, CarInput.HANDBRAKE);
                         })
+                // A Jeep that rolls gives no hook.
+                .thenWaitUntil(() -> helper.assertValueEqual(jeep.car().speed, 0.0, "the speed"))
+                .thenExecuteAfter(2, () -> putOn(helper, jeep, LOG))
                 .thenExecuteAfter(
                         3,
                         () -> {
@@ -254,7 +201,19 @@ public final class VehicleWinchGameTests {
                             assertPulls(helper, jeep, true, "with gas");
                             VehicleTestRig.hold(jeep, 0);
                         })
-                .thenExecuteAfter(3, () -> assertPulls(helper, jeep, false, "after the gas"))
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            assertPulls(helper, jeep, false, "after the gas");
+                            VehicleReelGameTests.clickBumper(helper, jeep);
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            assertPulls(helper, jeep, true, "with the motor");
+                            VehicleReelGameTests.clickBumper(helper, jeep);
+                        })
+                .thenExecuteAfter(3, () -> assertPulls(helper, jeep, false, "after the motor"))
                 .thenSucceed();
     }
 
@@ -267,7 +226,7 @@ public final class VehicleWinchGameTests {
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
+                            putOn(helper, jeep, LOG);
                             VehicleTestRig.hold(jeep, CarInput.GAS);
                         })
                 .thenExecuteAfter(20, () -> at[0] = jeep.getZ())
@@ -285,7 +244,7 @@ public final class VehicleWinchGameTests {
                             helper.assertValueEqual(jeep.car().speed, 0.0, "the speed");
                             double left = helper.absoluteVec(Vec3.ZERO).z + 17.0 - nose(jeep);
                             helper.assertTrue(
-                                    left > -0.05 && left < 1.6, "the log is " + left + " ahead");
+                                    left > 0.3 && left < 1.6, "the log is " + left + " ahead");
                         })
                 .thenSucceed();
     }
@@ -295,7 +254,7 @@ public final class VehicleWinchGameTests {
         pullsOut(helper, 4, Blocks.OAK_FENCE);
     }
 
-    /** The trunk is 2 logs high: from the hole the Jeep only just sees its upper one. */
+    /** The trunk is 2 logs high, and the hook is on its upper one. */
     public static void theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk(GameTestHelper helper) {
         pullsOut(helper, 2, Blocks.OAK_LOG);
     }
@@ -310,9 +269,7 @@ public final class VehicleWinchGameTests {
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertTrue(
-                                    VehicleWinch.isHooked(jeep), "nothing holds the hook");
+                            putOn(helper, jeep, ON_THE_BANK);
                             VehicleTestRig.hold(jeep, CarInput.GAS);
                         })
                 .thenExecuteFor(
@@ -342,31 +299,25 @@ public final class VehicleWinchGameTests {
         bank(helper, 2);
         fill(helper, new BlockPos(12, 3, 14), new BlockPos(12, 7, 14), Blocks.OAK_LOG);
         VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
-        comesOut(helper, jeep, () -> helper.assertValueEqual(hookZ(helper, jeep), 14, "the row"));
+        comesOut(helper, jeep, 2, () -> putOn(helper, jeep, new BlockPos(12, 4, 14)));
     }
 
-    /** The fence is nearer. It is beside the way, but the Jeep could not come up to it. */
-    public static void aFenceAtTheEdgeIsPassedOverForATreeBehindIt(GameTestHelper helper) {
-        bank(helper, 2);
-        helper.setBlock(new BlockPos(14, 3, 12), Blocks.OAK_FENCE);
-        fill(helper, new BlockPos(12, 3, 17), new BlockPos(12, 7, 17), Blocks.OAK_LOG);
+    /** The trunk stands in the third row behind the edge, and the hook is on its second log. */
+    public static void theWinchPullsAJeepOutOfAHoleFiveDeepToAHookAtTheEdge(GameTestHelper helper) {
         VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
-        comesOut(helper, jeep, () -> helper.assertValueEqual(hookZ(helper, jeep), 17, "the row"));
+        comesOut(helper, jeep, DEEP, () -> putOn(helper, jeep, trunkAtTheDeepHole(helper)));
     }
 
-    /** From the hole the bank hides the low parts of the other Jeep, and the hook takes its top. */
-    public static void theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle(GameTestHelper helper) {
+    /** The hook is less than 2 blocks behind the edge: near enough for the end of the pull. */
+    public static void aHookOnTheTopFaceOfTheBankBringsTheJeepOnToIt(GameTestHelper helper) {
         bank(helper, 2);
-        VehicleEntity above =
-                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 3, 18), SOUTH);
         VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
-        comesOut(
-                helper,
-                jeep,
-                () -> helper.assertValueEqual(jeep.winchEntityId(), above.getId(), "the anchor"));
+        BlockPos top = new BlockPos(12, 2, 13);
+        Vec3 point = Vec3.atBottomCenterOf(helper.absolutePos(top)).add(0.0, 1.0, 0.4);
+        comesOut(helper, jeep, 2, () -> VehicleHookGameTests.putOn(helper, jeep, top, point));
     }
 
-    /** From here the hook is 3 blocks above the bank or higher. The Jeep must not climb to it. */
+    /** The hook is more than 3 blocks above the bank. The Jeep must not climb to it. */
     public static void aJeepThatIsOutDoesNotClimbTheTreeToItsHook(GameTestHelper helper) {
         bank(helper, 2);
         fill(helper, new BlockPos(12, 3, 17), new BlockPos(12, 8, 17), Blocks.OAK_LOG);
@@ -376,8 +327,9 @@ public final class VehicleWinchGameTests {
         comesOut(
                 helper,
                 jeep,
+                2,
                 () -> {
-                    helper.assertValueEqual(hookZ(helper, jeep), 17, "the row");
+                    putOn(helper, jeep, new BlockPos(12, 7, 17));
                     double up = VehicleWinch.hook(jeep).y - jeep.getY() - 2.0;
                     helper.assertTrue(up > 3.0, "the hook is only " + up + " above the bank");
                 });
@@ -393,8 +345,7 @@ public final class VehicleWinchGameTests {
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, new BlockPos(12, 3, 14));
+                            putOn(helper, jeep, new BlockPos(12, 3, 14));
                             VehicleTestRig.hold(jeep, CarInput.GAS);
                         })
                 .thenExecuteFor(
@@ -411,39 +362,31 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** Hooks the cable, checks it and holds the gas for 12 seconds. */
-    private static void comesOut(GameTestHelper helper, VehicleEntity jeep, Runnable isRightHook) {
+    /** Puts the hook on and holds the gas for 12 seconds, and longer at a bank above 2 blocks. */
+    private static void comesOut(
+            GameTestHelper helper, VehicleEntity jeep, int height, Runnable putOn) {
         double floor = jeep.getY();
         double[] hookAt = new double[1];
         helper.startSequence()
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertTrue(VehicleWinch.isHooked(jeep), "nothing is hooked");
-                            isRightHook.run();
+                            putOn.run();
                             hookAt[0] = VehicleWinch.hook(jeep).z;
                             VehicleTestRig.hold(jeep, CarInput.GAS);
                         })
-                .thenIdle(240)
+                .thenIdle(240 + TICKS_PER_BLOCK * (height - 2))
                 .thenExecute(() -> {
                     helper.assertTrue(
-                            Math.abs(jeep.getY() - floor - 2.0) < 1.0E-4,
+                            Math.abs(jeep.getY() - floor - height) < 1.0E-4,
                             "it is " + (jeep.getY() - floor) + " above the floor");
                     helper.assertTrue(jeep.onGround(), "it hangs in the air");
                     helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
                     double left = hookAt[0] - nose(jeep);
                     helper.assertTrue(left <= WinchRule.SHORTEST, "it is " + left + " before it");
-                    // A box of a car may stand a quarter of a block deep in another vehicle.
-                    helper.assertTrue(left > -0.25, "it is " + -left + " past its hook");
+                    helper.assertTrue(left > 0.0, "it is " + -left + " past its hook");
                 })
                 .thenSucceed();
-    }
-
-    private static int hookZ(GameTestHelper helper, VehicleEntity jeep) {
-        BlockPos block = jeep.winchBlock();
-        // In an arena that is not turned, relativePos of the helper gives -z in place of z.
-        return block == null ? -1 : block.getZ() - helper.absolutePos(BlockPos.ZERO).getZ();
     }
 
     /**
@@ -459,12 +402,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertValueEqual(hookZ(helper, jeep), 12, "the row");
-                        })
+                .thenExecuteAfter(2, () -> putOn(helper, jeep, new BlockPos(12, 3, 12)))
                 .thenExecuteFor(140, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecuteFor(
                         100,
@@ -484,9 +422,11 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** The other Jeep stands with its tail at the edge. The cable lifts over blocks only. */
+    /** Another Jeep stands with its tail at the edge, and the hook is on a post behind it. */
     public static void aJeepOnItsCableDoesNotRiseOverAVehicleAtTheEdge(GameTestHelper helper) {
         bank(helper, 2);
+        BlockPos post = new BlockPos(12, 4, 20);
+        fill(helper, new BlockPos(12, 3, 20), post, Blocks.OAK_FENCE);
         VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 3, 15), SOUTH);
         VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
         double floor = jeep.getY();
@@ -495,8 +435,7 @@ public final class VehicleWinchGameTests {
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertTrue(VehicleWinch.isHooked(jeep), "nothing is hooked");
+                            putOn(helper, jeep, post);
                             VehicleTestRig.hold(jeep, CarInput.GAS);
                         })
                 .thenExecuteFor(200, () -> highest[0] = Math.max(highest[0], jeep.getY() - floor))
@@ -516,13 +455,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertTrue(
-                                    VehicleWinch.isHooked(jeep), "nothing holds the hook");
-                        })
+                .thenExecuteAfter(2, () -> putOn(helper, jeep, ON_THE_BANK))
                 .thenExecuteFor(240, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecute(() -> {
                     helper.assertValueEqual(setBacks(driver), 0, "the times it was set back");
@@ -545,6 +478,57 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
+    public static void anHonestDriverInALiftOfFiveBlocksIsNeverSetBack(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 3), SOUTH);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        double floor = jeep.getY();
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> putOn(helper, jeep, trunkAtTheDeepHole(helper)))
+                .thenExecuteFor(300, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(setBacks(driver), 0, "the times it was set back");
+                    helper.assertTrue(
+                            Math.abs(jeep.getY() - floor - DEEP) < 1.0E-4 && jeep.onGround(),
+                            "it is " + (jeep.getY() - floor) + " above the floor of the hole");
+                })
+                .thenSucceed();
+    }
+
+    /** His hook is 5.5 blocks above the floor, and the winch 0.8 above the Jeep's own place. */
+    public static void aChangedClientThatRisesAboveItsHookIsSetBack(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 3), SOUTH);
+        BlockPos high = new BlockPos(12, 6, 17);
+        fill(helper, new BlockPos(12, 1, 17), high, Blocks.OAK_LOG);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        double floor = jeep.getY();
+        int[] backs = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            driver.honestTicks(0, 1);
+                            putOn(helper, jeep, high);
+                            tellGas(driver, jeep, true);
+                        })
+                .thenIdle(3)
+                .thenExecuteFor(90, () -> rise(driver, jeep))
+                .thenExecute(() -> {
+                    double up = jeep.getY() - floor;
+                    helper.assertTrue(up > 4.4, "the server holds it at " + up);
+                    backs[0] = setBacks(driver);
+                    helper.assertValueEqual(backs[0], 0, "set back below its hook");
+                })
+                .thenExecuteFor(40, () -> rise(driver, jeep))
+                .thenExecute(() -> {
+                    double up = jeep.getY() - floor;
+                    helper.assertTrue(up < 5.05, "it got " + up + " up");
+                    helper.assertTrue(setBacks(driver) > backs[0], "it was never set back");
+                })
+                .thenSucceed();
+    }
+
     /** The log goes while the Jeep hangs at the bank. Its client knows it 10 ticks later. */
     public static void anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack(GameTestHelper helper) {
         bank(helper, 2);
@@ -554,7 +538,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         helper.startSequence()
-                .thenExecuteAfter(2, () -> press(jeep, VehicleActionPayload.WINCH))
+                .thenExecuteAfter(2, () -> putOn(helper, jeep, ON_THE_BANK))
                 .thenWaitUntil(() -> {
                     driver.honestTicks(CarInput.GAS, 1);
                     helper.assertTrue(jeep.getY() - floor > 1.0, "it does not hang yet");
@@ -585,7 +569,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         helper.startSequence()
-                .thenExecuteAfter(2, () -> press(jeep, VehicleActionPayload.WINCH))
+                .thenExecuteAfter(2, () -> putOn(helper, jeep, ON_THE_BANK))
                 .thenWaitUntil(() -> {
                     driver.honestTicks(CarInput.GAS, 1);
                     helper.assertTrue(jeep.getY() - floor > 1.2, "it does not hang yet");
@@ -624,7 +608,7 @@ public final class VehicleWinchGameTests {
                         2,
                         () -> {
                             driver.honestTicks(0, 1);
-                            press(jeep, VehicleActionPayload.WINCH);
+                            putOn(helper, jeep, new BlockPos(12, 1, 20));
                             inTheAir.handle(driver.player());
                         })
                 .thenExecuteFor(4, () -> send(driver, jeep, 0.0, 0.0, 0.5))
@@ -648,16 +632,10 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         double[] highest = new double[1];
-        // The hook needs a free line over the edge, so the Jeep first comes to the bank from afar.
+        // The Jeep first comes to the bank.
         GameTestSequence sequence =
                 helper.startSequence()
-                        .thenExecuteAfter(
-                                2,
-                                () -> {
-                                    press(jeep, VehicleActionPayload.WINCH);
-                                    helper.assertTrue(
-                                            VehicleWinch.isHooked(jeep), "nothing holds the hook");
-                                })
+                        .thenExecuteAfter(2, () -> putOn(helper, jeep, ON_THE_BANK))
                         .thenExecuteFor(60, () -> driver.honestTicks(CarInput.GAS, 1))
                         .thenExecuteFor(30, () -> driver.honestTicks(0, 1));
         for (int ticks = 34; ticks <= 40; ticks += 2) {
@@ -677,7 +655,7 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** A changed client on a cable: it hangs 3 blocks up at most and goes no faster than it. */
+    /** His hook is low: he hangs 3 blocks up at most, and goes no faster than the cable. */
     public static void aChangedClientOnACableNeitherFliesNorHoversAway(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, NORTH_SIDE, SOUTH);
         helper.setBlock(new BlockPos(12, 1, 20), Blocks.OAK_LOG);
@@ -689,9 +667,7 @@ public final class VehicleWinchGameTests {
                         2,
                         () -> {
                             driver.honestTicks(0, 1);
-                            press(jeep, VehicleActionPayload.WINCH);
-                            helper.assertTrue(
-                                    VehicleWinch.isHooked(jeep), "nothing holds the hook");
+                            putOn(helper, jeep, new BlockPos(12, 1, 20));
                             tellGas(driver, jeep, true);
                         })
                 .thenIdle(3)
@@ -717,6 +693,16 @@ public final class VehicleWinchGameTests {
         return jeep;
     }
 
+    /** Puts the hook of a Jeep on a block by the hand of a player on foot. */
+    private static void putOn(GameTestHelper helper, VehicleEntity jeep, BlockPos block) {
+        VehicleHookGameTests.putOn(helper, jeep, block);
+    }
+
+    private static void putOnTheTail(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity ahead) {
+        VehicleHookGameTests.putOnVehicle(helper, jeep, ahead, ahead.spec().tail());
+    }
+
     /** Presses a key of the driver, as the server hears it. */
     static void press(VehicleEntity vehicle, byte action) {
         VehicleExtras.action(vehicle, vehicle.driver(), action);
@@ -725,6 +711,16 @@ public final class VehicleWinchGameTests {
     /** Fills the south half of the arena, so that its north half is a hole. */
     private static void bank(GameTestHelper helper, int height) {
         fill(helper, new BlockPos(8, 1, 12), new BlockPos(16, height, 22), Blocks.STONE);
+    }
+
+    /**
+     * Makes a hole {@link #DEEP} blocks deep, and returns the second log of a trunk at its edge.
+     */
+    private static BlockPos trunkAtTheDeepHole(GameTestHelper helper) {
+        bank(helper, DEEP);
+        BlockPos second = new BlockPos(12, DEEP + 2, 14);
+        fill(helper, second.below(), second, Blocks.OAK_LOG);
+        return second;
     }
 
     private static void fill(GameTestHelper helper, BlockPos from, BlockPos to, Block block) {

@@ -85,6 +85,7 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
         state.addGeckolibData(VehicleRenderKeys.PAINT, vehicle.paint());
         state.addGeckolibData(VehicleRenderKeys.FLAGS, vehicle.flags());
         state.addGeckolibData(VehicleRenderKeys.GHOST_PART, GhostPart.shownOn(vehicle));
+        state.addGeckolibData(VehicleRenderKeys.GHOST_BLOCKED, GhostPart.isBlocked());
 
         VehicleClientState client = VehicleClientState.of(vehicle);
         state.addGeckolibData(VehicleRenderKeys.BODY_POSE, client.body.drawnPose(partialTick));

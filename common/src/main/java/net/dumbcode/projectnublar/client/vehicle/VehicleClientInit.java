@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SpriteSet;
@@ -47,8 +48,19 @@ public final class VehicleClientInit {
         VehicleClientHooks.localRides = VehicleClientInit::localRides;
         VehicleClientHooks.localHeld = VehicleKeys::held;
         VehicleClientHooks.body = RiderPose::bodyPoint;
+        VehicleClientHooks.endUsePress = VehicleClientInit::endUsePress;
+        VehicleClientHooks.icon = AssembledVehicleItemRenderer::provider;
         VehicleCorrectionPayload.setHandler(VehicleClientInit::corrected);
         DeckRiderPayload.setHandler(DeckPlaces::take);
+        DeckPlaces.init();
+    }
+
+    /** With the option "Toggle" each press turns the key round, so a second one ends the first. */
+    private static void endUsePress() {
+        Options options = Minecraft.getInstance().options;
+        if (options.keyUse.isDown()) {
+            options.keyUse.setDown(options.toggleUse().get());
+        }
     }
 
     /** Registers the renderers. A section is never drawn: its vehicle is. */

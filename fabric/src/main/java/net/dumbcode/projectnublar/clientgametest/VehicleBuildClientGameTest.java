@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -14,6 +15,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -21,13 +24,17 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
  * F4.3, scene 1: a player builds a Jeep and a truck part by part with real clicks, changes the roof
- * and dyes them. All pictures are taken at noon on flat grey stone, with no HUD. What a correct
- * picture shows:
+ * and dyes them. Then he carries the hook of a winch. All pictures are taken at noon on flat grey
+ * stone, and only those of the hook have a HUD. What a correct picture shows. A see-through part is
+ * orange, brighter where its texture is bright, and half see-through, as the lead's pick "strong"
+ * in {@code docs/mockups/f1.15/ghosts-and-arms/shots/}:
  *
  * <p>The Jeep. In pictures 01, 03, 06 to 10 the camera stands before the left front corner of the
  * Jeep, a little above it.
@@ -47,6 +54,8 @@ import org.lwjgl.glfw.GLFW;
  *       {@code docs/mockups/f4.3/vehicles/shots/building-seats-A.png}: the same side, seats and
  *       see-through wheel. The page has no wheel at the rear left, and it draws the body 0.15 block
  *       higher; both are allowed.
+ *   <li>{@code f115_build_jeep_ghost_seats}: seen from the left side and above, a Jeep with four
+ *       solid wheels and no doors. The cushions and the backrests are see-through and orange.
  *   <li>{@code f115_build_jeep_no_doors}: the Jeep of 06, but both door openings are open: no door
  *       panel and no mirror on either side. The teal seats show through the left opening.
  *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door with its
@@ -77,6 +86,9 @@ import org.lwjgl.glfw.GLFW;
  * <ul>
  *   <li>{@code f43_build_12_chassis}: a long chassis with no cab, no deck and no wheel, its lowest
  *       part on the stone.
+ *   <li>{@code f115_build_truck_blocked_cab}: seen from the left side, planks lie 3 blocks above
+ *       the stone over the front end of the chassis. The see-through cab under them is red and
+ *       reaches up into the planks.
  *   <li>{@code f43_build_13_ghost_cab}: seen from the left side, a see-through cab with no doors at
  *       the front end of the chassis. The three left wheels of the chassis are solid.
  *   <li>{@code f43_build_14_ghost_deck}: a solid cab, and behind it a see-through flat deck.
@@ -107,9 +119,32 @@ import org.lwjgl.glfw.GLFW;
  *       under it: one even dark tone with a clear edge.
  * </ul>
  *
+ * <p>The hook in the hand (F1.15 V8). The HUD is at GUI scale 2. The line stands in the middle, a
+ * little under the crosshair, with a dark shadow, and nothing else is on the screen but the game's
+ * own HUD.
+ *
+ * <ul>
+ *   <li>{@code f115_hook_carried_first_person}: a finished Jeep looks at the camera. A thin grey
+ *       cable goes from the middle of its bumper to the lower right corner, beside the player's
+ *       hand. White line: "Hook: 9 of 24 blocks".
+ *   <li>{@code f115_hook_carried_third_person}: the player from behind, with the Jeep ahead of him
+ *       and to the left. The cable goes from the bumper to his right hand, and not to his feet or
+ *       his head. The same kind of line, with no key.
+ *   <li>{@code f115_hook_line_near}: a log fills the middle. White line: "Hook: 7 of 24 blocks.
+ *       [Right Button] attach".
+ *   <li>{@code f115_hook_line_far}: the same with a log at the end of the cable. Red line: "Too
+ *       far: 26 of 24 blocks".
+ *   <li>{@code f115_hook_narrow_near}: as the near one, in a window 320 GUI pixels wide: the line
+ *       is still one line and ends well before both edges.
+ *   <li>{@code f115_hook_narrow_vehicle}: the tail of a truck in the same window, with the longest
+ *       line: "Hook: 7 of 24 blocks. [Right Button] hook this vehicle". It is one line too, and it
+ *       is not cut.
+ * </ul>
+ *
  * <p>The code checks the parts, the roof and the paint after each click, that every part is drawn
  * only while it is on, the see-through part before each click, the colours, the shadows, the place
- * of a new body, and that a Jeep that comes into view from far away is solid.
+ * of a new body, that a Jeep that comes into view from far away is solid, and the words of each
+ * line for the hook, also those on the bumper from which it comes.
  */
 public final class VehicleBuildClientGameTest implements FabricClientGameTest {
     private static final int FIELD_OF_VIEW = 50;
@@ -125,6 +160,11 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
     private static final int TRUCK_PAINT = 2;
 
     private static final int TRUCK_SEATS_PAINT = 15 << 15;
+
+    /** The Jeep whose hook he carries; it looks to the east, away from the other vehicles. */
+    private static final Vec3 HOOK_JEEP = new Vec3(24, VehicleScene.GROUND_Y, 40.5);
+
+    private static final int HOOK_GUI_SCALE = 2;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -143,6 +183,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
 
             scene.part("the Jeep", () -> jeep(scene));
             scene.part("the truck", () -> truck(scene));
+            scene.part("the hook in the hand", () -> hookInTheHand(scene));
             scene.report();
         }
     }
@@ -204,7 +245,9 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         jeep.addWheel(2, 0.1, null);
         jeep.addWheel(1, 0.6, null);
 
-        jeep.add(VehicleInit.SEATS.get(), new VehicleSpec.Point(-0.4, 1.4, 1.2), 5, null);
+        Shot seatsShot =
+                new Shot("f115_build_jeep_ghost_seats", new VehicleSpec.Point(0.6, 4.2, 3.4));
+        jeep.add(VehicleInit.SEATS.get(), new VehicleSpec.Point(-0.4, 1.4, 1.2), 5, seatsShot);
         jeep.pictureFromFront("f115_build_jeep_no_doors");
         VehicleSpec.Point door = new VehicleSpec.Point(-0.3, 1.1, 1.2);
         Shot doorShot =
@@ -388,6 +431,12 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         truck.checkOnGround("the truck on six wheels");
 
         VehicleSpec.Point besideCab = new VehicleSpec.Point(0.3, 1.6, 1.2);
+        lowCeiling(truck, Blocks.OAK_PLANKS.defaultBlockState());
+        truck.refuse(
+                VehicleInit.TRUCK_CAB.get(),
+                besideCab,
+                new Shot("f115_build_truck_blocked_cab", new VehicleSpec.Point(5.0, 7.0, 2.2)));
+        lowCeiling(truck, Blocks.AIR.defaultBlockState());
         Shot cabShot = new Shot("f43_build_13_ghost_cab", new VehicleSpec.Point(6.0, 7.0, 4.2));
         Pass cab = truck.add(VehicleInit.TRUCK_CAB.get(), besideCab, 7, cabShot);
         scene.check(
@@ -413,6 +462,20 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         truck.addDoor(VehicleInit.TRUCK_DOOR.get(), false, door, null);
         truck.checkFinished();
         truck.pictureFromFront("f43_build_15_truck");
+    }
+
+    /** Fills 5 x 5 blocks over the place of the cab, 3 blocks above the ground. A cab is higher. */
+    private static void lowCeiling(VehicleWorkshop truck, BlockState block) {
+        BlockPos middle = BlockPos.containing(truck.scene.point(truck.id, 0, 0, 3));
+        truck.scene.box(
+                block,
+                middle.getX() - 2,
+                middle.getY(),
+                middle.getZ() - 2,
+                middle.getX() + 2,
+                middle.getY(),
+                middle.getZ() + 2);
+        truck.scene.settle();
     }
 
     private static void dyeTruck(VehicleWorkshop truck) {
@@ -500,5 +563,109 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
                 });
         scene.check(isDrawn, "The truck vanishes when only its deck is in the picture");
         scene.picture("f43_build_20_only_the_deck");
+    }
+
+    // ---- The hook in the hand ----
+
+    /** Carries the hook of a Jeep that looks to the east, past two logs and a truck. */
+    private static void hookInTheHand(VehicleScene scene) {
+        int ground = VehicleScene.GROUND_Y;
+        int scale = scene.context.computeOnClient(client -> client.options.guiScale().get());
+        scene.context.runOnClient(client -> client.options.guiScale().set(HOOK_GUI_SCALE));
+        scene.context
+                .getInput()
+                .resizeWindow(VehicleScene.PICTURE_WIDTH, VehicleScene.PICTURE_HEIGHT);
+        UUID id = scene.place(VehicleKind.JEEP, HOOK_JEEP, VehicleRun.EAST, 1);
+        try (Restore _ = scene.withHud()) {
+            VehicleWorkshop jeep = new VehicleWorkshop(scene, id);
+            VehicleSpec.Point bumper = new VehicleSpec.Point(2.8, 0.6, 0.9);
+            jeep.click(ItemStack.EMPTY, bumper, 3.0);
+            scene.until(
+                    "he has the hook",
+                    VehicleWorkshop.AIM_LIMIT_TICKS,
+                    client ->
+                            VehicleScene.vehicle(client.level, id).winchHolderId()
+                                    == client.player.getId());
+            requireLine(scene, "\\[Right Button] put the hook back");
+            pictureOfTheCable(scene);
+
+            BlockPos near = new BlockPos(33, ground + 1, 42);
+            BlockPos far = new BlockPos(52, ground + 1, 42);
+            for (BlockPos log : new BlockPos[] {near, far}) {
+                int x = log.getX();
+                int z = log.getZ();
+                scene.box(Blocks.OAK_LOG.defaultBlockState(), x, ground, z, x, ground + 1, z);
+            }
+            aimAtLog(scene, far);
+            requireLine(scene, "Too far: 26 of 24 blocks");
+            scene.context.takeScreenshot("f115_hook_line_far");
+            aimAtLog(scene, near);
+            requireLine(scene, "Hook: 7 of 24 blocks\\. \\[Right Button] attach");
+            scene.context.takeScreenshot("f115_hook_line_near");
+
+            scene.context.getInput().resizeWindow(640, 480);
+            scene.context.waitTicks(3);
+            requireLine(scene, "Hook: 7 of 24 blocks\\. \\[Right Button] attach");
+            scene.context.takeScreenshot("f115_hook_narrow_near");
+            pictureOfTheTruck(scene);
+        } finally {
+            scene.context.runOnClient(client -> client.options.guiScale().set(scale));
+            scene.context
+                    .getInput()
+                    .resizeWindow(VehicleScene.PICTURE_WIDTH, VehicleScene.PICTURE_HEIGHT);
+            scene.discard(id);
+        }
+    }
+
+    private static void pictureOfTheCable(VehicleScene scene) {
+        // Too far from the Jeep to aim at it.
+        Vec3 ahead = HOOK_JEEP.add(11, 0, 0);
+        scene.stand(ahead, HOOK_JEEP.add(2.8, 0.8, 0));
+        scene.context.waitTicks(3);
+        requireLine(scene, "Hook: 9 of 24 blocks");
+        scene.context.takeScreenshot("f115_hook_carried_first_person");
+
+        scene.stand(HOOK_JEEP.add(8, 0, 5), HOOK_JEEP.add(7, 1.2, 0));
+        scene.ownView(CameraType.THIRD_PERSON_BACK);
+        scene.context.waitTicks(3);
+        requireLine(scene, "Hook: \\d+ of 24 blocks");
+        scene.context.takeScreenshot("f115_hook_carried_third_person");
+        scene.ownView(CameraType.FIRST_PERSON);
+    }
+
+    private static void pictureOfTheTruck(VehicleScene scene) {
+        UUID id = scene.place(VehicleKind.TRUCK, HOOK_JEEP.add(20, 0, 0), VehicleRun.EAST, 1);
+        try {
+            Vec3 tail = scene.point(id, VehicleSpec.TRUCK.tail(), 0, 1.2);
+            scene.stand(tail.add(-2, -1.2, 0), tail);
+            new VehicleWorkshop(scene, id).awaitAim();
+            requireLine(scene, "Hook: \\d+ of 24 blocks\\. \\[Right Button] hook this vehicle");
+            scene.context.takeScreenshot("f115_hook_narrow_vehicle");
+        } finally {
+            scene.discard(id);
+        }
+    }
+
+    /** Stands before the west side of a log and aims at the middle of it. */
+    private static void aimAtLog(VehicleScene scene, BlockPos log) {
+        Vec3 side = PlayerInput.faceCentre(log, Direction.WEST);
+        scene.stand(side.add(-2.5, -1.5, 0), side);
+        scene.until(
+                "the crosshair is on the log",
+                VehicleWorkshop.AIM_LIMIT_TICKS,
+                client ->
+                        client.hitResult instanceof BlockHitResult hit
+                                && hit.getBlockPos().equals(log));
+    }
+
+    /** Checks that one text of the HUD is the line for the hook. */
+    private static void requireLine(VehicleScene scene, String pattern) {
+        scene.context.runOnClient(client -> {
+            List<String> texts =
+                    VehicleRun.hudText(client).stream().map(GuiProbe.DrawnText::value).toList();
+            scene.check(
+                    texts.stream().anyMatch(text -> text.matches(pattern)),
+                    "No line \"" + pattern + "\" on the screen, but " + texts);
+        });
     }
 }

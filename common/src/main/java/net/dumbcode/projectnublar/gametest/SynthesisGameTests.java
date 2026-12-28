@@ -366,10 +366,10 @@ public final class SynthesisGameTests {
     }
 
     /**
-     * Begin with a reason changes nothing: for each reason the whole save of the Sequencer is the
-     * same before and after it, with its slots, its drive, its Edit data, its levels, its energy
-     * and the ticks of an old run. The Edit data has no dinosaur, and Begin gives it the drive's
-     * only when it starts.
+     * Begin with a reason changes nothing: for each reason the save of the Sequencer without its
+     * clock is the same before and after it, with its slots, its drive, its Edit data, its levels,
+     * its energy and the ticks of an old run. The Edit data has no dinosaur, and Begin gives it the
+     * drive's only when it starts.
      */
     public static void beginWithAReasonChangesNothing(GameTestHelper helper) {
         SequencerBlockEntity[] machine = {placeRigged(helper)};
@@ -416,7 +416,16 @@ public final class SynthesisGameTests {
             CompoundTag before,
             Cause cause) {
         helper.assertValueEqual(
-                saved(helper, sequencer), before, "the Sequencer with " + cause.reason());
+                withoutClock(saved(helper, sequencer)),
+                withoutClock(before),
+                "the Sequencer with " + cause.reason());
+    }
+
+    /** Returns a copy of the save without the machine's clock, which moves on in each tick. */
+    private static CompoundTag withoutClock(CompoundTag save) {
+        CompoundTag copy = save.copy();
+        copy.getCompoundOrEmpty("projectnublar").remove("away_clock");
+        return copy;
     }
 
     /** Adds the steps that load the save and wait until that Sequencer can start. */

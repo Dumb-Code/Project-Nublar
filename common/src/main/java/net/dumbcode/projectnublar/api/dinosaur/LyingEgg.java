@@ -20,7 +20,7 @@ public final class LyingEgg {
     public static final int OPEN_TICKS = EggOpening.OPEN_TICKS;
 
     /** The angle of the long axis of an egg that lies. */
-    static final float LYING_DEGREES = 90F;
+    public static final float LYING_DEGREES = 90F;
 
     /** At this turn about the long axis the front of the shell looks to the left of its top. */
     private static final float SIDE_DEGREES = 90F;

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
@@ -36,11 +37,11 @@ public final class VehicleInit {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(Constants.MODID, Registries.ENTITY_TYPE);
 
-    /** The vehicle parts and the Wrench. */
+    /** The finished vehicles, the vehicle parts and the Wrench. */
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(Constants.MODID, Registries.ITEM);
 
-    /** The 27 sounds of the vehicles. */
+    /** The 33 sounds of the vehicles. */
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(Constants.MODID, Registries.SOUND_EVENT);
 
@@ -77,6 +78,22 @@ public final class VehicleInit {
                                     .updateInterval(Integer.MAX_VALUE)
                                     .noSave()
                                     .noSummon());
+
+    /** The finished Jeep with the roll bar. Creative mode only, as the three after it. */
+    public static final RegistrySupplier<Item> JEEP_ROLL_BAR =
+            finished("jeep_roll_bar", VehicleKind.JEEP, 1);
+
+    /** The finished Jeep with the soft top. */
+    public static final RegistrySupplier<Item> JEEP_SOFT_TOP =
+            finished("jeep_soft_top", VehicleKind.JEEP, 2);
+
+    /** The finished open Jeep. */
+    public static final RegistrySupplier<Item> JEEP_OPEN =
+            finished("jeep_open", VehicleKind.JEEP, 3);
+
+    /** The finished FMTV truck. */
+    public static final RegistrySupplier<Item> FMTV_TRUCK =
+            finished("fmtv_truck", VehicleKind.TRUCK, 1);
 
     /** One wheel. */
     public static final RegistrySupplier<Item> WHEEL =
@@ -150,6 +167,12 @@ public final class VehicleInit {
     /** The truck's horn. */
     public static final RegistrySupplier<SoundEvent> TRUCK_HORN_PLAY = sound("truck_horn.play");
 
+    /** Loop: the Jeep's horn after the first one, while its key is held. */
+    public static final RegistrySupplier<SoundEvent> JEEP_HORN_LOOP = sound("jeep_horn.loop");
+
+    /** Loop: the truck's horn after the first one, while its key is held. */
+    public static final RegistrySupplier<SoundEvent> TRUCK_HORN_LOOP = sound("truck_horn.loop");
+
     /** A door of the Jeep opens. */
     public static final RegistrySupplier<SoundEvent> JEEP_DOOR_OPEN = sound("jeep_door.open");
 
@@ -172,9 +195,21 @@ public final class VehicleInit {
     public static final RegistrySupplier<SoundEvent> DRIFT_ON_ROAD_DRIFT =
             sound("drift_on_road.drift");
 
-    /** Loop: tyres on loose ground. */
+    /** Loop: tyres on dirt. */
     public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_DIRT_DIRT =
             sound("drift_and_drive_on_dirt.dirt");
+
+    /** Loop: tyres on grass. */
+    public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_GRASS_GRASS =
+            sound("drift_and_drive_on_grass.grass");
+
+    /** Loop: tyres on sand. */
+    public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_SAND_SAND =
+            sound("drift_and_drive_on_sand.sand");
+
+    /** Loop: tyres on mud. */
+    public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_MUD_MUD =
+            sound("drift_and_drive_on_mud.mud");
 
     /** A boost starts. */
     public static final RegistrySupplier<SoundEvent> BOOST_PLAY = sound("boost.play");
@@ -184,6 +219,9 @@ public final class VehicleInit {
 
     /** A vehicle lands after a jump. */
     public static final RegistrySupplier<SoundEvent> LANDING_PLAY = sound("landing.play");
+
+    /** A vehicle lands after a deep fall. */
+    public static final RegistrySupplier<SoundEvent> LANDING_HEAVY = sound("landing.heavy");
 
     /** A body, a cab, a deck or a door goes on. */
     public static final RegistrySupplier<SoundEvent> BUILDING_THE_CAR_BODY =
@@ -223,7 +261,7 @@ public final class VehicleInit {
     public static final RegistrySupplier<ParticleType<VehicleParticleOptions.TyreMark>> TYRE_MARK =
             PARTICLES.register("vehicle_tyre_mark", () -> VehicleParticleOptions.TyreMark.TYPE);
 
-    /** The creative tab of the vehicle parts and the Wrench. */
+    /** The creative tab of the finished vehicles, the vehicle parts and the Wrench. */
     public static final RegistrySupplier<CreativeModeTab> TAB =
             TABS.register(Constants.MODID + "_vehicles", VehicleInit::createTab);
 
@@ -254,9 +292,6 @@ public final class VehicleInit {
 
     /** The plants that a driven vehicle breaks in addition to leaves. */
     public static final TagKey<Block> VEHICLE_BREAKABLE = blockTag("vehicle_breakable");
-
-    /** The blocks that hold the hook of the winch. */
-    public static final TagKey<Block> WINCH_ANCHOR = blockTag("winch_anchor");
 
     /** The animals that push a parked truck away. */
     public static final TagKey<EntityType<?>> MOVES_PARKED_TRUCK =
@@ -291,20 +326,32 @@ public final class VehicleInit {
         VehicleKind.TRUCK.dropHandlingCache();
     }
 
+    /** Returns what the creative tab holds, in its order: the finished vehicles come first. */
+    static List<RegistrySupplier<Item>> tabItems() {
+        return List.of(
+                JEEP_ROLL_BAR,
+                JEEP_SOFT_TOP,
+                JEEP_OPEN,
+                FMTV_TRUCK,
+                WHEEL,
+                SEATS,
+                JEEP_BODY,
+                JEEP_DOOR,
+                TRUCK_CHASSIS,
+                TRUCK_CAB,
+                TRUCK_DOOR,
+                TRUCK_DECK,
+                WRENCH);
+    }
+
     private static CreativeModeTab createTab() {
         return CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                 .title(Component.translatable("itemGroup.projectnublar.vehicles"))
                 .icon(() -> new ItemStack(JEEP_BODY.get()))
                 .displayItems((parameters, output) -> {
-                    output.accept(WHEEL.get());
-                    output.accept(SEATS.get());
-                    output.accept(JEEP_BODY.get());
-                    output.accept(JEEP_DOOR.get());
-                    output.accept(TRUCK_CHASSIS.get());
-                    output.accept(TRUCK_CAB.get());
-                    output.accept(TRUCK_DOOR.get());
-                    output.accept(TRUCK_DECK.get());
-                    output.accept(WRENCH.get());
+                    for (RegistrySupplier<Item> item : tabItems()) {
+                        output.accept(item.get());
+                    }
                 })
                 .build();
     }
@@ -332,6 +379,10 @@ public final class VehicleInit {
                                 .fireImmune()
                                 .noLootTable()
                                 .build(key));
+    }
+
+    private static RegistrySupplier<Item> finished(String name, VehicleKind kind, int variation) {
+        return item(name, properties -> new VehicleBodyItem(kind, variation, properties));
     }
 
     private static RegistrySupplier<Item> part(String name, VehiclePartItem.Part part) {

@@ -65,6 +65,7 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
         }
         if (this.walkTry.hasFailed(entity, this.target) && !Eat.inReach(entity, this.target)) {
             entity.failedGoals().addItem(this.target, level.getGameTime());
+            NeedLook.end(entity, this.target.blockPosition());
             // It holds a hunt back no longer, and the sensor's next scan finds other food.
             BrainUtil.clearMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
             return false;

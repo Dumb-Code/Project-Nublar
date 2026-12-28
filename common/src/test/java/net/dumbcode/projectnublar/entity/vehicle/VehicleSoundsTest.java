@@ -18,7 +18,10 @@ import net.minecraft.sounds.SoundEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The 27 sounds of the lead's picks (D1164): each event, its file and its subtitle. */
+/**
+ * The 33 sounds: each event, its file and its subtitle. The 27 files are the lead's picks (D1164);
+ * the six events of F1.15 borrow one of them until they have a pick of their own.
+ */
 class VehicleSoundsTest {
     private static final Path SOUNDS =
             RepositoryFiles.resolve(
@@ -72,6 +75,8 @@ class VehicleSoundsTest {
                         "truck_starts_and_stops_stop"),
                 new Row(VehicleInit.JEEP_HORN_PLAY, "vehicle.jeep_horn.play", "jeep_horn_play"),
                 new Row(VehicleInit.TRUCK_HORN_PLAY, "vehicle.truck_horn.play", "truck_horn_play"),
+                new Row(VehicleInit.JEEP_HORN_LOOP, "vehicle.jeep_horn.loop", "jeep_horn_play"),
+                new Row(VehicleInit.TRUCK_HORN_LOOP, "vehicle.truck_horn.loop", "truck_horn_play"),
                 new Row(VehicleInit.JEEP_DOOR_OPEN, "vehicle.jeep_door.open", "jeep_door_open"),
                 new Row(VehicleInit.JEEP_DOOR_CLOSE, "vehicle.jeep_door.close", "jeep_door_close"),
                 new Row(VehicleInit.TRUCK_DOOR_OPEN, "vehicle.truck_door.open", "truck_door_open"),
@@ -92,9 +97,22 @@ class VehicleSoundsTest {
                         VehicleInit.DRIFT_AND_DRIVE_ON_DIRT_DIRT,
                         "vehicle.drift_and_drive_on_dirt.dirt",
                         "drift_and_drive_on_dirt_dirt"),
+                new Row(
+                        VehicleInit.DRIFT_AND_DRIVE_ON_GRASS_GRASS,
+                        "vehicle.drift_and_drive_on_grass.grass",
+                        "drift_and_drive_on_dirt_dirt"),
+                new Row(
+                        VehicleInit.DRIFT_AND_DRIVE_ON_SAND_SAND,
+                        "vehicle.drift_and_drive_on_sand.sand",
+                        "drift_and_drive_on_dirt_dirt"),
+                new Row(
+                        VehicleInit.DRIFT_AND_DRIVE_ON_MUD_MUD,
+                        "vehicle.drift_and_drive_on_mud.mud",
+                        "drift_and_drive_on_dirt_dirt"),
                 new Row(VehicleInit.BOOST_PLAY, "vehicle.boost.play", "boost_play"),
                 new Row(VehicleInit.SLIPSTREAM_WIND, "vehicle.slipstream.wind", "slipstream_wind"),
                 new Row(VehicleInit.LANDING_PLAY, "vehicle.landing.play", "landing_play"),
+                new Row(VehicleInit.LANDING_HEAVY, "vehicle.landing.heavy", "landing_play"),
                 new Row(
                         VehicleInit.BUILDING_THE_CAR_BODY,
                         "vehicle.building_the_car.body",
@@ -127,8 +145,8 @@ class VehicleSoundsTest {
         for (RegistrySupplier<SoundEvent> _ : VehicleInit.SOUNDS) {
             registered++;
         }
-        assertEquals(27, registered);
-        assertEquals(27, rows().size());
+        assertEquals(33, registered);
+        assertEquals(33, rows().size());
     }
 
     @Test
@@ -136,7 +154,7 @@ class VehicleSoundsTest {
         JsonObject sounds = read(SOUNDS);
         List<String> events =
                 sounds.keySet().stream().filter(event -> event.startsWith("vehicle.")).toList();
-        assertEquals(27, events.size());
+        assertEquals(33, events.size());
 
         for (Row row : rows()) {
             String event = row.event();

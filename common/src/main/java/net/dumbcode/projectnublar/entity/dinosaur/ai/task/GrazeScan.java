@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One look of a plant eater for a plant that its head reaches: in random columns round it ({@link
- * #inColumns}), or right beside a plant that it ate ({@link #nextTo}). It reads only blocks at the
+ * #inColumn}), or right beside a plant that it ate ({@link #nextTo}). It reads only blocks at the
  * heights that the animal reaches ({@link Band}), and no more than its limit in all.
  */
 final class GrazeScan {
@@ -102,26 +102,24 @@ final class GrazeScan {
     }
 
     /**
-     * Returns the first plant in some columns, each read from its top down.
+     * Returns the highest plant in a column, which is read from its top down.
      *
      * @param plants whether a block is such a plant
      * @param band the heights that the animal reaches
-     * @param columns the columns, in the order of the look
+     * @param column the column, as {@link ColumnPos#asLong}
      * @param tops gives the y of the highest block that is not air, by x and z
      * @return the plant, or null when there is none or the limit is reached
      */
     @Nullable
-    BlockPos inColumns(
-            Predicate<BlockState> plants, Band band, long[] columns, IntBinaryOperator tops) {
+    BlockPos inColumn(
+            Predicate<BlockState> plants, Band band, long column, IntBinaryOperator tops) {
         BlockPos.MutableBlockPos place = new BlockPos.MutableBlockPos();
-        for (long column : columns) {
-            int x = ColumnPos.getX(column);
-            int z = ColumnPos.getZ(column);
-            int top = Math.min(band.highest(), tops.applyAsInt(x, z));
-            for (int y = top; y >= band.lowest() && this.readsLeft > 0; y--) {
-                if (this.isPlant(plants, place.set(x, y, z))) {
-                    return place.immutable();
-                }
+        int x = ColumnPos.getX(column);
+        int z = ColumnPos.getZ(column);
+        int top = Math.min(band.highest(), tops.applyAsInt(x, z));
+        for (int y = top; y >= band.lowest() && this.readsLeft > 0; y--) {
+            if (this.isPlant(plants, place.set(x, y, z))) {
+                return place.immutable();
             }
         }
         return null;

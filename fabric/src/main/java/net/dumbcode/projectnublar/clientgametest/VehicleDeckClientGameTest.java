@@ -10,18 +10,22 @@ import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -29,8 +33,15 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -53,7 +64,11 @@ import org.lwjgl.glfw.GLFW;
  * <p>The second player has no client. So the scene does for him what his client would: it moves him
  * on the server, some ticks behind the truck, and tells his place on the deck.
  *
- * <p>Two files are sheets of cells with a white gap between them.
+ * <p>For V19 (F1.15) a cow and a Gallimimus ride on the deck, for the driver and for somebody
+ * beside the road. At 20 blocks per second both are drawn within {@value #NEAR_ITS_PLACE} block of
+ * their places on the deck, and neither walks.
+ *
+ * <p>Three files are sheets of cells with a white gap between them.
  *
  * <ul>
  *   <li>{@code f43_deck_ride}: six cells, from behind the player, who is on the deck of a driving
@@ -69,6 +84,11 @@ import org.lwjgl.glfw.GLFW;
  *       outside view of the driver, below for somebody beside the road. In each one his feet are on
  *       the deck, and he is at the same place on it: not behind the truck, in the cab or in the
  *       air.
+ *   <li>{@code f115_deck_animals}: four cells with a cow behind the cab of a truck and a Gallimimus
+ *       at the tail of its deck. On the left at 20 blocks per second, on the right in a turn; above
+ *       in the outside view of the driver, below for somebody beside the road. In each one both
+ *       stand on the deck with still legs, at the same places on it, and their shadows are under
+ *       them.
  * </ul>
  */
 public final class VehicleDeckClientGameTest implements FabricClientGameTest {
@@ -112,6 +132,17 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
     /** A player's client sees the truck this many ticks late, and so are his moves. */
     private static final int LATE_TICKS = 4;
 
+    private static final VehicleSpec.Point COW_PLACE =
+            new VehicleSpec.Point(GUEST_FORWARD, GUEST_LEFT, DECK);
+
+    private static final VehicleSpec.Point DINOSAUR_PLACE = new VehicleSpec.Point(-8, 0, DECK);
+
+    /** An animal on the deck is drawn at most this far off its place, in blocks. */
+    private static final double NEAR_ITS_PLACE = 0.25;
+
+    /** Legs that swing slower than this stand; vanilla's swing at 1 in a run. */
+    private static final float LEGS_STAND = 0.05F;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -145,27 +176,8 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             part(scene, "a low gate", () -> aLowGateTakesHimOffTheRoof(scene, driver));
             scene.gameMode(GameType.CREATIVE);
 
-            VehicleGuest standing = VehicleRun.guest(scene, "Standing", onField(-20, 24));
-            JudgeSheet guest =
-                    new JudgeSheet(
-                            "f43_deck_guest",
-                            3,
-                            List.of(
-                                    "driver_fast",
-                                    "driver_turn",
-                                    "driver_brake",
-                                    "beside_fast",
-                                    "beside_turn",
-                                    "beside_brake"));
-            part(
-                    scene,
-                    "another player on the deck, for the driver",
-                    () -> anotherPlayerStaysOnTheDeck(scene, standing, null, guest));
-            part(
-                    scene,
-                    "another player on the deck, from beside the road",
-                    () -> anotherPlayerStaysOnTheDeck(scene, standing, driver, guest));
-            scene.part("the sheet of the guest", () -> guest.save(scene));
+            anotherPlayerOnTheDeck(scene, driver);
+            animalsOnTheDeck(scene, driver);
             scene.report();
         }
     }
@@ -524,6 +536,30 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
 
     // ---- Another player on the deck ----
 
+    private static void anotherPlayerOnTheDeck(VehicleScene scene, VehicleGuest driver) {
+        VehicleGuest standing = VehicleRun.guest(scene, "Standing", onField(-20, 24));
+        JudgeSheet guest =
+                new JudgeSheet(
+                        "f43_deck_guest",
+                        3,
+                        List.of(
+                                "driver_fast",
+                                "driver_turn",
+                                "driver_brake",
+                                "beside_fast",
+                                "beside_turn",
+                                "beside_brake"));
+        part(
+                scene,
+                "another player on the deck, for the driver",
+                () -> anotherPlayerStaysOnTheDeck(scene, standing, null, guest));
+        part(
+                scene,
+                "another player on the deck, from beside the road",
+                () -> anotherPlayerStaysOnTheDeck(scene, standing, driver, guest));
+        scene.part("the sheet of the guest", () -> guest.save(scene));
+    }
+
     /**
      * Drives a truck with another player on its deck.
      *
@@ -536,23 +572,11 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             @Nullable VehicleGuest driver,
             JudgeSheet sheet) {
         boolean isDriver = driver == null;
-        UUID id;
-        if (isDriver) {
-            id = parked(scene, VehicleKind.TRUCK, 0, 0);
-        } else {
-            id = VehicleRun.placed(scene, VehicleKind.TRUCK, onField(0, 0), EAST, 1);
-            scene.seat(id, 0, driver);
-            scene.stand(onField(50, 14), onField(50, 0));
-            scene.settle();
-        }
+        UUID id = truckOf(scene, driver);
         comeAboard(scene, id, standing);
         String view = isDriver ? "driver_" : "beside_";
         try (VehicleRun run =
-                new VehicleRun(
-                        scene,
-                        id,
-                        "a player on the deck, seen "
-                                + (isDriver ? "by the driver" : "from beside the road"))) {
+                new VehicleRun(scene, id, "a player on the deck, seen " + seenBy(isDriver))) {
             Passenger passenger = new Passenger(run, standing);
             passenger.ride(12, null);
             passenger.watches = true;
@@ -578,6 +602,22 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
         keys(scene, id, isDriver, 0);
     }
 
+    /** Puts a truck at the start of the road, with the tested player or a guest at the wheel. */
+    private static UUID truckOf(VehicleScene scene, @Nullable VehicleGuest driver) {
+        if (driver == null) {
+            return parked(scene, VehicleKind.TRUCK, 0, 0);
+        }
+        UUID id = VehicleRun.placed(scene, VehicleKind.TRUCK, onField(0, 0), EAST, 1);
+        scene.seat(id, 0, driver);
+        scene.stand(onField(50, 14), onField(50, 0));
+        scene.settle();
+        return id;
+    }
+
+    private static String seenBy(boolean isDriver) {
+        return isDriver ? "by the driver" : "from beside the road";
+    }
+
     /**
      * Puts the guest on the deck. The client draws a player who jumps to another place as one who
      * slides there, and he comes from far away, so the drive waits until he has arrived.
@@ -593,6 +633,170 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
                     Player drawn = client.level.getPlayerByUUID(name);
                     return drawn != null && drawn.position().closerThan(place, 0.02);
                 });
+    }
+
+    /** The driver sees his truck from behind, somebody else sees it from beside the road. */
+    private static void photograph(
+            VehicleRun run, VehicleRun.Moment now, Consumer<NativeImage> cell) {
+        VehicleEntity truck = now.car();
+        if (truck.isLocalInstanceAuthoritative()) {
+            run.pictureOutside(now.client(), cell, truck.getYRot() + 35, 20);
+        } else {
+            run.pictureFrom(
+                    now.client(),
+                    cell,
+                    VehicleRun.beside(truck, 1, -11, 4),
+                    VehicleRun.beside(truck, -4, 0, 2));
+        }
+    }
+
+    // ---- A cow and a Gallimimus on the deck ----
+
+    private static void animalsOnTheDeck(VehicleScene scene, VehicleGuest driver) {
+        JudgeSheet sheet =
+                new JudgeSheet(
+                        "f115_deck_animals",
+                        2,
+                        List.of("driver_fast", "driver_turn", "beside_fast", "beside_turn"));
+        part(
+                scene,
+                "a cow and a Gallimimus on the deck, for the driver",
+                () -> animalsRideOnTheDeck(scene, null, sheet));
+        part(
+                scene,
+                "a cow and a Gallimimus on the deck, from beside the road",
+                () -> animalsRideOnTheDeck(scene, driver, sheet));
+        scene.part("the sheet of the animals", () -> sheet.save(scene));
+    }
+
+    /**
+     * Drives a truck with a cow and a Gallimimus on its deck. Both are drawn at their places there,
+     * and their legs stand.
+     *
+     * @param driver as in {@link #anotherPlayerStaysOnTheDeck}
+     */
+    private static void animalsRideOnTheDeck(
+            VehicleScene scene, @Nullable VehicleGuest driver, JudgeSheet sheet) {
+        boolean isDriver = driver == null;
+        UUID id = truckOf(scene, driver);
+        List<DeckAnimal> animals =
+                List.of(
+                        onTheDeck(scene, id, EntityTypes.COW, COW_PLACE),
+                        onTheDeck(scene, id, EntityInit.GALLIMIMUS.get(), DINOSAUR_PLACE));
+        String view = isDriver ? "driver_" : "beside_";
+        double top = VehicleRun.topSpeed(VehicleKind.TRUCK);
+        try (VehicleRun run =
+                new VehicleRun(scene, id, "animals on the deck, seen " + seenBy(isDriver))) {
+            keys(scene, id, isDriver, CarInput.GAS);
+            scene.rollAt(id, top);
+            // The way onto the drawn deck takes some ticks, and so does the end of a walk.
+            run.ticks(20, now -> {});
+            double[] farthest = {0};
+            run.ticks(
+                    30,
+                    now -> {
+                        for (DeckAnimal animal : animals) {
+                            farthest[0] = Math.max(farthest[0], look(run, now, animal));
+                        }
+                    });
+            run.ticks(1, now -> photograph(run, now, sheet.cell(view + "fast")));
+            checkOnTheServer(run, animals);
+            keys(scene, id, isDriver, CarInput.GAS | CarInput.LEFT);
+            run.ticks(19, now -> {});
+            run.ticks(1, now -> photograph(run, now, sheet.cell(view + "turn")));
+            checkOnTheServer(run, animals);
+            Constants.LOG.info(
+                    "RESULT V19: at {} blocks/s {}, up to {} blocks off their places",
+                    top,
+                    run.name,
+                    farthest[0]);
+        } finally {
+            scene.change(level -> animals.forEach(animal -> level.getEntity(animal.id).discard()));
+        }
+        keys(scene, id, isDriver, 0);
+    }
+
+    /** An animal of the scene and its place on the truck. */
+    private record DeckAnimal(UUID id, VehicleSpec.Point place) {}
+
+    /** Puts an animal with no will of its own on the deck and waits until the client has it. */
+    private static DeckAnimal onTheDeck(
+            VehicleScene scene,
+            UUID truck,
+            EntityType<? extends Animal> type,
+            VehicleSpec.Point point) {
+        Vec3 place = scene.point(truck, point.forward(), point.left(), point.up());
+        UUID[] id = new UUID[1];
+        scene.change(level -> {
+            Animal animal = type.create(level, EntitySpawnReason.COMMAND);
+            animal.snapTo(place.x, place.y, place.z, EAST, 0);
+            if (animal instanceof Dinosaur dinosaur) {
+                dinosaur.prepareSpawn(DefaultBase.cleanGenome(dinosaur.getType()), 1);
+            }
+            animal.removeFreeWill();
+            level.addFreshEntity(animal);
+            id[0] = animal.getUUID();
+        });
+        scene.until(
+                "the animal is on the deck",
+                60,
+                client -> {
+                    Entity drawn = client.level.getEntity(id[0]);
+                    return drawn != null && drawn.position().closerThan(place, 0.02);
+                });
+        return new DeckAnimal(id[0], point);
+    }
+
+    /**
+     * Checks that an animal is drawn at its place on the drawn truck and that it does not walk.
+     *
+     * @return how far it is off its place, at the most
+     */
+    private static double look(VehicleRun run, VehicleRun.Moment now, DeckAnimal rider) {
+        if (!(now.client().level.getEntity(rider.id) instanceof LivingEntity animal)) {
+            run.check(false, now.tick(), "the client does not have the animal");
+            return Double.POSITIVE_INFINITY;
+        }
+        double most = 0;
+        for (float partialTick : new float[] {0.33F, 0.67F, 1}) {
+            var drawn = now.client().getEntityRenderDispatcher().extractEntity(animal, partialTick);
+            Vec3 wanted = VehicleRun.inWorld(now.car(), rider.place, partialTick);
+            most = Math.max(most, wanted.distanceTo(new Vec3(drawn.x, drawn.y, drawn.z)));
+            run.check(
+                    drawn instanceof LivingEntityRenderState living
+                            && living.walkAnimationSpeed < LEGS_STAND,
+                    now.tick(),
+                    animal + " walks on the deck");
+        }
+        run.check(most < NEAR_ITS_PLACE, now.tick(), animal + " is " + most + " off its place");
+        if (animal instanceof Dinosaur dinosaur) {
+            Set<String> clips = AnimalScene.clips(dinosaur);
+            run.check(
+                    clips.stream().noneMatch(clip -> clip.contains("walk") || clip.contains("run")),
+                    now.tick(),
+                    animal + " plays " + clips);
+        }
+        return most;
+    }
+
+    /** What the client draws says something only while the real animals are at their places. */
+    private static void checkOnTheServer(VehicleRun run, List<DeckAnimal> animals) {
+        for (DeckAnimal animal : animals) {
+            VehicleSpec.Point wanted = animal.place;
+            VehicleSpec.Point place =
+                    run.scene.onServer(
+                            run.id,
+                            truck ->
+                                    VehicleRun.onVehicle(
+                                            truck,
+                                            truck.level().getEntity(animal.id).position(),
+                                            END_OF_TICK));
+            double off =
+                    Math.hypot(place.forward() - wanted.forward(), place.left() - wanted.left());
+            run.check(
+                    off < 0.1 && Math.abs(place.up() - wanted.up()) < 0.1,
+                    "on the server it is at " + place + ", not at " + wanted);
+        }
     }
 
     private static void keys(VehicleScene scene, UUID id, boolean isDriver, int bits) {
@@ -644,7 +848,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
                                 look(now);
                             }
                             if (isLast && cell != null) {
-                                photograph(now, cell);
+                                photograph(this.run, now, cell);
                             }
                         });
             }
@@ -706,19 +910,6 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             return (drawn.least(name -> name.equals("body"), value)
                             + drawn.most(name -> name.equals("body"), value))
                     / 2;
-        }
-
-        private void photograph(VehicleRun.Moment now, Consumer<NativeImage> cell) {
-            VehicleEntity truck = now.car();
-            if (truck.isLocalInstanceAuthoritative()) {
-                this.run.pictureOutside(now.client(), cell, truck.getYRot() + 35, 20);
-            } else {
-                this.run.pictureFrom(
-                        now.client(),
-                        cell,
-                        VehicleRun.beside(truck, 1, -11, 4),
-                        VehicleRun.beside(truck, -4, 0, 2));
-            }
         }
 
         void report() {

@@ -16,8 +16,9 @@ import net.minecraft.world.level.block.Block;
  * @param points {@code points}: the hunger points that one bite gives
  * @param reachBlocks {@code reach_blocks}: how high above its feet an adult reaches such a block,
  *     the lowest and the highest; a young animal reaches the share of its growth
- * @param afterEmptyScans {@code after_empty_scans}: the animal looks for these blocks only after so
- *     many searches in a row found none of its first choice; 0 for the first choice
+ * @param afterEmptyScans {@code after_empty_scans}: the animal also looks for these blocks after so
+ *     many searches since the last bite of its first choice gave it nothing: they found none, or
+ *     one that it could not get to; 0 for the first choice
  */
 public record PlantFood(
         TagKey<Block> blocks,

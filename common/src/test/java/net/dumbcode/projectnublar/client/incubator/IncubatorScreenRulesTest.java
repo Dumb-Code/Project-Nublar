@@ -165,6 +165,18 @@ class IncubatorScreenRulesTest {
     }
 
     @Test
+    void whatBecameOfTheEggsWhileTheIncubatorWasAwayGivesNoMessage() {
+        var messages = new MessageQueue();
+        look(messages, EggKind.INCUBATING, EggKind.INCUBATING, EggKind.INCUBATING);
+        messages.forgetEggs();
+        look(messages, EggKind.READY, EggKind.DEAD, EggKind.INCUBATING);
+        assertNull(messages.next(false));
+
+        look(messages, EggKind.READY, EggKind.DEAD, EggKind.READY);
+        assertEquals(EGG_READY, messages.next(false), "the next egg is news again");
+    }
+
+    @Test
     void anEggThatIsPutInOrTakenGivesNoMessage() {
         var messages = new MessageQueue();
         // The screen opens on a bed with a ready egg and a dead one.

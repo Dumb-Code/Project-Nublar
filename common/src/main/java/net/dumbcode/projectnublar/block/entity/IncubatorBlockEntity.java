@@ -83,6 +83,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String ARM = "arm";
     private static final String LID = "lid";
     private static final String LID_UP = "lid_up";
+    private static final String POSE_HELD_AT = "pose_held_at";
 
     private static final int MILLI = 1000;
 
@@ -110,8 +111,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private final IncubatorArm arm = new IncubatorArm(this, bed);
     private LidLift lid = LidLift.DOWN;
 
-    /** False until the first check after a load, which shows the lid with no motion. */
+    /** False until the first check after a load or a replay, which shows the lid with no motion. */
     private boolean lidReady;
+
+    /** The synced {@link #poseHeldAt}; client only. */
+    private long syncedPoseHeldAt = NO_CLOCK;
 
     private int gauge;
     private boolean bedded;
@@ -246,6 +250,36 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return lid;
     }
 
+    /**
+     * Returns the game time at which the arm and the lid stand while the Incubator waits for its
+     * line, or {@link #NO_CLOCK} while it ticks.
+     */
+    public long poseHeldAt() {
+        return level instanceof ServerLevel ? heldAt() : syncedPoseHeldAt;
+    }
+
+    /**
+     * Returns the game time for the pose of the arm and of an egg that the arm holds. Every reader
+     * of {@link #armEvent} on a client takes its time from here.
+     *
+     * @param gameTime the game time of the level
+     */
+    public long poseTime(long gameTime) {
+        long heldAt = poseHeldAt();
+        return heldAt == NO_CLOCK ? gameTime : heldAt;
+    }
+
+    /**
+     * Returns the game time for the height of the {@link #lid}: that of the arm, but the level's
+     * own for a move that a screen began in the wait.
+     *
+     * @param gameTime the game time of the level
+     */
+    public long lidTime(long gameTime) {
+        long armTime = poseTime(gameTime);
+        return lid.flipGameTime() > armTime ? gameTime : armTime;
+    }
+
     /** Returns what the screen's status chip shows, by the power of this moment. Server only. */
     public IncubatorState state() {
         return IncubatorRules.state(isDark(), facts);
@@ -303,8 +337,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
         int taken = Math.min(requested, stack.getCount());
         tookPlantMatter = true;
-        intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
-        intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
+        if (!replaying()) {
+            // An open screen shows each count as an item that goes in now.
+            intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
+            intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
+        }
         removeItem(SLOT_PLANT_MATTER, taken);
         return taken;
     }
@@ -345,13 +382,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     @Override
     public void setChanged() {
         super.setChanged();
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel)) {
             return;
         }
         for (int place = 0; place < EGG_PLACES; place++) {
             // The count too: one egg incubates, and a stack of eggs does not.
             if (!ItemStack.matches(eggStack(place), known[place])) {
-                stackChanged(place, server.getGameTime());
+                stackChanged(place);
             }
         }
     }
@@ -376,9 +413,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return getItem(SLOT_FIRST_EGG + place);
     }
 
-    private void stackChanged(int place, long gameTime) {
+    private void stackChanged(int place) {
         // First: the arm lets go of the egg that was there, not of the one that comes.
-        arm.placeChanged(place, gameTime);
+        arm.placeChanged(place, motionTime());
         // Update the other eggs before this place knows its new egg.
         refreshEggTimes();
         readStack(place);
@@ -485,7 +522,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         if (spot == null) {
             return false;
         }
-        arm.eggMoved(place, player.level().getGameTime());
+        arm.eggMoved(place, motionTime());
         bed[place].spot = spot;
         bed[place].drawSpin(player.level().getRandom());
         markSyncDirty();
@@ -669,7 +706,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         DinoData genome = DinoData.fromStack(egg);
         boolean fails = IncubatorRules.fails(roll(server), genome.eggValues().failureChance());
         if (fails && !EggHatch.isSure(egg)) {
-            killEgg(place, server.getGameTime());
+            killEgg(place, ruleTime());
             return false;
         }
         ItemStack ready = new ItemStack(ItemInit.INCUBATED_EGG.get());
@@ -679,7 +716,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         HiddenColours.carry(egg, ready);
         ready.copyFrom(DataComponentInit.SURE_HATCH.get(), egg);
         ready.copyFrom(DataComponentInit.PLAIN_SHELL.get(), egg);
-        replaceEgg(place, ready, server.getGameTime());
+        replaceEgg(place, ready, ruleTime());
         return true;
     }
 
@@ -752,19 +789,42 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     private void moveArmAndLid(long gameTime, int advanced) {
         boolean firstCheck = !lidReady;
-        if (firstCheck) {
-            // Before the arm moves on: a turn that starts now still waits for the lid.
+        // Before the arm moves on: a turn that starts now still waits for the lid.
+        settleLid(gameTime);
+        arm.tick(gameTime, advanced);
+        LidLift next = lid.flipped(wantsLid(gameTime), gameTime);
+        if (next.up() != lid.up() && !firstCheck) {
+            playLidSound(next.up());
+        }
+        setLid(next);
+    }
+
+    /** Shows the lid with no motion at the first check after a load or a replay. */
+    private void settleLid(long gameTime) {
+        if (!lidReady) {
             lidReady = true;
             arm.endFutureMove(gameTime);
             setLid(LidLift.settled(wantsLid(gameTime)));
         }
-        arm.tick(gameTime, advanced);
-        LidLift next = lid.flipped(wantsLid(gameTime), gameTime);
-        if (next.up() != lid.up() && !firstCheck) {
-            playStateSound(
-                    next.up() ? SoundInit.INCUBATOR_LID_OPEN : SoundInit.INCUBATOR_LID_CLOSE);
+    }
+
+    /**
+     * The arm stands and wants the lid as it did, so only the screen moves the lid. It starts from
+     * where the lid stands and moves in the time of the level.
+     */
+    @Override
+    protected void poseInWait(long gameTime) {
+        long armTime = poseTime(gameTime);
+        settleLid(armTime);
+        boolean up = wantsLid(armTime);
+        if (up != lid.up()) {
+            playLidSound(up);
+            setLid(new LidLift(up, gameTime, lid.ticks(lidTime(gameTime), 0)));
         }
-        setLid(next);
+    }
+
+    private void playLidSound(boolean up) {
+        playStateSound(up ? SoundInit.INCUBATOR_LID_OPEN : SoundInit.INCUBATOR_LID_CLOSE);
     }
 
     private boolean wantsLid(long gameTime) {
@@ -778,13 +838,19 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
     }
 
-    /** The arm and a lid that moves go on where they stood. */
+    /** The arm and a lid that stood in its move go on where they stood. */
     @Override
     protected void awayClockJumped(long from, long ticks) {
         arm.delay(ticks);
-        if (lid.moving(from)) {
+        if (lid.flipGameTime() <= from && lid.moving(from)) {
             setLid(lid.delayed(ticks));
         }
+    }
+
+    /** The next check shows the lid as it is now, with no motion and no sound. */
+    @Override
+    protected void afterReplay(ServerLevel level) {
+        lidReady = false;
     }
 
     /** Sends a new move of the arm or of the lid with this tick's update, and has it saved. */
@@ -863,6 +929,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Plays a state event at the master and counts it for the server GameTests. */
     @Override
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (replaying()) {
+            return;
+        }
         super.playStateSound(event);
         if (event != null && level instanceof ServerLevel) {
             playedSounds.addTo(event.get().location(), 1);
@@ -1036,6 +1105,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         output.putBoolean(BEDDED, bedded);
         output.store(ARM, ArmEvent.CODEC, arm.event());
         output.store(LID, LidLift.CODEC, lid);
+        if (heldAt() != NO_CLOCK) {
+            output.putLong(POSE_HELD_AT, heldAt());
+        }
         ValueOutput.ValueOutputList eggs = output.childrenList(EGGS);
         for (int place = 0; place < EGG_PLACES; place++) {
             BedEgg egg = bed[place];
@@ -1059,6 +1131,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         bedded = input.getBooleanOr(BEDDED, false);
         arm.load(input.read(ARM, ArmEvent.CODEC).orElse(ArmEvent.AT_REST));
         lid = input.read(LID, LidLift.CODEC).orElse(LidLift.DOWN);
+        syncedPoseHeldAt = input.getLongOr(POSE_HELD_AT, NO_CLOCK);
         for (BedEgg egg : bed) {
             egg.clear();
         }

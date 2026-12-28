@@ -32,17 +32,8 @@ final class KeyList {
     /** The left edge of the lines from the middle of a narrow window. */
     private static final int LEFT_OF_MIDDLE = 152;
 
-    /** The widths of the approved gauges, and the free pixels at their right. */
-    private static final int JEEP_GAUGE = 80;
-
-    private static final int TRUCK_GAUGE = 85;
-    private static final int GAUGE_INSET = 4;
-
     /** A line with a long key name ends this far from the right edge of the window. */
     private static final int LINE_INSET = 4;
-
-    /** The hotbar with all that vanilla draws beside it ends this far from the middle. */
-    private static final int HALF_HOTBAR = 120;
 
     private static final String GET_OUT = "gui.projectnublar.vehicle.get_out";
     private static final String WINCH_PULL = "gui.projectnublar.vehicle.winch_pull";
@@ -99,20 +90,17 @@ final class KeyList {
     }
 
     /**
-     * Returns the left edge of the lines. Where the wide gauge of the vehicle would come too near
-     * to the hotbar, the window is narrow and the list stands in its left half. In a wide window
-     * the list moves to the left when the name of a key is so long that its line would be cut.
+     * Returns the left edge of the lines. Where the gauge of the vehicle is the narrow one, the
+     * list stands in the left half of the window. In a wide window the list moves to the left when
+     * the name of a key is so long that its line would be cut.
      *
      * @param kind the vehicle
      * @param guiWidth the width of the window in GUI pixels
      * @param widest the width of the widest line
      */
     static int left(VehicleKind kind, int guiWidth, int widest) {
-        int gauge = kind == VehicleKind.JEEP ? JEEP_GAUGE : TRUCK_GAUGE;
-        int middle = guiWidth / 2;
-        boolean isNarrow = guiWidth - GAUGE_INSET - gauge < middle + HALF_HOTBAR;
-        return isNarrow
-                ? middle - LEFT_OF_MIDDLE
+        return GaugeLayout.Gauge.of(kind, guiWidth).isNarrow()
+                ? guiWidth / 2 - LEFT_OF_MIDDLE
                 : guiWidth - Math.max(FROM_RIGHT, LINE_INSET + widest);
     }
 

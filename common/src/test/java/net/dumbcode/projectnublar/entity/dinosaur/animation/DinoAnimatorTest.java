@@ -515,7 +515,6 @@ class DinoAnimatorTest {
             })
     void aClipThatCutsABlendGoesOnFromThePoseThatShows(String name) throws IOException {
         BakedAnimations file = MissingClipPoseTest.load(name);
-        // The Triceratops has no clip for a hit, so its hit is no state.
         boolean flinches = file.getAnimation("flinch") != null;
         for (int tick = 1; tick < 10; tick++) {
             for (boolean isGoingDown : new boolean[] {true, false}) {
@@ -565,6 +564,27 @@ class DinoAnimatorTest {
         }
 
         assertSamePose(last, scene.shown(), what);
+    }
+
+    /** The Triceratops has no clip for a hit: it goes on with its drink as if nobody had hit it. */
+    @Test
+    void aHitOnAModelWithNoClipForItChangesNothing() throws IOException {
+        String name = "triceratops";
+        BakedAnimations file = MissingClipPoseTest.load(name);
+        assertNull(file.getAnimation("flinch"));
+        DinoAnimatorTest isHit = awake(name, file);
+        DinoAnimatorTest isLeftAlone = awake(name, file);
+        for (DinoAnimatorTest scene : List.of(isHit, isLeftAlone)) {
+            scene.stand(30);
+            scene.animal.setState(Dinosaur.IS_DRINKING_STATE, true);
+            scene.stand(20);
+        }
+        isHit.animal.setState(Dinosaur.IS_FLINCHING_STATE, true);
+        for (int tick = 0; tick < 10; tick++) {
+            isHit.stand(1);
+            isLeftAlone.stand(1);
+            assertSamePose(isLeftAlone.shown(), isHit.shown(), "tick " + tick + " after the hit");
+        }
     }
 
     /** An animal that is awake and has not been drawn yet. */

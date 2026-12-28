@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.dropsAtEdge;
-import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
 
 import java.util.List;
@@ -31,6 +31,7 @@ import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.power.api.AwayMember.Readiness;
 import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -757,6 +758,51 @@ public final class TurnedLabGameTests {
             }
         } finally {
             level.setBlock(master, old, Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The line of a mirrored printer may replay it as soon as it has the contents of the original.
+     * They are of now, so the printer owes no time for them, whatever its clock said.
+     */
+    public static void prepareReplayTakesAHandoverAndGivesUpTheTime(GameTestHelper helper) {
+        var master = mirrorPrinter(helper, 15);
+        var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+        long now = helper.getLevel().getGameTime();
+        printer.setAwayClockForTests(now - 36_000);
+        helper.assertValueEqual(printer.prepareReplay(), Readiness.READY, "with its source");
+        checkPrinter(helper, master, 15);
+        helper.assertValueEqual(printer.awayClock(), now, "the clock after the take");
+        helper.succeed();
+    }
+
+    /** A line waits for the chunk of the source, and the question does not load it. */
+    public static void prepareReplayWaitsForAHandoverSource(GameTestHelper helper) {
+        var template = printerTemplate(helper, 15);
+        var level = helper.getLevel();
+        var chunks = level.getChunkSource();
+        var master = edgeMaster(level, helper.absolutePos(START), Direction.EAST);
+        var source = master.east();
+        int x = SectionPos.blockToSectionCoord(source.getX());
+        int z = SectionPos.blockToSectionCoord(source.getZ());
+        helper.assertTrue(level.getBlockState(master).isAir(), "occupied master position");
+        try {
+            placeHalf(helper, template, master, master);
+            var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+            helper.assertValueEqual(printer.prepareReplay(), Readiness.WAIT, "with no source");
+            helper.assertTrue(chunks.getChunkNow(x, z) == null, "the question loaded the source");
+            level.getChunk(x, z);
+            helper.assertTrue(level.getBlockState(source).isAir(), "occupied source position");
+            placeHalf(helper, template, master, source);
+            helper.assertValueEqual(printer.prepareReplay(), Readiness.READY, "with its source");
+            checkPrinter(helper, master, 15);
+        } finally {
+            var air = Blocks.AIR.defaultBlockState();
+            if (chunks.getChunkNow(x, z) != null) {
+                level.setBlock(source, air, Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+            }
+            level.setBlock(master, air, Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
         }
         helper.succeed();
     }

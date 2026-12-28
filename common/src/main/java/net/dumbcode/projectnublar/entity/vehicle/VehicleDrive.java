@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Drives a vehicle on the side that runs it: keys in, one tick of the car model, the move. The
@@ -164,7 +163,8 @@ public final class VehicleDrive {
         }
         state.landing = VehicleStatePayload.NO_LANDING;
         stepPose(vehicle, car, input, pose);
-        boolean rests = CarModel.isAtRest(car);
+        boolean turnsOnly = car.winch.isTurning();
+        boolean rests = CarModel.isAtRest(car) && !turnsOnly;
         if (rests && !looksForGround(vehicle)) {
             return false;
         }
@@ -183,6 +183,11 @@ public final class VehicleDrive {
             // There was no room to turn: the car drives on along its old heading.
             car.heading = car.oldHeading;
             car.slip = oldSlip;
+            if (turnsOnly) {
+                // The mover has made a part of the swing to the side. This car stays where it is.
+                vehicle.setPos(vehicle.getX() - real.x, vehicle.getY(), vehicle.getZ() - real.z);
+                vehicle.placeSections();
+            }
         }
         CarModel.afterMove(
                 car,
@@ -200,7 +205,7 @@ public final class VehicleDrive {
             car.verticalSpeed = fall;
             return !rests;
         }
-        boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0 || car.slides;
+        boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0 || car.slides || turnsOnly;
         if (vehicle.spec().winchPoint() != null) {
             noteThePull(vehicle, car.winch, car);
         }
@@ -225,11 +230,6 @@ public final class VehicleDrive {
     }
 
     // ---- The winch ----
-
-    /** Returns where the hook of a vehicle is, or null when no cable can pull it. */
-    private static @Nullable Vec3 hook(VehicleEntity vehicle) {
-        return VehicleWinch.isHooked(vehicle) ? VehicleWinch.hook(vehicle) : null;
-    }
 
     /**
      * Returns whether a vehicle hangs on its winch at a bank, as this side knows it. One that jumps
@@ -263,11 +263,8 @@ public final class VehicleDrive {
         if (!WinchRule.mayLift(winch)) {
             return;
         }
-        Vec3 hook = hook(vehicle);
-        Vec3 from = VehicleWinch.outlet(vehicle);
-        if (hook != null
-                && from != null
-                && (hook.y > from.y || VehicleMover.isBankLow(vehicle, winch, real))) {
+        Vec3 way = VehicleWinch.wayToBlock(vehicle);
+        if (way != null && (way.y > 0.0 || VehicleMover.isBankLow(vehicle, winch, real))) {
             WinchRule.lift(winch, car);
         }
     }
@@ -412,12 +409,15 @@ public final class VehicleDrive {
             car.deepWater = VehicleTerrain.isInDeepWater(vehicle);
         }
         car.brakeGrip = ground.brake;
-        Vec3 hook = hook(vehicle);
-        Vec3 from = hook == null ? null : VehicleWinch.outlet(vehicle);
-        double flat = from == null ? Double.NaN : hook.subtract(from).horizontalDistance();
+        boolean reels = input.gas() || vehicle.flag(VehicleEntity.WINCH_MOTOR);
+        // A parked car asks for no hook.
+        Vec3 cable = reels ? VehicleWinch.wayToBlock(vehicle) : null;
+        double flat = cable == null ? Double.NaN : cable.horizontalDistance();
         boolean isBelow =
-                flat <= WinchRule.SHORTEST && VehicleWinch.isBelowTheBankOfItsHook(vehicle);
-        boolean pulls = WinchRule.pulls(car.winch, input, flat, isBelow);
+                flat <= WinchRule.SHORTEST
+                        && !car.winch.hasArrived()
+                        && VehicleWinch.isBelowTheBankOfItsHook(vehicle);
+        boolean pulls = WinchRule.pulls(car.winch, reels, flat, isBelow);
         CarModel.step(
                 car,
                 WinchRule.keys(car.winch, car, input),
@@ -432,8 +432,9 @@ public final class VehicleDrive {
                     car,
                     input,
                     new WinchRule.Cable(
-                            hook.x - from.x,
-                            hook.z - from.z,
+                            cable.x,
+                            cable.z,
+                            cable.y,
                             spec.winchPoint().forward() - spec.rearPoint()),
                     vehicle.getY(),
                     handling.extras());
@@ -442,10 +443,12 @@ public final class VehicleDrive {
 
         double way = CarModel.wantedForward(car);
         double angle = car.heading - car.skid;
-        pose.x += way * Math.sin(angle) + car.slideX;
+        double stepX = way * Math.sin(angle) + car.slideX;
+        double stepZ = way * Math.cos(angle) + car.slideZ;
+        pose.x += stepX;
         pose.y += car.verticalSpeed;
-        pose.z += way * Math.cos(angle) + car.slideZ;
-        if (car.speed != 0.0) {
+        pose.z += stepZ;
+        if (car.speed != 0.0 || car.winch.isTurning()) {
             // As a difference, because the vehicle can count its full turns in another way.
             float yaw = pose.yaw + Mth.wrapDegrees(car.yawDegrees() - pose.yaw);
             pose.x += VehicleMover.swingX(spec, pose.yaw, yaw);
@@ -453,6 +456,37 @@ public final class VehicleDrive {
             pose.yaw = yaw;
         }
         pose.pitch = car.airTicks > 0 ? (float) -car.airPitch : 0.0F;
+        if (way != 0.0 && vehicle.winchBlock() != null) {
+            holdAtTheEnd(vehicle, car, stepX, stepZ, pose);
+        }
+    }
+
+    /**
+     * Holds a car whose hook is on a block at the end of its cable, as a wall does: it loses what
+     * leads it away from the hook, and that much of its speed.
+     *
+     * @param stepX the way that the rear point wants to go in this tick, in blocks to the east
+     * @param stepZ the same way to the south
+     * @param pose where the car wants to be; it is changed
+     */
+    private static void holdAtTheEnd(
+            VehicleEntity vehicle, CarState car, double stepX, double stepZ, Pose pose) {
+        Vec3 before = VehicleWinch.wayToBlock(vehicle);
+        Vec3 after = VehicleWinch.wayToBlock(vehicle, pose.x, pose.y, pose.z, pose.yaw);
+        if (before == null || after == null) {
+            return;
+        }
+        double flat = after.horizontalDistance();
+        double range = vehicle.kind().handling().extras().winchRange();
+        double back = WinchRule.beyondTheEnd(before.horizontalDistance(), flat, after.y, range);
+        if (back == 0.0) {
+            return;
+        }
+        double backX = after.x / flat * back;
+        double backZ = after.z / flat * back;
+        pose.x += backX;
+        pose.z += backZ;
+        CarModel.afterMove(car, stepX, stepZ, stepX + backX, stepZ + backZ, true);
     }
 
     /**

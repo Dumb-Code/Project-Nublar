@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import net.dumbcode.projectnublar.entity.vehicle.VehicleBuild;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInteract;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePartItem;
@@ -15,8 +16,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The part that the local player would put on with a click now: he holds it and aims at a vehicle
- * that can take it. The vehicle shows it see-through at its place. The choice is the server's own
- * rule, so the ghost of a wheel stands where the wheel will go. Nothing is sent.
+ * that can take it. The vehicle shows it see-through at its place, in red when the part has no room
+ * there. The choice is the server's own rule, so the ghost of a wheel stands where the wheel will
+ * go. Nothing is sent.
  *
  * <p>There is one crosshair, so at most one vehicle has a ghost. Client thread only.
  */
@@ -28,6 +30,9 @@ public final class GhostPart {
     private static int vehicleId;
 
     private static int part = NONE;
+
+    /** Whether the part has no room, so that a click says so; it counts only with a part. */
+    private static boolean blocked;
 
     private GhostPart() {
         throw new AssertionError("No instances");
@@ -44,6 +49,10 @@ public final class GhostPart {
         if (vehicle != null) {
             vehicleId = vehicle.getId();
             part = of(client.player, vehicle, aim.getLocation());
+            blocked =
+                    part != NONE
+                            && !VehicleBuild.hasRoomFor(
+                                    vehicle, vehicle.variation(), vehicle.parts() | 1 << part);
         }
     }
 
@@ -63,6 +72,11 @@ public final class GhostPart {
         return vehicle.getId() == vehicleId ? part : NONE;
     }
 
+    /** Returns whether the part that shows see-through now has no room. */
+    static boolean isBlocked() {
+        return blocked;
+    }
+
     /**
      * Returns the bit of the part that a player would put on a vehicle with a click now, or {@link
      * #NONE}.
@@ -78,17 +92,18 @@ public final class GhostPart {
         return next(
                 vehicle.spec(),
                 vehicle.parts(),
-                heldPart(player),
+                heldPart(player, vehicle.isComplete()),
                 aim.subtract(vehicle.position()),
                 vehicle.getYRot());
     }
 
-    private static VehiclePartItem.@Nullable Part heldPart(Player player) {
+    private static VehiclePartItem.@Nullable Part heldPart(Player player, boolean complete) {
         ItemStack main = player.getMainHandItem();
         return firstToGoOn(
                 partOf(main),
                 VehicleInteract.takesApart(player, main),
-                partOf(player.getOffhandItem()));
+                partOf(player.getOffhandItem()),
+                complete);
     }
 
     private static VehiclePartItem.@Nullable Part partOf(ItemStack held) {
@@ -97,20 +112,24 @@ public final class GhostPart {
 
     /**
      * Returns the part that a click uses: the one in the main hand, else the one in the other hand.
-     * While the main hand takes a part off, the click ends there and no part goes on.
+     * While the main hand takes a part off, the click ends there and no part goes on. So it does on
+     * a complete vehicle, which lacks doors at most: a main hand with no part gets in, dyes the
+     * vehicle or changes its roof.
      *
      * @param main the part in the main hand, or null for anything else
      * @param takesApart whether the main hand takes a part off ({@link VehicleInteract#takesApart})
      * @param other the part in the other hand, or null for anything else
+     * @param complete whether the vehicle has all that it needs to drive
      */
     static VehiclePartItem.@Nullable Part firstToGoOn(
             VehiclePartItem.@Nullable Part main,
             boolean takesApart,
-            VehiclePartItem.@Nullable Part other) {
-        if (takesApart) {
-            return null;
+            VehiclePartItem.@Nullable Part other,
+            boolean complete) {
+        if (main != null) {
+            return main;
         }
-        return main != null ? main : other;
+        return takesApart || complete ? null : other;
     }
 
     /**

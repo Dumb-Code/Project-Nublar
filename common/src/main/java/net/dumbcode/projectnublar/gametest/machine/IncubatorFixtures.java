@@ -708,6 +708,8 @@ public final class IncubatorFixtures {
         readers.add(machine -> ((IncubatorBlockEntity) machine).bedded());
         readers.add(machine -> ((IncubatorBlockEntity) machine).armEvent());
         readers.add(machine -> ((IncubatorBlockEntity) machine).lid());
+        readers.add(machine -> ((IncubatorBlockEntity) machine).poseHeldAt());
+        readers.add(machine -> ((IncubatorBlockEntity) machine).settlements());
         for (int i = 0; i < EGG_PLACES; i++) {
             int place = i;
             readers.add(machine -> machine.clock(place));

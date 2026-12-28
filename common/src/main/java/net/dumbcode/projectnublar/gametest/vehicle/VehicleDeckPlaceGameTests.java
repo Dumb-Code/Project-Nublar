@@ -212,7 +212,7 @@ public final class VehicleDeckPlaceGameTests {
             List<DeckRiderPayload> heard = heard();
             helper.assertValueEqual(heard.size(), 1, "words for the watcher");
             DeckRiderPayload word = heard.getFirst();
-            helper.assertValueEqual(word.playerId(), rider.getId(), "the player");
+            helper.assertValueEqual(word.riderId(), rider.getId(), "the player");
             helper.assertValueEqual(word.vehicleId(), truck.getId(), "the vehicle");
             helper.assertValueEqual(word.rides(), rides, "whether he rides");
             helper.assertTrue(

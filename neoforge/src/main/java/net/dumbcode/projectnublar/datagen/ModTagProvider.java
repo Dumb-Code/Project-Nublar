@@ -146,11 +146,6 @@ public class ModTagProvider {
             addVehicleGround();
             addBlocks(VehicleInit.VEHICLE_BREAKABLE, Blocks.VINE, Blocks.GLOW_LICHEN);
             addPlantDiets();
-            tag(VehicleInit.WINCH_ANCHOR).addTag(BlockTags.LOGS).addTag(BlockTags.FENCES)
-                    .addTag(BlockTags.WALLS);
-            addBlocks(VehicleInit.WINCH_ANCHOR,
-                    BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
-                    BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
         }
 
         /**

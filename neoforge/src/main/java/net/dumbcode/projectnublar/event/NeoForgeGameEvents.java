@@ -186,12 +186,12 @@ public final class NeoForgeGameEvents {
     }
 
     /**
-     * Gives a click on a block to the winch hook that the player carries (see {@link
-     * VehicleHooks#useBlock}).
+     * Gives a click on a block to the winch hook that the player carries or that is on the block,
+     * before any other use of it (see {@link VehicleHooks#useBlock}).
      *
      * @param event the player's right click on a block
      */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void useWinchHook(PlayerInteractEvent.RightClickBlock event) {
         if (VehicleHooks.useBlock(event.getEntity(), event.getHitVec())) {
             event.setCancellationResult(InteractionResult.SUCCESS);

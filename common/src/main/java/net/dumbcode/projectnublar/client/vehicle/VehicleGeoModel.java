@@ -16,7 +16,7 @@ final class VehicleGeoModel extends GeoModel<VehicleEntity> {
     private final List<Identifier> textures;
 
     VehicleGeoModel(VehicleKind kind) {
-        models = names(kind).stream().map(name -> Constants.modLoc(FOLDER + name)).toList();
+        models = models(kind);
         textures = textures(kind, "");
     }
 
@@ -26,6 +26,11 @@ final class VehicleGeoModel extends GeoModel<VehicleEntity> {
             case JEEP -> List.of("jeep_roll_bar", "jeep_soft_top", "jeep_open");
             case TRUCK -> List.of("truck_fmtv");
         };
+    }
+
+    /** Returns the model files of a kind, one per variation: the first one is of variation 1. */
+    static List<Identifier> models(VehicleKind kind) {
+        return names(kind).stream().map(name -> Constants.modLoc(FOLDER + name)).toList();
     }
 
     /**

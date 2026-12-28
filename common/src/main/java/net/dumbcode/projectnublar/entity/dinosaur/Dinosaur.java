@@ -2752,8 +2752,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Server: a turn on the spot begins from the way that the body faces, as a walk backward does ({@link
      * #startReverse}). The look of a standing animal turns its body with no change of the yaw, and a turn from the old
-     * yaw would first swing the body back. It changes nothing while the animal walks or turns. Only the move
-     * control calls it.
+     * yaw would first swing the body back. It changes nothing while the animal walks or turns. The move
+     * control and the turn gate call it, and so does a vehicle that turns with the animal on top.
      */
     public void turnFromBody() {
         if ((long) this.tickCount - this.turnTick > BODY_SETTLE_TICKS) {

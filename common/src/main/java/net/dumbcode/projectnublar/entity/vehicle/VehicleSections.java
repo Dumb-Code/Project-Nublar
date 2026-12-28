@@ -41,19 +41,27 @@ final class VehicleSections {
         ticksToCheck--;
         if (ticksToCheck <= 0) {
             ticksToCheck = CHECK_TICKS;
-            ensure();
+            if (ensure()) {
+                VehicleDeck.raiseAnimals(vehicle);
+            }
         }
     }
 
-    /** Makes every section that is missing. Nothing happens on a client. */
-    void ensure() {
+    /**
+     * Makes every section that is missing. Nothing happens on a client.
+     *
+     * @return whether one was missing
+     */
+    boolean ensure() {
         if (!(vehicle.level() instanceof ServerLevel level) || vehicle.isRemoved()) {
-            return;
+            return false;
         }
+        boolean wasMissing = false;
         for (int index = 0; index < sections.length; index++) {
             if (get(index) != null) {
                 continue;
             }
+            wasMissing = true;
             VehicleSectionEntity section =
                     new VehicleSectionEntity(VehicleInit.SECTION.get(), level);
             section.join(vehicle, index);
@@ -63,6 +71,7 @@ final class VehicleSections {
                 sections[index] = null;
             }
         }
+        return wasMissing;
     }
 
     /**

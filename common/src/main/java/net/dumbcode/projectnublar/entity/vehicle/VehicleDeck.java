@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.vehicle.rule.DeckCarry;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
@@ -12,20 +13,28 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Who stands on a vehicle: on the truck's deck or on a roof. Players ride along; an animal or an
- * item stays behind when the vehicle drives off.
+ * Who stands on a vehicle: on the truck's deck, on a hood or on a roof. Players, animals and
+ * dinosaurs ride along; everybody else, and an item, stays behind when the vehicle drives off.
  *
  * <p>A player's own client moves him, so his client carries him along ({@link #carry}), and the
  * server only takes his word: it does not kick him for flying, does not stop him at the body of the
  * vehicle, and throws him off when the vehicle leans too far. He sees the vehicle some ticks late
  * and his moves need some more, so on the server he is always behind the vehicle. That is why the
  * server remembers where the vehicle was.
+ *
+ * <p>An animal moves on the server, so the server carries it, by the same rules ({@link
+ * #carryAnimals}), and tells its place on the vehicle to whoever sees it. A client has the animal
+ * itself some ticks late, too.
  */
 public final class VehicleDeck {
     /** Feet this near to the top of the body stand on it, in blocks. */
@@ -76,6 +85,10 @@ public final class VehicleDeck {
 
     private static final double TICKS_PER_SECOND = 20.0;
 
+    /** Vanilla's animals; a dinosaur is one of them. */
+    private static final EntityTypeTest<Entity, Animal> ANIMALS =
+            EntityTypeTest.forClass(Animal.class);
+
     /** A player's word for his place on the vehicle fits his moves within this, in blocks. */
     private static final double WORD_WITHIN_BLOCKS = 2.0;
 
@@ -86,6 +99,12 @@ public final class VehicleDeck {
      * For so long other clients draw him on the vehicle after the last word ({@code DeckPlace}).
      */
     private static final int SHOWN_TICKS = 40;
+
+    /** Others see an animal move on the vehicle from this way on, in blocks: as for a player. */
+    private static final double TELLS_FROM_BLOCKS = 0.02;
+
+    /** While it stands still, its place is told once in this many ticks. */
+    private static final int TELLS_AGAIN_TICKS = 20;
 
     /** So far his feet can be beside the outline while he still stands on it, in blocks. */
     private static final double BESIDE_OUTLINE_BLOCKS = 0.6;
@@ -204,6 +223,20 @@ public final class VehicleDeck {
                 entity, vehicle, vehicle.xo, vehicle.yo, vehicle.zo, vehicle.yRotO, deepest);
     }
 
+    /** {@link #heightAbove} with the vehicle at the start of a way. */
+    private static double heightBefore(
+            Entity entity, VehicleEntity vehicle, Way way, double deepest) {
+        DeckCarry.Pose from = way.from();
+        return heightAbove(
+                entity,
+                vehicle,
+                from.x(),
+                way.fromY(),
+                from.z(),
+                (float) from.yawDegrees(),
+                deepest);
+    }
+
     /**
      * Returns how high the feet of an entity are above the top of the body under them, with the
      * vehicle at some place; infinity when no part of the body is under them.
@@ -268,7 +301,17 @@ public final class VehicleDeck {
         return lowest;
     }
 
-    // ---- Riding along: the side that moves the player ----
+    // ---- Riding along: the side that moves whoever stands there ----
+
+    /**
+     * What a vehicle did in one tick.
+     *
+     * @param from the flat place before it
+     * @param fromY the height before it
+     * @param to the flat place after it
+     * @param climb the way upward, in blocks
+     */
+    private record Way(DeckCarry.Pose from, double fromY, DeckCarry.Pose to, double climb) {}
 
     /**
      * Carries a player along with what a vehicle did in this tick, when he stands on it or jumps on
@@ -287,25 +330,31 @@ public final class VehicleDeck {
                 || !canBeOnTop(player, vehicle)) {
             return false;
         }
-        double height = heightBefore(player, vehicle, wasOn ? SUNK_BLOCKS : STANDS_WITHIN_BLOCKS);
+        Way way =
+                new Way(
+                        new DeckCarry.Pose(vehicle.xo, vehicle.zo, vehicle.yRotO),
+                        vehicle.yo,
+                        new DeckCarry.Pose(vehicle.getX(), vehicle.getZ(), vehicle.getYRot()),
+                        vehicle.getY() - vehicle.yo);
+        return carry(player, vehicle, way, wasOn);
+    }
+
+    /** Carries a player or an animal along with a way of a vehicle: the rules for both. */
+    private static boolean carry(LivingEntity who, VehicleEntity vehicle, Way way, boolean wasOn) {
+        double height = heightBefore(who, vehicle, way, wasOn ? SUNK_BLOCKS : STANDS_WITHIN_BLOCKS);
         if (height > JUMP_BLOCKS) {
             return false;
         }
 
-        DeckCarry.Step step =
-                DeckCarry.of(
-                        new DeckCarry.Pose(vehicle.xo, vehicle.zo, vehicle.yRotO),
-                        new DeckCarry.Pose(vehicle.getX(), vehicle.getZ(), vehicle.getYRot()),
-                        player.getX(),
-                        player.getZ());
-        double climb = vehicle.getY() - vehicle.yo;
-        Vec3 own = player.getDeltaMovement();
+        DeckCarry.Step step = DeckCarry.of(way.from(), way.to(), who.getX(), who.getZ());
+        double climb = way.climb();
+        Vec3 own = who.getDeltaMovement();
         // Whom the vehicle has thrown off, it does not catch again when it climbs after him.
         boolean ridesAlong = wasOn && !DeckCarry.fliesAlong(own.x, own.z, step);
         boolean stands =
                 Math.abs(height) <= STANDS_WITHIN_BLOCKS
                         || (ridesAlong && comesUpTo(height, climb, own.y));
-        if (!stands && !(ridesAlong && height <= JUMP_BLOCKS && isInAJump(player))) {
+        if (!stands && !(ridesAlong && isInAJump(who))) {
             return false;
         }
 
@@ -315,18 +364,18 @@ public final class VehicleDeck {
             // he has sunk into it a little.
             double rise = stands ? climb - height + ABOVE_THE_EDGES : 0.0;
             // Not SELF: that would hold a sneaking player back at each edge that he comes near to.
-            player.move(MoverType.SHULKER, new Vec3(step.x(), rise, step.z()));
+            who.move(MoverType.SHULKER, new Vec3(step.x(), rise, step.z()));
             if (stands) {
                 // Vanilla counts a move that ends so close above the top as one through the air.
-                player.setOnGround(true);
+                who.setOnGround(true);
             }
         }
         if (stands && own.y < PULL_OF_ONE_TICK) {
             // Else his fall would grow from tick to tick when he moves after the vehicle: there is
             // nothing under his feet then, because it has gone ahead or has risen into him.
-            player.setDeltaMovement(own.x, PULL_OF_ONE_TICK, own.z);
+            who.setDeltaMovement(own.x, PULL_OF_ONE_TICK, own.z);
         }
-        turn(player, Mth.wrapDegrees(vehicle.getYRot() - vehicle.yRotO));
+        turn(who, (float) Mth.wrapDegrees(way.to().yawDegrees() - way.from().yawDegrees()));
         return true;
     }
 
@@ -335,19 +384,222 @@ public final class VehicleDeck {
         return height < Math.max(climb, 0.0) + (ownRise <= 0.0 ? STANDS_WITHIN_BLOCKS : 0.0);
     }
 
-    private static boolean isInAJump(Player player) {
-        return !player.onGround()
-                && !player.isInWater()
-                && !player.onClimbable()
-                && !player.isFallFlying();
+    /** A bird or a bee that has taken off has no gravity: it flies, and the vehicle leaves it. */
+    private static boolean isInAJump(LivingEntity who) {
+        return !who.onGround()
+                && !who.isNoGravity()
+                && !who.isInWater()
+                && !who.onClimbable()
+                && !who.isFallFlying();
     }
 
-    private static void turn(Player player, float degrees) {
-        if (degrees != 0.0F) {
-            player.setYRot(player.getYRot() + degrees);
-            player.setYHeadRot(player.getYHeadRot() + degrees);
-            player.setYBodyRot(player.yBodyRot + degrees);
+    private static void turn(LivingEntity who, float degrees) {
+        if (degrees == 0.0F) {
+            return;
         }
+        who.setYHeadRot(who.getYHeadRot() + degrees);
+        who.setYBodyRot(who.yBodyRot + degrees);
+        if (who instanceof Dinosaur dinosaur) {
+            // A yaw that it is given counts as a turn on its own legs, slow and with steps. The way
+            // of its body it takes at once; in a turn of its own it goes on with that one.
+            dinosaur.turnFromBody();
+        } else {
+            who.setYRot(who.getYRot() + degrees);
+        }
+    }
+
+    // ---- Riding along: the animals, on the server ----
+
+    /**
+     * Carries the animals and the dinosaurs on top along with what a vehicle did since the last
+     * call. Server side, at the end of each tick of the vehicle: the moves of a driver's client
+     * come between two ticks, and so they count too. A vehicle that did not move looks for nobody.
+     *
+     * @param vehicle the vehicle
+     */
+    static void carryAnimals(VehicleEntity vehicle) {
+        Way way = vehicle.deck.wayOfThisTick(vehicle);
+        if (!(vehicle.level() instanceof ServerLevel level)) {
+            return;
+        }
+        long now = level.getGameTime();
+        if (way != null) {
+            State state = vehicle.deck;
+            List<Animal> near = state.animals;
+            state.animalSearches++;
+            level.getEntities(ANIMALS, overTheTops(vehicle, way), VehicleDeck::isCarried, near);
+            for (int i = 0; i < near.size(); i++) {
+                carryAnimal(vehicle, near.get(i), way, now);
+            }
+            near.clear();
+        }
+        tellOfAnimals(vehicle, level, way != null, now);
+    }
+
+    /** Nobody who rides something, and no animal that the client of its rider moves. */
+    private static boolean isCarried(Animal animal) {
+        return !animal.isPassenger() && animal.isLocalInstanceAuthoritative();
+    }
+
+    private static void carryAnimal(VehicleEntity vehicle, Animal animal, Way way, long now) {
+        State state = vehicle.deck;
+        Guest guest = state.guest(animal.getId());
+        if (guest != null && guest.isSpared(now)) {
+            // Just thrown off, or just got out.
+            return;
+        }
+        boolean wasOn = guest != null && guest.stoodLately(now);
+        if (!carry(animal, vehicle, way, wasOn)) {
+            return;
+        }
+        Guest rider = state.guestFor(animal.getId());
+        rider.stoodAt = now;
+        rider.isAnimal = true;
+        // The way down of the vehicle is no fall of its own.
+        animal.resetFallDistance();
+        if (tilt(vehicle, now) > THROW_OFF_DEGREES) {
+            state.spare(animal.getId(), now);
+            animal.setDeltaMovement(throwOf(vehicle, animal));
+            animal.setOnGround(false);
+            animal.needsSync = true;
+        }
+    }
+
+    /**
+     * Tells the place of each animal on a vehicle to whoever sees it: when the vehicle first takes
+     * it along, when it walks there, once a second, and when it has left the vehicle. On a vehicle
+     * that has stopped it stays told until it goes, so that nobody sees it move at the stop.
+     */
+    private static void tellOfAnimals(
+            VehicleEntity vehicle, ServerLevel level, boolean hasMoved, long now) {
+        List<Guest> guests = vehicle.deck.guests;
+        for (int i = 0; i < guests.size(); i++) {
+            Guest guest = guests.get(i);
+            if (!guest.isAnimal) {
+                continue;
+            }
+            if (!(level.getEntity(guest.id) instanceof Animal animal)) {
+                guest.isTold = false;
+                continue;
+            }
+            boolean rides =
+                    hasMoved
+                            ? guest.stoodAt == now
+                            : guest.isTold && isCarried(animal) && standsOn(animal, vehicle);
+            tell(vehicle, level, guest, animal, rides && !guest.isSpared(now), now);
+        }
+    }
+
+    private static void tell(
+            VehicleEntity vehicle,
+            ServerLevel level,
+            Guest guest,
+            Animal animal,
+            boolean rides,
+            long now) {
+        double east = animal.getX() - vehicle.getX();
+        double south = animal.getZ() - vehicle.getZ();
+        double forward = VehicleSpec.forwardOf(east, south, vehicle.getYRot());
+        double left = VehicleSpec.leftOf(east, south, vehicle.getYRot());
+        double up = animal.getY() - vehicle.getY();
+        if (rides ? guest.isKnownAt(forward, left, up, now) : !guest.isTold) {
+            return;
+        }
+        guest.isTold = rides;
+        guest.toldAt = now;
+        guest.toldForward = forward;
+        guest.toldLeft = left;
+        guest.toldUp = up;
+        send(
+                level,
+                animal,
+                new DeckRiderPayload(
+                        guest.id,
+                        vehicle.getId(),
+                        rides,
+                        (float) forward,
+                        (float) left,
+                        (float) up));
+    }
+
+    private static void send(ServerLevel level, Entity rider, DeckRiderPayload word) {
+        level.getChunkSource()
+                .sendToTrackingPlayers(rider, new ClientboundCustomPayloadPacket(word));
+    }
+
+    /**
+     * Puts the animals back on top that have sunk into a vehicle whose solid body has just come.
+     * The body is never saved. So after a load of the world an animal that ticks before the vehicle
+     * under it has no hold for that time, and it would fall through. Server side.
+     *
+     * @param vehicle the vehicle, with its body
+     */
+    static void raiseAnimals(VehicleEntity vehicle) {
+        if (!(vehicle.level() instanceof ServerLevel level)) {
+            return;
+        }
+        DeckCarry.Pose here = new DeckCarry.Pose(vehicle.getX(), vehicle.getZ(), vehicle.getYRot());
+        AABB space =
+                overTheTops(vehicle, new Way(here, vehicle.getY(), here, 0.0))
+                        .expandTowards(0.0, -SUNK_BLOCKS, 0.0);
+        List<Animal> near = vehicle.deck.animals;
+        level.getEntities(ANIMALS, space, VehicleDeck::isCarried, near);
+        for (int i = 0; i < near.size(); i++) {
+            Animal animal = near.get(i);
+            double height =
+                    heightAbove(
+                            animal,
+                            vehicle,
+                            vehicle.getX(),
+                            vehicle.getY(),
+                            vehicle.getZ(),
+                            vehicle.getYRot(),
+                            SUNK_BLOCKS);
+            if (height < -ABOVE_THE_EDGES) {
+                Vec3 own = animal.getDeltaMovement();
+                animal.setPos(
+                        animal.getX(), animal.getY() - height + ABOVE_THE_EDGES, animal.getZ());
+                animal.setDeltaMovement(own.x, PULL_OF_ONE_TICK, own.z);
+                animal.setOnGround(true);
+                animal.resetFallDistance();
+            }
+        }
+        near.clear();
+    }
+
+    /** Returns the space over the tops of a body before its move, as high as a jump goes there. */
+    private static AABB overTheTops(VehicleEntity vehicle, Way way) {
+        double yaw = Math.toRadians(way.from().yawDegrees());
+        double sin = Math.sin(yaw);
+        double cos = Math.cos(yaw);
+        boolean closedRoof = vehicle.coversRiders();
+        List<VehicleSpec.Section> sections = vehicle.spec().sections();
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < sections.size(); i++) {
+            VehicleSpec.Section section = sections.get(i);
+            double half = section.size() / 2.0;
+            double east = section.left() * cos - section.forward() * sin;
+            double south = section.left() * sin + section.forward() * cos;
+            double top = section.top(closedRoof);
+            minX = Math.min(minX, east - half);
+            minY = Math.min(minY, top);
+            minZ = Math.min(minZ, south - half);
+            maxX = Math.max(maxX, east + half);
+            maxY = Math.max(maxY, top);
+            maxZ = Math.max(maxZ, south + half);
+        }
+        return new AABB(minX, minY, minZ, maxX, maxY + JUMP_BLOCKS, maxZ)
+                .move(way.from().x(), way.fromY(), way.from().z());
+    }
+
+    /** Returns how often a vehicle has looked for animals on it since it is there. For a test. */
+    public static int animalSearches(VehicleEntity vehicle) {
+        return vehicle.deck.animalSearches;
     }
 
     // ---- Server ----
@@ -435,16 +687,16 @@ public final class VehicleDeck {
                     && level.getEntity(guest.id) instanceof ServerPlayer player
                     && isTrue(word, vehicle, guest, player, now)) {
                 guest.shownUntil = word.rides() ? now + SHOWN_TICKS : now;
-                DeckRiderPayload told =
+                send(
+                        level,
+                        player,
                         new DeckRiderPayload(
                                 guest.id,
                                 vehicle.getId(),
                                 word.rides(),
                                 word.forward(),
                                 word.left(),
-                                word.up());
-                level.getChunkSource()
-                        .sendToTrackingPlayers(player, new ClientboundCustomPayloadPacket(told));
+                                word.up()));
             }
         }
     }
@@ -488,7 +740,7 @@ public final class VehicleDeck {
     }
 
     /** Returns the motion of the vehicle with a push to the lower side, else to his own side. */
-    private static Vec3 throwOf(VehicleEntity vehicle, ServerPlayer player) {
+    private static Vec3 throwOf(VehicleEntity vehicle, LivingEntity who) {
         float yaw = vehicle.getYRot();
         double ahead = VehicleDrive.speedHere(vehicle) / TICKS_PER_SECOND;
         double roll = vehicle.deck.roll;
@@ -496,9 +748,7 @@ public final class VehicleDeck {
                 Math.abs(roll) >= LEANS_FROM_DEGREES
                         ? roll
                         : VehicleSpec.leftOf(
-                                player.getX() - vehicle.getX(),
-                                player.getZ() - vehicle.getZ(),
-                                yaw);
+                                who.getX() - vehicle.getX(), who.getZ() - vehicle.getZ(), yaw);
         double aside = side < 0.0 ? -THROW_ASIDE : THROW_ASIDE;
         return new Vec3(
                 VehicleSpec.offsetX(ahead, aside, yaw),
@@ -518,8 +768,28 @@ public final class VehicleDeck {
         /** What his client has told about his place since the last tick; null = nothing. */
         private @Nullable DeckPlacePayload word;
 
+        /** Whether it is an animal, whose place the server tells; see {@link #tellOfAnimals}. */
+        private boolean isAnimal;
+
+        /** Whether other clients draw the animal on the vehicle, and its place by the last word. */
+        private boolean isTold;
+
+        private long toldAt;
+        private double toldForward;
+        private double toldLeft;
+        private double toldUp;
+
         private Guest(int id) {
             this.id = id;
+        }
+
+        /** Whether the last word about an animal is new enough and has it at this place. */
+        private boolean isKnownAt(double forward, double left, double up, long now) {
+            return isTold
+                    && now - toldAt < TELLS_AGAIN_TICKS
+                    && Math.abs(forward - toldForward) <= TELLS_FROM_BLOCKS
+                    && Math.abs(left - toldLeft) <= TELLS_FROM_BLOCKS
+                    && Math.abs(up - toldUp) <= TELLS_FROM_BLOCKS;
         }
 
         private boolean stoodLately(long now) {
@@ -554,6 +824,37 @@ public final class VehicleDeck {
 
         /** The roll at the last look, in degrees; above 0 the vehicle leans to the left. */
         private double roll;
+
+        /** Where the vehicle was at the last call of {@link #carryAnimals}; null = never. */
+        private DeckCarry.@Nullable Pose carriedTo;
+
+        private double carriedToY;
+
+        /** Reused in each tick, and empty between two uses. */
+        private final List<Animal> animals = new ArrayList<>();
+
+        private int animalSearches;
+
+        /** Takes the present place for the start of the next way: nobody was carried to it. */
+        void startWayAt(VehicleEntity vehicle) {
+            carriedTo = new DeckCarry.Pose(vehicle.getX(), vehicle.getZ(), vehicle.getYRot());
+            carriedToY = vehicle.getY();
+        }
+
+        /** Returns the way since the last call, or null when the vehicle has not moved. */
+        private @Nullable Way wayOfThisTick(VehicleEntity vehicle) {
+            DeckCarry.Pose from = carriedTo;
+            double fromY = carriedToY;
+            if (from != null
+                    && from.x() == vehicle.getX()
+                    && fromY == vehicle.getY()
+                    && from.z() == vehicle.getZ()
+                    && from.yawDegrees() == vehicle.getYRot()) {
+                return null;
+            }
+            startWayAt(vehicle);
+            return from == null ? null : new Way(from, fromY, carriedTo, carriedToY - fromY);
+        }
 
         /** Notes where the vehicle is. A place that is older than the memory falls out. */
         private void remember(VehicleEntity vehicle) {
@@ -649,7 +950,10 @@ public final class VehicleDeck {
         private void forgetOldGuests(long now) {
             for (int i = guests.size() - 1; i >= 0; i--) {
                 Guest guest = guests.get(i);
-                if (!guest.stoodLately(now) && !guest.isSpared(now) && !guest.isShown(now)) {
+                if (!guest.stoodLately(now)
+                        && !guest.isSpared(now)
+                        && !guest.isShown(now)
+                        && !guest.isTold) {
                     guests.remove(i);
                 }
             }

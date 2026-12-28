@@ -330,6 +330,11 @@ public final class PowerNetwork {
         return this.conductors;
     }
 
+    /** Returns the packed positions of the generators; the manager must not change the list. */
+    LongList sources() {
+        return this.sources;
+    }
+
     /** Returns the packed positions of the endpoints; the manager must not change the list. */
     LongList endpoints() {
         return this.endpoints;

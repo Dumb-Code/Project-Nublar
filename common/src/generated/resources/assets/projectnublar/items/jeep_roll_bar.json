@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "projectnublar:item/finished_vehicle",
+    "model": {
+      "type": "geckolib:geckolib"
+    }
+  }
+}

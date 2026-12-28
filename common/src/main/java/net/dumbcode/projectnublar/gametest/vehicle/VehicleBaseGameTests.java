@@ -85,8 +85,8 @@ public final class VehicleBaseGameTests {
                         () -> {
                             VehicleEntity jeep = theOnly(helper, VehicleInit.JEEP.get());
                             VehicleEntity truck = theOnly(helper, VehicleInit.TRUCK.get());
-                            helper.assertTrue(jeep.isComplete(), "the summoned Jeep lacks parts");
-                            helper.assertTrue(truck.isComplete(), "the summoned truck lacks parts");
+                            assertEveryPart(helper, jeep);
+                            assertEveryPart(helper, truck);
                             assertSectionsOnce(helper, jeep, 8);
                             assertSectionsOnce(helper, truck, 14);
                         })
@@ -417,7 +417,7 @@ public final class VehicleBaseGameTests {
                         () -> {
                             helper.assertFalse(jeep.isRemoved(), "the fire destroyed the Jeep");
                             helper.assertFalse(jeep.isOnFire(), "the Jeep burns");
-                            helper.assertTrue(jeep.isComplete(), "the Jeep lost a part");
+                            assertEveryPart(helper, jeep);
                         })
                 .thenSucceed();
     }
@@ -631,7 +631,7 @@ public final class VehicleBaseGameTests {
         helper.assertTrue(spectator.player().getVehicle() == jeep, "the spectator does not ride");
 
         // Seat, lights and roof belong to each rider; the winch and the horn to the driver.
-        boolean[] ofAPassenger = {true, true, true, false, false};
+        boolean[] ofAPassenger = {true, true, true, false, false, false};
         for (byte action = 0; action < ofAPassenger.length; action++) {
             helper.assertValueEqual(
                     VehicleHooks.mayAct(passenger.player(), id, action),
@@ -645,7 +645,7 @@ public final class VehicleBaseGameTests {
                     "action " + action + " of the spectator");
         }
         helper.assertFalse(
-                VehicleHooks.mayAct(passenger.player(), id, 5), "an action that does not exist");
+                VehicleHooks.mayAct(passenger.player(), id, 6), "an action that does not exist");
         helper.assertFalse(
                 VehicleHooks.mayAct(passenger.player(), id + 1, VehicleActionPayload.SEAT),
                 "an action on another vehicle");
@@ -692,6 +692,12 @@ public final class VehicleBaseGameTests {
                         VehicleSectionEntity.class,
                         vehicle.getBoundingBox().inflate(16.0),
                         section -> section.parent() == vehicle);
+    }
+
+    /** Checks that nothing is missing, also no door: a vehicle with no door is complete too. */
+    static void assertEveryPart(GameTestHelper helper, VehicleEntity vehicle) {
+        helper.assertValueEqual(
+                vehicle.parts(), vehicle.spec().allParts(), "parts of the " + vehicle.kind());
     }
 
     private static void assertSectionsOnce(

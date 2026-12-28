@@ -98,6 +98,9 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (replaying()) {
+            return;
+        }
         super.playStateSound(event);
         if (event == SoundInit.PROCESSOR_START) {
             this.startSounds++;

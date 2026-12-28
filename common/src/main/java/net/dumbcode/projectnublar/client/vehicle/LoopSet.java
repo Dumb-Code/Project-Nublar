@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleNoise;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
@@ -20,12 +21,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The sounds of one vehicle that this client plays by itself: the engine, the tyres, the wind of a
- * slipstream, the winch, and the short sounds of doors, landings, boosts and the drift charge. The
- * horn and the crashes come from the server ({@code VehicleNoise}).
+ * slipstream, the winch, a horn that goes on, and the short sounds of doors, landings, boosts and
+ * the drift charge. The horn of each press and the crashes come from the server ({@link
+ * VehicleNoise}).
  *
- * <p>There is at most one loop of each kind. A loop starts in silence, glides up and down and ends
- * in silence. It starts again when the sound engine has dropped it. When the vehicle ticks no more,
- * each sound ends by itself ({@link VehicleLoop}).
+ * <p>There is at most one loop of each kind. A loop glides up and down and ends in silence, and all
+ * but that of the horn start in silence. It starts again when the sound engine has dropped it. When
+ * the vehicle ticks no more, each sound ends by itself ({@link VehicleLoop}).
  *
  * <p>The car of the local driver sounds after his own car state and keys, with no delay. Every
  * other car sounds after the state bits that its driver sends. Client thread only.
@@ -89,6 +91,9 @@ public final class LoopSet {
     /** The volume of a hop. A fall of 0.7 block per tick, from 6 blocks up, has volume 1. */
     private static final double SOFTEST_LANDING = 0.3;
 
+    /** From this fall speed on a landing has the heavy sound, in blocks per tick. */
+    private static final double HEAVY_LANDING = 0.7;
+
     /**
      * The same short sound does not come again before this many ticks. No honest car is quicker,
      * and a changed client could ask for one in each tick.
@@ -112,8 +117,10 @@ public final class LoopSet {
             RegistrySupplier<SoundEvent> stop,
             RegistrySupplier<SoundEvent> doorOpen,
             RegistrySupplier<SoundEvent> doorClose,
-            int doorOpenTicks) {
-        /** The clip of the opening door is 0.89 seconds long. */
+            int doorOpenTicks,
+            RegistrySupplier<SoundEvent> hornLoop,
+            int hornTicks) {
+        /** The clip of the opening door is 0.89 seconds long, and that of the horn 1.17. */
         private static final Voice JEEP =
                 new Voice(
                         VehicleInit.JEEP_ENGINE_IDLE,
@@ -122,9 +129,11 @@ public final class LoopSet {
                         VehicleInit.JEEP_STARTS_AND_STOPS_STOP,
                         VehicleInit.JEEP_DOOR_OPEN,
                         VehicleInit.JEEP_DOOR_CLOSE,
-                        18);
+                        18,
+                        VehicleInit.JEEP_HORN_LOOP,
+                        24);
 
-        /** The clip of the opening door is 1.22 seconds long. */
+        /** The clip of the opening door is 1.22 seconds long, and that of the horn 1.10. */
         private static final Voice TRUCK =
                 new Voice(
                         VehicleInit.TRUCK_ENGINE_IDLE,
@@ -133,7 +142,9 @@ public final class LoopSet {
                         VehicleInit.TRUCK_STARTS_AND_STOPS_STOP,
                         VehicleInit.TRUCK_DOOR_OPEN,
                         VehicleInit.TRUCK_DOOR_CLOSE,
-                        25);
+                        25,
+                        VehicleInit.TRUCK_HORN_LOOP,
+                        22);
 
         private static Voice of(VehicleKind kind) {
             return switch (kind) {
@@ -203,9 +214,16 @@ public final class LoopSet {
 
     private final Loop idle = new Loop();
     private final Loop driving = new Loop();
+    private final Loop grass = new Loop();
     private final Loop dirt = new Loop();
+    private final Loop sand = new Loop();
+    private final Loop mud = new Loop();
     private final Loop wind = new Loop();
     private final Loop winch = new Loop();
+
+    /** The horn after that of the press, which it follows with no gap: it starts at its volume. */
+    private final Loop horn = new Loop(1.0);
+
     private final Skid skid = new Skid();
 
     private final Ignition start = new Ignition();
@@ -226,6 +244,9 @@ public final class LoopSet {
     private int seenBits;
     private double seenFall;
 
+    /** The tick of the last press of the horn key that the server has played. */
+    private int honked = -VehicleNoise.HORN_TICKS;
+
     /** Whether a car that this client does not drive has told a landing since the last tick. */
     private boolean landed;
 
@@ -241,7 +262,13 @@ public final class LoopSet {
 
     /** Returns the number of loops that run now: two for a vehicle whose engine is on. */
     public int live() {
-        return idle.count() + driving.count() + dirt.count() + wind.count() + winch.count();
+        int ground = grass.count() + dirt.count() + sand.count() + mud.count();
+        return idle.count()
+                + driving.count()
+                + ground
+                + wind.count()
+                + winch.count()
+                + horn.count();
     }
 
     /**
@@ -355,23 +382,42 @@ public final class LoopSet {
 
         boolean rolls = near && tick.speed > ROLLING && !tick.has(CarModel.AIR);
         skid.tick(rolls && tick.has(SKID_BITS) && tick.ground == GroundKind.ROAD);
-        double loudness = tick.speed / (LOUDEST_DIRT_SHARE * tick.topSpeed);
-        dirt.tick(
-                VehicleInit.DRIFT_AND_DRIVE_ON_DIRT_DIRT,
-                rolls && isLoose(tick.ground),
-                Math.clamp(loudness, SOFTEST_DIRT, 1.0),
-                1.0);
+        playLooseGround(tick, rolls);
 
         boolean behindLeader = tick.inside && tick.has(CarModel.SLIPSTREAM);
         wind.tick(VehicleInit.SLIPSTREAM_WIND, near && behindLeader && tick.windOn, 1.0, 1.0);
         winch.tick(VehicleInit.WINCH_WINCH, near && tick.has(VehicleEntity.WINCH_PULL), 1.0, 1.0);
+        goOnWithTheHorn(tick, voice);
     }
 
-    private static boolean isLoose(GroundKind ground) {
-        return switch (ground) {
-            case GRASS, DIRT, SAND, MUD -> true;
-            case ROAD, ICE -> false;
-        };
+    /** Each loose ground has its own noise; one fades out while the next one fades in. */
+    private void playLooseGround(Tick tick, boolean rolls) {
+        double share = tick.speed / (LOUDEST_DIRT_SHARE * tick.topSpeed);
+        double volume = Math.clamp(share, SOFTEST_DIRT, 1.0);
+        GroundKind under = rolls ? tick.ground : GroundKind.ROAD;
+        grass.tick(
+                VehicleInit.DRIFT_AND_DRIVE_ON_GRASS_GRASS, under == GroundKind.GRASS, volume, 1.0);
+        dirt.tick(VehicleInit.DRIFT_AND_DRIVE_ON_DIRT_DIRT, under == GroundKind.DIRT, volume, 1.0);
+        sand.tick(VehicleInit.DRIFT_AND_DRIVE_ON_SAND_SAND, under == GroundKind.SAND, volume, 1.0);
+        mud.tick(VehicleInit.DRIFT_AND_DRIVE_ON_MUD_MUD, under == GroundKind.MUD, volume, 1.0);
+    }
+
+    /**
+     * Sounds the horn again and again while its key is held, from the end of the horn that the
+     * server has played for the press. The server plays none for a second press right after the
+     * first one, so then the end of the first one counts.
+     */
+    private void goOnWithTheHorn(Tick tick, Voice voice) {
+        boolean held = tick.has(VehicleNoise.HORN);
+        boolean pressed = held && (seenBits & VehicleNoise.HORN) == 0;
+        if (pressed && place.ticks >= honked + VehicleNoise.HORN_TICKS) {
+            honked = place.ticks;
+        }
+        horn.tick(
+                voice.hornLoop(),
+                near && held && place.ticks >= honked + voice.hornTicks(),
+                VehicleNoise.hornVolume(tick.kind),
+                1.0);
     }
 
     private void playClips(Tick tick, Voice voice) {
@@ -391,7 +437,11 @@ public final class LoopSet {
             fullCharge.play(VehicleInit.DRIFT_CHARGE_FULL, 1.0);
         }
         if (tick.landing >= 0.0) {
-            landing.play(VehicleInit.LANDING_PLAY, Math.min(1.0, SOFTEST_LANDING + tick.landing));
+            landing.play(
+                    tick.landing >= HEAVY_LANDING
+                            ? VehicleInit.LANDING_HEAVY
+                            : VehicleInit.LANDING_PLAY,
+                    Math.min(1.0, SOFTEST_LANDING + tick.landing));
         }
         leftDoor.tick(voice);
         rightDoor.tick(voice);
@@ -399,7 +449,13 @@ public final class LoopSet {
 
     /** One loop: from silence up to its volume, and back to silence before it ends. */
     private final class Loop {
+        /** The part of the volume with which it starts: 0, or 1 for one that is there at once. */
+        private final double firstFade;
+
         private @Nullable VehicleLoop live;
+
+        /** Whether the engine has played the live one, so that it has not refused it. */
+        private boolean played;
 
         /** The part of the volume that a fade leaves, 0 to 1. */
         private double fade;
@@ -410,6 +466,14 @@ public final class LoopSet {
         /** The ticks until the loop may be started again. */
         private int wait;
 
+        private Loop() {
+            this(0.0);
+        }
+
+        private Loop(double firstFade) {
+            this.firstFade = firstFade;
+        }
+
         private int count() {
             return live == null ? 0 : 1;
         }
@@ -419,7 +483,7 @@ public final class LoopSet {
          *
          * @param sound the sound of the loop
          * @param on whether it must run
-         * @param newVolume its volume when no fade runs, 0 to 1
+         * @param newVolume its volume when no fade runs, 0 to 1; above 1 it carries farther
          * @param newPitch its pitch
          */
         private void tick(
@@ -427,9 +491,10 @@ public final class LoopSet {
             wait = Math.max(0, wait - 1);
             if (live != null && (live.isStopped() || !out.isActive(live))) {
                 // One that has played before was dropped, not refused.
-                wait = fade > 0.0 ? 0 : wait;
+                wait = played ? 0 : wait;
                 live = null;
             }
+            played = live != null;
             pitch = newPitch;
             if (live == null) {
                 volume = newVolume;
@@ -456,7 +521,7 @@ public final class LoopSet {
         }
 
         private void start(RegistrySupplier<SoundEvent> sound) {
-            fade = 0.0;
+            fade = firstFade;
             wait = TICKS_BETWEEN_STARTS;
             live = new VehicleLoop(sound.getId(), true, place, () -> fade * volume, () -> pitch);
             out.play(live);

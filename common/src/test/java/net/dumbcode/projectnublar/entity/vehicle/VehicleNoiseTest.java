@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
@@ -79,6 +81,37 @@ class VehicleNoiseTest {
     private static float reach(double volume) {
         return SoundEvent.createVariableRangeEvent(Constants.modLoc("any"))
                 .getRange((float) volume);
+    }
+
+    // ---- The horn ----
+
+    /** The press tells of itself, and then the held key once in 20 ticks. */
+    @Test
+    void aHeldHornSendsTheGameEventOnceInTwentyTicks() {
+        assertTrue(state.takeHorn(100));
+        List<Long> events = new ArrayList<>();
+        for (long now = 100; now <= 165; now++) {
+            if (state.takeHornEvent(now)) {
+                events.add(now);
+            }
+        }
+        assertEquals(List.of(120L, 140L, 160L), events);
+
+        assertTrue(state.takeHorn(170), "a new press");
+        assertFalse(state.takeHornEvent(180));
+        assertTrue(state.takeHornEvent(190));
+    }
+
+    /** Else a changed client could write it, or it would switch something else. */
+    @Test
+    void theBitOfTheHornIsNoOtherBit() {
+        int others =
+                VehicleEntity.DRIVER_BITS
+                        | VehicleEntity.LIGHTS
+                        | VehicleEntity.WINCH_PULL
+                        | VehicleEntity.RADIO_ON;
+        assertEquals(1, Integer.bitCount(VehicleNoise.HORN));
+        assertEquals(0, others & VehicleNoise.HORN);
     }
 
     // ---- One in ten ticks ----
