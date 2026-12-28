@@ -2404,7 +2404,7 @@ The glass pass follows all five screen orders. It culls back faces and writes no
 - An animal avoids the place where it was hurt for a full in-game day (24,000 ticks), as a soft path cost (D61).
 - Alarm calls cross species. Each herbivore that hears an alarm becomes alert and reacts by its own rule. Groups never mix (D63).
 - A herd member can leave the herd for a need. A thirsty or hungry member goes to drink or eat, then it comes back. Fight chases are also exceptions (D36).
-- A herd in a fence selects journey targets inside its paddock only (D40).
+- In the plan, a herd goes where its members can get to. A fence that they can clear does not hold them (D40, changed 2026-12-27). The code still keeps a herd in its paddock.
 - Breeding has two more gates: full health, and no young of its own under half its size within 16 blocks (D72).
 - No species is easier for a new player (D76). Beta has no endgame. It is a sandbox (D77).
 - The project lead did not decide the social need (D52) or a home territory (D166).
@@ -3359,7 +3359,7 @@ The main results:
 
 Full report: [Animation resources and tools for Beta](../reports/Animation%20resources%20and%20tools%20for%20Beta.md). Notes: `research_notes/Animation resources and tools for Beta/` (11 files).
 
-The survey checked ten resources for the F2.10 animation work:
+The survey checked ten resources for the F2.12 animation work:
 
 - the GeckoLib 5 hooks, Blockbench IK and the headless Blockbench tools
 - springs and procedural animation talks
@@ -3374,7 +3374,7 @@ The main results:
 - `BonePositionListener#accept` gets the world, model and local positions, in that order. The point is the bone pivot. No model has a locator.
 - The Brachiosaurus front legs are children of `hips`, and the breathing sway turns `hips`. With the sway after the leg IK, the planted front feet move. The move is about 0.5 px at render scale 1 today, and the D338 panting makes it larger.
 - The shipped Gallimimus `move.walk` slides each foot about 5 to 7.5 px forward at touch-down, and a foot sinks about 1 px. No game speed stops this slide. The leg IK may hide part of it. The clip needs a fix.
-- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.10 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
+- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.12 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
 - Exact damped springs (Holden) suit tail lag, head look and the D327 screen springs. They stay stable at any frame length.
 - The lead's Blockbench 5.2.2 got the GeckoLib plugin 4.2.5 on 2026-11-03, in place of 4.1.3. The new plugin opens the mod's clip files and exports them again with no change. "Bake Inverse Kinematics" works. A baked loop needs an IK pole and a null path that closes the loop.
 - The lead answered the eight open questions on 2026-11-03 (D341 to D348, and D327). The plan has the results.
@@ -3383,12 +3383,12 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.11 layer 1, F2.4 | A head clip over walking turns the head from its normal pose. The head does not snap |
-| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.11 layer order | A resting Brachiosaurus keeps its front feet still |
-| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.11 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
-| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.10 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
+| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.13 layer 1, F2.4 | A head clip over walking turns the head from its normal pose. The head does not snap |
+| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.13 layer order | A resting Brachiosaurus keeps its front feet still |
+| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.13 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
+| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.12 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
 | 5 | Gallimimus clip fixes: the `move.walk` skid, the foot sink, the `sentry` keys after its end | Art list | A walking Gallimimus plants each foot with no forward slide |
-| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.9 | Legs never bend backward. A stopping animal does not shuffle |
+| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.8 | Legs never bend backward. A stopping animal does not shuffle |
 
 ### 12.5 Recrafted visual and sound overhaul (2026-11-04)
 
@@ -3427,8 +3427,8 @@ The main results:
 
 - Nublar stays on GeckoLib 5. AzureLib is a reference for Nublar's own code (lead, 2026-11-27).
 - From 23 October to 26 November 2026 AzureLib added bone hitboxes, a pose-layer API, IK, look-at, joint limits, spring chains with colliders, sockets and blend spaces. None of it is on AzureLib's 26.2 branch, which stopped at v4.0.6 on 2026-10-16.
-- Six of the nine code layers of F2.11 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
-- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.6 stay.
+- Six of the nine code layers of F2.13 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
+- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.7 stay.
 - AzureLib's code does not port as it is. It writes bones directly, and GeckoLib 5 bones are read-only. So the report gives specifications AZ1 to AZ12.
 - The lead took the changes on 2026-11-27 (D403) and added a walk-to-run mix and a no-repeat idle rule on 2026-11-29 (D411). The plan has the results.
 
@@ -3436,11 +3436,11 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.11 | A turning T. rex bends its tail, and the tail never passes through a leg |
-| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.11 | No code layer drifts, pops or leaves a bone turned |
-| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.11 | A head clip over a walk keeps the head's normal tilt |
-| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.9 | A lifted foot clears a step, and no knee flips at full stretch |
-| 5 | A layer weight returns through its fade when a clip ends early | F2.11 | Head look eases back in after a roar that was cut short |
+| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.13 | A turning T. rex bends its tail, and the tail never passes through a leg |
+| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.13 | No code layer drifts, pops or leaves a bone turned |
+| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.13 | A head clip over a walk keeps the head's normal tilt |
+| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.8 | A lifted foot clears a step, and no knee flips at full stretch |
+| 5 | A layer weight returns through its fade when a clip ends early | F2.13 | Head look eases back in after a roar that was cut short |
 | 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.1 | Nothing to see; the glow pass costs less |
 
 ### 12.7 Ice and Fire CE and Jupiter review (2026-11-30)
@@ -3480,17 +3480,17 @@ The main results:
 - The "territories" of the library are world generation. They are not animal behaviour. The rule of no home territory stays (D165, D166).
 - Three library systems stay out: the Bedrock-format particle runtime, the post-processing effects and the player animation system. Vanilla particles and GeckoLib give the planned effects.
 - The game loop of the mod does not fit Nublar. That loop is find, fight, tame, ride and craft armour. Taming details, one command and feedback effects fit.
-- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.2, F2.10, F2.15, F2.12, F2.20, F2.21, F2.24, R04 and BH.1. Nublar adds no dependency.
+- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.2, F2.12, F2.15, F2.5, F2.20, F2.21, F2.24, R04 and BH.1. Nublar adds no dependency.
 
 #### Top changes
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
 | 1 | A footstep shake is one dip, and only for a player on the ground | F2.15 | Each footfall moves the view down one time. A player in the air feels no footstep |
-| 2 | An interrupted blend starts from the pose on screen | F2.10 | The body does not snap when an attack starts in the first ticks of a walk |
+| 2 | An interrupted blend starts from the pose on screen | F2.12 | The body does not snap when an attack starts in the first ticks of a walk |
 | 3 | Status effects with server switches, and water that washes the spit off | F2.24, F2.20 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
 | 4 | A go-there command, feeder trust and a refused feed | R04, F2.21 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
-| 5 | A hungry animal warns before it starves | F2.12 | A short-tempered animal tells the player that the paddock needs food |
+| 5 | A hungry animal warns before it starves | F2.21 | A short-tempered animal tells the player that the paddock needs food |
 
 ### 12.9 Book of Dragons and FAUNA Engine (2026-12-09)
 
@@ -3512,8 +3512,8 @@ The main results:
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
 | 1 | Each animal remembers each player (D700) | F2.23 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
-| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.21, F2.13 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
-| 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.2 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
+| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.21, F3.2 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
+| 3 | Herd size raises the minimum pen size (D774) | F2.10, F2.17 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
 | 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.2 | An unpowered fence that is low enough does not hold the two jumpers |
 | 5 | More orders and tools for the owner of a tame (D735, D782, D784) | R04 | A roam-free order, an order wheel and a whistle that calls one animal |
 

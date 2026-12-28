@@ -1571,9 +1571,9 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 
 ### Dinosaur behaviour
 
-**Built by:** F2.3, F2.12, F2.13, F2.17, F2.18 and F2.22.
+**Built by:** F2.3, F2.5, F2.9, F2.10, F2.17, F2.18 and F2.22.
 
-"Dinosaur behaviour" is one model for everything a dinosaur does, what a well-kept dinosaur looks like, and how a park keeper sees that an animal is content or in trouble. It ties F2.12 (needs), F2.2 (groups) and F2.21 (the player) together and links to their rules by id.
+"Dinosaur behaviour" is one model for everything a dinosaur does, what a well-kept dinosaur looks like, and how a park keeper sees that an animal is content or in trouble. It ties F2.5 (needs), F2.10 (groups) and F2.21 (the player) together and links to their rules by id.
 
 #### At a glance
 
@@ -1648,8 +1648,8 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Travelling with the herd | The leader starts a journey every 2 to 5 minutes, or a need pulls it outside the herd area | The leader arrives, and the herd settles to graze |
-| Keeping together (spacing, wedge, single file) | Always, while in a herd or pack | Never |
+| Travelling with the herd | Water, food, rest or danger moves the herd. Open, per species (F2.10) | The herd arrives |
+| Keeping together (distance and shape per species, open) | Always, while in a herd or pack | Never |
 | Pack life between hunts (Velociraptor, 3 to 6) | Always, while in a pack | Never |
 | Rank contest (no damage) | A member passes the leader in dominance (size, age, aggression gene, fight record), or the leader dies | One display each. The higher dominance leads |
 | Following a parent, guarded by adults (baby) | Hatch | Grown past the young band |
@@ -1663,7 +1663,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - An animal gathers speed and slows down over a short time, longer for a heavier body. A Gallimimus is at full speed almost at once. A Brachiosaurus needs about 1.5 s (D525).
 - A tired animal (stamina below a third) does not sprint, except to flee or to finish a chase that has already started. At zero stamina it only walks (D525).
 - An animal backs up a few blocks, slowly, to leave a feeder or a dead end, or before a tight turn with no room (D753).
-- The Velociraptor and the Gallimimus jump up a two-block ledge, young ones lower. They also jump onto or over a fence, wall or gate whose top they can reach and that has no power; a powered fence holds them. So a vanilla fence or wall, and an unpowered fence within their reach, do not hold these two species: a 3-block Low Security fence holds them on level ground, not from a 1-block mound beside it (D754).
+- The Velociraptor and the Gallimimus jump up a two-block ledge, young ones lower. They also jump over a fence, wall or gate that they can clear, with or without power. So no fence within their reach holds these two species: a 3-block Low Security fence holds them on level ground, not from a 1-block mound beside it (D754).
 - Small animals go round deep water. Large animals wade.
 - An animal in water wades while the water is no deeper than about half its body height (start 0.55, tuned in game). In deeper water it swims (D382).
 - A long-necked animal (Brachiosaurus) keeps wading while most of its neck stays above the water, also when its body is under.
@@ -1866,7 +1866,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Aspect | Healthy behaviour |
 | --- | --- |
 | Active hours | Cathemeral. Naps 02:00 to 05:00 (20,000 to 23,000 ticks) and 12:00 to 14:30 (6,000 to 8,500 ticks). Config default |
-| Daytime | The pack roams behind the leader in a wedge and naps together. Members sniff, look around and keep a few blocks apart |
+| Daytime | The pack roams with its leader and naps together. Members sniff, look around and keep a few blocks apart |
 | Feeding | The pack shares one feeder or carcass. The leader eats first, then the others by rank and wait time, as many as the source has spots |
 | Night | Pack members lie down near each other and nap together, on the leader's offset. One at the edge keeps watch in turns (D858). Zzz and bubbles |
 | Alone or in its group | Needs 3 or more. A lone raptor calls often, paces and gets stressed. It joins any raptor pack in range |
@@ -1898,15 +1898,15 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Aspect | Healthy behaviour |
 | --- | --- |
 | Active hours | Diurnal. Sleeps 22:00 to 06:00 |
-| Daytime | Grazes low plants in its herd area. Holds a spot for 30 to 90 s, then moves a short way. Drinks with the herd on a herd water trip |
+| Daytime | Grazes low plants. Drinks with the herd on a herd water trip |
 | Feeding | The herd gathers at one plant patch or feeder. Each animal eats its own block or spot |
-| Travel | Travels behind the leader every 2 to 5 minutes |
+| Travel | Open (F2.10) |
 | Night | No journeys from sunset. Members spread out, lie down one by one and sleep. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 4 or more. Below that it calls, wanders to find a herd and gets stressed |
 | Idle behaviours | Idle 1, idle 2, graze, eat 2, drink 2, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, speak, sit (own clip), snort, yawn, sneeze |
 | Idle grazing | A content Triceratops grazes a low plant or grass block in reach with its graze clip. A little hunger gain, and the block stays |
 | Calls | A call or snort about every 2 to 3 minutes. Calls at a journey start |
-| Pace | Slow, heavy (speed 0.35). Graze walk 0.6, journey 0.8, catch-up 1.2 of base |
+| Pace | Slow, heavy (speed 0.35) |
 | Player near | Turns its head to a still player within 8 blocks. Personal space 8 blocks |
 | Threat | A player who threatens it, its young or its herd, or comes inside its warning distance (D702), gets a roar, a ram wind-up and a charge. Against a hunter or a real threat the herd closes up around its leader, with the young on the safe side (D859) |
 
@@ -1932,16 +1932,16 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Aspect | Healthy behaviour |
 | --- | --- |
 | Active hours | Diurnal. Sleeps 22:00 to 06:00 |
-| Daytime | The herd grazes spread over its herd area: radius 14.4 blocks for 5 animals (1.2-wide body). Each keeps a spot 30 to 90 s |
-| Leader | Moves every 20 to 40 s. Starts a journey every 2 to 5 minutes with a call. Stands sentry while the herd grazes |
+| Daytime | The herd grazes together. How far apart is open (F2.10) |
+| Leader | Open (F2.10) |
 | Feeding | At a feeder or plant patch the herd gathers. Each animal takes a different spot or block |
 | Omnivore | Eats dropped meat and eggs that it finds. Uses both feeder kinds. Gets the blood effects after meat |
-| Night | No journeys from sunset. Members leave their slots, spread out and lie down. They settle one at a time (proposal, lead decides). One or two at the edge keep watch in turns with the sentry clip (D858) |
+| Night | The herd stays in one place from sunset, and its members lie down. They settle one at a time (proposal, lead decides). One or two at the edge keep watch in turns with the sentry clip (D858) |
 | Alone or in its group | Needs 6 or more. A small herd calls often and is easily startled (proposal, lead decides) |
 | Idle behaviours | Idle 1, idle 2, ground peck, look left and right, sniff air, sniff ground, head shake, shake body, scratch, speak, startled, sit, sentry (leader), burp, yawn, sneeze |
 | Idle grazing | A content Gallimimus pecks a grass or plant block in reach with its ground peck clip. A little hunger gain, and the block stays |
 | Calls | Frequent chirps between mates about every minute. A call at each journey start |
-| Pace | Fast and light (speed 0.75). Graze walk 0.6, journey 0.8, catch-up 1.2 |
+| Pace | Fast and light (speed 0.75) |
 | Player near | Startled at 6 blocks by surprise only: never by a player in view, by one noticed earlier and now out of sight only at familiarity 40 or less, by an unnoticed one only at 70 or less (D704). Flees a noticed player inside its reaction distance: 2.5 to 7.5 blocks around its 5-block personal space, closer for a known keeper, sooner for a feared player (D702). One startled animal makes the whole herd run |
 
 ##### Common to all six
@@ -2011,7 +2011,7 @@ The Brachiosaurus width is its movement box. Its fit box may be wider.
 - At a tall tree, a Brachiosaurus herd stands around the crown, each animal with its head in a different part of the leaves.
 - A fed Gallimimus herd grazes through the afternoon. Each animal pecks at its own grass block, its hunger rises slowly, and the grass stays.
 
-Engineering: feeding spots and the wait queue live on the feeder registry ("Needs: hunger, thirst, stamina, sleep, stress and company", F3.5). Block claims with an expiry live in the F2.13 grazing search. F2.13 owns the spot model and the order rule. F2.18 supplies dominance. See backlog F2.13 "Scope: feeding together".
+Engineering: feeding spots and the wait queue live on the feeder registry ("Needs: hunger, thirst, stamina, sleep, stress and company", F3.5). Block claims with an expiry live in the F2.9 grazing search. F2.9 owns the spot model and the order rule. F2.10 supplies dominance. See backlog F2.9 "Scope: feeding together".
 
 #### When needs fail
 
@@ -2216,7 +2216,7 @@ Temperament ratings are out of 10. Active hours, personal space and threat answe
 | Dilophosaurus | Carnivore feeder, live bait | With its group. Hides by paths and springs out. Spit blinds and poisons | Intimidate display. Spit blob. Curious head tilt. Breaks an unpowered Low Security fence (D536) |
 | Triceratops | Grazes low plants. Herbivore feeder at ground height | None | Ram wind-up and charge. Low grazing. Snort. Breaks an unpowered fence of either kind (D536) |
 | Brachiosaurus | Browses high leaves, rears to reach. Very Tall Herbivore Feeder | None | High browsing on hind legs. Bellow. Ripples and screen shake. Breaks an unpowered fence of either kind (D536) |
-| Gallimimus | Pecks low plants, eats dropped meat and eggs. Herbivore and carnivore feeders | None | Wedge travel, sentry, startle, burp. Breaks no fence (D536) |
+| Gallimimus | Pecks low plants, eats dropped meat and eggs. Herbivore and carnivore feeders | None | Herd travel, sentry, startle, burp. Breaks no fence (D536) |
 
 - Every Dilophosaurus carries poison from hatch. Every Velociraptor carries hyper intelligence from hatch: it opens chests and climbs out at a dead fence section.
 - The Brachiosaurus herd keeps to open ground.
@@ -2300,7 +2300,7 @@ The sniffer donor gives a "decrease in metabolism for herbivores".
 
 There is no vision gene. Night sight is part of the Nocturnal gene (see "Behaviour genes").
 
-- **Size.** Size is a dominance input. A bigger animal browses higher (reach band × growth, F2.13). A wider body means fewer animals fit at one feeder, and herd spacing grows.
+- **Size.** Size is a dominance input. A bigger animal browses higher (reach band × growth, F2.9). A wider body means fewer animals fit at one feeder, and herd spacing grows.
 - **Strength and defense.** The prey pick compares threat, so a stronger animal takes bigger prey and is a threat to more animals. Very high stress raises attack damage.
   - A standing animal compares its threat with the attacker's. A carnivore adds the summed threat of its group.
   - It retreats when the attacker's threat is more than 2 × its own. The Stress Tolerance gene moves this from 1.5 × to 2.5 × (D722).
@@ -2381,12 +2381,12 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 - Stress and social do nothing. No contentment score and no hover box for dinosaurs exist.
 - No animal swims. An animal in deep water sinks to the bottom and drowns if it cannot climb out.
 
-**Engineering:** backlog F2.3, F2.12, F2.13, F2.17, F2.18 and F2.22 (new package). Scope owned here: the activity ladder and the idle pool (from F2.12), the stress-band idle shift (from F2.10), the temperament mapping (from F2.21). It adds feeding together (with "Needs: hunger, thirst, stamina, sleep, stress and company", F2.2 and F3.5), contentment, and the behaviour gene readers (with F1.5).
+**Engineering:** backlog F2.3, F2.5, F2.9, F2.17, F2.18 and F2.22 (new package). Scope owned here: the activity ladder and the idle pool (F2.3), the stress-band idle shift (F2.5), the temperament mapping (from F2.21). It adds feeding together (with "Needs: hunger, thirst, stamina, sleep, stress and company", F2.9, F2.10 and F3.5), contentment, and the behaviour gene readers (with F1.5).
 
 **Changed since last review:** A lone predator first checks where its lost prey was heading (D712). The hover box adds one reason line (D715). Stress Tolerance also moves drowsiness and the retreat line, and the aggression and Stress Tolerance effects have sizes (D722, D724). Intelligence is the middle of the species range moved by the genes, with no roll (D726). Up to 8 danger places, also from harm it saw (D734). No healing while starving (D771). Lost sleep builds up: 30 % stamina regeneration after two missed windows (D756). A young calms faster when it rejoins its herd (D751). A pen too small for the species and the herd size adds stress (D774). Bluff charges and circling in a fight are in Beta (D528, D529). Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
 ### Species core
 
-**Built by:** F2.1, F2.5, F2.6, F2.7, F2.8, F2.9 and F2.16.
+**Built by:** F2.1, F2.2, F2.6, F2.7, F2.8, F2.11, F2.16 and F2.26.
 
 "Species core" gives the six species their own stats, smooth growth, real-size bodies, hits that land where you aim, and a carcass when they die.
 
@@ -2674,7 +2674,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 - All of this is in the mod, but for these parts:
   - Arm quills wait for their paint.
   - The sample text and the unlock by a sample come with F2.20.
-  - Stress does not change the vitiligo chance before F2.12.
+  - Stress does not change the vitiligo chance before F2.5.
   - The effects of a condition on sight, hiding, sleep and health come with the packages that own them.
 
 **Engineering:** backlog F2.4.
@@ -2683,7 +2683,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 ### Animations, sounds and visual effects per species
 
-**Built by:** F2.10, F2.11 and F2.14 to F2.16.
+**Built by:** F2.12, F2.13 and F2.14 to F2.16.
 
 "Animations, sounds and visual effects per species" gives each species its own clips, its own sounds and the full set of dinosaur effects, so it moves, calls and reacts like itself.
 
@@ -2734,7 +2734,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
   - **Footfall bounce.** Each step gives the body a light dip and settle, so the weight shows (D347).
   - **Control bones.** A clip can turn a code layer down at exact times, for example head look off during a roar (D348). When such a clip ends early, the layer eases back in (D403).
   - **Body lean.** The body lifts and tilts a little to fit uneven ground, and the hit parts follow it ("Species core", D380). It shows at every distance.
-  - **Feet on the ground.** Legs bend so the feet sit on slopes and steps (F2.9). Full within 32 blocks, a little less often to 48, and a cheaper leg shift to 64 (D393). A foot that a clip lifts stays lifted over a step (D403).
+  - **Feet on the ground.** Legs bend so the feet sit on slopes and steps (F2.8). Full within 32 blocks, a little less often to 48, and a cheaper leg shift to 64 (D393). A foot that a clip lifts stays lifted over a step (D403).
   - **No pops.** A code layer fades in and out. None switches on or off in one frame, and none drifts (D403).
   - The other layers run within 32 blocks. Farther animals play only their clip, with fewer pose updates the farther they are. The 32-block line has a 4-block margin on each side, so an animal near it does not switch back and forth (D803).
 - **Blinking** (D745). An awake animal within 32 blocks of the player closes its eyes for a moment every 5 to 20 s. The lid sweeps down over the eye, holds, and lifts again, so a blink is smooth, not a sudden swap. It also blinks while it lies down awake. Only sleep and death keep the eyes shut. An animal whose model has no closed-eye layer never blinks.
@@ -2763,7 +2763,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 | --- | --- |
 | Walk, run, swim | Movement, chase, flight |
 | Jump / fall | Ledges, jump gene |
-| Turn left, turn right | A stepping turn on the spot in tight ground. No species spins with still legs (D346) |
+| Turn left, turn right | Not used. No dinosaur turns on the spot: it walks every turn on a curve, and backs out of a dead end (D346) |
 | Idle 1, idle 2 | Idle acts |
 | Rest, rest idle, get up | Rest and stamina |
 | Sleep | Sleep need |
@@ -2984,7 +2984,7 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 
 - T. rex sounds: the artist names the folder that holds the real T. rex recordings (D91). New dinosaur sounds come from Jurassic World Evolution 3.
 - Animation speed that follows body size: not built. The lead parked this decision (D14).
-- Around the switch speed the walk and run clips mix by speed, so the gait changes smoothly with the feet in step. The walk plays alone up to 1.15 times the walk speed of the species, and the run alone from 1.85 times (D292, D411; start values, tuned in playtest). The Triceratops gallops in another foot order, so it changes clip without a mix.
+- The walk and run clips mix by speed over the whole range from amble to run, so the gait changes smoothly with the feet in step. All six species do it, also at a steady pace between the two. F2.2 builds it (D411, changed by the lead on 2026-12-27).
 
 #### Today in the code
 
@@ -2998,12 +2998,12 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 - Every bite lands 20 ticks after the attack starts, whatever the species' clip.
 - Seams open at the bent neck and leg joints of every species, most already in the rest pose.
 
-**Engineering:** backlog F2.10.
+**Engineering:** backlog F2.12.
 
 **Changed since last review:** The blink sweeps the lid down and up row by row (D745). A species file may let one clip serve two actions (D744). Awake animals blink, also while they lie down awake, and only sleep and death keep the eyes shut. Moving pupils wait for a movable pupil (D745). The kind of wound follows its cause, and a shot can leave a small round puncture (D794). Walk and run mix around the switch speed (D411). The tail bends as it lags and stays out of the legs and the ground. Code layers fade and never pop or drift. A layer eases back in when a clip ends early. A lifted foot stays lifted over a step (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). Herd footsteps share a pool, so a herd sounds like a herd (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each puff and print starts at the foot that landed (D406 to D409). The dust ground factors start at 1.5 and 0.5 (D410). Breathing and low growls follow what a T. rex does: walking, running, resting and feeding (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow builds up and fades, snow and blood show in 4 steps, blood washes off in water, and wet skin shows after a swim or rain (D366 to D369). Sand, dirt and mud coats are in Beta (D370 to D372). The body leans to fit uneven ground at every distance, and feet stay on the ground out to 64 blocks (D380, D393). Every call plays, sounds vary in pitch and volume, levels are clean, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour and grows with speed (D357, D358). Each animal breathes on its own rhythm (D360). Glow looks lit with no shader pack (D355). Head clips over walking keep the head's normal tilt (D341). Breathing never moves a planted foot (D342). A light footfall bounce and control bones (D347, D348). Animals step as they turn, never spinning on the spot (D346). Mouth effects start inside the mouth, between the jaws; other effects start at the bone nearest the place (D500). Yawns leave the mouth, sneezes the nostrils (D514). Agents make no new clips; the artist makes every new clip (D331). A quality bar for every clip, and code layers for head look, short head clips over walking, neck reach, tail lag and breathing (D333). Panting breath (D338). Turn lean waits until after Beta (D337). Effects start at the body part, and the dust trail takes the colour of the ground (D339, D340). Gallimimus gets blood drips and a bloody mouth. Screen shake only on T. rex, Triceratops and Brachiosaurus. T. rex and Dilophosaurus get bloody claws. Only T. rex and Velociraptor play a nesting clip. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down.
 ### Needs: hunger, thirst, stamina, sleep, stress and company
 
-**Built by:** F2.12, F2.13 and F2.19.
+**Built by:** F2.5, F2.9 and F2.19.
 
 Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park that neglects them pays for it.
 
@@ -3081,7 +3081,7 @@ Stress and company bands: see "Dinosaur behaviour", When needs fail, Stress and 
 
 - Stress inputs: hungry, thirsty and alone add 2 per step. A pen below the room that the herd needs adds 2 in one step per in-game day (cramped, D774). Fed and in company −5. A live-bait kill −20. Maximum 100. Block comfort is not an input.
 - One stress step is 1 minute (1,200 ticks). Playtests tune it.
-- Below the group minimum, stress rises over time. "Alone" becomes urgent after 3 in-game days (72,000 ticks). The hover box shows the "lonely" icon when loneliness is the main cause. The company part of contentment reads the group size.
+- An adult with no other adult of its species in its group gets stress over time (D271). A group below its minimum gets none, but it lacks company. The hover box shows the "lonely" icon when loneliness is the main cause. The company part of contentment reads the group size.
 - Stress threshold: one value per species in the species data, default 50, no gender split. Higher stress is worse. The Stress Tolerance gene moves it by up to 15 points either way (D724).
 - **Reunion.** A young that rejoins an adult of its herd after at least 30 s apart loses stress twice as fast (−10) in its next step. A predator in sight cancels it (D751).
 - **Room.** Each species needs a minimum floor area that it can walk to: Tyrannosaurus and Brachiosaurus 3,200 blocks, Triceratops 2,048, Velociraptor and Dilophosaurus 1,152, Gallimimus 800. This is the need of a lone animal. Each further adult of a herd adds a quarter of it, up to 4 times the species value; young add nothing. A Tyrannosaurus pair needs 4,000 blocks, five need 6,400. Herd size is not a stress cause by itself. Below the need the hover box says "Needs more room", and the animal gets one stress step per in-game day. An area closed by natural ground counts too. No player is blamed and no fence is broken (D774).
@@ -3107,13 +3107,13 @@ Hunger and thirst maximums per species. Playtests tune them. The drain, regen an
 
 #### Animations, sounds and effects
 
-- **Animations.** Eat, drink, rest, get up and sleep clips per species (F2.10).
+- **Animations.** Eat, drink, rest, get up and sleep clips per species (F2.12).
 - **Sounds.** Eat, drink and sleep sounds per species (F2.15).
 - **Effects.** Drinking drips, blood drips and bloody mouth, plant bits, Zzz and bubbles, snow cover while sleeping in snow.
 
 #### Art needed
 
-See Art list → each species (eat, drink, rest and sleep clips and sounds), Dinosaur effects. Shared with F2.10.
+See Art list → each species (eat, drink, rest and sleep clips and sounds), Dinosaur effects. Shared with F2.12.
 
 #### Today in the code
 
@@ -3124,19 +3124,19 @@ See Art list → each species (eat, drink, rest and sleep clips and sounds), Din
 - Stress and social do nothing.
 - No dinosaur reacts to fire or to damage. Nothing senses a hurt, no panic or flee behaviour runs, and the mod does not change the path cost of fire. The panic was switched off on 1.20.1 too. Path costs keep paths away from water and fire, but an animal that stands still never moves when fire spreads under it.
 
-**Engineering:** backlog F2.12.
+**Engineering:** backlog F2.5.
 
 **Changed since last review:** Favourite foods and treats (D708). Queued animals take food away, and carnivore parents feed their young (D760). Scraps under a larger animal are left (D767). A hidden meal reserve pays for sprints and strikes (D772). A remembered bed, and no sleep near a danger place (D738, D734). Drowsiness grows with the day's effort (D770). Lost sleep builds a debt (D756). No healing while starving (D771). A young calms faster when it rejoins its herd (D751). A pen too small for the species and the herd size shows "Needs more room" and adds stress (D774). A hunter swallows a small kill whole (D535). Hunters prefer young, hurt and stray prey (D520). Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
 
 ### Groups: herds, packs, leaders, breeding, nests
 
-**Built by:** F2.2, F2.18, F2.19, F2.21, F2.22 and F2.23.
+**Built by:** F2.10, F2.18, F2.19, F2.21, F2.22 and F2.23.
 
 Herds travel together, packs hunt together, a leader rules each group, and calm pairs nest and raise young.
 
 #### At a glance
 
-- **Herds.** A Gallimimus herd grazes over a wide area. Then it follows its leader on a journey as a wedge, or in single file through a corridor.
+- **Herds.** A herd moves for a reason: water, food, rest or danger. Each species has its own way to live together. The design per species is open (F2.10).
 - **Leaders.** A rival challenges the leader with a threat display, and nobody gets hurt.
 - **Packs.** A Velociraptor pack picks one prey, spreads around it and strikes together.
 - **Breeding.** A calm, fed male and female mate. The female builds a nest from the blocks around her and lays a clutch.
@@ -3212,17 +3212,16 @@ Rules that "Dinosaur behaviour" holds in full:
 
 #### Herd travel
 
-- **Formation.** A wedge in open ground, at most 3 abreast. Single file in corridors.
-- **Spacing.** Mates keep space from snout to tail.
+- **Shape and distance.** Open, per species (F2.10).
 - **Two herds.** When two herds meet at one spot, members of different herds step aside for each other.
 - **Brachiosaurus.** An adult Brachiosaurus stays in open ground.
-- **Journeys.** Every 2 to 5 minutes, 156 to 314 blocks. The leader waits at most 10 s for stragglers.
-- **Paddocks.** A fenced herd picks journey targets inside its paddock only.
+- **When and how far a herd moves.** Open, per species (F2.10). No timer starts a move.
+- **Paddocks.** A herd goes where its members can get to. A fence that they can clear does not hold them, also when they are calm.
 - **Water trips.** When the leader's thirst falls below 75 %, its next journey goes to the known water: a spot where a member drank before (D385). The herd drinks together at spots along the shore, like a herd meal, then regroups.
 - **Detours.** The urgent-need detour (below 25 %): see "Dinosaur behaviour", Which activity wins, Journeys.
 - **Herd flight.** A fleeing herd runs at its full run (D960) as one body in one direction, each animal on its own line a little to either side. It turns along a fence that blocks its way. An animal whose way is blocked, or whose line would pass the threat, escapes on its own (D710).
 - **Trapped in a pen.** An animal that flees in a closed pen first runs to the far side from the threat. That run counts as neither an escape nor a failure. Only failed escapes after it can make the animal cornered (D739).
-- **Night rest.** At night and in long rests the herd lies down close together. An adult with no bed of its own walks to within 3 body widths of a mate before it lies down. In a short daytime pause, members lie in their travel places (D773).
+- **Night rest.** At night and in long rests the herd lies down close together. An adult with no bed of its own walks to within 3 body widths of a mate before it lies down. In a short daytime pause, members lie down where they stand (D773).
 
 #### Feeding as a group
 
@@ -3284,7 +3283,7 @@ See Art list → Eggs and hatching (natural egg textures), each species (Animati
 - Leaders by dominance, packs and nests do not work.
 - Breeding lays one egg that shares the mother's genome.
 
-**Engineering:** backlog F2.2.
+**Engineering:** backlog F2.10.
 
 **Changed since last review:** New section "Living together": newcomers, keeper introductions, juvenile companions, crowding, giving way, rivals, witnesses, remembered attackers, play turns. Keeper tag moves to Release 1 (R04). Gene edits change how hunters approach and wait. A fleeing herd runs together, each animal a little off the herd's heading. A penned animal runs to the far side first. The herd sleeps close together. Hidden colours in heredity. A play ball waits for its art. Hungry members make the leader start a hunt (D522). A stalk ends when the prey's group notices the hunters (D521). Fights move rank (D524). Water trips go to a spot where a member drank before (D385). Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress, but a bigger herd needs a bigger pen (D774).
 
@@ -3393,7 +3392,7 @@ Playtests tune the detection levels.
 
 #### Art needed
 
-See Art list → each species (Animations: warning clips. Sounds: warning sounds), Dinosaur effects. Shared with F2.10.
+See Art list → each species (Animations: warning clips. Sounds: warning sounds), Dinosaur effects. Shared with F2.12.
 
 #### Today in the code
 
@@ -3441,7 +3440,7 @@ Rules that "Dinosaur behaviour" holds in full (see "Dinosaur behaviour", How gen
 
 - Gender swapping: only with no animal of the other gender in the group. 10 in-game days, commits on day 8. The skin stays.
 - Lysine: a full reserve lasts 3 in-game days. Lysine-rich food (chicken, eggs) tops it up. When it is empty: coma (sleep), then death 1 in-game day later. Carnivores eat lysine plants only with no other source. Config values, tuned in playtest.
-- Hyper intelligence fence escape: it walks to the dead section and climbs out. This is an approved exception to fence parity. Other animals keep away from fences. Only the Velociraptor and the Gallimimus also jump an unpowered fence whose top they can reach ("Species core", D754).
+- Hyper intelligence fence escape: it walks to the dead section and climbs out. This is an approved exception to fence parity. Other animals keep away from fences. Only the Velociraptor and the Gallimimus also jump a fence that they can clear, with or without power ("Species core", D754).
 - Special gene slots: 1 at 50 %, 2 at 75 %, 3 at 100 % DNA.
 
 #### Diet genes, quirks and other genes
@@ -3637,7 +3636,7 @@ The rules of F1.4 "Screen motion" apply: a click shows its result in the same fr
 - Posts, spool and Fence Remover get survival recipes (F3.7).
 - The fence gets five sounds (see Sounds).
 - Vanilla fences and walls hold dinosaurs with normal collision. Dinosaurs cannot break them.
-- The Velociraptor and the Gallimimus jump onto or over a fence, wall or gate whose top they can reach, also an electric fence with its power off. A powered fence holds them. A 3-block Low Security fence on level ground is above their reach, but not from a 1-block mound beside it (D754).
+- The Velociraptor and the Gallimimus jump over a fence, wall or gate that they can clear, with or without power. A 3-block Low Security fence on level ground is above their reach, but not from a 1-block mound beside it, and not for an animal with a strong jump gene (D754, D575).
 - A live fence stops a vehicle like a wall and shocks the driver once.
 
 #### Numbers

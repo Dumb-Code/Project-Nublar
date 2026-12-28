@@ -20,14 +20,14 @@ How to read the table:
 | `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
 | `clade` | root | string | Optional. The clade of the species, which the prey lists of other species name (see "Clades and prey lists") | `CladeResolution` |
 | `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
-| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.12 |
+| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.5 |
 | `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
-| `speed` | `stats` | number | Required. 0.05 to 2.0. It sets no speed of the animal: no code reads it. The body speeds are `movement.walk_speed` and `movement.run_speed` | planned: F2.12 |
+| `speed` | `stats` | number | Required. 0.05 to 2.0. It sets no speed of the animal: no code reads it. The body speeds are `movement.walk_speed` and `movement.run_speed` | planned: F2.5 |
 | `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
-| `hunger` | `stats` | number | Required. Not negative | `CarcassEntity` (the food in the carcass); planned: F2.12 |
-| `thirst` | `stats` | number | Required. Not negative | planned: F2.12 |
-| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.12 |
+| `hunger` | `stats` | number | Required. Not negative | `CarcassEntity` (the food in the carcass); planned: F2.5 |
+| `thirst` | `stats` | number | Required. Not negative | planned: F2.5 |
+| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.5 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
 | `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
 | `band_limit` | `group` | whole number | Optional. At least 2. The largest herd that walks as one band. A larger herd walks in bands of `band_size` animals. Absent: the species never makes bands. 24 for the Gallimimus, 6 for the Triceratops, 5 for the Brachiosaurus; the three hunters have none (D1112) | `Band`, `DinoGroup` |
@@ -36,9 +36,9 @@ How to read the table:
 | `roams_freely` | `group` | boolean | Optional, default true. With false, the group makes a roaming journey only when its home area lacks food or water. False for the Tyrannosaurus, the Velociraptor and the Dilophosaurus (D1114) | `LeaderJourney`, `HerdLeading` |
 | `pitch_open_blocks` | `group` | number | Optional. Above 0, at most 32. The distance between two rows of a herd in open ground, in blocks. Absent: the tail reach of the animal ahead plus the chest reach of the follower. No Beta file sets it | `DinoGroup` |
 | `pitch_tight_blocks` | `group` | number | Optional. Above 0, at most 32. The same in tight ground and on an urgent trip. Absent: the body length and the personal space give it. No Beta file sets it | `DinoGroup` |
-| `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.19 |
-| `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.19 |
-| `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.19 |
+| `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.22 |
+| `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.22 |
+| `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.22 |
 | `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
 | `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
 | `growth_days` | `growth` | whole number | Required. Not negative. In-game days from hatch to full size. With 0 each animal is an adult at once | `GrowthPass`, `Dinosaur`, `SpeciesProjection` |
@@ -49,9 +49,9 @@ How to read the table:
 | `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights. Each weight times `base_height_blocks` is 0.01 to 15 | `CloneRoll`, `SpeciesProjection` (for the previews of the Sequencer) |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
 | `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
-| `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.12 |
+| `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.5 |
 | `call_interval_ticks` | `behaviour` | whole number | Required. Ticks between two calls | planned: F2.18 |
-| `stress_threshold` | `behaviour` | whole number | Required | planned: F2.12 |
+| `stress_threshold` | `behaviour` | whole number | Required | planned: F2.5 |
 | `flee_or_stand` | `behaviour` | one of `flees`, `stands`, `stands_or_retreats`, `defends` | Required | planned: F2.21 |
 | `personal_space_radius` | `behaviour` | number | Required. In blocks | planned: F2.21 |
 | `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.21 |
@@ -60,14 +60,14 @@ How to read the table:
 | `tracking_range_chunks` | `behaviour` | whole number | Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far the server sends the animal to a player; the view distance can make it smaller. An animal that is in the world gets a new value when it is next added to a level. The six Beta files say 10 (D964); a data pack may set another value (lead, 2026-12-22) | `SpeciesTracking` |
 | `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.21 |
 | `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.21 |
-| `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.7 |
+| `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.11 |
 | `hearing` | `behaviour` | number | Optional, default 1.0. 0 to 2. Multiplies the distance at which the species hears a sound. No Beta file sets it | planned: F2.21 |
 | `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all six Beta files (D717) | planned: F2.21 |
 | `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the file of the Gallimimus; true in another species' file stops that file (D711) | planned: F2.21 |
 | `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all six Beta files (D788) | planned: F2.23 |
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
-| `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.10 |
+| `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.12 |
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
 | `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | `Dinosaur`, `SpeciesProjection` |
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
@@ -102,18 +102,18 @@ How to read the table:
 | `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
-| `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
+| `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.24 measures it on the model | planned: F2.24 |
 | `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
 | `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | `SkinData`, `GlowMasks` |
-| `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
-| `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
-| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.12 |
-| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.12 |
-| `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
-| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.12 |
-| `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.12 |
+| `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.5 |
+| `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.5 |
+| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.5 |
+| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.5 |
+| `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
+| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.5 |
+| `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.5 |
 | `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until M2 |
-| `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
+| `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
 | `taming_trust_threshold` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |
 | `vision_quality` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |
 | `aggression_level` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |
@@ -405,7 +405,7 @@ These keys are in the backlog, but no format is settled. The codec does not know
 | Key | Status |
 | --- | --- |
 | `flee_list` | Not in the codec; added by F2.21 |
-| `reach_band` | Not in the codec; added by F2.10 |
+| `reach_band` | Not in the codec; added by F2.9 |
 | `idle_weights` | Not in the codec; added by F2.3 |
 
 `risk_behaviours` is also outside the species codec. The settings apply to all species and live under `editing.risk_behaviour` in the [server config](config-reference.md).

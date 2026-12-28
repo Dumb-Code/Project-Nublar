@@ -23,11 +23,11 @@
 - A dinosaur moves and finds paths with a box the size of its torso and legs. At tight corners, its neck and tail can overlap blocks. Then they bend away within their joint limits.
 - A wide dinosaur walks from node to node. It does not circle a node or spin on the spot.
 - On open ground, a dinosaur walks straight lines, not staircases. It does not cut corners into trunks.
-- In tight ground, a dinosaur stops, turns with slow small steps, then walks. In open ground, it walks its turns on a curve.
+- A dinosaur walks every turn on a curve and never turns on the spot. With no room for the curve it backs out once, already turning as it leaves, and walks off.
 - Herd mates keep space along their full snout-to-tail length. In corridors, the herd walks in single file.
 - A stuck dinosaur tries cheap recoveries first. As the last step, it snaps to a nearby clear spot.
 - With the default config, leaves never stop a dinosaur. Small species pass through leaves. Large species break leaves with the torso when they run. Trunks stop calm animals, and a charging large animal breaks them.
-- An adult Brachiosaurus passes a gap 3 wide and 6 high. Trunks stop it.
+- An adult Brachiosaurus passes a gap 3 wide. Trunks stop it. From the new F2.2 on, the gap must be 13 high until F2.8.
 - Hits land on the visible head, neck, torso, legs and tail. A head hit hurts most. The attacker keeps kill credit.
 - Hit parts follow the real animations. An arrow aimed at a raised head hits the head.
 - A dinosaur grows smoothly. Its box, its parts and its model grow together.
@@ -44,7 +44,7 @@
 | Arrival fix | No circling at path nodes | Test arrival at the aim point | Mowzie's Mobs, Fossils |
 | Sweep shortcut | Straight lines, no corner cuts | Sweep the movement box toward later nodes | Mowzie's Mobs, Fossils, AzureLib |
 | Footprint | Gaps sized to the real width | Symmetric, ceil-based, centred | New for Minecraft (Harabor research) |
-| Turn gates | Turn in place when tight, curve when open | Hard gate in tight ground, soft gate elsewhere, anti-orbit guard | Alex's Caves, Fossils. The combination is new. |
+| Turn gates | Curve when open; with no room, once back out; never in place (lead, 2026-12-27) | Hard gate in tight ground, soft gate elsewhere, anti-orbit guard | Alex's Caves, Fossils. The combination is new. |
 | Corner test | The leader prefers corners where its body can turn | Soft path cost, plus a spine danger term for followers | New |
 | Spacing | No nose-to-tail overlap in the herd | Asymmetric capsules, single file in corridors | Capsules: robotics only. Single file: Alex's Mobs, Alex's Caves. |
 | Stuck ladder | Cheap recoveries first, snap last | Five rungs | Inference from several sources |
@@ -220,7 +220,7 @@ Measured from each geo file in the rest pose, with bone rotations applied, at ge
 | Velociraptor | 4.61 | 1.51 | 3.10 | 1.14 | 6.9 | about 3.10 | 1.4 |
 | Dilophosaurus | 7.37 | 3.24 | 4.13 | 2.14 | 7.8 | about 4.13 | 3.4 |
 
-The turn sweep radius is the larger of the two reaches (inference). The trunk goes from chest to hip. The clear width counts the trunk only: neck, head and tail do not stop a turn. Growth scales every value. The table of part widths above holds values of older render scales; F2.6 measures them again.
+The turn sweep radius is the larger of the two reaches (inference). The trunk goes from chest to hip. The clear width counts the trunk only: neck, head and tail do not stop a turn. Growth scales every value. The table of part widths above holds values of older render scales; F2.7 measures them again.
 
 **Notes on the layouts:**
 
@@ -483,7 +483,7 @@ True clearance (the largest free square at a tile) finds a path for any agent si
 - Find path nodes where the heading changes by more than 45°. Test only species whose spine reach exceeds 2 blocks.
 - At each such node, test a disc of radius `max(nose reach, tail reach)` around the pivot. A capsule swept over the turn is the alternative.
 - Sample the spine with direct block reads through the block filter. Do not use `noCollision`.
-- Add the result as a path cost or as a "turn in place here" flag. Never use it as a veto in `MoveControl` or `setYRot`.
+- Add the result as a path cost. Never use it as a veto in `MoveControl` or `setYRot`.
 - If no route passes, accept the clipping. The neck and tail bend handles what it can.
 - For sauropod lengths only, try a small local search in a 16 × 16 block window with 8 headings. A three-point reverse turn is the alternative.
 
@@ -569,7 +569,7 @@ Precedents for single file: Alex's Mobs elephants follow with a 4-block gap ([AM
 
 1. Skip to the next path node or corner.
 2. Repath with a cost on the blocking node, so the new path differs.
-3. Reverse about half a body length along recent positions. Then turn in place.
+3. Reverse about half a body length along recent positions. Then go forward again on a curve.
 4. Followers only: leave the slot and path along the leader's trail.
 5. Snap to the nearest position with valid path clearance within a few blocks. Use a cooldown. The lead allows this rung also when a player is near.
 
@@ -615,7 +615,7 @@ One predicate decides both "break" and "pass through". On NeoForge, it asks `Com
 
 ### Brachiosaurus in open ground
 
-**In game:** an adult Brachiosaurus walks open plains and clearings. It passes a gap 3 wide and 6 high. A gap 2 wide gives it no path.
+**In game:** an adult Brachiosaurus walks open plains and clearings. It passes a gap 3 wide, and 13 high until F2.8. A gap 2 wide gives it no path.
 
 - The movement box is 2.37 × 5.74 blocks. Every trunk stops it, because logs hold for calm animals.
 - Its node volume is `floor(w + 1)` × `floor(h + 1)` × `floor(w + 1)`. That is 3 × 6 × 3 = 54 cell reads per node.
@@ -681,7 +681,7 @@ Both are in [Movement](#corner-test-and-the-follower-danger-term). They reduce h
 | Fades to flat | Sleeping, dead, ridden or swimming, in about 0.35 s. No support: hold 0.75 s, then fade. |
 | Cost | Solve again only on a move, turn, growth step or sample cache expiry (10 ticks, offset per animal). A still animal costs almost nothing. |
 | Data | Foot spots and leg lengths from the rest pose at the bake. |
-| Layer order | After the breathing sway and the footfall bounce, before the leg IK (F2.8). |
+| Layer order | After the breathing sway and the footfall bounce, before the leg IK (F2.13). |
 
 **Ground sampler (D381).** The body pose and the leg IK read the ground through one sampler. It reads the collision top of the block under each foot at the exact spot, so slabs, stairs, carpets, snow layers, farmland and fence posts give their true height, and water gives its bed. Each foot has 5 sample points, and the highest counts. The scan starts at the heightmap when that is lower. An unloaded chunk counts as no ground.
 

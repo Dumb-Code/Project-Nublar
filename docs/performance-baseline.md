@@ -81,11 +81,11 @@ The line numbers are for `docs/plan/engineering-backlog.md` on 2026-10-25. Edits
 | Line | Package | Gate |
 | --- | --- | --- |
 | 107 | Global constraints | "Server gates for one paddock use half the tick budget: under 25 ms." |
-| 147 | Risk 6 (F2.9) | "20 animals in one paddock keep the server tick under 25 ms on the reference setup." |
+| 147 | Risk 6 (F2.7) | "20 animals in one paddock keep the server tick under 25 ms on the reference setup." |
 | 2785 | M2 exit gate | "20 animals in one paddock keep the server tick under 25 ms." |
 | 3200 | F2.3 | "20 animals in one paddock keep the server tick under 25 ms on the reference setup" |
-| 3787 | F2.9 | "This package's own gate is one paddock under 25 ms." |
-| 4080 | F2.9 | "20 animals in one paddock keep the server tick under 25 ms on the reference setup." |
+| 3787 | F2.7 | "This package's own gate is one paddock under 25 ms." |
+| 4080 | F2.7 | "20 animals in one paddock keep the server tick under 25 ms on the reference setup." |
 
 **Gallimimus on screen, 30 fps on the minimum PC and 60 fps on the recommended PC:**
 
@@ -102,8 +102,8 @@ The line numbers are for `docs/plan/engineering-backlog.md` on 2026-10-25. Edits
 | Line | Package | Gate |
 | --- | --- | --- |
 | 3577 | F2.4 | "A Dilophosaurus herd of 10 keeps client FPS above a baseline recorded in the PR." |
-| 3761 | F2.7 | "within 10 % of the F2.4 baseline frame time" |
-| 3964 | F2.10 | Shared block scan: "under 1,000 reads, under 0.1 ms, no aligned spike" |
+| 3761 | F2.10 | "within 10 % of the F2.4 baseline frame time" |
+| 3964 | F2.11 | Shared block scan: "under 1,000 reads, under 0.1 ms, no aligned spike" |
 | 4454 to 4457 | F2.2 | Load A "2 to 3 ms". Load B "9 to 15 ms plus repath spikes". Herd AI "under 1 ms on average, under 5 ms in any tick". |
 | 5916 | BH.1 | "A park of 100 dinosaurs keeps 20 ticks per second" |
 | 5931 | BH.1 | Load B "Target: 9 to 15 ms plus repath spikes." |
@@ -211,7 +211,7 @@ With every setting at its most, the regular world with no dinosaur takes 39 ms a
 - The fps are of one run. A flight recording ran in the regular world, and other work ran on the PC in a part of the flat run. The run before the new search had 111 to 123 fps for 140 walking animals on Fancy, with 75 % of them on their way at most.
 - An action of a player waits 72 ms or less in 95 % of the ticks on Fancy, and 112 ms with every setting at its most. This is worked out from the tick lengths (`ServerPace`).
 - The two block searches take 0.4 % of the time of the server now, before 64 %. The rest of the brain takes 14 %, collisions 19 %, all chunk ticks 28 %.
-- The tick in which a whole herd wakes takes 20 to 123 ms. The recording shows path searches there: all animals ask for a path at once. The path budget of F2.13 spreads them.
+- The tick in which a whole herd wakes takes 20 to 123 ms. The recording shows path searches there: all animals ask for a path at once. The path budget of F2.9 spreads them.
 - The tick of 566 ms is an autosave of the world, with slow writes to the disk. The tick of 149 ms has a pause of the Java memory clean-up in it and a PC at 82 to 99 % load; the rest of it is not explained.
 - The dearest search possible, which reads all 68,921 blocks, takes 0.8 ms.
 - 140 animals in one view are a stress test. In a park they stand in several paddocks, and most are out of view.
@@ -267,7 +267,7 @@ One run each. The runs are not equal: in the first one other work ran on the PC 
 
 - Each pass over a vehicle (body, up to four dyes, up to three lamps) went through GeckoLib's own drawing, and each dye and lamp pass drew the whole model again. Now all of them go through `CubeMesh`, as the dinosaurs do, and a dye or lamp pass draws only the faces that its texture paints: 7 of about 1,290 for the headlights of a Jeep.
 - One kind of light at a time was off in four more night drives, at 105 to 134 fps. No light stands out: the differences are as large as those between two equal runs.
-- The long server ticks come from the searches of the walking dinosaurs (F2.13, above). With vehicles alone no tick of these views took more than 37 ms.
+- The long server ticks come from the searches of the walking dinosaurs (F2.9, above). With vehicles alone no tick of these views took more than 37 ms.
 
 ## 100 Gallimimus and 100 Brachiosaurus in one view (2026-12-25)
 
@@ -298,4 +298,4 @@ One herd of 100 animals in the regular world, on the PC of the sections above (R
 
 - Not checked: NeoForge in the game, a shader pack, and a processor with four cores, which has fewer threads for the poses.
 - The work that is left is mostly that of the game: the land, the mobs and the chunks take about 7.4 of the 8 to 9 ms.
-- Code that poses a dinosaur runs on other threads now. It may read only the data tickets of the render state, never the entity or the level. GeckoLib's bone position listeners do not run for a `PosedBody`. This matters for F2.9, F2.11 and F2.14.
+- Code that poses a dinosaur runs on other threads now. It may read only the data tickets of the render state, never the entity or the level. GeckoLib's bone position listeners do not run for a `PosedBody`. This matters for F2.8, F2.13 and F2.14.
