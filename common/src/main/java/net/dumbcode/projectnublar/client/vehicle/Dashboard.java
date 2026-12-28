@@ -37,13 +37,6 @@ final class Dashboard {
     /** From this length on, the line of the winch is written shorter. */
     private static final int LONG_CABLE = 10;
 
-    /**
-     * A cable may be longer than a whole number of blocks by this and still read as that number. A
-     * vehicle at the end of its cable stands a hair before or behind the end, and the number would
-     * flicker.
-     */
-    private static final double HAIR = 0.05;
-
     /** The direction in which the vehicle rolls. */
     enum Gear {
         REVERSE("R"),
@@ -146,8 +139,9 @@ final class Dashboard {
         out.handbrake = car.handbrake;
         out.drift = car.driftAllowed ? car.drift : Charge.NONE;
         out.winch = car.winch;
-        out.cable = WinchRule.shownBlocks(car.cable - HAIR);
         out.longestCable = WinchRule.shownBlocks(car.longestCable);
+        // A tight cable is a hair longer than its longest, and that of a tow some blocks.
+        out.cable = Math.min(WinchRule.shownBlocks(car.cable), out.longestCable);
         out.song = car.song;
         out.message = messageOf(car);
         return out;

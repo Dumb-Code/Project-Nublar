@@ -121,7 +121,8 @@ class DashboardTest {
         assertCable(23.999, "cable_long", 24);
         assertCable(24.0, "cable_long", 24);
         assertCable(24.001, "cable_long", 24);
-        assertCable(24.3, "cable_long", 25);
+        assertCable(23.3, "cable_long", 24);
+        assertCable(27.9, "cable_long", 24);
     }
 
     private void assertCable(double length, String words, int blocks) {
