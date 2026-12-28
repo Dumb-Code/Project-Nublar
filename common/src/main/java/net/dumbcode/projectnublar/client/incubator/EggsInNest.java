@@ -25,6 +25,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
+import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModelResolver;
@@ -75,8 +76,13 @@ final class EggsInNest {
         }
     }
 
-    /** Works out the lid, the arm and the eggs of this frame from the synced values. */
-    void sample(IncubatorBlockEntity machine, long gameTime, float partialTick, boolean moving) {
+    /**
+     * Works out the lid, the arm and the eggs of this frame from the synced values. While the
+     * Incubator waits for its line, all of them stand.
+     */
+    void sample(IncubatorBlockEntity machine, long now, float partOfNow, boolean moving) {
+        long gameTime = machine.poseTime(now);
+        float partialTick = machine.poseHeldAt() == AwayMember.NO_CLOCK ? partOfNow : 0;
         ArmEvent event = machine.armEvent();
         if (moving) {
             samplePose(event, machine.lid(), gameTime, partialTick);

@@ -129,6 +129,9 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     private final MessageQueue messages = new MessageQueue();
 
+    /** The last seen {@code IncubatorBlockEntity.settlements}. */
+    private int settlements;
+
     /** The whole text of the last message; {@link #message} can hold a cut one. */
     private @Nullable Component messageText;
 
@@ -186,9 +189,8 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                         IncubatorWidgetLooks.SLOT_CONTAINER,
                         IncubatorScreenRules.emptyContainerText(),
                         IncubatorScreenRules::containerText);
-        for (int place = 0; place < EGG_PLACES; place++) {
-            messages.look(place, menu.incubator().eggKind(place));
-        }
+        this.settlements = menu.incubator().settlements();
+        lookAtEggs();
     }
 
     /** Fits each chip to the current font and places the glow on the plant matter slot. */
@@ -474,13 +476,22 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
             endPress();
             spentButtons |= LEFT_BUTTON;
         }
-        for (int place = 0; place < EGG_PLACES; place++) {
-            messages.look(place, menu.incubator().eggKind(place));
-        }
+        lookAtEggs();
         double now = frameSeconds();
         watchPlantMatter(now);
         showNextMessage(now);
         updateUpgrades();
+    }
+
+    private void lookAtEggs() {
+        int settled = menu.incubator().settlements();
+        if (settled != settlements) {
+            settlements = settled;
+            messages.forgetEggs();
+        }
+        for (int place = 0; place < EGG_PLACES; place++) {
+            messages.look(place, menu.incubator().eggKind(place));
+        }
     }
 
     private void watchPlantMatter(double now) {

@@ -41,6 +41,7 @@ import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
 import net.dumbcode.projectnublar.block.entity.IncubatorSounds;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -484,6 +485,151 @@ public final class MachineAwayGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The update of the first tick of a wait stops the bar where the work stopped: a client that
+     * has only this update still shows it 100 ticks later. The bar goes on with the machine.
+     */
+    public static void theWaitStopsTheBarOfTheClient(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, MACHINE);
+        fillInput(machine, 1);
+        machine.getEnergyStorage().setEnergy(700);
+        TestMachineBlockEntity client =
+                new TestMachineBlockEntity(machine.getBlockPos(), machine.getBlockState());
+        int[] syncs = new int[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, 20))
+                .thenExecute(() -> {
+                    syncs[0] = machine.syncsSent();
+                    machine.setHeldForTests(true);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    machine.syncsSent(), syncs[0] + 1, "updates of the first tick");
+                            read(helper, client, updateTag(helper, machine));
+                            assertBar(helper, client);
+                        })
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            assertBar(helper, client);
+                            helper.assertTrue(client.isActive(), "the machine is not lit");
+                            helper.assertValueEqual(
+                                    machine.syncsSent(), syncs[0] + 1, "updates of the wait");
+                            machine.setHeldForTests(false);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    machine.syncsSent(), syncs[0] + 2, "updates after the wait");
+                            read(helper, client, updateTag(helper, machine));
+                            helper.assertTrue(client.clock(0).running(), "the bar still stands");
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertBar(GameTestHelper helper, TestMachineBlockEntity client) {
+        // 20 of 200 ticks.
+        helper.assertValueEqual(
+                client.progressFraction(0, now(helper), 0), 0.1F, "the bar of the client");
+    }
+
+    private static CompoundTag updateTag(GameTestHelper helper, MachineBlockEntity machine) {
+        return machine.getUpdateTag(helper.getLevel().registryAccess());
+    }
+
+    /**
+     * An egg that comes to the bed in the wait shows as always, with the share that it has done.
+     */
+    public static void aSlotChangeInTheWaitStillShows(GameTestHelper helper) {
+        IncubatorBlockEntity incubator = IncubatorFixtures.place(helper, MASTER);
+        incubator.setHeldForTests(true);
+        int[] syncs = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            syncs[0] = incubator.syncsSent();
+                            incubator.setItem(0, IncubatorFixtures.rexEgg(helper, 0.4));
+                        })
+                .thenExecuteAfter(
+                        MachineBlockEntity.SYNC_DELAY_TICKS,
+                        () -> {
+                            helper.assertValueEqual(
+                                    incubator.syncsSent(), syncs[0] + 1, "updates for the egg");
+                            IncubatorBlockEntity client =
+                                    IncubatorFixtures.client(helper, incubator);
+                            IncubatorFixtures.assertKind(helper, client, 0, EggKind.INCUBATING);
+                            assertNear(
+                                    helper,
+                                    client.progressFraction(0, now(helper), 0),
+                                    0.4,
+                                    "the bar of the egg");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * An Incubator that waits in the middle of a turn holds its arm and its lifted lid: a client
+     * that has only the update of the first tick draws the same pose 100 ticks later.
+     */
+    public static void aHeldIncubatorHoldsItsArmAndLid(GameTestHelper helper) {
+        IncubatorBlockEntity incubator = withRex(helper, MASTER);
+        IncubatorBlockEntity client =
+                new IncubatorBlockEntity(incubator.getBlockPos(), incubator.getBlockState());
+        long[] heldAt = new long[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 10))
+                .thenExecute(() -> {
+                    heldAt[0] = now(helper);
+                    helper.assertTrue(incubator.lid().moving(heldAt[0]), "the lid is up already");
+                    helper.assertValueEqual(incubator.poseHeldAt(), NO_CLOCK, "held at work");
+                    incubator.setHeldForTests(true);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            read(helper, client, updateTag(helper, incubator));
+                            assertPoseOf(helper, client, incubator, heldAt[0]);
+                        })
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            assertPoseOf(helper, client, incubator, heldAt[0]);
+                            incubator.skipAway(now(helper));
+                            incubator.setHeldForTests(false);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            read(helper, client, updateTag(helper, incubator));
+                            helper.assertValueEqual(client.poseHeldAt(), NO_CLOCK, "held at work");
+                            assertPoseOf(helper, client, incubator, now(helper));
+                        })
+                .thenSucceed();
+    }
+
+    /** Checks that a client draws the arm and the lid now as they are at a time of the server. */
+    private static void assertPoseOf(
+            GameTestHelper helper,
+            IncubatorBlockEntity client,
+            IncubatorBlockEntity server,
+            long time) {
+        long shown = client.poseTime(now(helper));
+        ArmFrame drawn = pose(client.armEvent(), shown);
+        ArmFrame stood = pose(server.armEvent(), time);
+        assertNear(helper, drawn.x, stood.x, "the hand's x");
+        assertNear(helper, drawn.y, stood.y, "the hand's y");
+        assertNear(helper, drawn.z, stood.z, "the hand's z");
+        assertNear(
+                helper,
+                client.lid().heightPx(shown, 0),
+                server.lid().heightPx(time, 0),
+                "the height of the lid");
+    }
+
     // A save in the middle.
 
     /**
@@ -710,7 +856,7 @@ public final class MachineAwayGameTests {
     /**
      * What happens in a replay is over when a player sees the machine again. In 500 replayed ticks
      * two runs end, an egg gets ready, an egg dies and three machines lose their power, with no
-     * sound, no smoke and no update to a client, then or after it.
+     * sound, no smoke and no update to a client. Then each sends one update with its look of now.
      */
     public static void aReplayIsSilent(GameTestHelper helper) {
         TestMachineBlockEntity machine = assemble(helper, MACHINE);
@@ -736,15 +882,15 @@ public final class MachineAwayGameTests {
                             IncubatorFixtures.setCount(helper, dying, 0, STALL, 5_900);
                             for (MachineBlockEntity waiting : all) {
                                 waiting.setHeldForTests(true);
-                                before.add(effects(waiting));
                             }
                         })
                 .thenExecuteAfter(
                         500,
                         () -> {
                             for (int i = 0; i < all.size(); i++) {
+                                before.add(effects(all.get(i)));
                                 replay(helper, all.get(i), 500);
-                                assertSilent(helper, all.get(i), before.get(i));
+                                assertEffects(helper, all.get(i), before.get(i), 0);
                             }
                             helper.assertFalse(
                                     machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(), "no stone");
@@ -760,25 +906,70 @@ public final class MachineAwayGameTests {
                             }
                         })
                 .thenExecuteAfter(
+                        1,
+                        () -> {
+                            for (int i = 0; i < all.size(); i++) {
+                                assertEffects(helper, all.get(i), before.get(i), 1);
+                            }
+                        })
+                .thenExecuteAfter(
                         30,
                         () -> {
                             helper.assertTrue(machine.isDark() && processor.isDark(), "power");
                             for (int i = 0; i < all.size(); i++) {
-                                // The look of now goes out once the machine ticks again.
-                                List<Integer> after = effects(all.get(i));
-                                helper.assertValueEqual(
-                                        after.subList(1, after.size()),
-                                        before.get(i).subList(1, after.size()),
-                                        all.get(i).definition().name() + " after the replay");
+                                assertEffects(helper, all.get(i), before.get(i), 1);
                             }
                         })
                 .thenSucceed();
     }
 
-    private static void assertSilent(
-            GameTestHelper helper, MachineBlockEntity machine, List<Integer> before) {
+    /**
+     * A player has the screen open while the Incubator catches up. Three eggs got ready in the past
+     * and plant matter went in: the count of the units that go in stands, and the update names one
+     * settlement, so that the screen takes the eggs as they are.
+     */
+    public static void anOpenScreenGetsNoBurstAfterAReplay(GameTestHelper helper) {
+        IncubatorBlockEntity incubator = withEggs(helper, MASTER, 0, 0, 0);
+        IncubatorMenu menu =
+                IncubatorFixtures.open(helper, makeMenuPlayer(helper, MASTER), incubator);
+        int[] before = new int[3];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            incubator.queueRolls(new float[] {1, 1, 1});
+                            helper.assertValueEqual(incubator.finishRunsNow(), 3, "eggs");
+                            before[0] = menu.intakeCount();
+                            before[1] = incubator.plantMatter();
+                            before[2] = IncubatorFixtures.client(helper, incubator).settlements();
+                            incubator.setHeldForTests(true);
+                        })
+                .thenExecuteAfter(
+                        500,
+                        () -> {
+                            replay(helper, incubator, 500);
+                            helper.assertTrue(
+                                    incubator.plantMatter() > before[1], "no plant matter went in");
+                            helper.assertValueEqual(
+                                    menu.intakeCount(), before[0], "the units that went in now");
+                            IncubatorBlockEntity client =
+                                    IncubatorFixtures.client(helper, incubator);
+                            for (int place = 0; place < 3; place++) {
+                                IncubatorFixtures.assertKind(helper, client, place, EggKind.READY);
+                            }
+                            helper.assertValueEqual(
+                                    client.settlements(), before[2] + 1, "settlements");
+                        })
+                .thenSucceed();
+    }
+
+    /** Checks that a machine sent this many updates since then, and no sound and no smoke. */
+    private static void assertEffects(
+            GameTestHelper helper, MachineBlockEntity machine, List<Integer> before, int updates) {
+        List<Integer> expected = new ArrayList<>(before);
+        expected.set(0, before.getFirst() + updates);
         helper.assertValueEqual(
-                effects(machine), before, "what the " + machine.definition().name() + " showed");
+                effects(machine), expected, "what the " + machine.definition().name() + " showed");
     }
 
     /** Returns the count of the updates, then those of the sounds and of the smoke. */

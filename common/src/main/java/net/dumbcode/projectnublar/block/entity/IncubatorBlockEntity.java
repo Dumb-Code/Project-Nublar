@@ -83,6 +83,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String ARM = "arm";
     private static final String LID = "lid";
     private static final String LID_UP = "lid_up";
+    private static final String POSE_HELD_AT = "pose_held_at";
+    private static final String SETTLEMENTS = "settlements";
 
     private static final int MILLI = 1000;
 
@@ -112,6 +114,12 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     /** False until the first check after a load or a replay, which shows the lid with no motion. */
     private boolean lidReady;
+
+    /** The synced {@link #poseHeldAt}; client only. */
+    private long syncedPoseHeldAt = NO_CLOCK;
+
+    /** The replays that ended since the block entity was made; synced, never saved. */
+    private int settlements;
 
     private int gauge;
     private boolean bedded;
@@ -244,6 +252,33 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Returns the lift of the lid: with the game time it gives the height of the lid. */
     public LidLift lid() {
         return lid;
+    }
+
+    /**
+     * Returns the game time at which the arm and the lid stand while the Incubator waits for its
+     * line, or {@link #NO_CLOCK} while it ticks.
+     */
+    public long poseHeldAt() {
+        return level instanceof ServerLevel ? heldAt() : syncedPoseHeldAt;
+    }
+
+    /**
+     * Returns the game time for the pose of the arm, of the lid and of an egg that the arm holds.
+     * Every reader of {@link #armEvent} and {@link #lid} on a client takes its time from here.
+     *
+     * @param gameTime the game time of the level
+     */
+    public long poseTime(long gameTime) {
+        long heldAt = poseHeldAt();
+        return heldAt == NO_CLOCK ? gameTime : heldAt;
+    }
+
+    /**
+     * Returns how often the Incubator has caught up with the time that it was away. When the count
+     * changes, what became of the eggs happened in the past, and an open screen says nothing of it.
+     */
+    public int settlements() {
+        return settlements;
     }
 
     /** Returns what the screen's status chip shows, by the power of this moment. Server only. */
@@ -793,6 +828,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** The next check shows the lid as it is now, with no motion and no sound. */
     @Override
     protected void afterReplay(ServerLevel level) {
+        settlements++;
         lidReady = false;
     }
 
@@ -1048,6 +1084,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         output.putBoolean(BEDDED, bedded);
         output.store(ARM, ArmEvent.CODEC, arm.event());
         output.store(LID, LidLift.CODEC, lid);
+        if (heldAt() != NO_CLOCK) {
+            output.putLong(POSE_HELD_AT, heldAt());
+        }
+        output.putInt(SETTLEMENTS, settlements);
         ValueOutput.ValueOutputList eggs = output.childrenList(EGGS);
         for (int place = 0; place < EGG_PLACES; place++) {
             BedEgg egg = bed[place];
@@ -1071,6 +1111,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         bedded = input.getBooleanOr(BEDDED, false);
         arm.load(input.read(ARM, ArmEvent.CODEC).orElse(ArmEvent.AT_REST));
         lid = input.read(LID, LidLift.CODEC).orElse(LidLift.DOWN);
+        syncedPoseHeldAt = input.getLongOr(POSE_HELD_AT, NO_CLOCK);
+        settlements = input.getIntOr(SETTLEMENTS, 0);
         for (BedEgg egg : bed) {
             egg.clear();
         }

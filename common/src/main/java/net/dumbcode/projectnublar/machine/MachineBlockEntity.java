@@ -431,6 +431,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private boolean heldForTests;
     /** True from {@link #beginReplay} to {@link #endReplay}, both in one level tick. */
     private boolean replaying;
+    /** True from the first tick of a wait to the next live tick. */
+    private boolean waitShown;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -1660,7 +1662,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Ticks the machine's work; the master block's server ticker calls it every tick. A machine
-     * that waits for its line does nothing. Else, in order:
+     * that waits for its line does no work and only sends what a client must see
+     * ({@code showWait}). Else, in order:
      * at its first tick after the block entity is made or loaded, it checks that every part cell
      * stands, and a machine with a cell gone (removed while this chunk was not loaded) is removed
      * by the break rule. A data load ({@code /reload}) or a load of the server config file since
@@ -1687,13 +1690,46 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     private void work(Level level) {
-        if (waits() || (!this.cellsChecked && !finishLoad(level))) {
+        if (waits()) {
+            showWait(level);
             return;
+        }
+        if (!this.cellsChecked && !finishLoad(level)) {
+            return;
+        }
+        if (this.waitShown) {
+            this.waitShown = false;
+            markSyncDue();
         }
         long now = level.getGameTime();
         doTick(level, now);
         this.awayClock = now;
         this.lastDoneTick = now;
+    }
+
+    /**
+     * Sends a sync in the first tick of a wait, and later only one that a change asks for, such as
+     * an egg that a player puts in. Each has stopped clocks at the counted progress, so the bars of
+     * a client stand. The flags and the look stay as they are.
+     */
+    private void showWait(Level level) {
+        long now = level.getGameTime();
+        if (!this.waitShown) {
+            this.waitShown = true;
+            this.syncDueAt = now;
+        }
+        if (now >= this.syncDueAt) {
+            stopClocks();
+            sendSync(level);
+        }
+    }
+
+    /**
+     * Returns the game time at which a client must hold the machine's motions, or
+     * {@link #NO_CLOCK} while the machine does not wait.
+     */
+    protected final long heldAt() {
+        return this.waitShown ? this.awayClock : NO_CLOCK;
     }
 
     /** Returns true while the machine may not tick, because its line is not whole. */
@@ -1927,14 +1963,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     @Override
     public final void endReplay() {
         this.replaying = false;
-        List<MachineTask> all = tasks();
-        for (int i = 0; i < all.size(); i++) {
-            stopClock(i, all.get(i));
-        }
+        stopClocks();
         setFlagsWithNoEdge(powered());
         this.faultSmoke.clear();
-        // The next live tick sets the look of the block.
+        // The next live tick sets the look of the block, in the same update as the sync.
         this.edgesPending = true;
+        markSyncDue();
         markPowerForSave();
         if (this.level instanceof ServerLevel server) {
             afterReplay(server);
@@ -2003,7 +2037,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     protected void slotsReplaced() {
     }
 
-    /** Returns true for a task that began in the wait, so it has no past. No task has the mark yet. */
+    /** Returns true for a task that began in the wait and has no past. No task has the mark yet. */
     protected final boolean taskHasNoPast(int taskIndex) {
         return false;
     }
@@ -2507,8 +2541,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             countSync();
             level.setBlock(this.worldPosition, look, ANIMATED_FLAGS);
         } else if (now >= this.syncDueAt) {
-            countSync();
-            level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
+            sendSync(level);
         }
         sendDuePuffs(level, now);
         // The next tick must run for a sync that is not due yet, for the end of the look (the
@@ -2543,6 +2576,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         for (int puffs = this.faultSmoke.takeDue(now); puffs > 0; puffs--) {
             puffSmoke(serverLevel);
         }
+    }
+
+    private void sendSync(Level level) {
+        countSync();
+        BlockState state = getBlockState();
+        level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
     }
 
     private void countSync() {
@@ -2827,6 +2866,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 ? added().getLongOr(AWAY_CLOCK_TAG, NO_CLOCK)
                 : this.level.getGameTime();
         this.rulesDirty = true;
+    }
+
+    private void stopClocks() {
+        List<MachineTask> all = tasks();
+        for (int i = 0; i < all.size(); i++) {
+            stopClock(i, all.get(i));
+        }
     }
 
     /** Stops the clock of a task at its counted progress. The next live tick starts it again. */
