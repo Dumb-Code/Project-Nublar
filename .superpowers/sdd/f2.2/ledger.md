@@ -109,3 +109,8 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - Rulings that change the plan's text: a look has the places up to 16 ahead, not the whole path; at a pass point the curves onto its line come first; a request within 1 block goes on with its look. `CurveLook` is a file of its own.
 - **For W12, wrong in the plan:** a long legal detour kills a good order. A new, longer path earns no award until it beats the old mark: a Brachiosaurus on a 40-block detour gets "no way" at tick 401 while it walks freely. Proposal: a newly adopted path gets its extra way as granted time, once per award, as a checked turn does.
 - For W11: the pass point has to lie before the opening, else the trunk still turns in it: a gate exactly as wide as the body was passed in 6 of 120 starts.
+
+### For the planning session (a message from here could not be sent, 2026-12-28)
+
+- Before W3 the build needs the old 0.0.36 world of start condition 6, with its first check. W1 and W2 do not wait for it.
+- Three points of the plan are built as follows, if no other word comes: a look takes the places up to 16 ahead (W9); a newly adopted path gets its extra way as granted time, once per award (W12); the pass point of a gate lies before the opening (W11).
