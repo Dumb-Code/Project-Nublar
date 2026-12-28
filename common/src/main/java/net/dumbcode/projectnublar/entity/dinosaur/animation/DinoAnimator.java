@@ -501,7 +501,7 @@ public final class DinoAnimator {
         if (dino.isDeadOrDying()) {
             return AnimationChoice.DEAD;
         }
-        if (dino.isFlinching()) {
+        if (showsFlinch()) {
             return AnimationChoice.FLINCH;
         }
         if (dino.isRoaring() || dino.isAttacking()) {
@@ -722,7 +722,7 @@ public final class DinoAnimator {
         if (dino.isDeadOrDying()) {
             return play(state, AnimationChoice.DEAD, clips.first(AnimationChoice.DEAD));
         }
-        if (dino.isFlinching()) {
+        if (showsFlinch()) {
             return play(state, AnimationChoice.FLINCH, clips.first(AnimationChoice.FLINCH));
         }
         if (dino.isRoaring()) {
@@ -794,6 +794,11 @@ public final class DinoAnimator {
         }
         state.controller().setAnimation(this.turnPose);
         return PlayState.CONTINUE;
+    }
+
+    /** Whether a hit shows. A model with no flinch clip goes on with what it does, as the Triceratops. */
+    private boolean showsFlinch() {
+        return this.dinosaur.isFlinching() && this.clips.first(AnimationChoice.FLINCH) != null;
     }
 
     /** Whether the animal is in deep water. The server's flag, not {@code isInWater}: an animal that wades walks. */
