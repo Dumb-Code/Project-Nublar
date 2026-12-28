@@ -1537,8 +1537,8 @@ A screen that draws after `super.extractRenderState` would lie over the edge; th
 
 ## Decisions for the lead
 
-1. **E1, a covered panel.** Its power dot, or nothing? Recommendation: the dot, so no machine seems to have no panel.
-2. **E1, Incubator rows.** One row per egg in the bed, or nine rows always as today? Recommendation: one row per egg, no row for an empty place.
-3. **E4, order wheel.** Does letting go of the use key over a slot also pick it, beside the click? Recommendation: yes, and letting go in the middle changes nothing.
+1. **E1, a covered panel.** Its power dot, or nothing? Answered 2026-12-28: the dot.
+2. **E1, Incubator rows.** One row per egg in the bed, or nine rows always as today? Answered 2026-12-28: one row per egg.
+3. **E4, order wheel.** Does letting go of the use key over a slot also pick it, beside the click? Answered 2026-12-28: yes, letting go or a click.
 4. **E7, red window edge.** Add it to all machine screens? Recommendation: yes, at 50 % for half a second, with the steady form for reduced motion.
 5. **Skeleton exhibit (LB-283, LB-285, no design here).** Should the player put a found skeleton together once by swapping pieces, when the skeletal builder of the Unassigned list is planned? Recommendation: yes, once per skeleton and never as a step of the lab.

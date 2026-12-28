@@ -938,7 +938,7 @@ new WadeInShallows<Dinosaur>()
 
 The hit ticks of Tyrannosaurus `attack1` and Triceratops `attack1` and `attack2` are not measured: those clips use formulas. F2.5 markers give them.
 
-**A conflict in the plan.** The clip `tailwhip` goes to the right side only. F2.7 has the test "a tail whip hits a target behind and one at each side". With this clip the left side cannot be hit. Either the test names the right side, or the artist mirrors the clip.
+**A conflict in the plan.** The clip `tailwhip` goes to the right side only. F2.7 has the test "a tail whip hits a target behind and one at each side". With this clip the left side cannot be hit. The lead's answer (2026-12-28): the test names the right side and behind, and the artist is asked for a swing to the left. With that clip both sides are dangerous.
 
 ---
 
@@ -2566,6 +2566,6 @@ Only what a player notices. Each has a recommended answer.
 | # | Question | Recommended |
 | --- | --- | --- |
 | 1 | A3: which species stand in shallow water for pleasure? | All but the Velociraptor. The Dilophosaurus most often |
-| 2 | A4: the tail of the Brachiosaurus swings to its right side only, because the clip does. Is the left flank a safe side until it turns? | Yes. It is a rule that a player can learn. A second clip for the left side stays a wish for the artist |
+| 2 | A4: the tail of the Brachiosaurus swings to its right side only, because the clip does. Is the left flank a safe side until it turns? | Answered 2026-12-28: safe until the artist has made a swing to the left; then both sides are dangerous |
 | 3 | A7: do young ride on a parent's back in deep water, and in which species? | Yes, Brachiosaurus and Triceratops. The hunters' young swim |
 | 4 | A8: do wild parrots land on calm plant eaters, at most 3 on one? | Yes, on by default, with a switch |

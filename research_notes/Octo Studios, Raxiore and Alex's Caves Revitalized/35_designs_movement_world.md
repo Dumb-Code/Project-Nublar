@@ -1974,6 +1974,6 @@ class TurnPauseTest {
 | Question | Recommended | Keep until answered |
 |---|---|---|
 | Does the turn of a heavy animal build up over 10 to 15 ticks in place of 5 (D965 has one rule for all)? | Yes. Hunting and running animals keep the quick turn | off |
-| How far away does a giant's step move water? | A range of 32 blocks: the first weak rings show at about 27, before the step sound (20 blocks) | nothing decided yet; 32 is the start value of MV3 |
+| How far away does a giant's step move water? | Answered 2026-12-28: 32 blocks. The first weak rings show at about 27, before the step sound (20 blocks) | 32 |
 | May the pupils move now, by one texel, with no new art (D745 says they wait)? | Yes, within 16 blocks | off |
 | Shall land have a favoured fossil species (D542 says equal chance)? | Yes, 3 times as often, in pieces of about 256 blocks | off (strength 1) |

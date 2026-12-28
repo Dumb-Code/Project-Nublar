@@ -828,32 +828,39 @@ DinoData.eggValues (:725), after failure = GenomeRisk.evaluate(...).failureChanc
 
 **What the player sees**
 
-- The dart hits and the raptor runs on. After about a second it slows, sways and falls asleep.
-- A Tyrannosaurus takes three darts. After two it is clearly slower (82 % of its speed) but still dangerous. The third puts it down about two seconds later.
+- The dart hits and the raptor runs on. It gets slower and sways, and 5 seconds after the hit it falls asleep. Until then it can still bite.
+- A Tyrannosaurus takes three darts. After two it is clearly slower (82 % of its speed) but still dangerous. 7 seconds after the third it falls.
+- A fourth dart makes that 6 seconds. No animal falls in less than 5.
 - Wait too long between darts and the drug wears off. The player sees it: the animal walks normally again.
 - One spare dart is safe. The next one makes the animal lose health.
 
-**Why it beats the plan:** F4.5 says only that points above a threshold put the animal to sleep, and leaves the threshold and the sleep time open (BL 10669-10671). This fills both, and gives the player the tense seconds between the shot and the fall. **Package:** F4.5. **Rows:** LC117, LC118, LC222, LC265, LC268, LA11.
+**Why it beats the plan:** F4.5 says only that points above a threshold put the animal to sleep, and leaves the threshold and the sleep time open (BL 10669-10671). This fills both. The lead chose the time to the fall on 2026-12-28: 5 to 10 seconds by weight, 1 second less for each extra dart, never under 5. **Package:** F4.5. **Rows:** LC117, LC118, LC222, LC265, LC268, LA11.
 
-**Numbers.** They come from `reports/Gun design spec for F4.7.md` part 6.1, which is PROPOSED and not decided. New here: the slow start of each dart and the speed that falls in a line.
+**Numbers.** They come from `reports/Gun design spec for F4.7.md` part 6.1, which is PROPOSED and not decided. New here: the time to the fall and the speed that falls in a line.
 
 | | Velociraptor | Tyrannosaurus | Brachiosaurus |
 |---|---|---|---|
 | Darts to sleep | 1 | 3 | 11 |
-| Time from the last dart to the fall | 1 to 1.5 s | 2 to 2.5 s | up to 3 s |
+| Time from the last needed dart to the fall | 5 s | 7 s | 10 s |
 | Sleep in the open | 3 min | 5 min | 5 min |
+
+The other three species: Dilophosaurus and Gallimimus 5.5 s, Triceratops 7 s (lead, 2026-12-28).
 
 **Formula**
 
 - Need = 4.5 × √(mass in kg now). A dart is 100 points.
-- A dart has given (time ÷ absorb time)³ of its points: 1/8 at half time. Absorb time = 20 ticks + need ÷ 10, at most 60.
-- From 6 s after the last dart, 2 % of the need wears off each second.
-- Speed: 1 up to half the need, then in a line to 0.6 at the need.
+- A dart gives its points at once. When the points reach the need, the clock to the fall starts, and nothing but death stops it.
+- Clock = the species' `sleep.fall_ticks` × its size ratio, at least 100 ticks. So a young animal falls sooner than its parent. Each more dart takes 20 ticks off, down to 100 ticks after the last needed dart.
+- Before the clock runs: from 6 s after the last dart, 2 % of the need wears off each second.
+- Speed: 1 up to half the need, then in a line to 0.6 at the need. While the clock runs, it goes from the speed at the last needed dart to 0.6 with the square of the time: little at first, more at the end.
+- An extra dart helps only where the clock is above 5 s. For a Velociraptor it does nothing, and the third dart harms it.
 - Danger line: the darts that it needs plus one, or 1.3 × need when that is more. Above it: 1 % of maximum health each second.
 
 **State:** one immutable `Sedation` per animal, saved. It holds game times and no countdown, so it changes only at a hit, at the fall and at waking. **Synced:** the drowsy stage (0 to 4) and `sleepUntil`, on change only.
 
 **Update:** the server calls `advanced` every 5 ticks, only while `isEmpty()` is false. **Cost at 100 animals:** one test per animal; a few multiplications for each darted one.
+
+**Species data:** `sleep.fall_ticks`: Velociraptor 100, Dilophosaurus 110, Gallimimus 110, Tyrannosaurus 140, Triceratops 140, Brachiosaurus 200.
 
 **Config:** `cages.sleep.need_per_root_kg` 4.5, `cages.sleep.drain_percent` 2, `cages.sleep.rest_ticks` 120, `cages.tranquilised_ticks` 3,600 light and 6,000 heavy (from 1,000 kg, guess). The constants in `SedationRules` are their defaults.
 
@@ -867,10 +874,10 @@ package net.dumbcode.projectnublar.entity.dinosaur.sedation;
  * The sleep numbers of one animal at its size now. A dart is 100 points.
  *
  * @param need the points that put the animal to sleep
- * @param absorbTicks the ticks until the body has taken in one whole dart
+ * @param fallTicks the ticks from the last needed dart to the fall
  * @param sleepTicks the time asleep in the open that one full need gives
  */
-public record SedationRules(double need, int absorbTicks, int sleepTicks) {
+public record SedationRules(double need, int fallTicks, int sleepTicks) {
     /** The points of one dart. */
     public static final double DART_POINTS = 100.0;
 
@@ -886,10 +893,13 @@ public record SedationRules(double need, int absorbTicks, int sleepTicks) {
     /** The part of its speed that an animal has left just before it falls. */
     public static final double SLOWEST = 0.6;
 
+    /** No animal falls sooner than this after the last needed dart, in ticks. */
+    public static final int LEAST_FALL_TICKS = 100;
+
+    /** The ticks that each dart above the need takes off the time to the fall. */
+    public static final int TICKS_PER_EXTRA_DART = 20;
+
     private static final double NEED_PER_ROOT_KG = 4.5;
-    private static final int LEAST_ABSORB_TICKS = 20;
-    private static final int MOST_ABSORB_TICKS = 60;
-    private static final double NEED_PER_ABSORB_TICK = 10.0;
     private static final double HEAVY_KG = 1_000.0;
     private static final int LIGHT_SLEEP_TICKS = 3_600;
     private static final int HEAVY_SLEEP_TICKS = 6_000;
@@ -899,27 +909,27 @@ public record SedationRules(double need, int absorbTicks, int sleepTicks) {
     /**
      * Checks the numbers.
      *
-     * @throws IllegalArgumentException if a number is not above 0
+     * @throws IllegalArgumentException if a number is not above 0, or the fall comes too soon
      */
     public SedationRules {
-        if (!(need > 0.0) || absorbTicks < 1 || sleepTicks < 1) {
+        if (!(need > 0.0) || fallTicks < LEAST_FALL_TICKS || sleepTicks < 1) {
             throw new IllegalArgumentException(
-                    "not above 0: " + need + ", " + absorbTicks + ", " + sleepTicks);
+                    "too small: " + need + ", " + fallTicks + ", " + sleepTicks);
         }
     }
 
     /**
-     * Returns the numbers for a body mass: a heavier animal needs more, falls later and sleeps
-     * longer. A young animal uses its own mass.
+     * Returns the numbers for an animal at its size now: a heavier one needs more, falls later and
+     * sleeps longer.
      *
      * @param massKg the mass of the animal now, above 0
+     * @param sizeRatio its height now as a part of the adult height
+     * @param adultFallTicks the time to the fall of an adult, from the species data
      */
-    public static SedationRules forMass(double massKg) {
-        double need = NEED_PER_ROOT_KG * Math.sqrt(massKg);
-        int absorb = LEAST_ABSORB_TICKS + (int) Math.round(need / NEED_PER_ABSORB_TICK);
+    public static SedationRules forBody(double massKg, double sizeRatio, int adultFallTicks) {
         return new SedationRules(
-                need,
-                Math.min(absorb, MOST_ABSORB_TICKS),
+                NEED_PER_ROOT_KG * Math.sqrt(massKg),
+                Math.max(LEAST_FALL_TICKS, (int) Math.round(adultFallTicks * sizeRatio)),
                 massKg < HEAVY_KG ? LIGHT_SLEEP_TICKS : HEAVY_SLEEP_TICKS);
     }
 
@@ -943,62 +953,36 @@ public record SedationRules(double need, int absorbTicks, int sleepTicks) {
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/sedation/Sedation.java
 package net.dumbcode.projectnublar.entity.dinosaur.sedation;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * The sleep drug in one animal. A dart does not act at once: the body takes it in slowly at first
- * and fast at the end, so the animal runs on, slows, and then falls. After a rest the drug wears
- * off. The state holds game times and no countdown, so it changes only when a dart hits or the
- * animal falls asleep or wakes, and it goes on by itself through a save.
+ * The sleep drug in one animal. The darts add up. Once they reach what the animal needs, a clock
+ * runs to the fall: the animal goes on, gets slower, and then sleeps. With too few darts the drug
+ * wears off after a rest. The state holds game times and no countdown, so it changes only when a
+ * dart hits or the animal falls asleep or wakes, and it goes on by itself through a save.
  *
  * <p>Immutable. {@link #NONE} is an animal with no drug.
  *
- * @param settled the points that the body has taken in from older darts, at {@code settledAt}
- * @param settledAt the game time of {@code settled}
+ * @param points the points in the animal at the last dart
  * @param lastDartAt the game time of the last dart
- * @param arriving the darts that the body still takes in, oldest first
- * @param sleepUntil the game time when the animal wakes; {@link #AWAKE} while it is awake
+ * @param slowedBefore how drowsy the animal was before the last needed dart, 0 to 1
+ * @param enoughAt the game time of the last needed dart; {@link #NEVER} with too few darts
+ * @param fallsAt the game time when it falls asleep; {@link #NEVER} with too few darts
+ * @param sleepUntil the game time when the animal wakes; {@link #NEVER} while it is awake
  */
 public record Sedation(
-        double settled, long settledAt, long lastDartAt, List<Dose> arriving, long sleepUntil) {
-    /** The value of {@code sleepUntil} for an animal that is awake. */
-    public static final long AWAKE = Long.MIN_VALUE;
+        double points,
+        long lastDartAt,
+        double slowedBefore,
+        long enoughAt,
+        long fallsAt,
+        long sleepUntil) {
+    /** The time of something that is not going to happen. */
+    public static final long NEVER = Long.MIN_VALUE;
 
     /** No drug. */
-    public static final Sedation NONE = new Sedation(0.0, 0L, 0L, List.of(), AWAKE);
-
-    /** The most darts that arrive at one time; of more, the oldest counts as taken in. */
-    public static final int MOST_ARRIVING = 16;
+    public static final Sedation NONE = new Sedation(0.0, 0L, 0.0, NEVER, NEVER, NEVER);
 
     /** The most sleep that more darts give, as a multiple of one sleep time. */
     private static final int MOST_SLEEP_TIMES = 2;
-
-    /** Copies the list. */
-    public Sedation {
-        arriving = List.copyOf(arriving);
-    }
-
-    /**
-     * One dart that the body takes in.
-     *
-     * @param points the points of the dart
-     * @param hitAt the game time of the hit
-     */
-    public record Dose(double points, long hitAt) {
-        /**
-         * Returns the points taken in so far. The share is the cube of the part of the time that
-         * has gone: 1/8 at half time, all of it at the end.
-         */
-        double takenIn(long gameTime, int absorbTicks) {
-            double part = Math.clamp((double) (gameTime - hitAt) / absorbTicks, 0.0, 1.0);
-            return points * part * part * part;
-        }
-
-        private boolean isTakenIn(long gameTime, int absorbTicks) {
-            return gameTime - hitAt >= absorbTicks;
-        }
-    }
 
     /**
      * Returns the points that work in the animal now.
@@ -1007,54 +991,43 @@ public record Sedation(
      * @param gameTime the game time now
      */
     public double level(SedationRules rules, long gameTime) {
-        double points = settled;
-        for (Dose dose : arriving) {
-            points += dose.takenIn(gameTime, rules.absorbTicks());
-        }
-        long drainFrom = Math.max(settledAt, lastDartAt + SedationRules.REST_TICKS);
-        long drained = Math.max(0L, gameTime - drainFrom);
+        long drained = Math.max(0L, gameTime - lastDartAt - SedationRules.REST_TICKS);
         return Math.max(0.0, points - drained * rules.drainPerTick());
     }
 
     /**
-     * Returns the state after a dart hits. A dart in a sleeping animal also adds sleep time by its
-     * share of the need, up to two whole sleep times from now.
+     * Returns the state after a dart hits. The last needed dart starts the clock to the fall, and
+     * each more dart takes a second off it. A dart in a sleeping animal adds sleep time by its share
+     * of the need, up to two whole sleep times from now.
      *
-     * @param points the points of the dart, above 0
+     * @param dart the points of the dart, above 0
      * @param rules the sleep numbers of the animal
      * @param gameTime the game time now
      */
-    public Sedation withDart(double points, SedationRules rules, long gameTime) {
-        double base = settled;
-        List<Dose> stillArriving = new ArrayList<>();
-        if (gameTime > lastDartAt + SedationRules.REST_TICKS) {
-            // The rest is longer than any dart takes, so nothing arrives any more.
-            base = level(rules, gameTime);
-        } else {
-            for (Dose dose : arriving) {
-                if (dose.isTakenIn(gameTime, rules.absorbTicks())) {
-                    base += dose.points();
-                } else {
-                    stillArriving.add(dose);
-                }
-            }
-        }
-        if (stillArriving.size() == MOST_ARRIVING) {
-            base += stillArriving.removeFirst().points();
-        }
-        stillArriving.add(new Dose(points, gameTime));
-        long until = sleepUntil;
+    public Sedation withDart(double dart, SedationRules rules, long gameTime) {
+        double sum = level(rules, gameTime) + dart;
         if (isAsleep(gameTime)) {
-            long more = Math.round(rules.sleepTicks() * points / rules.need());
-            until = Math.min(until + more, gameTime + (long) MOST_SLEEP_TIMES * rules.sleepTicks());
+            long more = Math.round(rules.sleepTicks() * dart / rules.need());
+            long most = gameTime + (long) MOST_SLEEP_TIMES * rules.sleepTicks();
+            long until = Math.min(sleepUntil + more, most);
+            return new Sedation(sum, gameTime, slowedBefore, enoughAt, fallsAt, until);
         }
-        return new Sedation(base, gameTime, gameTime, stillArriving, until);
+        if (isFalling()) {
+            long soonest = enoughAt + SedationRules.LEAST_FALL_TICKS;
+            long falls = Math.max(soonest, fallsAt - SedationRules.TICKS_PER_EXTRA_DART);
+            return new Sedation(sum, gameTime, slowedBefore, enoughAt, falls, NEVER);
+        }
+        if (sum < rules.need()) {
+            return new Sedation(sum, gameTime, 0.0, NEVER, NEVER, NEVER);
+        }
+        double slowed = drowsiness(rules, gameTime);
+        return new Sedation(sum, gameTime, slowed, gameTime, gameTime + rules.fallTicks(), NEVER);
     }
 
     /**
-     * Returns the state after the changes that time brings: the animal falls asleep when the level
-     * reaches its need, and the drug is gone when the animal wakes or the level is at 0. The same
-     * object comes back when nothing changes. Call it every few ticks while the animal has a drug.
+     * Returns the state after the changes that time brings: the animal falls asleep when its clock
+     * ends, and the drug is gone when the animal wakes or the level is at 0. The same object comes
+     * back when nothing changes. Call it every few ticks while the animal has a drug.
      *
      * @param rules the sleep numbers of the animal
      * @param gameTime the game time now
@@ -1063,21 +1036,26 @@ public record Sedation(
         if (isEmpty()) {
             return this;
         }
-        if (sleepUntil != AWAKE) {
+        if (sleepUntil != NEVER) {
             return gameTime < sleepUntil ? this : NONE;
         }
-        double level = level(rules, gameTime);
-        if (level >= rules.need()) {
+        if (isFalling()) {
             long until = gameTime + rules.sleepTicks();
-            return new Sedation(settled, settledAt, lastDartAt, arriving, until);
+            return gameTime < fallsAt
+                    ? this
+                    : new Sedation(points, lastDartAt, slowedBefore, enoughAt, fallsAt, until);
         }
-        boolean wornOff = level <= 0.0 && gameTime > lastDartAt + SedationRules.REST_TICKS;
-        return wornOff ? NONE : this;
+        return level(rules, gameTime) > 0.0 ? this : NONE;
     }
 
     /** Returns true for an animal with no drug. */
     public boolean isEmpty() {
-        return settled == 0.0 && arriving.isEmpty() && sleepUntil == AWAKE;
+        return points == 0.0 && sleepUntil == NEVER;
+    }
+
+    /** Returns true from the last needed dart on: this animal falls asleep, or sleeps already. */
+    public boolean isFalling() {
+        return fallsAt != NEVER;
     }
 
     /**
@@ -1086,7 +1064,7 @@ public record Sedation(
      * @param gameTime the game time now
      */
     public boolean isAsleep(long gameTime) {
-        return sleepUntil != AWAKE && gameTime < sleepUntil;
+        return sleepUntil != NEVER && gameTime < sleepUntil;
     }
 
     /**
@@ -1094,12 +1072,30 @@ public record Sedation(
      * this one: there the state stands still, so the animal sleeps until the door opens.
      */
     public boolean isHeldAsleep() {
-        return sleepUntil != AWAKE;
+        return sleepUntil != NEVER;
     }
 
     /**
-     * Returns the part of its speed that the animal has: 1 until it is drowsy at half its need,
-     * then in a line down to 0.6 at its need, and 0 asleep.
+     * Returns how drowsy the animal is, 0 to 1. Too few darts: 0 up to half its need, then in a line.
+     * After the last needed dart: from there up to 1 at the fall, slowly at first.
+     *
+     * @param rules the sleep numbers of the animal
+     * @param gameTime the game time now
+     */
+    public double drowsiness(SedationRules rules, long gameTime) {
+        if (isFalling()) {
+            double part = (double) (gameTime - enoughAt) / (fallsAt - enoughAt);
+            double gone = Math.clamp(part, 0.0, 1.0);
+            return slowedBefore + (1.0 - slowedBefore) * gone * gone;
+        }
+        double part = level(rules, gameTime) / rules.need();
+        double drowsy = (part - SedationRules.DROWSY_AT) / (1.0 - SedationRules.DROWSY_AT);
+        return Math.clamp(drowsy, 0.0, 1.0);
+    }
+
+    /**
+     * Returns the part of its speed that the animal has: 1 while it is not drowsy, 0.6 just before
+     * the fall, and 0 asleep.
      *
      * @param rules the sleep numbers of the animal
      * @param gameTime the game time now
@@ -1108,9 +1104,7 @@ public record Sedation(
         if (isAsleep(gameTime)) {
             return 0.0;
         }
-        double part = level(rules, gameTime) / rules.need();
-        double drowsy = (part - SedationRules.DROWSY_AT) / (1.0 - SedationRules.DROWSY_AT);
-        return 1.0 - (1.0 - SedationRules.SLOWEST) * Math.clamp(drowsy, 0.0, 1.0);
+        return 1.0 - (1.0 - SedationRules.SLOWEST) * drowsiness(rules, gameTime);
     }
 
     /**
@@ -1134,39 +1128,28 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 /** The save form of the sleep drug in an animal. Each key is optional, so an old save loads. */
 public final class SedationCodec {
-    private static final Codec<Sedation.Dose> DOSE =
-            RecordCodecBuilder.create(
-                    instance ->
-                            instance.group(
-                                            Codec.DOUBLE
-                                                    .fieldOf("points")
-                                                    .forGetter(Sedation.Dose::points),
-                                            Codec.LONG
-                                                    .fieldOf("hit_at")
-                                                    .forGetter(Sedation.Dose::hitAt))
-                                    .apply(instance, Sedation.Dose::new));
-
     /** The codec of an animal's sleep state. */
     public static final Codec<Sedation> CODEC =
             RecordCodecBuilder.create(
                     instance ->
                             instance.group(
                                             Codec.DOUBLE
-                                                    .optionalFieldOf("settled", 0.0)
-                                                    .forGetter(Sedation::settled),
-                                            Codec.LONG
-                                                    .optionalFieldOf("settled_at", 0L)
-                                                    .forGetter(Sedation::settledAt),
+                                                    .optionalFieldOf("points", 0.0)
+                                                    .forGetter(Sedation::points),
                                             Codec.LONG
                                                     .optionalFieldOf("last_dart_at", 0L)
                                                     .forGetter(Sedation::lastDartAt),
-                                            DOSE.sizeLimitedListOf(Sedation.MOST_ARRIVING)
-                                                    .optionalFieldOf(
-                                                            "arriving", Sedation.NONE.arriving())
-                                                    .forGetter(Sedation::arriving),
+                                            Codec.DOUBLE
+                                                    .optionalFieldOf("slowed_before", 0.0)
+                                                    .forGetter(Sedation::slowedBefore),
                                             Codec.LONG
-                                                    .optionalFieldOf(
-                                                            "sleep_until", Sedation.AWAKE)
+                                                    .optionalFieldOf("enough_at", Sedation.NEVER)
+                                                    .forGetter(Sedation::enoughAt),
+                                            Codec.LONG
+                                                    .optionalFieldOf("falls_at", Sedation.NEVER)
+                                                    .forGetter(Sedation::fallsAt),
+                                            Codec.LONG
+                                                    .optionalFieldOf("sleep_until", Sedation.NEVER)
                                                     .forGetter(Sedation::sleepUntil))
                                     .apply(instance, Sedation::new));
 
@@ -1183,116 +1166,121 @@ package net.dumbcode.projectnublar.entity.dinosaur.sedation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** How a dart works in an animal over time. */
+/** How darts work in an animal over time. */
 class SedationTest {
     private static final double CLOSE = 1.0E-6;
+    private static final double DART = SedationRules.DART_POINTS;
     private static final long HIT = 1_000L;
 
-    /** Needs 95 points, takes a dart in within 30 ticks. */
-    private static final SedationRules RAPTOR = new SedationRules(95.0, 30, 3_600);
+    /** One dart, 5 seconds. */
+    private static final SedationRules RAPTOR = SedationRules.forBody(425.0, 1.0, 100);
 
-    /** Needs 278 points: three darts. */
-    private static final SedationRules REX = new SedationRules(278.0, 48, 6_000);
+    /** Three darts, 7 seconds. */
+    private static final SedationRules REX = SedationRules.forBody(3_820.0, 1.0, 140);
 
-    @Test
-    void aDartDoesLittleAtFirstAndAllOfItAtTheEnd() {
-        Sedation hit = Sedation.NONE.withDart(100.0, RAPTOR, HIT);
-        assertEquals(0.0, hit.level(RAPTOR, HIT), CLOSE);
-        assertEquals(12.5, hit.level(RAPTOR, HIT + 15), CLOSE);
-        assertEquals(100.0, hit.level(RAPTOR, HIT + 30), CLOSE);
-    }
+    /** Eleven darts, 10 seconds. */
+    private static final SedationRules BRACHIOSAURUS = SedationRules.forBody(56_400.0, 1.0, 200);
 
     @Test
-    void aRaptorRunsOnAndThenFallsAsleepFromOneDart() {
-        Sedation hit = Sedation.NONE.withDart(100.0, RAPTOR, HIT);
-        assertSame(hit, hit.advanced(RAPTOR, HIT + 20), "it still runs one second after the hit");
-        Sedation asleep = hit.advanced(RAPTOR, HIT + 30);
-        assertTrue(asleep.isAsleep(HIT + 30));
-        assertTrue(asleep.isAsleep(HIT + 30 + 3_599));
+    void aRaptorFallsFiveSecondsAfterItsDart() {
+        Sedation hit = darts(1, RAPTOR);
+        assertSame(hit, hit.advanced(RAPTOR, HIT + 99));
+        Sedation asleep = hit.advanced(RAPTOR, HIT + 100);
+        assertTrue(asleep.isAsleep(HIT + 100));
+        assertEquals(0.0, asleep.speedFactor(RAPTOR, HIT + 100), 0.0);
         assertTrue(asleep.isHeldAsleep(), "in a shut cage no time wakes it");
-        assertSame(Sedation.NONE, asleep.advanced(RAPTOR, HIT + 30 + 3_600));
+        assertSame(Sedation.NONE, asleep.advanced(RAPTOR, HIT + 100 + 3_600));
     }
 
     @Test
-    void twoDartsMakeATyrannosaurusDrowsyAndTheThirdPutsItDown() {
-        Sedation two = Sedation.NONE.withDart(100.0, REX, HIT).withDart(100.0, REX, HIT + 80);
-        long later = HIT + 80 + 48;
-        assertSame(two, two.advanced(REX, later));
-        double speed = two.speedFactor(REX, later);
-        assertTrue(speed > 0.6 && speed < 1.0, "slowed, not stopped: " + speed);
-        Sedation three = two.withDart(100.0, REX, later).advanced(REX, later + 48);
-        assertTrue(three.isAsleep(later + 48));
-        assertEquals(0.0, three.speedFactor(REX, later + 48), 0.0);
+    void theRaptorRunsOnAndSlowsMostAtTheEnd() {
+        Sedation hit = darts(1, RAPTOR);
+        assertEquals(1.0, hit.speedFactor(RAPTOR, HIT), CLOSE);
+        assertEquals(0.9, hit.speedFactor(RAPTOR, HIT + 50), CLOSE);
+        assertEquals(0.6, hit.speedFactor(RAPTOR, HIT + 100), CLOSE);
     }
 
     @Test
-    void theSpeedFallsInALineFromHalfTheNeed() {
-        Sedation half = new Sedation(139.0, HIT, HIT, List.of(), Sedation.AWAKE);
-        Sedation threeQuarters = new Sedation(208.5, HIT, HIT, List.of(), Sedation.AWAKE);
-        assertEquals(1.0, half.speedFactor(REX, HIT), CLOSE);
-        assertEquals(0.8, threeQuarters.speedFactor(REX, HIT), CLOSE);
-    }
-
-    /** 2 % of 278 points in a second, from 6 seconds after the last dart. */
-    @Test
-    void aDartWearsOffAfterSixSeconds() {
-        Sedation hit = Sedation.NONE.withDart(100.0, REX, HIT);
-        assertEquals(100.0, hit.level(REX, HIT + 120), CLOSE);
-        assertEquals(94.44, hit.level(REX, HIT + 140), CLOSE);
-        assertSame(Sedation.NONE, hit.advanced(REX, HIT + 120 + 360));
+    void theThirdDartPutsATyrannosaurusDownInSevenSeconds() {
+        assertFalse(darts(2, REX).isFalling());
+        Sedation three = darts(3, REX);
+        assertTrue(three.isFalling());
+        assertFalse(three.advanced(REX, HIT + 139).isAsleep(HIT + 139));
+        assertTrue(three.advanced(REX, HIT + 140).isAsleep(HIT + 140));
     }
 
     @Test
-    void aLateDartAddsToWhatIsLeft() {
-        Sedation late =
-                Sedation.NONE.withDart(100.0, REX, HIT).withDart(100.0, REX, HIT + 140);
-        assertEquals(94.44, late.level(REX, HIT + 140), CLOSE);
-        assertEquals(194.44, late.level(REX, HIT + 140 + 48), CLOSE);
+    void theLastNeededDartDoesNotMakeItFaster() {
+        double before = darts(2, REX).speedFactor(REX, HIT);
+        assertEquals(0.82, before, 0.01);
+        assertEquals(before, darts(3, REX).speedFactor(REX, HIT), CLOSE);
+    }
+
+    @Test
+    void eachExtraDartTakesASecondOffButNeverBelowFiveSeconds() {
+        assertEquals(HIT + 200, darts(11, BRACHIOSAURUS).fallsAt());
+        assertEquals(HIT + 160, darts(13, BRACHIOSAURUS).fallsAt());
+        assertFalse(darts(13, BRACHIOSAURUS).isInDanger(BRACHIOSAURUS, HIT));
+        assertEquals(HIT + 100, darts(20, BRACHIOSAURUS).fallsAt());
+        assertEquals(HIT + 100, darts(2, RAPTOR).fallsAt());
+    }
+
+    @Test
+    void theDrugDoesNotWearOffOnceTheClockRuns() {
+        Sedation falling = darts(11, BRACHIOSAURUS);
+        assertTrue(falling.level(BRACHIOSAURUS, HIT + 200) < BRACHIOSAURUS.need());
+        assertTrue(falling.advanced(BRACHIOSAURUS, HIT + 200).isAsleep(HIT + 200));
+    }
+
+    /** 2 % of its need in a second, from 6 seconds after the last dart. */
+    @Test
+    void tooFewDartsWearOff() {
+        Sedation one = darts(1, REX);
+        assertEquals(DART, one.level(REX, HIT + 120), CLOSE);
+        assertEquals(DART - 0.02 * REX.need(), one.level(REX, HIT + 140), CLOSE);
+        assertSame(Sedation.NONE, one.advanced(REX, HIT + 120 + 360));
+        Sedation late = one.withDart(DART, REX, HIT + 140);
+        assertEquals(2 * DART - 0.02 * REX.need(), late.level(REX, HIT + 140), CLOSE);
     }
 
     @Test
     void oneSpareDartIsSafeAndTheNextOneIsNot() {
-        Sedation two = Sedation.NONE.withDart(100.0, RAPTOR, HIT).withDart(100.0, RAPTOR, HIT);
-        assertEquals(200.0, RAPTOR.dangerLine(), CLOSE);
-        assertFalse(two.isInDanger(RAPTOR, HIT + 30));
-        assertTrue(two.withDart(100.0, RAPTOR, HIT + 1).isInDanger(RAPTOR, HIT + 31));
+        assertFalse(darts(2, RAPTOR).isInDanger(RAPTOR, HIT));
+        assertTrue(darts(3, RAPTOR).isInDanger(RAPTOR, HIT));
+        assertFalse(darts(4, REX).isInDanger(REX, HIT));
+        assertTrue(darts(5, REX).isInDanger(REX, HIT));
     }
 
     @Test
     void aDartInASleepingAnimalAddsSleepUpToTwoSleepTimes() {
-        long fell = HIT + 30;
-        Sedation asleep = Sedation.NONE.withDart(100.0, RAPTOR, HIT).advanced(RAPTOR, fell);
-        Sedation more = asleep.withDart(47.5, RAPTOR, fell + 100);
+        long fell = HIT + 100;
+        Sedation asleep = darts(1, RAPTOR).advanced(RAPTOR, fell);
+        Sedation more = asleep.withDart(RAPTOR.need() / 2, RAPTOR, fell + 100);
         assertEquals(fell + 3_600 + 1_800, more.sleepUntil());
-        Sedation most = more.withDart(100.0, RAPTOR, fell + 100);
-        assertEquals(fell + 100 + 7_200, most.sleepUntil());
+        assertEquals(fell + 100 + 7_200, more.withDart(DART, RAPTOR, fell + 100).sleepUntil());
     }
 
     @Test
-    void aStormOfDartsLosesNoPointAndKeepsAShortList() {
-        Sedation many = Sedation.NONE;
-        for (int i = 0; i < 40; i++) {
-            many = many.withDart(1.0, REX, HIT);
+    void aYoungAnimalNeedsLessAndFallsSooner() {
+        SedationRules young = SedationRules.forBody(56_400.0 * 0.125, 0.5, 200);
+        assertTrue(young.need() < BRACHIOSAURUS.need());
+        assertEquals(100, young.fallTicks());
+        assertEquals(100, SedationRules.forBody(10.0, 0.08, 140).fallTicks());
+        assertThrows(
+                IllegalArgumentException.class, () -> new SedationRules(100.0, 99, 3_600));
+    }
+
+    private static Sedation darts(int count, SedationRules rules) {
+        Sedation state = Sedation.NONE;
+        for (int i = 0; i < count; i++) {
+            state = state.withDart(DART, rules, HIT);
         }
-        assertEquals(Sedation.MOST_ARRIVING, many.arriving().size());
-        assertEquals(40.0, many.level(REX, HIT + 48), CLOSE);
-    }
-
-    @Test
-    void aHeavierAnimalNeedsMoreAndFallsLater() {
-        SedationRules small = SedationRules.forMass(400.0);
-        SedationRules large = SedationRules.forMass(56_000.0);
-        assertEquals(90.0, small.need(), CLOSE);
-        assertEquals(29, small.absorbTicks());
-        assertEquals(3_600, small.sleepTicks());
-        assertEquals(1_064.9, large.need(), 0.1);
-        assertEquals(60, large.absorbTicks());
-        assertEquals(6_000, large.sleepTicks());
+        return state;
     }
 }
 ```
@@ -1310,16 +1298,16 @@ import org.junit.jupiter.api.Test;
 
 /** The save of the sleep drug in an animal. */
 class SedationCodecTest {
-    private static final SedationRules RAPTOR = SedationRules.forMass(425.0);
+    private static final SedationRules RAPTOR = SedationRules.forBody(425.0, 1.0, 100);
 
     @Test
     void aSleepingAnimalSleepsOnAfterAReload() {
-        Sedation asleep = Sedation.NONE.withDart(100.0, RAPTOR, 500L).advanced(RAPTOR, 560L);
+        Sedation asleep = Sedation.NONE.withDart(100.0, RAPTOR, 500L).advanced(RAPTOR, 600L);
         JsonElement saved =
                 SedationCodec.CODEC.encodeStart(JsonOps.INSTANCE, asleep).getOrThrow();
         Sedation loaded = SedationCodec.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
         assertEquals(asleep, loaded);
-        assertEquals(560L + 3_600L, loaded.sleepUntil());
+        assertEquals(600L + 3_600L, loaded.sleepUntil());
     }
 
     @Test
@@ -1336,7 +1324,7 @@ class SedationCodecTest {
 
 ```text
 The dart's own hit (F4.5, audit 110: once per animal, also on a body part)
-    rules = SedationRules.forMass(BodyMass.currentKg(animal))
+    rules = SedationRules.forBody(BodyMass.currentKg(animal), size ratio, species sleep.fall_ticks)
     animal.setSedation(animal.sedation().withDart(SedationRules.DART_POINTS, rules, gameTime))
 
 Dinosaur server tick, every 5 ticks, only when !sedation.isEmpty()
@@ -1353,11 +1341,11 @@ Shut cage (F4.5): keep the state and do not call advanced, so the animal sleeps 
     that the plan asks for. When the door opens, call advanced: it wakes if its time is over
 ```
 
-**Tests in game:** those of F4.5, and: a darted raptor still runs 15 ticks after the hit and lies at 40 ticks. Two darts in a Tyrannosaurus slow it and do not stop it. `/kill` ends a sleeping animal.
+**Tests in game:** those of F4.5, and: a darted raptor still runs 60 ticks after the hit and lies at 105 ticks. Two darts in a Tyrannosaurus slow it and do not stop it. `/kill` ends a sleeping animal.
 
 **Lead decisions**
 
-1. Does the drug need 1 to 3 seconds, with an animal that slows first? Recommended: yes, with the numbers above as start values.
+1. How long from the last needed dart to the fall? Answered 2026-12-28: 5 to 10 seconds by weight, 1 second less for each extra dart, never under 5.
 2. Sleeping gas? Recommended: no. If it is ever wanted, vanilla's lingering cloud can call `withDart` with small points, and nothing else is needed.
 
 ---
