@@ -179,6 +179,13 @@ public final class PlacedEggEntity extends Entity {
     private @Nullable EggLook lastLook;
     private ItemStack lastStack = ItemStack.EMPTY;
 
+    /** Client: the pose of the shell while it lies still, and what it was made of. */
+    private @Nullable Matrix4f stillPose;
+
+    private @Nullable Identifier stillModel;
+    private float stillScale;
+    private float stillRoll;
+
     /** Constructs an empty entity for the entity factory. Placement or loading supplies the egg. */
     public PlacedEggEntity(EntityType<? extends PlacedEggEntity> type, Level level, Logger log) {
         this(type, level, log, HatchTraceSink.LOG);
@@ -1053,7 +1060,8 @@ public final class PlacedEggEntity extends Entity {
 
     /**
      * Returns the pose of the shell of a lying egg, from the bottom centre of the upright shell,
-     * with the top toward negative Z. Null for an egg that stands.
+     * with the top toward negative Z. Null for an egg that stands. An egg that lies still gives the
+     * same matrix in each frame: only read it.
      */
     public @Nullable Matrix4f lyingPose(float partialTick) {
         if (!isLying()) {
@@ -1064,10 +1072,25 @@ public final class PlacedEggEntity extends Entity {
         double now = ClientClock.now(level(), partialTick);
         float tip = LyingEgg.tipDegrees(tipGameTime(), (long) now, ClientClock.part(now));
         float roll = Mth.lerp(partialTick, shownRollBefore, shownRoll);
-        Matrix4f pose = LyingEgg.pose(model, look.eggScale(), tip, roll, rockDegrees(partialTick));
+        float rock = rockDegrees(partialTick);
+        boolean isStill = tip == LyingEgg.LYING_DEGREES && rock == 0;
+        if (isStill
+                && stillPose != null
+                && model.equals(stillModel)
+                && look.eggScale() == stillScale
+                && roll == stillRoll) {
+            return stillPose;
+        }
+        Matrix4f pose = LyingEgg.pose(model, look.eggScale(), tip, roll, rock);
         // An egg that stood tips where it is. A new one rolls over its heel to its place.
         if (tipGameTime() == getStartGameTime()) {
             pose.translateLocal(0, 0, LyingEgg.heelWay(model, look.eggScale(), tip));
+        }
+        if (isStill) {
+            stillPose = pose;
+            stillModel = model;
+            stillScale = look.eggScale();
+            stillRoll = roll;
         }
         return pose;
     }
