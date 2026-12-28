@@ -63,3 +63,6 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - Its order from here: E3 to E6, M7, T3a, T3b, then D4. No other D task is built yet.
 - Fabric GameTests on its start commit, on 4 cores: 2 required ones fail, both herd walks (`aherdthatwalkstotheedgeofthelandloadsnochunk`, `twoherdsofsixtriceratopspassagaptwowide...`). For W1 and W3.
 - One test run at a time: two at once run out of memory on 15 GB.
+- D10a, food and water bars per species (`d91b31313`, not on GitHub yet when told): two new root keys in the save, `hunger_max` and `thirst_max`. The share of a bar is kept when the maximum changes. An animal loaded with no bar is full. A test that sets a bar as a number out of 100 must use `DinoNeedsUtils.getMaxHunger` and `getMaxThirst`: for the tests of W3, W15 (all needs at zero) and W17. The test `ayounganimalwithnofoodstarvesasanadultdoes` is now `ayounganimalstarvesatthesamedayasanadult`. Nothing under `ai/` changed.
+- E3, eleven spawn eggs (`02d02aa30`): `Dinosaur.java` changed only in `applyImplicitComponents` and pick block.
+- In work there: D4, T3a, E5, M7.
