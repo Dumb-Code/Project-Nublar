@@ -1318,13 +1318,14 @@ public final class MachineAwayGameTests {
                 IncubatorFixtures.place(helper, new BlockPos(6, FLOOR_Y, 10));
         fillInput(asleep, 1);
         counting.getEnergyStorage().setEnergy(700);
-        counting.powerLineChanged(PowerLine.DARK);
         fillInput(working, 1);
         working.getEnergyStorage().setEnergy(700);
         stalling.getEnergyStorage().setEnergy(0);
         IncubatorFixtures.putEgg(helper, stalling);
         assertRestTicks(helper, idle, 0, "before its first rules check");
         helper.startSequence()
+                // The manager first tells a new machine beside no cable that it has no line.
+                .thenExecuteAfter(3, () -> counting.powerLineChanged(PowerLine.DARK))
                 .thenExecuteAfter(
                         30,
                         () -> {
