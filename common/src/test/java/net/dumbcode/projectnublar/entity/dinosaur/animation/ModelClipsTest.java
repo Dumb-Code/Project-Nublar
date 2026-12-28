@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.ModelClips.Files;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.resources.Identifier;
@@ -101,6 +102,9 @@ class ModelClipsTest {
     private static final double DELTA = 1.0E-6;
     private static final float SCALE = 0.6F;
 
+    /** The blend between two idles. */
+    private static final int BLEND_TICKS = 5;
+
     private final RandomSource random = RandomSource.create(11);
 
     /** A step of the legs lasts as long as the walk or the run clip of the drawn file. */
@@ -122,9 +126,9 @@ class ModelClipsTest {
         ModelClips own = clipsOf(null, RAPTOR);
         own.followScale(SCALE);
         own.startAttack(this.random);
-        own.startEating(this.random);
-        own.startDrinking(this.random);
-        RawAnimation idle = own.idle(false, 0, this.random);
+        own.startEating(0);
+        own.startDrinking(0);
+        RawAnimation idle = own.idle(false, 0, BLEND_TICKS, this.random);
         assertTrue(own.play(idle));
         assertFalse(own.play(idle), "the idle starts again in each frame");
         assertTrue(own.playsIdlePick());
@@ -181,15 +185,47 @@ class ModelClipsTest {
     }
 
     private static BakedAnimations fileWith(String clip, double seconds) {
-        Animation animation =
-                Animation.create(
-                        clip,
-                        // GeckoLib reads the lengths of a file as floats.
-                        (float) seconds,
-                        LoopType.LOOP,
-                        new BoneAnimation[0],
-                        Animation.KeyframeMarkers.EMPTY);
-        return new BakedAnimations(Map.of(clip, animation));
+        return new BakedAnimations(Map.of(clip, clipOf(clip, seconds)));
+    }
+
+    private static Animation clipOf(String name, double seconds) {
+        return Animation.create(
+                name,
+                // GeckoLib reads the lengths of a file as floats.
+                (float) seconds,
+                LoopType.LOOP,
+                new BoneAnimation[0],
+                Animation.KeyframeMarkers.EMPTY);
+    }
+
+    /**
+     * After a drink the head comes up for 10 ticks before the idle of 10 seconds starts. Only the
+     * first frame of the idle knows that blend.
+     */
+    @Test
+    void anIdleAfterADrinkPlaysItsWholeCycle() {
+        Files twoIdles =
+                new Loaded(
+                        new BakedAnimations(
+                                Map.of(
+                                        "misc.idle",
+                                        clipOf("misc.idle", 10),
+                                        "sniffair",
+                                        clipOf("sniffair", 10))));
+        int changes = 0;
+        for (int seed = 0; seed < 50; seed++) {
+            RandomSource dice = RandomSource.create(seed);
+            ModelClips clips = ModelClips.of(null, RAPTOR, RAPTOR, twoIdles);
+            RawAnimation idle = clips.idle(false, 0, 10, dice);
+            clips.play(idle);
+            for (int now = 1; now < 210; now++) {
+                assertSame(idle, clips.idle(false, now, BLEND_TICKS, dice), "tick " + now);
+            }
+            if (clips.idle(false, 210, BLEND_TICKS, dice) != idle) {
+                changes++;
+            }
+        }
+        assertTrue(changes > 0, "the control: no idle ever changes");
     }
 
     /** One loaded file, for every model. */
@@ -218,12 +254,12 @@ class ModelClipsTest {
                         .collect(Collectors.toSet());
         ModelClips own = clipsOf(null, RAPTOR);
         long now = 0;
-        RawAnimation present = own.idle(false, now, this.random);
+        RawAnimation present = own.idle(false, now, BLEND_TICKS, this.random);
         while (present != lookAround) {
             assertTrue(now < 1_000_000, "the Velociraptor never looks around");
             own.play(present);
             now += 200;
-            present = own.idle(false, now, this.random);
+            present = own.idle(false, now, BLEND_TICKS, this.random);
         }
         own.play(present);
 
@@ -231,7 +267,7 @@ class ModelClipsTest {
 
         boolean secondScratch = false;
         for (int pick = 0; pick < 500; pick++) {
-            RawAnimation idle = big.idle(false, now, this.random);
+            RawAnimation idle = big.idle(false, now, BLEND_TICKS, this.random);
             assertNotNull(idle, "no idle");
             assertTrue(idlesOfTheNewFile.contains(idle), "an idle that the new file lacks");
             secondScratch |= idle == idleNamed("scratch_2");
@@ -258,6 +294,51 @@ class ModelClipsTest {
         assertEquals(5.8 * SCALE / 25, big.runClip().authoredSpeed(), DELTA);
     }
 
+    /** The Tyrannosaurus has two clips to eat, and the Brachiosaurus two to drink. */
+    @Test
+    void theSyncedVariantPlays() {
+        ModelClips rex = clipsOfFile(BIG_MODEL);
+        ModelClips brachiosaurus = clipsOfFile(SORNA_BRACHIOSAURUS);
+
+        rex.startEating(1);
+        assertSame(clipNamed(AnimationChoice.EAT, "eat2"), rex.eat());
+        rex.startEating(0);
+        assertSame(clipNamed(AnimationChoice.EAT, "eat1"), rex.eat());
+        brachiosaurus.startDrinking(2);
+        assertSame(clipNamed(AnimationChoice.DRINK, "Drinking2"), brachiosaurus.drink());
+        brachiosaurus.startDrinking(0);
+        assertSame(clipNamed(AnimationChoice.DRINK, "drink"), brachiosaurus.drink());
+    }
+
+    /** The server picked none, or one that the file of a resource pack lacks. */
+    @Test
+    void anUnknownVariantFallsBackToTheFirst() {
+        ModelClips rex = clipsOfFile(BIG_MODEL);
+        ModelClips raptor = clipsOfFile(RAPTOR);
+        ModelClips gallimimus = clipsOfFile(Constants.modLoc("gallimimus"));
+
+        for (int variant : new int[] {-1, 2, 100}) {
+            rex.startEating(1);
+            rex.startEating(variant);
+            assertSame(clipNamed(AnimationChoice.EAT, "eat1"), rex.eat(), "variant " + variant);
+            rex.startDrinking(variant);
+            assertSame(clipNamed(AnimationChoice.DRINK, "drink"), rex.drink(), "" + variant);
+        }
+        raptor.startEating(1);
+        assertSame(clipNamed(AnimationChoice.EAT, "eat1"), raptor.eat(), "it has no eat2");
+        gallimimus.startEating(1);
+        assertNull(gallimimus.eat(), "a clip that the file lacks");
+    }
+
+    private static RawAnimation clipNamed(AnimationChoice choice, String name) {
+        int candidate =
+                IntStream.range(0, choice.size())
+                        .filter(index -> choice.name(index).equals(name))
+                        .findFirst()
+                        .orElseThrow();
+        return DinoAnimationAvailability.raw(choice, candidate);
+    }
+
     /** A model with strides of its own steps by them, whatever the species is. */
     @Test
     void theStridesAreThoseOfTheModelWhereTheyAreMeasured() {
@@ -274,7 +355,7 @@ class ModelClipsTest {
         ModelClips none = ModelClips.of(null, RAPTOR, RAPTOR, (_, _) -> new int[0]);
         none.startAttack(this.random);
         assertNull(none.attack(this.random), "a clip that the file lacks");
-        assertSame(ModelClips.STAND_STILL, none.idle(false, 0, this.random));
+        assertSame(ModelClips.STAND_STILL, none.idle(false, 0, BLEND_TICKS, this.random));
         assertSame(ModelClips.STAND_STILL, none.mainIdle(0, this.random));
         assertNull(none.lieDown(), "a clip that the file lacks");
         assertNull(none.rest(true), "a clip that the file lacks");
@@ -299,14 +380,17 @@ class ModelClipsTest {
         int picks = 20_000;
         long now = 0;
         for (int pick = 0; pick < picks; pick++) {
-            RawAnimation idle = sorna.idle(false, now, this.random);
+            RawAnimation idle = sorna.idle(false, now, BLEND_TICKS, this.random);
             assertNotSame(MAIN_IDLE, idle, "a clip that the file lacks");
             sorna.play(idle);
             assertEquals(idle != ModelClips.STAND_STILL, sorna.playsIdlePick());
             played.add(idle);
             if (idle == ModelClips.STAND_STILL) {
                 stands++;
-                assertSame(idle, sorna.idle(false, now + 79, this.random), "a stand under 4 s");
+                assertSame(
+                        idle,
+                        sorna.idle(false, now + 79, BLEND_TICKS, this.random),
+                        "a stand under 4 s");
                 now += 160;
             } else {
                 // No idle of the file lasts longer than 8 s with its blend.
@@ -328,11 +412,11 @@ class ModelClipsTest {
     void aModelWithNoMainIdleNeverLoopsAnotherIdleInItsPlace() {
         ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
         long now = 0;
-        RawAnimation idle = sorna.idle(false, now, this.random);
+        RawAnimation idle = sorna.idle(false, now, BLEND_TICKS, this.random);
         while (idle == ModelClips.STAND_STILL) {
             sorna.play(idle);
             now += 200;
-            idle = sorna.idle(false, now, this.random);
+            idle = sorna.idle(false, now, BLEND_TICKS, this.random);
         }
         sorna.play(idle);
 
@@ -345,7 +429,7 @@ class ModelClipsTest {
 
         assertSame(
                 ModelClips.STAND_STILL,
-                sorna.idle(false, now + 79, this.random),
+                sorna.idle(false, now + 79, BLEND_TICKS, this.random),
                 "another idle comes at once after the pause");
     }
 
@@ -356,10 +440,13 @@ class ModelClipsTest {
         sorna.play(sorna.mainIdle(0, this.random));
         sorna.stop();
 
-        sorna.play(sorna.idle(false, 75, this.random));
+        sorna.play(sorna.idle(false, 75, BLEND_TICKS, this.random));
 
         for (long now = 75; now < 75 + 80; now++) {
-            assertSame(ModelClips.STAND_STILL, sorna.idle(false, now, this.random), "tick " + now);
+            assertSame(
+                    ModelClips.STAND_STILL,
+                    sorna.idle(false, now, BLEND_TICKS, this.random),
+                    "tick " + now);
         }
     }
 
@@ -394,7 +481,7 @@ class ModelClipsTest {
     @Test
     void aRestThatBeganOutOfViewPlaysTheLieDown() {
         ModelClips stood = clipsOfFile(SORNA_BRACHIOSAURUS);
-        stood.play(stood.idle(false, 0, this.random));
+        stood.play(stood.idle(false, 0, BLEND_TICKS, this.random));
         ModelClips walked = clipsOfFile(SORNA_BRACHIOSAURUS);
         walked.stop();
 
@@ -439,7 +526,9 @@ class ModelClipsTest {
             assertSame(raw(AnimationChoice.REST), clips.rest(true), name);
             assertSame(raw(AnimationChoice.REST), clips.rest(false), name);
             for (int pick = 0; pick < 200; pick++) {
-                assertNotSame(ModelClips.STAND_STILL, clips.idle(false, pick * 500L, this.random));
+                assertNotSame(
+                        ModelClips.STAND_STILL,
+                        clips.idle(false, pick * 500L, BLEND_TICKS, this.random));
             }
         }
         assertSame(MAIN_IDLE, clipsOfFile(SORNA_BRACHIOSAURUS).mainIdle(0, this.random), "its own");

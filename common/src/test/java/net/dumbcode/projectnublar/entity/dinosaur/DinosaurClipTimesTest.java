@@ -17,7 +17,7 @@ class DinosaurClipTimesTest {
     /** The flinch of a Tyrannosaurus: 1.4167 seconds. */
     private static final int FLINCH_TICKS = 29;
 
-    /** The time to get up for a model with no clip for it. */
+    /** The time to get up or to lie down for a model with no clip for it. */
     private static final int WITHOUT_CLIP = 69;
 
     @BeforeAll
@@ -37,9 +37,30 @@ class DinosaurClipTimesTest {
     }
 
     private static int getUpTicksOf(String model) {
+        return animalOf(model).getUpTicks();
+    }
+
+    /**
+     * The blend of 10 ticks and the clip. The Brachiosaurus takes 8.25 seconds for it, and the clip
+     * of the Gallimimus is a formula.
+     */
+    @Test
+    void anAnimalLiesDownInTheTimeOfTheClipOfItsModel() {
+        assertEquals(175, animalOf("brachiosaurus").lieDownTicks());
+        assertEquals(175, animalOf("brachiosaurus_sorna").lieDownTicks());
+        assertEquals(90, animalOf("tyrannosaurus_rex").lieDownTicks());
+        assertEquals(90, animalOf("tyrannosaurus_rex_male").lieDownTicks());
+        assertEquals(68, animalOf("dilophosaurus").lieDownTicks());
+        assertEquals(56, animalOf("triceratops").lieDownTicks());
+        assertEquals(38, animalOf("velociraptor").lieDownTicks());
+        assertEquals(38, animalOf("velociraptor_sorna").lieDownTicks());
+        assertEquals(WITHOUT_CLIP, animalOf("gallimimus").lieDownTicks(), "it has no length");
+    }
+
+    private static Dinosaur animalOf(String model) {
         BareDinosaur animal = BareDinosaur.make();
         animal.model = Constants.modLoc(model);
-        return ((Dinosaur) animal).getUpTicks();
+        return animal;
     }
 
     /**

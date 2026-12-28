@@ -52,13 +52,16 @@ import java.util.function.Function;
  *   <li>{@link #stance}: while the animal stands, its feet stay where its last walk put them ({@link Stance}), until it
  *       walks on or an action moves its legs. After some seconds it steps back into its default pose.</li>
  * </ul>
- * Variant picks (attack, eat, drink) are made when the state starts; the idle pick changes after its cycle
+ * The attack variant is picked when the state starts; the idle pick changes after its cycle
  * finishes or after 4-8 s, but not before one full cycle played, with the main idle weighted most. These picks use
- * client randomness: they are visual only. Nothing here allocates per frame.
+ * client randomness: they are visual only. The server picks the variant of a meal and of a drink
+ * ({@link Dinosaur#ACTION_VARIANT}), so every player sees the same one. Nothing here allocates per
+ * frame.
  * <p>
- * Blends (P12a): the controllers blend into a new animation over {@link #MOVEMENT_TRANSITION_TICKS} and
- * {@link #MAIN_TRANSITION_TICKS}. Flinches and bites use {@link #REACTION_TRANSITION_TICKS},
- * except for a bite that takes the pose of a run ({@link #RUN_ATTACK_TRANSITION_TICKS}).
+ * Blends (P12a): the movement controller blends into a new animation over
+ * {@link #MOVEMENT_TRANSITION_TICKS}, and the main one over the ticks of
+ * {@link AnimationChoice#blendTicks}, except for a bite that takes the pose of a run
+ * ({@link #RUN_ATTACK_TRANSITION_TICKS}).
  * <p>
  * A missing name is never requested (GeckoLib logs an error, once for each name); the controller
  * stops instead.
@@ -84,6 +87,8 @@ import java.util.function.Function;
  * controller still in its own ease-in would hand over its clip's first frame, not the pose shown; at the usual walk
  * start the idle began when the gait stopped, at least {@link MovementGait#HOLD_TICKS} earlier, and main clips play
  * at GeckoLib's default speed 1 (nothing here sets another), so their ease-in is over, as the walk's is (Task 56).
+ * A blend of {@link #FAR_TRANSITION_TICKS} is longer than that hold: a walk that starts in the
+ * first ticks after a drink or a meal takes the first frame of the idle.
  * The hold does not cover the other way: a main clip (an attack, a flinch, a roar) that starts within
  * {@link #MOVEMENT_TRANSITION_TICKS} of a gait start takes the walk's ease-in point, its first frame, not the pose
  * shown. That is no worse than before the hand-over, when every such start blended from rest.
@@ -115,6 +120,12 @@ public final class DinoAnimator {
     static final int WALK_ON_TICKS = 10;
     /** Blend of the main controller into a new state or idle pick, in ticks. */
     public static final int MAIN_TRANSITION_TICKS = 5;
+    /**
+     * Blend into and out of a state whose pose is far from a stand, in ticks: the head goes down to
+     * the water, or the body to the ground (guess, by eye). One of the lengths that GeckoLib plays
+     * to the end ({@link #MOVEMENT_TRANSITION_TICKS}).
+     */
+    public static final int FAR_TRANSITION_TICKS = 10;
     /**
      * Blend into flinch and attack, in ticks: shorter, so the reaction does not lag the hit. GeckoLib 5.5.8 counts
      * these 2 ticks as 3 (the float seconds of {@link #MOVEMENT_TRANSITION_TICKS}), so the blend ends two thirds of
@@ -179,6 +190,8 @@ public final class DinoAnimator {
     private boolean sawHeldStart;
     /** Whether {@link #followHeldState} has looked at the animal before. */
     private boolean knowsState;
+    /** The state that the main controller played last; null after a stop or a {@link #preview}. */
+    private @Nullable AnimationChoice playedLast;
 
     /** What this animator keeps of the file of the model that the animal draws; null before {@link #followModel}. */
     private @Nullable ModelClips clips;
@@ -414,9 +427,10 @@ public final class DinoAnimator {
             this.pending = false;
         }
 
+        /** Plays the clip after that of {@code from}, the state played last, or null for none. */
         PlayState play(AnimationTest<?> state, @Nullable RestartableAnimationController<?> movement,
-                MovementGait.Gait gait) {
-            assert this.clip != null;
+                MovementGait.Gait gait, @Nullable AnimationChoice from) {
+            assert this.choice != null && this.clip != null;
             RestartableAnimationController<?> controller =
                     (RestartableAnimationController<?>) state.controller();
             // GeckoLib starts a different clip itself, including one that resumes after a cut.
@@ -436,8 +450,7 @@ public final class DinoAnimator {
                         RestartableAnimationController.HandOver.PREVIOUS_SHARED_BONES);
                 return PlayState.CONTINUE;
             }
-            controller.setTransitionTicks(attack
-                    ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
+            controller.setTransitionTicks(AnimationChoice.blendTicks(from, this.choice));
             return playMain(state, this.clip, movement);
         }
     }
@@ -709,6 +722,7 @@ public final class DinoAnimator {
 
     /** Plays the clip of {@link #preview}. It goes on while no frame draws the animal. */
     private PlayState playPreview(AnimationTest<Dinosaur> state) {
+        this.playedLast = null;
         this.mainController.setStateSeconds(secondsSince(this.previewSince, state));
         state.controller().setTransitionTicks(0);
         return show(state, this.clips, this.preview, null);
@@ -721,7 +735,9 @@ public final class DinoAnimator {
         }
         // The action decides on its own start. An idle that comes after it must start again.
         this.clips.play(action.clip);
-        return action.play(state, this.movementController, this.gait.gait());
+        AnimationChoice from = this.playedLast;
+        this.playedLast = action.choice;
+        return action.play(state, this.movementController, this.gait.gait(), from);
     }
 
     /**
@@ -756,14 +772,26 @@ public final class DinoAnimator {
     /** Plays {@code animation} for {@code choice}, or the choice's fallback when the model has none. */
     private PlayState play(AnimationTest<Dinosaur> state, AnimationChoice choice, @Nullable RawAnimation animation) {
         if (animation != null) {
-            state.controller().setTransitionTicks(choice == AnimationChoice.FLINCH
-                    ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
+            blendInto(state, choice);
             return set(state, animation);
         }
         if (AnimationChoice.resolve(choice, false) == AnimationChoice.IDLE) {
             return idle(state, AnimationChoice.mainIdleOnly(choice, this.dinosaur.herdTravels(), floats()));
         }
         return stop(state);
+    }
+
+    /**
+     * Sets the blend into the clip of {@code choice}, which the main controller plays in this
+     * frame. It counts in the frame in which the clip starts: GeckoLib reads it there.
+     *
+     * @return the blend, in ticks
+     */
+    private int blendInto(AnimationTest<Dinosaur> state, AnimationChoice choice) {
+        int ticks = AnimationChoice.blendTicks(this.playedLast, choice);
+        this.playedLast = choice;
+        state.controller().setTransitionTicks(ticks);
+        return ticks;
     }
 
     /**
@@ -779,14 +807,14 @@ public final class DinoAnimator {
      * large as its frame, and a head that sniffs the air or sneezes would leave that frame.
      */
     private PlayState idle(AnimationTest<Dinosaur> state, boolean mainOnly) {
-        state.controller().setTransitionTicks(MAIN_TRANSITION_TICKS);
+        int blendTicks = blendInto(state, AnimationChoice.IDLE);
         long now = this.dinosaur.tickCount;
         RawAnimation idle;
         if (mainOnly || this.dinosaur.drawnSkin().screenRoom() != null) {
             idle = this.clips.mainIdle(now, this.dinosaur.getRandom());
         } else {
             boolean finished = this.clips.playsIdlePick() && state.controller().hasAnimationFinished();
-            idle = this.clips.idle(finished, now, this.dinosaur.getRandom());
+            idle = this.clips.idle(finished, now, blendTicks, this.dinosaur.getRandom());
         }
         return set(state, idle);
     }
@@ -839,6 +867,7 @@ public final class DinoAnimator {
 
     /** Stops the main controller. */
     private PlayState stop(AnimationTest<Dinosaur> state) {
+        this.playedLast = null;
         this.clips.stop();
         return stopController(state);
     }
@@ -862,21 +891,24 @@ public final class DinoAnimator {
         return ((RestartableAnimationController<?>) state.controller()).blendToRest();
     }
 
-    /** A one-shot uses the first available clip. Attack, eat and drink use a random variant. */
+    /**
+     * A one-shot uses the first available clip, and an attack a random variant. A meal and a drink
+     * use the variant that the server picked ({@link Dinosaur#ACTION_VARIANT}).
+     */
     private @Nullable RawAnimation pickAction(AnimationChoice choice) {
         ModelClips picks = this.clips;
-        RandomSource random = this.dinosaur.getRandom();
         return switch (choice) {
             case ATTACK -> {
+                RandomSource random = this.dinosaur.getRandom();
                 picks.startAttack(random);
                 yield picks.attack(random);
             }
             case EAT -> {
-                picks.startEating(random);
+                picks.startEating(this.dinosaur.actionVariant());
                 yield picks.eat();
             }
             case DRINK -> {
-                picks.startDrinking(random);
+                picks.startDrinking(this.dinosaur.actionVariant());
                 yield picks.drink();
             }
             default -> picks.first(choice);

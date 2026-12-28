@@ -193,6 +193,9 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.URGENT_NEED", NEXT_TICK),
                     notSaved("Dinosaur.ACTIVITY", NEXT_TICK),
                     notSaved("Dinosaur.REVERSING", "a walk backward ends at a load"),
+                    notSaved(
+                            "Dinosaur.ACTION_VARIANT",
+                            "a meal and a drink end at a load, and the next one picks its own clip"),
                     // The objects of the animal that are not saved as a whole.
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),

@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -227,6 +229,33 @@ class AnimationChoiceTest {
         assertFalse(AnimationChoice.idleTimerStarts(false, true), "a pick that plays on keeps its timer");
         assertTrue(AnimationChoice.idleTimerStarts(true, false), "a new pick starts its timer");
         assertTrue(AnimationChoice.idleTimerStarts(true, true), "a new pick of the same idle after a finished cycle too");
+    }
+
+    @Test
+    void theBlendIsTheLongerOfTheTwoEntries() {
+        Map<AnimationChoice, Integer> entries = new EnumMap<>(AnimationChoice.class);
+        for (AnimationChoice choice : AnimationChoice.values()) {
+            entries.put(choice, 5);
+        }
+        for (AnimationChoice far : List.of(AnimationChoice.DRINK, AnimationChoice.EAT,
+                AnimationChoice.SIT, AnimationChoice.REST, AnimationChoice.GET_UP)) {
+            entries.put(far, 10);
+        }
+        entries.put(AnimationChoice.FLINCH, 2);
+        entries.put(AnimationChoice.ATTACK, 2);
+        // The server counts one blend into a death, whatever the animal did before.
+        Set<AnimationChoice> ownEntry =
+                Set.of(AnimationChoice.FLINCH, AnimationChoice.ATTACK, AnimationChoice.DEAD);
+
+        for (AnimationChoice to : AnimationChoice.values()) {
+            int entry = entries.get(to);
+            assertEquals(entry, to.entryTicks(), to.name());
+            assertEquals(entry, AnimationChoice.blendTicks(null, to), "from nothing to " + to);
+            for (AnimationChoice from : AnimationChoice.values()) {
+                int expected = ownEntry.contains(to) ? entry : Math.max(entries.get(from), entry);
+                assertEquals(expected, AnimationChoice.blendTicks(from, to), from + " to " + to);
+            }
+        }
     }
 
     @Test

@@ -127,7 +127,7 @@ class MissingClipPoseTest {
         Animal raptor = new Animal(RAPTOR, "hips");
         raptor.play(_ -> idleNamed("sniffair"), 90);
 
-        raptor.frameAfterAGap(clips -> clips.idle(false, raptor.ticks(), this.random));
+        raptor.frameAfterAGap(clips -> clips.idle(false, raptor.ticks(), 5, this.random));
         raptor.frameAfterAGap(clips -> clips.rest(false));
 
         assertEquals(-19, raptor.height(), DELTA, "the first frame");

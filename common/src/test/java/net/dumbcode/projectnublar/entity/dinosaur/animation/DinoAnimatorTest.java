@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,7 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.animation.Animation;
@@ -57,7 +59,9 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import org.jetbrains.annotations.Nullable;
@@ -140,7 +144,7 @@ class DinoAnimatorTest {
         assertEquals(0, this.legs.getCurrentTimelineTime(), DELTA);
         assertEquals(0, this.body.getCurrentTimelineTime(), DELTA);
 
-        // It restarts once: after 8 ticks the blend of 5 ticks is over.
+        // It restarts once: after 8 ticks each is past a quarter of a second.
         play(8);
         assertPlays(this.legs, MALE, "move.walk");
         assertPlays(this.body, MALE, "restidle");
@@ -277,6 +281,114 @@ class DinoAnimatorTest {
                         new CustomInstructionKeyframeData[] {
                             new CustomInstructionKeyframeData(0.2, "shake")
                         }));
+    }
+
+    /** The head goes down to the water in half a second, and it comes up in the same time. */
+    @Test
+    void aFarPoseBlendsInAndOutOverTenTicks() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(20);
+        for (EntityDataAccessor<Boolean> far :
+                List.of(
+                        Dinosaur.IS_DRINKING_STATE,
+                        Dinosaur.IS_EATING_STATE,
+                        Dinosaur.IS_SITTING_STATE,
+                        Dinosaur.IS_RESTING_STATE,
+                        Dinosaur.IS_RISING_STATE)) {
+            assertEquals(10, blendTicksInto(far, true), DELTA, "into state " + far.id());
+            stand(20);
+            assertEquals(10, blendTicksInto(far, false), DELTA, "out of state " + far.id());
+            stand(20);
+        }
+        assertEquals(2, blendTicksInto(Dinosaur.IS_FLINCHING_STATE, true), DELTA);
+        stand(20);
+        assertEquals(5, blendTicksInto(Dinosaur.IS_FLINCHING_STATE, false), DELTA);
+        stand(20);
+        assertEquals(5, blendTicksInto(Dinosaur.IS_ROARING_STATE, true), DELTA);
+    }
+
+    /** Turns a state on or off and returns the blend into the clip that this starts. */
+    private double blendTicksInto(EntityDataAccessor<Boolean> state, boolean isOn) {
+        AnimationTimeline before = this.body.getTimeline();
+        this.animal.setState(state, isOn);
+        stand(1);
+        assertNotSame(before, this.body.getTimeline(), "no clip starts");
+        return ticksOfBlend();
+    }
+
+    private double ticksOfBlend() {
+        return 20 * Objects.requireNonNull(this.body.getTimeline()).stages()[0].endTime();
+    }
+
+    /** After the walk nothing plays, and the drink has its own blend. */
+    @Test
+    void aDrinkOutOfAWalkBlendsInOverTenTicks() throws IOException {
+        walkInView();
+        assertNull(this.body.getTimeline(), "it stands");
+        assertEquals(10, blendTicksInto(Dinosaur.IS_DRINKING_STATE, true), DELTA);
+    }
+
+    /** The blend is that of the state before, not of the last far pose. */
+    @Test
+    void oneIdleBlendsIntoTheNextOverFiveTicks() throws IOException {
+        load(FEMALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_DRINKING_STATE, true);
+        stand(20);
+        blendTicksInto(Dinosaur.IS_DRINKING_STATE, false);
+
+        AnimationTimeline first = this.body.getTimeline();
+        for (int tick = 0; tick < 2_000 && this.body.getTimeline() == first; tick++) {
+            stand(1);
+        }
+
+        assertNotSame(first, this.body.getTimeline(), "the idle never changes");
+        assertEquals(5, ticksOfBlend(), DELTA);
+    }
+
+    /** The server lets the body lie as long as the death clip and 5 ticks for its blend. */
+    @Test
+    void aDeathAtTheWaterBlendsInOverFiveTicks() throws IOException {
+        load(FEMALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_DRINKING_STATE, true);
+        stand(20);
+
+        this.animal.dead = true;
+        stand(1);
+
+        assertEquals("dead", nameOfClip(this.body));
+        assertEquals(5, ticksOfBlend(), DELTA);
+    }
+
+    /**
+     * The server picks one of the two clips to eat. The client plays that one, and its blend is the
+     * one that the server counts in the first round.
+     */
+    @Test
+    void theServerAndTheClientUseOneClipAndOneEntry() throws IOException {
+        load(FEMALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        Set<String> played = new HashSet<>();
+        for (int meal = 0; meal < 20; meal++) {
+            stand(2);
+            ActionClips.Round round = ActionClips.startMeal(this.animal, 60);
+            this.animal.setState(Dinosaur.IS_EATING_STATE, true);
+            stand(1);
+
+            String name = AnimationChoice.EAT.name(round.variant());
+            assertEquals(name, nameOfClip(this.body), "meal " + meal);
+            assertEquals(round.firstTicks() - round.clipTicks(), ticksOfBlend(), DELTA);
+            played.add(name);
+            this.animal.setState(Dinosaur.IS_EATING_STATE, false);
+        }
+        assertEquals(Set.of("eat1", "eat2"), played);
     }
 
     /** Loads the file of a model; a second call is a resource reload. */
@@ -589,8 +701,9 @@ class DinoAnimatorTest {
         this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
         this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
         stand(40);
+        // 40 ticks, of which the blend takes 10.
         double before = this.body.getCurrentAnimationTime();
-        assertTrue(before > 1.5 && before < 2, "the lie-down is at " + before);
+        assertEquals(1.5, before, 0.05);
 
         this.animal.setState(Dinosaur.IS_SITTING_STATE, false);
         this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
@@ -638,7 +751,7 @@ class DinoAnimatorTest {
         assertEquals(0, this.body.getCurrentTimelineTime(), DELTA);
     }
 
-    /** The animal lies down for 69 ticks, as in the game, and rests for 20. */
+    /** The animal lies down for 69 ticks and rests for 20. */
     private void lieDownOutOfView() {
         this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
         tickOutOfView(69);
@@ -868,6 +981,32 @@ class DinoAnimatorTest {
         scene.play(fps - 1 - fps / 4);
         assertEquals(List.of(choice), scene.picks, scene.toString());
         assertEquals(List.of(expected), scene.starts, scene.toString());
+    }
+
+    /**
+     * From rest into a drink. GeckoLib counts some lengths a tick longer than they are, and such a
+     * blend ends on the way: the last frame of this one shows the clip alone.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {20, 60, 144})
+    void aBlendOfTenTicksReachesItsFullWeightInItsLastTick(int fps) {
+        int blendFrames = fps / 2;
+        for (Species species : Species.values()) {
+            Scene scene = new Scene(species, fps, Order.TICK_FIRST);
+            scene.play(fps);
+            scene.drinking = true;
+            for (int frame = 0; frame <= blendFrames; frame++) {
+                scene.frame();
+                assertNotNull(scene.body, scene.toString());
+                double seconds = scene.body.transitionTime();
+                // At exactly ten ticks, the sum can round just above the end of the blend.
+                double weight = seconds < 0 ? 1 : seconds * 20 / scene.body.transitionTicks();
+                assertEquals(frame / (double) blendFrames, weight, TOLERANCE, scene.toString());
+            }
+            scene.frame();
+            assertFalse(scene.main.isTransitioning(), scene.toString());
+            assertEquals("drink", scene.body.animationPoint().animation().name());
+        }
     }
 
     @ParameterizedTest
@@ -1219,7 +1358,7 @@ class DinoAnimatorTest {
             DinoAnimator.Action action = observeActions();
             return action == null
                     ? DinoAnimator.stopController(state)
-                    : action.play(state, movement, gait);
+                    : action.play(state, movement, gait, null);
         }
 
         private PlayState move(AnimationTest<Scene> state) {

@@ -209,12 +209,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final int DEATH_TICKS_WITHOUT_CLIP = 20;
     /** The ticks in which an animal gets up when its model has no clip for it, or one with no length. */
     private static final int GET_UP_TICKS_WITHOUT_CLIP = 69;
+    /** The ticks in which an animal lies down when its model has no clip for it, or no length. */
+    private static final int LIE_DOWN_TICKS_WITHOUT_CLIP = 69;
     /**
      * What a death takes longer than its clip, in ticks. The clip starts after its blend. A client is up to 3 ticks
      * behind: it hears of the death late, starts the clip on the next frame, and loses the last tick to the carcass.
      * The clip holds its last frame, so a tick too many does not show.
      */
-    private static final int DEATH_CLIP_LEAD_TICKS = DinoAnimator.MAIN_TRANSITION_TICKS + 3;
+    private static final int DEATH_CLIP_LEAD_TICKS = AnimationChoice.DEAD.entryTicks() + 3;
     /** Vanilla's share of a block's volume in the sound of a step on it ({@code Entity.playStepSound}). */
     private static final float VANILLA_STEP_VOLUME = 0.15F;
     /** A voice or a step is up to this share louder or quieter, and a step up to this share higher or lower. */
@@ -267,8 +269,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
-    // order they are defined here, from DINO_DATA down to REVERSING, and the server and every client
-    // must give each value the same number. Do not move or reorder them; add a new value only after the last one.
+    // order they are defined here, from DINO_DATA down to ACTION_VARIANT, and the server and every
+    // client must give each value the same number. Do not move or reorder them; add a new value only
+    // after the last one.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
 
     public static EntityDataAccessor<Optional<UUID>> DINO_FAMILY_UUID = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.OPTIONAL_UUID);
@@ -411,6 +414,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public static final EntityDataAccessor<Boolean> REVERSING =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
+    /**
+     * Which clip the last meal or drink plays: its candidate index in {@link AnimationChoice} plus
+     * 1, or 0 when the server picked none. {@code ActionClips.start} writes it before the state
+     * goes on.
+     */
+    public static final EntityDataAccessor<Byte> ACTION_VARIANT =
+            SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
      * The {@code MOVEMENT_SPEED} attribute of a dinosaur before its first stats, and the adult's value for a species
      * with no walk speed in its file. The ground speed is 0.138 x modifier^2 blocks per tick at this value.
@@ -696,6 +706,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     int getUpTicks() {
         int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.GET_UP);
         return clipTicks > 0 ? clipTicks : GET_UP_TICKS_WITHOUT_CLIP;
+    }
+
+    /**
+     * The ticks in which this animal lies down: the blend into the clip that its model has for it
+     * and the whole clip, or a fixed time.
+     */
+    int lieDownTicks() {
+        int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.SIT);
+        return clipTicks > 0
+                ? AnimationChoice.blendTicks(null, AnimationChoice.SIT) + clipTicks
+                : LIE_DOWN_TICKS_WITHOUT_CLIP;
     }
 
     /** Returns this animal's brain. SmartBrainLib builds it for this animal, so it runs behaviours for a dinosaur. */
@@ -2050,6 +2071,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(URGENT_NEED, UrgentNeed.NONE.id());
         builder.define(ACTIVITY, DinoActivity.IDLE.id());
         builder.define(REVERSING, false);
+        builder.define(ACTION_VARIANT, (byte) 0);
     }
 
     @Override
@@ -3056,7 +3078,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur)),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
-                        new Rest<>(69).startCondition(HerdNeeds::mayRest)
+                        new Rest<Dinosaur>(Dinosaur::lieDownTicks)
+                                .startCondition(HerdNeeds::mayRest)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true))
                                 // Both flags: a rest that stops before it switches sit -> rest left "sit" on (fix P10).
                                 .whenStopping(dinosaur -> {
@@ -3483,6 +3506,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.entityData.get(IS_DRINKING_STATE);
     }
     public boolean isEating() {return this.entityData.get(IS_EATING_STATE);}
+
+    /**
+     * Returns the clip that the server picked for the last meal or drink, as its candidate index in
+     * {@link AnimationChoice}, or -1 when it picked none ({@link #ACTION_VARIANT}).
+     */
+    public int actionVariant() {
+        return this.entityData.get(ACTION_VARIANT) - 1;
+    }
+
     public boolean isSitting() {return this.entityData.get(IS_SITTING_STATE);}
     public boolean isRising() {
         return this.entityData.get(IS_RISING_STATE);
