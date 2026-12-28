@@ -1349,8 +1349,7 @@ public final class AwayLineEdgeGameTests {
                 .thenIdle(20)
                 .thenExecute(() -> {
                     // The first ticks load classes, which is no work of a quiet tick.
-                    readBytesOfTicks(nether, labs, 200);
-                    long bytes = readBytesOfTicks(nether, labs, 1_000);
+                    long bytes = readBytesOfTicks(nether, labs, 200, 1_000);
                     labs.forEach(Lab::clear);
                     nether.setChunkForced(chunk.x(), chunk.z(), false);
                     helper.assertValueEqual(bytes, 0L, "bytes in 1,000 quiet ticks");
@@ -1358,15 +1357,23 @@ public final class AwayLineEdgeGameTests {
                 .thenSucceed();
     }
 
-    /** Runs {@code ticks} ticks of the labs and returns the bytes that the manager allocated. */
-    private static long readBytesOfTicks(ServerLevel level, List<Lab> labs, int ticks) {
+    /**
+     * Runs the first ticks and then {@code ticks} ticks of the labs, and returns the bytes that the
+     * manager allocated in the latter. All of them are in one run: the time goes back at the end,
+     * and a line whose clocks lie in the future is not quiet.
+     */
+    private static long readBytesOfTicks(
+            ServerLevel level, List<Lab> labs, int firstTicks, int ticks) {
         ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         PowerNetworkManager manager = PowerNetworkManager.get(level);
         ServerLevelData time = level.getServer().getWorldData().overworldData();
         long start = level.getGameTime();
         long bytes = 0;
         try {
-            for (int tick = 1; tick <= ticks; tick++) {
+            for (int tick = 1; tick <= firstTicks + ticks; tick++) {
+                if (tick == firstTicks + 1) {
+                    bytes = 0;
+                }
                 // The Overworld ticks first and moves the time of every level.
                 time.setGameTime(start + tick);
                 long before = threads.getCurrentThreadAllocatedBytes();
