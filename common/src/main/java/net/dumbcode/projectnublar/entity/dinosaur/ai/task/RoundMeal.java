@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -60,6 +61,9 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return this.isFoodInReach(animal, WalkToNearestFeeder.STILL_BLOCKS);
     }
 
+    /** Returns the block of the food. */
+    abstract BlockPos foodPos();
+
     /** Feeds the animal one piece of the food, which is in its reach. */
     abstract void eatPiece(E animal);
 
@@ -73,6 +77,7 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.spot = animal.position();
         this.clipTime = this.spotTime + MealRounds.SETTLE_TICKS;
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_EATING.get(), true);
+        NeedLook.endOther(animal, this.foodPos());
     }
 
     /** This runs before each tick, the one of a bite included, so only food in reach feeds. */

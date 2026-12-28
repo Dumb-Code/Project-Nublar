@@ -192,8 +192,8 @@ public final class HerdNeeds {
         return isFood ? Need.FOOD : null;
     }
 
-    /** Whether an animal eats or drinks where it is. */
-    static boolean eatsOrDrinks(Dinosaur animal) {
+    /** Whether an animal eats or drinks where it is, from the moment at which it stops for that. */
+    public static boolean eatsOrDrinks(Dinosaur animal) {
         return animal.isEating() || animal.isDrinking() || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get())
                 || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_DRINKING.get());
     }

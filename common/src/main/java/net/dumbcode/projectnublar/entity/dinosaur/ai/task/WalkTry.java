@@ -33,11 +33,13 @@ final class WalkTry {
 
     /**
      * Returns whether a walk to food or water may start now. A hunt, a fight, a rest and a ride go
-     * first, and so does a walk to other food or water that is on its way.
+     * first, and so does a walk to other food or water that is on its way. An animal that eats or
+     * drinks ends that first: a walk also sets its look, and the standing body turns after it.
      */
     boolean mayWalk(Dinosaur animal) {
         if (BrainUtil.getTargetOfEntity(animal) != null
                 || HerdNeeds.isDown(animal)
+                || HerdNeeds.eatsOrDrinks(animal)
                 || animal.isPassenger()) {
             return false;
         }

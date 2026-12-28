@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -103,6 +104,9 @@ public final class MealGameTests {
                     new Numbers(EntityInit.TRICERATOPS, Items.WHEAT, 2, 100, 200),
                     new Numbers(EntityInit.BRACHIOSAURUS, Items.WHEAT, 3, 100, 200),
                     new Numbers(EntityInit.GALLIMIMUS, Items.WHEAT, 1, 60, 160));
+
+    /** How far the body may turn while the animal eats, in degrees. */
+    private static final float MOST_TURN_IN_MEAL = 10;
 
     private static final Numbers TYRANNOSAURUS = SPECIES.get(0);
     private static final Numbers VELOCIRAPTOR = SPECIES.get(1);
@@ -326,7 +330,10 @@ public final class MealGameTests {
 
     // The body.
 
-    /** It gets thirsty in its meal, with water some blocks behind it. */
+    /**
+     * It gets thirsty in its meal, with water some blocks behind it. It does not turn to the water
+     * before the meal is over.
+     */
     public static void aThirstyAnimalEndsItsMealBeforeItWalksOff(GameTestHelper helper) {
         int poolX = FEEDER.getX() - 8;
         PlacedBlocks blocks = prepare(helper).water(poolX, FEEDER.getZ());
@@ -353,6 +360,9 @@ public final class MealGameTests {
                     helper.assertTrue(
                             eater.blocksInMeal < 0.05,
                             "it went " + eater.blocksInMeal + " blocks in its meal");
+                    helper.assertTrue(
+                            eater.turnInMeal <= MOST_TURN_IN_MEAL,
+                            "it turned " + eater.turnInMeal + " degrees in its meal");
                 })
                 .thenWaitUntil(
                         () -> helper.assertTrue(eater.animal.isDrinking(), "it does not drink"))
@@ -472,6 +482,8 @@ public final class MealGameTests {
         private int eatTicks;
         private int variant;
         private double blocksInMeal;
+        private float yawAtFirst;
+        private float turnInMeal;
 
         /** The ticks from the start of the pose to each bite. */
         private final List<Integer> bites = new ArrayList<>();
@@ -574,6 +586,11 @@ public final class MealGameTests {
             }
             // The first tick of the pose tells of the tick before it.
             this.blocksInMeal += this.eatTicks == 0 ? 0 : move.horizontalDistance();
+            if (this.eatTicks == 0) {
+                this.yawAtFirst = this.animal.yBodyRot;
+            }
+            float turn = Mth.degreesDifferenceAbs(this.yawAtFirst, this.animal.yBodyRot);
+            this.turnInMeal = Math.max(this.turnInMeal, turn);
             this.eatTicks++;
         }
 

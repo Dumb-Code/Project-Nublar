@@ -102,6 +102,11 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         return false;
     }
 
+    @Override
+    BlockPos foodPos() {
+        return this.plant;
+    }
+
     /** The look for the next plant does not end the meal. */
     @Override
     boolean isFoodInReach(E animal, double slack) {

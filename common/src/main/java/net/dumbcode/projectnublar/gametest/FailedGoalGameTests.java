@@ -16,6 +16,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -333,7 +334,11 @@ public final class FailedGoalGameTests {
                         helper.assertTrue(
                                 raptor.failedGoals().isFailedItem(beef, now(helper)),
                                 "it has not given up the penned beef"))
-                .thenExecute(beef::discard)
+                .thenExecute(() -> {
+                    helper.assertFalse(
+                            looksAt(raptor, beef.blockPosition()), "it still looks at the beef");
+                    beef.discard();
+                })
                 .thenSucceed();
     }
 
@@ -352,6 +357,7 @@ public final class FailedGoalGameTests {
                                 raptor.failedGoals().isFailedWater(water, now(helper)),
                                 "the walk to the water has not failed"))
                 .thenExecute(() -> {
+                    helper.assertFalse(looksAt(raptor, water), "it still looks at the water");
                     failTime[0] = helper.getTick();
                     // No stroll into the pond.
                     raptor.linger().stayFor(now(helper), FailedGoals.KEEP_TICKS);
@@ -470,6 +476,12 @@ public final class FailedGoalGameTests {
     private static void makeThirsty(Dinosaur animal) {
         DinoNeedsUtils.setCurrentThirst(animal, DinoNeedsUtils.getMaxThirst(animal) / 2);
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+    }
+
+    private static boolean looksAt(Dinosaur animal, BlockPos place) {
+        return BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET)
+                        instanceof BlockPosTracker look
+                && look.currentBlockPosition().equals(place);
     }
 
     private static boolean isAboveHalf(Dinosaur animal) {
