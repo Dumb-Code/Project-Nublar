@@ -14,7 +14,15 @@ If the session does not run on Opus 5.6, do not start another one: note the mode
 
 **First check.** Get a JDK 25, compile both loaders and run the unit tests on the untouched branch. If a download host is blocked or the machine is too small, stop and report the exact host names or the exact error. Do not work round a network block.
 
-**Build.** T0 (`spotlessApply`, a commit of its own), then file which tests fail already, then the tasks in the order of the plan: stage A, B, C, then L1 to L7. For each task: a fresh Opus `nublar-builder` with the task text word for word at the effort of its tag, the agent gate, a fresh Opus `nublar-reviewer` that did not build it (tasks tagged high or xhigh), the fixes, one commit. Name the model and the effort on every dispatch. Do not build M6, M8 and V16b. Of E8 and V16a build only the code and the triggers.
+**Build.** T0 (`spotlessApply`, a commit of its own), then file which tests fail already, then the tasks in the order of the plan's table "Stages": A (dinosaurs), B, C, then L1 to L7 of D. For each task: a fresh Opus `nublar-builder` with the task text word for word at the effort of its tag, the agent gate, a fresh Opus `nublar-reviewer` that did not build it (tasks tagged high or xhigh), the fixes, one commit. Name the model and the effort on every dispatch. Do not build M6, M8 and V16b. Of E8 and V16a build only the code and the triggers.
+
+**After stage A, a checkpoint.** The lead, 2026-12-27: "Dinosaurs first". Stage A is merged on its own, because package F2.2 waits for it. When its last task is committed:
+1. Run the full suite once and the client scenes of stage A once, and write the results down.
+2. A fresh Opus reviews all of stage A at xhigh. Fix the accepted findings.
+3. Write `docs/superpowers/handoffs/<date>-f1.15-stage-a-hand-back.md`: the commit that is ready, the test results, what is open, and each place where a D task came out different from its plan text (D4, D5, D6b, D7, D8, D9, D11, D12 and D15 above all).
+4. Push, report, and go on with stage B. The PC session runs the Codex review and does the merge. It pushes fixes to this branch: fetch and merge the branch before each push.
+
+After stage A, edit none of `Dinosaur.java`, `entity/dinosaur/animation/`, `ai/util`, `ai/behavior/social`, `SpeciesData` or the species files. If a task needs one (V20 with result B), leave that part out, and write the outcome into the ledger.
 
 **Keep the work safe.** After each task commit: tick the steps in the part file and the Status table of the plan, update the ledger, commit and push the branch. After a restart, read the ledger and go on from it.
 
