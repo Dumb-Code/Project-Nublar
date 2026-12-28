@@ -80,7 +80,7 @@ public final class IncubatorFixtures {
     public static final int MID_PY = 60;
 
     /** A pane x whose egg stands clear of the one in the middle, 18.59 px in the model. */
-    static final int RIGHT_PX = 100;
+    public static final int RIGHT_PX = 100;
 
     /** The run times of the base lamp and of the hot bulb, in ticks. */
     static final int BASE_RUN = 36_000;
@@ -230,7 +230,7 @@ public final class IncubatorFixtures {
     }
 
     /** Returns a Tyrannosaurus egg that has a share of its incubation behind it. */
-    static ItemStack rexEgg(GameTestHelper helper, double share) {
+    public static ItemStack rexEgg(GameTestHelper helper, double share) {
         ItemStack egg = rexEgg();
         CompoundTag genome = genome(helper, egg);
         genome.putDouble(SHARE, share);
@@ -275,7 +275,7 @@ public final class IncubatorFixtures {
     }
 
     /** Returns the share of its incubation that the egg item holds, from 0 to 1. */
-    static double share(GameTestHelper helper, ItemStack egg) {
+    public static double share(GameTestHelper helper, ItemStack egg) {
         return genome(helper, egg).getDoubleOr(SHARE, -1);
     }
 

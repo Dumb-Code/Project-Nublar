@@ -351,6 +351,26 @@ public final class AwayLineFixtures {
         return generator.burnTicksLeft() + generator.countItem(Items.COAL) * perCoal;
     }
 
+    /** Removes a block, or all cells of a machine, with no drops. */
+    static void remove(ServerLevel level, BlockPos pos) {
+        BlockEntity found = level.getBlockEntity(pos);
+        List<BlockPos> cells = new ArrayList<>();
+        if (found instanceof MachineBlockEntity machine) {
+            machine.anyCell(cell -> {
+                cells.add(cell.immutable());
+                return false;
+            });
+        } else {
+            cells.add(pos);
+        }
+        if (found instanceof Clearable container) {
+            container.clearContent();
+        }
+        for (BlockPos cell : cells) {
+            level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
+        }
+    }
+
     /** One lab. All positions are absolute. */
     public static final class Lab {
         private final GameTestHelper helper;
@@ -610,28 +630,8 @@ public final class AwayLineFixtures {
 
         /** Removes the near generator and the Processor, with what they hold. */
         void tearDownNearPart() {
-            remove(this.processor);
-            remove(this.generator);
-        }
-
-        /** Removes a block, or all cells of a machine, with no drops. */
-        private void remove(BlockPos pos) {
-            BlockEntity found = this.level.getBlockEntity(pos);
-            List<BlockPos> cells = new ArrayList<>();
-            if (found instanceof MachineBlockEntity machine) {
-                machine.anyCell(cell -> {
-                    cells.add(cell.immutable());
-                    return false;
-                });
-            } else {
-                cells.add(pos);
-            }
-            if (found instanceof Clearable container) {
-                container.clearContent();
-            }
-            for (BlockPos cell : cells) {
-                this.level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
-            }
+            remove(this.level, this.processor);
+            remove(this.level, this.generator);
         }
 
         /**
@@ -672,16 +672,16 @@ public final class AwayLineFixtures {
          * loaded.
          */
         void clear() {
-            remove(this.processor);
-            remove(this.generator);
+            remove(this.level, this.processor);
+            remove(this.level, this.generator);
             for (BlockPos pos : this.added) {
-                remove(pos);
+                remove(this.level, pos);
             }
             if (this.incubator != null) {
-                remove(this.incubator);
+                remove(this.level, this.incubator);
             }
             if (this.consumer != null) {
-                remove(this.consumer);
+                remove(this.level, this.consumer);
             }
             if (this.lastConduit != null) {
                 for (BlockPos pos :
