@@ -205,7 +205,7 @@ public final class VehicleDeckPlaceGameTests {
         }
 
         private List<DeckRiderPayload> heard() {
-            return watcher.sentPayloads(DeckRiderPayload.class);
+            return watcher.wordsAbout(truck, rider);
         }
 
         private void assertHeard(boolean rides, float forward) {

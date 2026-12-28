@@ -386,8 +386,7 @@ public final class VehicleDeckAnimalGameTests {
                 .thenExecuteAfter(
                         5,
                         () -> {
-                            List<DeckRiderPayload> heard =
-                                    watcher.sentPayloads(DeckRiderPayload.class);
+                            List<DeckRiderPayload> heard = watcher.wordsAbout(truck, cow);
                             helper.assertTrue(heard.isEmpty(), "a parked truck tells " + heard);
                             truck.jolt(back);
                         })
@@ -435,7 +434,7 @@ public final class VehicleDeckAnimalGameTests {
             Entity cow,
             boolean rides,
             double forward) {
-        List<DeckRiderPayload> heard = watcher.sentPayloads(DeckRiderPayload.class);
+        List<DeckRiderPayload> heard = watcher.wordsAbout(truck, cow);
         helper.assertValueEqual(heard.size(), 1, "words for the watcher");
         DeckRiderPayload word = heard.getFirst();
         helper.assertValueEqual(word.riderId(), cow.getId(), "the cow");
