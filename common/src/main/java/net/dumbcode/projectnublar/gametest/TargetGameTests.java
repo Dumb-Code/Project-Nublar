@@ -526,6 +526,8 @@ public final class TargetGameTests {
         prepareMorning(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         Dinosaur hunter = loadHunter(helper, type, HUNGRY);
+        // It joins no group. In one group with the stranger it would spare the stranger too.
+        hunter.setAlone(true);
         Dinosaur sister = WalkScenes.summon(helper, type, HUNTER_POS.north(6));
         sister.setNoAi(true);
         Dinosaur stranger = WalkScenes.summon(helper, type, PREY_POS);

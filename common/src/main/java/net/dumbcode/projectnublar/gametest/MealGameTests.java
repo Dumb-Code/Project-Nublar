@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -50,6 +51,9 @@ public final class MealGameTests {
 
     /** Several pieces of food fill the rest of this bar. */
     private static final float VERY_HUNGRY_SHARE = 0.5F;
+
+    /** The save key of the hunger bar. The data names no maximum, so it holds percents. */
+    private static final String HUNGER_BAR_KEY = "hunger_bar";
 
     /** The blend into a clip. */
     private static final int BLEND_TICKS = 10;
@@ -416,7 +420,7 @@ public final class MealGameTests {
         PlacedBlocks.Steps steps = prepare(helper).startSequence();
         for (Numbers numbers : SPECIES) {
             Eater eater = new Eater(helper, numbers);
-            steps.thenExecute(() -> feeder(helper).setItem(0, new ItemStack(numbers.food, PIECES)));
+            steps.thenExecute(() -> fill(helper, numbers.food, PIECES));
             scene.accept(steps, eater);
             steps.thenExecute(() -> eater.animal.discard());
         }
@@ -428,7 +432,12 @@ public final class MealGameTests {
     }
 
     private static void fill(GameTestHelper helper, int pieces) {
-        feeder(helper).setItem(0, new ItemStack(Items.BEEF, pieces));
+        fill(helper, Items.BEEF, pieces);
+    }
+
+    /** A hunter hunts when its feeder does not show its food. */
+    private static void fill(GameTestHelper helper, Item food, int pieces) {
+        feeder(helper).setItem(0, new ItemStack(food, pieces));
         feeder(helper).setTexture(true);
     }
 
@@ -498,14 +507,12 @@ public final class MealGameTests {
         /** Each species starts in the morning, before the sleep windows. */
         private void appears(BlockPos pos, float hungerShare) {
             this.helper.setTime(DrinkGameTests.MORNING);
+            CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
+            // The first tick fills a bar that the data does not name.
+            needs.putFloat(HUNGER_BAR_KEY, 100 * hungerShare);
             this.animal =
-                    DrinkGameTests.load(
-                            this.helper, this.numbers.type.get(), DrinkGameTests.FULL_PERCENT, pos);
+                    WalkScenes.loadDinosaur(this.helper, this.numbers.type.get(), needs, pos);
             this.last = this.animal.position();
-            this.firstBar = hungerShare * DinoNeedsUtils.getMaxHunger(this.animal);
-            this.bar = this.firstBar;
-            DinoNeedsUtils.setCurrentHunger(this.animal, this.firstBar);
-            DinoNeedsUtils.updateHungryFlag(this.animal);
         }
 
         /** Holds the animal to the west of a block, near enough to eat from it. */
@@ -528,6 +535,11 @@ public final class MealGameTests {
         private void watch() {
             if (this.animal == null || this.animal.isRemoved()) {
                 return;
+            }
+            if (this.animal.tickCount == 1) {
+                // The first tick turned the percents of the data into points.
+                this.firstBar = DinoNeedsUtils.getCurrentHunger(this.animal);
+                this.bar = this.firstBar;
             }
             Vec3 move = this.animal.position().subtract(this.last);
             boolean isEating = this.animal.isEating();

@@ -60,6 +60,12 @@ public final class BodyMotion {
     /** After a wheel has lost its ground the body turns this softly for so many ticks. */
     private static final int LOOSE_TICKS = 4;
 
+    /**
+     * In a jump the turn of the nose in a tick differs from that of the tick before by at most
+     * this, in degrees. So the nose never gets faster or slower all at once.
+     */
+    private static final double FLIGHT_JERK = 0.5;
+
     /** A sinking body falls faster by this in each tick, in blocks: about as things fall. */
     private static final double FALL_GROWTH = 0.08;
 
@@ -176,6 +182,10 @@ public final class BodyMotion {
     private double wantedPitch;
 
     private double wantedRoll;
+
+    /** How far the wanted pitch has turned in the last tick of a jump, in degrees. */
+    private double wantedTurn;
+
     private double pitchStep;
     private double rollStep;
 
@@ -311,6 +321,14 @@ public final class BodyMotion {
          */
         private boolean flies() {
             return hangs || (air && !stands);
+        }
+
+        /**
+         * Whether a ramp throws the driver's own car in this tick. Its front wheels are over the
+         * end of the ramp then, and it still stands.
+         */
+        private boolean takesOff() {
+            return air && stands && !hangs && !leansOver && !pitchComesLate;
         }
     }
 
@@ -504,6 +522,7 @@ public final class BodyMotion {
             // A car that comes into view in its flight has brought its pitch along.
             airTicks = PITCH_DELAY_TICKS + 1;
         }
+        double before = wantedPitch;
         if (!flies) {
             wantedPitch = ground.pitchDegrees();
             wantedRoll = ground.rollDegrees();
@@ -513,6 +532,9 @@ public final class BodyMotion {
         } else if (fallsOff) {
             wantedPitch = pitch - EdgeSlide.NOSE_SINKS;
         }
+        // The first pitch of a flight is no turn: the one before it was that of the ground.
+        int known = tick.pitchComesLate ? PITCH_DELAY_TICKS + 1 : 1;
+        wantedTurn = airTicks > known ? Math.clamp(wantedPitch - before, -MAX_TURN, MAX_TURN) : 0.0;
     }
 
     private void turn(Tick tick, double drawnY) {
@@ -535,6 +557,18 @@ public final class BodyMotion {
         rollStep = nextStep(wantedRoll - roll, rollStep, flies, true, MAX_TURN, free);
         roll += rollStep;
 
+        if (tick.takesOff()) {
+            // The hole behind the ramp would pull the nose down for this one tick.
+            pitchStep = 0.0;
+            return;
+        }
+        if (flies && !fallsOff && !tick.hangs) {
+            double lastStep =
+                    airTicks == 1 ? Math.clamp(pitchStep, -FLIGHT_JERK, FLIGHT_JERK) : pitchStep;
+            pitchStep = flightStep(wantedPitch - pitch, wantedTurn, lastStep);
+            pitch += pitchStep;
+            return;
+        }
         if (!settles) {
             wantedPitch = stance.pitchAboutTheWheels(ground, tick.y, pitch, roll, drawnY);
             wantedPitch -= EdgeSlide.NOSE_SINKS * slideTicks;
@@ -542,6 +576,24 @@ public final class BodyMotion {
         double most = settles ? MAX_TURN : stance.mostPitch(tick.way);
         pitchStep = nextStep(wantedPitch - pitch, pitchStep, flies, flies, most, free);
         pitch += pitchStep;
+    }
+
+    /**
+     * Returns the turn of the nose in one tick of a jump. It follows the car's own pitch, which
+     * turns at once when the driver presses or lets go of a key, with no jerk of its own: it is as
+     * fast as it can be and still come to the turn of the car just when it reaches its pitch.
+     *
+     * @param rest what is left to the pitch of the car, in degrees
+     * @param carStep how far the car itself turned in this tick
+     * @param lastStep the turn of the nose in the tick before
+     */
+    private static double flightStep(double rest, double carStep, double lastStep) {
+        double gap = rest - carStep;
+        double size = Math.abs(gap);
+        double closes = FLIGHT_JERK * (Math.sqrt(0.25 + 2.0 * size / FLIGHT_JERK) - 0.5);
+        double wanted = carStep + Math.copySign(Math.min(closes, size), gap);
+        double step = Math.clamp(wanted, lastStep - FLIGHT_JERK, lastStep + FLIGHT_JERK);
+        return Math.clamp(step, -MAX_TURN, MAX_TURN);
     }
 
     /**

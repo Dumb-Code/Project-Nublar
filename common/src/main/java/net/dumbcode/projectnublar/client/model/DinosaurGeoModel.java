@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.model;
 
+import com.geckolib.cache.animation.Animation;
 import com.geckolib.model.DefaultedEntityGeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The clips come from the animation file of {@link Dinosaur#drawnModel()}, as the list of clips and their lengths do
  * ({@code DinoAnimationAvailability}, {@code DinoAnimationLengths}), so an animal plays only clips that its file has.
+ * One clip is made from the file: the walk from its end, for an animal that steps back ({@link Dinosaur#madeClip}).
  * Render thread only.
  */
 public class DinosaurGeoModel extends DefaultedEntityGeoModel<Dinosaur> {
@@ -63,6 +65,13 @@ public class DinosaurGeoModel extends DefaultedEntityGeoModel<Dinosaur> {
     @Override
     public Identifier getTextureResource(GeoRenderState renderState) {
         return renderState.getGeckolibData(DinosaurRenderer.TEXTURE);
+    }
+
+    /** Returns a clip that the mod makes from the file of the model, or one of the file itself. */
+    @Override
+    public @Nullable Animation getBakedAnimation(Dinosaur animatable, String name) {
+        Animation made = animatable.madeClip(name);
+        return made == null ? super.getBakedAnimation(animatable, name) : made;
     }
 
     /**

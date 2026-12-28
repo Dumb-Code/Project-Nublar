@@ -45,11 +45,8 @@ final class DriverHandsLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
     static final DataTicket<Boolean> RIGHT_ARM =
             DataTicket.create("projectnublar_driver_right_arm", Boolean.class);
 
-    /** An arm of the player model is this long and wide, in blocks. */
+    /** An arm of the player model is this long, in blocks. */
     private static final float ARM_LENGTH = 0.75F;
-
-    /** The arms are drawn this much thinner than on a player, so they leave the view free. */
-    private static final float THICKNESS = 0.56F;
 
     /** The shoulders stand this far behind the middle of the seat, in blocks. */
     private static final double SHOULDER_BEHIND = 0.05;
@@ -91,22 +88,25 @@ final class DriverHandsLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
     }
 
     /**
-     * Where the arms of a driver begin and end, in blocks of the game.
+     * Where the arms of a driver begin and end, in blocks of the game, and how thick they are.
      *
      * @param shoulderAside a shoulder, to the side of the middle of the seat
      * @param shoulderUp a shoulder, above the cushion
      * @param gripAside a hand, to the side of the middle of the steering wheel
      * @param gripUp a hand, above it
      * @param gripBehind a hand, on the side of the wheel that looks to the driver
+     * @param thickness the thickness of an arm as a share of that on a player: thinner arms leave
+     *     the view free. It stays the same while the wheel turns
      */
     private record Reach(
             double shoulderAside,
             double shoulderUp,
             double gripAside,
             double gripUp,
-            double gripBehind) {
-        private static final Reach JEEP = new Reach(0.36, 0.22, 0.169, 0.098, 0.036);
-        private static final Reach TRUCK = new Reach(0.35, 0.33, 0.193, 0.111, 0.026);
+            double gripBehind,
+            float thickness) {
+        private static final Reach JEEP = new Reach(0.36, 0.22, 0.169, 0.098, 0.036, 0.73F);
+        private static final Reach TRUCK = new Reach(0.35, 0.33, 0.193, 0.111, 0.026, 0.70F);
     }
 
     /** The two arms of a player model, put to the origin. */
@@ -212,7 +212,7 @@ final class DriverHandsLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
         Vector3f way = grip.sub(shoulder);
         // The model of a player hangs its arms down along +y and stands on its head in this space.
         poses.mulPose(turn.rotationTo(0.0F, -1.0F, 0.0F, way.x, way.y, way.z));
-        float thickness = THICKNESS / (float) bones.spec().scale();
+        float thickness = reach.thickness() / (float) bones.spec().scale();
         poses.scale(-thickness, -way.length() / ARM_LENGTH, thickness);
         // The top of the arm is 2 pixels above its joint, and its middle 1 (slim: 0.5) beside it.
         float middle = slimArms ? 0.5F : 1.0F;

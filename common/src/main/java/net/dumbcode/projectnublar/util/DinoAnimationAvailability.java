@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.util;
 
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.ReversedClip;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import com.geckolib.animation.RawAnimation;
@@ -75,6 +76,8 @@ public final class DinoAnimationAvailability {
         BakedAnimations baked;
         /** Client: available candidate indices per choice, {@code null} until looked up. */
         final int[][] indices = new int[CHOICES.length][];
+        /** Client: the walk of the file from its end, {@code null} until an animal steps back. */
+        @Nullable Animation walkBack;
 
         ModelFile(Identifier file) {
             this.file = file;
@@ -131,6 +134,31 @@ public final class DinoAnimationAvailability {
         return loadedFile(fileOf(model).file);
     }
 
+    /**
+     * Returns a clip that the mod makes from the file of {@code model}: {@link ReversedClip#WALK_BACK}. It is made once
+     * for each loaded file, for all animals. Client thread.
+     *
+     * @return the clip, or {@code null} for any other name, or when the file has no walk
+     */
+    public static @Nullable Animation madeClip(Identifier model, String name) {
+        return madeClip(model, name, DinoAnimationAvailability::loadedFile);
+    }
+
+    /** {@link #madeClip(Identifier, String)} with the loaded files given, as for {@link #available}. */
+    static @Nullable Animation madeClip(Identifier model, String name,
+            Function<Identifier, @Nullable BakedAnimations> loadedFiles) {
+        if (!name.equals(ReversedClip.WALK_BACK)) {
+            return null;
+        }
+        ModelFile file = fileOf(model);
+        BakedAnimations baked = current(file, loadedFiles);
+        if (file.walkBack == null && baked != null) {
+            Animation walk = baked.getAnimation(AnimationChoice.WALK.name(0));
+            file.walkBack = walk == null ? null : ReversedClip.of(walk, name);
+        }
+        return file.walkBack;
+    }
+
     /** The shared animation for one candidate of {@code choice}. */
     public static RawAnimation raw(AnimationChoice choice, int candidate) {
         return RAW[choice.ordinal()][candidate];
@@ -156,6 +184,7 @@ public final class DinoAnimationAvailability {
         if (baked != null && baked != file.baked) {
             file.baked = baked;
             Arrays.fill(file.indices, null);
+            file.walkBack = null;
         }
         return baked;
     }

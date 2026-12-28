@@ -107,6 +107,40 @@ class BodySpringsTest {
         assertTrue(drifting.leanRadians() < turning.leanRadians());
     }
 
+    /** The most that the tyres hold on a road: 20 blocks per second squared, and 11. */
+    @Test
+    void aSteadyHardTurnLeansFiveDegreesInTheJeepAndFivePointSevenInTheTruck() {
+        assertEquals(5.0, steadyLeanDegrees(Setting.STRONG, JEEP, 20.0), 0.1);
+        assertEquals(5.7, steadyLeanDegrees(Setting.STRONG, TRUCK, 11.0), 0.1);
+    }
+
+    @Test
+    void aDriftLeansSixDegreesAndNoMore() {
+        double jeep = BodySprings.side(28.0, 20.0 / 28.0 / 20.0, 0.0, true);
+        double truck = BodySprings.side(20.0, 11.0 / 20.0 / 20.0, 0.0, true);
+        assertEquals(6.0, steadyLeanDegrees(Setting.STRONG, JEEP, jeep), 0.05);
+        assertEquals(6.0, steadyLeanDegrees(Setting.STRONG, TRUCK, truck), 0.05);
+        assertEquals(6.0, steadyLeanDegrees(Setting.STRONG, JEEP, 1000.0), 0.05);
+    }
+
+    @Test
+    void theLightAndTheVerySoftSettingKeepTheirShare() {
+        for (double side : new double[] {20.0, 1000.0}) {
+            double strong = steadyLeanDegrees(Setting.STRONG, JEEP, side);
+            assertEquals(0.38 * strong, steadyLeanDegrees(Setting.LIGHT, JEEP, side), 0.01);
+            assertEquals(1.68 * strong, steadyLeanDegrees(Setting.VERY_SOFT, JEEP, side), 0.01);
+        }
+    }
+
+    /** Returns the lean to the outside after 5 seconds of the same turn to the left. */
+    private static double steadyLeanDegrees(Setting setting, boolean heavy, double side) {
+        State springs = new State();
+        for (int tick = 0; tick < 100; tick++) {
+            step(springs, setting, heavy, 0.0, side, false, false, 0.0, 0.0);
+        }
+        return Math.toDegrees(-springs.leanRadians());
+    }
+
     @Test
     void aTurnAcrossPlusAndMinusOneHundredEightyDegreesDoesNotKick() {
         double almostHalf = Math.PI - 0.01;
@@ -240,19 +274,19 @@ class BodySpringsTest {
     void aBodyAtItsLimitComesBackAtOnce() {
         State jeep = new State();
         turn(jeep, JEEP, 1000.0);
-        assertEquals(-0.07300, jeep.leanRadians(), TOLERANCE);
+        assertEquals(-0.10500, jeep.leanRadians(), TOLERANCE);
         turn(jeep, JEEP, 0.0);
-        assertEquals(-0.05696, jeep.leanRadians(), TOLERANCE);
+        assertEquals(-0.08193, jeep.leanRadians(), TOLERANCE);
     }
 
     @Test
     void noValuePassesItsLimit() {
-        assertLimits(Setting.LIGHT, JEEP, 0.02242, 0.02774, 0.065);
-        assertLimits(Setting.STRONG, JEEP, 0.059, 0.073, 0.17);
-        assertLimits(Setting.VERY_SOFT, JEEP, 0.09912, 0.12264, 0.264);
-        assertLimits(Setting.LIGHT, TRUCK, 0.0342, 0.02774, 0.09);
-        assertLimits(Setting.STRONG, TRUCK, 0.09, 0.073, 0.223);
-        assertLimits(Setting.VERY_SOFT, TRUCK, 0.1512, 0.12264, 0.321);
+        assertLimits(Setting.LIGHT, JEEP, 0.02242, 0.0399, 0.065);
+        assertLimits(Setting.STRONG, JEEP, 0.059, 0.105, 0.17);
+        assertLimits(Setting.VERY_SOFT, JEEP, 0.09912, 0.1764, 0.264);
+        assertLimits(Setting.LIGHT, TRUCK, 0.0342, 0.0399, 0.09);
+        assertLimits(Setting.STRONG, TRUCK, 0.09, 0.105, 0.223);
+        assertLimits(Setting.VERY_SOFT, TRUCK, 0.1512, 0.1764, 0.321);
     }
 
     private static void assertLimits(

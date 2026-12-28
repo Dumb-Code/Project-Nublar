@@ -181,6 +181,14 @@ class VehicleSpecTest {
         assertEquals(VehicleSpec.JEEP.nose(), VehicleSpec.JEEP.winchPoint().forward(), EXACT);
     }
 
+    @Test
+    void onlyTheTwoJeepsWithRollBarsOrASoftTopHaveRoofLamps() {
+        assertEquals(4, VehicleSpec.JEEP.roofLamps(1).size());
+        assertEquals(VehicleSpec.JEEP.roofLamps(1), VehicleSpec.JEEP.roofLamps(2));
+        assertEquals(List.of(), VehicleSpec.JEEP.roofLamps(3));
+        assertEquals(List.of(), VehicleSpec.TRUCK.roofLamps(1));
+    }
+
     /** Yaw 0 looks to the south, where east is to the left; yaw 90 looks to the west. */
     @Test
     void aPlaceOnTheVehicleTurnsWithItsYaw() {

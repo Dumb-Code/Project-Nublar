@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.vehicle.BodyLight;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
@@ -22,6 +23,9 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,8 +82,8 @@ final class NightDriverView {
 
     /** What a patch shows. The first ones are drawn with the light on the vehicle. */
     private enum Patch {
-        /** Behind the windscreen of the Jeep. The driver of the truck does not see its nose. */
-        HOOD(44, 10),
+        /** The stand on the hood of the Jeep. The driver of the truck does not see its nose. */
+        HOOD(30, 12),
         DASHBOARD(120, 50),
         /** The left arm, just behind the hand. */
         HAND(30, 60),
@@ -87,8 +91,10 @@ final class NightDriverView {
         LAMP_GLOW(80, 12),
         ROAD_NEAR(70, 10),
         ROAD_FAR(60, 8),
-        /** The tail of the other Jeep, whose lights are off. */
-        CAR_AHEAD(36, 20);
+        /** The spare wheel at the tail of the Jeep ahead. */
+        CAR_AHEAD(44, 44),
+        /** The white block on the head of its driver, between the bars of the roof. */
+        RIDER_AHEAD(12, 10);
 
         private final int width;
         private final int height;
@@ -107,13 +113,19 @@ final class NightDriverView {
         }
     }
 
-    /** The middle of each patch in the frame of the vehicle, but for {@link Patch#CAR_AHEAD}. */
+    /** What the driver sees of the Jeep ahead, in the frame of that one. */
+    private static final Map<Patch, VehicleSpec.Point> AHEAD =
+            Map.of(
+                    Patch.CAR_AHEAD, new VehicleSpec.Point(-3.09, 0.0, 1.25),
+                    Patch.RIDER_AHEAD, new VehicleSpec.Point(-0.43, 0.57, 2.24));
+
+    /** The middle of each patch on the own vehicle and on the road, in its frame. */
     private Map<Patch, VehicleSpec.Point> places() {
         double lamps = kind.spec().headlight().forward();
         Map<Patch, VehicleSpec.Point> places = new EnumMap<>(Patch.class);
         switch (kind) {
             case JEEP -> {
-                places.put(Patch.HOOD, new VehicleSpec.Point(1.92, 0.74, 1.67));
+                places.put(Patch.HOOD, new VehicleSpec.Point(1.23, 0.47, 1.89));
                 places.put(Patch.DASHBOARD, new VehicleSpec.Point(0.18, -0.51, 1.81));
                 places.put(Patch.HAND, new VehicleSpec.Point(-0.20, 0.77, 1.78));
             }
@@ -122,7 +134,7 @@ final class NightDriverView {
                 places.put(Patch.HAND, new VehicleSpec.Point(0.24, 0.94, 2.83));
             }
         }
-        places.put(Patch.LAMP_GLOW, new VehicleSpec.Point(lamps + 10.0, 0.0, 0.0));
+        places.put(Patch.LAMP_GLOW, new VehicleSpec.Point(lamps + 11.0, 0.0, 0.0));
         places.put(Patch.ROAD_NEAR, new VehicleSpec.Point(lamps + 14.0, 0.0, 0.0));
         places.put(Patch.ROAD_FAR, new VehicleSpec.Point(lamps + 22.0, 0.0, 0.0));
         return places;
@@ -163,51 +175,106 @@ final class NightDriverView {
         }
     }
 
+    /** Drives behind another Jeep whose lights are off. Its driver has put them out by hand. */
+    void behindADarkJeep() {
+        convoy(
+                "convoy",
+                () -> {
+                    UUID ahead = placeGuest("Ahead", 0.0, CONVOY_BLOCKS);
+                    scene.change(level -> VehicleLights.toggle(VehicleScene.vehicle(level, ahead)));
+                    NightRoads.awaitLights(scene, ahead, false);
+                    return List.of(ahead);
+                });
+    }
+
     /**
-     * Drives behind another Jeep whose lights are off, with the real light and without it. The road
-     * ahead is hidden, so the other Jeep and the own one are measured.
+     * Drives in a group of three Jeeps with their lights on. The nearest two have the real light:
+     * the own one and one that drives beside and behind it, out of view. The one ahead has none and
+     * drives in the light of the own one.
      */
-    void convoy() {
+    void behindAThirdLitJeep() {
+        convoy(
+                "three_lit",
+                () -> {
+                    UUID second = placeGuest("Second", 4.0, -8.0);
+                    UUID ahead = placeGuest("Third", 0.0, CONVOY_BLOCKS);
+                    int cells = NightRoads.lightBlocks(scene, -60, 40).size();
+                    int ofThird = NightRoads.lightBlocks(scene, (int) START + 23, 40).size();
+                    scene.check(
+                            cells == 6 && ofThird == 0,
+                            name
+                                    + ": "
+                                    + cells
+                                    + " cells, "
+                                    + ofThird
+                                    + " of them of the third Jeep");
+                    return List.of(ahead, second);
+                });
+    }
+
+    /**
+     * Drives behind another Jeep, with the real light and without it. The road ahead is hidden, so
+     * the other Jeep, its driver and the own one are measured.
+     *
+     * @param what the name of the sheets
+     * @param placer places the other Jeeps, each with a guest at its wheel; the first is the one
+     *     ahead
+     */
+    private void convoy(String what, Supplier<List<UUID>> placer) {
         try (Restore _ = scene.setting("view_shake", false);
                 Restore _ = scene.setting("slipstream_view", false);
                 Restore _ = scene.setting("slipstream_lines", false);
                 Restore _ = scene.fieldOfView(FIELD_OF_VIEW)) {
             NightVehicle car = NightVehicle.lit(scene, kind, NightRoads.FLAT_X, START);
-            UUID ahead = placeAhead();
+            List<UUID> others = placer.get();
+            UUID ahead = others.getFirst();
             lookFromTheSeat();
             scene.hold(VehicleKeys.GAS);
-            scene.guestKeys(ahead, CarInput.GAS);
-            scene.rollAt(ahead, topSpeed());
+            for (UUID other : others) {
+                scene.guestKeys(other, CarInput.GAS);
+                scene.rollAt(other, topSpeed());
+            }
             scene.rollAt(car.id, topSpeed());
             scene.context.waitTicks(SETTLE_TICKS);
 
             Map<Patch, VehicleSpec.Point> places = places();
             places.keySet().removeIf(patch -> !patch.isOnVehicle());
-            Map<Patch, int[]> patches = findPatches(car, places, "convoy_patches");
+            Map<Patch, int[]> patches = findPatches(car, places, what + "_patches");
             logGap(car, ahead);
-            Sheet with = sheet(car, patches, ahead, "convoy");
+            Sheet with = sheet(car, patches, ahead, what);
             Sheet without;
             try (Restore _ = scene.setting("headlight_real_light", false)) {
                 scene.context.waitTicks(SWITCH_TICKS);
-                without = sheet(car, patches, ahead, "convoy_real_light_off");
+                without = sheet(car, patches, ahead, what + "_real_light_off");
             }
             logGap(car, ahead);
             checkSpeed(car);
+            boolean allHold = true;
             for (Patch patch : with.spreads.keySet()) {
-                holds("convoy", patch, with, without);
+                allHold &= holds(what, patch, with, without);
             }
+            String result = allHold ? "every patch holds" : "a patch is over its limit";
+            Constants.LOG.info("{}, {}: RESULT of {}: {}", LOG_NAME, name, what, result);
         }
     }
 
-    /** Places the other Jeep with a guest at its wheel, who puts its lights out by hand. */
-    private UUID placeAhead() {
-        Vec3 at = new Vec3(NightRoads.FLAT_X, VehicleScene.GROUND_Y, START + CONVOY_BLOCKS);
-        UUID ahead = scene.place(kind, at, 0, 1);
-        scene.seat(ahead, 0, scene.guest("Ahead" + name, at.add(6, 0, 0)));
-        NightRoads.awaitLights(scene, ahead, true);
-        scene.change(level -> VehicleLights.toggle(VehicleScene.vehicle(level, ahead)));
-        NightRoads.awaitLights(scene, ahead, false);
-        return ahead;
+    /**
+     * Places another Jeep with a guest at its wheel, and waits until its lights are on.
+     *
+     * @param guest the name of the guest
+     * @param left blocks to the left of the own vehicle
+     * @param ahead blocks ahead of it
+     */
+    private UUID placeGuest(String guest, double left, double ahead) {
+        Vec3 at = new Vec3(NightRoads.FLAT_X + left, VehicleScene.GROUND_Y, START + ahead);
+        UUID id = scene.place(kind, at, 0, 1);
+        VehicleGuest driver = scene.guest(guest + name, at.add(6, 0, 0));
+        // His head alone is too dark to measure at night.
+        scene.change(
+                level -> driver.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.SNOW_BLOCK)));
+        scene.seat(id, 0, driver);
+        NightRoads.awaitLights(scene, id, true);
+        return id;
     }
 
     private void lookFromTheSeat() {
@@ -256,7 +323,7 @@ final class NightDriverView {
         Map<Patch, double[]> means = new EnumMap<>(Patch.class);
         patches.keySet().forEach(patch -> means.put(patch, new double[VIEWS]));
         if (ahead != null) {
-            means.put(Patch.CAR_AHEAD, new double[VIEWS]);
+            AHEAD.keySet().forEach(patch -> means.put(patch, new double[VIEWS]));
         }
         List<CompletableFuture<Void>> open = new ArrayList<>();
         scene.frames(
@@ -278,7 +345,10 @@ final class NightDriverView {
                                     }));
                     if (ahead != null) {
                         // The camera has just drawn, and the picture is read only later.
-                        inView.put(Patch.CAR_AHEAD, tailOf(client, ahead, partialTick));
+                        AHEAD.forEach((patch, point) ->
+                                inView.put(
+                                        patch,
+                                        window(patch, pixelOf(client, ahead, point, partialTick))));
                     }
                 });
         scene.finish(open);
@@ -319,9 +389,7 @@ final class NightDriverView {
         List<CompletableFuture<Void>> open = new ArrayList<>();
         scene.context.runOnClient(client -> {
             open.add(VehicleScene.shoot(client, 1, image -> seen[0] = image.getPixels()));
-            VehicleEntity vehicle = VehicleScene.vehicle(client.level, car.id);
-            places.forEach((patch, at) ->
-                    middles.put(patch, pixelOf(client, vehicle, at, vehicle.position())));
+            places.forEach((patch, at) -> middles.put(patch, pixelOf(client, car.id, at, 1)));
             BodyLight.switchOffForTests(true);
             try {
                 open.add(VehicleScene.shoot(client, 1, image -> seen[1] = image.getPixels()));
@@ -371,23 +439,17 @@ final class NightDriverView {
         sheet.save(file);
     }
 
-    /** Returns the pixels of the tail of a car that drives ahead, in the frame that was drawn. */
-    private static int[] tailOf(Minecraft client, UUID ahead, float partialTick) {
-        VehicleEntity vehicle = VehicleScene.vehicle(client.level, ahead);
-        VehicleSpec.Point tail = new VehicleSpec.Point(vehicle.spec().tail(), 0.0, 1.2);
-        return window(
-                Patch.CAR_AHEAD, pixelOf(client, vehicle, tail, vehicle.getPosition(partialTick)));
-    }
-
     /** Returns the pixel of a point of a vehicle in the frame that was drawn last. */
     private static int[] pixelOf(
-            Minecraft client, VehicleEntity vehicle, VehicleSpec.Point point, Vec3 at) {
-        float yaw = vehicle.getYRot();
+            Minecraft client, UUID id, VehicleSpec.Point point, float partialTick) {
+        VehicleEntity vehicle = VehicleScene.vehicle(client.level, id);
+        float yaw = vehicle.getYRot(partialTick);
         Vec3 place =
-                at.add(
-                        VehicleSpec.offsetX(point.forward(), point.left(), yaw),
-                        point.up(),
-                        VehicleSpec.offsetZ(point.forward(), point.left(), yaw));
+                vehicle.getPosition(partialTick)
+                        .add(
+                                VehicleSpec.offsetX(point.forward(), point.left(), yaw),
+                                point.up(),
+                                VehicleSpec.offsetZ(point.forward(), point.left(), yaw));
         Vec3 onScreen = client.gameRenderer.projectPointToScreen(place);
         return new int[] {
             NightSpeed.pixel(onScreen.x, VehicleScene.PICTURE_WIDTH),

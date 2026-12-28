@@ -16,8 +16,8 @@ import org.joml.Vector2fc;
 
 /**
  * Where the wipers and the doors of one vehicle are. The wipers run while rain or snow falls on a
- * vehicle with a driver; under a roof they rest. A door of the truck swings open when somebody gets
- * in or out on its side. The Jeep's model has no door bone, so nothing swings there.
+ * vehicle with a driver; under a roof they rest. A door swings open when somebody gets in or out on
+ * its side, and what hangs on it, as the mirror of a Jeep, goes with it.
  *
  * <p>Client thread only.
  */
@@ -138,11 +138,12 @@ public final class WiperAndDoorBones {
             case TRUCK -> {
                 turnArm(bones, "wiper_left", "wiper_blade_left", LEFT_SIDE, stroke);
                 turnArm(bones, "wiper_right", "wiper_blade_right", RIGHT_SIDE, stroke);
-                Vector2fc doors = pass.getGeckolibData(VehicleRenderKeys.DOORS);
-                swing(bones, "door_left", LEFT_SIDE * doors.x());
-                swing(bones, "door_right", RIGHT_SIDE * doors.y());
             }
         }
+
+        Vector2fc doors = pass.getGeckolibData(VehicleRenderKeys.DOORS);
+        swing(bones, "door_left", LEFT_SIDE * doors.x());
+        swing(bones, "door_right", RIGHT_SIDE * doors.y());
     }
 
     /** The arm swings to its own side, and the blade tips the same way on the arm's lower end. */
@@ -194,7 +195,7 @@ public final class WiperAndDoorBones {
     private static final class Door {
         private static final int SWING_TICKS = 4;
 
-        /** The door is shut 25 ticks after its event: its closing sound comes then. */
+        /** The door is shut 25 ticks after its event: the closing sound of the truck comes then. */
         private static final int OPEN_TICKS = 17;
 
         private static final float OPEN_DEGREES = 70.0F;

@@ -58,14 +58,21 @@ public final class VehicleSeats {
         }
     }
 
-    /**
-     * Tells every client that the door beside a seat moves. A rear seat uses the door of its own
-     * side.
-     */
+    /** Tells every client that the door beside a seat moves. */
     static void slamDoor(VehicleEntity vehicle, int seat) {
-        boolean right = vehicle.spec().seats().get(seat).left() < 0.0;
-        VehicleDriverLink.tell(
-                vehicle, right ? VehicleEntity.EVENT_DOOR_RIGHT : VehicleEntity.EVENT_DOOR_LEFT);
+        VehicleDriverLink.tell(vehicle, doorEvent(vehicle.spec(), seat));
+    }
+
+    /**
+     * Returns the event of the door that a seat uses. A rear seat uses the door of its own side.
+     *
+     * @param spec the measures of the vehicle
+     * @param seat the seat, from 0
+     */
+    public static byte doorEvent(VehicleSpec spec, int seat) {
+        return spec.seats().get(seat).left() < 0.0
+                ? VehicleEntity.EVENT_DOOR_RIGHT
+                : VehicleEntity.EVENT_DOOR_LEFT;
     }
 
     /**

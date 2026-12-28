@@ -316,9 +316,19 @@ class ModelClipsTest {
         ModelClips big = clipsOf(own, BIG_MODEL);
         big.followScale(SCALE);
 
-        // No stride is measured under the name of this model, so those of the species count.
-        assertEquals(3.2 * SCALE / 34, big.walkClip().authoredSpeed(), DELTA);
-        assertEquals(5.8 * SCALE / 25, big.runClip().authoredSpeed(), DELTA);
+        // This model has strides of its own.
+        assertEquals(4.4 * SCALE / 34, big.walkClip().authoredSpeed(), DELTA);
+        assertEquals(8.5 * SCALE / 25, big.runClip().authoredSpeed(), DELTA);
+    }
+
+    /** A model with no stride under its own name walks by those of its species. */
+    @Test
+    void theStridesOfTheSpeciesCountForAModelThatIsNotMeasured() {
+        Files file = new Loaded(fileWith("move.walk", 2));
+        ModelClips clips = ModelClips.of(null, Constants.modLoc("new_model"), RAPTOR, file);
+        clips.followScale(SCALE);
+
+        assertEquals(3.2 * SCALE / 40, clips.walkClip().authoredSpeed(), DELTA);
     }
 
     /** The Tyrannosaurus has two clips to eat, and the Brachiosaurus two to drink. */

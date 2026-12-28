@@ -444,8 +444,10 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::lateDinosaurGetsNoEarlierNeedTicks);
         TEST_FUNCTIONS.register("dinosauraliveatdawngetseveryneedtick",
                 () -> DinosaurNeedGameTests::dinosaurAliveAtDawnGetsEveryNeedTick);
-        TEST_FUNCTIONS.register("severaldueneedtimesgiveonetickeach",
-                () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneTickEach);
+        TEST_FUNCTIONS.register("severaldueneedtimesgiveonestep",
+                () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneStep);
+        TEST_FUNCTIONS.register("ahatchlingthatmisseditsthirsttimeslives",
+                () -> DinosaurNeedGameTests::aHatchlingThatMissedItsThirstTimesLives);
         TEST_FUNCTIONS.register("deaddinosaurgetsnodueneedtick",
                 () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
         TEST_FUNCTIONS.register("foodsourcetagsholdtheiranimals",

@@ -45,8 +45,20 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.noTimeout();
     }
 
-    /** Returns whether the food is still there, in the diet of the animal and in its reach. */
-    abstract boolean isFoodInReach(E animal);
+    /**
+     * Returns whether the food is still there, in the diet of the animal and in its reach.
+     *
+     * @param slack what the reach is longer than at the start of a meal, in blocks
+     */
+    abstract boolean isFoodInReach(E animal, double slack);
+
+    /**
+     * Others that hold an animal back at the edge of its reach push it to and fro a little. That
+     * does not end its meal.
+     */
+    private boolean keepsFoodInReach(E animal) {
+        return this.isFoodInReach(animal, WalkToNearestFeeder.STILL_BLOCKS);
+    }
 
     /** Feeds the animal one piece of the food, which is in its reach. */
     abstract void eatPiece(E animal);
@@ -66,7 +78,7 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** This runs before each tick, the one of a bite included, so only food in reach feeds. */
     @Override
     protected boolean shouldKeepRunning(E animal) {
-        if (animal.isInterrupted() || (!this.hasHadEnough && !this.isFoodInReach(animal))) {
+        if (animal.isInterrupted() || (!this.hasHadEnough && !this.keepsFoodInReach(animal))) {
             return false;
         }
         return !animal.isEating() || !this.rounds.isOver(animal.level().getGameTime());
@@ -104,7 +116,7 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private void bite(E animal, long now) {
         this.eatPiece(animal);
-        if (!DinoNeedsUtils.isHungry(animal) || !this.isFoodInReach(animal)) {
+        if (!DinoNeedsUtils.isHungry(animal) || !this.keepsFoodInReach(animal)) {
             this.hasHadEnough = true;
             this.rounds.finish(now);
         }

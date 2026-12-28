@@ -639,12 +639,17 @@ public final class DrinkGameTests {
             EntityType<? extends Dinosaur> type,
             float thirstPercent,
             BlockPos pos) {
+        return WalkScenes.loadDinosaur(helper, type, savedNeeds(thirstPercent), pos);
+    }
+
+    /** The save data of {@link #load}. It names no hunger, so the bar is full after a tick. */
+    static CompoundTag savedNeeds(float thirstPercent) {
         CompoundTag tag = new CompoundTag();
         tag.putInt(DAY_COUNT_KEY, DAY);
         tag.putFloat(THIRST_BAR_KEY, thirstPercent);
         DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, List.of());
         DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, List.of());
-        return WalkScenes.loadDinosaur(helper, type, tag, pos);
+        return tag;
     }
 
     /** {@link #checkIgnoresLava} for an animal that has drunk nothing yet. */

@@ -214,10 +214,7 @@ class VehicleMasksTest {
 
     private static List<ModelFaces.Face> bodyFaces(
             ModelFaces model, Predicate<ModelFaces.Face> filter) {
-        return model.faces().stream()
-                .filter(face -> face.bone().equals("body"))
-                .filter(filter)
-                .toList();
+        return model.bodyFaces().stream().filter(filter).toList();
     }
 
     /** The outer face of the panel ahead of a door, 1.05 blocks from the middle of the Jeep. */

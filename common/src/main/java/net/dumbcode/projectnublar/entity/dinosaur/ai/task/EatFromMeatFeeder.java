@@ -56,7 +56,11 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
      * ({@link FoodWay}).
      */
     public static boolean inReach(Dinosaur dinosaur, BlockPos feeder) {
-        double reach = REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.bodyBox().width()) - 1);
+        return inReach(dinosaur, feeder, 0);
+    }
+
+    private static boolean inReach(Dinosaur dinosaur, BlockPos feeder, double slack) {
+        double reach = REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.bodyBox().width()) - 1) + slack;
         return reaches(dinosaur, feeder, reach * reach);
     }
 
@@ -77,7 +81,7 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
             return false;
         }
         this.feeder = found;
-        return this.isFoodInReach(dinosaur) && (isBeside(dinosaur, pos) || !isOnWalkTo(dinosaur, pos));
+        return this.isFoodInReach(dinosaur, 0) && (isBeside(dinosaur, pos) || !isOnWalkTo(dinosaur, pos));
     }
 
     /** Whether the animal is on its walk to this feeder, which goes to a block beside it. */
@@ -87,10 +91,10 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     }
 
     @Override
-    boolean isFoodInReach(E dinosaur) {
+    boolean isFoodInReach(E dinosaur, double slack) {
         BlockPos pos = this.feeder.getBlockPos();
         return dinosaur.level().getBlockEntity(pos) == this.feeder && this.feeder.holdsFoodFor(dinosaur)
-                && inReach(dinosaur, pos);
+                && inReach(dinosaur, pos, slack);
     }
 
     /**

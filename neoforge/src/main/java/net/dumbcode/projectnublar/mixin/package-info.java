@@ -8,6 +8,9 @@
  * up ({@code VehicleItemPickupMixin}), where they stand after getting out in a portal ({@code
  * VehicleDismountMixin}) and the roof that stops a spear ({@code VehicleStabMixin}).
  *
+ * <p>{@code WeatherRoofMixin} and {@code ClientLevelMixin} keep rain and snow out of a vehicle with
+ * a closed roof.
+ *
  * <p>Seven client hooks belong to the riders of a park vehicle: the camera ({@code CameraMixin}),
  * the wider view in a boost ({@code AbstractClientPlayerMixin}), no empty hand of the game over the
  * steering wheel ({@code ItemInHandRendererMixin}), the drawn rider, who tilts with the seat and

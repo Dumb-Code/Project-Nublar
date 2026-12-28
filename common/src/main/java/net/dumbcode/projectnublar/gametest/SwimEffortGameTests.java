@@ -503,16 +503,19 @@ public final class SwimEffortGameTests {
     }
 
     /**
-     * The bank is about 10 blocks away. Two rounds of the drink clip take 274 ticks, and an animal
-     * that stands still for 200 ticks gives its bank up. Then it looks for no bank for a while.
+     * The nearest bank is 8.5 blocks away. Two rounds of the drink clip take 274 ticks, and an
+     * animal that stands still for 200 ticks gives its bank up. Then it looks for no bank for a
+     * while.
      */
     public static void aTiredThirstySwimmerDoesNotDrinkBeforeItIsOnItsFirstBank(
             GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        SwimLake lake = SwimLake.pit(helper, FIRST, LAST, FIRST, LAST, DEEP);
+        SwimLake lake = SwimLake.pit(helper, 3, 20, FIRST, LAST, DEEP);
         Dinosaur swimmer = lake.dinosaur(EntityInit.VELOCIRAPTOR.get(), 1, MIDDLE, MIDDLE);
-        lake.setStamina(swimmer, TIRED_SHARE);
         helper.startSequence()
+                // The first tick of an animal fills its bars.
+                .thenWaitUntil(() -> lake.assertMode(swimmer, Mode.SWIM))
+                .thenExecute(() -> lake.setStamina(swimmer, TIRED_SHARE))
                 .thenWaitUntil(() -> helper.assertTrue(swimmer.seeksBank(), "it does not look"))
                 .thenExecute(() -> {
                     TestSwimmer.makeThirsty(swimmer, swimmer.blockPosition());

@@ -163,6 +163,10 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                 run.theEyesShineInTheDark(Body.BRACHIOSAURUS, null);
                 run.theEyesOfTheOtherModelsShine();
                 run.glowMarksShowOnTheirBonesOnly();
+            } catch (RuntimeException | AssertionError failure) {
+                // The client can hang while the world closes, and then nobody sees the failure.
+                Constants.LOG.error("Playtest: the scene stopped", failure);
+                throw failure;
             }
             checkModels(scene, log);
             scene.report();

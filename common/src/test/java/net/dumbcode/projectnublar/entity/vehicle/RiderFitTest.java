@@ -61,9 +61,8 @@ class RiderFitTest {
 
     private static Collection<List<ModelFaces.Face>> bodyCubes(
             String name, Predicate<List<ModelFaces.Face>> wanted) throws IOException {
-        return ModelFaces.of(name).faces().stream()
-                .filter(face -> face.bone().equals("body"))
-                .collect(Collectors.groupingBy(ModelFaces.Face::cube))
+        return ModelFaces.of(name).bodyFaces().stream()
+                .collect(Collectors.groupingBy(face -> face.bone() + " " + face.cube()))
                 .values()
                 .stream()
                 .filter(wanted)

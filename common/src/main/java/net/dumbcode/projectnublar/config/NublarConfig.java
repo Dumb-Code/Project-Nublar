@@ -1412,8 +1412,8 @@ public final class NublarConfig {
             fenceSensorScanIntervalTicks = builder
                     .comment("The ticks between two scans of a dinosaur's electric fence",
                             "sensor (20 = once a second). The sensor looks for electric",
-                            "fences within 10 blocks while the animal is starving. A lower",
-                            "value reacts sooner and costs more server time.")
+                            "fences that touch the animal. A lower value reacts sooner and",
+                            "costs more server time.")
                     .defineInRange("fence_sensor_interval_ticks", 20, 1, 200);
             builder.pop();
 

@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.client.vehicle;
 
 import java.util.Objects;
 import java.util.Optional;
+import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.TyreMark;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -12,11 +14,11 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleLimit;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
@@ -33,6 +35,14 @@ class TyreMarkParticle extends VehicleParticle {
     static final int LIFE_TICKS = 200;
 
     private static final Optional<ParticleLimit> LIMITED = Optional.of(LIMIT);
+
+    /**
+     * The pictures: one per tread in the black of the tyre, in the order of the ids of {@code
+     * Tread}, and then one per tread in white, which takes the colour of the ground.
+     */
+    private static final int BLACK_PICTURES = Tread.values().length;
+
+    private static final int LAST_PICTURE = 2 * BLACK_PICTURES - 1;
 
     /** A mark begins with 80 % opacity, in the colours of its picture. */
     private static final int COLOUR = 0xCCFFFFFF;
@@ -103,6 +113,22 @@ class TyreMarkParticle extends VehicleParticle {
                 .rotateX((float) (-Math.PI / 2.0));
     }
 
+    /**
+     * Takes the colour of the ground, on sand, snow and mud.
+     *
+     * @param blocks the blocks of the level
+     * @return whether it did; then it needs its white picture
+     */
+    boolean takeColour(BlockGetter blocks) {
+        BlockState state = blocks.getBlockState(ground);
+        if (!TyreMarkRule.isLoose(GroundKind.of(state))) {
+            return false;
+        }
+        int colour = TyreMarkRule.looseColour(state.getMapColor(blocks, ground).col);
+        setColor(ARGB.redFloat(colour), ARGB.greenFloat(colour), ARGB.blueFloat(colour));
+        return true;
+    }
+
     /** Takes its place among the squares of all vehicles. Without it the square is alone. */
     void takeRoom(TyreMarkRule.Room shared) {
         room = shared;
@@ -129,9 +155,8 @@ class TyreMarkParticle extends VehicleParticle {
      * @param blocks the blocks of the level
      */
     boolean hasGround(BlockGetter blocks) {
-        VoxelShape shape = blocks.getBlockState(ground).getCollisionShape(blocks, ground);
-        double top = shape.max(Direction.Axis.Y, z - ground.getZ(), x - ground.getX());
-        return Math.abs(ground.getY() + top - groundTop) <= SAME_HEIGHT;
+        double top = TyreMarkRule.top(blocks.getBlockState(ground), blocks, ground, x, z);
+        return Math.abs(top - groundTop) <= SAME_HEIGHT;
     }
 
     /**
@@ -171,7 +196,8 @@ class TyreMarkParticle extends VehicleParticle {
     /**
      * Makes the squares of tyre marks.
      *
-     * @param sprites the prints, in the order of the ids of {@code Tread}
+     * @param sprites the prints: the black ones in the order of the ids of {@code Tread}, then the
+     *     white ones
      */
     record Provider(SpriteSet sprites) implements ParticleProvider<TyreMark> {
         /** Binds the pictures. */
@@ -190,9 +216,14 @@ class TyreMarkParticle extends VehicleParticle {
                 double speedY,
                 double speedZ,
                 RandomSource random) {
-            // The game picks a picture by an age: 0 is the first one and 1 of 1 the last one.
-            return new TyreMarkParticle(
-                    level, x, y, z, options, sprites.get(options.tread().id(), 1));
+            // The game picks a picture by an age: 0 is the first one and 3 of 3 the last one.
+            int black = options.tread().id();
+            TyreMarkParticle mark =
+                    new TyreMarkParticle(level, x, y, z, options, sprites.get(black, LAST_PICTURE));
+            if (mark.takeColour(level)) {
+                mark.setSprite(sprites.get(BLACK_PICTURES + black, LAST_PICTURE));
+            }
+            return mark;
         }
     }
 }

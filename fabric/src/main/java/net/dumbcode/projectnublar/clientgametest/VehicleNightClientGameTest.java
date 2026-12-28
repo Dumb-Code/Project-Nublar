@@ -127,10 +127,13 @@ import net.minecraft.world.phys.Vec3;
  * <p><b>From the driver's seat.</b> {@link NightDriverView} draws the same drive as the driver sees
  * it, over his hands and the dashboard: {@code f43_night_jeep_driver_real_light_on}, {@code
  * _driver_real_light_on_rule_off} and {@code _driver_real_light_off}, each 20 views, and for the
- * Jeep {@code _driver_convoy} and {@code _driver_convoy_real_light_off} behind another Jeep with
- * its lights off. {@code _driver_patches} marks the places that the code measures in pink. A fault
- * in every one but {@code _rule_off}: the hood, the dashboard or the hands get lighter or darker
- * from any view to the next. {@code _rule_off} shows the flicker that the rule takes away.
+ * Jeep {@code _driver_convoy} behind another Jeep with its lights off, {@code _driver_three_lit}
+ * behind a third Jeep that has its lights on and no real light, and both with {@code
+ * _real_light_off}. {@code _driver_patches}, {@code _driver_convoy_patches} and {@code
+ * _driver_three_lit_patches} mark the places on the own vehicle and on the road that the code
+ * measures in pink. A fault in every one but {@code _rule_off}: the hood, the dashboard, the hands,
+ * the Jeep ahead or its driver gets lighter or darker from any view to the next. {@code _rule_off}
+ * shows the flicker that the rule takes away.
  *
  * <p>{@link NightTwoVehicles} takes no picture. It logs what the lights key of one Jeep changes on
  * another one.
@@ -187,7 +190,8 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             NightRoads.part(scene, NightVehicle.name(kind) + ": the driver's view", view::sheets);
         }
         NightDriverView jeepView = new NightDriverView(scene, VehicleKind.JEEP);
-        NightRoads.part(scene, "jeep: behind another one", jeepView::convoy);
+        NightRoads.part(scene, "jeep: behind a dark one", jeepView::behindADarkJeep);
+        NightRoads.part(scene, "jeep: behind a third lit one", jeepView::behindAThirdLitJeep);
         NightRoads.part(scene, "two Jeeps", new NightTwoVehicles(scene)::run);
         for (VehicleKind kind : VehicleKind.values()) {
             Looks looks = new Looks(scene, kind);

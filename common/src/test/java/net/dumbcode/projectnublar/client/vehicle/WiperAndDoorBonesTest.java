@@ -13,6 +13,8 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.vehicle.VehicleBonesTest.Drawing;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSeats;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WiperStroke;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.level.biome.Biome;
@@ -345,6 +347,56 @@ class WiperAndDoorBonesTest {
             bones.tick(WiperStroke.Weather.NONE);
         }
         assertDoors(0.0, 70.0, bones, 1.0F);
+    }
+
+    /**
+     * The Jeep has the swing of the truck. Its door is 1.32 blocks long and turns by 70 degrees.
+     */
+    @Test
+    void aJeepDoorIsOpenFourTicksAfterItsEventAndShutAfterTwentyFive() throws IOException {
+        for (String file : JEEPS) {
+            Drawing jeep = new Drawing(VehicleKind.JEEP, file);
+            WiperAndDoorBones bones = new WiperAndDoorBones();
+            draw(jeep, frame(bones, 1.0F));
+            assertPlace(1.05, 1.259, -0.956, rearEdge(jeep, "door_left"));
+            assertPlace(-1.05, 1.259, -0.956, rearEdge(jeep, "door_right"));
+
+            bones.event(null, VehicleEntity.EVENT_DOOR_LEFT);
+            tickAndDraw(jeep, bones, 4);
+            assertPlace(2.292, 1.259, -0.087, rearEdge(jeep, "door_left"));
+            assertPlace(-1.05, 1.259, -0.956, rearEdge(jeep, "door_right"));
+
+            tickAndDraw(jeep, bones, 20);
+            assertTrue(rearEdge(jeep, "door_left").x > 1.06F, "tick 24");
+            tickAndDraw(jeep, bones, 1);
+            assertPlace(1.05, 1.259, -0.956, rearEdge(jeep, "door_left"));
+        }
+    }
+
+    @Test
+    void theRearRiderOpensTheDoorOfHisSide() throws IOException {
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_open");
+        for (int seat = 2; seat < VehicleSpec.JEEP.seats().size(); seat++) {
+            WiperAndDoorBones bones = new WiperAndDoorBones();
+            bones.event(null, VehicleSeats.doorEvent(VehicleSpec.JEEP, seat));
+            tickAndDraw(jeep, bones, 4);
+
+            boolean isLeft = VehicleSpec.JEEP.seats().get(seat).left() > 0.0;
+            assertEquals(isLeft ? 2.292 : 1.05, rearEdge(jeep, "door_left").x, CLOSE);
+            assertEquals(isLeft ? -1.05 : -2.292, rearEdge(jeep, "door_right").x, CLOSE);
+        }
+    }
+
+    private static void tickAndDraw(Drawing drawing, WiperAndDoorBones bones, int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            bones.tick(WiperStroke.Weather.NONE);
+        }
+        draw(drawing, frame(bones, 1.0F));
+    }
+
+    /** The door panel is 15.1 pixels of the file long. */
+    private static Vector3f rearEdge(Drawing jeep, String door) {
+        return jeep.place(door, 0, 0, 15.1 / 16.0);
     }
 
     @Test

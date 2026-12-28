@@ -28,7 +28,10 @@ public final class BodySprings {
     private static final double MAX_NOSE_HEAVY = 0.09;
     private static final double LEAN_PER_SIDE = 0.0044;
     private static final double LEAN_PER_SIDE_HEAVY = 0.009;
-    private static final double MAX_LEAN = 0.073;
+
+    /** 6 degrees: a hard turn on a road leans a Jeep by 5.0 and a truck by 5.7. */
+    private static final double MAX_LEAN = 0.105;
+
     private static final double SINK_PER_KICK = 0.023;
     private static final double LANDING_SPEED = 3.75;
     private static final double LANDING_SPEED_HEAVY = 2.85;

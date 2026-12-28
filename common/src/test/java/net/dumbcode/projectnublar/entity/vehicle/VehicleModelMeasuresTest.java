@@ -19,8 +19,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The places of {@link VehicleSpec} against the exported models and the artist's textures: the
- * seats, the rear lamps and the exhaust. After a new export a test here fails when a place needs a
- * new measure.
+ * seats, the lamps on the roof and at the rear, and the exhaust. After a new export a test here
+ * fails when a place needs a new measure.
  *
  * <p>A {@link Vec3} of this test is a place in the frame of the vehicle: forward, left and up.
  */
@@ -132,13 +132,32 @@ class VehicleModelMeasuresTest {
         assertEquals(new VehicleSpec.Point(-1.0, 0.0, 0.0), VehicleSpec.JEEP.exhaustDirection());
     }
 
+    /** The faces that glow with the headlights and stand higher than the hood are roof lamps. */
+    @ParameterizedTest
+    @CsvSource({"1, jeep_roll_bar", "2, jeep_soft_top", "3, jeep_open"})
+    void theRoofLampsAreWhereTheModelHasThem(int variation, String name) throws IOException {
+        double hood = VehicleSpec.JEEP.topAt(2.0, false);
+        List<Vec3> measured =
+                shining(name, "_lamps_head").stream()
+                        .map(VehicleModelMeasuresTest::middle)
+                        .filter(lamp -> lamp.z > hood)
+                        .sorted((a, b) -> Double.compare(b.y, a.y))
+                        .toList();
+        List<VehicleSpec.Point> lamps = VehicleSpec.JEEP.roofLamps(variation);
+        assertEquals(measured.size(), lamps.size());
+        for (int lamp = 0; lamp < lamps.size(); lamp++) {
+            assertPlace(measured.get(lamp), lamps.get(lamp), MEASURE);
+        }
+    }
+
     /** The lamps of the open Jeep are 0.04 higher than those of the two others. */
     @ParameterizedTest
     @CsvSource({"jeep_roll_bar", "jeep_soft_top", "jeep_open", "truck_fmtv"})
     void theTailLampsOfEachModelAreWhereTheSpecHasThem(String name) throws IOException {
         VehicleSpec spec = name.startsWith("jeep") ? VehicleSpec.JEEP : VehicleSpec.TRUCK;
         List<Vec3> lamps =
-                groups(shining(name)).stream()
+                groups(shining(name, "_lamps_tail").stream().flatMap(List::stream).toList())
+                        .stream()
                         .map(VehicleModelMeasuresTest::middle)
                         .collect(Collectors.toCollection(ArrayList::new));
         assertEquals(spec.tailLamps().size(), lamps.size());
@@ -166,15 +185,23 @@ class VehicleModelMeasuresTest {
                 .toList();
     }
 
-    /** Returns the middle of every pixel of the model that glows with the rear lamps. */
-    private static List<Vec3> shining(String name) throws IOException {
+    /**
+     * Returns the middle of every pixel that glows with some lamps, in one list for each face of
+     * the model that has any.
+     *
+     * @param mask the ending of the mask of the lamps
+     */
+    private static List<List<Vec3>> shining(String name, String mask) throws IOException {
         ModelFaces model = ModelFaces.of(name);
-        BufferedImage mask = ModelFaces.image(name + "_lamps_tail");
-        List<Vec3> places = new ArrayList<>();
+        BufferedImage image = ModelFaces.image(name + mask);
+        List<List<Vec3>> faces = new ArrayList<>();
         for (ModelFaces.Face face : model.faces()) {
-            places.addAll(pixels(model, face, (u, v) -> ARGB.alpha(mask.getRGB(u, v)) > 0));
+            List<Vec3> lit = pixels(model, face, (u, v) -> ARGB.alpha(image.getRGB(u, v)) > 0);
+            if (!lit.isEmpty()) {
+                faces.add(lit);
+            }
         }
-        return places;
+        return faces;
     }
 
     private static List<Vec3> darkPixels(ModelFaces model, ModelFaces.Face face) {

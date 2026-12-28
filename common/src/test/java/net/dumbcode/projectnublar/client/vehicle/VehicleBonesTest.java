@@ -26,6 +26,8 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -571,7 +573,8 @@ class VehicleBonesTest {
         run(motion, standing(), 2, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
         BodyMotion.Tick flight = flying(15.0, -10.0);
         flight.pitchComesLate = true;
-        run(motion, flight, 12, pose -> {});
+        // Three ticks until the pitch is here, and then the nose turns softly up to it.
+        run(motion, flight, 20, pose -> {});
         assertEquals(15.0, motion.pitchDegrees(), 0.01);
         assertEquals(-10.0, motion.rollDegrees(), 0.01);
         jeep.draw(frame(motion, 1.0F));
@@ -713,6 +716,139 @@ class VehicleBonesTest {
         double right = jeep.place("body", 1, 0, 0).y;
         assertTrue(left > right + 0.10, "left " + left + ", right " + right);
         assertPlace(1.69, 1.08, 0.55, jeep.place("wheel_front_left", 0, 0, 0));
+    }
+
+    /**
+     * In a drift the body leans by 6 degrees and the tyres stay where they are. They go up into the
+     * thin plates of the wings then, but never out on top, where a player would see them.
+     */
+    @Test
+    void atSixDegreesNoTyreComesThroughAWingOfTheJeep() throws IOException {
+        for (String file : List.of("jeep_open", "jeep_roll_bar", "jeep_soft_top")) {
+            for (int side = -1; side <= 1; side += 2) {
+                BodyMotion drifts = new BodyMotion();
+                BodyMotion.Tick tick = standing();
+                tick.speed = 28.0;
+                tick.drifting = true;
+                run(drifts, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+                for (int i = 0; i < 40; i++) {
+                    // A pull of 20 blocks per second squared: all that the tyres hold.
+                    tick.heading += side * 20.0 / 28.0 / 20.0;
+                    run(drifts, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+                }
+                assertEquals(6.0, Math.toDegrees(-side * drifts.springs().leanRadians()), 0.05);
+                Drawing jeep = new Drawing(VehicleKind.JEEP, file);
+                EntityRenderState frame = frame(BODY | JEEP_WHEELS | JEEP_SEATS);
+                frame.addGeckolibData(VehicleRenderKeys.BODY_POSE, drifts.drawnPose(1.0F));
+                jeep.draw(frame);
+                assertNoTyreComesThroughAWing(jeep, file);
+            }
+        }
+    }
+
+    private static void assertNoTyreComesThroughAWing(Drawing jeep, String file) {
+        List<Box> wings =
+                Box.of(jeep, "body").stream()
+                        .filter(box -> box.thickness() < 0.1 && box.up().y > 0.4F)
+                        .toList();
+        int touched = 0;
+        for (String wheel :
+                List.of(
+                        "wheel_front_left",
+                        "wheel_front_right",
+                        "wheel_rear_left",
+                        "wheel_rear_right")) {
+            for (Box tyre : Box.of(jeep, wheel)) {
+                for (Box wing : wings) {
+                    if (tyre.meets(wing)) {
+                        touched++;
+                        double above = tyre.most(wing.up()) - wing.most(wing.up());
+                        assertTrue(above < 0.0, file + ", " + wheel + ": " + above);
+                    }
+                }
+            }
+        }
+        assertTrue(touched > 0, "the lean brings the tyres of one side into the wings");
+    }
+
+    /**
+     * A drawn cube of a model.
+     *
+     * @param corners its corners, in the frame of {@link Drawing#place}
+     * @param sides the ways along its three edges, each one block long
+     */
+    private record Box(List<Vector3f> corners, List<Vector3f> sides) {
+        /** Returns the cubes of a bone where they were drawn. */
+        static List<Box> of(Drawing drawing, String bone) {
+            List<Box> boxes = new ArrayList<>();
+            for (var cube : ((CuboidGeoBone) drawing.exported(bone)).cubes) {
+                PoseStack turned = new PoseStack();
+                cube.translateToPivotPoint(turned);
+                cube.rotate(turned);
+                cube.translateAwayFromPivotPoint(turned);
+                Matrix4f place = new Matrix4f(drawing.pose(bone)).mul(turned.last().pose());
+                List<Vector3f> corners = new ArrayList<>();
+                for (var quad : cube.quads()) {
+                    for (int i = 0; quad != null && i < quad.vertices().length; i++) {
+                        var corner = quad.vertices()[i];
+                        corners.add(
+                                place.transformPosition(
+                                        corner.posX(),
+                                        corner.posY(),
+                                        corner.posZ(),
+                                        new Vector3f()));
+                    }
+                }
+                List<Vector3f> sides =
+                        List.of(
+                                place.transformDirection(1, 0, 0, new Vector3f()).normalize(),
+                                place.transformDirection(0, 1, 0, new Vector3f()).normalize(),
+                                place.transformDirection(0, 0, 1, new Vector3f()).normalize());
+                boxes.add(new Box(corners, sides));
+            }
+            return boxes;
+        }
+
+        /** Returns how far it reaches along a way. */
+        double most(Vector3f way) {
+            return corners.stream().mapToDouble(corner -> corner.dot(way)).max().orElseThrow();
+        }
+
+        private double size(Vector3f way) {
+            return most(way) + most(new Vector3f(way).negate());
+        }
+
+        /**
+         * Returns the way out of the top of a plate: the one of its own three that goes up most.
+         */
+        Vector3f up() {
+            return Collections.max(sides, Comparator.comparingDouble(side -> side.y));
+        }
+
+        /** Returns its size along {@link #up}. */
+        double thickness() {
+            return size(up());
+        }
+
+        /** Returns whether two boxes overlap: no plane goes between them. */
+        boolean meets(Box other) {
+            List<Vector3f> ways = new ArrayList<>(sides);
+            ways.addAll(other.sides);
+            for (Vector3f side : sides) {
+                for (Vector3f otherSide : other.sides) {
+                    Vector3f across = new Vector3f(side).cross(otherSide);
+                    if (across.length() > 1.0E-3F) {
+                        ways.add(across.normalize());
+                    }
+                }
+            }
+            return ways.stream()
+                    .allMatch(way -> {
+                        Vector3f back = new Vector3f(way).negate();
+                        return most(way) + other.most(back) > 1.0E-3
+                                && other.most(way) + most(back) > 1.0E-3;
+                    });
+        }
     }
 
     @Test

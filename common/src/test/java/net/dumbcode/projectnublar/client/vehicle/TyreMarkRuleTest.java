@@ -5,21 +5,34 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.TyreMark;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.minecraft.client.Camera;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -27,9 +40,45 @@ import org.junit.jupiter.api.Test;
 class TyreMarkRuleTest {
     private static final double CLOSE = 1.0E-4;
 
+    private static Map<TagKey<Block>, List<Holder<Block>>> tagsBefore = Map.of();
+
+    /** Binds the kinds of ground, because a unit test loads no data pack. */
     @BeforeAll
-    static void bootstrap() {
+    static void bindTheGround() {
         TestBootstrap.ensure();
+        tagsBefore =
+                BuiltInRegistries.BLOCK
+                        .getTags()
+                        .collect(
+                                Collectors.toMap(
+                                        HolderSet.Named::key, tag -> tag.stream().toList()));
+        var tags = new HashMap<>(tagsBefore);
+        tags.put(
+                VehicleInit.GROUND_SAND,
+                List.of(
+                        holder(Blocks.SAND),
+                        holder(Blocks.RED_SAND),
+                        holder(Blocks.SNOW),
+                        holder(Blocks.SNOW_BLOCK)));
+        tags.put(VehicleInit.GROUND_MUD, List.of(holder(Blocks.MUD)));
+        tags.put(VehicleInit.GROUND_ROAD, List.of(holder(Blocks.STONE), holder(Blocks.OAK_PLANKS)));
+        tags.put(VehicleInit.GROUND_DIRT, List.of(holder(Blocks.DIRT), holder(Blocks.MUD)));
+        bindTags(tags);
+    }
+
+    @AfterAll
+    static void putTheTagsBack() {
+        bindTags(tagsBefore);
+    }
+
+    private static Holder<Block> holder(Block block) {
+        return BuiltInRegistries.BLOCK.wrapAsHolder(block);
+    }
+
+    private static void bindTags(Map<TagKey<Block>, List<Holder<Block>>> tags) {
+        BuiltInRegistries.BLOCK
+                .prepareTagReload(new TagLoader.LoadResult<>(Registries.BLOCK, tags))
+                .apply();
     }
 
     @Test
@@ -62,14 +111,95 @@ class TyreMarkRuleTest {
         assertFalse(TyreMarkRule.marks(CarModel.DRIFT_LEFT | CarModel.AIR, true));
     }
 
+    /** The four causes of a mark, as on a road: a brake locks every wheel, the rest the rear. */
     @Test
-    void noMarksOnSandMudOrIce() {
-        assertTrue(TyreMarkRule.takesMarks(GroundKind.ROAD));
-        assertTrue(TyreMarkRule.takesMarks(GroundKind.GRASS));
-        assertTrue(TyreMarkRule.takesMarks(GroundKind.DIRT));
-        assertFalse(TyreMarkRule.takesMarks(GroundKind.SAND));
-        assertFalse(TyreMarkRule.takesMarks(GroundKind.MUD));
-        assertFalse(TyreMarkRule.takesMarks(GroundKind.ICE));
+    void sandAndMudTakeAMarkFromAHardBrakeADriftAndABurnout() {
+        int hardBrake = CarModel.BRAKING | CarModel.HARD_BRAKE;
+        int handbrake = CarModel.BRAKING | CarModel.WHEELS_LOCKED;
+        for (GroundKind ground : List.of(GroundKind.SAND, GroundKind.MUD)) {
+            for (int flags :
+                    new int[] {hardBrake, handbrake, CarModel.DRIFT_LEFT, CarModel.BURNOUT}) {
+                List<TestDrive.Mark> marks = marksOn(ground, flags);
+                assertFalse(marks.isEmpty(), ground + ", bits " + flags);
+                assertEquals(marksOn(GroundKind.ROAD, flags), marks, ground + ", bits " + flags);
+            }
+        }
+    }
+
+    @Test
+    void iceTakesNone() {
+        int all = CarModel.HARD_BRAKE | CarModel.DRIFT_LEFT | CarModel.BURNOUT;
+        assertTrue(marksOn(GroundKind.ICE, all).isEmpty());
+    }
+
+    @Test
+    void aCarThatOnlyRollsOnSandLeavesNone() {
+        for (int flags : new int[] {0, CarModel.GAS, CarModel.GAS | CarModel.BOOST}) {
+            assertTrue(marksOn(GroundKind.SAND, flags).isEmpty(), "bits " + flags);
+        }
+        assertTrue(marksOn(GroundKind.MUD, CarModel.BRAKING).isEmpty(), "a gentle brake");
+    }
+
+    /** Returns the marks of a Jeep that goes 10 blocks. */
+    private static List<TestDrive.Mark> marksOn(GroundKind ground, int flags) {
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
+        drive.floor.ground = ground;
+        drive.tick.flags = flags;
+        drive.go(1.0, 10);
+        return drive.marks;
+    }
+
+    @Test
+    void aMarkOnSandHasTheColourOfItsBlockAndOneOnSnowIsNotSandColoured() {
+        // 60 % of the colours on a map: 247 233 163, 216 127 51, 255 255 255 and 87 92 92.
+        assertEquals(0x948B61, colourOn(Blocks.SAND.defaultBlockState()));
+        assertEquals(0x814C1E, colourOn(Blocks.RED_SAND.defaultBlockState()));
+        assertEquals(0x999999, colourOn(Blocks.SNOW_BLOCK.defaultBlockState()));
+        assertEquals(0x343737, colourOn(Blocks.MUD.defaultBlockState()));
+    }
+
+    @Test
+    void aMarkOnRoadIsAsBefore() {
+        for (Block block :
+                List.of(Blocks.STONE, Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.OAK_PLANKS)) {
+            assertEquals(0xFFFFFF, colourOn(block.defaultBlockState()), "its picture is black");
+        }
+    }
+
+    /** Returns the colour with which a mark on a block shows its picture. */
+    private static int colourOn(BlockState block) {
+        TestMark mark = TestMark.on(64.0);
+        mark.blocks.put(5, 63, 0, block);
+        boolean isWhitePicture = mark.takeColour(mark.blocks);
+        SmokeRuleTest.Quad quad = mark.draw(0.0F);
+        assertEquals(isWhitePicture, quad.rgb() != 0xFFFFFF);
+        assertEquals(0.8, quad.opacity(), 0.005);
+        return quad.rgb();
+    }
+
+    /** A car sinks into snow and mud, but its marks must not lie inside the block. */
+    @Test
+    void aMarkOnMudAndOnThinSnowLiesOnWhatAPlayerSees() {
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        assertMarkTop(64.0, 64.0, Blocks.SAND.defaultBlockState(), null);
+        assertMarkTop(63.875, 64.0, Blocks.MUD.defaultBlockState(), null);
+        assertMarkTop(64.0, 64.125, Blocks.GRASS_BLOCK.defaultBlockState(), snow);
+        BlockState carpet = Blocks.CARPET.pick(DyeColor.RED).defaultBlockState();
+        assertMarkTop(64.0625, 64.0625, Blocks.SAND.defaultBlockState(), carpet);
+    }
+
+    private static void assertMarkTop(
+            double wheel, double mark, BlockState block, @Nullable BlockState above) {
+        TestMark square = TestMark.on(mark);
+        square.blocks.put(5, 63, 0, block);
+        if (above != null) {
+            square.blocks.put(5, 64, 0, above);
+        }
+        EffectState.Ground ground = square.blocks.ground();
+        assertTrue(ground.find(5.6, wheel, 0.3));
+        assertEquals(wheel, ground.top, CLOSE);
+        assertEquals(mark, ground.markTop(), CLOSE);
+        assertTrue(square.hasGround(), "it stays there");
     }
 
     @Test

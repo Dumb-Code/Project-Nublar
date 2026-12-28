@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -33,10 +34,17 @@ class BodyLightTest {
     /** The way of a Jeep at top speed in that time, and what its headlights reach beyond. */
     private static final double LONGEST_DRIVE = 310.0;
 
-    /** The two cars. */
+    /** The cars. */
     private static final int A = 1;
 
     private static final int B = 2;
+    private static final int C = 3;
+
+    /** The light of a beam stays on a car for so many ticks after it has stopped or left it. */
+    private static final int BEAM_TICKS = 20;
+
+    /** The eyes of a driver are this far above the cushion of his seat, in blocks. */
+    private static final double DRIVER_EYE_UP = 1.02;
 
     /** The road is this wide to each side of its middle, and lamps stand one block beside it. */
     private static final int HALF_WIDTH = 2;
@@ -178,17 +186,33 @@ class BodyLightTest {
         }
 
         /** The car has its lights on in this tick. */
-        void shine(HeadlightField field) {
-            LightCellsTest.note(field, id, spec, x, y, z, yaw).pitch = pitch;
+        LightCells.Car shine(HeadlightField field) {
+            LightCells.Car car = LightCellsTest.note(field, id, spec, x, y, z, yaw);
+            car.pitch = pitch;
+            return car;
         }
 
         /** Returns the block in which the game looks for the light of the car in a frame. */
         BlockPos probe(int frame) {
+            return place(frame, 0.0, 0.0, eyeUp);
+        }
+
+        /** Returns the same block for the driver. */
+        BlockPos driverProbe(int frame) {
+            VehicleSpec.Point seat = spec.seats().getFirst();
+            return place(
+                    frame,
+                    VehicleSpec.offsetX(seat.forward(), seat.left(), yaw),
+                    VehicleSpec.offsetZ(seat.forward(), seat.left(), yaw),
+                    seat.up() + DRIVER_EYE_UP);
+        }
+
+        private BlockPos place(int frame, double east, double south, double up) {
             double part = (double) frame / FRAMES_PER_TICK;
             return BlockPos.containing(
-                    Mth.lerp(part, oldX, x),
-                    Mth.lerp(part, oldY, y) + eyeUp,
-                    Mth.lerp(part, oldZ, z));
+                    Mth.lerp(part, oldX, x) + east,
+                    Mth.lerp(part, oldY, y) + up,
+                    Mth.lerp(part, oldZ, z) + south);
         }
     }
 
@@ -200,6 +224,7 @@ class BodyLightTest {
         private final LightWorld twin = new LightWorld();
         private boolean realLight = true;
         private boolean softLight = true;
+        private int tick;
 
         Night(Route route, double end) {
             this.route = route;
@@ -224,6 +249,7 @@ class BodyLightTest {
         }
 
         void step() {
+            tick++;
             field.step(world, world, 4, realLight, softLight);
         }
 
@@ -238,16 +264,92 @@ class BodyLightTest {
 
         int drawn(TestCar car, int frame) {
             BlockPos probe = car.probe(frame);
-            return BodyLight.drawn(
-                    car.held,
-                    probe,
-                    world.light(probe),
-                    field.strongestAt(probe),
-                    field.glowOf(car.id));
+            return car.held.onBody(field, car.id, tick, probe, world.light(probe));
+        }
+
+        /** Returns the light on the driver, after {@link #drawn} of the same frame. */
+        int drawnOnDriver(TestCar car, int frame) {
+            return car.held.onRider(world.light(car.driverProbe(frame)));
         }
 
         int glow() {
             return LightCells.level(0, softLight);
+        }
+    }
+
+    /**
+     * Looks at a car in every frame, and counts how often its light and that of its driver change.
+     * Neither of them is ever darker than the world is at the car.
+     */
+    private static final class Watch {
+        private final Night night;
+        private final TestCar car;
+        private int body = -1;
+        private int bodyChanges;
+        private int bodyRises;
+        private int driver = -1;
+        private int driverChanges;
+        private int found = -1;
+        private int foundChanges;
+        private int foundOnDriver = -1;
+        private int foundOnDriverChanges;
+        private int mostOwnShare;
+
+        Watch(Night night, TestCar car) {
+            this.night = night;
+            this.car = car;
+        }
+
+        /** Looks at the frames of a tick. */
+        void look() {
+            for (int frame = 0; frame < FRAMES_PER_TICK; frame++) {
+                look(frame);
+            }
+        }
+
+        private void look(int frame) {
+            int nowFound = night.found(car, frame);
+            int nowOnDriver = night.world.light(car.driverProbe(frame));
+            int nowBody = night.drawn(car, frame);
+            int nowDriver = night.drawnOnDriver(car, frame);
+            int twin = night.twin(car, frame);
+            assertTrue(nowBody >= twin, () -> this + " is darker than the world: " + twin);
+            if (body >= 0) {
+                bodyChanges += nowBody == body ? 0 : 1;
+                bodyRises += nowBody > body ? 1 : 0;
+                driverChanges += nowDriver == driver ? 0 : 1;
+                foundChanges += nowFound == found ? 0 : 1;
+                foundOnDriverChanges += nowOnDriver == foundOnDriver ? 0 : 1;
+            }
+            body = nowBody;
+            driver = nowDriver;
+            found = nowFound;
+            foundOnDriver = nowOnDriver;
+            mostOwnShare = Math.max(mostOwnShare, nowFound - twin);
+        }
+
+        /** With no rule the car and its driver would flicker here. */
+        void requireFlickerWithNoRule() {
+            assertTrue(foundChanges > 10 && foundOnDriverChanges > 10, toString());
+        }
+
+        void assertChanges(int most) {
+            assertTrue(bodyChanges <= most && driverChanges <= most, toString());
+        }
+
+        @Override
+        public String toString() {
+            return "car %d at x %.1f, z %.1f: light %d, changes %d (up %d), driver %d, no rule %d, %d"
+                    .formatted(
+                            car.id,
+                            car.x,
+                            car.z,
+                            body,
+                            bodyChanges,
+                            bodyRises,
+                            driverChanges,
+                            foundChanges,
+                            foundOnDriverChanges);
         }
     }
 
@@ -260,7 +362,9 @@ class BodyLightTest {
             double speed,
             boolean softLight,
             int foundChanges,
-            int drawnChanges,
+            int foundOnDriverChanges,
+            int bodyChanges,
+            int driverChanges,
             int mostOwnShare) {}
 
     private static double[] speeds(VehicleKind kind) {
@@ -281,31 +385,27 @@ class BodyLightTest {
     /** Drives a car down a dark road. The road is dark again afterwards. */
     private static Run run(Night night, VehicleKind kind, double speed, boolean softLight) {
         night.softLight = softLight;
-        TestCar car = new TestCar(A, kind).at(night.route, 0.0);
-        int foundBefore = -1;
-        int drawnBefore = -1;
-        int foundChanges = 0;
-        int drawnChanges = 0;
-        int mostOwnShare = 0;
+        TestCar car = car(A, kind).at(night.route, 0.0);
+        Watch watch = new Watch(night, car);
         for (int tick = 0; tick < TICKS; tick++) {
             car.drive(night.route, way(night.route.road(), car.spec, speed, tick));
             car.shine(night.field);
             night.step();
-            for (int frame = 0; frame < FRAMES_PER_TICK; frame++) {
-                int found = night.found(car, frame);
-                int drawn = night.drawn(car, frame);
-                foundChanges += foundBefore >= 0 && found != foundBefore ? 1 : 0;
-                drawnChanges += drawnBefore >= 0 && drawn != drawnBefore ? 1 : 0;
-                mostOwnShare = Math.max(mostOwnShare, found - night.twin(car, frame));
-                foundBefore = found;
-                drawnBefore = drawn;
-            }
+            watch.look();
         }
         // The car is gone, and its cells with it.
         night.step();
         assertEquals(0, night.found(car, 0), "the road is not dark again");
         return new Run(
-                kind, night.route, speed, softLight, foundChanges, drawnChanges, mostOwnShare);
+                kind,
+                night.route,
+                speed,
+                softLight,
+                watch.foundChanges,
+                watch.foundOnDriverChanges,
+                watch.bodyChanges,
+                watch.driverChanges,
+                watch.mostOwnShare);
     }
 
     /** Every drive on a dark road: both kinds, 8 headings, 3 speeds, each road, both settings. */
@@ -331,6 +431,9 @@ class BodyLightTest {
         for (Run run : darkRuns) {
             if (run.route().road() == Road.FLAT && run.speed() == speeds(run.kind())[2]) {
                 assertTrue(run.foundChanges() > 0, run.toString());
+                // On a slanting way the driver is too far from the cells for the weak ones.
+                boolean isStraight = run.route().yaw() % 90.0F == 0.0F;
+                assertTrue(!isStraight || run.foundOnDriverChanges() > 0, run.toString());
             }
         }
     }
@@ -338,7 +441,8 @@ class BodyLightTest {
     @Test
     void theBodyKeepsOneLightOnADarkRoad() {
         for (Run run : darkRuns) {
-            assertEquals(0, run.drawnChanges(), run.toString());
+            assertEquals(0, run.bodyChanges(), run.toString());
+            assertEquals(0, run.driverChanges(), run.toString());
         }
     }
 
@@ -364,7 +468,7 @@ class BodyLightTest {
             Night night = new Night(Route.of(Road.FLAT, 0.0F), 60.0);
             night.lampBeside(20.0, 15);
             int[] brighter = {0};
-            TestCar car = new TestCar(A, kind).at(night.route, 0.0);
+            TestCar car = car(A, kind).at(night.route, 0.0);
             for (int tick = 0; tick < 100; tick++) {
                 car.drive(night.route, 0.4 * tick);
                 car.shine(night.field);
@@ -389,7 +493,7 @@ class BodyLightTest {
                     night.lampBeside(way, 3);
                     night.lampBeside(way + 6.0, 14);
                 }
-                TestCar car = new TestCar(A, kind).at(night.route, 0.0);
+                TestCar car = car(A, kind).at(night.route, 0.0);
                 for (int tick = 0; tick < 50; tick++) {
                     car.drive(night.route, tick);
                     if (tick % 20 < 10) {
@@ -402,16 +506,32 @@ class BodyLightTest {
         }
     }
 
+    /** The light of a beam stays for a moment, but only that of another car. */
+    @Test
+    void aDrivingCarThatPutsItsLightsOutIsDarkAtOnce() {
+        Night night = new Night(Route.of(Road.FLAT, 0.0F), 60.0);
+        TestCar car = car(A, VehicleKind.JEEP).at(night.route, 0.0);
+        for (int tick = 0; tick < 20; tick++) {
+            car.drive(night.route, 1.4 * tick);
+            boolean hasLights = tick < 10;
+            if (hasLights) {
+                car.shine(night.field);
+            }
+            night.step();
+            eachFrame(frame -> assertEquals(hasLights ? night.glow() : 0, night.drawn(car, frame)));
+        }
+    }
+
     @Test
     void withItsLightsOffAndNoOtherCarNearNothingChanges() {
         for (boolean lightsOn : new boolean[] {true, false}) {
             Night night = new Night(Route.of(Road.KERB, 0.0F), 60.0);
             // The switch in the settings is off, or the lights of the car are.
             night.realLight = !lightsOn;
-            TestCar far = new TestCar(B, VehicleKind.TRUCK).at(night.route, -60.0);
+            TestCar far = car(B, VehicleKind.TRUCK).at(night.route, -60.0);
             night.lampBeside(10.0, 3);
             night.lampBeside(25.0, 12);
-            TestCar car = new TestCar(A, VehicleKind.JEEP).at(night.route, 0.0);
+            TestCar car = car(A, VehicleKind.JEEP).at(night.route, 0.0);
             for (int tick = 0; tick < 100; tick++) {
                 car.drive(night.route, 0.5 * tick);
                 far.shine(night.field);
@@ -426,17 +546,20 @@ class BodyLightTest {
 
     // ---- The car in the beam of another one ----
 
-    /** Car B stands 8 blocks ahead of car A, in the dark and with a little light of a lamp. */
+    /**
+     * Car B stands 8 blocks ahead of car A with its lights off, in the dark and with a little light
+     * of a lamp. Car A switches its lights twice and then drives past.
+     */
     @Test
     void theBeamOfAnotherCarDoesNotLightAParkedOne() {
         for (int lampLight : new int[] {0, 3}) {
             for (Road road : List.of(Road.FLAT, Road.KERB, Road.HILL)) {
                 Night night = new Night(Route.of(road, 0.0F), 70.0);
-                TestCar b = new TestCar(B, VehicleKind.JEEP).at(night.route, 30.0);
+                TestCar b = car(B, VehicleKind.JEEP).at(night.route, 30.0);
                 if (lampLight > 0) {
                     night.lamp(b.probe(0).east(), lampLight + 1);
                 }
-                TestCar a = new TestCar(A, VehicleKind.JEEP).at(night.route, 22.0);
+                TestCar a = car(A, VehicleKind.JEEP).at(night.route, 22.0);
                 int[] inBeam = {0};
                 for (int tick = 0; tick < 80; tick++) {
                     if (tick / 20 % 2 == 1) {
@@ -459,8 +582,8 @@ class BodyLightTest {
     @Test
     void aVehicleFirstSeenInsideABeamOnlyGetsDarker() {
         Night night = new Night(Route.of(Road.FLAT, 0.0F), 80.0);
-        TestCar b = new TestCar(B, VehicleKind.TRUCK).at(night.route, 40.0);
-        TestCar a = new TestCar(A, VehicleKind.JEEP).at(night.route, 20.0);
+        TestCar b = car(B, VehicleKind.TRUCK).at(night.route, 40.0);
+        TestCar a = car(A, VehicleKind.JEEP).at(night.route, 20.0);
         int[] before = {-1};
         for (int tick = 0; tick <= 100; tick++) {
             a.drive(night.route, 20.0 + 0.4 * tick);
@@ -480,7 +603,10 @@ class BodyLightTest {
         }
     }
 
-    /** Car B drives across the beam of car A, from the dark to a lamp. */
+    /**
+     * Car B drives across the beam of car A, from the dark to a lamp. In the beam it is as bright
+     * as the beam or as the lamp makes it, outside of it as the lamp makes it.
+     */
     @Test
     void aVehicleThatDrivesIntoLampLightInsideABeamIsNeverBelowTheReference() {
         for (VehicleKind kind : VehicleKind.values()) {
@@ -498,26 +624,19 @@ class BodyLightTest {
         night.lay(across, 50.0);
         BlockPos lamp = across.block(34.0, HALF_WIDTH + 1.0, 1 + road.blocks(34.0));
         night.lamp(lamp, 12);
-        TestCar a = new TestCar(A, VehicleKind.JEEP).at(night.route, 0.0);
-        TestCar b = new TestCar(B, kind).at(across, 14.0);
-        int before = 0;
-        BlockPos probeBefore = b.probe(0);
+        TestCar a = car(A, VehicleKind.JEEP).at(night.route, 0.0);
+        TestCar b = car(B, kind).at(across, 14.0);
         int mostTwin = 0;
         for (double way = 14.0; way <= 34.0; way += speed / TICKS_PER_SECOND) {
             b.drive(across, way);
             a.shine(night.field);
             night.step();
             for (int frame = 0; frame < FRAMES_PER_TICK; frame++) {
-                String when = kind + " on " + road + " at " + way;
                 int drawn = night.drawn(b, frame);
                 int twin = night.twin(b, frame);
-                int blocks = b.probe(frame).distManhattan(probeBefore);
-                assertTrue(drawn >= twin, () -> when + " is too dark: " + drawn);
                 assertTrue(
-                        drawn <= before + blocks,
-                        when + " gets lighter from " + before + " to " + drawn);
-                before = drawn;
-                probeBefore = b.probe(frame);
+                        drawn == twin || drawn == Math.max(twin, night.glow()),
+                        kind + " on " + road + " at " + way + ": " + drawn + " beside " + twin);
                 mostTwin = Math.max(mostTwin, twin);
             }
         }
@@ -532,8 +651,8 @@ class BodyLightTest {
             Night alone = new Night(night.route, 50.0);
             night.softLight = softLight;
             alone.softLight = softLight;
-            TestCar a = new TestCar(A, VehicleKind.JEEP).at(night.route, 0.0);
-            TestCar b = new TestCar(B, VehicleKind.JEEP).at(night.route, 8.0);
+            TestCar a = car(A, VehicleKind.JEEP).at(night.route, 0.0);
+            TestCar b = car(B, VehicleKind.JEEP).at(night.route, 8.0);
             night.step();
             assertDrawnAsTwin(night, b);
             for (int tick = 0; tick < 60; tick++) {
@@ -555,7 +674,143 @@ class BodyLightTest {
         }
     }
 
+    // ---- Cars that drive together ----
+
+    /** Only the two nearest cars have the real light. Car C drives in the beam of car B. */
+    @Test
+    void ofThreeLitCarsInALineEachKeepsItsLight() {
+        Night night = new Night(Route.of(Road.FLAT, 0.0F), 240.0);
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (double speed : new double[] {speeds(kind)[0], speeds(kind)[2]}) {
+                for (boolean softLight : new boolean[] {true, false}) {
+                    night.softLight = softLight;
+                    List<TestCar> cars = List.of(car(A, kind), car(B, kind), car(C, kind));
+                    List<Watch> watches = cars.stream().map(car -> new Watch(night, car)).toList();
+                    LightCells.Car last = null;
+                    for (int tick = 0; tick < 120; tick++) {
+                        for (int place = 0; place < cars.size(); place++) {
+                            TestCar car = cars.get(place);
+                            double way = 12.0 * place + speed / TICKS_PER_SECOND * tick;
+                            car.drive(night.route, way);
+                            last = car.shine(night.field);
+                            last.distance = 12.0 * place;
+                        }
+                        night.step();
+                        assertFalse(last.hasRealLight);
+                        watches.forEach(Watch::look);
+                    }
+                    watches.getLast().requireFlickerWithNoRule();
+                    watches.forEach(watch -> watch.assertChanges(0));
+                    night.step();
+                }
+            }
+        }
+    }
+
+    /**
+     * Car B has its lights off and is first seen in the dark. When both drive off, it takes on the
+     * light of the beam, once. The largest distance is at the end of the beam, whose cells come and
+     * go there.
+     */
+    @Test
+    void aCarWithItsLightsOffAheadOfALitOneKeepsItsLight() {
+        Night night = new Night(Route.of(Road.FLAT, 0.0F), 240.0);
+        for (double gap : new double[] {8.0, 12.0, 20.0, 26.0, 28.0}) {
+            for (double speed : new double[] {4.0, 14.0, 28.0}) {
+                for (boolean softLight : new boolean[] {true, false}) {
+                    night.softLight = softLight;
+                    TestCar a = car(A, VehicleKind.JEEP).at(night.route, 0.0);
+                    TestCar b = car(B, VehicleKind.JEEP).at(night.route, gap);
+                    Watch watch = new Watch(night, b);
+                    watch.look();
+                    for (int tick = 0; tick < 120; tick++) {
+                        double way = speed / TICKS_PER_SECOND * tick;
+                        a.drive(night.route, way);
+                        b.drive(night.route, gap + way);
+                        a.shine(night.field);
+                        night.step();
+                        watch.look();
+                    }
+                    if (gap == 12.0) {
+                        watch.requireFlickerWithNoRule();
+                        assertEquals(night.glow(), watch.body, watch.toString());
+                    }
+                    watch.assertChanges(1);
+                    night.step();
+                }
+            }
+        }
+    }
+
+    /** Car B comes toward car A on the other side of the road. */
+    @Test
+    void whenTwoCarsMeetTheirLightDoesNotFlicker() {
+        Night night = new Night(Route.of(Road.FLAT, 0.0F), 140.0);
+        Route other =
+                new Route(Road.FLAT, 180.0F, night.route.x(120.0, 4.0), night.route.z(120.0, 4.0));
+        night.lay(other, 140.0);
+        for (double speed : new double[] {4.0, 14.0, 28.0}) {
+            for (boolean softLight : new boolean[] {true, false}) {
+                for (boolean bothLit : new boolean[] {true, false}) {
+                    night.softLight = softLight;
+                    TestCar a = car(A, VehicleKind.JEEP);
+                    TestCar b = car(B, VehicleKind.TRUCK);
+                    Watch first = new Watch(night, a);
+                    Watch second = new Watch(night, b);
+                    double step = speed / TICKS_PER_SECOND;
+                    for (double way = 25.0; way < 95.0; way += step) {
+                        a.drive(night.route, way);
+                        b.drive(other, way);
+                        a.shine(night.field);
+                        if (bothLit) {
+                            b.shine(night.field);
+                        }
+                        night.step();
+                        first.look();
+                        second.look();
+                    }
+                    first.assertChanges(0);
+                    // With its lights off it gets as light as the beam once, and dark again once.
+                    second.assertChanges(bothLit ? 0 : 2);
+                    assertEquals(bothLit ? 0 : 1, second.bodyRises, second.toString());
+                    night.step();
+                }
+            }
+        }
+    }
+
+    /** Car B stops in the beam of car A, which then drives past it. */
+    @Test
+    void aCarThatHasStoppedInABeamOnlyGetsDarker() {
+        Night night = new Night(Route.of(Road.FLAT, 0.0F), 120.0);
+        TestCar a = car(A, VehicleKind.JEEP);
+        TestCar b = car(B, VehicleKind.JEEP);
+        for (int tick = 0; tick < 20; tick++) {
+            a.drive(night.route, tick);
+            b.drive(night.route, 12.0 + tick);
+            a.shine(night.field);
+            night.step();
+            assertTrue(night.drawn(b, 0) >= night.twin(b, 0));
+        }
+        Watch watch = new Watch(night, b);
+        for (int tick = 0; tick < 100; tick++) {
+            a.drive(night.route, 19.0 + Math.max(0, tick - 2 * BEAM_TICKS));
+            b.drive(night.route, 31.0);
+            a.shine(night.field);
+            night.step();
+            watch.look();
+            boolean isStillBright = tick < BEAM_TICKS - 1;
+            assertTrue(!isStillBright || watch.body == night.glow(), watch.toString());
+        }
+        assertEquals(0, watch.bodyRises, watch.toString());
+        assertEquals(0, watch.body, "the beam is gone");
+    }
+
     // ---- Help ----
+
+    private static TestCar car(int id, VehicleKind kind) {
+        return new TestCar(id, kind);
+    }
 
     private static void eachFrame(IntConsumer look) {
         for (int frame = 0; frame < FRAMES_PER_TICK; frame++) {
@@ -571,9 +826,16 @@ class BodyLightTest {
         });
     }
 
-    /** Returns 1 when the light engine gives the car more light than the world does, else 0. */
+    /**
+     * Requires that the car and its driver have the light of the world.
+     *
+     * @return 1 when the light engine gives the car more light than that, else 0
+     */
     private static int assertDrawnAsTwin(Night night, TestCar car) {
-        eachFrame(frame -> assertEquals(night.twin(car, frame), night.drawn(car, frame)));
+        eachFrame(frame -> {
+            assertEquals(night.twin(car, frame), night.drawn(car, frame));
+            assertEquals(night.twin(car, frame), night.drawnOnDriver(car, frame));
+        });
         return night.found(car, 0) > night.twin(car, 0) ? 1 : 0;
     }
 }

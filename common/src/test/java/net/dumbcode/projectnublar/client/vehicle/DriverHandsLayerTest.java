@@ -27,8 +27,12 @@ import org.junit.jupiter.api.Test;
 class DriverHandsLayerTest {
     private static final double CLOSE = 0.01;
 
-    /** An arm as it is drawn: x to the left of the vehicle's place, y up, z ahead of it. */
-    private record Arm(Vector3f shoulder, Vector3f hand) {}
+    /**
+     * An arm as it is drawn: x to the left of the vehicle's place, y up, z ahead of it.
+     *
+     * @param size how large each axis of the arm is against the arm of a player
+     */
+    private record Arm(Vector3f shoulder, Vector3f hand, Vector3f size) {}
 
     @BeforeAll
     static void bootstrap() {
@@ -73,6 +77,35 @@ class DriverHandsLayerTest {
         List<Arm> right = jeep(-1.0F);
         assertPoint(0.683, 1.917, -0.038, right.get(0).hand());
         assertPoint(0.374, 1.779, -0.038, right.get(1).hand());
+    }
+
+    @Test
+    void theArmsAre73PercentThickInAJeepAnd70InTheTruck() throws IOException {
+        for (PlayerModelType type : PlayerModelType.values()) {
+            assertThick(0.73, arms(VehicleKind.JEEP, "jeep_roll_bar", type, 0.0F, true, true));
+            assertThick(0.73, arms(VehicleKind.JEEP, "jeep_soft_top", type, 0.0F, true, true));
+            assertThick(0.73, arms(VehicleKind.JEEP, "jeep_open", type, 0.0F, true, true));
+            assertThick(0.70, arms(VehicleKind.TRUCK, "truck_fmtv", type, 0.0F, true, true));
+        }
+    }
+
+    /** The arms get longer and shorter with the wheel, but no thicker and no thinner. */
+    @Test
+    void theWidthIsTheSameAtFullLock() throws IOException {
+        for (PlayerModelType type : PlayerModelType.values()) {
+            for (float lock : new float[] {-1.0F, 1.0F}) {
+                assertThick(0.73, arms(VehicleKind.JEEP, "jeep_roll_bar", type, lock, true, true));
+                assertThick(0.70, arms(VehicleKind.TRUCK, "truck_fmtv", type, lock, true, true));
+            }
+        }
+    }
+
+    private static void assertThick(double share, List<Arm> arms) {
+        assertEquals(2, arms.size());
+        for (Arm arm : arms) {
+            assertEquals(share, arm.size().x, 1.0E-4, "across");
+            assertEquals(share, arm.size().z, 1.0E-4, "deep");
+        }
     }
 
     @Test
@@ -133,7 +166,11 @@ class DriverHandsLayerTest {
                     var pose = ((ModelFeatureRenderer.Submit<?>) submit).pose();
                     // The first arm is the left one, when both are drawn.
                     float side = pose.pose().m30() > 0.57F ? middle : -middle;
-                    arms.add(new Arm(end(pose.pose(), side, -2.0F), end(pose.pose(), side, 10.0F)));
+                    arms.add(
+                            new Arm(
+                                    end(pose.pose(), side, -2.0F),
+                                    end(pose.pose(), side, 10.0F),
+                                    pose.pose().getScale(new Vector3f())));
                 }));
         return arms;
     }

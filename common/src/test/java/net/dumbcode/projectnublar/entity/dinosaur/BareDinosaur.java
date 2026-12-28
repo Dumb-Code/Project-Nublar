@@ -105,6 +105,7 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
                 put(values, state, false);
             }
             put(values, HERD_TRAVELS, false);
+            put(values, REVERSING, false);
             put(values, SIZE_RATIO, 1.0F);
             put(values, ACTION_VARIANT, (byte) 0);
             Constructor<SynchedEntityData> constructor =

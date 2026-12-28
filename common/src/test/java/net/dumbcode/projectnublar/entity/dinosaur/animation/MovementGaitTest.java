@@ -44,6 +44,9 @@ class MovementGaitTest {
     private static final MovementGait.LegClip BRACHIOSAURUS_RUN =
             MovementGait.LegClip.of(BRACHIOSAURUS.run(), 2.5D, 56);
 
+    /** A third of the walk of a Gallimimus, at which it backs up, in blocks per tick. */
+    private static final double BACK_PACE = 0.0467D;
+
     /** Steady ground speed of a speed setting: the law in {@code GroundSpeed}, 2.20 x (modifier x attribute)^2. */
     private static double at(double modifier) {
         double speed = modifier * ATTRIBUTE;
@@ -375,10 +378,6 @@ class MovementGaitTest {
         // A new species needs its walk and run strides measured, or its legs play at rate 1 at every speed.
         List<String> missing = new ArrayList<>();
         for (String species : speciesWithAnimationFiles()) {
-            if (species.endsWith("_male")) {
-                // A male animation file belongs to its species: the species' strides apply to both genders.
-                continue;
-            }
             MovementGait.Strides strides = MovementGait.strides(species);
             if (!(strides.walk() > 0D && strides.run() > 0D)) {
                 missing.add(species);
@@ -573,6 +572,65 @@ class MovementGaitTest {
             assertTrue(gait.animationSpeed() <= 2D, "tick " + tick + ": " + gait.animationSpeed());
         }
         assertSame(MovementGait.Gait.RUN, gait.gait());
+    }
+
+    @Test
+    void theFlagWithAStandingBodyStands() {
+        MovementGait gait = settled(WALK);
+        // The reverse begins while the client still draws the last steps ahead.
+        gait.backTick(-WALK, WALK_CLIP);
+        assertSame(MovementGait.Gait.IDLE, gait.gait(), "a step ahead");
+        for (int i = 0; i < 40; i++) {
+            gait.backTick(0D, WALK_CLIP);
+            assertFalse(gait.moving(), "a body that stands");
+        }
+        gait.backTick(MovementGait.MOVING_SPEED, WALK_CLIP);
+        assertFalse(gait.moving(), "a body that is too slow");
+        gait.backTick(BACK_PACE, WALK_CLIP);
+        assertSame(MovementGait.Gait.BACK, gait.gait());
+        assertEquals(BACK_PACE / WALK, gait.animationSpeed(), 1.0E-9D, "the pace of its first tick");
+        gait.backTick(0D, WALK_CLIP);
+        assertFalse(gait.moving(), "something holds the body");
+    }
+
+    @Test
+    void brakingEndsInAStandWithNoForwardStep() {
+        // The client draws the last three ticks after the flag is off. The first reverse brakes, a wall ends the others.
+        double[] braking = {0.04D, 0.04D, 0.04D, 0.02D, 0.02D, 0.02D, 0.008D, 0.008D, 0.008D};
+        assertNoStepAheadAfter(backing(30, braking), 0.002D);
+        assertNoStepAheadAfter(backing(30), BACK_PACE);
+        assertNoStepAheadAfter(backing(2), BACK_PACE);
+    }
+
+    private static MovementGait backing(int ticks, double... lastSteps) {
+        MovementGait gait = settled(0D);
+        for (int i = 0; i < ticks; i++) {
+            gait.backTick(BACK_PACE, WALK_CLIP);
+            assertSame(MovementGait.Gait.BACK, gait.gait());
+        }
+        for (double step : lastSteps) {
+            gait.backTick(step, WALK_CLIP);
+            assertSame(step > MovementGait.MOVING_SPEED ? MovementGait.Gait.BACK : MovementGait.Gait.IDLE, gait.gait());
+        }
+        return gait;
+    }
+
+    private static void assertNoStepAheadAfter(MovementGait gait, double lastSteps) {
+        for (int i = 0; i < 40; i++) {
+            gait.tick(i < 3 ? lastSteps : 0D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+            assertFalse(gait.moving(), "tick " + i + " after the reverse");
+        }
+    }
+
+    @Test
+    void aBackwardPushWithNoFlagWalks() {
+        // A knockback after a reverse. The length of a move does not tell its way, and no flag says that it is one back.
+        MovementGait gait = backing(30);
+        for (int i = 0; i < 20; i++) {
+            gait.tick(0D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+        }
+        gait.tick(WALK, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+        assertSame(MovementGait.Gait.WALK, gait.gait());
     }
 
     @Test

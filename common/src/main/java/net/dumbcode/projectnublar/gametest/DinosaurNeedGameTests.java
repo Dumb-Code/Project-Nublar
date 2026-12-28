@@ -46,7 +46,8 @@ import java.util.function.Supplier;
  * <ul>
  * <li>{@code latedinosaurgetsnoearlierneedticks}</li>
  * <li>{@code dinosauraliveatdawngetseveryneedtick}</li>
- * <li>{@code severaldueneedtimesgiveonetickeach}</li>
+ * <li>{@code severaldueneedtimesgiveonestep}</li>
+ * <li>{@code ahatchlingthatmisseditsthirsttimeslives}</li>
  * <li>{@code deaddinosaurgetsnodueneedtick}</li>
  * <li>{@code everywayofspawningstartsfull}</li>
  * <li>{@code fedfromatenthitfillstoitsmaximumandnotabove}</li>
@@ -109,26 +110,23 @@ public final class DinosaurNeedGameTests {
     private static final long READ_AFTER_DAWN_TICKS = 5L;
     private static final BlockPos AT_DAWN_POS = new BlockPos(12, FLOOR_Y, 12);
     /**
-     * severalDueNeedTimesGiveOneTickEach and deadDinosaurGetsNoDueNeedTick: the late afternoon of
+     * severalDueNeedTimesGiveOneStep and deadDinosaurGetsNoDueNeedTick: the late afternoon of
      * world day 3, later than every past time of the tests and earlier than every later time.
      */
     private static final long DAY_THREE_AFTERNOON = 3 * DAY_LENGTH_TICKS + 11_000L;
-    /**
-     * severalDueNeedTimesGiveOneTickEach: ticks from the animals' load to the check, more than
-     * the 4 ticks in which the old schedule loop gave 4 due thirst times 10 thirst ticks.
-     */
+    /** severalDueNeedTimesGiveOneStep: ticks in which a due time that stays would show. */
     private static final int DUE_CHECK_TICKS = 10;
-    /** severalDueNeedTimesGiveOneTickEach: 4 thirst times of the day, all past at its time. */
+    /** severalDueNeedTimesGiveOneStep: 4 thirst times of the day, all past at its time. */
     private static final List<Long> PAST_THIRST_TIMES = List.of(2_000L, 4_000L, 6_000L, 8_000L);
-    /** severalDueNeedTimesGiveOneTickEach: 3 hunger times of the day, all past at its time. */
+    /** severalDueNeedTimesGiveOneStep: 3 hunger times of the day, all past at its time. */
     private static final List<Long> PAST_HUNGER_TIMES = List.of(3_000L, 5_000L, 7_000L);
     /**
-     * severalDueNeedTimesGiveOneTickEach: one thirst time past at the test's time (the first) and
+     * severalDueNeedTimesGiveOneStep: one thirst time past at the test's time (the first) and
      * three later ones ({@link #LATER_THIRST_TIMES}).
      */
     private static final List<Long> ONE_DUE_THIRST_TIMES =
             List.of(6_000L, 11_500L, 11_700L, 11_900L);
-    /** severalDueNeedTimesGiveOneTickEach: the thirst times still ahead at the check. */
+    /** severalDueNeedTimesGiveOneStep: the thirst times still ahead at the check. */
     private static final List<Long> LATER_THIRST_TIMES = List.of(11_500L, 11_700L, 11_900L);
     private static final BlockPos ALL_DUE_POS = new BlockPos(8, FLOOR_Y, 12);
     private static final BlockPos ONE_DUE_POS = new BlockPos(16, FLOOR_Y, 12);
@@ -139,13 +137,15 @@ public final class DinosaurNeedGameTests {
     /** Room for the float rounding of a need bar. */
     private static final float BAR_TOLERANCE = 0.01F;
 
+    /** aHatchlingThatMissedItsThirstTimesLives: longer than its health lasts with an empty bar. */
+    private static final int HATCHLING_WATCH_TICKS = 200;
     /** hungerCostsOneHealthEachEightyTicks and the two after it: ten hits of hunger. */
     private static final int DAMAGE_WATCH_TICKS = 800;
     /** aStarvingAnimalDiesOnceWithOneMessage: longer than the death clip of a Velociraptor. */
     private static final int AFTER_DEATH_TICKS = 100;
     /** foodBeforeTheEndSavesIt: longer than the time between two hits. */
     private static final int SAVED_WATCH_TICKS = 200;
-    /** aStarvingAnimalDrinksAndEatsUntilItIsFull: water, and later food, one block from it. */
+    /** Water, and in aStarvingAnimalDrinksAndEatsUntilItIsFull later food, one block from it. */
     private static final BlockPos BESIDE_IT = new BlockPos(13, FLOOR_Y, 12);
     private static final BlockPos AT_ITS_NEEDS_POS = new BlockPos(12, FLOOR_Y, 12);
 
@@ -293,21 +293,20 @@ public final class DinosaurNeedGameTests {
     }
 
     /**
-     * Each hunger or thirst time of a dinosaur that is due gives one need tick and is removed: n
-     * due times give n ticks, also when several are due in the same tick. That happens when an
-     * animal loads on the day of its save after its chunk was unloaded past some of its times, or
-     * after a {@code /time add} within a day. Two Velociraptors load on the late afternoon of
-     * day 3 ({@link #DAY_THREE_AFTERNOON}) from data saved that day, so no new day runs:
+     * The hunger or thirst times of a dinosaur that are due in one tick give one step together, and
+     * all of them are removed. Several are due when an animal loads on the day of its save after
+     * its chunk was unloaded past some of its times, or after a {@code /time add} within a day. Two
+     * Velociraptors load on the late afternoon of day 3 ({@link #DAY_THREE_AFTERNOON}) from data
+     * saved that day, so no new day runs:
      * <ul>
      * <li>{@code allDue}, with 4 thirst times and 3 hunger times, all past: after
-     * {@link #DUE_CHECK_TICKS} ticks its thirst fell by exactly 4 thirst ticks and its hunger by
-     * exactly 3 hunger ticks, and it saves no time. Before the fix every due time ticked on each
-     * tick until its turn to be removed: 10 thirst ticks and 6 hunger ticks;</li>
+     * {@link #DUE_CHECK_TICKS} ticks its thirst fell by exactly one step and its hunger by exactly
+     * one step, and it saves no time;</li>
      * <li>{@code oneDue}, with one past thirst time and three later ones: exactly one thirst
      * tick, and it saves the three later times.</li>
      * </ul>
      */
-    public static void severalDueNeedTimesGiveOneTickEach(GameTestHelper helper) {
+    public static void severalDueNeedTimesGiveOneStep(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_AFTERNOON);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
@@ -322,14 +321,40 @@ public final class DinosaurNeedGameTests {
         helper.startSequence()
                 .thenExecuteAfter(DUE_CHECK_TICKS, () -> {
                     String allDueName = "the Velociraptor with 4 due thirst and 3 due hunger times";
-                    checkTicksTaken(helper, allDue,
-                            new NeedTicks(PAST_HUNGER_TIMES.size(), PAST_THIRST_TIMES.size()),
-                            allDueName);
+                    checkTicksTaken(helper, allDue, new NeedTicks(1, 1), allDueName);
                     checkSavedTimes(helper, allDue, NO_NEED_TIMES, allDueName);
                     String oneDueName = "the Velociraptor with 1 due and 3 later thirst times";
                     checkTicksTaken(helper, oneDue, new NeedTicks(0, 1), oneDueName);
                     checkSavedTimes(helper, oneDue, new NeedTimes(NO_TIMES, LATER_THIRST_TIMES),
                             oneDueName);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Velociraptor hatches, and its chunk unloads past the four thirst times that are left of its
+     * day. Beside water it lives on. With a step for each time it came back with an empty bar, and
+     * its 2.8 health points were gone in 6 seconds.
+     */
+    public static void aHatchlingThatMissedItsThirstTimesLives(GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        helper.setTime(DAY_THREE_AFTERNOON);
+        PlacedBlocks pool = new PlacedBlocks(helper).water(BESIDE_IT.getX(), BESIDE_IT.getZ());
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur hatched = GrowthGameTests.spawn(helper, type, AT_ITS_NEEDS_POS, 0);
+        hatched.setNoAi(false);
+        Dinosaur[] back = new Dinosaur[1];
+        pool.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    CompoundTag saved = GrowthGameTests.save(helper, hatched);
+                    hatched.discard();
+                    DinosaurSaveGameTests.putTimes(saved, THIRST_TIMES_KEY, PAST_THIRST_TIMES);
+                    back[0] = WalkScenes.loadDinosaur(helper, type, saved, AT_ITS_NEEDS_POS);
+                })
+                .thenExecuteFor(HATCHLING_WATCH_TICKS, () -> {
+                    helper.assertTrue(back[0].isAlive(), "the hatchling died");
+                    helper.assertFalse(DinoNeedsUtils.dehyrdrated(back[0]), "its bar is empty");
                 })
                 .thenSucceed();
     }
@@ -758,7 +783,7 @@ public final class DinosaurNeedGameTests {
     }
 
     /**
-     * severalDueNeedTimesGiveOneTickEach and deadDinosaurGetsNoDueNeedTick: data saved on
+     * severalDueNeedTimesGiveOneStep and deadDinosaurGetsNoDueNeedTick: data saved on
      * {@code day} with these hunger and thirst times and no other need data.
      */
     private static CompoundTag savedWithTimes(int day, NeedTimes times) {

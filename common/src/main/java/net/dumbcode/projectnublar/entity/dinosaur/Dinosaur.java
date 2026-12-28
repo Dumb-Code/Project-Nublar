@@ -65,6 +65,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
+import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -170,6 +171,7 @@ import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.cache.animation.Animation;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
@@ -633,6 +635,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public void restartClipsIfModelChanged() {
         this.animator.restartChangedClips();
+    }
+
+    /**
+     * Client: returns a clip that the mod makes from the file of the model that this animal draws, or null for the name
+     * of any other clip ({@link DinoAnimationAvailability#madeClip}). Its model asks at each start of a clip.
+     */
+    public @Nullable Animation madeClip(String name) {
+        return DinoAnimationAvailability.madeClip(this.drawnModel(), name);
     }
 
     /**
@@ -3379,38 +3389,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Gives one thirst step for each of today's thirst times that is due (at or before the time
-     * of day) and removes that time, so n due times give n steps, all in this tick: also after a
-     * load on the day of the save that passed several times, or a {@code /time add}. A time not
-     * yet due stays, so the list then holds only times still ahead.
+     * Removes today's thirst times that are due, and gives one thirst step if there were any.
+     * Several are due at once when the animal did not tick for a part of the day, or after a
+     * {@code /time add}: all of their steps could empty the bar with water beside the animal.
      */
     private void processThirstSchedule() {
-        if(!thirstSchedule.isEmpty()) {
-            long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
-            // From the end, so a removal does not move the times still to check.
-            for (int i = thirstSchedule.size() - 1; i >= 0; i--) {
-                if (timeOfDay >= thirstSchedule.get(i)) {
-                    thirstSchedule.remove(i);
-                    DinoNeedsUtils.tickThirst(this);
-                }
-            }
+        long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
+        if (thirstSchedule.removeIf(time -> time <= timeOfDay)) {
+            DinoNeedsUtils.tickThirst(this);
         }
     }
 
-    /**
-     * Gives one hunger step for each of today's hunger times that is due and removes that time,
-     * as {@link #processThirstSchedule} does for thirst.
-     */
+    /** Does for hunger what {@link #processThirstSchedule} does for thirst. */
     private void processHungerSchedule() {
-        if(!hungerSchedule.isEmpty()) {
-            long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
-            // From the end, so a removal does not move the times still to check.
-            for (int i = hungerSchedule.size() - 1; i >= 0; i--) {
-                if (timeOfDay >= hungerSchedule.get(i)) {
-                    hungerSchedule.remove(i);
-                    DinoNeedsUtils.tickHunger(this);
-                }
-            }
+        long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
+        if (hungerSchedule.removeIf(time -> time <= timeOfDay)) {
+            DinoNeedsUtils.tickHunger(this);
         }
     }
 

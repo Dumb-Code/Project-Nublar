@@ -1,6 +1,8 @@
 {
   "textures": [
     "projectnublar:tyre_mark_jeep",
-    "projectnublar:tyre_mark_truck"
+    "projectnublar:tyre_mark_truck",
+    "projectnublar:tyre_mark_jeep_white",
+    "projectnublar:tyre_mark_truck_white"
   ]
 }

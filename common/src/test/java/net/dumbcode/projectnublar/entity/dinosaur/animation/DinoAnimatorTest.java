@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -95,6 +96,9 @@ class DinoAnimatorTest {
     private static final int FRAMES_PER_TICK = 3;
     private static final double BLEND_SECONDS = 0.25;
     private static final double DELTA = 1.0E-6;
+
+    /** A third of the walk of a Tyrannosaurus, in blocks per tick. */
+    private static final double BACK_PACE = 0.037;
 
     private final BareDinosaur animal = BareDinosaur.make();
     private final DinoAnimator animator =
@@ -1168,6 +1172,64 @@ class DinoAnimatorTest {
         assertPlays(this.legs, FEMALE, "move.walk");
     }
 
+    /** The body goes to higher x and looks to lower x, as in a lane too narrow for a turn. */
+    @Test
+    void aBodyThatBacksUpPlaysItsWalkFromTheEnd() throws IOException {
+        lookBackward();
+        stand(20);
+        this.animal.setState(Dinosaur.REVERSING, true);
+        play(4, 0.01);
+        assertNotEquals("move.walk", clipOfLegs(), "it sets off");
+        play(20, BACK_PACE);
+        assertEquals(ReversedClip.WALK_BACK, clipOfLegs());
+        double before = this.legs.getCurrentAnimationTime();
+        play(4, BACK_PACE);
+        assertTrue(this.legs.getCurrentAnimationTime() > before, "it plays forward");
+        for (int tick = 0; tick < 6; tick++) {
+            play(1, 0.01);
+            assertNotEquals("move.walk", clipOfLegs(), "it brakes");
+        }
+        assertNull(this.legs.getCurrentRawAnimation(), "its legs stand");
+    }
+
+    /** A push with no reverse shows the walk, as a push to any other side. */
+    @Test
+    void aBodyThatIsPushedBackwardPlaysItsWalk() throws IOException {
+        lookBackward();
+        stand(20);
+        play(5, BACK_PACE);
+        assertEquals("move.walk", clipOfLegs());
+    }
+
+    /** The walk of a turn on the spot lasts on until the body is slow. A reverse ends it. */
+    @Test
+    void theWalkOfATurnDoesNotLastIntoAReverse() throws IOException {
+        lookBackward();
+        stand(20);
+        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, true);
+        play(10, 0.005);
+        assertEquals("move.walk", clipOfLegs());
+        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, false);
+        this.animal.setState(Dinosaur.REVERSING, true);
+        for (int tick = 0; tick < 10; tick++) {
+            play(1, 0.005);
+            assertNotEquals("move.walk", clipOfLegs());
+        }
+    }
+
+    /** A Tyrannosaurus that is awake and looks to lower x: each test moves it to higher x. */
+    private void lookBackward() throws IOException {
+        load(FEMALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.yBodyRot = 90;
+    }
+
+    private @Nullable String clipOfLegs() {
+        AnimationPoint shown = this.legs.getCurrentAnimationPoint();
+        return shown == null ? null : shown.animation().name();
+    }
+
     /** A Tyrannosaurus that walks, awake, before the player looks away. */
     private void walkInView() throws IOException {
         load(FEMALE);
@@ -1467,6 +1529,9 @@ class DinoAnimatorTest {
 
         @Override
         public Animation getBakedAnimation(Dinosaur animatable, String name) {
+            if (name.equals(ReversedClip.WALK_BACK)) {
+                return ReversedClip.of(getBakedAnimation(animatable, "move.walk"), name);
+            }
             return Objects.requireNonNull(
                     DinoAnimatorTest.this
                             .files

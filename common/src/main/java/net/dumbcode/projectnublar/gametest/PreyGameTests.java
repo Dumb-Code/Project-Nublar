@@ -116,7 +116,8 @@ public final class PreyGameTests {
     /** Gives a player a threat of 562: more than ten times that of a wounded Velociraptor. */
     private static final float TOUGH_HEALTH = 400F;
 
-    private static final float WOUNDED_HEALTH = 1F;
+    /** An empty hunger bar takes 5 of it in the longest watch. */
+    private static final float WOUNDED_HEALTH = 10F;
 
     /** How long a test watches that no target comes: five scans of the 20-tick entity sensor. */
     private static final int WATCH_TICKS = 100;
@@ -699,11 +700,23 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /** It does not join while it gets up either. */
     public static void aRestingMemberDoesNotJoin(GameTestHelper helper) {
         PackHunt hunt = PackHunt.inArena(helper);
+        Mob cow = hunt.spawnCow();
         hunt.other.setNoAi(true);
-        BrainUtil.setMemory(hunt.other, MemoryModuleTypeInit.IS_RESTING.get(), true);
-        hunt.succeedsWithoutOther(hunt.spawnCow(), HUNGRY_SHARE, () -> {});
+        hunt.succeedsWithoutOther(
+                cow,
+                HUNGRY_SHARE,
+                () -> {
+                    BrainUtil.setMemory(hunt.other, MemoryModuleTypeInit.GETTING_UP.get(), true);
+                    helper.assertValueEqual(
+                            ((CarnivoreDinosaur) hunt.hunter).packFor(cow),
+                            List.of(hunt.mate),
+                            "the pack while one gets up");
+                    BrainUtil.clearMemory(hunt.other, MemoryModuleTypeInit.GETTING_UP.get());
+                    BrainUtil.setMemory(hunt.other, MemoryModuleTypeInit.IS_RESTING.get(), true);
+                });
     }
 
     /** It is a member, because it is past half grown. */

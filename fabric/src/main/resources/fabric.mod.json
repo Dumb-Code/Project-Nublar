@@ -137,6 +137,7 @@
             "net.dumbcode.projectnublar.clientgametest.LooksClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DebugPoseClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CutBlendClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.BackStepClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.IdleRhythmClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DistanceClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DrinkClientGameTest",
@@ -155,6 +156,7 @@
             "net.dumbcode.projectnublar.clientgametest.VehicleEdgeTruckClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleRidersClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleDeckClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleRainClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
         ]
     },
