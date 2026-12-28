@@ -6,10 +6,13 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDeck;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -39,6 +42,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *       than with no load (a guess).
  *   <li><b>tenLoadedTrucksDrive</b> (V21): the same trucks drive with a Jeep fixed on each deck.
  *       Before that the ten Jeeps stand parked inside the circles. At most 0.5 ms more (a guess).
+ *   <li><b>tenJeepsDragTenTrucks</b> (V9): each Jeep has its hook on the nose of a truck and drags
+ *       it along a lane. Before that the same Jeeps and trucks drive in circles with no cable, as
+ *       fast. At most 0.5 ms more than driving free (a guess).
  * </ul>
  *
  * <p>Opt-in, as it takes long: the test runs only when the selection names it.
@@ -86,6 +92,25 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
     /** A Jeep that stands on the deck is fixed there after a second. */
     private static final int LASH_TICKS = 50;
 
+    /** With this angle of its front wheels a Jeep drives its circle inside that of a truck. */
+    private static final double JEEP_WHEEL_ANGLE = 45.0;
+
+    /** The middle of the circle that such a Jeep drives to its left. */
+    private static final double JEEP_CIRCLE_EAST = 3.4;
+
+    private static final double JEEP_CIRCLE_NORTH = 1.7;
+
+    /** The trucks stand in a row at the north end of their lanes; the player is between two. */
+    private static final int LANE_STEP = 10;
+
+    private static final double LANE_START = -4.0;
+
+    /** From the place of a truck to that of its Jeep: the cable is 23 of its 24 blocks long. */
+    private static final double JEEP_AHEAD = 21.8;
+
+    /** The cables are tight after so many ticks, and the trucks as fast as the Jeeps. */
+    private static final int TIGHT_TICKS = 40;
+
     private static final double LEAST_WAY = 8.0;
     private static final int GROUND = VehicleScene.GROUND_Y;
 
@@ -98,6 +123,7 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
                 VehicleScene scene = new VehicleScene(context, world)) {
             scene.part("tenTrucksCarryFortyCows", () -> tenTrucksCarryFortyCows(scene));
             scene.part("tenLoadedTrucksDrive", () -> tenLoadedTrucksDrive(scene));
+            scene.part("tenJeepsDragTenTrucks", () -> tenJeepsDragTenTrucks(scene));
             scene.stand(new Vec3(-6, GROUND, 0), new Vec3(0, GROUND, 0));
             scene.floor(Blocks.STONE, -8, -8, COLUMNS * COLUMN_STEP + 8, 2 * ROW_STEP + 8);
             scene.part("twentyJeepsReelOnTheirCables", () -> twentyJeepsReelOnTheirCables(scene));
@@ -264,6 +290,90 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
                 truck.getZ() + VehicleSpec.offsetZ(JEEP_ON_THE_DECK, 0, yaw),
                 yaw,
                 0);
+    }
+
+    private static void tenJeepsDragTenTrucks(VehicleScene scene) {
+        layCircles(scene);
+        List<UUID> trucks = new ArrayList<>();
+        List<UUID> jeeps = new ArrayList<>();
+        List<VehicleGuest> truckers = new ArrayList<>();
+        List<VehicleGuest> drivers = new ArrayList<>();
+        double truckSpeed = setDecimal(scene, VehicleKind.TRUCK, "top_speed", SLOW_TRUCK);
+        double jeepSpeed = setDecimal(scene, VehicleKind.JEEP, "top_speed", SLOW_TRUCK);
+        double angle = setDecimal(scene, VehicleKind.JEEP, "max_wheel_angle", JEEP_WHEEL_ANGLE);
+        try {
+            for (int i = 0; i < TRUCKS; i++) {
+                addTruck(scene, trucks, truckers);
+                Vec3 start = circle(i).add(-JEEP_CIRCLE_EAST, 0, JEEP_CIRCLE_NORTH);
+                jeeps.add(scene.place(VehicleKind.JEEP, start, 0, 1));
+                drivers.add(scene.guest("Driver" + i, circle(i)));
+                scene.seat(jeeps.get(i), 0, drivers.get(i));
+                scene.guestKeys(jeeps.get(i), CarInput.GAS | CarInput.LEFT);
+            }
+            scene.context.waitTicks(WARM_UP_TICKS);
+            time(scene, "10 Jeeps and 10 trucks drive free");
+
+            trucks.forEach(id -> scene.guestKeys(id, CarInput.HANDBRAKE));
+            jeeps.forEach(id -> scene.guestKeys(id, CarInput.HANDBRAKE));
+            scene.context.waitTicks(START_TICKS);
+            scene.change(level -> {
+                for (int i = 0; i < TRUCKS; i++) {
+                    double lane = i * LANE_STEP;
+                    lineUp(VehicleScene.vehicle(level, trucks.get(i)), lane, LANE_START);
+                    lineUp(
+                            VehicleScene.vehicle(level, jeeps.get(i)),
+                            lane,
+                            LANE_START + JEEP_AHEAD);
+                }
+            });
+            // The tow speed is then the speed that all of them had on their circles.
+            setDecimal(
+                    scene, VehicleKind.JEEP, "top_speed", SLOW_TRUCK / WinchRule.TOW_SPEED_SHARE);
+            scene.context.waitTicks(START_TICKS);
+            scene.change(level -> {
+                for (int i = 0; i < TRUCKS; i++) {
+                    VehicleEntity jeep = VehicleScene.vehicle(level, jeeps.get(i));
+                    drivers.get(i).stopRiding();
+                    VehicleScene.hookByHand(
+                            jeep, drivers.get(i), VehicleScene.vehicle(level, trucks.get(i)));
+                    jeep.setRider(0, drivers.get(i));
+                }
+            });
+            trucks.forEach(id -> scene.guestKeys(id, 0));
+            jeeps.forEach(id -> scene.guestKeys(id, CarInput.GAS));
+            scene.context.waitTicks(TIGHT_TICKS);
+            List<Double> before = southOf(scene, trucks);
+            time(scene, "10 Jeeps drag 10 trucks");
+            checkThatAllDrag(scene, jeeps, trucks, before);
+        } finally {
+            setDecimal(scene, VehicleKind.TRUCK, "top_speed", truckSpeed);
+            setDecimal(scene, VehicleKind.JEEP, "top_speed", jeepSpeed);
+            setDecimal(scene, VehicleKind.JEEP, "max_wheel_angle", angle);
+            jeeps.forEach(scene::discard);
+            trucks.forEach(scene::discard);
+            drivers.forEach(scene::sendHome);
+            truckers.forEach(scene::sendHome);
+        }
+    }
+
+    /** Stands a vehicle at rest in a lane; it looks to higher z. Server thread only. */
+    private static void lineUp(VehicleEntity vehicle, double x, double z) {
+        vehicle.snapTo(x, GROUND, z, 0, 0);
+        VehicleDrive.corrected(vehicle);
+    }
+
+    private static void checkThatAllDrag(
+            VehicleScene scene, List<UUID> jeeps, List<UUID> trucks, List<Double> before) {
+        List<Double> after = southOf(scene, trucks);
+        for (int i = 0; i < TRUCKS; i++) {
+            int hooked = scene.onServer(jeeps.get(i), VehicleEntity::winchEntityId);
+            boolean holds = scene.onServer(trucks.get(i), truck -> truck.getId() == hooked);
+            boolean isDragged = scene.onServer(trucks.get(i), VehicleWinch::isDragged);
+            double way = after.get(i) - before.get(i);
+            scene.check(holds, "The hook of Jeep " + i + " is not on its truck any more");
+            scene.check(isDragged, "Jeep " + i + " does not drag its truck");
+            scene.check(way > LEAST_WAY, "Truck " + i + " came only " + way + " blocks");
+        }
     }
 
     private static void twentyJeepsReelOnTheirCables(VehicleScene scene) {

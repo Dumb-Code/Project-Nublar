@@ -96,6 +96,9 @@ final class VehicleScene implements AutoCloseable {
 
     private static final int VIEW_SETTLE_TICKS = 3;
 
+    /** A click on the nose of a vehicle is so far above the ground, in blocks. */
+    private static final double NOSE_CLICK_HEIGHT = 1.0;
+
     /** The eyes of a standing or sitting player above his feet, so the view does not sink. */
     private static final float EYE_HEIGHT = 1.62F;
 
@@ -492,10 +495,8 @@ final class VehicleScene implements AutoCloseable {
      * player: one on the bumper and one on the middle of the block. Server thread only.
      */
     static void hookByHand(VehicleEntity jeep, VehicleGuest guest, BlockPos block) {
-        Vec3 bumper = VehicleWinch.outlet(jeep);
-        Entity front = jeep.section(0);
         guest.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        guest.interactOn(front, InteractionHand.MAIN_HAND, bumper.subtract(front.position()));
+        clickOnTheFront(jeep, guest, VehicleWinch.outlet(jeep));
 
         guest.setPos(block.getX() + 0.5, block.getY(), block.getZ() - 1.5);
         BlockHitResult hit =
@@ -505,6 +506,31 @@ final class VehicleScene implements AutoCloseable {
         if (!block.equals(jeep.winchBlock())) {
             throw new IllegalStateException("The hook is not on the block at " + block);
         }
+    }
+
+    /** As {@link #hookByHand(VehicleEntity, VehicleGuest, BlockPos)}, on the nose of a vehicle. */
+    static void hookByHand(VehicleEntity jeep, VehicleGuest guest, VehicleEntity other) {
+        guest.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        clickOnTheFront(jeep, guest, VehicleWinch.outlet(jeep));
+
+        double nose = other.spec().nose();
+        float yaw = other.getYRot();
+        clickOnTheFront(
+                other,
+                guest,
+                other.position()
+                        .add(
+                                VehicleSpec.offsetX(nose, 0, yaw),
+                                NOSE_CLICK_HEIGHT,
+                                VehicleSpec.offsetZ(nose, 0, yaw)));
+        if (jeep.winchEntityId() != other.getId()) {
+            throw new IllegalStateException("The hook is not on the " + other.kind());
+        }
+    }
+
+    private static void clickOnTheFront(VehicleEntity vehicle, VehicleGuest guest, Vec3 place) {
+        Entity front = vehicle.section(0);
+        guest.interactOn(front, InteractionHand.MAIN_HAND, place.subtract(front.position()));
     }
 
     /** Sends a guest home and waits until the client no longer sees him. */
