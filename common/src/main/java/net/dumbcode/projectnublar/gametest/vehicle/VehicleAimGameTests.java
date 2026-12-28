@@ -413,13 +413,14 @@ public final class VehicleAimGameTests {
         helper.succeed();
     }
 
+    /** Of the Jeep, whose wheels have a colour of their own. */
     public static void aDyeOnTheLowerHalfOfAWheelColoursTheVehicle(GameTestHelper helper) {
         VehicleEntity jeep = onLevelGround(helper, VehicleKind.JEEP);
         Player player = besideWheel(helper, jeep, 0);
         hold(player, new ItemStack(Items.DYE.pick(DyeColor.RED)));
         helper.assertTrue(use(helper, player), "the click did nothing");
-        DyeColor body = VehiclePaint.colour(jeep.paint(), VehiclePaint.Zone.BODY);
-        helper.assertTrue(body == DyeColor.RED, "the body is " + body);
+        int expected = VehiclePaint.with(0, VehiclePaint.Zone.WHEELS, DyeColor.RED);
+        helper.assertValueEqual(jeep.paint(), expected, "the colours");
         helper.succeed();
     }
 

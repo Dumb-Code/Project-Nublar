@@ -321,9 +321,9 @@ final class VehicleWorkshop {
         scene.input.sync();
     }
 
-    /** Dyes the rear mudguard, where there is neither the number nor a seat behind it. */
+    /** Dyes the body with a click on its side behind the rear wheel, where no other zone is. */
     void dyeSide(Item dye) {
-        click(new ItemStack(dye), new VehicleSpec.Point(-1.7, 1.05, 0.95), 3.4);
+        click(new ItemStack(dye), new VehicleSpec.Point(-2.45, 1.04, 1.4), 3.4);
     }
 
     void clickWrench() {

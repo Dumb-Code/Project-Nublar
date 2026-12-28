@@ -192,6 +192,63 @@ public final class VehiclePaint {
     }
 
     /**
+     * Returns the colours of a vehicle after a player has put a part on. All wheels share one
+     * colour, and so do both doors: the first one that goes on brings it, and a later one takes the
+     * colour of those that are on.
+     *
+     * @param vehicle the vehicle, which has the part already
+     * @param bit the part bit
+     * @param stack the item of the part
+     */
+    static int afterPutOn(VehicleEntity vehicle, int bit, ItemStack stack) {
+        int paint = vehicle.paint();
+        return isOnAnother(vehicle, bit)
+                ? paint
+                : fromItem(stack, paint, zonesOf(vehicle.kind(), bit));
+    }
+
+    /**
+     * Returns the colours of a vehicle after a part has come off. The colour of the wheels stays
+     * while a wheel is on, and that of the doors while a door is on.
+     *
+     * @param vehicle the vehicle, which has the part no more
+     * @param bit the part bit
+     */
+    static int afterTakenOff(VehicleEntity vehicle, int bit) {
+        int paint = vehicle.paint();
+        return isOnAnother(vehicle, bit) ? paint : without(paint, zonesOf(vehicle.kind(), bit));
+    }
+
+    /** Returns whether another part that is on shows the zone of a part too. */
+    private static boolean isOnAnother(VehicleEntity vehicle, int bit) {
+        for (Zone zone : zonesOf(vehicle.kind(), bit)) {
+            if ((vehicle.parts() & partsOf(vehicle.kind(), zone) & ~(1 << bit)) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the parts that show a zone, one bit per part; 0 when this kind does not have it. The
+     * zone shows while one of them is on.
+     *
+     * @param kind the kind of vehicle
+     * @param zone the zone
+     */
+    public static int partsOf(VehicleKind kind, Zone zone) {
+        int parts = 0;
+        for (int bit = 0; bit < kind.spec().partCount(); bit++) {
+            for (Zone own : zonesOf(kind, bit)) {
+                if (own == zone) {
+                    parts |= 1 << bit;
+                }
+            }
+        }
+        return parts;
+    }
+
+    /**
      * Returns the component that holds the colour of a zone alone: that of the paint for the first
      * zone of the part, and that of the glass for the stripes, as {@link VehicleEntity#dye} names
      * them. All other zones share one number, and this is null.

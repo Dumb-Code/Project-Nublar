@@ -215,8 +215,7 @@ public final class VehicleInteract {
         if (vehicle.level() instanceof ServerLevel level) {
             float yaw = vehicle.getYRot();
             vehicle.addPart(bit);
-            VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(vehicle.kind(), bit);
-            vehicle.setPaint(VehiclePaint.fromItem(held, vehicle.paint(), zones));
+            vehicle.setPaint(VehiclePaint.afterPutOn(vehicle, bit, held));
             held.consume(1, player);
             VehicleBuild.playBuildSound(
                     level,
@@ -305,8 +304,9 @@ public final class VehicleInteract {
     }
 
     /**
-     * Colours what the player aims at: the number, the seats or the body. With sneak it is always
-     * the stripes of a Jeep. From outside a truck takes a dye only on its camouflage.
+     * Colours what the player aims at: the number, the stripes, the seats, the doors, the wheels or
+     * the soft top of a Jeep, and the doors of a truck; everything else is the body. With sneak it
+     * is always the stripes of a Jeep. A wet sponge clears the same place.
      *
      * @param look the way from his eye to the place that he aims at, of any length. A click on a
      *     box gives the clicked place: the game sends his turn of the same tick only after it, so
@@ -326,9 +326,9 @@ public final class VehicleInteract {
     }
 
     /**
-     * Uses a dye or a wet sponge on the top of a backrest of an open Jeep. It stands higher than
-     * the boxes that take a click ({@link DyeTarget#seatOverTheBoxes}), so the crosshair finds no
-     * vehicle there.
+     * Uses a dye or a wet sponge on a part of a Jeep that stands higher than the boxes that take a
+     * click, such as the top of a backrest or the frame of the windscreen ({@link
+     * DyeTarget#vehicleOverTheBoxes}). The crosshair finds no vehicle there.
      *
      * <p>Both sides ask this, for a click that nothing under the crosshair has taken. The server
      * does the work.
@@ -343,7 +343,7 @@ public final class VehicleInteract {
             return false;
         }
         Vec3 look = player.getLookAngle();
-        VehicleEntity vehicle = DyeTarget.seatOverTheBoxes(player, look);
+        VehicleEntity vehicle = DyeTarget.vehicleOverTheBoxes(player, look);
         if (vehicle == null) {
             return false;
         }
@@ -352,7 +352,7 @@ public final class VehicleInteract {
     }
 
     /**
-     * Returns whether a player aims with a wet sponge at the top of a backrest and not at the block
+     * Returns whether a player aims with a wet sponge at such a high part and not at the block
      * behind it. The game would put the sponge down on that block, and the click would never come
      * to {@link #useDyeOverTheBoxes}.
      *
@@ -364,7 +364,7 @@ public final class VehicleInteract {
             return false;
         }
         Vec3 look = click.getClickLocation().subtract(player.getEyePosition());
-        return DyeTarget.seatOverTheBoxes(player, look) != null;
+        return DyeTarget.vehicleOverTheBoxes(player, look) != null;
     }
 
     /** Returns whether a click is on the deck of a truck: there it is for the goods alone. */

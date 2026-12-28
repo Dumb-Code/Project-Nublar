@@ -172,8 +172,7 @@ public final class VehicleBuild {
             vehicle.discard();
         } else {
             vehicle.removeLastPart();
-            VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(vehicle.kind(), bit);
-            vehicle.setPaint(VehiclePaint.without(vehicle.paint(), zones));
+            vehicle.setPaint(VehiclePaint.afterTakenOff(vehicle, bit));
         }
         player.spawnAtLocation(level, part);
     }

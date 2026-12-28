@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
@@ -28,8 +29,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The GameTests of a dye click from outside (D1183, D1190): the number and the seats of a Jeep take
- * a dye of their own when the player aims at them.
+ * The GameTests of a dye click from outside (D1183, D1190, F1.15 V17): the number, the stripes, the
+ * seats, the doors, the wheels and the soft top take a dye of their own when the player aims at
+ * them.
  *
  * <p>Each click goes the way of a real one: the player stands at a place and looks at a point, his
  * crosshair finds a section of the vehicle, and that section gets the click. Where it finds none,
@@ -48,7 +50,15 @@ public final class DyeAimGameTests {
     private static final Vec3 LEFT_NUMBER = new Vec3(0.76, 1.05, 1.33);
 
     private static final Vec3 LEFT_DOOR = new Vec3(-0.50, 1.05, 1.20);
+    private static final Vec3 RIGHT_DOOR = new Vec3(-0.50, -1.05, 1.20);
     private static final Vec3 HOOD_NUMBER = new Vec3(1.56, 0.0, 1.70);
+
+    /** The stripe paint under the number, the hub of a wheel, and the canvas over the rear seat. */
+    private static final Vec3 LEFT_STRIPE = new Vec3(0.76, 1.05, 0.90);
+
+    private static final Vec3 RIGHT_STRIPE = new Vec3(0.76, -1.05, 0.90);
+    private static final Vec3 LEFT_WHEEL = new Vec3(1.69, 1.31, 0.70);
+    private static final Vec3 LEFT_CANVAS = new Vec3(-1.80, 1.05, 2.0);
 
     /** The upper half of the driver's backrest, which stands over the door. */
     private static final Vec3 BACKREST = new Vec3(-0.85, 0.92, 1.75);
@@ -61,6 +71,8 @@ public final class DyeAimGameTests {
 
     private static final Vec3 BESIDE_THE_DOOR = new Vec3(-0.85, 3.05, 0.0);
     private static final Vec3 BESIDE_THE_BACKREST = new Vec3(-0.95, 3.05, 0.0);
+    private static final Vec3 BESIDE_THE_WHEEL = new Vec3(1.69, 3.05, 0.0);
+    private static final Vec3 BESIDE_THE_CANVAS = new Vec3(-1.80, 2.6, 0.0);
 
     private DyeAimGameTests() {
         throw new AssertionError("No instances");
@@ -94,31 +106,16 @@ public final class DyeAimGameTests {
         helper.succeed();
     }
 
-    public static void aDyeOnTheDoorStillColoursTheBody(GameTestHelper helper) {
-        VehicleEntity jeep = jeep(helper, OPEN);
-        Player player = aim(helper, jeep, BESIDE_THE_DOOR, LEFT_DOOR);
-        click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
-        assertColours(helper, jeep, DyeColor.RED, null, null, null);
-
-        // Under the number, and on the hood beside the lettering.
-        player = aim(helper, jeep, BESIDE_THE_NUMBER, new Vec3(0.76, 1.05, 0.85));
-        click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
-        assertColours(helper, jeep, DyeColor.BLUE, null, null, null);
-        player = aim(helper, jeep, new Vec3(1.56, 2.6, 1.0), new Vec3(1.56, 0.95, 1.70));
-        click(helper, player, jeep, Items.DYE.pick(DyeColor.LIME));
-        assertColours(helper, jeep, DyeColor.LIME, null, null, null);
-        helper.succeed();
-    }
-
     public static void aDyeOnTheRightSideNeverColoursTheNumberThroughTheCar(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, OPEN);
         // He looks through the car at the number of the left side, and along the side at the hood.
+        // The right door is before both.
         Player player = aim(helper, jeep, new Vec3(-1.8, -2.8, 0.0), LEFT_NUMBER);
         click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
-        assertColours(helper, jeep, DyeColor.RED, null, null, null);
+        assertOnly(helper, jeep, VehiclePaint.Zone.DOORS, DyeColor.RED);
         player = aim(helper, jeep, new Vec3(-1.8, -2.8, 0.0), new Vec3(0.04, -1.05, 1.50));
         click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
-        assertColours(helper, jeep, DyeColor.BLUE, null, null, null);
+        assertOnly(helper, jeep, VehiclePaint.Zone.DOORS, DyeColor.BLUE);
         helper.succeed();
     }
 
@@ -146,7 +143,133 @@ public final class DyeAimGameTests {
         helper.succeed();
     }
 
+    // ---- The stripes, the doors, the wheels and the soft top ----
+
+    /** From the left, from the right, and before the windscreen from a block beside the hood. */
+    public static void aDyeOnTheStripeColoursTheStripesWithNoSneak(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, ROLL_BAR);
+        for (int variation = ROLL_BAR; variation <= OPEN; variation++) {
+            change(jeep, variation);
+            Player player = aim(helper, jeep, BESIDE_THE_NUMBER, LEFT_STRIPE);
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
+            assertOnly(helper, jeep, VehiclePaint.Zone.STRIPES, DyeColor.RED);
+
+            player = aim(helper, jeep, new Vec3(0.76, -3.05, 0.0), RIGHT_STRIPE);
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
+            assertOnly(helper, jeep, VehiclePaint.Zone.STRIPES, DyeColor.BLUE);
+
+            player = aim(helper, jeep, new Vec3(0.7, 2.6, 1.0), new Vec3(0.7, 0.6, 1.786));
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.LIME));
+            assertOnly(helper, jeep, VehiclePaint.Zone.STRIPES, DyeColor.LIME);
+        }
+        helper.succeed();
+    }
+
+    public static void aDyeOnTheDoorColoursTheDoors(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, ROLL_BAR);
+        for (int variation = ROLL_BAR; variation <= OPEN; variation++) {
+            change(jeep, variation);
+            Player player = aim(helper, jeep, BESIDE_THE_DOOR, LEFT_DOOR);
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
+            assertOnly(helper, jeep, VehiclePaint.Zone.DOORS, DyeColor.RED);
+
+            player = aim(helper, jeep, new Vec3(-0.85, -3.05, 0.0), RIGHT_DOOR);
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
+            assertOnly(helper, jeep, VehiclePaint.Zone.DOORS, DyeColor.BLUE);
+        }
+        helper.succeed();
+    }
+
+    /** On the hood beside the lettering, and on the side behind the door and its stripe. */
+    public static void aDyeOnTheHoodOrTheTailColoursTheBody(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, OPEN);
+        Player player = aim(helper, jeep, new Vec3(1.56, 2.6, 1.0), new Vec3(1.56, 0.95, 1.70));
+        click(helper, player, jeep, Items.DYE.pick(DyeColor.LIME));
+        assertOnly(helper, jeep, VehiclePaint.Zone.BODY, DyeColor.LIME);
+        player = aim(helper, jeep, new Vec3(-2.45, 3.05, 0.0), new Vec3(-2.45, 1.03, 1.40));
+        click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
+        assertOnly(helper, jeep, VehiclePaint.Zone.BODY, DyeColor.BLUE);
+        helper.succeed();
+    }
+
+    /** On the front left wheel and on the rear right one: all four share one colour. */
+    public static void aDyeOnAWheelColoursTheWheels(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, ROLL_BAR);
+        for (int variation = ROLL_BAR; variation <= OPEN; variation++) {
+            change(jeep, variation);
+            Player player = aim(helper, jeep, BESIDE_THE_WHEEL, LEFT_WHEEL);
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
+            assertOnly(helper, jeep, VehiclePaint.Zone.WHEELS, DyeColor.RED);
+
+            player = aim(helper, jeep, new Vec3(-1.69, -3.05, 0.0), new Vec3(-1.69, -1.31, 0.70));
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
+            assertOnly(helper, jeep, VehiclePaint.Zone.WHEELS, DyeColor.BLUE);
+        }
+        helper.succeed();
+    }
+
+    /** On its side, and on the roof from two blocks higher. */
+    public static void aDyeOnTheCanvasColoursTheSoftTop(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, SOFT_TOP);
+        Player player = aim(helper, jeep, BESIDE_THE_CANVAS, LEFT_CANVAS);
+        click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
+        assertOnly(helper, jeep, VehiclePaint.Zone.SOFT_TOP, DyeColor.RED);
+
+        player = aim(helper, jeep, new Vec3(-1.1, 2.6, 2.0), new Vec3(-1.1, 0.5, 2.65));
+        click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
+        assertOnly(helper, jeep, VehiclePaint.Zone.SOFT_TOP, DyeColor.BLUE);
+        helper.succeed();
+    }
+
+    /** Wherever the click lands: on a door, a wheel, the canvas and the hood. */
+    public static void sneakIsStillTheStripes(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, SOFT_TOP);
+        List<Player> players =
+                List.of(
+                        aim(helper, jeep, BESIDE_THE_DOOR, LEFT_DOOR),
+                        aim(helper, jeep, BESIDE_THE_WHEEL, LEFT_WHEEL),
+                        aim(helper, jeep, BESIDE_THE_CANVAS, LEFT_CANVAS),
+                        aim(helper, jeep, new Vec3(1.56, 2.6, 1.0), HOOD_NUMBER));
+        for (Player player : players) {
+            jeep.setPaint(0);
+            player.setShiftKeyDown(true);
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
+            assertOnly(helper, jeep, VehiclePaint.Zone.STRIPES, DyeColor.RED);
+        }
+        helper.succeed();
+    }
+
     // ---- The seats ----
+
+    /**
+     * Also under the soft top and in the truck: through the opening he sees the seat, and with the
+     * door on he sees the door.
+     */
+    public static void aDyeThroughTheOpeningOfADoorThatIsOffColoursTheSeats(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, ROLL_BAR);
+        VehicleBuildGameTests.takeDoorsOff(jeep);
+        for (int variation = ROLL_BAR; variation <= OPEN; variation++) {
+            change(jeep, variation);
+            jeep.setPaint(0);
+            Player player =
+                    aim(helper, jeep, new Vec3(-0.4, 3.05, 0.0), new Vec3(-0.5, 0.57, 1.05));
+            click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
+            assertOnly(helper, jeep, VehiclePaint.Zone.SEATS, DyeColor.RED);
+        }
+        jeep.discard();
+
+        VehicleEntity truck =
+                VehicleTestRig.built(
+                        helper, VehicleKind.TRUCK, VehicleBuildGameTests.TRUCK_PLACE, 0.0F);
+        Player player = aim(helper, truck, new Vec3(1.0, 2.6, 0.0), new Vec3(-0.4, 0.7, 2.7));
+        click(helper, player, truck, Items.DYE.pick(DyeColor.BLUE));
+        assertOnly(helper, truck, VehiclePaint.Zone.DOORS, DyeColor.BLUE);
+        VehicleBuildGameTests.takeDoorsOff(truck);
+        truck.setPaint(0);
+        click(helper, player, truck, Items.DYE.pick(DyeColor.LIME));
+        assertOnly(helper, truck, VehiclePaint.Zone.SEATS, DyeColor.LIME);
+        helper.succeed();
+    }
 
     public static void aDyeAimedOverTheDoorAtABackrestColoursOnlyTheSeats(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, ROLL_BAR);
@@ -165,12 +288,18 @@ public final class DyeAimGameTests {
         VehicleEntity jeep = jeep(helper, SOFT_TOP);
         Player player = aim(helper, jeep, BESIDE_THE_DOOR, BACKREST);
         click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
-        assertColours(helper, jeep, DyeColor.RED, null, null, null);
+        assertOnly(helper, jeep, VehiclePaint.Zone.SOFT_TOP, DyeColor.RED);
 
-        // Through the windscreen, from a block beside the hood.
+        // Through the window over the door, from a block beside the hood.
         player = aim(helper, jeep, new Vec3(1.6, 2.6, 1.0), new Vec3(-0.85, 0.57, 2.0));
         click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE));
-        assertColours(helper, jeep, DyeColor.BLUE, null, null, null);
+        assertOnly(helper, jeep, VehiclePaint.Zone.SOFT_TOP, DyeColor.BLUE);
+
+        // Through the windscreen, from a block before the nose.
+        jeep.setPaint(0);
+        player = aim(helper, jeep, new Vec3(2.9, 0.3, 1.0), new Vec3(-0.65, 0.3, 2.0));
+        click(helper, player, jeep, Items.DYE.pick(DyeColor.LIME));
+        assertOnly(helper, jeep, VehiclePaint.Zone.BODY, DyeColor.LIME);
         helper.succeed();
     }
 
@@ -242,14 +371,12 @@ public final class DyeAimGameTests {
         helper.succeed();
     }
 
-    /** At a seat through its side window, at the door, at the deck and at the tail. */
-    public static void aDyeOnATruckFromOutsideColoursItsCamouflageWhereverItIsAimed(
-            GameTestHelper helper) {
+    /** At the cab under the door, at the deck and at the tail; and at each door. */
+    public static void aDyeOnATruckColoursItsDoorsOrItsCamouflage(GameTestHelper helper) {
         VehicleEntity truck =
                 VehicleTestRig.built(
                         helper, VehicleKind.TRUCK, VehicleBuildGameTests.TRUCK_PLACE, 0.0F);
         Vec3 besideTheCab = new Vec3(0.0, 3.9, 0.0);
-        assertCamouflage(helper, truck, besideTheCab, new Vec3(0.0, 0.69, 2.3), DyeColor.RED);
         assertCamouflage(helper, truck, besideTheCab, new Vec3(0.4, 1.8, 1.4), DyeColor.BLUE);
         assertCamouflage(
                 helper, truck, new Vec3(-5.0, -3.9, 0.0), new Vec3(-5.0, -1.8, 1.5), DyeColor.LIME);
@@ -259,6 +386,14 @@ public final class DyeAimGameTests {
                 new Vec3(-11.8, 0.5, 0.0),
                 new Vec3(-10.0, 0.5, 1.5),
                 DyeColor.WHITE);
+
+        truck.setPaint(0);
+        Player player = aim(helper, truck, besideTheCab, new Vec3(0.0, 0.69, 2.3));
+        click(helper, player, truck, Items.DYE.pick(DyeColor.RED));
+        assertOnly(helper, truck, VehiclePaint.Zone.DOORS, DyeColor.RED);
+        player = aim(helper, truck, new Vec3(0.3, -3.9, 0.0), new Vec3(0.4, -1.6, 2.4));
+        click(helper, player, truck, Items.DYE.pick(DyeColor.BLUE));
+        assertOnly(helper, truck, VehiclePaint.Zone.DOORS, DyeColor.BLUE);
         helper.succeed();
     }
 
@@ -266,7 +401,7 @@ public final class DyeAimGameTests {
             GameTestHelper helper, VehicleEntity truck, Vec3 feet, Vec3 aimed, DyeColor colour) {
         Player player = aim(helper, truck, feet, aimed);
         click(helper, player, truck, Items.DYE.pick(colour));
-        assertColours(helper, truck, colour, null, null, null);
+        assertOnly(helper, truck, VehiclePaint.Zone.BODY, colour);
     }
 
     // ---- The turn that comes after the click ----
@@ -288,7 +423,9 @@ public final class DyeAimGameTests {
 
         look(player, jeep, LEFT_NUMBER);
         click(helper, player, jeep, Items.DYE.pick(DyeColor.BLUE), onTheDoor);
-        assertColours(helper, jeep, DyeColor.BLUE, null, DyeColor.RED, null);
+        int both = VehiclePaint.with(0, VehiclePaint.Zone.NUMBER, DyeColor.RED);
+        both = VehiclePaint.with(both, VehiclePaint.Zone.DOORS, DyeColor.BLUE);
+        helper.assertValueEqual(jeep.paint(), both, "the colours");
         click(helper, player, jeep, Items.WET_SPONGE, onTheDoor);
         assertColours(helper, jeep, null, null, DyeColor.RED, null);
         helper.succeed();
@@ -298,8 +435,8 @@ public final class DyeAimGameTests {
 
     public static void aWetSpongeAimedAtTheNumberClearsOnlyTheNumber(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, OPEN);
+        jeep.setPaint(VehiclePaint.with(0, VehiclePaint.Zone.BODY, DyeColor.RED));
         Player player = aim(helper, jeep, BESIDE_THE_DOOR, LEFT_DOOR);
-        click(helper, player, jeep, Items.DYE.pick(DyeColor.RED));
         player.setShiftKeyDown(true);
         click(helper, player, jeep, Items.DYE.pick(DyeColor.WHITE));
         player.setShiftKeyDown(false);
@@ -332,7 +469,7 @@ public final class DyeAimGameTests {
     /**
      * A survival player with his feet at one place of the vehicle's frame, who looks at another.
      */
-    private static Player aim(GameTestHelper helper, VehicleEntity vehicle, Vec3 feet, Vec3 aimed) {
+    static Player aim(GameTestHelper helper, VehicleEntity vehicle, Vec3 feet, Vec3 aimed) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setPos(inLevel(vehicle, feet));
         look(player, vehicle, aimed);
@@ -387,8 +524,7 @@ public final class DyeAimGameTests {
     }
 
     /** Uses one item on what his crosshair meets within his reach, which must be the vehicle. */
-    private static void click(
-            GameTestHelper helper, Player player, VehicleEntity vehicle, Item item) {
+    static void click(GameTestHelper helper, Player player, VehicleEntity vehicle, Item item) {
         click(helper, player, vehicle, item, underCrosshair(player));
     }
 
@@ -412,6 +548,15 @@ public final class DyeAimGameTests {
         helper.assertValueEqual(vehicle.seatOf(player), -1, "seat");
     }
 
+    /** Fails for a vehicle that has not this one colour alone. */
+    static void assertOnly(
+            GameTestHelper helper, VehicleEntity vehicle, VehiclePaint.Zone zone, DyeColor colour) {
+        for (VehiclePaint.Zone each : VehiclePaint.Zone.values()) {
+            assertColour(helper, vehicle, each, each == zone ? colour : null);
+        }
+    }
+
+    /** Fails for a vehicle with other colours, or with one on its wheels, soft top or doors. */
     private static void assertColours(
             GameTestHelper helper,
             VehicleEntity vehicle,
@@ -423,6 +568,9 @@ public final class DyeAimGameTests {
         assertColour(helper, vehicle, VehiclePaint.Zone.STRIPES, stripes);
         assertColour(helper, vehicle, VehiclePaint.Zone.NUMBER, number);
         assertColour(helper, vehicle, VehiclePaint.Zone.SEATS, seats);
+        assertColour(helper, vehicle, VehiclePaint.Zone.WHEELS, null);
+        assertColour(helper, vehicle, VehiclePaint.Zone.SOFT_TOP, null);
+        assertColour(helper, vehicle, VehiclePaint.Zone.DOORS, null);
     }
 
     private static void assertColour(

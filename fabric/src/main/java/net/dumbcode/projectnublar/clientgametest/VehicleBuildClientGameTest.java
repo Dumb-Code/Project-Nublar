@@ -315,7 +315,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
                 jeep.drawn().corners("_dye_") == 0, "A Jeep with no dye draws a pass for a dye");
 
         jeep.dyeSide(Items.DYE.pick(DyeColor.LIGHT_BLUE));
-        jeep.checkPaint(BODY_PAINT, "after a dye on the rear mudguard");
+        jeep.checkPaint(BODY_PAINT, "after a dye on the side behind the rear wheel");
 
         scene.context.getInput().holdKey(options -> options.keyShift);
         try {
@@ -481,9 +481,10 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
     private static void dyeTruck(VehicleWorkshop truck) {
         VehicleScene scene = truck.scene;
         truck.checkPaint(0, "with no dye");
+        // Behind the door, which takes a colour of its own.
         truck.click(
                 new ItemStack(Items.DYE.pick(DyeColor.ORANGE)),
-                new VehicleSpec.Point(0.3, 1.6, 1.8),
+                new VehicleSpec.Point(-0.6, 1.6, 1.8),
                 3.8);
         truck.checkPaint(TRUCK_PAINT, "after a dye on the cab");
         truck.checkColour(truck.drawn(), "truck_fmtv_dye_body.png", 0xFFF9801D);

@@ -380,7 +380,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      *
      * @param paint the colours in one number ({@link VehiclePaint})
      */
-    void setPaint(int paint) {
+    public void setPaint(int paint) {
         entityData.set(DYE, paint);
     }
 

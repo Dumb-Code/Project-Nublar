@@ -1101,7 +1101,7 @@ public final class VehicleTestInit {
         test(
                 "aDyeAimedAtTheHoodNumberFromAboveColoursOnlyTheNumber",
                 DyeAimGameTests::aDyeAimedAtTheHoodNumberFromAboveColoursOnlyTheNumber);
-        test("aDyeOnTheDoorStillColoursTheBody", DyeAimGameTests::aDyeOnTheDoorStillColoursTheBody);
+        test("aDyeOnTheDoorColoursTheDoors", DyeAimGameTests::aDyeOnTheDoorColoursTheDoors);
         test(
                 "aDyeOnTheRightSideNeverColoursTheNumberThroughTheCar",
                 DyeAimGameTests::aDyeOnTheRightSideNeverColoursTheNumberThroughTheCar);
@@ -1118,8 +1118,8 @@ public final class VehicleTestInit {
                 "aDyeAtASoftTopJeepFromOutsideNeverColoursTheSeats",
                 DyeAimGameTests::aDyeAtASoftTopJeepFromOutsideNeverColoursTheSeats);
         test(
-                "aDyeOnATruckFromOutsideColoursItsCamouflageWhereverItIsAimed",
-                DyeAimGameTests::aDyeOnATruckFromOutsideColoursItsCamouflageWhereverItIsAimed);
+                "aDyeOnATruckColoursItsDoorsOrItsCamouflage",
+                DyeAimGameTests::aDyeOnATruckColoursItsDoorsOrItsCamouflage);
         test(
                 "aWetSpongeAimedAtTheNumberClearsOnlyTheNumber",
                 DyeAimGameTests::aWetSpongeAimedAtTheNumberClearsOnlyTheNumber);

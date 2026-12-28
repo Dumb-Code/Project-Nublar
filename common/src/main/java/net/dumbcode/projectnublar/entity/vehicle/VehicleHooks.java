@@ -29,9 +29,9 @@ public final class VehicleHooks {
 
     /**
      * Gives the three payloads their handlers and listens for a dye that no click on a vehicle
-     * brings: that of a rider in his seat, and one on the top of a backrest of an open Jeep. It
-     * also takes the dot of a parked vehicle off the locator bar of a player who goes to another
-     * level. Each loader entry point calls it once.
+     * brings: that of a rider in his seat, and one on a part of a Jeep over its boxes. It also
+     * takes the dot of a parked vehicle off the locator bar of a player who goes to another level.
+     * Each loader entry point calls it once.
      */
     public static void install() {
         VehicleStatePayload.setHandler(VehicleHooks::takeState);
