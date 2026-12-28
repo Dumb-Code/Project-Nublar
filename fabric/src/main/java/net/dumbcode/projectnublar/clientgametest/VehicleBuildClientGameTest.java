@@ -119,6 +119,9 @@ import org.lwjgl.glfw.GLFW;
  *       under it: one even dark tone with a clear edge.
  * </ul>
  *
+ * <p>{@link VehicleDyeSheet} has the pictures of the dyes of the wheels, the soft top and the
+ * doors.
+ *
  * <p>The hook in the hand (F1.15 V8). The HUD is at GUI scale 2. The line stands in the middle, a
  * little under the crosshair, with a dark shadow, and nothing else is on the screen but the game's
  * own HUD.
@@ -183,6 +186,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
 
             scene.part("the Jeep", () -> jeep(scene));
             scene.part("the truck", () -> truck(scene));
+            scene.part("the sheet of the dyes", () -> VehicleDyeSheet.take(scene));
             scene.part("the hook in the hand", () -> hookInTheHand(scene));
             scene.report();
         }

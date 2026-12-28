@@ -4,32 +4,38 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.GeoRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
-import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The paint of a vehicle: one more pass per dyed zone, with the grey mask of that zone in the
  * colour of the dye. The mask holds the shading of the painted pixels, so the artist's shading
- * stays. A Jeep has four zones: the body, the stripes, the number and the seats. A truck has two:
- * its camouflage and the seats.
+ * stays. {@link VehiclePaint#has} tells which zones a model has.
+ *
+ * <p>The mask of the doors is a part of the mask of the body: with no dye of their own the doors
+ * show the colour of the body.
  */
 final class VehicleDyeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderState> {
     private static final int BODY_ORDER = 1;
 
-    /** The other zones share one order: no two of their masks have a pixel in common. */
+    /**
+     * The other zones share one order: no two of their masks have a pixel in common. The doors lie
+     * on the body, so they come after it.
+     */
     private static final int DETAILS_ORDER = 2;
 
     /** The colours of a vehicle with no dye. */
@@ -42,37 +48,44 @@ final class VehicleDyeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRe
     /** The colour of each dye, boxed once: the render state holds objects only. */
     private static final Map<DyeColor, Integer> COLOURS = colours();
 
-    /** The render types of the masks, one per variation. */
-    private final List<RenderType> body;
-
-    /** As {@link #body}; empty for a vehicle that has no stripes. */
-    private final List<RenderType> stripes;
-
-    /** As {@link #body}; empty for a vehicle that has no number. */
-    private final List<RenderType> number;
-
-    /** As {@link #body}. */
-    private final List<RenderType> seats;
-
-    /** The seats in the parts of a vehicle ({@link VehicleRenderKeys#PARTS}). */
-    private final int seatsPart;
+    /**
+     * The zones of this kind of vehicle, one list per variation: the first one is of variation 1.
+     */
+    private final List<List<Coat>> coats;
 
     VehicleDyeLayer(
             GeoRenderer<VehicleEntity, Void, EntityRenderState> renderer, VehicleKind kind) {
         super(renderer);
-        body = masks(kind, "_dye_body");
-        boolean jeep = kind == VehicleKind.JEEP;
-        stripes = jeep ? masks(kind, "_dye_stripes") : List.of();
-        number = jeep ? masks(kind, "_dye_number") : List.of();
-        seats = masks(kind, "_dye_seats");
-        seatsPart = 1 << kind.spec().seatsBit();
+        coats =
+                IntStream.rangeClosed(1, kind.spec().variationCount())
+                        .mapToObj(variation -> coats(kind, variation))
+                        .toList();
     }
 
-    private static List<RenderType> masks(VehicleKind kind, String ending) {
-        return VehicleGeoModel.textures(kind, ending).stream()
-                .map(RenderTypes::entityCutout)
+    private static List<Coat> coats(VehicleKind kind, int variation) {
+        return Arrays.stream(VehiclePaint.Zone.values())
+                .filter(zone -> VehiclePaint.has(kind, variation, zone))
+                .map(zone -> {
+                    String ending = VehicleGeoModel.maskEnding(zone);
+                    Identifier mask = VehicleGeoModel.textures(kind, ending).get(variation - 1);
+                    return new Coat(
+                            zone,
+                            VehiclePaint.partsOf(kind, zone),
+                            RenderTypes.entityCutout(mask),
+                            zone == VehiclePaint.Zone.BODY ? BODY_ORDER : DETAILS_ORDER);
+                })
                 .toList();
     }
+
+    /**
+     * One zone of a model.
+     *
+     * @param zone the zone
+     * @param parts the parts that show it; with all of them off a pass would draw nothing
+     * @param mask the render type with its mask
+     * @param order the order of its pass
+     */
+    private record Coat(VehiclePaint.Zone zone, int parts, RenderType mask, int order) {}
 
     private static Map<DyeColor, Integer> colours() {
         Map<DyeColor, Integer> colours = new EnumMap<>(DyeColor.class);
@@ -85,42 +98,21 @@ final class VehicleDyeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRe
     @Override
     public void submitRenderTask(
             RenderPassInfo<EntityRenderState> pass, SubmitNodeCollector renderTasks) {
-        MachineDye dye = pass.getGeckolibData(VehicleRenderKeys.DYE);
-        if (!pass.willRender() || dye == null) {
+        int paint = pass.getOrDefaultGeckolibData(VehicleRenderKeys.PAINT, NO_PAINT);
+        if (paint == 0 || !pass.willRender()) {
             return;
         }
-        paint(pass, renderTasks, BODY_ORDER, body, dye.body());
-        paint(pass, renderTasks, DETAILS_ORDER, stripes, dye.glass());
-
-        int paint = pass.getOrDefaultGeckolibData(VehicleRenderKeys.PAINT, NO_PAINT);
-        paint(
-                pass,
-                renderTasks,
-                DETAILS_ORDER,
-                number,
-                VehiclePaint.colour(paint, VehiclePaint.Zone.NUMBER));
-        // With the seats off a pass would draw nothing.
         int parts = pass.getOrDefaultGeckolibData(VehicleRenderKeys.PARTS, NO_PARTS);
-        if ((parts & seatsPart) != 0) {
-            paint(
-                    pass,
-                    renderTasks,
-                    DETAILS_ORDER,
-                    seats,
-                    VehiclePaint.colour(paint, VehiclePaint.Zone.SEATS));
-        }
-    }
-
-    /** Draws one zone in its dye: nothing with no dye, or when this kind has no such zone. */
-    private void paint(
-            RenderPassInfo<EntityRenderState> pass,
-            SubmitNodeCollector renderTasks,
-            int order,
-            List<RenderType> masks,
-            @Nullable DyeColor dye) {
-        if (dye != null && !masks.isEmpty()) {
-            RenderType mask = VehicleGeoModel.ofVariation(masks, pass.renderState());
-            submitInColour(renderer, pass, renderTasks.order(order), mask, COLOURS.get(dye));
+        for (Coat coat : VehicleGeoModel.ofVariation(coats, pass.renderState())) {
+            DyeColor dye = VehiclePaint.colour(paint, coat.zone());
+            if (dye != null && (parts & coat.parts()) != 0) {
+                submitInColour(
+                        renderer,
+                        pass,
+                        renderTasks.order(coat.order()),
+                        coat.mask(),
+                        COLOURS.get(dye));
+            }
         }
     }
 

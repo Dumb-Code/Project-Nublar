@@ -81,7 +81,6 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
             float partialTick) {
         state.addGeckolibData(VehicleRenderKeys.PARTS, vehicle.parts());
         state.addGeckolibData(VehicleRenderKeys.VARIATION, vehicle.variation());
-        state.addGeckolibData(VehicleRenderKeys.DYE, vehicle.dye());
         state.addGeckolibData(VehicleRenderKeys.PAINT, vehicle.paint());
         state.addGeckolibData(VehicleRenderKeys.FLAGS, vehicle.flags());
         state.addGeckolibData(VehicleRenderKeys.GHOST_PART, GhostPart.shownOn(vehicle));

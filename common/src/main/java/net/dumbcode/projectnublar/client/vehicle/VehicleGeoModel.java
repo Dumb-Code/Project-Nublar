@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.client.vehicle;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import java.util.List;
+import java.util.Locale;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
 import net.minecraft.resources.Identifier;
 
 /** The model and the texture of a vehicle: each variation has its own pair of files. */
@@ -44,6 +46,15 @@ final class VehicleGeoModel extends GeoModel<VehicleEntity> {
         return names(kind).stream()
                 .map(name -> Constants.modLoc("textures/" + FOLDER + name + ending + ".png"))
                 .toList();
+    }
+
+    /**
+     * Returns the ending of the masks of a zone: the pixels of the texture that take its dye.
+     *
+     * @param zone the zone
+     */
+    static String maskEnding(VehiclePaint.Zone zone) {
+        return "_dye_" + zone.name().toLowerCase(Locale.ROOT);
     }
 
     @Override

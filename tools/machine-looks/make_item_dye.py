@@ -46,11 +46,16 @@ CUTS = (
     ("incubator_arm_base", "incubator_arm_base_dye_mask", SHELL, range(7, 16)),
 )
 # Sprite of a vehicle part, mask, and the colours of its paint as on the vehicle's own dye masks: the
-# sand panels of the Jeep, the blue-grey steel of the truck without its outline, the whole cushions.
+# sand panels of the Jeep, the blue-grey steel of the truck without its outline, the whole cushions,
+# the red rim and hub of the wheel. A door has the paint of its vehicle, the Jeep's also in the shade;
+# the red of its mirror belongs to the stripes.
 VEHICLES = (
     ("jeep_body", "jeep_body_dye_mask", "b5a688 d3c6a9"),
     ("truck_chassis", "truck_chassis_dye_mask", "536970 3f5056 2c393e"),
     ("vehicle_seats", "vehicle_seats_dye_mask", "1e635c 1a5952 154f48 103f3a"),
+    ("vehicle_wheel", "vehicle_wheel_dye_mask", "bc3735 9e2523 761311"),
+    ("jeep_door", "jeep_door_dye_mask", "d3c6a9 b5a688 978567"),
+    ("truck_door", "truck_door_dye_mask", "536970 3f5056 2c393e"),
 )
 # Sprites that show no paint, the machine and the bone whose front has it.
 FRONTS = (

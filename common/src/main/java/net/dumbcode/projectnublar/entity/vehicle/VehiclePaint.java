@@ -249,6 +249,20 @@ public final class VehiclePaint {
     }
 
     /**
+     * Returns whether a model has a zone: not every one has stripes or wheels to colour, and only
+     * one roof is canvas.
+     *
+     * @param kind the kind of vehicle
+     * @param variation its variation, from 1
+     * @param zone the zone
+     */
+    public static boolean has(VehicleKind kind, int variation, Zone zone) {
+        VehicleSpec spec = kind.spec();
+        return partsOf(kind, zone) != 0
+                && (zone != Zone.SOFT_TOP || spec.closedRoof(variation, spec.allParts()));
+    }
+
+    /**
      * Returns the component that holds the colour of a zone alone: that of the paint for the first
      * zone of the part, and that of the glass for the stripes, as {@link VehicleEntity#dye} names
      * them. All other zones share one number, and this is null.

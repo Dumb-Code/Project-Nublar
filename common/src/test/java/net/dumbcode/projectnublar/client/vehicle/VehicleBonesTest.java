@@ -40,6 +40,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
@@ -47,7 +48,6 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
-import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -1066,10 +1066,11 @@ class VehicleBonesTest {
                         0xFFFED83D);
 
         assertEquals(List.of(), jeep.passes(layer, frame));
-        frame.addGeckolibData(VehicleRenderKeys.DYE, new MachineDye(DyeColor.BLUE, null));
+        int paint = VehiclePaint.with(0, VehiclePaint.Zone.BODY, DyeColor.BLUE);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, paint);
         assertEquals(List.of(blue), jeep.passes(layer, frame));
-        frame.addGeckolibData(
-                VehicleRenderKeys.DYE, new MachineDye(DyeColor.BLUE, DyeColor.YELLOW));
+        paint = VehiclePaint.with(paint, VehiclePaint.Zone.STRIPES, DyeColor.YELLOW);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, paint);
         assertEquals(List.of(blue, yellow), jeep.passes(layer, frame));
     }
 
@@ -1077,7 +1078,9 @@ class VehicleBonesTest {
     void aTruckHasNoStripesToDye() throws IOException {
         Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
         EntityRenderState frame = frame(TRUCK_ALL);
-        frame.addGeckolibData(VehicleRenderKeys.DYE, new MachineDye(DyeColor.RED, DyeColor.LIME));
+        int paint = VehiclePaint.with(0, VehiclePaint.Zone.BODY, DyeColor.RED);
+        paint = VehiclePaint.with(paint, VehiclePaint.Zone.STRIPES, DyeColor.LIME);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, paint);
 
         var red =
                 new Pass(
@@ -1160,16 +1163,21 @@ class VehicleBonesTest {
     @Test
     void everyTextureAndDyeMaskThatTheRendererNamesIsAFile() {
         List<Identifier> files = new ArrayList<>();
-        List<String> endings =
-                List.of("", "_dye_body", "_dye_stripes", "_dye_number", "_dye_seats");
-        for (String ending : endings) {
-            files.addAll(VehicleGeoModel.textures(VehicleKind.JEEP, ending));
+        for (VehicleKind kind : VehicleKind.values()) {
+            files.addAll(VehicleGeoModel.textures(kind, ""));
+            for (VehiclePaint.Zone zone : VehiclePaint.Zone.values()) {
+                List<Identifier> masks =
+                        VehicleGeoModel.textures(kind, VehicleGeoModel.maskEnding(zone));
+                for (int variation = 1; variation <= masks.size(); variation++) {
+                    if (VehiclePaint.has(kind, variation, zone)) {
+                        files.add(masks.get(variation - 1));
+                    }
+                }
+            }
         }
-        files.addAll(VehicleGeoModel.textures(VehicleKind.TRUCK, ""));
-        files.addAll(VehicleGeoModel.textures(VehicleKind.TRUCK, "_dye_body"));
-        files.addAll(VehicleGeoModel.textures(VehicleKind.TRUCK, "_dye_seats"));
 
-        assertEquals(18, files.size());
+        // Four textures, and the masks: 6 for two Jeeps, 7 for the soft top, 3 for the truck.
+        assertEquals(26, files.size());
         for (Identifier file : files) {
             String path = "/assets/projectnublar/" + file.getPath();
             assertNotNull(VehicleBonesTest.class.getResource(path), path);
@@ -1185,7 +1193,6 @@ class VehicleBonesTest {
         EntityRenderState frame = new Frame();
         frame.addGeckolibData(VehicleRenderKeys.PARTS, parts);
         frame.addGeckolibData(VehicleRenderKeys.VARIATION, 1);
-        frame.addGeckolibData(VehicleRenderKeys.DYE, MachineDye.NONE);
         frame.addGeckolibData(VehicleRenderKeys.GHOST_PART, GhostPart.NONE);
         frame.addGeckolibData(VehicleRenderKeys.WHEEL_SPIN, 0.0F);
         frame.addGeckolibData(VehicleRenderKeys.REAR_WHEEL_SPIN, 0.0F);

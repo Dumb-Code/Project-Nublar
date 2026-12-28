@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.CubeMeshes;
 import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
@@ -24,9 +25,6 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * <p>Client render thread only.
  */
 final class VehicleBodies {
-    private static final List<String> DYES =
-            List.of("_dye_body", "_dye_stripes", "_dye_number", "_dye_seats");
-
     private static final List<String> LAMPS =
             List.of("_lamps_head", "_lamps_tail", "_lamps_reverse");
 
@@ -42,8 +40,8 @@ final class VehicleBodies {
      * @param kind the kind of vehicle
      */
     VehicleBodies(ResourceManager resources, VehicleKind kind) {
-        for (String ending : DYES) {
-            read(resources, kind, ending, RenderTypes::entityCutout);
+        for (VehiclePaint.Zone zone : VehiclePaint.Zone.values()) {
+            read(resources, kind, VehicleGeoModel.maskEnding(zone), RenderTypes::entityCutout);
         }
         for (String ending : LAMPS) {
             read(resources, kind, ending, RenderTypes::eyes);
@@ -56,7 +54,7 @@ final class VehicleBodies {
             String ending,
             Function<Identifier, RenderType> type) {
         for (Identifier file : VehicleGeoModel.textures(kind, ending)) {
-            // A truck has no stripes, no number and no reverse lamp.
+            // No vehicle has a mask for each zone, and a truck has no reverse lamp.
             resources
                     .getResource(file)
                     .ifPresent(texture -> {
