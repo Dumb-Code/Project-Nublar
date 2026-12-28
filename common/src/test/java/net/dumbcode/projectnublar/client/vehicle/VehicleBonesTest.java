@@ -451,7 +451,7 @@ class VehicleBonesTest {
         vehicle.xo = 100.0;
         vehicle.zo = -30.0;
         vehicle.setYRot(yaw);
-        return WheelSpin.wayForward(vehicle);
+        return WheelSpin.wayAlongTheNose(vehicle);
     }
 
     /**

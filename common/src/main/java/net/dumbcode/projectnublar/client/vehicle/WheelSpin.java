@@ -69,9 +69,11 @@ public final class WheelSpin {
      * the deck of another one does not drive: its wheels stand still.
      */
     static double wayForward(VehicleEntity vehicle) {
-        if (VehicleLashing.isLashed(vehicle)) {
-            return 0.0;
-        }
+        return VehicleLashing.isLashed(vehicle) ? 0.0 : wayAlongTheNose(vehicle);
+    }
+
+    /** Returns the same for a vehicle that stands on no other one. */
+    static double wayAlongTheNose(VehicleEntity vehicle) {
         return VehicleSpec.forwardOf(
                 vehicle.getX() - vehicle.xo, vehicle.getZ() - vehicle.zo, vehicle.getYRot());
     }

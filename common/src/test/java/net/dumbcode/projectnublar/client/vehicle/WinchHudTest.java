@@ -38,7 +38,9 @@ class WinchHudTest {
                     "message.projectnublar.vehicle.winch.too_far",
                     "Too far: %s of %s blocks",
                     "message.projectnublar.vehicle.winch.on_another_cable",
-                    "That vehicle is on another cable");
+                    "That vehicle is on another cable",
+                    "message.projectnublar.vehicle.winch.tied_down",
+                    "That vehicle is tied down");
 
     /** Vanilla's own key for "Use", and one that a player has chosen. */
     private static final Component RIGHT = button(1);
