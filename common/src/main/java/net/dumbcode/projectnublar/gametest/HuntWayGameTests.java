@@ -15,6 +15,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -38,6 +39,9 @@ public final class HuntWayGameTests {
 
     /** Resistance IV: a bite takes a fifth. Prey that dies is meat, and that ends the next hunt. */
     private static final int PREY_RESISTANCE = 3;
+
+    /** Longer than from one tick of a test to the next. */
+    private static final int HELD_BITE_TICKS = 5;
 
     private HuntWayGameTests() {
         throw new AssertionError("No HuntWayGameTests instances");
@@ -172,8 +176,9 @@ public final class HuntWayGameTests {
 
     /**
      * Two hunters of one herd, first the leader and then the other one: the one that is hungry goes
-     * to the prey and bites it. The fed one may hunt that prey with it, as a pack does, and no other
-     * animal.
+     * to the prey and bites it. The fed one may hunt that prey with it, as a pack does, and no
+     * other animal. The test holds its bite: the game drops an equal bite within 10 ticks of the
+     * last one, so the bites of two hunters that bite in step can all count for the same one.
      *
      * <p>No {@link ChunkLoadWatch}: a hunter that sees no prey picks a random place up to 40 blocks
      * away, and vanilla's pick reads a block there, also in land that is not loaded.
@@ -194,6 +199,11 @@ public final class HuntWayGameTests {
                                     helper.assertTrue(
                                             target == null || target == prey[0],
                                             "the fed mate hunts " + target);
+                                    BrainUtil.setForgettableMemory(
+                                            mate,
+                                            MemoryModuleType.ATTACK_COOLING_DOWN,
+                                            true,
+                                            HELD_BITE_TICKS);
                                 });
                                 pack.setBars(hunter, HUNGRY, JourneyScenes.FULL);
                             })
