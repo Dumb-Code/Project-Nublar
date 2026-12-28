@@ -24,9 +24,10 @@ import net.minecraft.world.phys.Vec3;
 public final class FeederReachGameTests {
     /**
      * An animal that is held back in reach plays its eat clip before this many ticks are over: 20
-     * on one spot and 3 to stand still, and some to come to that spot.
+     * on one spot and 3 to stand still, and some to come to that spot. One that loses its food
+     * because the other pushes it back a little starts later.
      */
-    private static final int HELD_TICKS = 40;
+    private static final int HELD_TICKS = 35;
 
     private FeederReachGameTests() {
         throw new AssertionError("No FeederReachGameTests instances");

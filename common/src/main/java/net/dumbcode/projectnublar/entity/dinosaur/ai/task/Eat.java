@@ -21,12 +21,12 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
 
     /**
-     * Eating reach, squared: 3 blocks from the item to the side of the animal's body, so the width of the species
+     * Eating reach: 3 blocks from the item to the side of the animal's body, so the width of the species
      * does not count against it. The walk to an item ({@link SetWalkTargetToFoodItem}) ends when the feet are two
      * blocks from the item's block, so up to 3 blocks from the item, for an animal of any size. The 2 blocks of a
      * narrow body at a feeder ({@link EatFromMeatFeeder}) are too short for that.
      */
-    private static final double REACH_SQR = 9.0D;
+    private static final double REACH_BLOCKS = 3.0D;
 
     /** Two scans of the sensor that finds food on the ground, one in each 20 ticks. */
     private static final int NEXT_BITE_TICKS = 40;
@@ -41,21 +41,26 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
         this.foodItem = BrainUtil.getMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        return !dinosaur.isInterrupted() && this.isFoodInReach(dinosaur);
+        return !dinosaur.isInterrupted() && this.isFoodInReach(dinosaur, 0);
     }
 
-    /** Whether the animal's body is in eating reach of the item ({@link #REACH_SQR}). */
+    /** Whether the animal's body is in eating reach of the item ({@link #REACH_BLOCKS}). */
     public static boolean inReach(Dinosaur dinosaur, ItemEntity item) {
-        return dinosaur.bodyBoxInWorld().distanceToSqr(item.position()) <= REACH_SQR;
+        return inReach(dinosaur, item, 0);
+    }
+
+    private static boolean inReach(Dinosaur dinosaur, ItemEntity item, double slack) {
+        double reach = REACH_BLOCKS + slack;
+        return dinosaur.bodyBoxInWorld().distanceToSqr(item.position()) <= reach * reach;
     }
 
     /** An item can burn, and a data pack reload can take the food out of the diet, or the whole diet away. */
     @Override
-    boolean isFoodInReach(E dinosaur) {
+    boolean isFoodInReach(E dinosaur, double slack) {
         ItemStack stack = this.foodItem.getItem();
         return this.foodItem.isAlive() && !stack.isEmpty()
                 && DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), stack.getItem().getDescriptionId())
-                && inReach(dinosaur, this.foodItem);
+                && inReach(dinosaur, this.foodItem, slack);
     }
 
     @Override
