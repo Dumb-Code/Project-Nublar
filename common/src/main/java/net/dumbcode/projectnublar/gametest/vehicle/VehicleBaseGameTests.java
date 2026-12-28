@@ -301,10 +301,10 @@ public final class VehicleBaseGameTests {
 
         VehicleEntity truck = load(helper, VehicleInit.TRUCK.get(), tag);
 
-        // All ten parts are on. The order names 9 and 3; the others count as put on after them. But
+        // All 12 parts are on. The order names 9 and 3; the others count as put on after them. But
         // 9, the seats, needs 7, the cab: it goes on right after the cab, so it comes off before.
-        helper.assertValueEqual(truck.parts(), 0x3FF, "parts");
-        for (int expected : new int[] {8, 9, 7, 6, 5, 4, 2, 1, 3, VehicleSpec.BODY}) {
+        helper.assertValueEqual(truck.parts(), 0xFFF, "parts");
+        for (int expected : new int[] {11, 10, 8, 9, 7, 6, 5, 4, 2, 1, 3, VehicleSpec.BODY}) {
             helper.assertValueEqual(truck.lastPart(), expected, "the part that went on last");
             truck.removeLastPart();
         }

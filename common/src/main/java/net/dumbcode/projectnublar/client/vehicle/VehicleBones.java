@@ -7,6 +7,8 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -87,6 +89,9 @@ final class VehicleBones {
     /** Per part bit, the bones that show with the part. The body has none: it always shows. */
     private final List<List<String>> bonesOfPart;
 
+    /** Every bone that shows with a part of its own, also when it hangs on another part. */
+    private final Set<String> partBones;
+
     private final int allWheels;
     private final float bodyBottom;
     private final float placeForward;
@@ -119,7 +124,10 @@ final class VehicleBones {
             byBit.set(spec.deckBit(), List.of("deck"));
         }
         byBit.set(spec.seatsBit(), List.of("seats", BACKREST));
+        byBit.set(spec.doorBit(true), List.of("door_left"));
+        byBit.set(spec.doorBit(false), List.of("door_right"));
         bonesOfPart = List.copyOf(byBit);
+        partBones = byBit.stream().flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
         allWheels = wheelBits;
     }
 
@@ -207,8 +215,8 @@ final class VehicleBones {
 
     /**
      * Shows the parts that are on and hides the others, each with all that hangs on it: the cab
-     * goes with its doors, wipers and steering. What belongs to no part always shows, as the body
-     * and the spare wheel.
+     * goes with its wipers and steering, and a door with its mirror. What belongs to no part always
+     * shows, as the body and the spare wheel.
      *
      * @param bones the bones of this frame
      * @param parts the parts that are on, one bit per part
@@ -287,8 +295,9 @@ final class VehicleBones {
     }
 
     /**
-     * Hides the whole model but its ghost part, whatever was hidden before. The part keeps its
-     * place on the model, but a wheel stands on the ground, also under a body that rests low.
+     * Hides the whole model but its ghost part, whatever was hidden before. A part that hangs on
+     * the ghost part stays hidden too: the see-through cab has no doors. The ghost keeps its place
+     * on the model, but a wheel stands on the ground, also under a body that rests low.
      *
      * @param pass the pass of the ghost; it holds the values of {@link VehicleRenderKeys}
      * @param bones its bones
@@ -311,9 +320,10 @@ final class VehicleBones {
     }
 
     /** Each bone hides itself only, so that a shown child still draws under a hidden parent. */
-    private static void showOnly(
+    private void showOnly(
             BoneSnapshots bones, GeoBone bone, List<String> names, boolean parentShown) {
-        boolean shown = parentShown || names.contains(bone.name());
+        boolean shown =
+                names.contains(bone.name()) || (parentShown && !partBones.contains(bone.name()));
         bones.get(bone).skipRender(!shown).skipChildrenRender(false);
         for (GeoBone child : bone.children()) {
             showOnly(bones, child, names, shown);

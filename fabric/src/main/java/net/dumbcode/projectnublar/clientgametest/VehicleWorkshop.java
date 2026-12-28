@@ -158,8 +158,7 @@ final class VehicleWorkshop {
 
     void checkFinished() {
         scene.check(
-                parts() == (1 << spec.partCount()) - 1
-                        && scene.onClient(id, VehicleEntity::isComplete),
+                parts() == spec.allParts() && scene.onClient(id, VehicleEntity::isComplete),
                 "The finished vehicle has the parts " + parts());
         checkOnGround("the finished vehicle");
     }
@@ -324,6 +323,32 @@ final class VehicleWorkshop {
         click(new ItemStack(VehicleInit.WRENCH.get()), new VehicleSpec.Point(-1.0, 1.05, 1.0), 3.4);
     }
 
+    /**
+     * Puts a door on with a click at its own side. It shows see-through on that side first.
+     *
+     * @param item the door of this kind of vehicle
+     * @param left whether it is the left door
+     * @param door a point of the left door
+     * @param shot a picture of the see-through door, or null
+     */
+    void addDoor(Item item, boolean left, VehicleSpec.Point door, @Nullable Shot shot) {
+        int side = left ? 1 : -1;
+        VehicleSpec.Point target =
+                new VehicleSpec.Point(door.forward(), side * door.left(), door.up());
+        Pass ghost = add(item, target, spec.doorBit(left), shot);
+        double outward = side * mean(ghost, 1);
+        scene.check(
+                Math.abs(mean(ghost, 0) - door.forward()) < 0.5
+                        && Math.abs(outward - door.left()) < 0.4,
+                "The see-through door of the "
+                        + (left ? "left" : "right")
+                        + " side stands at "
+                        + mean(ghost, 0)
+                        + " ahead and "
+                        + mean(ghost, 1)
+                        + " left");
+    }
+
     void addWheel(int wheel, double aimUp, @Nullable Shot shot) {
         double forward = spec.wheelForward()[wheel];
         double left = spec.wheelLeft()[wheel];
@@ -452,7 +477,7 @@ final class VehicleWorkshop {
 
     void pictureFromFront(String name) {
         hold(ItemStack.EMPTY);
-        boolean isJeep = spec.partCount() == 6;
+        boolean isJeep = spec == VehicleSpec.JEEP;
         scene.watch(
                 isJeep ? scene.point(id, 4.4, 4.4, 3.4) : scene.point(id, 7.4, 8.4, 5.2),
                 isJeep ? scene.point(id, 0, 0, 0.9) : scene.point(id, -3.6, 0, 1.3));

@@ -509,7 +509,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(this.output);
     }
 
-    /** The Wrench, the wheels and seats of every vehicle, and the Jeep body. */
+    /** The Wrench, the wheels and seats of every vehicle, and the Jeep's body and door. */
     private void addVehicleParts() {
         this.shaped(RecipeCategory.MISC, VehicleInit.WRENCH.get())
                 .pattern(" I ")
@@ -543,9 +543,18 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('T', Items.IRON_TRAPDOOR)
                 .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
                 .save(this.output);
+
+        // One craft gives one door, so a Jeep needs two of them. The grid is a start value.
+        this.shaped(RecipeCategory.MISC, VehicleInit.JEEP_DOOR.get())
+                .pattern("II")
+                .pattern("IQ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
     }
 
-    /** The truck's chassis, cab and deck. The three grids are start values (D1154). */
+    /** The truck's chassis, cab, door and deck. The grids are start values (D1154). */
     private void addTruckParts() {
         this.shaped(RecipeCategory.MISC, VehicleInit.TRUCK_CHASSIS.get())
                 .pattern("IBI")
@@ -559,6 +568,14 @@ public class ModRecipeProvider extends RecipeProvider {
         this.shaped(RecipeCategory.MISC, VehicleInit.TRUCK_CAB.get())
                 .pattern("III")
                 .pattern("IQI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, VehicleInit.TRUCK_DOOR.get())
+                .pattern("III")
+                .pattern("IQ ")
                 .define('I', Tags.Items.INGOTS_IRON)
                 .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
                 .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))

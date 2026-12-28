@@ -250,7 +250,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return entityData.get(PARTS);
     }
 
-    /** Returns whether every part is on, so that the vehicle can be driven. */
+    /** Returns whether the vehicle can be driven: every part but the doors must be on. */
     public boolean isComplete() {
         return spec().isComplete(parts());
     }

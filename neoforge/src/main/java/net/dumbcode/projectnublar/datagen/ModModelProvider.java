@@ -386,8 +386,9 @@ public class ModModelProvider extends ModelProvider {
     /** The vehicle parts and the Wrench: flat items with the textures {@code item/<id>}. */
     private static void vehicleItems(ItemModelGenerators itemModels) {
         for (Supplier<Item> item : List.of(VehicleInit.WHEEL, VehicleInit.SEATS,
-                VehicleInit.JEEP_BODY, VehicleInit.TRUCK_CHASSIS, VehicleInit.TRUCK_CAB,
-                VehicleInit.TRUCK_DECK, VehicleInit.WRENCH)) {
+                VehicleInit.JEEP_BODY, VehicleInit.JEEP_DOOR, VehicleInit.TRUCK_CHASSIS,
+                VehicleInit.TRUCK_CAB, VehicleInit.TRUCK_DOOR, VehicleInit.TRUCK_DECK,
+                VehicleInit.WRENCH)) {
             itemModels.generateFlatItem(item.get(), ModelTemplates.FLAT_ITEM);
         }
     }

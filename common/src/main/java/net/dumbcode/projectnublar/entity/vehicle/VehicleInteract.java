@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 public final class VehicleInteract {
     private static final String PART_FIRST = "message.projectnublar.vehicle.part_first";
     private static final String NO_PLACE = "message.projectnublar.vehicle.no_place";
+    private static final String WRONG_DOOR = "message.projectnublar.vehicle.wrong_door";
 
     /** A packet rounds the clicked place, but by less than this, in blocks. */
     private static final double ROUNDING = 0.01;
@@ -143,22 +144,50 @@ public final class VehicleInteract {
             double hitForward,
             double hitLeft) {
         int bit =
-                part == VehiclePartItem.Part.WHEEL
-                        ? freeWheelBit(spec, parts, hitForward, hitLeft)
-                        : firstBit(spec, part);
+                switch (part) {
+                    case WHEEL -> freeWheelBit(spec, parts, hitForward, hitLeft);
+                    case JEEP_DOOR, TRUCK_DOOR -> freeDoorBit(spec, parts, part, hitLeft);
+                    case SEATS, CAB, DECK -> firstBit(spec, part);
+                };
         return bit != VehicleSpec.NO_PART && MachineAssembly.canPlace(parts, bit, spec.needs(bit))
                 ? bit
                 : VehicleSpec.NO_PART;
     }
 
-    /** Returns the bit of a kind of part, that of the first wheel for all wheels. */
+    /**
+     * Returns the bit of a kind of part: that of the first wheel for all wheels, and that of the
+     * left door for both doors.
+     */
     private static int firstBit(VehicleSpec spec, VehiclePartItem.Part part) {
         return switch (part) {
             case WHEEL -> spec.wheelBit(0);
             case SEATS -> spec.seatsBit();
             case CAB -> spec.cabBit();
             case DECK -> spec.deckBit();
+            case JEEP_DOOR, TRUCK_DOOR ->
+                    part == doorOf(spec) ? spec.doorBit(true) : VehicleSpec.NO_PART;
         };
+    }
+
+    /** Returns the only kind of door that fits a vehicle. */
+    private static VehiclePartItem.Part doorOf(VehicleSpec spec) {
+        return spec.cabBit() == VehicleSpec.NO_PART
+                ? VehiclePartItem.Part.JEEP_DOOR
+                : VehiclePartItem.Part.TRUCK_DOOR;
+    }
+
+    /**
+     * Returns the door on the clicked side, or the other one when that side has its door. With both
+     * doors on, it is one that is on already.
+     */
+    private static int freeDoorBit(
+            VehicleSpec spec, int parts, VehiclePartItem.Part part, double hitLeft) {
+        if (part != doorOf(spec)) {
+            return VehicleSpec.NO_PART;
+        }
+        boolean left = hitLeft >= 0.0;
+        int clicked = spec.doorBit(left);
+        return (parts & (1 << clicked)) == 0 ? clicked : spec.doorBit(!left);
     }
 
     private static int freeWheelBit(
@@ -204,20 +233,23 @@ public final class VehicleInteract {
         return switch (part) {
             case WHEEL -> VehicleInit.BUILDING_THE_CAR_WHEEL.get();
             case SEATS -> VehicleInit.BUILDING_THE_CAR_SEAT.get();
-            case CAB, DECK -> VehicleInit.BUILDING_THE_CAR_BODY.get();
+            case CAB, DECK, JEEP_DOOR, TRUCK_DOOR -> VehicleInit.BUILDING_THE_CAR_BODY.get();
         };
     }
 
     /**
      * Shows "Add the &lt;part&gt; first". A part that needs nothing more is spare here, such as a
-     * fifth wheel: the text says that it has no free place. A cab never fits a Jeep: it shows no
-     * text.
+     * fifth wheel: the text says that it has no free place. The door of the other kind of vehicle
+     * does not fit, and the text says that. A cab never fits a Jeep: it shows no text.
      */
     private static void tellWhyNot(
             VehicleEntity vehicle, Player player, VehiclePartItem.Part part) {
         VehicleSpec spec = vehicle.spec();
         int bit = firstBit(spec, part);
         if (bit == VehicleSpec.NO_PART) {
+            if (part == VehiclePartItem.Part.JEEP_DOOR || part == VehiclePartItem.Part.TRUCK_DOOR) {
+                VehicleBuild.tell(player, Component.translatable(WRONG_DOOR));
+            }
             return;
         }
 

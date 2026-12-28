@@ -465,14 +465,17 @@ public class ModLangProvider extends LanguageProvider {
         addItem(VehicleInit.WHEEL, "Vehicle Wheel");
         addItem(VehicleInit.SEATS, "Vehicle Seats");
         addItem(VehicleInit.JEEP_BODY, "Jeep Body");
+        addItem(VehicleInit.JEEP_DOOR, "Jeep Door");
         addItem(VehicleInit.TRUCK_CHASSIS, "FMTV Truck Chassis");
         addItem(VehicleInit.TRUCK_CAB, "FMTV Truck Cab");
+        addItem(VehicleInit.TRUCK_DOOR, "FMTV Truck Door");
         addItem(VehicleInit.TRUCK_DECK, "FMTV Truck Deck");
         addItem(VehicleInit.WRENCH, "Wrench");
 
         add("message.projectnublar.vehicle.no_room", "Not enough room for the vehicle");
         add("message.projectnublar.vehicle.part_first", "Add the %s first");
         add("message.projectnublar.vehicle.no_place", "There is no free place for this part");
+        add("message.projectnublar.vehicle.wrong_door", "This door does not fit");
         add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
         String winch = "message.projectnublar.vehicle.winch.";
         add(winch + "stop_first", "Stop the Jeep first");

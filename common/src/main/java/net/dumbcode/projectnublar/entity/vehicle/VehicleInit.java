@@ -90,6 +90,10 @@ public final class VehicleInit {
     public static final RegistrySupplier<Item> JEEP_BODY =
             item("jeep_body", properties -> new VehicleBodyItem(VehicleKind.JEEP, properties));
 
+    /** One door of the Jeep, for either side. */
+    public static final RegistrySupplier<Item> JEEP_DOOR =
+            part("jeep_door", VehiclePartItem.Part.JEEP_DOOR);
+
     /** The truck chassis: placing it starts a truck. */
     public static final RegistrySupplier<Item> TRUCK_CHASSIS =
             item("truck_chassis", properties -> new VehicleBodyItem(VehicleKind.TRUCK, properties));
@@ -97,6 +101,10 @@ public final class VehicleInit {
     /** The truck's cab. */
     public static final RegistrySupplier<Item> TRUCK_CAB =
             part("truck_cab", VehiclePartItem.Part.CAB);
+
+    /** One door of the truck's cab, for either side. */
+    public static final RegistrySupplier<Item> TRUCK_DOOR =
+            part("truck_door", VehiclePartItem.Part.TRUCK_DOOR);
 
     /** The truck's cargo deck, which holds its goods. */
     public static final RegistrySupplier<Item> TRUCK_DECK =
@@ -177,7 +185,7 @@ public final class VehicleInit {
     /** A vehicle lands after a jump. */
     public static final RegistrySupplier<SoundEvent> LANDING_PLAY = sound("landing.play");
 
-    /** A body, a cab or a deck goes on. */
+    /** A body, a cab, a deck or a door goes on. */
     public static final RegistrySupplier<SoundEvent> BUILDING_THE_CAR_BODY =
             sound("building_the_car.body");
 
@@ -291,8 +299,10 @@ public final class VehicleInit {
                     output.accept(WHEEL.get());
                     output.accept(SEATS.get());
                     output.accept(JEEP_BODY.get());
+                    output.accept(JEEP_DOOR.get());
                     output.accept(TRUCK_CHASSIS.get());
                     output.accept(TRUCK_CAB.get());
+                    output.accept(TRUCK_DOOR.get());
                     output.accept(TRUCK_DECK.get());
                     output.accept(WRENCH.get());
                 })

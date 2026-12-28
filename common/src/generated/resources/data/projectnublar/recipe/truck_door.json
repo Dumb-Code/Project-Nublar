@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "Q": "#c:glass_panes/colorless"
+  },
+  "pattern": [
+    "III",
+    "IQ "
+  ],
+  "result": {
+    "id": "projectnublar:truck_door"
+  }
+}

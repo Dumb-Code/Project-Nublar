@@ -10,6 +10,7 @@ import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.loadedTruck;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.player;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.putDiscIn;
+import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.takeDoorsOff;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.takeOff;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.withEntityDrops;
 
@@ -51,9 +52,13 @@ public final class VehicleHitGameTests {
         throw new AssertionError("No instances");
     }
 
-    /** The second hit comes 40 ticks after the first one, the longest gap that still counts. */
+    /**
+     * The Jeep has no doors here. The second hit comes 40 ticks after the first one, the longest
+     * gap that still counts.
+     */
     public static void fiveHitsBreakAParkedJeepIntoItsSixPartsEachOnce(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        takeDoorsOff(jeep);
         Player player = player(helper, BESIDE);
         VehicleSectionEntity section = jeep.section(0);
         GameTestSequence sequence =
@@ -67,11 +72,11 @@ public final class VehicleHitGameTests {
                             assertUnbroken(helper, jeep);
                             player.attack(section);
                             helper.assertTrue(jeep.isRemoved(), "five hits did not break it");
-                            assertJeepPartsOnce(helper);
+                            assertJeepPartsOnce(helper, 0);
                             // One more hit on what is left of it.
                             player.attack(section);
                             player.attack(jeep);
-                            assertJeepPartsOnce(helper);
+                            assertJeepPartsOnce(helper, 0);
                         })
                 .thenSucceed();
     }
@@ -117,6 +122,34 @@ public final class VehicleHitGameTests {
                 .thenSucceed();
     }
 
+    /** Each door drops as the item of its own vehicle, and no door drops as a wheel. */
+    public static void fiveHitsDropBothDoorsOnce(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(6, 1, 12), 0.0F);
+        VehicleEntity truck =
+                VehicleTestRig.built(helper, VehicleKind.TRUCK, new BlockPos(18, 1, 14), 0.0F);
+        VehicleSectionEntity ofTheJeep = jeep.section(0);
+        VehicleSectionEntity ofTheTruck = truck.section(0);
+        Player player = player(helper, BESIDE);
+        Runnable hit =
+                () -> {
+                    player.attack(ofTheJeep);
+                    player.attack(ofTheTruck);
+                };
+        hits(helper.startSequence(), 5, hit)
+                .thenExecute(() -> {
+                    helper.assertTrue(jeep.isRemoved(), "the Jeep stayed");
+                    helper.assertTrue(truck.isRemoved(), "the truck stayed");
+                    hit.run();
+                    assertDropped(helper, VehicleInit.JEEP_DOOR.get(), 2);
+                    assertDropped(helper, VehicleInit.TRUCK_DOOR.get(), 2);
+                    assertDropped(helper, VehicleInit.WHEEL.get(), 10);
+                    // The 8 parts of the Jeep and the 12 of the truck.
+                    helper.assertValueEqual(allDropped(helper), 20, "items in all");
+                })
+                .thenSucceed();
+    }
+
     /** Two in the same tick, two in another one, and the fifth breaks it. */
     public static void hitsOfTwoPlayersCountTogether(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
@@ -136,7 +169,7 @@ public final class VehicleHitGameTests {
                             assertUnbroken(helper, jeep);
                             first.attack(section);
                             helper.assertTrue(jeep.isRemoved(), "five hits did not break it");
-                            assertJeepPartsOnce(helper);
+                            assertJeepPartsOnce(helper, 2);
                         })
                 .thenSucceed();
     }
@@ -176,17 +209,19 @@ public final class VehicleHitGameTests {
                             assertDropped(helper, VehicleInit.TRUCK_CAB.get(), 1);
                             assertDropped(helper, VehicleInit.TRUCK_DECK.get(), 1);
                             assertDropped(helper, VehicleInit.SEATS.get(), 1);
+                            assertDropped(helper, VehicleInit.TRUCK_DOOR.get(), 2);
                             assertDropped(helper, Items.MUSIC_DISC_CAT, 1);
-                            // 81 goods, the disc and 10 parts.
-                            helper.assertValueEqual(allDropped(helper), 92, "items in all");
-                            // The kinds of all ten parts.
+                            // 81 goods, the disc and 12 parts.
+                            helper.assertValueEqual(allDropped(helper), 94, "items in all");
+                            // The kinds of all twelve parts.
                             assertGoodsCameBefore(
                                     helper,
                                     VehicleInit.TRUCK_CHASSIS.get(),
                                     VehicleInit.WHEEL.get(),
                                     VehicleInit.TRUCK_CAB.get(),
                                     VehicleInit.TRUCK_DECK.get(),
-                                    VehicleInit.SEATS.get());
+                                    VehicleInit.SEATS.get(),
+                                    VehicleInit.TRUCK_DOOR.get());
                         })
                 .thenSucceed();
     }
@@ -218,8 +253,8 @@ public final class VehicleHitGameTests {
                             helper.assertTrue(withRuleOn.isRemoved(), "the second one stayed");
                             assertDropped(helper, VehicleInit.TRUCK_CHASSIS.get(), 1);
                             assertDropped(helper, VehicleInit.WHEEL.get(), 6);
-                            // 81 goods of each and the 10 parts of the second one.
-                            helper.assertValueEqual(allDropped(helper), 172, "items in all");
+                            // 81 goods of each and the 12 parts of the second one.
+                            helper.assertValueEqual(allDropped(helper), 174, "items in all");
                         })
                 .thenSucceed();
     }
@@ -311,7 +346,7 @@ public final class VehicleHitGameTests {
                                 CarModel.isAtRest(jeep.car()), "the Jeep does not lie still yet"))
                 .thenExecute(() -> {
                     takeOff(player, jeep);
-                    assertDropped(helper, VehicleInit.SEATS.get(), 1);
+                    assertDropped(helper, VehicleInit.JEEP_DOOR.get(), 1);
                     player.attack(section);
                     helper.assertTrue(jeep.isRemoved(), "the parked Jeep took no hit");
                 })
@@ -370,10 +405,11 @@ public final class VehicleHitGameTests {
         helper.assertValueEqual(allDropped(helper), 0, "items on the ground");
     }
 
-    private static void assertJeepPartsOnce(GameTestHelper helper) {
+    private static void assertJeepPartsOnce(GameTestHelper helper, int doors) {
         assertDropped(helper, VehicleInit.JEEP_BODY.get(), 1);
         assertDropped(helper, VehicleInit.WHEEL.get(), 4);
         assertDropped(helper, VehicleInit.SEATS.get(), 1);
-        helper.assertValueEqual(allDropped(helper), 6, "items in all");
+        assertDropped(helper, VehicleInit.JEEP_DOOR.get(), doors);
+        helper.assertValueEqual(allDropped(helper), 6 + doors, "items in all");
     }
 }

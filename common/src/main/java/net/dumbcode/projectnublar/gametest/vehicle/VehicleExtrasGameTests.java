@@ -214,7 +214,8 @@ public final class VehicleExtrasGameTests {
         ServerPlayer player = sneaking(helper);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VehicleInit.WRENCH.get()));
         clickBehindTheCab(player, truck, truck.section(LAST_CAB_SECTION + 1));
-        helper.assertFalse(truck.hasPart(truck.spec().seatsBit()), "the seats are still on");
+        int lastDoor = truck.spec().doorBit(false);
+        helper.assertFalse(truck.hasPart(lastDoor), "the last door is still on");
         assertGoodsAreOpen(helper, player, false);
         helper.succeed();
     }

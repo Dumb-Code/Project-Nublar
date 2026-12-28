@@ -824,6 +824,13 @@ public final class VehicleRiderGameTests {
                         () -> {
                             helper.assertFalse(back[0].isPassenger(), "he sits in the Jeep");
                             assertDot(helper, back[0].sent(), jeep, true);
+                            VehicleBuildGameTests.takeDoorsOff(jeep);
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            // A Jeep with no doors still drives, so its dot stays.
+                            assertDot(helper, back[0].sent(), jeep, true);
                             jeep.removeLastPart();
                         })
                 .thenExecuteAfter(

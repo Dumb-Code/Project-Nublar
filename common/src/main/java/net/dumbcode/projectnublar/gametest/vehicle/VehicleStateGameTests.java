@@ -329,7 +329,7 @@ public final class VehicleStateGameTests {
                                 && (flags & VehicleEntity.DRIVER_BITS) == bits);
     }
 
-    private static void assertSees(
+    static void assertSees(
             GameTestHelper helper, VehicleTestRig.Connected observer, VehicleEntity vehicle) {
         helper.assertTrue(
                 observer.sent().stream()
@@ -358,7 +358,7 @@ public final class VehicleStateGameTests {
     }
 
     /** Checks the ids of all events of a vehicle that a player got, the oldest first. */
-    private static void assertEvents(
+    static void assertEvents(
             GameTestHelper helper,
             VehicleTestRig.Connected player,
             VehicleEntity vehicle,

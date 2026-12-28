@@ -3,9 +3,12 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleTerrainGameTests.fill;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleTerrainGameTests.pave;
 
+import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSeats;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
@@ -13,9 +16,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Riders on a slope, on the server: their eyes, from which they aim and are hit, stay in the car.
- * The slope climbs to the east by half a block per block. Its even line goes through the middles of
- * the slabs, and the floor of the arena is at height 1.
+ * Riders on their seats, on the server: on a slope their eyes, from which they aim and are hit,
+ * stay in the car, and only a door that is on moves for them. The slope climbs to the east by half
+ * a block per block. Its even line goes through the middles of the slabs, and the floor of the
+ * arena is at height 1.
  */
 public final class VehicleSeatGameTests {
     private static final float EAST = -90.0F;
@@ -79,6 +83,35 @@ public final class VehicleSeatGameTests {
         helper.startSequence()
                 .thenWaitUntil(
                         () -> helper.assertTrue(ticks[0] >= 4, "only " + ticks[0] + " ticks"))
+                .thenSucceed();
+    }
+
+    /** The right door is off: nobody hears or sees one there. The left one moves as always. */
+    public static void gettingInOnASideWithNoDoorSendsNoDoorEvent(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 12), 0.0F);
+        jeep.removeLastPart();
+        VehicleTestRig.Connected observer =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(18, 1, 12));
+        helper.startSequence()
+                .thenWaitUntil(() -> VehicleStateGameTests.assertSees(helper, observer, jeep))
+                .thenExecute(() -> {
+                    observer.sent().clear();
+                    Player[] players = new Player[4];
+                    for (int seat = 0; seat < players.length; seat++) {
+                        players[seat] = helper.makeMockPlayer(GameType.SURVIVAL);
+                        VehicleSeats.board(jeep, players[seat]);
+                        helper.assertValueEqual(jeep.seatOf(players[seat]), seat, "seat");
+                    }
+                    byte left = VehicleEntity.EVENT_DOOR_LEFT;
+                    VehicleStateGameTests.assertEvents(helper, observer, jeep, List.of(left, left));
+
+                    observer.sent().clear();
+                    for (Player player : players) {
+                        player.stopRiding();
+                    }
+                    VehicleStateGameTests.assertEvents(helper, observer, jeep, List.of(left, left));
+                })
                 .thenSucceed();
     }
 

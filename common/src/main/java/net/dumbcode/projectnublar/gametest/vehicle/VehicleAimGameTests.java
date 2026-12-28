@@ -405,7 +405,7 @@ public final class VehicleAimGameTests {
                         VehicleTestGuest.pickOfTheGame(player) instanceof EntityHitResult,
                         "the game finds the vehicle without help at " + what);
                 helper.assertTrue(use(helper, player), "the click did nothing at " + what);
-                int left = car.spec().allParts() & ~(1 << car.spec().seatsBit());
+                int left = car.spec().allParts() & ~(1 << car.spec().doorBit(false));
                 helper.assertValueEqual(car.parts(), left, "the parts after a click at " + what);
                 car.discard();
             }

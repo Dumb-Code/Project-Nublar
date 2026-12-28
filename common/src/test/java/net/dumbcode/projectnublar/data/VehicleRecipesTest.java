@@ -43,6 +43,12 @@ class VehicleRecipesTest {
                     new ShapedRow(
                             "truck_cab", List.of("III", "IQI"), Map.of("I", IRON, "Q", GLASS_PANE)),
                     new ShapedRow(
+                            "jeep_door", List.of("II", "IQ"), Map.of("I", IRON, "Q", GLASS_PANE)),
+                    new ShapedRow(
+                            "truck_door",
+                            List.of("III", "IQ "),
+                            Map.of("I", IRON, "Q", GLASS_PANE)),
+                    new ShapedRow(
                             "truck_deck",
                             List.of("III", " J "),
                             Map.of("I", IRON, "J", "minecraft:chest")));

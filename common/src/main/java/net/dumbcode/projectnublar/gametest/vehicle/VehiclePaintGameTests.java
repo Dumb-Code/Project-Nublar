@@ -256,6 +256,10 @@ public final class VehiclePaintGameTests {
         VehicleEntity jeep = jeepOfASave(helper, Map.of("seat_dye_color", "lime"));
         Player player = playerBeside(helper);
 
+        // The save names no parts, so the doors are on, and they come off before the seats.
+        VehicleBuildGameTests.takeOff(player, jeep);
+        VehicleBuildGameTests.takeOff(player, jeep);
+        helper.assertTrue(jeep.hasPart(JEEP_SEATS), "the seats came off before a door");
         VehicleBuildGameTests.takeOff(player, jeep);
         helper.assertFalse(jeep.hasPart(JEEP_SEATS), "the seats are still on");
         assertColours(helper, jeep, "null, null, null, lime");

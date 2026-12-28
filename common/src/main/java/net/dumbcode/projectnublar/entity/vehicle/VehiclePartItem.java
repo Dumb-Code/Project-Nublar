@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import java.util.Objects;
 import net.minecraft.world.item.Item;
 
-/** A wheel, the seats, the truck's cab or its deck: the parts that go onto a placed body. */
+/** A wheel, the seats, a door, the truck's cab or its deck: the parts that go onto a body. */
 public final class VehiclePartItem extends Item {
     private final Part part;
 
@@ -31,6 +31,10 @@ public final class VehiclePartItem extends Item {
         /** The cab, for the truck only. */
         CAB,
         /** The cargo deck, for the truck only. */
-        DECK
+        DECK,
+        /** One door, for the Jeep only. It fits both sides. */
+        JEEP_DOOR,
+        /** One door, for the truck only. It fits both sides of the cab. */
+        TRUCK_DOOR
     }
 }

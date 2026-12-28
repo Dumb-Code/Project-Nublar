@@ -58,9 +58,12 @@ public final class VehicleSeats {
         }
     }
 
-    /** Tells every client that the door beside a seat moves. */
+    /** Tells every client that the door beside a seat moves. With no door there, nothing moves. */
     static void slamDoor(VehicleEntity vehicle, int seat) {
-        VehicleDriverLink.tell(vehicle, doorEvent(vehicle.spec(), seat));
+        VehicleSpec spec = vehicle.spec();
+        if (vehicle.hasPart(spec.doorBit(isOnTheLeft(spec, seat)))) {
+            VehicleDriverLink.tell(vehicle, doorEvent(spec, seat));
+        }
     }
 
     /**
@@ -70,9 +73,13 @@ public final class VehicleSeats {
      * @param seat the seat, from 0
      */
     public static byte doorEvent(VehicleSpec spec, int seat) {
-        return spec.seats().get(seat).left() < 0.0
-                ? VehicleEntity.EVENT_DOOR_RIGHT
-                : VehicleEntity.EVENT_DOOR_LEFT;
+        return isOnTheLeft(spec, seat)
+                ? VehicleEntity.EVENT_DOOR_LEFT
+                : VehicleEntity.EVENT_DOOR_RIGHT;
+    }
+
+    private static boolean isOnTheLeft(VehicleSpec spec, int seat) {
+        return spec.seats().get(seat).left() >= 0.0;
     }
 
     /**
