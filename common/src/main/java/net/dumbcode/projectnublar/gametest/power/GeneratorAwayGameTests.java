@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
+import net.dumbcode.projectnublar.gametest.machine.MachineAwayGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetwork;
@@ -415,7 +416,9 @@ public final class GeneratorAwayGameTests {
 
         void assertEqual(GameTestHelper helper) {
             helper.assertValueEqual(
-                    save(helper, away), save(helper, lived), "the save after a replay");
+                    MachineAwayGameTests.withoutCredit(helper, save(helper, away)),
+                    save(helper, lived),
+                    "the save after a replay");
             helper.assertTrue(
                     away.getBlockState() == lived.getBlockState(),
                     "the block " + away.getBlockState() + " is not " + lived.getBlockState());

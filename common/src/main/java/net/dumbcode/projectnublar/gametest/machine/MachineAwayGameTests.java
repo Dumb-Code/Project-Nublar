@@ -47,6 +47,7 @@ import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
+import net.dumbcode.projectnublar.machine.AwayCredit;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
@@ -110,6 +111,24 @@ public final class MachineAwayGameTests {
 
     public static CompoundTag save(GameTestHelper helper, BlockEntity machine) {
         return machine.saveWithFullMetadata(helper.getLevel().registryAccess());
+    }
+
+    /**
+     * Takes the credit out of a save that a member writes right after a replay. The member keeps it
+     * up to its next live tick, because it does not know whether more ticks of the past follow. A
+     * member that lived the ticks has none.
+     *
+     * @param save the save, which changes
+     * @return {@code save}
+     */
+    public static CompoundTag withoutCredit(GameTestHelper helper, CompoundTag save) {
+        CompoundTag added = save.getCompoundOrEmpty(ADDED);
+        helper.assertTrue(added.contains(AwayCredit.SAVE_KEY), "no credit in " + save);
+        added.remove(AwayCredit.SAVE_KEY);
+        if (added.isEmpty()) {
+            save.remove(ADDED);
+        }
+        return save;
     }
 
     /** Reads a save into a block entity as a structure, a hand-over or a command does. */
@@ -846,11 +865,21 @@ public final class MachineAwayGameTests {
             away.setHeldForTests(true);
         }
 
+        /** Compares the saves in every key, after a live tick of both. */
         void assertAlike(GameTestHelper helper, String when) {
-            RegistryAccess registries = helper.getLevel().registryAccess();
+            assertSave(helper, away.saveCustomOnly(helper.getLevel().registryAccess()), when);
+        }
+
+        /** Compares the saves right after a replay of the one that waited. */
+        void assertReplayed(GameTestHelper helper, String when) {
+            CompoundTag save = away.saveCustomOnly(helper.getLevel().registryAccess());
+            assertSave(helper, withoutCredit(helper, save), when);
+        }
+
+        private void assertSave(GameTestHelper helper, CompoundTag save, String when) {
             helper.assertValueEqual(
-                    away.saveCustomOnly(registries),
-                    live.saveCustomOnly(registries),
+                    save,
+                    live.saveCustomOnly(helper.getLevel().registryAccess()),
                     "the save of the " + live.definition().name() + " " + when);
         }
     }
@@ -923,7 +952,7 @@ public final class MachineAwayGameTests {
                                 helper.assertTrue(live.isDark(), name + " has power");
                                 helper.assertFalse(live.isIdle(), name + " has no work");
                                 replay(helper, twins.away(), 200);
-                                twins.assertAlike(helper, "after 200 ticks");
+                                twins.assertReplayed(helper, "after 200 ticks");
                                 twins.away().setHeldForTests(false);
                             }
                             helper.assertValueEqual(
@@ -974,7 +1003,7 @@ public final class MachineAwayGameTests {
                                                 .is(ItemInit.CRACKED_ARTIFICIAL_EGG.get()),
                                         "the bed holds " + incubator.getItem(0));
                             }
-                            twins.assertAlike(helper, "after 1,200 ticks");
+                            twins.assertReplayed(helper, "after 1,200 ticks");
                         })
                 .thenSucceed();
     }
@@ -1243,7 +1272,9 @@ public final class MachineAwayGameTests {
                             added.putLong(CLOCK, now(helper));
                             added.store("arm", ArmEvent.CODEC, turn.delayed(500));
                             helper.assertValueEqual(
-                                    save(helper, incubator), held[0], "the save after the replay");
+                                    withoutCredit(helper, save(helper, incubator)),
+                                    held[0],
+                                    "the save after the replay");
                         })
                 .thenSucceed();
     }
