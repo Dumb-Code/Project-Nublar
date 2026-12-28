@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -42,7 +43,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -235,7 +236,7 @@ public final class AwayLineEdgeGameTests {
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, true)))
                 .thenWaitUntil(() -> assertOwesNothing(helper, lab, twin))
                 .thenExecute(() -> {
-                    assertWithinOneTick(helper, twin, lab);
+                    assertWithinOneTick(helper, twin, lab, 300);
                     lab.clear();
                     twin.clear();
                 })
@@ -284,7 +285,7 @@ public final class AwayLineEdgeGameTests {
         }
         sequence.thenExecute(
                         () -> {
-                            assertWithinOneTick(helper, twin, lab);
+                            assertWithinOneTick(helper, twin, lab, 50);
                             lab.clear();
                             twin.clear();
                         })
@@ -343,8 +344,7 @@ public final class AwayLineEdgeGameTests {
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
                 .thenWaitUntil(() -> assertOwesNothing(helper, lab, twin))
                 .thenExecute(() -> {
-                    assertWithinOneTick(helper, twin, lab);
-                    helper.assertTrue(lab.finishedRuns() >= 8, "too few runs");
+                    assertWithinOneTick(helper, twin, lab, TRIP + 5_900);
                     lab.clear();
                     twin.clear();
                 })
@@ -388,7 +388,7 @@ public final class AwayLineEdgeGameTests {
                             lab.record().settlements() > atStop[1], "the wait was not settled");
                     helper.assertTrue(
                             isBehind(lab.record(), lab.machine(1)), "the Incubator is not behind");
-                    assertWithinOneTick(helper, twin, lab);
+                    assertWithinOneTick(helper, twin, lab, SETTLE_WAIT_TICKS);
                 })
                 .thenExecuteFor(20, () -> assertOwesNothing(helper, lab))
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
@@ -542,6 +542,7 @@ public final class AwayLineEdgeGameTests {
      */
     public static void theHalfWithTheGeneratorRunsOn(GameTestHelper helper) {
         Lab lab = AwayLineFixtures.nearAndFar(helper, HALVES_REGION, 3, true);
+        BlockEntity[] placed = new BlockEntity[3];
 
         helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, lab::assertTicks))
@@ -554,8 +555,33 @@ public final class AwayLineEdgeGameTests {
                     assertAtWork(helper, lab);
                     helper.assertValueEqual(lab.record().members().size(), 5, "members");
                 })
-                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
-                .thenExecuteAfter(1, () -> assertVerdict(helper, lab.generator(), Verdict.WAIT))
+                .thenExecute(() -> {
+                    placed[0] = lab.generatorEntity();
+                    placed[1] = helper.getLevel().getBlockEntity(lab.conduitIn(1));
+                    placed[2] = lab.incubatorEntity();
+                })
+                // A chunk beside a loaded one keeps its conduits in the memory, and they still
+                // join the halves. So all three parts go, and only the outer two come back.
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    for (int i = 0; i < placed.length; i++) {
+                                        setLoaded(lab, i, false);
+                                    }
+                                    for (BlockEntity part : placed) {
+                                        helper.assertTrue(
+                                                part.isRemoved(), "still in memory: " + part);
+                                    }
+                                }))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    setLoaded(lab, 0, true);
+                                    setLoaded(lab, 2, true);
+                                }))
+                .thenWaitUntil(() -> assertVerdict(helper, lab.generator(), Verdict.WAIT))
                 .thenWaitUntil(() -> {
                     assertAlive(helper, lab);
                     helper.assertTrue(
@@ -1118,6 +1144,12 @@ public final class AwayLineEdgeGameTests {
                         chunk.getBlockAt(8, NETHER_Y, 8),
                         BlockInit.CREATIVE_GENERATOR.get());
         int[] atStart = new int[2];
+        // Another test counts on a Nether with no other lab, also when this one is red.
+        Runnable clear =
+                () -> {
+                    lab.clear();
+                    nether.setChunkForced(chunk.x(), chunk.z(), false);
+                };
 
         helper.startSequence()
                 .thenWaitUntil(
@@ -1141,28 +1173,44 @@ public final class AwayLineEdgeGameTests {
                 })
                 .thenExecuteAfter(
                         100,
-                        () -> {
-                            helper.assertValueEqual(
-                                    ProcessorFixtures.progress(lab.processor()) - atStart[0],
-                                    100,
-                                    "ticks of work in the Nether");
-                            helper.assertValueEqual(
-                                    ProcessorFixtures.progress(overworld.processor()) - atStart[1],
-                                    100,
-                                    "ticks of work in the Overworld");
-                            lab.setBack(5_000);
-                            overworld.setBack(5_000);
-                        })
+                        orClear(
+                                clear,
+                                () -> {
+                                    helper.assertValueEqual(
+                                            ProcessorFixtures.progress(lab.processor())
+                                                    - atStart[0],
+                                            100,
+                                            "ticks of work in the Nether");
+                                    helper.assertValueEqual(
+                                            ProcessorFixtures.progress(overworld.processor())
+                                                    - atStart[1],
+                                            100,
+                                            "ticks of work in the Overworld");
+                                    lab.setBack(5_000);
+                                    overworld.setBack(5_000);
+                                }))
                 .thenWaitUntil(() -> assertOwesNothing(helper, lab, overworld))
-                .thenExecute(() -> {
-                    assertWithinOneTick(helper, overworld, lab);
-                    helper.assertValueEqual(lab.finishedRuns(), 1, "finished runs");
-                    lab.processor().clearContent();
-                    nether.destroyBlock(lab.machine(0), false);
-                    nether.setBlockAndUpdate(lab.generator(), Blocks.AIR.defaultBlockState());
-                    nether.setChunkForced(chunk.x(), chunk.z(), false);
-                })
+                .thenExecute(
+                        orClear(
+                                clear,
+                                () -> {
+                                    assertWithinOneTick(helper, overworld, lab, 5_000);
+                                    helper.assertValueEqual(lab.finishedRuns(), 1, "finished runs");
+                                }))
+                .thenExecute(clear)
                 .thenSucceed();
+    }
+
+    /** Returns the step of a test that clears its place when it fails. */
+    private static Runnable orClear(Runnable clear, Runnable step) {
+        return () -> {
+            try {
+                step.run();
+            } catch (GameTestAssertException red) {
+                clear.run();
+                throw red;
+            }
+        };
     }
 
     private static ServerLevel nether(GameTestHelper helper) {
@@ -1300,10 +1348,7 @@ public final class AwayLineEdgeGameTests {
                     // The first ticks load classes, which is no work of a quiet tick.
                     readBytesOfTicks(nether, labs, 200);
                     long bytes = readBytesOfTicks(nether, labs, 1_000);
-                    for (Lab lab : labs) {
-                        nether.destroyBlock(lab.machine(0), false);
-                        nether.setBlockAndUpdate(lab.generator(), Blocks.AIR.defaultBlockState());
-                    }
+                    labs.forEach(Lab::clear);
                     nether.setChunkForced(chunk.x(), chunk.z(), false);
                     helper.assertValueEqual(bytes, 0L, "bytes in 1,000 quiet ticks");
                 })

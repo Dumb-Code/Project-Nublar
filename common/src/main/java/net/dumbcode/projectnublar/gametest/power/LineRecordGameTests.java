@@ -45,9 +45,9 @@ import net.minecraft.world.level.block.entity.TickingBlockEntity;
  * waits, and its generators stand still in the same way.
  */
 public final class LineRecordGameTests {
-    // Regions of the far west, after those of the older tests.
-    private static final int KEPT_REGION = 18;
-    private static final int MIDDLE_REGION = 19;
+    // Regions of the far west that no other test uses. GeneratorSocketGameTests has 18 and 19.
+    private static final int KEPT_REGION = 45;
+    private static final int MIDDLE_REGION = 46;
     private static final int LOADED_REGION = 20;
     private static final int NOT_TICKING_REGION = 21;
     private static final int BUILT_ON_REGION = 22;

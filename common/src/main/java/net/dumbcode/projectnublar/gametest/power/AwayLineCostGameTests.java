@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR_Y;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -45,6 +47,8 @@ public final class AwayLineCostGameTests {
 
     private static final int ROW = 6;
 
+    private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
+
     private AwayLineCostGameTests() {
         throw new AssertionError("No instances");
     }
@@ -52,7 +56,7 @@ public final class AwayLineCostGameTests {
     /** The lab of the acceptance test: a Basic Generator with coal and a Processor at work. */
     public static void theCostOfALabWithTwoMembers(GameTestHelper helper) {
         Lab lab = workingLab(helper, new BlockPos(3, FLOOR_Y, 3));
-        measure(helper, "a generator and a Processor", List.of(lab.generator()));
+        measure(helper, "a generator and a Processor", List.of(lab.generator()), List.of(lab));
     }
 
     /** An Incubator with nine eggs, whose arm turns one of them after the other. */
@@ -68,7 +72,8 @@ public final class AwayLineCostGameTests {
         measure(
                 helper,
                 "a generator and an Incubator with nine eggs",
-                List.of(helper.absolutePos(master.east())));
+                List.of(helper.absolutePos(master.east())),
+                List.of());
     }
 
     /** One line of thirty members at work and twenty remembered loads. */
@@ -80,17 +85,20 @@ public final class AwayLineCostGameTests {
         measure(
                 helper,
                 "a line of thirty members",
-                List.of(AwayLineFixtures.longLineGenerator(helper, ROW)));
+                List.of(AwayLineFixtures.longLineGenerator(helper, ROW)),
+                List.of());
     }
 
     /** Twenty labs of two members that come back in the same tick. */
     public static void theCostOfTwentyLinesAtOnce(GameTestHelper helper) {
+        List<Lab> labs = new ArrayList<>();
         List<BlockPos> generators = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            BlockPos master = new BlockPos(3 + i % 4 * 5, FLOOR_Y, 2 + i / 4 * 4);
-            generators.add(workingLab(helper, master).generator());
+            Lab lab = workingLab(helper, new BlockPos(3 + i % 4 * 5, FLOOR_Y, 2 + i / 4 * 4));
+            labs.add(lab);
+            generators.add(lab.generator());
         }
-        measure(helper, "twenty labs at once", generators);
+        measure(helper, "twenty labs at once", generators, labs);
     }
 
     private static Lab workingLab(GameTestHelper helper, BlockPos master) {
@@ -99,14 +107,24 @@ public final class AwayLineCostGameTests {
         return lab;
     }
 
-    /** Runs the turns of the lines of these generators and writes the result to the log. */
-    private static void measure(GameTestHelper helper, String what, List<BlockPos> generators) {
+    /**
+     * Runs the turns of the lines of these generators and writes the result to the log. The time of
+     * the thread leaves out what another program or the garbage collector took from a turn.
+     *
+     * @param labs the labs to remove at the end
+     */
+    private static void measure(
+            GameTestHelper helper, String what, List<BlockPos> generators, List<Lab> labs) {
+        PowerNetworkManager.get(helper.getLevel())
+                .setReplayBudgetForTests(PowerNetworkManager.REPLAY_MEMBER_TICKS_PER_LEVEL_TICK);
+        List<Lab> toClear = new ArrayList<>(labs);
         for (int i = 0; i < 3; i++) {
-            workingLab(helper, new BlockPos(3 + i * 5, FLOOR_Y, 21));
+            toClear.add(workingLab(helper, new BlockPos(3 + i * 5, FLOOR_Y, 21)));
         }
         List<BlockEntity> members = new ArrayList<>();
         List<CompoundTag> atStart = new ArrayList<>();
         long[] nanosOfMemberTick = new long[MEASURED_TURNS];
+        long[] threadNanosOfTurn = new long[MEASURED_TURNS];
         long[] longestTurn = new long[1];
 
         GameTestSequence sequence =
@@ -125,11 +143,17 @@ public final class AwayLineCostGameTests {
                             GridMemoryFixtures.load(helper, members.get(i), atStart.get(i));
                         }
                         long before = memberTicks(helper, generators);
-                        long nanos = settleOnce(helper, generators, members.size());
+                        setBack(helper, generators, members.size());
+                        long threadStart = THREADS.getCurrentThreadCpuTime();
+                        long start = System.nanoTime();
+                        PowerNetworkManager.get(helper.getLevel()).beforeTick(helper.getLevel());
+                        long nanos = System.nanoTime() - start;
+                        long threadNanos = THREADS.getCurrentThreadCpuTime() - threadStart;
                         long replayed = memberTicks(helper, generators) - before;
                         helper.assertTrue(replayed > 0, "nothing was replayed");
                         if (measured >= 0) {
                             nanosOfMemberTick[measured] = nanos / replayed;
+                            threadNanosOfTurn[measured] = threadNanos;
                             longestTurn[0] = Math.max(longestTurn[0], nanos);
                         }
                     });
@@ -137,11 +161,16 @@ public final class AwayLineCostGameTests {
         sequence.thenExecute(
                         () -> {
                             Arrays.sort(nanosOfMemberTick);
+                            Arrays.sort(threadNanosOfTurn);
                             Constants.LOG.info(
-                                    "Replay cost of {}: median {} ns for a member tick, longest turn {} us",
+                                    "Replay cost of {}: median {} ns for a member tick, longest turn"
+                                            + " {} us; thread time: median turn {} us, longest {} us",
                                     what,
                                     nanosOfMemberTick[MEASURED_TURNS / 2],
-                                    longestTurn[0] / 1_000);
+                                    longestTurn[0] / 1_000,
+                                    threadNanosOfTurn[MEASURED_TURNS / 2] / 1_000,
+                                    threadNanosOfTurn[MEASURED_TURNS - 1] / 1_000);
+                            toClear.forEach(Lab::clear);
                         })
                 .thenSucceed();
     }
@@ -161,21 +190,15 @@ public final class AwayLineCostGameTests {
         }
     }
 
-    /** Sets the lines back and runs the start of the next tick; returns its nanoseconds. */
-    private static long settleOnce(
-            GameTestHelper helper, List<BlockPos> generators, int allMembers) {
-        ServerLevel level = helper.getLevel();
-        PowerNetworkManager manager = PowerNetworkManager.get(level);
+    /** Sets the lines back by a whole budget of ticks. */
+    private static void setBack(GameTestHelper helper, List<BlockPos> generators, int allMembers) {
         int ticks =
                 Math.max(
                         LEAST_TICKS,
                         PowerNetworkManager.REPLAY_MEMBER_TICKS_PER_LEVEL_TICK / allMembers);
         for (BlockPos generator : generators) {
-            manager.setBackForTests(generator, ticks);
+            PowerNetworkManager.get(helper.getLevel()).setBackForTests(generator, ticks);
         }
-        long start = System.nanoTime();
-        manager.beforeTick(level);
-        return System.nanoTime() - start;
     }
 
     /** Returns the member ticks that the lines replayed since their records were made. */

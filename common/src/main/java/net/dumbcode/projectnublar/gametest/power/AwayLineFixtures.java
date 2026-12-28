@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -26,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -291,10 +293,15 @@ public final class AwayLineFixtures {
      * Fails unless the work, the water, the fuel and the stored energy of two labs are at most one
      * tick apart. Both labs must be loaded. The work counts a finished run by the fossil that it
      * took, so both labs must have started with the same items.
+     *
+     * @param leastWork the fewest ticks of work since {@link Lab#stock}; two labs with no power are
+     *     equal too
      */
-    public static void assertWithinOneTick(GameTestHelper helper, Lab a, Lab b) {
+    public static void assertWithinOneTick(GameTestHelper helper, Lab a, Lab b, int leastWork) {
         ProcessorBlockEntity processorA = a.processor();
         ProcessorBlockEntity processorB = b.processor();
+        long worked = a.ticksOfWork();
+        helper.assertTrue(worked >= leastWork, "the first lab worked only " + worked + " ticks");
         assertNear(helper, work(processorA), work(processorB), 1, "ticks of work");
         helper.assertValueEqual(
                 waterForNoFossils(processorB),
@@ -361,7 +368,9 @@ public final class AwayLineFixtures {
 
         private final @Nullable BlockPos consumer;
         private @Nullable BlockPos incubator;
-        private final List<BlockPos> testMachines = new ArrayList<>();
+
+        /** The cells of the Test Machines and the far generator. */
+        private final List<BlockPos> added = new ArrayList<>();
 
         private Lab(GameTestHelper helper, ServerLevel level, BlockPos processor) {
             this.helper = helper;
@@ -483,6 +492,12 @@ public final class AwayLineFixtures {
             return TUBES - processor().getItem(ProcessorBlockEntity.SLOT_TEST_TUBE).getCount();
         }
 
+        /** Returns the ticks that the Processor worked since {@link #stock}. */
+        long ticksOfWork() {
+            long runTime = processor().tasks().getFirst().currentRunTimeTicks();
+            return finishedRuns() * runTime + ProcessorFixtures.progress(processor());
+        }
+
         /** Returns the tubes with a sample that lie in the output slots of the Processor. */
         int tubesInOutput() {
             int tubes = 0;
@@ -575,8 +590,48 @@ public final class AwayLineFixtures {
                             .get()
                             .defaultBlockState()
                             .setValue(MachinePartBlock.CELL, 1));
-            this.testMachines.add(master.above());
-            this.testMachines.add(master);
+            this.added.add(master.above());
+            this.added.add(master);
+        }
+
+        /**
+         * Places a Basic Generator with coal at the conduit of the east end, for a lab with no
+         * consumer.
+         *
+         * @return its position
+         */
+        BlockPos addFarGenerator(int coal) {
+            BlockPos pos = lastConduit().north();
+            this.level.setBlockAndUpdate(pos, BlockInit.BASIC_GENERATOR.get().defaultBlockState());
+            entityAt(pos, GeneratorBlockEntity.class).setItem(0, new ItemStack(Items.COAL, coal));
+            this.added.add(pos);
+            return pos;
+        }
+
+        /** Removes the near generator and the Processor, with what they hold. */
+        void tearDownNearPart() {
+            remove(this.processor);
+            remove(this.generator);
+        }
+
+        /** Removes a block, or all cells of a machine, with no drops. */
+        private void remove(BlockPos pos) {
+            BlockEntity found = this.level.getBlockEntity(pos);
+            List<BlockPos> cells = new ArrayList<>();
+            if (found instanceof MachineBlockEntity machine) {
+                machine.anyCell(cell -> {
+                    cells.add(cell.immutable());
+                    return false;
+                });
+            } else {
+                cells.add(pos);
+            }
+            if (found instanceof Clearable container) {
+                container.clearContent();
+            }
+            for (BlockPos cell : cells) {
+                this.level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
+            }
         }
 
         /**
@@ -612,34 +667,27 @@ public final class AwayLineFixtures {
                     "part " + index + " of the lab is loaded");
         }
 
-        /** Removes a lab of away chunks and lets the chunks go. Every part must be loaded. */
+        /**
+         * Removes the lab, and lets the chunks of a lab of away chunks go. Every part must be
+         * loaded.
+         */
         void clear() {
-            List<BlockPos> blocks = new ArrayList<>(this.testMachines);
-            // The stacks of a lab must not lie about in the region.
-            generatorEntity().clearContent();
-            processor().clearContent();
-            processor()
-                    .anyCell(cell -> {
-                        blocks.add(cell.immutable());
-                        return false;
-                    });
+            remove(this.processor);
+            remove(this.generator);
+            for (BlockPos pos : this.added) {
+                remove(pos);
+            }
             if (this.incubator != null) {
-                IncubatorBlockEntity machine = incubatorEntity();
-                machine.clearContent();
-                machine.anyCell(cell -> {
-                    blocks.add(cell.immutable());
-                    return false;
-                });
+                remove(this.incubator);
             }
             if (this.consumer != null) {
-                blocks.add(this.consumer);
+                remove(this.consumer);
             }
-            blocks.add(this.generator);
-            for (BlockPos pos : BlockPos.betweenClosed(this.generator.east(), lastConduit())) {
-                blocks.add(pos.immutable());
-            }
-            for (BlockPos pos : blocks) {
-                this.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            if (this.lastConduit != null) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(this.generator.east(), this.lastConduit)) {
+                    this.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                }
             }
             for (int i = 0; i < this.parts; i++) {
                 this.level.setChunkForced(part(i).x(), part(i).z(), false);

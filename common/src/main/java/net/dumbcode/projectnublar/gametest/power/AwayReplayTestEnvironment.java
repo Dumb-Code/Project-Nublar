@@ -6,7 +6,9 @@ import java.util.List;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ServerLevelData;
 
 /**
  * The GameTest environment of the tests of the time away ({@code projectnublar:away_replay}). Its
@@ -21,6 +23,15 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
     /** The codec of the type; the environment has no settings. */
     static final MapCodec<AwayReplayTestEnvironment> CODEC =
             MapCodec.unit(AwayReplayTestEnvironment::new);
+
+    /**
+     * The age of the world in the tests, more than the longest trip: a test moves clocks back, and
+     * no clock lies before the start of a world.
+     */
+    private static final long WORLD_AGE_TICKS = 1_000_000;
+
+    /** The budget of a level tick, so that no test hangs on the measured one of play. */
+    private static final int BUDGET_MEMBER_TICKS = 2_000;
 
     private static final List<ServerConfigTestEnvironment> NO_BYPRODUCTS =
             List.of(
@@ -41,10 +52,20 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
         for (ServerConfigTestEnvironment weight : NO_BYPRODUCTS) {
             weightsAtStart.add(weight.setup(level));
         }
+        makeWorldOld(level.getServer());
         for (ServerLevel each : level.getServer().getAllLevels()) {
-            PowerNetworkManager.get(each).setAwayReplayForTests(true);
+            PowerNetworkManager manager = PowerNetworkManager.get(each);
+            // A lab that an earlier test left must not owe time in this one.
+            manager.forgetLinesForTests();
+            manager.setReplayBudgetForTests(BUDGET_MEMBER_TICKS);
+            manager.setAwayReplayForTests(true);
         }
         return weightsAtStart;
+    }
+
+    private static void makeWorldOld(MinecraftServer server) {
+        ServerLevelData time = server.getWorldData().overworldData();
+        time.setGameTime(Math.max(time.getGameTime(), WORLD_AGE_TICKS));
     }
 
     @Override

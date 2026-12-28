@@ -320,7 +320,7 @@ public final class AwayLineGameTests {
                 })
                 .thenWaitUntil(() -> assertOwesNothing(helper, lab, twin))
                 .thenExecute(() -> {
-                    assertWithinOneTick(helper, lab, twin);
+                    assertWithinOneTick(helper, lab, twin, 9_900);
                     int inHopper = 0;
                     for (int i = 0; i < hopper[0].getContainerSize(); i++) {
                         inHopper += hopper[0].getItem(i).getCount();
@@ -394,7 +394,7 @@ public final class AwayLineGameTests {
                 .thenWaitUntil(() -> assertOwesNothing(helper, lab, twin))
                 .thenExecute(() -> {
                     helper.assertTrue(lab.processor() != before[0], "it never left the memory");
-                    assertWithinOneTick(helper, lab, twin);
+                    assertWithinOneTick(helper, lab, twin, 5_900);
                     lab.clear();
                     twin.clear();
                 })
@@ -420,7 +420,7 @@ public final class AwayLineGameTests {
                     helper.assertValueEqual(lab.processor().awayClock(), clock, "its saved clock");
                 })
                 .thenWaitUntil(() -> assertOwesNothing(helper, lab, twin))
-                .thenExecute(() -> assertWithinOneTick(helper, lab, twin))
+                .thenExecute(() -> assertWithinOneTick(helper, lab, twin, 5_900))
                 .thenSucceed();
     }
 
@@ -511,7 +511,7 @@ public final class AwayLineGameTests {
                         helper.assertValueEqual(turns, 10, "turns in this tick");
                     });
         }
-        sequence.thenSucceed();
+        sequence.thenExecute(() -> labs.forEach(Lab::clear)).thenSucceed();
     }
 
     /**
@@ -692,10 +692,7 @@ public final class AwayLineGameTests {
                         500,
                         () -> {
                             away.settleTo(now(helper));
-                            assertWithinOneTick(helper, live, away);
-                            helper.assertTrue(
-                                    ProcessorFixtures.progress(live.processor()) > 400,
-                                    "the lab that lived did not work");
+                            assertWithinOneTick(helper, live, away, 400);
                         })
                 .thenSucceed();
     }
