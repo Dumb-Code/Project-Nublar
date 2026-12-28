@@ -479,8 +479,8 @@ public final class YoungGuard {
         return this.jumpMiddle == null;
     }
 
-    /** One server tick of an animal with no herd. */
-    void tickAlone(ServerLevel level, Dinosaur adult) {
+    /** One server tick of an animal with no herd, before its brain ticks. */
+    public void tickAlone(ServerLevel level, Dinosaur adult) {
         this.followJump(adult);
         if ((this.jumpMiddle != null || this.hasLimits) && isLookDue(level, adult)) {
             this.look(adult);

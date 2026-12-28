@@ -16,8 +16,7 @@ import java.util.UUID;
 /**
  * One herd or pack: a capacity, the members and the leader, and the herd's movement state (spec: redesign).
  * <p>
- * {@link GroupManager} owns membership: only it adds or removes members, so the member set and its
- * index always agree. This class owns leadership. It works on UUIDs only and asks a {@link Roster}
+ * No animal is in one: nothing in the game makes a herd ({@link GroupManager#groupOf}). It works on UUIDs only and asks a {@link Roster}
  * which members are present and how dominant they are, so it holds no entity and no level, and a
  * unit test can drive it with a fake roster.
  * <p>
@@ -39,7 +38,7 @@ import java.util.UUID;
  */
 public final class DinoGroup {
 
-    /** What the group needs to know about its members. {@link GroupManager#roster} gives the live one. */
+    /** What the group needs to know about its members. */
     interface Roster {
 
         /** {@code true} if the member is alive and loaded. */
@@ -50,7 +49,7 @@ public final class DinoGroup {
 
         /**
          * The {@code group_size_max} of the species record of a present animal, as it is now. Only a herd whose
-         * limit follows the record asks it ({@link #ofFounder}).
+         * limit follows the record asks it ({@link HerdRoster#LIMIT_OF_RECORD}).
          */
         default int groupSizeMax(UUID animal) {
             throw new UnsupportedOperationException("this roster knows no species record");
@@ -105,31 +104,7 @@ public final class DinoGroup {
         this.order = new TravelOrder(this.members, this.trail);
     }
 
-    /**
-     * Makes a herd whose limit follows the species record.
-     *
-     * @param socialFactor the founder's factor of the gene that sizes its group; it stays when the founder is gone
-     */
-    static DinoGroup ofFounder(double socialFactor) {
-        return ofSaved(UUID.randomUUID(), socialFactor);
-    }
-
-    /** Makes the herd of a saved id again, with no member and with the founder's factor that was saved with it. */
-    static DinoGroup ofSaved(UUID id, double socialFactor) {
-        return new DinoGroup(id, HerdRoster.LIMIT_OF_RECORD, socialFactor);
-    }
-
-    /**
-     * Makes an empty herd for a part that leaves this one: a new id, the limit of this herd, and a leader that drops
-     * the walk of its time as a follower ({@link #leaderChanged}).
-     */
-    DinoGroup emptyPart() {
-        DinoGroup part = new DinoGroup(UUID.randomUUID(), this.members.fixedCapacity(), this.members.socialFactor());
-        part.members.noteNewLead();
-        return part;
-    }
-
-    /** Returns the one id of this herd, which each member saves. Code at run time passes the herd itself. */
+    /** Returns the one id of this herd. Code at run time passes the herd itself. */
     public UUID id() {
         return this.members.id();
     }
@@ -233,11 +208,6 @@ public final class DinoGroup {
     /** The journey itself, for the code of the leader and of the followers. */
     JourneyState journey() {
         return this.journey;
-    }
-
-    /** Returns the phase of the herd's journey; {@link JourneyState.Phase#NONE} while it grazes. */
-    public JourneyState.Phase journeyPhase() {
-        return this.journey.phase();
     }
 
     /**
@@ -694,7 +664,6 @@ public final class DinoGroup {
     void compareOrder() {
         this.order.compareAgain();
     }
-
 
     /** Sets the travel order (followers nearest-first); the leader and non-members are skipped. */
     void setTravelOrder(List<UUID> followerOrder) {

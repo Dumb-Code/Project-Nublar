@@ -7,9 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -92,6 +90,9 @@ public final class ClimbOutGameTests {
 
     /** A path of an adult Tyrannosaurus ends up to 1 block before its goal. */
     private static final double ARRIVAL_BLOCKS = 1.6;
+
+    /** The length of an adult Gallimimus, in blocks. */
+    private static final double GALLIMIMUS_LENGTH = 5.15;
 
     /** The part of its food with which an animal hunts. */
     private static final float HUNGRY_SHARE = 0.5F;
@@ -496,8 +497,6 @@ public final class ClimbOutGameTests {
         other.setPos(other.position().subtract(1 - BANK_GAP, 0, 0));
         Dinosaur swimmer = GrowthGameTests.spawn(helper, type, MIDDLE.offset(-2, 0, 1), 1);
         swimmer.setNoAi(false);
-        WalkScenes.staysAlone(other);
-        WalkScenes.staysAlone(swimmer);
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, swimmer))
                 .thenWaitUntil(() -> assertOnBank(helper, swimmer))
@@ -561,7 +560,6 @@ public final class ClimbOutGameTests {
             BlockPos pos = MIDDLE.offset(-2 + i % 2 * 2, 0, -2 + i / 2 * 2);
             Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), pos, 1);
             animal.setNoAi(false);
-            WalkScenes.staysAlone(animal);
             helper.runBeforeTestEnd(animal::discard);
             inWater.add(animal);
         }
@@ -597,6 +595,30 @@ public final class ClimbOutGameTests {
                     assertStandsNear(helper, animal, goal);
                 })
                 .thenExecute(() -> end(helper, animal))
+                .thenSucceed();
+    }
+
+    /** It falls into the water near one bank, and it has nothing to do there. */
+    public static void anAnimalThatClimbedOutStandsABodyLengthFromTheEdgeWithinOneHundredTicks(
+            GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        SwimLake pond = SwimLake.pit(helper, 2, 7, RIVER.firstZ, RIVER.lastZ, DEPTH);
+        Dinosaur animal =
+                pond.dinosaur(EntityInit.GALLIMIMUS.get(), 1, 6, LandPathGameTests.MIDDLE_ROW);
+        BabyGameTests.stopStrolls(animal);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> pond.assertMode(animal, Mode.SWIM))
+                .thenWaitUntil(() -> pond.assertOnBank(animal))
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            double inland = LandPathGameTests.relative(helper, animal).x - 8;
+                            helper.assertTrue(
+                                    inland >= GALLIMIMUS_LENGTH - 0.5,
+                                    "it stands " + inland + " blocks from the edge");
+                            pond.end(animal);
+                        })
                 .thenSucceed();
     }
 
@@ -638,52 +660,6 @@ public final class ClimbOutGameTests {
                     helper.assertValueEqual(
                             operation(loaded), MoveOperation.NONE, "the operation after a load");
                     loaded.discard();
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * Only a herd member has the guard, which held it before each bank of more than 1 block. The
-     * step of an adult Brachiosaurus is 2.5 blocks.
-     */
-    public static void aHerdMemberBrachiosaurusGoesUpATwoBlockBank(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        for (int x = LandPathGameTests.BANK_X; x <= 22; x++) {
-            for (int up = 0; up < 2; up++) {
-                LandPathGameTests.fillLine(
-                        helper, x, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
-            }
-        }
-        EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
-        Dinosaur member = LandPathGameTests.walker(helper, type, LandPathGameTests.START, 1);
-        Dinosaur other =
-                LandPathGameTests.walker(helper, type, LandPathGameTests.START.south(6), 1);
-        for (Dinosaur animal : List.of(member, other)) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), animal, helper.getLevel().getGameTime());
-        }
-        BlockPos goal =
-                new BlockPos(
-                        LandPathGameTests.BANK_X + 5, FLOOR_Y + 2, LandPathGameTests.MIDDLE_ROW);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    GroupManager.groupOf(member) != null, "it has no herd");
-                            Path path = LandPathGameTests.findPath(helper, member, goal);
-                            helper.assertTrue(path.canReach(), "no way up the bank");
-                        })
-                .thenWaitUntil(() -> {
-                    Vec3 place = LandPathGameTests.relative(helper, member);
-                    helper.assertTrue(
-                            place.y > FLOOR_Y + 2 - TOLERANCE
-                                    && Math.abs(place.x - goal.getX() - 0.5) < 1.6,
-                            "it is at " + place);
-                })
-                .thenExecute(() -> {
-                    member.discard();
-                    other.discard();
                 })
                 .thenSucceed();
     }

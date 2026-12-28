@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
@@ -15,8 +15,8 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 /**
  * The home of an animal that hatched from a placed egg (F2.1): it has no parent, so while it is
  * young and no adult of its species is near, it is <em>alone</em> ({@link Dinosaur#isAlone}). An
- * alone animal stays within {@value #HOME_BLOCKS} blocks of the place where it hatched, looks for
- * food and water only there, and belongs to no herd.
+ * alone animal stays within {@value #HOME_BLOCKS} blocks of the place where it hatched, and looks
+ * for food and water only there.
  *
  * <p>The place, a block with its dimension, is in the animal's save ({@link NublarSaveContainer}),
  * and goes when the animal is more than half grown. After the hatch and after a load the animal
@@ -111,7 +111,7 @@ public final class LabHatchling {
             return;
         }
         if (isFirstPass) {
-            // It keeps its adult, and so its herd, until a check finds no adult.
+            // It keeps its adult until a check finds no adult.
             animal.setAlone(true);
         }
         if ((animal.tickCount + animal.getId()) % CHECK_TICKS == 0) {
@@ -189,8 +189,7 @@ public final class LabHatchling {
             return;
         }
         animal.setAlone(true);
-        // It also ends the bond to its adult. Does nothing for an animal with neither.
-        GroupManager.leave(animal);
+        HerdYoung.forget(animal);
         if (distanceSqr(home, animal.getX(), animal.getZ()) > HOME_BLOCKS * HOME_BLOCKS
                 && !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
             BrainUtil.setMemory(

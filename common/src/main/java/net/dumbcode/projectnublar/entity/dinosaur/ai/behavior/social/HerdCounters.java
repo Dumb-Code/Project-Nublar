@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import java.util.Objects;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,16 +50,6 @@ public final class HerdCounters {
      */
     public static void listen(@Nullable Sink listener) {
         sink = listener;
-    }
-
-    /**
-     * Returns how many points the trail of this herd can hold. A scale test writes it into its
-     * table; the game does not call it.
-     *
-     * @param herd the herd
-     */
-    public static int trailCapacity(DinoGroup herd) {
-        return Objects.requireNonNull(herd, "herd").trail().capacity();
     }
 
     /** Call it once in each tick in which a member steers by a heading ({@link Sink#steered}). */

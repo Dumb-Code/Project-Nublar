@@ -244,56 +244,6 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Returns whether a hunter may look for prey on its own (A15): not while it leads its pack on a roaming journey,
-     * and not while the next journey of the pack is due. A group has one journey at a time, and the search for prey
-     * would else always come before the check of the pack. An animal that leads no pack may do so.
-     *
-     * @param hunter the animal
-     */
-    public static boolean mayRoamForPrey(Dinosaur hunter) {
-        DinoGroup group = GroupManager.groupOf(hunter);
-        if (group == null || !group.isLeader(hunter.getUUID()) || hunter.getSpeciesData().group().roamsFreely()) {
-            return true;
-        }
-        if (group.journeyActive()) {
-            return group.journeyKind() != JourneyPolicy.Kind.ROAM;
-        }
-        return group.grazePinned() || hunter.level().getGameTime() < group.nextJourneyTick();
-    }
-
-    /**
-     * Makes the next journey of an animal's herd due now, so its leader tries to start one as soon as it is idle.
-     * Public for GameTests: a herd else waits 2 to 5 minutes.
-     */
-    public static void makeJourneyDue(Dinosaur member) {
-        DinoGroup group = GroupManager.groupOf(member);
-        if (group != null) {
-            group.setNextJourneyTick(member.level().getGameTime());
-        }
-    }
-
-    /** Starts a roaming journey of the leader's herd toward {@code target}. Public for GameTests. */
-    public static boolean beginRoam(Dinosaur leader, Vec3 target) {
-        return begin(leader, target, JourneyPolicy.Kind.ROAM);
-    }
-
-    /**
-     * Starts a roaming journey for what the home area of a pack lacks now, as the check of the pack does ({@link
-     * #start}). Public for GameTests.
-     *
-     * @return {@code false} when it lacks nothing or no journey can start
-     */
-    public static boolean beginRoamForMissing(Dinosaur leader, Vec3 target) {
-        JourneyPolicy.Missing missing = missingNow(leader);
-        DinoGroup group = GroupManager.groupOf(leader);
-        if (group == null || !missing.isAny() || !beginRoam(leader, target)) {
-            return false;
-        }
-        group.journey().setMissing(missing);
-        return true;
-    }
-
-    /**
      * Starts a journey: TRAVEL from this tick with the followers ordered nearest-first, and (for a roaming
      * journey) the leader's call and the search for the first leg ({@link LegSearch}); the search
      * waits for the call (fix P10). An urgent journey keeps the leader's own walk target (the need's).
@@ -759,16 +709,6 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.leg = null;
             this.goal = null;
         }
-    }
-
-    /**
-     * The spot of a graze move that a leader could make now, or {@code null}; the leader does not go there. Public
-     * for GameTests.
-     */
-    public static @Nullable Vec3 grazeMoveOf(Dinosaur leader) {
-        DinoGroup group = GroupManager.groupOf(leader);
-        return group != null && group.hasCentre() && leader.level() instanceof ServerLevel level
-                ? grazeMove(level, leader, group) : null;
     }
 
     /** A free spot 3-8 blocks away inside the herd area ({@link GrazeFollow#feetAt}), or {@code null}. */

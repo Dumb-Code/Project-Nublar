@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:aleaderthatleavesaroaminglegforwaterfindsitswaywithnojourneylimits",
-  "function": "projectnublar:aleaderthatleavesaroaminglegforwaterfindsitswaywithnojourneylimits",
-  "max_ticks": 2400,
-  "sky_access": true,
-  "structure": "projectnublar:herd_track"
-}

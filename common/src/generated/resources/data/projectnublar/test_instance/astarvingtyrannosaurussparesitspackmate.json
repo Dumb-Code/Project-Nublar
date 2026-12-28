@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:astarvingtyrannosaurussparesitspackmate",
-  "function": "projectnublar:astarvingtyrannosaurussparesitspackmate",
-  "max_ticks": 700,
-  "sky_access": true,
-  "structure": "projectnublar:herd_arena"
-}

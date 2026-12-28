@@ -1,14 +1,11 @@
 package net.dumbcode.projectnublar.gametest;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
-import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
@@ -16,7 +13,6 @@ import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
-import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
@@ -27,9 +23,6 @@ import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.registry.AttributesInit;
@@ -76,7 +69,6 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code anenergyeditchangesthestaminamaximum}
  *   <li>{@code athirstdonorchangesthethirstfall}
  *   <li>{@code astomachdonorchangesthehungerfall}
- *   <li>{@code aherdsizeeditchangesthegroupcapacity}
  *   <li>{@code aheateditcutsfiredamage}
  *   <li>{@code animmunityeditshortenspoison}
  *   <li>{@code afertilityeditchangesthefertilityattribute}
@@ -87,7 +79,6 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code aspeededitkeepshealthandlowersstamina}
  *   <li>{@code theeggandtheanimalreadonevalue}
  *   <li>{@code everychickenandparrotvariantcountsathalf}
- *   <li>{@code apacksizeeditchangesavelociraptorpackcapacity}
  *   <li>{@code therigstillmakesatyrannosaurus}
  * </ul>
  *
@@ -124,26 +115,6 @@ public final class GenomeGameTests {
     private static final double TWENTY_FIVE_PERCENT = 25D;
     private static final double FIFTY_PERCENT = 50D;
     private static final double FORTY_PERCENT = 40D;
-
-    /** The Social edit at the slider's low end at 100 % DNA ({@code editing.slider_range}). */
-    private static final double SOCIAL_EDIT = -30D;
-
-    /** The highest rolled stat factor: 1 + {@code editing.variation_percent} 8 ÷ 100 (D725). */
-    private static final double HIGHEST_ROLL = 1.08D;
-
-    /** The herd of the herd size test: 3 rows of 5, as {@code HerdGameTests} stands its herds. */
-    private static final int HERD_ROWS = 3;
-
-    private static final int HERD_COLUMNS = 5;
-
-    /** The {@code group_size_max} of the swapped Gallimimus record of the herd size test. */
-    private static final int HERD_SIZE_MAX = 20;
-
-    private static final BlockPos HERD_CORNER = new BlockPos(3, FLOOR_Y, 4);
-
-    private static final int HERD_STEP_X = 4;
-
-    private static final int HERD_STEP_Z = 5;
 
     /** The jump edit at the slider's end at 100 % DNA ({@code editing.slider_range.at_full}). */
     private static final double JUMP_EDIT = 30D;
@@ -182,17 +153,6 @@ public final class GenomeGameTests {
 
     /** An adult: growth stage 4. */
     private static final double ADULT = 1;
-
-    /** The animals of each small group of the Social test: one more than the group's room. */
-    private static final int SMALL_GROUP = 5;
-
-    /**
-     * The small group's room: {@code group_size_max} 6 of the Velociraptor and the Triceratops ×
-     * the Social factor 0.7, 4.2.
-     */
-    private static final int SMALL_GROUP_ROOM = 4;
-
-    private static final int SMALL_GROUP_STEP_X = 3;
 
     /** The server file key of the rolled spread of each stat ({@code EditingConfig}). */
     private static final String VARIATION_PERCENT = "editing.variation_percent";
@@ -437,152 +397,6 @@ public final class GenomeGameTests {
                                     "the hunger fall");
                         })
                 .thenSucceed();
-    }
-
-    /**
-     * Behaviour, today's reader: a -30 % Social edit and the highest rolled Social factor give a
-     * Gallimimus herd room for exactly 15 ({@code group_size_max} 20 × 0.7 × 1.08 = 15.12): fifteen
-     * such animals end in one herd, and a sixteenth beside it is refused. A reader of the genome's
-     * gene value alone, which the group capacity read before Task 7, gives room for 14 only, so the
-     * fifteen are no herd. A reader that ignores the gene gives room for 20, so the sixteenth
-     * joins. The animals stand and start as in {@code
-     * HerdGameTests.twentyGallimimusFormOneHerdOfTwenty}; the sixteenth runs the herd's own join
-     * step ({@link JoinGroup}) once, as {@code HerdGameTests} does for a leftover herd.
-     *
-     * <p>The 20 comes from a swapped species record ({@link HerdScenes#swapCapacity}); the shipped
-     * file gives a herd at most 12. So with {@code /test run} in a normal world the test fails at
-     * once and changes nothing.
-     */
-    public static void aHerdSizeEditChangesTheGroupCapacity(GameTestHelper helper) {
-        SpeciesRecordSwap.require(helper);
-        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HERD_SIZE_MAX);
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        List<Dinosaur> animals = new ArrayList<>();
-        for (int row = 0; row < HERD_ROWS; row++) {
-            for (int column = 0; column < HERD_COLUMNS; column++) {
-                BlockPos pos = HERD_CORNER.offset(HERD_STEP_X * column, 0, HERD_STEP_Z * row);
-                animals.add(hatchHerdMember(helper, pos));
-            }
-        }
-        double expectedFactor = (1 + SOCIAL_EDIT / FULL_BAR) * HIGHEST_ROLL;
-        Dinosaur[] extra = new Dinosaur[1];
-        helper.startSequence()
-                .thenExecuteAfter(
-                        SETTLE_TICKS,
-                        () ->
-                                assertNear(
-                                        helper,
-                                        animals.get(0).geneFactors().factor(GeneInit.SOCIAL.get()),
-                                        expectedFactor,
-                                        "the Social factor"))
-                .thenWaitUntil(() -> {
-                    DinoGroup first = GroupManager.groupOf(animals.get(0));
-                    helper.assertTrue(
-                            HerdGameTests.herdOf(animals) != null,
-                            "the "
-                                    + animals.size()
-                                    + " animals are not one herd (the first animal's herd"
-                                    + " has "
-                                    + (first == null ? 0 : first.size())
-                                    + " members)");
-                })
-                .thenExecute(() -> {
-                    extra[0] = hatchHerdMember(helper, besideTheHerd(helper, animals));
-                })
-                .thenExecuteAfter(SETTLE_TICKS, () -> checkTheHerdIsFull(helper, animals, extra[0]))
-                .thenSucceed();
-    }
-
-    /** Where a sixteenth animal stands: on the first herd member's block, inside its join reach. */
-    private static BlockPos besideTheHerd(GameTestHelper helper, List<Dinosaur> herd) {
-        return helper.relativePos(herd.get(0).blockPosition());
-    }
-
-    /**
-     * The herd is full at 15: the extra animal's join step leaves it out of the herd, and the herd
-     * keeps its 15 members.
-     */
-    private static void checkTheHerdIsFull(
-            GameTestHelper helper, List<Dinosaur> herd, Dinosaur extra) {
-        ServerLevel level = helper.getLevel();
-        new JoinGroup<Dinosaur>().tryStart(level, extra, level.getGameTime());
-        DinoGroup group = GroupManager.groupOf(herd.get(0));
-        helper.assertTrue(
-                group == null || GroupManager.groupOf(extra) != group,
-                "a sixteenth animal joined a herd whose capacity is 15 (it has "
-                        + (group == null ? 0 : group.size())
-                        + " members)");
-        helper.assertTrue(
-                HerdGameTests.herdOf(herd) != null,
-                "the herd of " + herd.size() + " broke up after the sixteenth animal came");
-    }
-
-    /**
-     * Behaviour, the founder's reader: Social sizes the pack of a carnivore and the herd of a
-     * herbivore. Five Velociraptors, then five Triceratops, with a -30 % Social edit get a group
-     * with room for 4 ({@code group_size_max} 6 × 0.7 = 4.2). A reader that ignores the gene for
-     * one of the two gives it room for 6, so its fifth animal would join.
-     */
-    public static void aPackSizeEditChangesAVelociraptorPackCapacity(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        checkSmallGroupRoom(helper, EntityInit.VELOCIRAPTOR.get());
-        checkSmallGroupRoom(helper, EntityInit.TRICERATOPS.get());
-        helper.succeed();
-    }
-
-    /**
-     * Checks the group of five animals of one species. Each runs the group's own join step ({@link
-     * JoinGroup}) once, in a row, before any tick, so four end in one group and the fifth stays
-     * out.
-     */
-    private static void checkSmallGroupRoom(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        String species = EntityType.getKey(type).getPath();
-        List<Dinosaur> animals = new ArrayList<>();
-        for (int i = 0; i < SMALL_GROUP; i++) {
-            BlockPos pos = ANIMAL_POS.offset(SMALL_GROUP_STEP_X * (i - SMALL_GROUP / 2), 0, 0);
-            animals.add(hatchGroupMember(helper, type, pos));
-        }
-        assertNear(
-                helper,
-                animals.get(0).geneFactors().factor(GeneInit.SOCIAL.get()),
-                1 + SOCIAL_EDIT / FULL_BAR,
-                "the Social factor of " + species);
-
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur animal : animals) {
-            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
-        }
-
-        DinoGroup group = GroupManager.groupOf(animals.get(0));
-        helper.assertValueEqual(
-                group == null ? 0 : group.size(),
-                SMALL_GROUP_ROOM,
-                "the members of the group of " + species);
-        helper.assertTrue(
-                GroupManager.groupOf(animals.get(SMALL_GROUP - 1)) == null,
-                "a fifth " + species + " joined a group whose room is " + SMALL_GROUP_ROOM);
-    }
-
-    /**
-     * Spawns an animal of the small group test as {@link #hatchHerdMember} spawns a herd member,
-     * with a -30 % Social edit and no roll.
-     */
-    private static Dinosaur hatchGroupMember(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos) {
-        Dinosaur dinosaur = helper.spawn(type, pos);
-        DinoData genome = new DinoData();
-        genome.setBaseDino(type);
-        genome.setBasePercentage(FULL_BAR);
-        genome.setGeneValue(GeneInit.GENDER.get(), 1D);
-        genome.setGeneValue(GeneInit.SOCIAL.get(), SOCIAL_EDIT);
-        dinosaur.setDinoData(genome);
-        float energy = (float) dinosaur.getSpeciesData().stats().energy();
-        dinosaur.setStartingNeeds(
-                DinoNeedsUtils.getMaxHunger(dinosaur),
-                DinoNeedsUtils.getMaxThirst(dinosaur),
-                energy);
-        return dinosaur;
     }
 
     /**
@@ -1010,35 +824,6 @@ public final class GenomeGameTests {
         genome.setBasePercentage(100D);
         edits.accept(genome);
         dinosaur.setDinoData(genome);
-        return dinosaur;
-    }
-
-    /**
-     * Spawns a Gallimimus of the herd size test as {@code HerdGameTests.hatch} spawns a herd member
-     * (gender gene 1, full needs), with the -30 % Social edit and the highest rolled Social factor.
-     */
-    private static Dinosaur hatchHerdMember(GameTestHelper helper, BlockPos pos) {
-        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        Dinosaur dinosaur = helper.spawn(type, pos);
-        DinoData genome = new DinoData();
-        genome.setBaseDino(type);
-        genome.setBasePercentage(FULL_BAR);
-        genome.setGeneValue(GeneInit.GENDER.get(), 1D);
-        genome.setGeneValue(GeneInit.SOCIAL.get(), SOCIAL_EDIT);
-        CloneVariation roll =
-                new CloneVariation(
-                        Map.of(GeneInit.SOCIAL.get(), HIGHEST_ROLL),
-                        1,
-                        Optional.empty(),
-                        RiskBehaviour.NONE,
-                        Map.of(),
-                        Map.of());
-        dinosaur.setDinoData(genome.withVariation(roll));
-        float energy = (float) dinosaur.getSpeciesData().stats().energy();
-        dinosaur.setStartingNeeds(
-                DinoNeedsUtils.getMaxHunger(dinosaur),
-                DinoNeedsUtils.getMaxThirst(dinosaur),
-                energy);
         return dinosaur;
     }
 

@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Spacing between animals that have a herd, of one herd or of two: the single switch for exceptions
- * ({@link #applies}), the distances ({@link #personalSpace}, {@link #hardMinimum}, {@link #herdRadius}), the
+ * ({@link #applies}), the distances ({@link #personalSpace}, {@link #hardMinimum}), the
  * trunk of a body as a capsule ({@link Trunk}, {@link #trunkGap}) with the pure tests behind the masks and the
  * guard ({@link #wouldCrowd}, {@link #stepCrowds}), who yields ({@link #yields}), how far a walker follows a
  * body ahead ({@link #freeBehind}), and the step directions out of a stack ({@link #away}, used to unstack) and
@@ -164,13 +164,6 @@ public final class HerdSpacing {
         Body bodyA = LevelBodies.bodyOf(a, GroupManager.groupOf(a));
         Body bodyB = LevelBodies.bodyOf(b, GroupManager.groupOf(b));
         return trunkGap(bodyA, bodyB) - leastGap(bodyA, bodyB);
-    }
-
-    /** {@link #trunkGap(Body, Body)} of two animals where they stand now. Public for GameTests. */
-    public static double trunkGapOf(Dinosaur a, Dinosaur b) {
-        return trunkGap(
-                LevelBodies.bodyOf(a, GroupManager.groupOf(a)),
-                LevelBodies.bodyOf(b, GroupManager.groupOf(b)));
     }
 
     /**
@@ -360,11 +353,6 @@ public final class HerdSpacing {
      */
     static boolean leaderGoesFirst(HerdState state, boolean leaderWantsToMove, boolean walkerHasPath) {
         return state != HerdState.GRAZE || leaderWantsToMove || !walkerHasPath;
-    }
-
-    /** The herd area radius for a member of this herd. Public for GameTests. */
-    public static double herdRadius(DinoGroup group, Dinosaur member) {
-        return group.radius(personalSpace(member.spacingWidth(), member.spacingWidth()), member.spacingWidth());
     }
 
     /**

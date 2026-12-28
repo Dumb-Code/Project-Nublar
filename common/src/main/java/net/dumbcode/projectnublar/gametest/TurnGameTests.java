@@ -5,16 +5,13 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TurnIntent;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -452,63 +449,6 @@ public final class TurnGameTests {
                 helper.setBlock(new BlockPos(x, y, LandPathGameTests.MIDDLE_ROW + side), block);
             }
         }
-    }
-
-    /**
-     * A herd member walks at a wall until the guard of its herd holds it there. Then its next point
-     * is at its side. The guard takes its speed and not its turn, and the turn has steps.
-     */
-    public static void anAnimalHeldAtAWallStillTurnsToItsNextPoint(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        for (int up = 0; up < WALL_BLOCKS; up++) {
-            LandPathGameTests.fillLine(
-                    helper,
-                    LandPathGameTests.BANK_X,
-                    FLOOR_Y + up,
-                    Blocks.STONE.defaultBlockState());
-        }
-        double row = LandPathGameTests.MIDDLE_ROW + 0.5;
-        Turner turner = new Turner(helper, EntityInit.TRICERATOPS.get(), 1);
-        turner.place(new Vec3(8, FLOOR_Y, row), EAST);
-        Dinosaur mate =
-                LandPathGameTests.walker(
-                        helper, EntityInit.TRICERATOPS.get(), LandPathGameTests.START.south(7), 1);
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur member : List.of(turner.animal, mate)) {
-            new JoinGroup<Dinosaur>().tryStart(level, member, level.getGameTime());
-        }
-        HerdMoveControl control = (HerdMoveControl) turner.animal.getMoveControl();
-        turner.watchLegs();
-        int[] stepsAtTheWall = {0};
-        helper.onEachTick(() -> {
-            boolean isHeld = control.wallBlockedTicks() > 0;
-            boolean steps = turner.animal.getTurnIntent() != TurnIntent.NONE;
-            stepsAtTheWall[0] += isHeld && steps ? 1 : 0;
-        });
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        STAND_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    GroupManager.groupOf(turner.animal) != null, "it has no herd");
-                            turner.goStraightTo(20, row);
-                        })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                control.wallBlockedTicks() >= 10, "the guard does not hold it"))
-                .thenExecute(() -> turner.goStraightTo(turner.relative().x, 3))
-                .thenExecuteAfter(
-                        45,
-                        () -> {
-                            turner.assertFaces(NORTH, "at the wall");
-                            helper.assertTrue(
-                                    stepsAtTheWall[0] > 0,
-                                    "it took no step of its turn while the guard held it");
-                        })
-                .thenWaitUntil(
-                        () -> helper.assertTrue(turner.relative().z < 6, "it is still on its way"))
-                .thenSucceed();
     }
 
     // The turning circle.

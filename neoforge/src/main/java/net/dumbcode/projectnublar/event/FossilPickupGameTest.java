@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.WalkScenes;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.component.DataComponents;
@@ -51,7 +51,7 @@ public final class FossilPickupGameTest {
         var environment = event.registerEnvironment(ID);
         event.registerTest(ID, new FunctionGameTestInstance(
                 ResourceKey.create(Registries.TEST_FUNCTION, ID),
-                new TestData<>(environment, Constants.modLoc(HerdGameTests.ARENA), 100, 0, true)));
+                new TestData<>(environment, Constants.modLoc(WalkScenes.ARENA), 100, 0, true)));
     }
 
     private static void pickupPost(GameTestHelper helper) {

@@ -12,9 +12,8 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import java.util.Set;
 
 /**
- * Look at the look target for as long as it is present. A newcomer of the herd comes first, for as long as the look at
- * it lasts ({@link Dinosaur#newcomerToLookAt}); that look does not read or change the look target. An animal that is
- * down looks at newcomers only: the walk to water or food that it did before leaves its look target behind.
+ * Look at the look target for as long as it is present. An animal that is down does not: the walk to water or food that
+ * it did before leaves its look target behind.
  * @param <E> The entity
  */
 public class DinosaurLookAtTarget<E extends Dinosaur> extends ExtendedBehaviour<E> {
@@ -41,16 +40,10 @@ public class DinosaurLookAtTarget<E extends Dinosaur> extends ExtendedBehaviour<
 
 	@Override
 	protected void tick(E entity) {
-		Dinosaur newcomer = entity.newcomerToLookAt();
-		if (newcomer != null) {
-			entity.getLookControl().setLookAt(newcomer);
-		} else {
-			BrainUtil.withMemory(entity, MemoryModuleType.LOOK_TARGET, target -> entity.getLookControl().setLookAt(target.currentPosition()));
-		}
+		BrainUtil.withMemory(entity, MemoryModuleType.LOOK_TARGET, target -> entity.getLookControl().setLookAt(target.currentPosition()));
 	}
 
 	private static boolean hasLook(Dinosaur animal) {
-		return animal.newcomerToLookAt() != null
-				|| !DinoBodyRotationControl.isDown(animal) && BrainUtil.hasMemory(animal, MemoryModuleType.LOOK_TARGET);
+		return !DinoBodyRotationControl.isDown(animal) && BrainUtil.hasMemory(animal, MemoryModuleType.LOOK_TARGET);
 	}
 }

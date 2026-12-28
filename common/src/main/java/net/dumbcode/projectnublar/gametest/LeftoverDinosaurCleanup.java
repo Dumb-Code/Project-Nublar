@@ -5,7 +5,7 @@ import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * The guard of the herd GameTests' clean-up of leftover dinosaurs
+ * The guard of the GameTests' clean-up of leftover dinosaurs
  * ({@code WalkScenes.removeLeftoverDinosaurs}). The clean-up discards every dinosaur near a
  * test's arena. On the GameTest server those are the animals that earlier tests left; in a world
  * that players use, they would be the players' animals. The clean-up therefore runs only on the

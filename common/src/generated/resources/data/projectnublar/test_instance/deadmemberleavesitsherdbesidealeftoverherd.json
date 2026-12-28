@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:deadmemberleavesitsherdbesidealeftoverherd",
-  "function": "projectnublar:deadmemberleavesitsherdbesidealeftoverherd",
-  "max_ticks": 400,
-  "structure": "projectnublar:herd_arena"
-}

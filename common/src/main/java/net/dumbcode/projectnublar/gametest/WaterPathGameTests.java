@@ -16,10 +16,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfFollow;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetWalkTargetToWaterSource;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -553,56 +550,6 @@ public final class WaterPathGameTests {
     }
 
     /**
-     * The same streams, and no need: one animal walks as in a wander, after an old walk to food at
-     * another place; the other one leads its herd over the streams.
-     */
-    public static void aWanderWalkAndAHerdWalkDoNotRetry(GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        fillStreams(helper);
-        LoggingRaptor wanderer = LoggingRaptor.spawn(helper, BEFORE_STREAMS.north(6));
-        wanderer.setNoAi(false);
-        wanderer.removeFreeWill();
-        LoggingRaptor first = LoggingRaptor.spawn(helper, BEFORE_STREAMS);
-        LoggingRaptor second = LoggingRaptor.spawn(helper, BEFORE_STREAMS.south(2));
-        List<LoggingRaptor> herd = List.of(first, second);
-        herd.forEach(member -> member.setNoAi(false));
-        formHerd(helper, herd);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            NeedWalkNavigation.name(wanderer, wanderer.blockPosition());
-                            BlockPos goal = BEHIND_STREAMS.north(6);
-                            Path path = LandPathGameTests.findPath(helper, wanderer, goal);
-                            helper.assertFalse(path.canReach(), "there is a way with the toll");
-                            helper.assertTrue(
-                                    GroupManager.groupOf(first) != null
-                                            && GroupManager.groupOf(first)
-                                                    == GroupManager.groupOf(second),
-                                    "the two are no herd");
-                            Vec3 far = helper.absoluteVec(Vec3.atBottomCenterOf(BEHIND_STREAMS));
-                            JourneyScenes.openGround(leaderOf(first, second));
-                            helper.assertTrue(
-                                    LeaderJourney.beginRoam(leaderOf(first, second), far),
-                                    "the herd does not go");
-                        })
-                .thenWaitUntil(() -> {
-                    for (LoggingRaptor raptor : List.of(wanderer, leaderOf(first, second))) {
-                        Vec3 place = place(helper, raptor);
-                        helper.assertTrue(place.x > STREAMS[0] + 1, "it is only at " + place);
-                    }
-                })
-                .thenExecute(() -> {
-                    for (LoggingRaptor raptor : List.of(wanderer, first, second)) {
-                        helper.assertValueEqual(raptor.retries(), 0, "the second searches");
-                    }
-                    end(helper, wanderer, first, second);
-                })
-                .thenSucceed();
-    }
-
-    /**
      * A wall stands before the water, so no walk there finds a way. The animal stands still, and
      * the test starts and ends its walks. A new plan of the walk to drink has a second search too.
      * When that walk is over, the walk of a herd leader to the same place has none, and the next
@@ -673,17 +620,6 @@ public final class WaterPathGameTests {
         assertNoWay(helper, raptor.getNavigation().getPath());
     }
 
-    private static void formHerd(GameTestHelper helper, List<? extends Dinosaur> animals) {
-        for (Dinosaur animal : animals) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), animal, helper.getLevel().getGameTime());
-        }
-    }
-
-    private static LoggingRaptor leaderOf(LoggingRaptor first, LoggingRaptor second) {
-        return GroupManager.isLeader(first) ? first : second;
-    }
-
     // A calf that follows.
 
     /**
@@ -749,8 +685,6 @@ public final class WaterPathGameTests {
     private static LoggingRaptor calfOf(GameTestHelper helper, Dinosaur mother, BlockPos pos) {
         LoggingRaptor calf = LoggingRaptor.spawn(helper, pos, 0);
         calf.setDinoFamilyUuid(mother.getFamilyId());
-        // Alone: a place in a herd would move it too.
-        calf.setAlone(true);
         BabyGameTests.stopStrolls(calf);
         calf.setNoAi(false);
         return calf;

@@ -130,18 +130,14 @@ import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.SmartBrainOwner;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfFollow;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ChallengeGroupLeader;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Companion;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.FollowFormation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdLeading;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.NewcomerLook;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.PassingMates;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
@@ -281,14 +277,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static EntityDataAccessor<Boolean> SUB_ADULT_DATA_ID = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     public static EntityDataAccessor<Boolean> ADULT_DATA_ID = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     public static EntityDataAccessor<Boolean> SHOULD_TICK_STAMINA = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
-    /** Mirror of {@link GroupManager#isLeader} for the client, which has no group data. Server writes it once a second. */
+    /** The animal leads a group, for the crown on the client. Nothing sets it, because no animal is in a group. */
     public static final EntityDataAccessor<Boolean> GROUP_LEADER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /** The one-shot action the server plays ({@link OneShotAction#id}); one channel for call, sentry and startled (fix P10). */
     public static final EntityDataAccessor<Byte> ONE_SHOT = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
-     * The animal's herd travels: its group is in TRAVEL, the journey's pauses included (P13b, ruling 3b). Set by
-     * the server each tick ({@link #customServerAiStep}); the client then plays only the main idle
-     * ({@code AnimationChoice.mainIdleOnly}).
+     * The animal's herd travels; the client then plays only the main idle ({@code AnimationChoice.mainIdleOnly}).
+     * Nothing sets it, because no animal is in a group.
      */
     public static final EntityDataAccessor<Boolean> HERD_TRAVELS = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
@@ -462,14 +457,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean seeksBank;
     /** Server: the way of a herd leader on a roaming journey ({@link #legSearch}). */
     private final LeaderJourney.LegSearch legSearch = new LeaderJourney.LegSearch();
-    /** Server: the last jump away from its young of an animal with no herd ({@link #youngGuard}). */
+    /** Server: the last jump of this animal away from its young ({@link #youngGuard}). */
     private final YoungGuard youngGuard = new YoungGuard();
-    /** Server: the newcomers of its herd at which this animal still has to look (D732). It is not saved. */
-    private final NewcomerLook newcomerLook = new NewcomerLook();
     /** Server: how long this animal stays where it is before its next stroll ({@link #linger}). It is not saved. */
     private final Linger linger = new Linger();
-    /** Server: the other young animal at whose side this one walks and lies down ({@link #companion}). */
-    private final Companion companion = new Companion(this);
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
     private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
     /** Client: the starts and ends of a walk backward, for effects ({@link #reverseEdge}). */
@@ -809,7 +800,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return OneShotAction.byId(this.entityData.get(ONE_SHOT));
     }
 
-    /** The animal's herd travels, from the synced {@link #HERD_TRAVELS} (both sides; the server sets it). */
+    /** The animal's herd travels, from the synced {@link #HERD_TRAVELS} (both sides). */
     public boolean herdTravels() {
         return this.entityData.get(HERD_TRAVELS);
     }
@@ -1140,7 +1131,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Returns whether this animal is a young lab hatchling with no adult of its species near: it stays round its hatch
-     * point and joins no herd ({@link LabHatchling}). The server's only.
+     * point ({@link LabHatchling}). The server's only.
      */
     public boolean isAlone() {
         return this.alone;
@@ -1366,8 +1357,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * {@code /summon} loads an animal with no saved bars.
      * Last, an animal with little water left is thirsty again
      * ({@link DinoNeedsUtils#updateThirstyFlag}), one that wants food is hungry again, and one with
-     * little stamina is tired again ({@link #restoreTiredFlag}). An animal that was in a herd is
-     * back in it ({@link GroupManager#returnToHerd}).
+     * little stamina is tired again ({@link #restoreTiredFlag}).
      */
     private void onFirstServerTick() {
         this.fixScaleMode();
@@ -1386,8 +1376,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // from a carcass before it lies down.
         DinoNeedsUtils.updateHungryFlag(this);
         this.restoreTiredFlag();
-        // After the growth pass, because a young is no member of a herd.
-        GroupManager.returnToHerd(this);
     }
 
     /**
@@ -2137,7 +2125,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.saveContainer.put(DIED_COOKED_KEY, Codec.BOOL, this.diedCooked ? true : null);
         this.saveContainer.put(
                 SWIMMING_KEY, Codec.BOOL, this.entityData.get(IS_SWIMMING_STATE) ? true : null);
-        GroupManager.saveHerdSize(this);
         this.saveContainer.write(output);
 
         // UUIDUtil.CODEC is the int-array form that 1.20.1's putUUID wrote.
@@ -2189,11 +2176,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));
 
         this.saveContainer.read(input);
-        if (this.freshSpawn && this.tickCount == 0) {
-            // The data of a spawn egg can be that of another animal: the new one is no member of its herd.
-            GroupManager.forgetSavedHerd(this);
-        }
-        this.companion.load();
         this.diedCooked = this.saveContainer.get(DIED_COOKED_KEY, Codec.BOOL).orElse(false);
         this.entityData.set(
                 IS_SWIMMING_STATE,
@@ -2574,9 +2556,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The hunt's target test, for the hunter (SoloHuntingBehaviour) and for each member of its pack
-     * ({@link CarnivoreDinosaur#packFor}): the test that each target must pass all the time ({@link
-     * #isValidTarget}), then what counts only at the start of a hunt. Its test for a dead target matters here too: the
+     * The hunt's target test, for the hunter (SoloHuntingBehaviour): the test that each target must pass all the time
+     * ({@link #isValidTarget}), then what counts only at the start of a hunt. Its test for a dead target matters here too: the
      * hunt picks from a nearby-entity list that is rescanned only every 20 ticks, and its score rises as the target's
      * health falls, so without it a hunter picks its kill again during the death animation. Not a target that no bite
      * can hurt: an armour stand (vanilla's {@code attackable}, which the wither asks too) or an invulnerable entity. A
@@ -2647,29 +2628,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.legSearch;
     }
 
-    /** Returns what this animal does for its young while it has no herd. The server's only. */
+    /** Returns what this animal does for its young. The server's only. */
     public YoungGuard youngGuard() {
         return this.youngGuard;
     }
 
-    /** Returns the looks that this animal still has to give to the newcomers of its herd. The server's only. */
-    public NewcomerLook newcomerLook() {
-        return this.newcomerLook;
-    }
-
-    /** Returns the newcomer of its herd at which this animal looks in this tick, or null for none. The server's only. */
-    public @Nullable Dinosaur newcomerToLookAt() {
-        return this.newcomerLook.current(this, this.level().getGameTime());
-    }
-
-    /** Returns what holds the next stroll of this animal while it has no herd. The server's only. */
+    /** Returns what holds the next stroll of this animal. The server's only. */
     public Linger linger() {
         return this.linger;
-    }
-
-    /** Returns the companion of this animal while it is young, and what it does beside it. The server's only. */
-    public Companion companion() {
-        return this.companion;
     }
 
     public boolean canTargetFeeder(BlockState target){
@@ -2761,7 +2727,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * Server: a turn on the spot begins from the way that the body faces, as a walk backward does ({@link
      * #startReverse}). The look of a standing animal turns its body with no change of the yaw, and a turn from the old
      * yaw would first swing the body back. It changes nothing while the animal walks or turns. Only the move
-     * control and the look at a newcomer ({@link NewcomerLook#turnTo}) call it.
+     * control calls it.
      */
     public void turnFromBody() {
         if ((long) this.tickCount - this.turnTick > BODY_SETTLE_TICKS) {
@@ -2961,29 +2927,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.forgetEndedHunt();
         // Before the brain and the stamina: they read the swim speed and the end of a rest in deep water.
         SwimEffort.tick(this);
-        // Before the brain: no behaviour starts from the walk of a leader that lost or took the lead (L1, L2).
-        HerdLeading.settleLeaderChange(this);
-        // Before the brain: the walk of this tick goes to the side of the companion that it has now.
-        this.companion.tick(level.getGameTime());
         // SmartBrainLib 2 ticks the brain after this method returns, so the steps below read last tick's brain result.
         // Stamina drains only while the animal moves under its own power: a navigation path, a wanted
-        // position in the move control, herd steering or a hunter that keeps up beside its prey, and the body actually moving (playtest 2 fix P8a: a
-        // member the guard holds in a jam, speed 0, does not tire and lie down there). Not velocity alone: a
-        // shove from a herd mate is velocity too. The server owns stamina, so it decides here; the animation
-        // predicate runs on the client only.
+        // position in the move control or a hunter that keeps up beside its prey, and the body actually moving. Not
+        // velocity alone: a shove from another animal is velocity too. The server owns stamina, so it decides here;
+        // the animation predicate runs on the client only.
         boolean selfPropelled = this.getMoveControl() instanceof HerdMoveControl herd ? herd.isSelfPropelled()
                 : this.getNavigation().isInProgress() || this.getMoveControl().hasWanted();
         this.entityData.set(SHOULD_TICK_STAMINA, selfPropelled || SwimEffort.swims(this));
-        // Once a second is enough for the client's leader crown.
-        if (this.tickCount % 20 == 0) {
-            this.entityData.set(GROUP_LEADER, GroupManager.isLeader(this));
-        }
-        // The leader records its trail and reports whether the herd travels (no-op for non-leaders).
-        HerdLeading.tick(this);
-        // P13b (ruling 3b): after the leader's tick, so a journey that starts or ends this tick shows at once.
-        // One group look-up per animal per tick (two hash look-ups, no allocation); the value is sent only when
-        // it changes.
-        this.entityData.set(HERD_TRAVELS, HerdNeeds.travels(this));
+        this.youngGuard.tickAlone(level, this);
         // Last, because the activity reads the flags above. A value is sent only when it changes.
         this.entityData.set(URGENT_NEED, DinoStatus.needOf(this).id());
         this.entityData.set(ACTIVITY, DinoStatus.activityOf(this).id());
@@ -3032,60 +2984,40 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return List.of(
                 // Before all others: the bank comes before the needs of a tired swimmer.
                 new SeekBank<>(),
-                // Also while the animal lies awake: a newcomer of the herd gets a look (D732).
-                new DinosaurLookAtTarget<>().stopIf(dinosaur -> !NewcomerLook.mayLook(dinosaur)),
+                new DinosaurLookAtTarget<>().stopIf(dinosaur -> dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
                 // It does not start in a drink or a meal, whatever else the animal wants to walk to.
                 new ChaseWalk().startCondition(dinosaur -> !dinosaur.isDrinking() && !dinosaur.isEating())
                         .stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isEating() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
-                // D36: on a journey an animal leaves the line only for a need that is critical (HerdNeeds.mayLeaveFor).
-                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkToWater),
+                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkForNeed),
                 // Its own close-enough of 0: the walk ends in eating reach, not 3 blocks out (Task 41).
-                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkToFood),
-                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkToFood),
+                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkForNeed),
+                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkForNeed),
                 new CalfFollow().startCondition(calf -> !calf.seeksBank()),
-                new JoinGroup<>(),
-                new ThreatDisplay<>(34),
-                new FollowFormation<>()
+                new ThreatDisplay<>(34)
         );
     }
 
-    /** Whether a walk to water may start: the way of a tired swimmer to a bank comes first. */
-    private static boolean mayWalkToWater(Dinosaur dinosaur) {
-        return !dinosaur.seeksBank() && mayDrink(dinosaur);
+    /** Whether a walk to water or food may start: the way of a tired swimmer to a bank comes first. */
+    private static boolean mayWalkForNeed(Dinosaur dinosaur) {
+        return !dinosaur.seeksBank();
     }
 
-    /** Whether a walk to a feeder or to food on the ground may start, by the rule of {@link #mayWalkToWater}. */
-    private static boolean mayWalkToFood(Dinosaur dinosaur) {
-        return !dinosaur.seeksBank() && mayEat(dinosaur);
-    }
-
-    /** Also for water in reach: a young that wants to sleep goes to its companion first. */
-    private static boolean mayDrink(Dinosaur dinosaur) {
-        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.WATER) && !dinosaur.companion.goesToRestFirst();
-    }
-
-    private static boolean mayEat(Dinosaur dinosaur) {
-        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD) && !dinosaur.companion.goesToRestFirst();
-    }
-
-    /** Whether a meal at food in reach may start: an animal that is down gets up first. */
+    /** Whether a drink or a meal in reach may start: an animal that is down gets up first. */
     private static boolean mayStartMeal(Dinosaur dinosaur) {
-        return mayWalkToFood(dinosaur) && !HerdNeeds.isDown(dinosaur);
+        return mayWalkForNeed(dinosaur) && !HerdNeeds.isDown(dinosaur);
     }
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         return List.of(
                 new FirstApplicableBehaviour<Dinosaur>(
-                        // Before all others: a swimmer with no path leaves the water first, unless it swims with its herd.
-                        new ClimbOutOfWater<>().startCondition(dinosaur -> !HerdLeading.swimsWithHerd(dinosaur)).stopIf(HerdLeading::swimsWithHerd),
+                        // Before all others: a swimmer with no path leaves the water first.
+                        new ClimbOutOfWater<>(),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
-                        // D36: on a journey an animal stops to drink or eat only for that need, when it is critical (HerdNeeds.mayLeaveFor).
                         // It sets its own pose: the animal stands still for a moment first. One that is down gets up before,
                         // and a tired swimmer goes to its bank before.
-                        new Drink<>().startCondition(dinosaur -> !dinosaur.seeksBank() && mayDrink(dinosaur) && !HerdNeeds.isDown(dinosaur))
-                                .stopIf(Dinosaur::seeksBank),
+                        new Drink<>().startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
                         // The two meals set their own pose too, and a swimmer that gets tired leaves them for its bank.
                         new EatFromMeatFeeder<>().startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
                         new Eat<>().startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
@@ -3093,14 +3025,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.
                         new EatCarcass<>()
-                                .startCondition(
-                                        dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur))
+                                .startCondition(dinosaur -> !HerdNeeds.isDown(dinosaur))
                                 .stopIf(Dinosaur::seeksBank),
-                        // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
-                        // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
                         // No rest and no hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
                         new Rest<Dinosaur>(Dinosaur::lieDownTicks)
-                                .startCondition(dinosaur -> !dinosaur.isInterrupted() && HerdNeeds.mayRest(dinosaur))
+                                .startCondition(dinosaur -> !dinosaur.isInterrupted())
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true))
                                 // Both flags: a rest that stops before it switches sit -> rest left "sit" on (fix P10).
                                 .whenStopping(dinosaur -> {
@@ -3115,20 +3044,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
-                                // A15: a pack on its roaming journey, or due for one, looks for prey by that journey.
-                                .startCondition(LeaderJourney::mayRoamForPrey)
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
-                new ChallengeGroupLeader<>(),
-                // The leader grazes in short moves and sets off on journeys every few minutes (LeaderJourney);
-                // HerdLeading runs the journey and sets the herd state.
-                new LeaderJourney<>(),
-                // Animals without a group wander on their own, as before. Followers move with FollowFormation.
                 new SetRandomWalkTarget<Dinosaur>().dontAvoidWater().setRadius(10, 4)
                         // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
-                        .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup() && dinosaur.youngGuard().mayStroll()
-                                && !dinosaur.companion.walksToRest()
+                        .startCondition(dinosaur -> dinosaur.isIdle() && dinosaur.youngGuard().mayStroll()
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
                                 && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
@@ -3764,11 +3685,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.level().isClientSide() ? this.entityData.get(GROUP_LEADER) : GroupManager.isLeader(this);
     }
 
-    // The dying animal stays in the world for its death clip (tickDeath), so it leaves the group here at once.
+    // The dying animal stays in the world for its death clip (tickDeath), so its bonds end here at once.
     // Vanilla sends the death message, to the owner only and under the game rule show_death_messages.
     @Override
     public void die(DamageSource source) {
-        GroupManager.leave(this);
+        HerdYoung.forget(this);
         this.withdrawPathRequest();
         if (!this.dead) {
             this.diedCooked = this.diesCooked(source);
@@ -3781,15 +3702,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         super.die(source);
     }
 
-    /** Vanilla makes the copy that arrives in another dimension with this. The herd stays behind. */
-    @Override
-    public void restoreFrom(Entity oldEntity) {
-        super.restoreFrom(oldEntity);
-        GroupManager.forgetSavedHerd(this);
-    }
-
     /**
-     * The parts of the body box go with the animal, and one that does not come back leaves its herd. Vanilla does not
+     * The parts of the body box go with the animal, and the bonds of one that does not come back end. Vanilla does not
      * call {@link #remove} for an animal whose chunk unloads or that changes the dimension, but it calls this for each
      * removal. A client keeps what the server still shows it: a part with no animal there takes no click.
      */
@@ -3801,9 +3715,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         } else {
             DinosaurPart.discardAll(this.bodyParts);
             this.withdrawPathRequest();
-            // An animal that unloads keeps its herd. The level is still the old one after a trip.
+            // An animal that unloads keeps its bonds. The level is still the old one after a trip.
             if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
-                GroupManager.leave(this);
+                HerdYoung.forget(this);
             }
         }
     }

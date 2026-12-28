@@ -14,13 +14,10 @@ import net.dumbcode.projectnublar.block.FencePower;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BendBrake;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -35,11 +32,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -54,7 +48,6 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -84,12 +77,6 @@ public final class ReplanGameTests {
 
     /** So long after a new path that found no way there is no other one to that goal. */
     private static final int FAILED_TICKS = 40;
-
-    /** The time between two fallback paths of one herd member. */
-    private static final int FALLBACK_TICKS = 60;
-
-    /** A new herd has its leader by then. Before that a change of the leader ends its walk. */
-    private static final int SETTLE_TICKS = 3;
 
     /** The searches of one tick in the environments of the tests about refusals. */
     private static final int PLACES = 4;
@@ -858,127 +845,6 @@ public final class ReplanGameTests {
         far.forEach(walker -> walker.assertRan(Map.of(Outcome.FOUND, 1)));
     }
 
-    // Herds and gates.
-
-    /**
-     * A follower walks on a path that it asked to get back to its herd. Such paths of one member
-     * are 60 ticks apart, and a new one after a change counts too: it walks on along the old one
-     * until then.
-     */
-    public static void aNewPlanOfAFallbackPathWaitsForTheSixtyTicksOfItsMember(
-            GameTestHelper helper) {
-        List<Walker> herd =
-                List.of(
-                        new Walker(helper, EntityInit.GALLIMIMUS.get(), floor(5, 7)),
-                        new Walker(helper, EntityInit.GALLIMIMUS.get(), floor(5, 15)));
-        Walker[] member = new Walker[1];
-        begin(helper);
-        helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> formHerd(helper, herd))
-                .thenExecuteAfter(
-                        SETTLE_TICKS,
-                        () -> {
-                            member[0] = followerOf(helper, herd);
-                            BlockPos goal = member[0].start.east(28);
-                            ((HerdMoveControl) member[0].animal.getMoveControl())
-                                    .fallbackRequested(helper.absolutePos(goal));
-                            member[0].walkTo(goal);
-                        })
-                .thenExecuteAfter(
-                        10, () -> helper.setBlock(member[0].start.offset(20, 0, 3), Blocks.STONE))
-                .thenExecuteAfter(
-                        FALLBACK_TICKS - 11,
-                        () -> {
-                            member[0].assertKeepsPath();
-                            helper.assertValueEqual(
-                                    member[0].searchTimes(Outcome.FOUND).size(), 1, "the paths");
-                        })
-                .thenExecuteAfter(
-                        3,
-                        () -> {
-                            List<Long> times = member[0].searchTimes(Outcome.FOUND);
-                            helper.assertValueEqual(times.size(), 2, "the paths");
-                            helper.assertValueEqual(
-                                    times.get(1) - times.get(0),
-                                    (long) FALLBACK_TICKS,
-                                    "ticks between the two paths");
-                            end(herd.toArray(Walker[]::new));
-                        })
-                .thenSucceed();
-    }
-
-    /**
-     * A herd of large animals has one search in a tick. The second member waits for it, and then
-     * its walk is over: the next search of the first one does not have to wait behind it.
-     */
-    public static void aWalkThatEndsWhileItsSearchWaitsHoldsNoPlaceOfItsHerd(
-            GameTestHelper helper) {
-        List<Walker> herd =
-                List.of(
-                        new Walker(helper, EntityInit.BRACHIOSAURUS.get(), floor(8, 12)),
-                        new Walker(helper, EntityInit.BRACHIOSAURUS.get(), floor(24, 12)));
-        begin(helper);
-        helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> formHerd(helper, herd))
-                .thenExecuteAfter(
-                        SETTLE_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    herd.get(0).tryAsk(floor(8, 6)) != null, "no first path");
-                            Dinosaur late = herd.get(1).animal;
-                            BlockPos goal = helper.absolutePos(floor(24, 6));
-                            BrainUtil.setMemory(
-                                    late, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, 1, 0));
-                            helper.assertTrue(
-                                    herd.get(1).tryAsk(floor(24, 6)) == null
-                                            && SearchControl.isRefused(late),
-                                    "the herd let two searches run in one tick");
-                            BrainUtil.clearMemory(late, MemoryModuleType.WALK_TARGET);
-                        })
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            helper.assertTrue(
-                                    herd.get(0).tryAsk(floor(8, 5)) != null,
-                                    "it waits behind a walk that is over");
-                            end(herd.toArray(Walker[]::new));
-                        })
-                .thenSucceed();
-    }
-
-    /** The second member waits for its search, and then its land unloads. */
-    public static void anAnimalThatUnloadsWhileItsSearchWaitsHoldsNoPlaceOfItsHerd(
-            GameTestHelper helper) {
-        List<Walker> herd =
-                List.of(
-                        new Walker(helper, EntityInit.BRACHIOSAURUS.get(), floor(8, 12)),
-                        new Walker(helper, EntityInit.BRACHIOSAURUS.get(), floor(24, 12)));
-        begin(helper);
-        helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> formHerd(helper, herd))
-                .thenExecuteAfter(
-                        SETTLE_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    herd.get(0).tryAsk(floor(8, 6)) != null, "no first path");
-                            Dinosaur late = herd.get(1).animal;
-                            helper.assertTrue(
-                                    herd.get(1).tryAsk(floor(24, 6)) == null
-                                            && SearchControl.isRefused(late),
-                                    "the herd let two searches run in one tick");
-                            late.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                        })
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            helper.assertTrue(
-                                    herd.get(0).tryAsk(floor(8, 5)) != null,
-                                    "it waits behind an animal that is not there");
-                            end(herd.get(0));
-                        })
-                .thenSucceed();
-    }
-
     /**
      * The one narrow place of a wall has an oak fence to jump over, and a longer way leads through
      * an opening. The test pushes the animal back in its jump, and other animals take all searches
@@ -1370,27 +1236,6 @@ public final class ReplanGameTests {
 
     private static boolean isJumping(Dinosaur animal) {
         return ((HerdMoveControl) animal.getMoveControl()).moveOperation() == MoveOperation.JUMP;
-    }
-
-    private static void formHerd(GameTestHelper helper, List<Walker> members) {
-        ServerLevel level = helper.getLevel();
-        for (Walker member : members) {
-            new JoinGroup<Dinosaur>().tryStart(level, member.animal, level.getGameTime());
-        }
-        HerdScenes.assertOneHerd(helper, members.stream().map(member -> member.animal).toList());
-    }
-
-    /** Returns a member that does not lead. */
-    private static Walker followerOf(GameTestHelper helper, List<Walker> herd) {
-        Dinosaur leader =
-                GroupManager.leaderOf(
-                        GroupManager.groupOf(herd.getFirst().animal), helper.getLevel());
-        for (Walker member : herd) {
-            if (member.animal != leader) {
-                return member;
-            }
-        }
-        throw new IllegalStateException("a herd of one");
     }
 
     /** How many searches of the animals ran in each tick in which one ran. */

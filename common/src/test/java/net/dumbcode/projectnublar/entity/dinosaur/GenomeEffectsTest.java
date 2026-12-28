@@ -77,7 +77,7 @@ class GenomeEffectsTest {
                     entry("energy", "the stamina maximum"),
                     entry("aggression", "the aggression attribute and Dominance"),
                     entry("intelligence", "the intelligence attribute"),
-                    entry("social", "the group capacity of JoinGroup"),
+                    entry("social", "value only: F2.10 (the size of a group)"),
                     entry("tamability", "the trust threshold"),
                     entry("nocturnal", "value only: F2.0, F2.4"),
                     entry("stress_tolerance", "value only: F2.0, F2.4"),

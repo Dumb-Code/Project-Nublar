@@ -16,8 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * contract of each call. It works on UUIDs only and asks a {@link DinoGroup.Roster} which members
  * are present and how dominant they are.
  *
- * <p>The id and the Social factor of the founder stay as long as the herd: each member saves them
- * ({@link GroupManager}).
+ * <p>The id and the Social factor of the founder stay as long as the herd.
  *
  * <p>The capacity of a herd in play follows the species record (F2.2): a {@code /reload} that
  * changes {@code group_size_max} reaches the herds that exist at their next newcomer. A herd that
@@ -259,14 +258,6 @@ final class HerdRoster {
     void noteLeaderChange(UUID previous) {
         this.leaderChanged = true;
         depose(previous);
-    }
-
-    /**
-     * Notes that the first leader of this herd followed another one until now ({@link
-     * DinoGroup#emptyPart}).
-     */
-    void noteNewLead() {
-        this.leaderChanged = true;
     }
 
     boolean leaderChanged() {

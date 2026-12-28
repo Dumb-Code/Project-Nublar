@@ -11,8 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * No member of a herd walks by an old heading, and none stands long for a new one. The tests run
- * the rule and the budget of the herd in a loop of their own. That the steering asks the rule is
- * held by the scale scene of 20 animals ({@code HerdScaleGameTests}).
+ * the rule and the budget of the herd in a loop of their own.
  */
 class HeadingAgeTest {
     private static final int TICKS = 4_000;

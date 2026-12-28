@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:smallleadermoveskeepgraze",
-  "function": "projectnublar:smallleadermoveskeepgraze",
-  "max_ticks": 2400,
-  "structure": "projectnublar:herd_field"
-}

@@ -1,19 +1,12 @@
 package net.dumbcode.projectnublar.gametest;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -31,9 +24,6 @@ import org.jetbrains.annotations.Nullable;
 public final class SpeciesSpeedGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
 
-    /** The least speed at which the client plays the walk clip, in blocks per tick. */
-    private static final double WALK_CLIP_SPEED = 0.0183;
-
     /** The walk floor of 0.0279 blocks per tick, less 5 percent. */
     private static final double STEADY_FLOOR_SPEED = 0.0265;
 
@@ -45,28 +35,9 @@ public final class SpeciesSpeedGameTests {
     /** The pace of a graze walk, of a leader that waits and of a fallback path. */
     private static final float SLOW_PACE = 0.6F;
 
-    /** A leader on its way has the modifier 0.8, and one that waits has its floor, 0.6549. */
-    private static final double SLOWED_BELOW = 0.75;
-
     private static final double MEASURED_BLOCKS = 20;
 
     private static final int HERD_X = 6;
-
-    /**
-     * 40 blocks at the journey pace (0.0448 blocks per tick) are 893 ticks, times 2, and 300 for
-     * the call, the settling at the goal and the last steps into the herd area.
-     */
-    private static final int JOURNEY_TICKS = 2_100;
-
-    /**
-     * How far the two slots of the first row lie from the leader for adult Triceratops: 5.88 blocks
-     * behind it, with the chest at the tail tip, and 2.225 beside its way, half of a lane gap of
-     * 4.45.
-     */
-    private static final double SLOT_DISTANCE = 6.29;
-
-    /** A follower stops up to half a block before or behind its slot. */
-    private static final double SLOT_TOLERANCE = 1;
 
     private SpeciesSpeedGameTests() {
         throw new AssertionError("No SpeciesSpeedGameTests instances");
@@ -150,57 +121,6 @@ public final class SpeciesSpeedGameTests {
         }
     }
 
-    /**
-     * Every span of steady walking of a grazing herd is fast enough for the walk clip, and each
-     * animal wants its floor or more, or it wants to stand. The third animal starts 14 blocks from
-     * the two others and the herd area reaches 6.4 blocks, so whoever leads, a follower has a way
-     * to walk.
-     */
-    public static void aGrazingBrachiosaurusWalksAtItsFloorOrStands(GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        List<Dinosaur> herd =
-                herdAt(
-                        helper,
-                        EntityInit.BRACHIOSAURUS.get(),
-                        List.of(
-                                new BlockPos(HERD_X, FLOOR_Y, 6),
-                                new BlockPos(HERD_X, FLOOR_Y, 12),
-                                new BlockPos(HERD_X + 14, FLOOR_Y, 9)));
-        List<Stride> strides = List.of(new Stride(), new Stride(), new Stride());
-        int[] judged = new int[1];
-        helper.startSequence()
-                .thenExecuteFor(
-                        400,
-                        () -> {
-                            herd.forEach(SpeciesSpeedGameTests::keepFresh);
-                            groupOf(helper, herd).pinGraze(true);
-                            for (int i = 0; i < herd.size(); i++) {
-                                double speed = strides.get(i).record(herd.get(i));
-                                assertWantsFloorOrRest(helper, herd.get(i));
-                                if (!Double.isNaN(speed)) {
-                                    judged[0]++;
-                                    helper.assertTrue(
-                                            speed >= WALK_CLIP_SPEED,
-                                            "a member glides at " + speed + " blocks per tick");
-                                }
-                            }
-                        })
-                .thenExecute(() -> helper.assertTrue(judged[0] > 0, "no member walked"))
-                .thenExecute(() -> herd.forEach(Dinosaur::discard))
-                .thenSucceed();
-    }
-
-    /**
-     * The walk floor holds for the wanted speed. The speed of a tick may be under it, while the
-     * animal starts or stops.
-     */
-    private static void assertWantsFloorOrRest(GameTestHelper helper, Dinosaur animal) {
-        double wanted = wantedSpeed(animal);
-        helper.assertTrue(
-                wanted == 0 || wanted >= GroundSpeed.MIN_WALK_BLOCKS_PER_TICK - SPEED_TOLERANCE,
-                "a member wants " + wanted + " blocks per tick");
-    }
-
     /** The speed that the animal wants, or wanted when it last had a goal, in blocks per tick. */
     private static double wantedSpeed(Dinosaur animal) {
         return GroundSpeed.groundSpeed(
@@ -265,53 +185,11 @@ public final class SpeciesSpeedGameTests {
                 "the speed modifier of " + animal);
     }
 
-    /**
-     * The followers are held at their start, so the leader slows down for them as soon as their
-     * slots are on its trail.
-     */
-    public static void aSlowWaitingLeaderMovesAtItsFloor(GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        List<Dinosaur> herd = herdOfThree(helper, EntityInit.BRACHIOSAURUS.get());
-        List<Vec3> places = herd.stream().map(Dinosaur::position).toList();
-        Dinosaur leader = GroupManager.leaderOf(groupOf(helper, herd), helper.getLevel());
-        helper.assertTrue(leader != null, "the herd has no leader");
-        Stride stride = new Stride();
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            Vec3 goal = Vec3.atBottomCenterOf(new BlockPos(56, FLOOR_Y, 12));
-                            JourneyScenes.openGround(leader);
-                            helper.assertTrue(
-                                    LeaderJourney.beginRoam(leader, helper.absoluteVec(goal)),
-                                    "the leader starts no journey");
-                        })
-                .thenWaitUntil(() -> {
-                    for (int i = 0; i < herd.size(); i++) {
-                        keepFresh(herd.get(i));
-                        if (herd.get(i) != leader) {
-                            herd.get(i).setPos(places.get(i));
-                        }
-                    }
-                    if (leader.getMoveControl().getSpeedModifier() >= SLOWED_BELOW) {
-                        stride.restart();
-                    }
-                    assertSteadyFloor(helper, stride.record(leader), "the waiting leader");
-                })
-                .thenExecute(() ->
-                        helper.assertTrue(
-                                groupOf(helper, herd).state() == HerdState.TRAVEL,
-                                "the journey is over"))
-                .thenExecute(() -> herd.forEach(Dinosaur::discard))
-                .thenSucceed();
-    }
-
     /** The walk target is one of the slowest pace that the animals have. */
     public static void aSlowBrachiosaurusOnAWalkMovesAtItsFloor(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
         BlockPos start = new BlockPos(HERD_X, FLOOR_Y, 12);
         Dinosaur animal = awake(helper, EntityInit.BRACHIOSAURUS.get(), start, 1);
-        WalkScenes.staysAlone(animal);
         BabyGameTests.stopStrolls(animal);
         Stride stride = new Stride();
         helper.startSequence()
@@ -399,105 +277,6 @@ public final class SpeciesSpeedGameTests {
             helper.assertTrue(
                     progress >= 0.5, animals.get(i) + " got on only " + progress + " in 40 ticks");
         }
-    }
-
-    /**
-     * The checks of the Gallimimus journey, but at its end the slots in place of the herd area,
-     * which reaches only 5.07 blocks for three: the two followers walk side by side in the first
-     * row, whose slots are {@link #SLOT_DISTANCE} from the leader.
-     *
-     * <p>The most aggressive one leads, and the two others start near their slots behind it: their
-     * trunks have room also while they face each other. A follower that starts beside the leader
-     * takes a path to the trail and may bunch up with the other one there, which is a matter of
-     * joining and not of keeping a formation.
-     */
-    public static void aHerdOfThreeTriceratopsKeepsItsFormationOnAJourneyOf40Blocks(
-            GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        BlockPos front = new BlockPos(HERD_X + 4, FLOOR_Y, 12);
-        List<Dinosaur> herd =
-                List.of(
-                        HerdGameTests.hatch(helper, type, front, 50),
-                        HerdGameTests.hatch(helper, type, front.offset(-6, 0, -3), 0),
-                        HerdGameTests.hatch(helper, type, front.offset(-6, 0, 3), 0));
-        joinHerd(helper, herd);
-        BlockPos goal = front.east(40);
-        int[][] close = new int[herd.size()][herd.size()];
-        boolean[] travelled = new boolean[1];
-        double[] farthest = new double[1];
-        ChunkLoadWatch.guard(helper);
-        HerdGameTests.runJourney(
-                helper,
-                herd,
-                goal,
-                JOURNEY_TICKS,
-                "the herd is not together at the goal " + JOURNEY_TICKS + " ticks after its start",
-                () -> herd.forEach(SpeciesSpeedGameTests::keepFresh),
-                (group, sinceStart) -> {
-                    HerdGameTests.checkSpacing(helper, herd, close);
-                    if (group.state() == HerdState.TRAVEL) {
-                        travelled[0] = true;
-                        farthest[0] = farthestFromLeader(helper, group, herd);
-                        return false;
-                    }
-                    if (!travelled[0]) {
-                        return false;
-                    }
-                    helper.assertTrue(
-                            HerdGameTests.centreNearGoal(helper, group, goal),
-                            "the journey ended before the goal");
-                    helper.assertTrue(
-                            farthest[0] <= SLOT_DISTANCE + SLOT_TOLERANCE,
-                            "a member ends the journey " + farthest[0] + " blocks from the leader");
-                    herd.forEach(Dinosaur::discard);
-                    return true;
-                });
-    }
-
-    private static double farthestFromLeader(
-            GameTestHelper helper, DinoGroup group, List<Dinosaur> herd) {
-        Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
-        helper.assertTrue(leader != null, "the herd has no leader");
-        double farthest = 0;
-        for (Dinosaur animal : herd) {
-            Vec3 way = animal.position().subtract(leader.position());
-            farthest = Math.max(farthest, way.horizontalDistance());
-        }
-        return farthest;
-    }
-
-    // The set-up.
-
-    /** Three awake adults in one line across the track, one herd from the start. */
-    private static List<Dinosaur> herdOfThree(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        BlockPos middle = new BlockPos(HERD_X, FLOOR_Y, 12);
-        return herdAt(helper, type, List.of(middle.north(6), middle, middle.south(6)));
-    }
-
-    private static List<Dinosaur> herdAt(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type, List<BlockPos> places) {
-        List<Dinosaur> herd = new ArrayList<>();
-        for (BlockPos place : places) {
-            herd.add(awake(helper, type, place, 1));
-        }
-        joinHerd(helper, herd);
-        return herd;
-    }
-
-    private static void joinHerd(GameTestHelper helper, List<Dinosaur> herd) {
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur animal : herd) {
-            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
-        }
-        groupOf(helper, herd);
-    }
-
-    private static DinoGroup groupOf(GameTestHelper helper, List<Dinosaur> herd) {
-        DinoGroup group = HerdGameTests.herdOf(herd);
-        helper.assertTrue(group != null, "the three are not one herd");
-        return group;
     }
 
     private static Dinosaur awake(

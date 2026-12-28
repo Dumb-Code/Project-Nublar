@@ -6,7 +6,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetHunting;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -38,8 +37,8 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  *
  * <p>A test with walking animals has an environment of its own, because an adult in the arena
  * beside it would end that a lab hatchling is alone. It also sets the day time to the morning, so
- * that no animal sleeps; its environment puts the day time back. The parents and the herd have no
- * AI: the test moves them along a straight line.
+ * that no animal sleeps; its environment puts the day time back. The parents have no AI: the test
+ * moves them along a straight line.
  */
 public final class BabyGameTests {
     /** First walkable layer of the arena. */
@@ -151,27 +150,6 @@ public final class BabyGameTests {
         food.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> makeHungry(calf))
                 .thenWaitUntil(() -> assertFed(helper, calf))
-                .thenSucceed();
-    }
-
-    /** The calf is more than half grown and in the herd of its parent, so the herd moves it. */
-    public static void aCalfInTheHerdOfItsParentDoesNotFollowByItself(GameTestHelper helper) {
-        prepare(helper);
-        ServerLevel level = helper.getLevel();
-        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur parent = parentAt(helper, type, at(9.5, 12.5));
-        Dinosaur calf = still(helper, type, 0.6, at(3, 12.5));
-        calf.setDinoFamilyUuid(parent.getFamilyId());
-        new JoinGroup<>().tryStart(level, parent, level.getGameTime());
-        calf.setNoAi(false);
-        helper.startSequence()
-                .thenExecuteFor(
-                        STAND_TICKS,
-                        () -> {
-                            stepEast(parent, SLOW_STEP_BLOCKS);
-                            helper.assertTrue(calf.hasGroup(), "the calf is in no herd");
-                            assertDoesNotFollow(helper, calf, parent);
-                        })
                 .thenSucceed();
     }
 
@@ -579,7 +557,7 @@ public final class BabyGameTests {
     }
 
     /** It goes nowhere but to its food and its water. */
-    private static Dinosaur walker(
+    static Dinosaur walker(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, double fraction, Vec3 at) {
         Dinosaur animal = awake(helper, type, fraction, at);
         stopStrolls(animal);
@@ -751,9 +729,6 @@ public final class BabyGameTests {
     private static void makeCalf(Dinosaur calf, Dinosaur parent) {
         calf.setDinoFamilyUuid(parent.getFamilyId());
         calf.setNoAi(false);
-        // Without a hatch place this only keeps one that is more than half grown out of a herd
-        // with its parent, whose places would move it too.
-        calf.setAlone(true);
         stopStrolls(calf);
     }
 

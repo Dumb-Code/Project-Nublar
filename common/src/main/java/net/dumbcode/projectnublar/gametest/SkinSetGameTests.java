@@ -44,19 +44,15 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyRoom;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityDimensions;
@@ -67,7 +63,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.pathfinder.Path;
-import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
@@ -90,6 +85,10 @@ public final class SkinSetGameTests {
     /** The bounds are larger than the model, so that a reader of the wrong number shows. */
     private static final SkinModel MODEL = new SkinModel(BIG_MODEL, 4.14, 13.5, 6);
 
+    /** The model of the Gallimimus, which has a clip for a fright. */
+    private static final SkinModel FRIGHT_MODEL =
+            new SkinModel(Constants.modLoc("gallimimus"), 3.305, 8, 5);
+
     private static final BlockPos MIDDLE = GrowthGameTests.MIDDLE;
     private static final double TOLERANCE = GrowthGameTests.TOLERANCE;
 
@@ -98,14 +97,16 @@ public final class SkinSetGameTests {
 
     private static final int PAIRS = 100;
 
-    /** The values of the synced one-shot byte: nothing, the call of a leader and a fright. */
+    /** The values of the synced one-shot byte: nothing and a fright. */
     private static final int NO_ONE_SHOT = 0;
 
-    private static final int CALL = 2;
     private static final int FRIGHT = 3;
 
-    /** The call of the big model: the blend of 5 ticks and the clip of 2.71 seconds. */
-    private static final int CALL_TICKS = 5 + 55;
+    /** The clip of a fright of {@link #FRIGHT_MODEL}. */
+    private static final double FRIGHT_SECONDS = 3.7083;
+
+    /** {@link #FRIGHT_SECONDS} in whole ticks, rounded up. */
+    private static final int FRIGHT_TICKS = 75;
 
     /** The death clip of the big model, 0.9583 seconds, and the 8 ticks that a death is longer. */
     private static final int DEATH_TICKS = 28;
@@ -631,56 +632,47 @@ public final class SkinSetGameTests {
     // Clips.
 
     /**
-     * The leader of two Velociraptors calls before a journey. The file of their own species has no
-     * call; the file of the model of their set has one, and the call lasts as long as that clip.
+     * A creeper comes near a Triceratops, whose own file has no clip for a fright. The file of the
+     * model of its set has one, and the fright lasts as long as that clip.
      */
     public static void aOneShotOnTheServerLastsAsLongAsTheClipOfTheModel(GameTestHelper helper) {
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        TestSet set = new TestSet(helper, type, Optional.of(MODEL), SkinProfile.Overrides.NONE);
-        List<Dinosaur> pack =
-                List.of(
-                        placeAt(helper, type, genomeOf(type, SET), MIDDLE, 1),
-                        placeAt(helper, type, genomeOf(type, SET), MIDDLE.east(4), 1));
-        Dinosaur[] leader = new Dinosaur[1];
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        TestSet set =
+                new TestSet(helper, type, Optional.of(FRIGHT_MODEL), SkinProfile.Overrides.NONE);
+        Dinosaur animal = placeAt(helper, type, genomeOf(type, SET), MIDDLE.west(4), 1);
         long[] start = new long[1];
         helper.startSequence()
-                .thenExecuteAfter(
-                        GrowthGameTests.SETTLE_TICKS,
+                // The first look at the neighbours finds nobody, so the creeper then comes near.
+                .thenIdle(20)
+                .thenExecute(
                         set.step(() -> {
-                            leader[0] = leaderOf(helper, pack);
-                            Vec3 goal = Vec3.atBottomCenterOf(MIDDLE.west(8));
-                            helper.assertTrue(
-                                    LeaderJourney.beginRoam(leader[0], helper.absoluteVec(goal)),
-                                    "the leader starts no journey");
-                            start[0] = helper.getTick();
+                            // With a file that nobody can read, a fright has a length too.
+                            helper.assertValueEqual(
+                                    DinoAnimationLengths.clipSeconds(
+                                            animal.drawnModel(), "startled"),
+                                    FRIGHT_SECONDS,
+                                    "the length of the clip");
+                            LivingEntity creeper =
+                                    helper.spawnWithNoFreeWill(EntityTypes.CREEPER, MIDDLE);
+                            BrainUtil.setMemory(
+                                    animal,
+                                    MemoryModuleType.NEAREST_LIVING_ENTITIES,
+                                    List.of(creeper));
                         }))
-                .thenExecuteFor(
-                        CALL_TICKS - 1, set.step(() -> assertOneShot(helper, leader[0], CALL)))
-                .thenWaitUntil(() -> assertOneShot(helper, leader[0], NO_ONE_SHOT))
+                .thenWaitUntil(() -> assertOneShot(helper, animal, FRIGHT))
+                .thenExecute(() -> start[0] = helper.getTick())
+                .thenWaitUntil(() -> assertOneShot(helper, animal, NO_ONE_SHOT))
                 .thenExecute(
                         set.lastStep(() -> {
                             GrowthGameTests.assertNear(
                                     helper,
                                     helper.getTick() - start[0],
-                                    CALL_TICKS,
+                                    FRIGHT_TICKS,
                                     1,
-                                    "the ticks of the call");
-                            pack.forEach(Dinosaur::discard);
+                                    "the ticks of the fright");
+                            animal.discard();
                         }))
                 .thenSucceed();
-    }
-
-    /** Makes a herd of the animals and returns the one that leads it. */
-    private static Dinosaur leaderOf(GameTestHelper helper, List<Dinosaur> pack) {
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur animal : pack) {
-            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
-        }
-        DinoGroup group = HerdGameTests.herdOf(pack);
-        helper.assertTrue(group != null, "the two are not one herd");
-        Dinosaur leader = GroupManager.leaderOf(group, level);
-        helper.assertTrue(leader != null, "the herd has no leader");
-        return leader;
     }
 
     private static void assertOneShot(GameTestHelper helper, Dinosaur animal, int expected) {

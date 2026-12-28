@@ -104,13 +104,6 @@ class SpeciesCoreConfigTest {
     private static void assertTravelKeysGiveTheirDefaults() {
         SpeciesCoreConfig config = NublarConfig.species();
 
-        assertEquals(28.0, config.newcomerRadius(), TOLERANCE);
-        assertEquals(8, config.newcomerScanMax());
-        assertEquals(16.0, config.companionPickRadius(), TOLERANCE);
-        assertEquals(16.0, config.companionTogetherRadius(), TOLERANCE);
-        assertEquals(8, config.companionPickCandidates());
-        assertEquals(200, config.companionPickIntervalTicks());
-        assertEquals(24_000, config.companionApartTicks());
         assertEquals(4, config.pathBudgetPerTick());
         assertEquals(8.0, config.pathInvalidateRangeBlocks(), TOLERANCE);
         assertEquals(4, config.pathGateLookaheadNodes());
@@ -130,13 +123,6 @@ class SpeciesCoreConfigTest {
         assertEquals(1.5, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(1024, TravelKeys.roomFillCellsPerTick());
         assertEquals(200, TravelKeys.roomRefillGapTicks());
-        assertEquals(28.0, TravelKeys.newcomerRadius(), TOLERANCE);
-        assertEquals(8, TravelKeys.newcomerScanMax());
-        assertEquals(16.0, TravelKeys.companionPickRadius(), TOLERANCE);
-        assertEquals(16.0, TravelKeys.companionTogetherRadius(), TOLERANCE);
-        assertEquals(8, TravelKeys.companionPickCandidates());
-        assertEquals(200, TravelKeys.companionPickIntervalTicks());
-        assertEquals(24_000, TravelKeys.companionApartTicks());
     }
 
     /** Each getter reads its own key: every value differs from its default and from its twins. */
@@ -214,13 +200,6 @@ class SpeciesCoreConfigTest {
 
     /** A value of its own for each key of F2.2. */
     private static void setTravelKeys(CommentedConfig file) {
-        file.set("attention.newcomer_radius", 11.0);
-        file.set("attention.newcomer_scan_max", 5);
-        file.set("companion.pick_radius", 12.0);
-        file.set("companion.together_radius", 13.0);
-        file.set("companion.pick_candidates", 6);
-        file.set("companion.pick_interval_ticks", 140);
-        file.set("companion.apart_ticks", 9000);
         file.set("ai.path_budget_per_tick", 7);
         file.set("ai.path.invalidate_range_blocks", 5.5);
         file.set("ai.path.gate_lookahead_nodes", 3);
@@ -237,13 +216,6 @@ class SpeciesCoreConfigTest {
     private static void assertTravelKeysGiveTheirLoadedValues() {
         SpeciesCoreConfig config = NublarConfig.species();
 
-        assertEquals(11.0, config.newcomerRadius(), TOLERANCE);
-        assertEquals(5, config.newcomerScanMax());
-        assertEquals(12.0, config.companionPickRadius(), TOLERANCE);
-        assertEquals(13.0, config.companionTogetherRadius(), TOLERANCE);
-        assertEquals(6, config.companionPickCandidates());
-        assertEquals(140, config.companionPickIntervalTicks());
-        assertEquals(9000, config.companionApartTicks());
         assertEquals(7, config.pathBudgetPerTick());
         assertEquals(5.5, config.pathInvalidateRangeBlocks(), TOLERANCE);
         assertEquals(3, config.pathGateLookaheadNodes());
@@ -263,13 +235,6 @@ class SpeciesCoreConfigTest {
         assertEquals(1.25, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(512, TravelKeys.roomFillCellsPerTick());
         assertEquals(160, TravelKeys.roomRefillGapTicks());
-        assertEquals(11.0, TravelKeys.newcomerRadius(), TOLERANCE);
-        assertEquals(5, TravelKeys.newcomerScanMax());
-        assertEquals(12.0, TravelKeys.companionPickRadius(), TOLERANCE);
-        assertEquals(13.0, TravelKeys.companionTogetherRadius(), TOLERANCE);
-        assertEquals(6, TravelKeys.companionPickCandidates());
-        assertEquals(140, TravelKeys.companionPickIntervalTicks());
-        assertEquals(9000, TravelKeys.companionApartTicks());
     }
 
     @Test
@@ -327,17 +292,6 @@ class SpeciesCoreConfigTest {
     private static List<Limits> limitsOfTravelKeys() {
         SpeciesCoreConfig config = NublarConfig.species();
         return List.of(
-                new Limits("attention.newcomer_radius", 0, 48, config::newcomerRadius),
-                new Limits("attention.newcomer_scan_max", 0, 64, config::newcomerScanMax),
-                new Limits("companion.pick_radius", 4, 48, config::companionPickRadius),
-                new Limits("companion.together_radius", 4, 48, config::companionTogetherRadius),
-                new Limits("companion.pick_candidates", 1, 64, config::companionPickCandidates),
-                new Limits(
-                        "companion.pick_interval_ticks",
-                        20,
-                        2400,
-                        config::companionPickIntervalTicks),
-                new Limits("companion.apart_ticks", 0, 2_400_000, config::companionApartTicks),
                 new Limits("ai.path_budget_per_tick", 1, 1000, config::pathBudgetPerTick),
                 new Limits(
                         "ai.path.invalidate_range_blocks",

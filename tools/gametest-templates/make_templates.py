@@ -1,9 +1,9 @@
-"""Writes the herd GameTest arenas as structure NBT files (Minecraft 1.20.1, DataVersion 3465).
+"""Writes the arenas of the walking GameTests as structure NBT files (Minecraft 1.20.1, DataVersion 3465).
 
 Usage, from the worktree root:  python tools/gametest-templates/make_templates.py
 
 Template y=0 is the floor layer. On 26.2 a test's origin is the template's own corner, so the floor is
-relative y=0 and animals and goals use relative y=1 (HerdGameTests.FLOOR_Y). Template x and z equal
+relative y=0 and animals and goals use relative y=1 (WalkScenes.FLOOR_Y). Template x and z equal
 relative x and z.
 """
 import gzip
@@ -16,7 +16,7 @@ OUT = "common/src/main/resources/data/projectnublar/structure"
 DATA_VERSION = 3465
 # Fixed seed: the forest is the same on every run. If the route check fails after an edit, change the seed.
 FOREST_SEED = 20261012
-# The herd GameTests' goal column and the middle of their spawn grid (HerdGameTests.GOAL, hatchTwenty).
+# The two ends of the way that the route check looks for: near the east end and near the west end.
 GOAL = (56, 8)
 SPAWN_CELL = (11, 12)
 
@@ -76,23 +76,13 @@ LOG_ALONG_Z = "minecraft:oak_log[axis=z]"
 SAPLING = "minecraft:oak_sapling"
 GRASS = "minecraft:grass_block"
 STONE = "minecraft:stone"
-SLAB = "minecraft:smooth_stone_slab[type=top]"
-# A closed trapdoor in the top half of its block: collision from 13/16 to 1 (3/16 thick).
-TRAPDOOR = "minecraft:oak_trapdoor[facing=north,half=top,open=false]"
-TRAPDOOR_BOTTOM = 13 / 16
-# A top slab's collision starts half way up its block.
-SLAB_BOTTOM = 0.5
-# Gallimimus (EntityInit sized(0.80F, 2.39F)) and its clearance box (ClearanceBox): the heights that the two
-# low gaps must lie between.
-GALLIMIMUS_HITBOX_HEIGHT = 2.39
-GALLIMIMUS_BOX_HEIGHT = 3.0
 BARRIER = "minecraft:barrier"
 # Blocks without a collision shape: they never block a body.
 NO_COLLISION = {SAPLING, "minecraft:water"}
 
 SYMBOLS = {BARRIER: "#", OAK_LOG: "L", BIRCH_LOG: "B", LOG_ALONG_X: "=", LOG_ALONG_Z: "|",
            OAK_LEAVES: "%", BIRCH_LEAVES: "%", "minecraft:water": "~", SAPLING: "s", GRASS: "^",
-           STONE: "S", SLAB: "_", TRAPDOOR: "T"}
+           STONE: "S"}
 
 
 def print_map(blocks, size_x, size_z, y, title, route=()):
@@ -136,7 +126,7 @@ def body_fits(blocks, cx, cz, size_y, foot=3, head=4):
     """Feet height (template y) if a body fits on the foot x foot columns centred on (cx, cz), else None.
 
     Vanilla pathfinding sizes a 2 x 3 mob as 3 x 3 columns with 4 blocks of headroom (floor(width + 1),
-    floor(height + 1)); the herd's clearance box (Gallimimus 1.0 x 3.0, hitbox 0.8 x 2.39) fits inside that.
+    floor(height + 1)); the clearance box of a Gallimimus (1.0 x 3.0, hitbox 0.8 x 2.39) fits inside that.
     Columns may differ by one block.
     """
     # Deliberately stricter than needed: the route check keeps the old 2 x 3 body (3 x 3 columns, 4 high),
@@ -281,9 +271,8 @@ def natural_forest():
 
 
 def corridor():
-    """A 3-wide, 20-long passage through rock (x 24-43, z 10-12), 4 high, open to the sky. The goal
-    (HerdGameTests.CORRIDOR_GOAL, x 60) lies far enough past the exit (x 44) that the herd area's walk-in
-    line (R - 1 = 10.2 for 20 Gallimimus) stays east of the corridor even when the leader stops 3 short."""
+    """A 3-wide, 20-long passage through rock (x 24-43, z 10-12), 4 high, open to the sky
+    (WalkScenes.LANE)."""
     size = (64, 7, 24)
     blocks = walled_floor(size[0], size[1], size[2], size[1] - 1)
     for x in range(24, 44):
@@ -296,69 +285,9 @@ def corridor():
     print_map(blocks, size[0], size[2], 1, "herd_corridor y=1", route)
 
 
-def low_gaps():
-    """A stone wall across the track (x 30-31) with three 5-wide openings: under closed top-half trapdoors,
-    2.8125 high (z 3-7: the floor top is y=1, the trapdoor starts at y=3 + 13/16); under top slabs, 2.5 high
-    (z 10-14: the slab starts at y=3.5); open to the sky (z 17-21). Only the last fits the clearance box of a
-    Gallimimus (1.0 x 3.0). The 2.39-tall hitbox fits both low gaps physically, so vanilla collision keeps no
-    body out and only the box forbids them. The trapdoor gap is the harder case: a vanilla path can lead
-    through it. Stone fills the wall above both gaps."""
-    # Both gaps: air_rows of air above the floor (y 1 to air_rows), then the ceiling block at y = air_rows + 1.
-    air_rows = 2
-    ceiling_y = air_rows + 1
-    trapdoor_gap = air_rows + TRAPDOOR_BOTTOM
-    slab_gap = air_rows + SLAB_BOTTOM
-    for kind, gap in (("trapdoor", trapdoor_gap), ("slab", slab_gap)):
-        if not GALLIMIMUS_HITBOX_HEIGHT < gap < GALLIMIMUS_BOX_HEIGHT:
-            raise SystemExit("herd_lowgap: the " + kind + " gap (" + str(gap) + ") must be taller than the hitbox ("
-                             + str(GALLIMIMUS_HITBOX_HEIGHT) + ") and lower than the box (" + str(GALLIMIMUS_BOX_HEIGHT) + ")")
-    size = (64, 8, 24)
-    blocks = walled_floor(size[0], size[1], size[2], size[1] - 1)
-    for x in (30, 31):
-        for z in range(1, 23):
-            for y in range(1, 6):
-                if 3 <= z <= 7:
-                    block = None if y <= air_rows else (TRAPDOOR if y == ceiling_y else STONE)
-                elif 10 <= z <= 14:
-                    block = None if y <= air_rows else (SLAB if y == ceiling_y else STONE)
-                elif 17 <= z <= 21:
-                    block = None
-                else:
-                    block = STONE
-                if block is not None:
-                    blocks[(x, y, z)] = block
-    # Goal just behind the trapdoor gap (HerdGameTests.LOWGAP_GOAL): the herd grazes next to it.
-    route = require_route("herd_lowgap", blocks, size, goal=(40, 5))
-    if any(29 <= x <= 32 and z <= 15 for x, z in route):
-        raise SystemExit("herd_lowgap: the checked route goes through a low gap")
-    write("herd_lowgap", size, blocks)
-    print_map(blocks, size[0], size[2], 1, "herd_lowgap y=1", route)
-    print_map(blocks, size[0], size[2], 3, "herd_lowgap y=3")
-
-
-def strip():
-    """The ground of the scale scenes (HerdScaleGameTests, F2.2): 478 x 16 blocks, flat and open to the sky.
-    48 blocks of approach (x 0-47), a stone wall with one corridor that is 2 wide (z 7-8) and 140 long
-    (x 48-187), and 290 blocks of exit ground (x 188-477). It has no walls of its own at its edges: the
-    GameTest framework puts barriers round every template, so all 16 rows stay free ground. No route check:
-    its 3 x 3 body does not fit the 2-wide corridor, and the corridor is straight."""
-    size = (478, 6, 16)
-    corridor_x = range(48, 188)
-    corridor_z = (7, 8)
-    blocks = {(x, 0, z): GRASS for x in range(size[0]) for z in range(size[2])}
-    for x in corridor_x:
-        for z in range(size[2]):
-            if z not in corridor_z:
-                for y in range(1, size[1]):
-                    blocks[(x, y, z)] = STONE
-    write("herd_strip", size, blocks)
-    print("herd_strip:", size[0], "x", size[2], "blocks, corridor of", len(corridor_x), "blocks")
-
-
 def field():
-    """Flat ground for a herd at its default area scale (HerdScenes.FIELD, F2.2): 112 x 112, open to the
-    sky, with no block on it. It holds the herd area of 50 Gallimimus (radius 42.5) round a herd in its
-    middle. The GameTest framework puts barriers round every template, so it has no walls of its own."""
+    """Flat ground (WalkScenes.FIELD, F2.2): 112 x 112, open to the sky, with no block on it. The GameTest
+    framework puts barriers round every template, so it has no walls of its own."""
     size = (112, 6, 112)
     write("herd_field", size, {(x, 0, z): GRASS for x in range(size[0]) for z in range(size[2])})
     print("herd_field:", size[0], "x", size[2], "blocks")
@@ -370,8 +299,6 @@ def main():
     natural_forest()
     field()
     corridor()
-    low_gaps()
-    strip()
     print("ok")
 
 

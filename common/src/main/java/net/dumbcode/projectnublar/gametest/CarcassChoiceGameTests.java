@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
@@ -10,9 +9,6 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -83,9 +79,6 @@ public final class CarcassChoiceGameTests {
 
     /** Forty animals over 20 ticks are two for each tick. The first tick has those of two. */
     private static final int MOST_SEARCHES_PER_TICK = 4;
-
-    /** From the graze spot of a pack follower to its carcass. */
-    private static final int BLOCKS_FROM_SPOT = 8;
 
     /** Under a third of its stamina a swimmer wants a bank. */
     private static final float TIRED_SHARE = 0.3F;
@@ -262,57 +255,6 @@ public final class CarcassChoiceGameTests {
                 .thenSucceed();
     }
 
-    // The way to the meat.
-
-    /**
-     * The follower of a pack of two holds a graze spot, and a carcass comes to lie 8 blocks from
-     * it. In the ticks in which the follower comes to a stand at the meat, the pack must not call
-     * it back to its spot.
-     */
-    public static void aPackFollowerEatsFarFromItsGrazeSpot(GameTestHelper helper) {
-        CarcassGameTests.prepareMeatEaters(helper);
-        List<Dinosaur> pack =
-                List.of(
-                        GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1),
-                        GrowthGameTests.spawn(
-                                helper,
-                                EntityInit.VELOCIRAPTOR.get(),
-                                GrowthGameTests.MIDDLE.south(3),
-                                1));
-        for (Dinosaur raptor : pack) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), raptor, helper.getLevel().getGameTime());
-            raptor.setNoAi(false);
-        }
-        DinoGroup group = HerdGameTests.herdOf(pack);
-        helper.assertTrue(group != null, "the two are no pack");
-        group.pinGraze(true);
-        Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
-        Dinosaur follower = leader == pack.get(0) ? pack.get(1) : pack.get(0);
-        CarcassEntity[] carcass = new CarcassEntity[1];
-        helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertFalse(
-                                Double.isNaN(group.spotX(follower.getUUID())), "it has no spot"))
-                .thenExecute(() -> {
-                    helper.assertTrue(GroupManager.groupOf(follower) == group, "it left its pack");
-                    carcass[0] = carcassAt(helper, awayFromSpot(helper, group, follower));
-                    CarcassGameTests.makeHungry(follower, HUNGRY);
-                })
-                .thenWaitUntil(() -> helper.assertTrue(carcass[0].pool() < FULL_POOL, "no bite"))
-                .thenExecute(() -> CarcassGameTests.clear(helper))
-                .thenSucceed();
-    }
-
-    /** A place {@link #BLOCKS_FROM_SPOT} from the graze spot, on the side with more room. */
-    private static BlockPos awayFromSpot(
-            GameTestHelper helper, DinoGroup group, Dinosaur follower) {
-        UUID id = follower.getUUID();
-        Vec3 spot = helper.relativeVec(new Vec3(group.spotX(id), follower.getY(), group.spotZ(id)));
-        int side = spot.x < GrowthGameTests.MIDDLE.getX() ? BLOCKS_FROM_SPOT : -BLOCKS_FROM_SPOT;
-        return BlockPos.containing(spot.x + side, GrowthGameTests.MIDDLE.getY(), spot.z);
-    }
-
     /**
      * The barrier goes from one side wall of the arena to the other, so there is no way round it.
      * Each time another raptor comes when it is gone, because the first one leaves the carcass
@@ -408,7 +350,6 @@ public final class CarcassChoiceGameTests {
         SwimLake lake = SwimLake.pit(helper, 6, 17, 1, 22, 4);
         CarcassEntity carcass = carcassAt(helper, new BlockPos(20, 1, 12));
         Dinosaur raptor = lake.dinosaur(EntityInit.VELOCIRAPTOR.get(), NOT_GROWN, 10, 12);
-        raptor.setAlone(true);
         BabyGameTests.stopStrolls(raptor);
         helper.startSequence()
                 .thenWaitUntil(() -> lake.assertMode(raptor, Mode.SWIM))
@@ -516,7 +457,7 @@ public final class CarcassChoiceGameTests {
                 helper, EntityInit.VELOCIRAPTOR.get(), tag, GrowthGameTests.MIDDLE);
     }
 
-    /** A raptor that is hungry in its first tick, joins no herd and takes no stroll. */
+    /** A raptor that is hungry in its first tick and takes no stroll. */
     private static Dinosaur spawnHungry(GameTestHelper helper, BlockPos pos) {
         Dinosaur raptor =
                 GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, NOT_GROWN);
@@ -525,8 +466,6 @@ public final class CarcassChoiceGameTests {
     }
 
     private static void wakeHungry(Dinosaur raptor) {
-        // Without a hatch place this only keeps it out of a herd.
-        raptor.setAlone(true);
         BabyGameTests.stopStrolls(raptor);
         CarcassGameTests.makeHungry(raptor, HUNGRY);
         raptor.setNoAi(false);

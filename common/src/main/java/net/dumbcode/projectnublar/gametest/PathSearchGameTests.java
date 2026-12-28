@@ -26,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -377,6 +378,75 @@ public final class PathSearchGameTests {
         BlockPos start = relative(helper, animal.blockPosition());
         return ask(helper, animal, start.east(12)) != null
                 || ask(helper, animal, start.east(6)) != null;
+    }
+
+    /** The walk of an animal is over while its search waits: it has no walk target any more. */
+    public static void aWalkThatEndsWhileItsSearchWaitsHoldsNoPlaceInTheLine(
+            GameTestHelper helper) {
+        leaveTheLine(helper, animal -> BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET));
+    }
+
+    /** The land of an animal unloads while its search waits. */
+    public static void anAnimalThatUnloadsWhileItsSearchWaitsHoldsNoPlaceInTheLine(
+            GameTestHelper helper) {
+        leaveTheLine(helper, animal -> animal.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK));
+    }
+
+    /** An animal dies while its search waits. Its body stays in the world for the death clip. */
+    public static void anAnimalThatDiesWhileItsSearchWaitsHoldsNoPlaceInTheLine(
+            GameTestHelper helper) {
+        leaveTheLine(helper, animal -> animal.kill(helper.getLevel()));
+    }
+
+    /**
+     * An animal is refused, and in the next tick it still holds one of the 4 places. Then it goes,
+     * and in the tick after that another animal gets the last place.
+     *
+     * @param end what happens to the one that waits
+     */
+    private static void leaveTheLine(GameTestHelper helper, Consumer<Dinosaur> end) {
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        BlockPos start = LandPathGameTests.START;
+        Dinosaur waiting = LandPathGameTests.walker(helper, type, start.north(5), 1);
+        Dinosaur next = LandPathGameTests.walker(helper, type, start.south(5), 1);
+        BlockPos goal = start.north(5).east(6);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            takePlaces(helper, PLACES);
+                            BrainUtil.setMemory(
+                                    waiting,
+                                    MemoryModuleType.WALK_TARGET,
+                                    new WalkTarget(helper.absolutePos(goal), 1, 0));
+                            assertRefused(helper, waiting, goal);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            takePlaces(helper, PLACES - 1);
+                            helper.assertFalse(
+                                    SearchAdmission.admitNoQueue(
+                                            UUID.randomUUID(),
+                                            helper.getLevel().getGameTime(),
+                                            gateOf(helper)),
+                                    "the animal that waits holds no place");
+                            end.accept(waiting);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            takePlaces(helper, PLACES - 1);
+                            helper.assertTrue(
+                                    ask(helper, next, start.south(5).east(6)) != null,
+                                    "it waits behind an animal that asks no more");
+                            next.discard();
+                            if (!waiting.isRemoved()) {
+                                waiting.discard();
+                            }
+                        })
+                .thenSucceed();
     }
 
     /** The lead asks for a way in each tick. The holder goes 2 blocks to the side. */

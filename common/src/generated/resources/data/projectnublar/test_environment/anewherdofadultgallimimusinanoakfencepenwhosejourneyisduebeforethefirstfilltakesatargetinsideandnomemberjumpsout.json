@@ -1,5 +1,0 @@
-{
-  "type": "projectnublar:server_config",
-  "path": "room.fill_cells_per_tick",
-  "value": "16"
-}

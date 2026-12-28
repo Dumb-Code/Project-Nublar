@@ -3,8 +3,6 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -33,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the test tools of F2.2: the path budget of the GameTest server, {@link WalkVerdict},
- * {@link ChunkLoadWatch}, {@link MoveMetrics} and {@link HerdScenes}. The two feeder tests hold the
- * one reader of the mod that loaded land when the watch came: the feeder sensor.
+ * {@link ChunkLoadWatch} and {@link MoveMetrics}. The two feeder tests hold the one reader of the
+ * mod that loaded land when the watch came: the feeder sensor.
  */
 public final class TestToolGameTests {
     /**
@@ -98,13 +96,6 @@ public final class TestToolGameTests {
     private static final int WALK_TICKS = 40;
     private static final int CORNER_TICK = 20;
     private static final int METRIC_TICKS = 45;
-
-    private static final int FIFTY = 50;
-    private static final int FIFTY_COLUMNS = 8;
-    private static final double FIFTY_STEP = 3;
-
-    /** The first animal of the fifty: their ground, 21 by 18 blocks, lies in the middle. */
-    private static final BlockPos FIFTY_FIRST = new BlockPos(46, FLOOR_Y, 47);
 
     private TestToolGameTests() {
         throw new AssertionError("no instances");
@@ -529,36 +520,6 @@ public final class TestToolGameTests {
             GameTestHelper helper, double actual, double expected, String what) {
         helper.assertTrue(
                 Math.abs(actual - expected) < 0.001, what + " is " + actual + ", not " + expected);
-    }
-
-    // The herd scene.
-
-    /**
-     * Fifty Gallimimus, whose shipped record gives a herd at most 12, become one herd of fifty with
-     * one leader. The herd area has the default scale: a radius of about 40 blocks, and 17 at the
-     * scale 1 of the old herd arenas.
-     */
-    public static void aHerdSceneOfFiftyIsOneHerdOfFifty(GameTestHelper helper) {
-        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        HerdScenes.swapCapacity(helper, type, FIFTY);
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        List<Dinosaur> animals =
-                HerdScenes.hatch(
-                        helper,
-                        type,
-                        HerdScenes.grid(FIFTY_FIRST, FIFTY_COLUMNS, FIFTY, FIFTY_STEP));
-        helper.startSequence()
-                .thenWaitUntil(() -> HerdScenes.assertOneHerd(helper, animals))
-                .thenExecute(() -> {
-                    DinoGroup herd = HerdScenes.herdOf(animals);
-                    helper.assertValueEqual(herd.size(), 50, "the members of the herd");
-                    long leaders = animals.stream().filter(Dinosaur::isGroupLeader).count();
-                    helper.assertValueEqual(leaders, 1L, "the leaders of the herd");
-                    double radius = HerdSpacing.herdRadius(herd, animals.getFirst());
-                    helper.assertTrue(
-                            radius > 30 && radius < 56, "the herd area has a radius of " + radius);
-                })
-                .thenSucceed();
     }
 
     // Helpers.

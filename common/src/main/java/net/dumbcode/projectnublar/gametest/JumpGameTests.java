@@ -9,10 +9,7 @@ import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyMove;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -48,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Each route is walked: a test looks at where the animal is, and {@link Jumps} counts the jumps
  * that started. A ledge or a fence goes from one side of the arena to the other, so there is no way
  * round it. In most tests the animal has no behaviours and goes only where the test sends it. The
- * tests of a meal, of the paddock and of a herd run the animal's own brain.
+ * tests of a meal and of the paddock run the animal's own brain.
  */
 public final class JumpGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -895,56 +892,6 @@ public final class JumpGameTests {
         void end() {
             this.animal.discard();
         }
-    }
-
-    // Herds.
-
-    public static void aHerdOfGallimimusGoesOverAnOakFence(GameTestHelper helper) {
-        herdGoesOverTheFence(helper, EntityInit.GALLIMIMUS.get());
-    }
-
-    public static void aHerdOfVelociraptorsGoesOverAnOakFence(GameTestHelper helper) {
-        herdGoesOverTheFence(helper, EntityInit.VELOCIRAPTOR.get());
-    }
-
-    /**
-     * The leader walks to a place behind the fence, and the others follow it on their own. A
-     * roaming journey jumps only in open ground with no fence, and vanilla closes the arena with
-     * barriers. So the test says that this ground is open.
-     */
-    private static void herdGoesOverTheFence(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        LandPathGameTests.setMorning(helper);
-        int fence = 24;
-        fill(helper, fence, fence, FLOOR_Y, Blocks.OAK_FENCE.defaultBlockState());
-        List<Dinosaur> animals = new ArrayList<>();
-        for (int i = 0; i < 5; i++) {
-            BlockPos pos = new BlockPos(5 + 4 * (i % 3), FLOOR_Y, 9 + 5 * (i / 3));
-            animals.add(HerdGameTests.hatch(helper, type, pos, 0));
-        }
-        List<Jumps> jumps = animals.stream().map(animal -> new Jumps(helper, animal)).toList();
-        Vec3 goal = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(40, FLOOR_Y, MIDDLE)));
-        helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                HerdGameTests.herdOf(animals) != null, "there is no herd"))
-                .thenExecute(() -> {
-                    DinoGroup herd = HerdGameTests.herdOf(animals);
-                    Dinosaur leader = GroupManager.leaderOf(herd, helper.getLevel());
-                    JourneyScenes.openGround(leader);
-                    helper.assertTrue(LeaderJourney.beginRoam(leader, goal), "no journey");
-                })
-                .thenWaitUntil(() -> {
-                    for (Dinosaur animal : animals) {
-                        double x = place(helper, animal).x;
-                        helper.assertTrue(x > fence + 1, "an animal is still at x " + x);
-                    }
-                })
-                .thenExecute(() -> {
-                    jumps.forEach(Jumps::assertJumped);
-                    animals.forEach(Dinosaur::discard);
-                })
-                .thenSucceed();
     }
 
     // Many searches.

@@ -1,17 +1,10 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -30,13 +23,12 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of animals at the edge of the loaded land (F2.2): a herd looks, searches and walks
- * there, a herd grazes there, and a hunter looks for prey. No chunk loads because of it, and nobody
- * goes to graze where the land does not tick. Run one with {@code /test run projectnublar:<name>},
- * where the name is the method name in lower case.
+ * GameTests of an animal at the edge of the loaded land (F2.2): it looks, searches and walks there,
+ * and a hunter looks for prey. No chunk loads because of it. Run one with {@code /test run
+ * projectnublar:<name>}, where the name is the method name in lower case.
  *
  * <p>Vanilla keeps the animals of an arena inside it, 32 blocks and more from the first land that
- * is not loaded. So the herd lives on the free ground south of a small arena, on chunks that the
+ * is not loaded. So the animal lives on the free ground south of a small arena, on chunks that the
  * test itself keeps ticking.
  */
 public final class EdgeOfLandGameTests {
@@ -51,62 +43,38 @@ public final class EdgeOfLandGameTests {
 
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
 
-    private static final int HERD = 12;
-    private static final int START_COLUMNS = 4;
-    private static final double START_STEP = 3;
+    /** The row in which the walker starts, in blocks from the north side of the land. */
+    private static final int START_BLOCKS = 18;
 
-    /** The first row of the herd, in blocks from the north side of the land. */
-    private static final int START_BLOCKS = 12;
-
-    /** The first journey goes this near to the last row that ticks. */
+    /** Each walk goes this near to the last row that ticks. */
     private static final int GOAL_BLOCKS = 3;
 
     /**
-     * A leader arrives within 3 blocks of its goal. From there a path search reads the land 51
+     * The walker arrives within 3 blocks of its goal. From there a path search reads the land 51
      * blocks round it, its follow range of 35 and 16 more: past the 32 blocks that are loaded.
      */
     private static final double AT_EDGE_BLOCKS = 7;
 
     private static final int WALK_TICKS = 2_400;
 
-    /** Each later journey goes along the edge, to a place so far east or west of the first goal. */
+    /** Each later walk goes along the edge, to a place so far east or west of the first goal. */
     private static final int ASIDE_BLOCKS = 15;
 
-    /** The least in that time: one journey to the edge and one along it; 3 or 4 are usual. */
-    private static final int LEAST_JOURNEYS = 2;
+    /** The least in that time: one walk to the edge and one along it; 3 or 4 are usual. */
+    private static final int LEAST_WALKS = 2;
 
     private static final double LEAST_WAY = 75;
-
-    /** The least of each other member: it goes to the edge with its leader. */
-    private static final double LEAST_WAY_OF_MEMBER = 25;
 
     /** No walk is so fast, in blocks per tick: a longer step is no walk and counts for nothing. */
     private static final double LONGEST_STEP = 1;
 
-    private static final double LEADER_AGGRESSION = 50;
+    private static final double WALK_PACE = 0.8;
 
-    /** The pace of a leader on its journey. A lone animal walks to the edge with it. */
-    private static final double JOURNEY_PACE = 0.8;
-
-    /** So near to its goal a leader arrives, in blocks. */
+    /** So near to its goal it has arrived, in blocks. */
     private static final double ARRIVE_BLOCKS = 3;
 
-    /** A herd settles for so long at its goal before its journey is over. */
+    /** It stands for so long at its goal before it goes on. */
     private static final int SETTLE_TICKS = 100;
-
-    /** From the first row of the herd to the last one, where the leader stands. */
-    private static final int HERD_ROWS_BLOCKS = 6;
-
-    /** So many animals have a spot when a grazing herd has settled at the edge. */
-    private static final int LEAST_SPOTS = 6;
-
-    private static final int LEADER_PICKS = 200;
-
-    /** An animal comes to its spot on a curve, the widest one with this radius. */
-    private static final double CURVE_BLOCKS = 3.1;
-
-    /** A leader makes its graze moves up to 8 blocks far. */
-    private static final double GRAZE_MOVE_BLOCKS = 8;
 
     /** The reach of a hunter that looks for prey, as in the brain of a dinosaur. */
     private static final int HUNT_BLOCKS = 40;
@@ -130,24 +98,19 @@ public final class EdgeOfLandGameTests {
     }
 
     /**
-     * The herd walks to the last blocks that tick, and then to and fro along them. The next journey
-     * begins as soon as one is over: a leader that grazes there can walk on to land that does not
-     * tick, and then vanilla holds it still.
+     * It goes to the last blocks that tick, and then to and fro along them. A search does not reach
+     * from the start to the edge, so it plans on where a path ends too early.
      */
-    public static void aHerdThatWalksToTheEdgeOfTheLandLoadsNoChunk(GameTestHelper helper) {
+    public static void aGallimimusThatWalksToTheEdgeOfTheLandLoadsNoChunk(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
         Land land = new Land(helper);
-        long[] startedAt = new long[1];
         ChunkLoadWatch[] watch = new ChunkLoadWatch[1];
         helper.startSequence()
                 .thenWaitUntil(land::assertTicks)
-                .thenExecute(() -> land.spawnHerd(land.first.getMinBlockZ() + START_BLOCKS))
-                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, land::formHerd)
-                .thenExecute(() -> {
-                    watch[0] = ChunkLoadWatch.guard(helper);
-                    land.walkToEdge();
-                    startedAt[0] = helper.getTick();
-                })
+                .thenExecute(() -> land.spawnWalker(land.first.getMinBlockZ() + START_BLOCKS))
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> watch[0] = ChunkLoadWatch.guard(helper))
                 .thenExecuteFor(WALK_TICKS, land::keepWalking)
                 .thenExecute(() -> {
                     land.assertWalkedAtTheEdge();
@@ -156,99 +119,6 @@ public final class EdgeOfLandGameTests {
                             watch[0].otherLoads(),
                             List.of(),
                             "the chunks that something else loaded");
-                    land.end();
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * One animal goes the way of a herd leader: to the last blocks that tick, and then to and fro
-     * along them. A search does not reach from the start to the edge, so it plans on where a path
-     * ends too early.
-     */
-    public static void aGallimimusThatWalksToTheEdgeOfTheLandLoadsNoChunk(GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        Land land = new Land(helper);
-        ChunkLoadWatch[] watch = new ChunkLoadWatch[1];
-        helper.startSequence()
-                .thenWaitUntil(land::assertTicks)
-                .thenExecute(() ->
-                        land.spawnWalker(
-                                land.first.getMinBlockZ() + START_BLOCKS + HERD_ROWS_BLOCKS))
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> watch[0] = ChunkLoadWatch.guard(helper))
-                .thenExecuteFor(WALK_TICKS, land::keepWalkingAlone)
-                .thenExecute(() -> {
-                    land.assertWalkedAtTheEdge();
-                    watch[0].assertNoLoads();
-                    helper.assertValueEqual(
-                            watch[0].otherLoads(),
-                            List.of(),
-                            "the chunks that something else loaded");
-                    land.end();
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * The leader stands 3 blocks before the last row that ticks, so half of the herd area lies
-     * behind the edge, on ground where each of them could stand. An animal that goes there gets no
-     * more ticks, and with its leader the whole herd would stop its journeys. No spot lies close to
-     * the edge either: an animal walks its turns, and a curve led a leader over the edge.
-     */
-    public static void aHerdThatGrazesAtTheEdgeOfTheLandPicksNoSpotThatDoesNotTick(
-            GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        Land land = new Land(helper);
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    land.assertTicks();
-                    land.assertNothingTicksBehind();
-                })
-                .thenExecute(() -> land.spawnHerd(land.endZ - GOAL_BLOCKS - HERD_ROWS_BLOCKS))
-                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, land::formHerd)
-                .thenExecute(() -> {
-                    ChunkLoadWatch.guard(helper);
-                    land.group().pinGraze(true);
-                    helper.onEachTick(land::assertSpotsTick);
-                })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                LeaderJourney.grazeMoveOf(land.leader()) != null,
-                                "the leader has no herd area yet"))
-                .thenExecute(land::assertLeaderPicksTick)
-                .thenWaitUntil(land::assertHasSpots)
-                .thenExecute(() -> {
-                    land.assertNothingTicksBehind();
-                    land.end();
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * The leader of a journey comes to stand on land that is loaded but does not tick, as when the
-     * player walks away from it. Vanilla holds it still, and its herd ticks on. Another member
-     * takes the lead, and the herd grazes. The old leader is still one of them.
-     */
-    public static void aHerdWhoseLeaderStopsOnLandThatDoesNotTickGetsANewLeader(
-            GameTestHelper helper) {
-        LandPathGameTests.setMorning(helper);
-        Land land = new Land(helper);
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    land.assertTicks();
-                    land.assertNothingTicksBehind();
-                })
-                .thenExecute(() -> land.spawnHerd(land.endZ - GOAL_BLOCKS - HERD_ROWS_BLOCKS))
-                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, land::formHerd)
-                .thenExecute(land::walkToEdge)
-                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, land::putLeaderBehindTheEdge)
-                .thenWaitUntil(land::assertHasLeaderThatTicks)
-                .thenExecute(() -> {
-                    helper.assertTrue(
-                            land.group().state() == HerdState.GRAZE,
-                            "the journey of the old leader goes on");
                     land.end();
                 })
                 .thenSucceed();
@@ -319,8 +189,8 @@ public final class EdgeOfLandGameTests {
 
     /**
      * The path of a Brachiosaurus ends at the last block that is loaded, and the middle of its body
-     * would stand behind it there. Then its herd may only take lower steps, so each step of the
-     * path is measured again.
+     * would stand behind it there. Then it may only take lower steps, so each step of the path is
+     * measured again.
      */
     public static void aLowerStepLimitForAPathToTheEdgeOfTheLandLoadsNoChunk(
             GameTestHelper helper) {
@@ -347,12 +217,11 @@ public final class EdgeOfLandGameTests {
                 .thenSucceed();
     }
 
-    /** The land and its animals: a herd, or one alone. */
+    /** The land and the animal that walks on it. */
     private static final class Land {
         private final GameTestHelper helper;
         private final ServerLevel level;
         private final ChunkPos first;
-        private final List<Dinosaur> herd = new ArrayList<>();
 
         /** The first row south of the land, in the world. */
         private final int endZ;
@@ -360,14 +229,17 @@ public final class EdgeOfLandGameTests {
         /** The middle of the land, in the world: the first goal lies there, at the edge. */
         private final int goalX;
 
-        private final Map<Dinosaur, Way> ways = new HashMap<>();
+        /** The animal that walks, once it is there, and its way. */
+        private @Nullable Dinosaur walker;
+
+        private @Nullable Way way;
         private double nearestToEdge = Double.MAX_VALUE;
 
-        /** Where the lone animal goes, and for how long it has stood there. */
+        /** Where the walker goes, and for how long it has stood there. */
         private @Nullable Vec3 goal;
 
         private int settledTicks;
-        private int journeys;
+        private int walks;
 
         Land(GameTestHelper helper) {
             this.helper = helper;
@@ -412,33 +284,6 @@ public final class EdgeOfLandGameTests {
             }
         }
 
-        /** The land beside a chunk that is forced is loaded and does not tick its animals. */
-        void assertNothingTicksBehind() {
-            for (int x = 0; x < LAND_CHUNKS; x++) {
-                ChunkPos chunk = new ChunkPos(this.first.x() + x, this.first.z() + LAND_CHUNKS);
-                this.helper.assertFalse(
-                        this.level.isPositionEntityTicking(chunk.getMiddleBlockPosition(FLOOR_Y)),
-                        "the land behind the edge ticks, at the chunk " + chunk);
-            }
-        }
-
-        /** Spawns the herd in rows; the first one is this row of the world. */
-        void spawnHerd(int z) {
-            int x = this.goalX - 5;
-            Vec3 corner = this.onGround(x, z);
-            for (Vec3 place :
-                    HerdScenes.grid(BlockPos.containing(corner), START_COLUMNS, HERD, START_STEP)) {
-                // The last one stands farthest south, so it does not walk through its herd.
-                boolean isLeader = this.herd.size() == HERD - 1;
-                this.herd.add(
-                        HerdGameTests.hatch(
-                                this.helper,
-                                EntityInit.GALLIMIMUS.get(),
-                                this.helper.relativeVec(place),
-                                isLeader ? LEADER_AGGRESSION : 0));
-            }
-        }
-
         /** Spawns an adult Velociraptor that does nothing by itself, on a row of the world. */
         Dinosaur spawnHunter(int z) {
             return this.spawnAlone(EntityInit.VELOCIRAPTOR.get(), z);
@@ -452,9 +297,10 @@ public final class EdgeOfLandGameTests {
             return animal;
         }
 
-        /** Spawns the one animal that walks, a Gallimimus, on a row of the world. */
+        /** Spawns the animal that walks, a Gallimimus, on a row of the world. */
         void spawnWalker(int z) {
-            this.herd.add(this.spawnAlone(EntityInit.GALLIMIMUS.get(), z));
+            this.walker = this.spawnAlone(EntityInit.GALLIMIMUS.get(), z);
+            this.way = new Way(this.walker);
         }
 
         /** Returns a path over the last three rows south of an animal that are loaded. */
@@ -497,179 +343,60 @@ public final class EdgeOfLandGameTests {
             return new Vec3(x + 0.5, y, z + 0.5);
         }
 
-        void formHerd() {
-            for (int round = 0; round < 4 && HerdScenes.herdOf(this.herd) == null; round++) {
-                for (Dinosaur animal : this.herd) {
-                    new JoinGroup<Dinosaur>()
-                            .tryStart(this.level, animal, this.level.getGameTime());
-                }
-            }
-            HerdScenes.assertOneHerd(this.helper, this.herd);
-            this.helper.assertTrue(this.leader().isGroupLeader(), "another animal leads");
-        }
-
-        private Dinosaur leader() {
-            return this.herd.getLast();
-        }
-
-        private DinoGroup group() {
-            HerdScenes.assertOneHerd(this.helper, this.herd);
-            return HerdScenes.herdOf(this.herd);
-        }
-
-        /** Each spot that an animal of the herd has now lies well inside the land that ticks. */
-        void assertSpotsTick() {
-            for (Dinosaur animal : this.herd) {
-                double x = this.spotX(animal);
-                if (!Double.isNaN(x)) {
-                    this.assertTicksAt(
-                            x,
-                            this.spotZ(animal) + CURVE_BLOCKS,
-                            "the land behind the spot of " + animal.getId());
-                }
-            }
-        }
-
-        private double spotX(Dinosaur animal) {
-            DinoGroup group = GroupManager.groupOf(animal);
-            return group == null ? Double.NaN : group.spotX(animal.getUUID());
-        }
-
-        private double spotZ(Dinosaur animal) {
-            return GroupManager.groupOf(animal).spotZ(animal.getUUID());
-        }
-
-        private void assertTicksAt(double x, double z, String what) {
-            this.helper.assertTrue(
-                    this.level.isPositionEntityTicking(
-                            BlockPos.containing(x, this.leader().getY(), z)),
-                    what + " does not tick: it is " + (z - this.endZ) + " blocks behind the edge");
-        }
-
-        void assertHasSpots() {
-            int spots = 0;
-            for (Dinosaur animal : this.herd) {
-                spots += Double.isNaN(this.spotX(animal)) ? 0 : 1;
-            }
-            this.helper.assertTrue(spots >= LEAST_SPOTS, "only " + spots + " have a spot");
-        }
-
-        /** The leader makes a graze move each 400 ticks and later, so the test asks for them. */
-        void assertLeaderPicksTick() {
-            double toEdge = this.endZ - this.leader().getZ();
-            this.helper.assertTrue(
-                    toEdge < GRAZE_MOVE_BLOCKS / 2, "the leader is " + toEdge + " from the edge");
-            int found = 0;
-            for (int i = 0; i < LEADER_PICKS; i++) {
-                Vec3 spot = LeaderJourney.grazeMoveOf(this.leader());
-                if (spot != null) {
-                    found++;
-                    this.assertTicksAt(
-                            spot.x,
-                            spot.z + CURVE_BLOCKS,
-                            "the land behind a graze move of the leader");
-                }
-            }
-            this.helper.assertTrue(
-                    found > LEADER_PICKS / 2, "the leader found only " + found + " spots");
-        }
-
-        /** The goal has a height, so the leader walks straight to it and not in legs. */
-        void walkToEdge() {
-            this.helper.assertTrue(
-                    LeaderJourney.beginRoam(this.leader(), this.nextGoal()),
-                    "the leader starts no journey");
-        }
-
         /** The first goal lies straight ahead at the edge, and each later one beside it. */
         private Vec3 nextGoal() {
             int aside = 0;
-            if (this.journeys > 0) {
-                aside = this.journeys % 2 == 0 ? ASIDE_BLOCKS : -ASIDE_BLOCKS;
+            if (this.walks > 0) {
+                aside = this.walks % 2 == 0 ? ASIDE_BLOCKS : -ASIDE_BLOCKS;
             }
-            this.journeys++;
+            this.walks++;
             return this.onGround(this.goalX + aside, this.endZ - GOAL_BLOCKS);
         }
 
-        /** Into the middle of the first chunk that does not tick. */
-        void putLeaderBehindTheEdge() {
-            this.helper.assertTrue(
-                    this.group().state() == HerdState.TRAVEL, "the herd is on no journey");
-            this.leader().setPos(this.onGround(this.goalX, this.endZ + 8));
-        }
-
-        /** The last animal of the list led at the start. */
-        void assertHasLeaderThatTicks() {
-            this.helper.assertTrue(this.leader().isAlive(), "the old leader is gone");
-            Dinosaur now = GroupManager.leaderOf(this.group(), this.level);
-            this.helper.assertTrue(
-                    now != null && this.level.isPositionEntityTicking(now.blockPosition()),
-                    "the leader of the herd stands where nothing ticks");
-        }
-
+        /** Sends the walker on, and to its next goal when it has stood at the last one. */
         void keepWalking() {
             this.follow();
-            if (this.group().state() != HerdState.TRAVEL) {
-                this.walkToEdge();
-            }
-        }
-
-        /** Sends the lone animal on, and to its next goal when it has stood at the last one. */
-        void keepWalkingAlone() {
-            this.follow();
-            Dinosaur animal = this.leader();
             if (this.goal == null || this.settledTicks == SETTLE_TICKS) {
                 this.goal = this.nextGoal();
                 this.settledTicks = 0;
             }
-            if (this.goal.subtract(animal.position()).horizontalDistance() <= ARRIVE_BLOCKS) {
-                animal.getNavigation().stop();
+            if (this.goal.subtract(this.walker.position()).horizontalDistance() <= ARRIVE_BLOCKS) {
+                this.walker.getNavigation().stop();
                 this.settledTicks++;
-            } else if (animal.getNavigation().isDone()) {
-                animal.getNavigation().moveTo(this.goal.x, this.goal.y, this.goal.z, JOURNEY_PACE);
+            } else if (this.walker.getNavigation().isDone()) {
+                this.walker
+                        .getNavigation()
+                        .moveTo(this.goal.x, this.goal.y, this.goal.z, WALK_PACE);
             }
         }
 
-        /** Keeps the bars full, and checks that all live and that the leader stays on the land. */
+        /** Keeps the bars full, and checks that the walker lives and stays on the land. */
         private void follow() {
-            for (Dinosaur animal : this.herd) {
-                this.helper.assertTrue(animal.isAlive(), "a member is dead or gone");
-                DinoNeedsUtils.setCurrentHunger(animal, DinoNeedsUtils.getMaxHunger(animal));
-                DinoNeedsUtils.setCurrentThirst(animal, DinoNeedsUtils.getMaxThirst(animal));
-                DinoNeedsUtils.setCurrentStamina(animal, DinoNeedsUtils.getMaxStamina(animal));
-                int rest = this.ways.computeIfAbsent(animal, Way::new).follow(animal);
-                // A member that a mate pushes over the edge rests there until the player comes
-                // near.
-                this.helper.assertTrue(
-                        rest == 0 || animal != this.leader(), "the leader does not tick any more");
-            }
-            Vec3 now = this.leader().position();
+            Dinosaur animal = this.walker;
+            this.helper.assertTrue(animal.isAlive(), "the walker is dead or gone");
+            DinoNeedsUtils.setCurrentHunger(animal, DinoNeedsUtils.getMaxHunger(animal));
+            DinoNeedsUtils.setCurrentThirst(animal, DinoNeedsUtils.getMaxThirst(animal));
+            DinoNeedsUtils.setCurrentStamina(animal, DinoNeedsUtils.getMaxStamina(animal));
             this.helper.assertTrue(
-                    now.z < this.endZ,
-                    "the leader left the land that ticks by " + (now.z - this.endZ) + " blocks");
-            this.nearestToEdge = Math.min(this.nearestToEdge, this.endZ - now.z);
+                    this.way.follow(animal) == 0, "the walker does not tick any more");
+            double toEdge = this.endZ - animal.getZ();
+            this.helper.assertTrue(
+                    toEdge > 0, "the walker left the land that ticks by " + -toEdge + " blocks");
+            this.nearestToEdge = Math.min(this.nearestToEdge, toEdge);
         }
 
         /** The run says something only when a read at the edge could have loaded a chunk. */
         void assertWalkedAtTheEdge() {
             this.helper.assertTrue(
                     this.nearestToEdge <= AT_EDGE_BLOCKS,
-                    "the leader came only to " + this.nearestToEdge + " blocks before the edge");
+                    "the walker came only to " + this.nearestToEdge + " blocks before the edge");
             this.assertEnds();
-            double walked = this.ways.get(this.leader()).walked;
             Constants.LOG.info(
-                    "[edge of the land] {} journeys, the leader walked {} blocks",
-                    this.journeys,
-                    walked);
+                    "[edge of the land] {} walks of {} blocks", this.walks, this.way.walked);
             this.helper.assertTrue(
-                    this.journeys >= LEAST_JOURNEYS,
-                    "the leader made only " + this.journeys + " journeys");
+                    this.walks >= LEAST_WALKS, "it made only " + this.walks + " walks");
             this.helper.assertTrue(
-                    walked >= LEAST_WAY, "the leader walked only " + walked + " blocks");
-            this.ways.forEach((animal, way) ->
-                    this.helper.assertTrue(
-                            way.walked >= LEAST_WAY_OF_MEMBER,
-                            "a member walked only " + way.walked + " blocks: " + animal));
+                    this.way.walked >= LEAST_WAY, "it walked only " + this.way.walked + " blocks");
         }
 
         /** Behind the edge comes the land that vanilla keeps loaded, and then none. */
@@ -681,7 +408,9 @@ public final class EdgeOfLandGameTests {
         }
 
         void end() {
-            this.herd.forEach(Dinosaur::discard);
+            if (this.walker != null) {
+                this.walker.discard();
+            }
             this.force(false);
         }
     }

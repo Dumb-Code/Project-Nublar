@@ -189,7 +189,7 @@ public final class HerdLeading {
      * After a change of lead (playtest 1, L1 and L2), every deposed leader and the new leader drop their walk
      * target and stop their navigation: a deposed leader kept the journey walk, slowed to 0 or 0.3 while it
      * waited for stragglers, for up to 249 ticks; a new leader kept a follower's fallback walk, which could
-     * start an urgent trip back to the old trail. A won challenge does this too ({@link ChallengeGroupLeader}).
+     * start an urgent trip back to the old trail.
      * Nothing to do (one check) unless the lead changed. An animal that is not loaded is skipped.
      */
     static void settleLeaderChange(ServerLevel level, DinoGroup group) {
@@ -1115,15 +1115,6 @@ public final class HerdLeading {
             group.journey().setLastEnd(end.describe() + group.journey().endNote());
             Constants.LOG.info("[herd] Herd of {} led by {}: {}", group.size(), end.leader(), group.journey().lastEnd());
         }
-    }
-
-    /**
-     * Returns the text of the log line for the last journey of an animal's herd, for GameTests; empty with no herd or
-     * before the end of its first journey.
-     */
-    public static String lastJourneyEnd(Dinosaur member) {
-        DinoGroup group = GroupManager.groupOf(member);
-        return group == null ? "" : group.journey().lastEnd();
     }
 
     /**

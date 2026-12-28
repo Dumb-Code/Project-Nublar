@@ -6,16 +6,11 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -33,22 +28,17 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * GameTests of the box by which paths, steering and the guard test the way (F2.2): it is the box
- * that the game moves, at its real size, for an animal with a herd as for one with none. Run a test
- * with {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
+ * that the game moves, at its real size. Run a test with {@code /test run projectnublar:<name>},
+ * where the name is the method name in lower case.
  *
- * <p>In most of the tests the animals have no behaviours: a member of a herd stands still while the
- * other one goes where the test sends it, by a path ({@link LandPathGameTests#findPath}), by the
- * steering of the herd ({@link HerdMoveControl#steerTo}) or straight on ({@link #goStraight}). The
- * arena is 24 x 24 blocks with walls 4 high, and a wall or a row of a test goes from one side of it
- * to the other.
+ * <p>In most of the tests the animals have no behaviours: they go where the test sends them, by a
+ * path ({@link LandPathGameTests#findPath}) or straight on ({@link #goStraight}). The arena is 24 x
+ * 24 blocks with walls 4 high, and a wall or a row of a test goes from one side of it to the other.
  */
 public final class BodyFitGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
     private static final int MIDDLE_ROW = LandPathGameTests.MIDDLE_ROW;
     private static final BlockPos START = LandPathGameTests.START;
-
-    /** Where the mate of the animal that walks stands: out of its way, and near enough to join. */
-    private static final BlockPos MATE = START.south(7);
 
     /** The rows of blocks between the two side walls of the arena. */
     private static final int FIRST_ROW = 1;
@@ -63,7 +53,7 @@ public final class BodyFitGameTests {
     /** The place behind the wall to which the walks go. */
     private static final BlockPos BEHIND = new BlockPos(WALL_X + 5, FLOOR_Y, MIDDLE_ROW);
 
-    /** The pond of the herd: 7 x 7 blocks, 3 deep, so that a Triceratops swims in it. */
+    /** The pond: 7 x 7 blocks, 3 deep, so that a Triceratops swims in it. */
     private static final int POND_FIRST = 8;
 
     private static final int POND_LAST = 14;
@@ -113,45 +103,8 @@ public final class BodyFitGameTests {
     /** The last row of the paths round a bend. */
     private static final int BEND_END_Z = 19;
 
-    /**
-     * Where an animal starts to a single block, to one side of its middle and to the other. Which
-     * corner of the block it meets hangs on where its steps fall, so it starts from four places
-     * along its way: together they are longer than its way between two looks of the steering.
-     */
-    private static final double[] STEER_START_ROWS = {MIDDLE_ROW, MIDDLE_ROW + 1};
-
-    private static final double[] STEER_STARTS = {6, 6.1, 6.2, 6.3};
-
-    /** The ends of a dam between two waters, along x. */
-    private static final int DAM_FIRST_X = 9;
-
-    private static final int DAM_LAST_X = 15;
-
-    /** The first start on the dam, along x, and how far each start is behind the one before. */
-    private static final double DAM_START_X = 10.5;
-
-    private static final double DAM_START_GAP = 0.1;
-
-    /**
-     * How far beside the middle of the dam an animal starts. The grid of the probes takes each of
-     * these places for the middle: it rounds up to 0.125 blocks away.
-     */
-    private static final double[] DAM_OFFSETS = {0.05, -0.05, 0.08, -0.08, 0.1, -0.1};
-
-    /** A stop before a block that lasts for so many ticks is one of the guard. */
-    private static final int HOLD_TICKS = 20;
-
     /** Ticks for an animal to come from its start to the fence, and to press on there. */
     private static final int FENCE_TICKS = 160;
-
-    /** Ticks for a steered animal to walk on, if it would, beside the water. */
-    private static final int SHORE_TICKS = 60;
-
-    /** The first block of the lake at which a follower turns. */
-    private static final int SHORE_X = 12;
-
-    /** The room between the front of that follower and the edge, in blocks. */
-    private static final double SHORE_GAP = 0.1;
 
     /** The place of an animal, or the side of its body, in blocks. */
     private static final double TOLERANCE = 0.01;
@@ -160,7 +113,7 @@ public final class BodyFitGameTests {
         throw new AssertionError("No BodyFitGameTests instances");
     }
 
-    // One box, with a herd or alone.
+    // One box.
 
     /**
      * The banks are 2 blocks higher round the whole pond but for one exit, 3 blocks wide. With a
@@ -176,7 +129,6 @@ public final class BodyFitGameTests {
         for (int x : new int[] {9, 12}) {
             for (int z : new int[] {9, 12}) {
                 Dinosaur animal = lake.dinosaur(EntityInit.TRICERATOPS.get(), 1, x, z);
-                WalkScenes.staysAlone(animal);
                 animals.add(animal);
             }
         }
@@ -194,43 +146,6 @@ public final class BodyFitGameTests {
 
     private static boolean standsOnLand(Dinosaur animal) {
         return animal.waterMode() == Mode.LAND && animal.onGround() && !animal.isInWater();
-    }
-
-    /**
-     * One Triceratops plans the way through the gap alone, and once more from the same place as a
-     * member of a herd. Then it walks it.
-     */
-    public static void aLoneAnimalAndAHerdMemberGetTheSamePathThroughAGapTwoWide(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        WalkVerdict verdict = WalkVerdict.of(helper, placeWallWithGap(helper));
-        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur animal = LandPathGameTests.walker(helper, type, START, 1);
-        Dinosaur mate = LandPathGameTests.walker(helper, type, MATE, 1);
-        verdict.watch(animal);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    GroupManager.groupOf(animal) == null, "it has a herd already");
-                            Path alone =
-                                    animal.getNavigation()
-                                            .createPath(helper.absolutePos(BEHIND), 0);
-                            helper.assertTrue(
-                                    alone != null && alone.canReach(), "no way for it alone");
-
-                            formHerd(helper, List.of(animal, mate));
-                            assertHasHerd(helper, animal);
-                            Path inHerd = LandPathGameTests.findPath(helper, animal, BEHIND);
-                            helper.assertTrue(inHerd.canReach(), "no way for it in a herd");
-                            helper.assertValueEqual(
-                                    nodesOf(inHerd), nodesOf(alone), "the way in a herd");
-                        })
-                .thenWaitUntil(() -> assertIsBehindTheWall(helper, animal))
-                .thenExecute(() -> assertHasHerd(helper, animal))
-                .thenSucceed();
     }
 
     /**
@@ -296,19 +211,9 @@ public final class BodyFitGameTests {
      * it, because it takes a closed trapdoor for a free block, and the body would stand before it
      * for ever. The way that is left goes round by the passage. The goal lies right behind the gap.
      */
-    public static void aHerdMemberNeverEntersAGapLowerThanItsBox(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        goesRoundTheLowGap(helper, herdMember(helper, EntityInit.GALLIMIMUS.get()));
-    }
-
-    /** As {@link #aHerdMemberNeverEntersAGapLowerThanItsBox}, for an animal with no herd. */
     public static void aLoneAnimalNeverEntersAGapLowerThanItsBox(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
-        goesRoundTheLowGap(
-                helper, LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), START, 1));
-    }
-
-    private static void goesRoundTheLowGap(GameTestHelper helper, Dinosaur animal) {
+        Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), START, 1);
         placeWallWithLowGap(helper);
         AABB gap =
                 helper.absoluteAABB(
@@ -335,33 +240,6 @@ public final class BodyFitGameTests {
                     helper.assertTrue(
                             place.x > WALL_X + 2 && Math.abs(place.z - MIDDLE_ROW - 0.5) < 1.5,
                             "it is at " + place);
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * The wall has no other way through, and the steering of a herd leads the animal at the gap.
-     */
-    public static void aHerdMemberThatIsSteeredAtALowGapStopsBeforeIt(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        fillWall(helper);
-        placeLowGap(helper);
-        Dinosaur animal = herdMember(helper, EntityInit.GALLIMIMUS.get());
-        steer(helper, animal, WALL_X + 5);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteFor(
-                        FENCE_TICKS,
-                        () -> {
-                            double front = frontOf(helper, animal);
-                            helper.assertTrue(
-                                    front < WALL_X - 0.05,
-                                    "it presses against the gap, its front is at x " + front);
-                        })
-                .thenExecute(() -> {
-                    double front = frontOf(helper, animal);
-                    helper.assertTrue(front > WALL_X - 2, "it came only to x " + front);
-                    assertHasHerd(helper, animal);
                 })
                 .thenSucceed();
     }
@@ -410,85 +288,6 @@ public final class BodyFitGameTests {
     }
 
     /**
-     * Somebody sets a pillar into the way after the animal planned it, and the game does not tell
-     * the path of it. The guard stops the body before it touches the pillar.
-     */
-    public static void aHerdMemberStopsBeforeAPillarThatIsSetInItsWay(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        Dinosaur animal = herdMember(helper, EntityInit.GALLIMIMUS.get());
-        placeAt(helper, animal, BEND_START_X, MIDDLE_ROW + 0.5);
-        HerdMoveControl control = (HerdMoveControl) animal.getMoveControl();
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            sendAlong(helper, animal, START, BEHIND);
-                            for (int up = 0; up < WALL_BLOCKS - 1; up++) {
-                                BlockPos place = new BlockPos(WALL_X, FLOOR_Y + up, MIDDLE_ROW);
-                                helper.getLevel()
-                                        .setBlock(
-                                                helper.absolutePos(place),
-                                                Blocks.STONE.defaultBlockState(),
-                                                Block.UPDATE_NONE);
-                            }
-                        })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                control.wallBlockedTicks() >= HOLD_TICKS,
-                                "the guard does not hold it"))
-                .thenExecute(() -> {
-                    double front = frontOf(helper, animal);
-                    helper.assertTrue(
-                            front < WALL_X - 0.1, "it presses, its front is at x " + front);
-                    assertIsAtTheFence(helper, animal);
-                    assertHasHerd(helper, animal);
-                })
-                .thenSucceed();
-    }
-
-    // What the blocks are for the animal.
-
-    /**
-     * Leaves 3 blocks high fill the arena round the animal, so each place that its steering tests
-     * is in leaves. If the stand test took them for blocks, no heading would be open and the animal
-     * would stand still.
-     */
-    public static void aHerdGallimimusStandsInLeavesAndItsStandTestSaysFree(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        BlockState leaves =
-                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-        for (int x = 3; x <= 20; x++) {
-            for (int up = 0; up < 3; up++) {
-                LandPathGameTests.fillLine(helper, x, FLOOR_Y + up, leaves);
-            }
-        }
-        Dinosaur animal = herdMember(helper, EntityInit.GALLIMIMUS.get());
-        steer(helper, animal, 17);
-        helper.onEachTick(() ->
-                GrowthGameTests.assertNear(
-                        helper,
-                        relative(helper, animal).y,
-                        FLOOR_Y,
-                        TOLERANCE,
-                        "the height of its feet"));
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    double x = relative(helper, animal).x;
-                    helper.assertTrue(x > 15, "it came only to x " + x);
-                })
-                .thenExecute(() -> {
-                    BlockPos feet = animal.blockPosition();
-                    helper.assertTrue(
-                            helper.getLevel().getBlockState(feet).is(Blocks.OAK_LEAVES),
-                            "it does not stand in leaves");
-                    assertHasHerd(helper, animal);
-                })
-                .thenSucceed();
-    }
-
-    /**
      * The game keeps a lily pad as a block with a shape, on the ground and on water. An animal
      * wades through the one on water, and steps onto the other one.
      */
@@ -509,90 +308,6 @@ public final class BodyFitGameTests {
         helper.assertFalse(isFreeInCell(helper, animal, 8), "a pad on land is a cover");
         lake.end(animal);
         helper.succeed();
-    }
-
-    /**
-     * A row of lily pads lies on the floor, and behind it pads cover a pond. The steering takes the
-     * animal over the pads on the floor and holds it at the pond: the pads there are no blocks, so
-     * under its feet it finds the water. If they were blocks, it would step onto them.
-     */
-    public static void aLilyPadOnWaterIsStillReadAsACoverAndALilyPadOnLandIsNot(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        SwimLake lake = SwimLake.pit(helper, 12, 15, FIRST_ROW, LAST_ROW, 2);
-        lake.fill(
-                new BlockPos(12, FLOOR_Y, FIRST_ROW),
-                new BlockPos(15, FLOOR_Y, LAST_ROW),
-                Blocks.LILY_PAD);
-        lake.fill(
-                new BlockPos(8, FLOOR_Y, FIRST_ROW),
-                new BlockPos(8, FLOOR_Y, LAST_ROW),
-                Blocks.LILY_PAD);
-        Dinosaur animal = herdMember(helper, EntityInit.GALLIMIMUS.get());
-        helper.assertTrue(isFreeInCell(helper, animal, 13), "a pad on water is no cover");
-        helper.assertFalse(isFreeInCell(helper, animal, 8), "a pad on land is a cover");
-
-        steer(helper, animal, 20);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    double x = relative(helper, animal).x;
-                    helper.assertTrue(x > 9.2, "it came only to x " + x);
-                })
-                .thenExecuteFor(
-                        SHORE_TICKS,
-                        () -> {
-                            Vec3 place = relative(helper, animal);
-                            helper.assertTrue(
-                                    place.x < 12 && place.y > FLOOR_Y - TOLERANCE,
-                                    "it left the land: " + place);
-                        })
-                .thenExecute(() -> {
-                    assertHasHerd(helper, animal);
-                    lake.end(animal);
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * A follower stands with its front at the edge of a lake and faces the water, and its herd
-     * leads it along the shore. It turns where it stands. On the curve that it walks in open ground
-     * a Brachiosaurus would go 3 blocks on, into the lake.
-     */
-    public static void aFollowerThatTurnsAtAShoreGoesNoStepNearerToTheWater(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        SwimLake lake = SwimLake.pit(helper, SHORE_X, SHORE_X + 6, FIRST_ROW, LAST_ROW, 4);
-        ChunkLoadWatch.guard(helper);
-        double[] farthest = new double[1];
-        GameTestSequence sequence = helper.startSequence();
-        for (EntityType<? extends Dinosaur> type :
-                List.of(EntityInit.BRACHIOSAURUS.get(), EntityInit.GALLIMIMUS.get())) {
-            Dinosaur[] animal = new Dinosaur[1];
-            sequence.thenExecute(
-                            () -> {
-                                animal[0] = herdMember(helper, type);
-                                double x = SHORE_X - animal[0].getBbWidth() / 2 - SHORE_GAP;
-                                placeAt(helper, animal[0], x, MIDDLE_ROW + 0.5);
-                                animal[0].setYBodyRot(EAST);
-                                steer(helper, animal[0], new Vec3(x, FLOOR_Y, FIRST_ROW));
-                            })
-                    .thenWaitUntil(() -> {
-                        Vec3 place = relative(helper, animal[0]);
-                        double front = place.x + animal[0].getBbWidth() / 2;
-                        // Once over the edge it fails in each later tick too, with this message.
-                        farthest[0] = Math.max(farthest[0], front);
-                        helper.assertTrue(
-                                farthest[0] < SHORE_X + SHORE_GAP,
-                                type + " goes " + (farthest[0] - SHORE_X) + " over the water");
-                        helper.assertTrue(
-                                place.z < MIDDLE_ROW - 3, type + " came only to z " + place.z);
-                    })
-                    .thenExecute(() -> {
-                        assertHasHerd(helper, animal[0]);
-                        WalkScenes.removeLeftoverDinosaurs(helper);
-                    });
-        }
-        sequence.thenExecute(lake::end).thenSucceed();
     }
 
     /** Whether a box of 2 blocks over one block of the middle row is free for the animal. */
@@ -619,13 +334,6 @@ public final class BodyFitGameTests {
         WalkScenes.removeLeftoverDinosaurs(helper);
         stepsOntoNoFence(
                 helper, LandPathGameTests.walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1));
-    }
-
-    /** As {@link #aBrachiosaurusThatIsSteeredAtAFenceDoesNotStepOntoIt}, for a herd member. */
-    public static void aHerdBrachiosaurusThatIsSteeredAtAFenceDoesNotStepOntoIt(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        stepsOntoNoFence(helper, herdMember(helper, EntityInit.BRACHIOSAURUS.get()));
     }
 
     private static void stepsOntoNoFence(GameTestHelper helper, Dinosaur animal) {
@@ -825,88 +533,6 @@ public final class BodyFitGameTests {
                 .thenSucceed();
     }
 
-    /**
-     * The steering of a herd leads the animal straight at a hopper. It sees that no step leads onto
-     * it, and takes a heading beside it. Its body does not stay at a corner of the hopper.
-     */
-    public static void aHerdGallimimusThatIsSteeredAtAHopperWalksRoundIt(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        helper.setBlock(new BlockPos(WALL_X, FLOOR_Y, MIDDLE_ROW), Blocks.HOPPER);
-        isSteeredRoundABlock(helper);
-    }
-
-    /** As {@link #aHerdGallimimusThatIsSteeredAtAHopperWalksRoundIt}, at a trunk 3 blocks high. */
-    public static void aHerdGallimimusThatIsSteeredAtATrunkWalksRoundIt(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        for (int up = 0; up < WALL_BLOCKS - 1; up++) {
-            helper.setBlock(new BlockPos(WALL_X, FLOOR_Y + up, MIDDLE_ROW), Blocks.OAK_LOG);
-        }
-        isSteeredRoundABlock(helper);
-    }
-
-    private static void isSteeredRoundABlock(GameTestHelper helper) {
-        Dinosaur animal = herdMember(helper, EntityInit.GALLIMIMUS.get());
-        staysOnTheFloor(helper, animal);
-        steer(helper, animal, WALL_X + 6);
-        ChunkLoadWatch.guard(helper);
-        GameTestSequence sequence = helper.startSequence();
-        for (double z : STEER_START_ROWS) {
-            for (double x : STEER_STARTS) {
-                sequence.thenExecute(() -> placeAt(helper, animal, x, z))
-                        .thenWaitUntil(() -> assertIsBehindTheWall(helper, animal));
-            }
-        }
-        sequence.thenExecute(() -> assertHasHerd(helper, animal)).thenSucceed();
-    }
-
-    /**
-     * The dam between two waters is 1 block wide and the body 0.94. So from 0.03 blocks beside the
-     * middle on, the body hangs over the water. It touches nothing there, and the steering of the
-     * herd leads it on to the end of the dam. It starts on the dam: before it, the steering finds
-     * the middle by chance.
-     */
-    public static void aHerdDilophosaurusThatIsSteeredAlongADamOneWideReachesItsEnd(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        SwimLake lake =
-                SwimLake.pit(helper, DAM_FIRST_X, DAM_LAST_X, MIDDLE_ROW - 2, MIDDLE_ROW + 2, 2);
-        lake.fill(
-                new BlockPos(DAM_FIRST_X, FLOOR_Y - 2, MIDDLE_ROW),
-                new BlockPos(DAM_LAST_X, FLOOR_Y - 1, MIDDLE_ROW),
-                Blocks.STONE);
-        Dinosaur animal = herdMember(helper, EntityInit.DILOPHOSAURUS.get());
-        staysOnTheFloor(helper, animal);
-        steer(helper, animal, DAM_LAST_X + 6);
-        ChunkLoadWatch.guard(helper);
-        GameTestSequence sequence = helper.startSequence();
-        for (int i = 0; i < DAM_OFFSETS.length; i++) {
-            double x = DAM_START_X + i * DAM_START_GAP;
-            double beside = DAM_OFFSETS[i];
-            sequence.thenExecute(() -> placeOnTheDam(helper, animal, x, beside))
-                    .thenWaitUntil(() -> assertIsPastTheDam(helper, animal));
-        }
-        sequence.thenExecute(
-                        () -> {
-                            assertHasHerd(helper, animal);
-                            lake.end(animal);
-                        })
-                .thenSucceed();
-    }
-
-    private static void placeOnTheDam(
-            GameTestHelper helper, Dinosaur animal, double x, double beside) {
-        helper.assertTrue(
-                animal.getBbWidth() / 2 + Math.abs(beside) > 0.5,
-                "it does not hang over the water: " + animal.getBbWidth() + " wide");
-        placeAt(helper, animal, x, MIDDLE_ROW + 0.5 + beside);
-        animal.setYBodyRot(EAST);
-    }
-
-    private static void assertIsPastTheDam(GameTestHelper helper, Dinosaur animal) {
-        Vec3 place = relative(helper, animal);
-        helper.assertTrue(place.x > DAM_LAST_X + 1, "it came only to " + place);
-    }
-
     /** The rule is for the walk of the animal. What pushes it still takes it over a fence. */
     public static void aBrachiosaurusThatIsShovedAtAFenceStillStepsOntoIt(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -945,48 +571,9 @@ public final class BodyFitGameTests {
                 .thenSucceed();
     }
 
-    // Animals.
-
-    /**
-     * A member of a herd of two at {@link #START}, with no behaviours, that is not the leader: the
-     * leader makes moves of its own. The other one stands at {@link #MATE}.
-     */
-    private static Dinosaur herdMember(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        Dinosaur first = LandPathGameTests.walker(helper, type, START, 1);
-        Dinosaur second = LandPathGameTests.walker(helper, type, MATE, 1);
-        formHerd(helper, List.of(first, second));
-        assertHasHerd(helper, first);
-        if (!GroupManager.isLeader(first)) {
-            return first;
-        }
-        Vec3 place = first.position();
-        first.snapTo(second.position());
-        second.snapTo(place);
-        return second;
-    }
-
-    private static void formHerd(GameTestHelper helper, List<Dinosaur> animals) {
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur animal : animals) {
-            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
-        }
-    }
-
     private static void sendBehindTheWall(GameTestHelper helper, Dinosaur animal) {
         Path path = LandPathGameTests.findPath(helper, animal, BEHIND);
         helper.assertTrue(path.canReach(), "no way behind the wall");
-    }
-
-    /** Steers a herd member along its row in each tick, as a follower does. */
-    private static void steer(GameTestHelper helper, Dinosaur animal, int x) {
-        steer(helper, animal, new Vec3(x, FLOOR_Y, MIDDLE_ROW + 0.5));
-    }
-
-    /** As {@link #steer(GameTestHelper, Dinosaur, int)}, to any place. */
-    private static void steer(GameTestHelper helper, Dinosaur animal, Vec3 place) {
-        HerdMoveControl control = (HerdMoveControl) animal.getMoveControl();
-        Vec3 goal = helper.absoluteVec(place);
-        helper.onEachTick(() -> control.steerTo(goal.x, goal.z, 1));
     }
 
     /** Makes an animal walk straight on along its row in each tick, with no path. */
@@ -1044,14 +631,6 @@ public final class BodyFitGameTests {
      */
     private static void startAgain(GameTestHelper helper, Dinosaur animal) {
         placeAt(helper, animal, START.getX() + 0.5, MIDDLE_ROW + 0.5);
-    }
-
-    private static List<BlockPos> nodesOf(Path path) {
-        List<BlockPos> nodes = new ArrayList<>(path.getNodeCount());
-        for (int i = 0; i < path.getNodeCount(); i++) {
-            nodes.add(path.getNodePos(i));
-        }
-        return nodes;
     }
 
     private static Vec3 relative(GameTestHelper helper, Dinosaur animal) {
@@ -1130,12 +709,6 @@ public final class BodyFitGameTests {
     /** A box of the wall between two heights and two places on the z axis, relative to the test. */
     private static AABB wallBox(double bottom, double top, double firstZ, double lastZ) {
         return new AABB(WALL_X, bottom, firstZ, WALL_X + 1, top, lastZ);
-    }
-
-    // Checks.
-
-    private static void assertHasHerd(GameTestHelper helper, Dinosaur animal) {
-        helper.assertTrue(GroupManager.groupOf(animal) != null, "it has no herd");
     }
 
     private static void assertIsBehindTheWall(GameTestHelper helper, Dinosaur animal) {

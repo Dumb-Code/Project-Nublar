@@ -111,7 +111,6 @@ public final class LevelBodies {
         long now = level.getGameTime();
         if (snapshot.tick != now) {
             snapshot.begin(now);
-            GroupManager.forEachLoaded(level, (herd, member) -> snapshot.add(bodyOf(member, herd)));
         }
         return snapshot;
     }

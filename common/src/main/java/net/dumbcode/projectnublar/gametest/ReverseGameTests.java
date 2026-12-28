@@ -339,7 +339,6 @@ public final class ReverseGameTests {
             Vec3 at = Vec3.atBottomCenterOf(feeder).relative(side, 1.5);
             scene.place(animal, at, side.getOpposite().toYRot());
             animal.setNoAi(false);
-            WalkScenes.staysAlone(animal);
             scene.add(animal);
             eaters.add(animal);
         }

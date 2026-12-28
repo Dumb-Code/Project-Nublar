@@ -3,10 +3,8 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -108,15 +106,6 @@ public final class DrinkGameTests {
 
     /** 10.6 blocks from {@link #BESIDE_POOL}. */
     private static final BlockPos TAKEN_AWAY = new BlockPos(5, 1, 4);
-
-    /** Where three animals of a herd stand round the pool: in reach, and too near to each other. */
-    private static final double ROUND_POOL_BLOCKS = 1.9;
-
-    /** An animal steers away from a mate that is too near after 10 ticks. */
-    private static final int CROWDED_TICKS = 8;
-
-    /** 3 ticks to stand, the blend and 2 rounds of 142 ticks, and twice that for a call. */
-    private static final int HERD_DRINK_TICKS = 600;
 
     /** Where an animal starts that walks to the pool. */
     private static final BlockPos ON_ITS_WAY = new BlockPos(5, 1, 12);
@@ -311,74 +300,6 @@ public final class DrinkGameTests {
                                 .thenExecute(() -> drinker.isTakenTo(TAKEN_AWAY))
                                 .thenExecuteAfter(1, drinker::assertKeepsHalfASip)
                                 .thenExecuteFor(2 * SCAN_TICKS, drinker::assertKeepsHalfASip));
-    }
-
-    /**
-     * Three Triceratops of one herd stand at a pool of one block, nearer to each other than their
-     * herd wants. They get thirsty just before one of them would step away from a mate, and their
-     * bodies glide a little, as after a walk.
-     */
-    public static void threeOfAHerdDrinkAtAPoolOfOneBlock(GameTestHelper helper) {
-        WalkScenes.requireClockChangeAllowed(helper);
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        helper.setTime(MORNING);
-        PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
-        List<Dinosaur> herd =
-                Stream.of(new BlockPos(6, 1, 12), new BlockPos(16, 1, 6), new BlockPos(16, 1, 18))
-                        .map(pos -> load(helper, EntityInit.TRICERATOPS.get(), FULL_PERCENT, pos))
-                        .toList();
-        long[] thirstyTime = new long[1];
-        helper.startSequence()
-                .thenWaitUntil(() -> HerdScenes.assertOneHerd(helper, herd))
-                .thenExecute(() -> standRoundThePool(helper, herd))
-                .thenExecuteAfter(
-                        CROWDED_TICKS,
-                        () -> {
-                            thirstyTime[0] = helper.getLevel().getGameTime();
-                            for (Dinosaur animal : herd) {
-                                TestSwimmer.makeThirsty(animal, helper.absolutePos(POOL));
-                                animal.setDeltaMovement(animal.getForward().scale(0.05));
-                            }
-                            helper.onEachTick(() ->
-                                    herd.forEach(animal -> assertNoMateMovesIt(helper, animal)));
-                        })
-                .thenWaitUntil(() -> {
-                    for (Dinosaur animal : herd) {
-                        helper.assertTrue(DinoNeedsUtils.isThirstFull(animal), "one is thirsty");
-                    }
-                })
-                .thenExecute(() -> {
-                    long ticks = helper.getLevel().getGameTime() - thirstyTime[0];
-                    helper.assertTrue(ticks <= HERD_DRINK_TICKS, "they drank for " + ticks);
-                    herd.forEach(Dinosaur::discard);
-                    pool.remove();
-                })
-                .thenSucceed();
-    }
-
-    /** Each looks at the pool. */
-    private static void standRoundThePool(GameTestHelper helper, List<Dinosaur> herd) {
-        Vec3 middle = Vec3.atBottomCenterOf(POOL.above());
-        for (int i = 0; i < herd.size(); i++) {
-            Dinosaur animal = herd.get(i);
-            float yaw = i * 360F / herd.size();
-            Vec3 ahead = Vec3.directionFromRotation(0, yaw);
-            Vec3 feet = helper.absoluteVec(middle.subtract(ahead.scale(ROUND_POOL_BLOCKS)));
-            animal.getNavigation().stop();
-            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
-            animal.snapTo(feet.x, feet.y, feet.z, yaw, 0F);
-            animal.setYBodyRot(yaw);
-            animal.setYHeadRot(yaw);
-        }
-    }
-
-    /** From its arrival at the water until it is full, it does not step away from a mate. */
-    private static void assertNoMateMovesIt(GameTestHelper helper, Dinosaur animal) {
-        boolean stepsAway =
-                animal.getMoveControl() instanceof HerdMoveControl control && control.unstacking();
-        helper.assertTrue(
-                DinoNeedsUtils.isThirstFull(animal) || !stepsAway,
-                "a thirsty animal steps away from a mate at its water");
     }
 
     /** It walks to the pool, drinks, stands there for a while and strolls again. */

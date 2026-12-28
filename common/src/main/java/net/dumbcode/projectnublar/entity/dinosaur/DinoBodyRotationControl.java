@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.function.BiConsumer;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.NewcomerLook;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
@@ -21,11 +20,8 @@ import org.jspecify.annotations.Nullable;
  * A turn on the spot (F2.2): vanilla takes the yaw into the body only while the body moves, so an animal that turned
  * where it stood was drawn in its old direction, and swung round when it walked off. From the first tick in which the
  * yaw turns, a standing body follows the yaw too, until it has caught up ({@link #followsYaw}, {@link #wantedYaw}). A
- * look turns the body with no change of the yaw, so that stays vanilla's.
- * <p>
- * A look at a newcomer of the herd (D732): an animal that may turn its body for it ({@link NewcomerLook#turnTo})
- * makes a turn on the spot to it, with stepping legs. Any other one that stands keeps its body where it is. The body
- * of an animal that is down never turns.
+ * look turns the body with no change of the yaw, so that stays vanilla's. The body of an animal that is down never
+ * turns.
  * <p>
  * After missed client ticks (F1.14) the head keeps the direction from the server while the body catches up with it
  * ({@link Turn}), whatever the rules above say, also for an animal that lay down in that time: the client did not see
@@ -45,8 +41,6 @@ public class DinoBodyRotationControl extends BodyRotationControl {
     private final Turn turn;
     /** The body follows the yaw, also while it stands. */
     private boolean followsYaw;
-    /** In the last tick the animal looked at a newcomer that did not turn its body. */
-    private boolean heldBefore;
 
     /** Controls the body and head of one dinosaur on its game thread. */
     public DinoBodyRotationControl(Dinosaur dinosaur) {
@@ -62,12 +56,6 @@ public class DinoBodyRotationControl extends BodyRotationControl {
 
     @Override
     public void clientTick() {
-        // No client and no animal without AI looks at a newcomer.
-        Dinosaur newcomer = this.dinosaur.isEffectiveAi() ? this.dinosaur.newcomerToLookAt() : null;
-        boolean isHeld = newcomer != null && !NewcomerLook.turnTo(this.dinosaur, newcomer);
-        // Vanilla's look control goes on for one tick after the look, and the body would follow the head.
-        boolean isHeldByLook = isHeld || this.heldBefore;
-        this.heldBefore = isHeld;
         float before = this.dinosaur.yBodyRot;
         boolean client = this.dinosaur.level().isClientSide();
         if (client) {
@@ -76,7 +64,7 @@ public class DinoBodyRotationControl extends BodyRotationControl {
         }
         this.turn.beginTick(this.dinosaur.tickCount, this.dinosaur.level().getGameTime(), client);
         super.clientTick();
-        float wanted = isDown(this.dinosaur) ? before : this.chooseYaw(before, isHeldByLook);
+        float wanted = isDown(this.dinosaur) ? before : this.chooseYaw(before);
         this.turn.finishTick(before, wanted, this.dinosaur.yHeadRot, this.dinosaur.maxTurnDegrees(),
                 this.dinosaur.getMaxHeadYRot());
         this.dinosaur.yBodyRot = this.turn.body;
@@ -109,19 +97,15 @@ public class DinoBodyRotationControl extends BodyRotationControl {
     /**
      * The yaw that the body turns to, after vanilla has set the one that it wants.
      *
-     * @param before       the yaw of the body before this tick
-     * @param isHeldByLook the look of this tick does not turn a standing body
+     * @param before the yaw of the body before this tick
      */
-    private float chooseYaw(float before, boolean isHeldByLook) {
+    private float chooseYaw(float before) {
         float vanilla = this.dinosaur.yBodyRot;
         float yaw = this.dinosaur.getYRot();
         this.followsYaw = followsYaw(this.followsYaw, Mth.degreesDifferenceAbs(this.dinosaur.yRotO, yaw),
                 Mth.degreesDifferenceAbs(before, yaw));
-        if (this.followsYaw) {
-            return wantedYaw(before, vanilla, yaw, this.dinosaur.yRotO);
-        }
         // Vanilla takes the yaw itself while the animal moves.
-        return isHeldByLook && vanilla != yaw ? before : vanilla;
+        return this.followsYaw ? wantedYaw(before, vanilla, yaw, this.dinosaur.yRotO) : vanilla;
     }
 
     /**

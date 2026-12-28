@@ -20,7 +20,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -57,12 +56,6 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
     private static final int AIM_TICKS = 40;
     private static final int SETTLE_TICKS = 20;
 
-    /** The members that see a newcomer. */
-    private static final int HERD = 4;
-
-    /** A look begins within 20 ticks of the join and lasts 40. */
-    private static final int LOOK_TICKS = 60;
-
     /** Vanilla draws no shadow farther than 16 blocks from the camera. */
     private static final double SHADOW_BLOCKS = 8;
 
@@ -84,7 +77,6 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
                 aClickAndAHitReachTheWholeBody(scene, EntityInit.BRACHIOSAURUS.get(), 0.5);
                 aClickAndAHitReachTheWholeBody(scene, EntityInit.GALLIMIMUS.get(), 1);
                 aClickAndAHitReachTheWholeBody(scene, EntityInit.GALLIMIMUS.get(), 0.5);
-                aHerdLooksAtANewcomer(scene);
             }
             scene.saveNotes("f22_box_notes");
         }
@@ -176,47 +168,6 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
             }
             scene.discard(id);
         }
-    }
-
-    // The newcomer.
-
-    /**
-     * An animal joins a herd of four that grazes. No head turn is drawn yet, so the point that the
-     * look controls want is checked, for two members in the same tick: one can look at it by
-     * chance.
-     */
-    private static void aHerdLooksAtANewcomer(AnimalScene scene) {
-        scene.lookFrom(
-                new Vec3(8, GROUND_Y + 10, HerdScene.MIDDLE - 16),
-                new Vec3(12, GROUND_Y, HerdScene.MIDDLE));
-        HerdScene herd = new HerdScene(scene, 40);
-        herd.spawn(HERD, HERD + 1, 0);
-        herd.formHerd();
-        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
-            herd.tick();
-        }
-        herd.spawn(1, HERD + 1, 0);
-        herd.formHerd();
-        long most = 0;
-        for (int tick = 0; tick < LOOK_TICKS && most < 2; tick++) {
-            herd.tick();
-            long looking = herd.onHerdServer(BodyBoxClientGameTest::countLooksAtTheLast);
-            most = Math.max(most, looking);
-        }
-        require(most >= 2, "Only " + most + " of the herd looked at the newcomer");
-        scene.note("  " + most + " of the herd looked at the newcomer");
-    }
-
-    private static long countLooksAtTheLast(List<Dinosaur> animals) {
-        Vec3 eyes = animals.getLast().getEyePosition();
-        return animals.subList(0, HERD).stream()
-                .map(Dinosaur::getLookControl)
-                .filter(LookControl::isLookingAtTarget)
-                .filter(look ->
-                        new Vec3(look.getWantedX(), look.getWantedY(), look.getWantedZ())
-                                        .distanceTo(eyes)
-                                < 0.5)
-                .count();
     }
 
     // Clicks and hits.

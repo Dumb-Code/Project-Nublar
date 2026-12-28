@@ -22,10 +22,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The capacity of a group that {@code JoinGroup} starts ({@link GroupManager#capacity}): the
- * species {@code group_size_max} times the founder's Social factor, which takes the rolled
- * variation too. {@code JoinGroup} itself does not load in a unit test: SmartBrainLib's behaviour
- * base class needs the game's access transformer.
+ * The capacity of a group ({@link GroupManager#capacity}): the species {@code group_size_max} times
+ * the founder's Social factor, which takes the rolled variation too.
  */
 class GroupCapacityTest {
     private static final Genes.Gene SOCIAL = gene("social");
@@ -62,17 +60,13 @@ class GroupCapacityTest {
         assertEquals(19, GroupManager.capacity(GALLIMIMUS_MAX, factorsOf(genome).factor(SOCIAL)));
     }
 
-    /**
-     * A low Social factor gives a pack of 2 a capacity of 1, which starts no pack. That a founder
-     * reads Social is {@code JoinGroup.groupSizeFactor}'s, which a unit test cannot load (see the
-     * class note); the GameTests of {@code GenomeGameTests} cover a herbivore and a carnivore.
-     */
+    /** A low Social factor gives a pack of 2 a capacity of 1. */
     @Test
     void aLowGroupSizeFactorGivesACapacityOfOne() {
         DinoData genome = new DinoData();
         genome.setGeneValue(SOCIAL, -30);
 
-        // 2 × 0.7 = 1.4: a capacity of 1, which starts no pack (the reader before Task 7 gave 2).
+        // 2 × 0.7 = 1.4: a capacity of 1 (the reader before Task 7 gave 2).
         assertEquals(1, GroupManager.capacity(TYRANNOSAURUS_MAX, factorsOf(genome).factor(SOCIAL)));
     }
 

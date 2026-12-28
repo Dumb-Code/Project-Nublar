@@ -31,7 +31,7 @@ How to read the table:
 | `stay_after_drink_ticks` | `stats` | list of 2 whole numbers: the least and the most | Required. 0 to 12,000, in ticks. An animal with no herd that drank until it was full takes no stroll for a time between the two. A walk to food or water, a hunt and a flight do not wait. One number, not in a list, is the least and the most | `Drink` |
 | `stay_after_meal_ticks` | `stats` | list of 2 whole numbers: the least and the most | Required. 0 to 12,000, in ticks. An animal with no herd that ate from the ground or from a feeder until it was full, or until the food was gone, takes no stroll for a time between the two. A walk to food or water, a hunt and a flight do not wait. One number, not in a list, is the least and the most | `RoundMeal` |
 | `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.5 |
-| `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
+| `group_size_max` | `group` | whole number | Required. In animals. The group capacity | planned: F2.10 |
 | `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
 | `band_limit` | `group` | whole number | Optional. At least 2. The largest herd that walks as one band. A larger herd walks in bands of `band_size` animals. Absent: the species never makes bands. 24 for the Gallimimus, 6 for the Triceratops, 5 for the Brachiosaurus; the three hunters have none (D1112) | `Band`, `DinoGroup` |
 | `band_size` | `group` | whole number | Optional. At least 2 and at most `band_limit`. The most animals of one band. Absent: the value of `band_limit`. 12, 6 and 5 for the same three species (D1112) | `Band`, `DinoGroup` |
@@ -116,7 +116,7 @@ How to read the table:
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
 | `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of the thirst maximum. Below it the animal looks for water, until its bar is full. All six Beta files set 0.75 | `DinoNeedsUtils`; until F2.5 |
 | `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.5 |
-| `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until M2 |
+| `can_form_group` | `carried_over` | boolean | Required | planned: F2.10; until M2 |
 | `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
 | `taming_trust_threshold` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |
 | `vision_quality` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |

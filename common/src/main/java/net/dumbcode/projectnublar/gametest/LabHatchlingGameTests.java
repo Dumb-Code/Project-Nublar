@@ -1,19 +1,15 @@
 package net.dumbcode.projectnublar.gametest;
 
-import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -25,16 +21,14 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * GameTests of the home of a lab hatchling (F2.1): with no adult of its species near, it stays at
- * its hatch place, looks for food and water only there and is in no herd. Run a test with {@code
- * /test run projectnublar:<name>}, where the name is the method name in lower case.
+ * its hatch place and looks for food and water only there. Run a test with {@code /test run
+ * projectnublar:<name>}, where the name is the method name in lower case.
  *
  * <p>The set-up and the environments are those of {@link BabyGameTests}.
  */
 public final class LabHatchlingGameTests {
     /** Ticks in which a lab hatchling has looked for an adult at least one time. */
     private static final int CHECK_TICKS = 45;
-
-    private static final int TWENTY_BLOCKS_TICKS = 400;
 
     private static final double HOME_BLOCKS = 8.0;
 
@@ -142,51 +136,6 @@ public final class LabHatchlingGameTests {
                 .thenExecute(() ->
                         helper.assertTrue(
                                 farthest[0] > 5, "it never walked along the wall: " + farthest[0]))
-                .thenSucceed();
-    }
-
-    /**
-     * Three animals of its species, more than half grown but not adult, form a herd beside it and
-     * go 20 blocks away.
-     */
-    public static void aLabHatchlingBesideAHerdOfYoungJoinsNoGroupAndDoesNotFollowIt(
-            GameTestHelper helper) {
-        BabyGameTests.prepare(helper);
-        ServerLevel level = helper.getLevel();
-        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur hatchling = labHatchling(helper, type, 0.4, BabyGameTests.at(10.5, 12.5));
-        // So only a herd could move it, and it does not stroll into the way of the three.
-        BabyGameTests.stopStrolls(hatchling);
-        Vec3 home = hatchling.position();
-        // The first one looks for a partner first, and the lab hatchling is the nearest to it.
-        List<Dinosaur> herd =
-                List.of(
-                        BabyGameTests.still(helper, type, 0.6, BabyGameTests.at(12.5, 12.5)),
-                        BabyGameTests.still(helper, type, 0.6, BabyGameTests.at(12.5, 9.5)),
-                        BabyGameTests.still(helper, type, 0.6, BabyGameTests.at(12.5, 15.5)));
-        helper.startSequence()
-                .thenExecuteAfter(
-                        BabyGameTests.SETTLE_TICKS,
-                        () -> {
-                            for (Dinosaur young : herd) {
-                                new JoinGroup<>().tryStart(level, young, level.getGameTime());
-                            }
-                            for (Dinosaur young : herd) {
-                                helper.assertTrue(
-                                        GroupManager.groupOf(young) != null, "the herd is no herd");
-                            }
-                            helper.assertValueEqual(
-                                    GroupManager.groupOf(herd.getFirst()).size(), 3, "herd size");
-                        })
-                .thenExecuteFor(
-                        TWENTY_BLOCKS_TICKS,
-                        () -> {
-                            herd.forEach(BabyGameTests::stepEast);
-                            assertAtHome(helper, hatchling, home, 0);
-                            helper.assertTrue(
-                                    GroupManager.groupOf(hatchling) == null,
-                                    "the lab hatchling is in a group");
-                        })
                 .thenSucceed();
     }
 
@@ -364,24 +313,19 @@ public final class LabHatchlingGameTests {
     }
 
     /**
-     * As after a load: it follows an adult of a herd when its first growth pass runs. The herd then
-     * goes 20 blocks away. That alone does not end the bond of a young to its adult; the check of a
-     * lab hatchling that finds no adult does.
+     * As after a load: it follows an adult when its first growth pass runs. The adult then goes 20
+     * blocks away. That alone does not end the bond of a young to its adult; the check of a lab
+     * hatchling that finds no adult does.
      */
     public static void theFirstPassOfALabHatchlingKeepsItsAdult(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
-        ServerLevel level = helper.getLevel();
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        List<Dinosaur> herd =
-                List.of(
-                        BabyGameTests.still(helper, type, 1, BabyGameTests.at(9.5, 12.5)),
-                        BabyGameTests.still(helper, type, 1, BabyGameTests.at(9.5, 9.5)));
-        new JoinGroup<>().tryStart(level, herd.getFirst(), level.getGameTime());
-        Dinosaur young = BabyGameTests.awake(helper, type, 0.4, BabyGameTests.at(13.5, 12.5));
-        BabyGameTests.stopStrolls(young);
+        Dinosaur adult = BabyGameTests.still(helper, type, 1, BabyGameTests.at(9.5, 12.5));
+        Dinosaur young = BabyGameTests.walker(helper, type, 0.4, BabyGameTests.at(13.5, 12.5));
         helper.startSequence()
                 .thenWaitUntil(() ->
-                        helper.assertTrue(HerdYoung.herdOf(young) != null, "the test made no herd"))
+                        helper.assertTrue(
+                                HerdYoung.adultOf(young) == adult, "it did not take the adult"))
                 .thenExecute(() -> {
                     // Its next growth pass is the first one that knows of a hatch place. With no AI
                     // the young cannot take its adult again when the pass ends the bond.
@@ -393,13 +337,12 @@ public final class LabHatchlingGameTests {
                         CHECK_TICKS,
                         () ->
                                 helper.assertTrue(
-                                        HerdYoung.herdOf(young) != null, "it lost its adult"))
-                .thenExecute(
-                        () -> herd.forEach(adult -> adult.setPos(adult.position().add(-20, 0, 0))))
+                                        HerdYoung.adultOf(young) == adult, "it lost its adult"))
+                .thenExecute(() -> adult.setPos(adult.position().add(-20, 0, 0)))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                HerdYoung.herdOf(young) == null,
-                                "it is of a herd with no adult near"))
+                                HerdYoung.adultOf(young) == null,
+                                "it has an adult, and none is near"))
                 .thenSucceed();
     }
 

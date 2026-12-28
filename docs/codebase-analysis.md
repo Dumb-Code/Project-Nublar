@@ -3009,7 +3009,7 @@ Points for gameplay:
 | Energy | `max_stamina` | |
 | Damage | `attack_damage` | |
 | Defense | `resistance` | Sets the armor attribute (`DinoNeedsUtils.java:212`) |
-| Group size | `group_size` | One number. The herd work reads it as the group capacity (`JoinGroup`). The Gallimimus file holds the herd test value 20 |
+| Group size | `group_size` | One number. No code reads it until the herd package (F2.10). The Gallimimus file holds the herd test value 20 |
 | Speed | `speed_multiplier` | A comment disables the speed line (`DinoNeedsUtils.java:210`). The unit is different from the card |
 
 - The Tyrannosaurus file has placeholder values also. Its card gives 155, 203, 16, 12 and a group size of 1 to 2.

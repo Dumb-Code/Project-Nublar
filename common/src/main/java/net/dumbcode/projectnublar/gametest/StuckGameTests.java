@@ -7,10 +7,8 @@ import java.util.Set;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl.StuckRung;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -19,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -109,65 +106,6 @@ public final class StuckGameTests {
         }
         ChunkLoadWatch.guard(helper);
         sequence.thenSucceed();
-    }
-
-    /**
-     * Two Gallimimus of one herd in a corridor 1 wide. The one in front stands, and the other wants
-     * to pass, first by its steering and then on a path. It waits for longer than a yield lasts
-     * (160 ticks). Then a wall stands there in place of the mate, and that holds it.
-     */
-    public static void aMemberWaitingBehindAMateDoesNot(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        fill(helper, 3, 20, MIDDLE - 1, MIDDLE - 1, Blocks.STONE);
-        fill(helper, 3, 20, MIDDLE + 1, MIDDLE + 1, Blocks.STONE);
-        // Both ends are closed, so there is no way round the wall.
-        fill(helper, 3, 3, MIDDLE, MIDDLE, Blocks.STONE);
-        fill(helper, 20, 20, MIDDLE, MIDDLE, Blocks.STONE);
-        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        Dinosaur mate =
-                LandPathGameTests.walker(helper, type, new BlockPos(11, FLOOR_Y, MIDDLE), 1);
-        Held walker = new Held(helper, type, new Vec3(6.5, FLOOR_Y, MIDDLE + 0.5));
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur member : List.of(mate, walker.animal)) {
-            new JoinGroup<Dinosaur>().tryStart(level, member, level.getGameTime());
-        }
-        Vec3 goal = helper.absoluteVec(new Vec3(18.5, FLOOR_Y, MIDDLE + 0.5));
-        boolean[] steers = {false};
-        helper.onEachTick(() -> {
-            if (steers[0]) {
-                walker.control.steerTo(goal.x, goal.z, 1);
-            }
-        });
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenIdle(STAND_TICKS)
-                .thenExecute(() -> {
-                    helper.assertTrue(
-                            GroupManager.groupOf(mate) != null
-                                    && GroupManager.groupOf(mate)
-                                            == GroupManager.groupOf(walker.animal),
-                            "the two are no herd");
-                    steers[0] = true;
-                })
-                .thenExecuteFor(250, () -> walker.assertRung(StuckRung.NONE, "it steers"))
-                .thenExecute(() -> {
-                    walker.assertBetween(6.5, 11, "behind its mate");
-                    steers[0] = false;
-                    walker.control.stopSteering();
-                    walker.wantTo(new Vec3(18.5, FLOOR_Y, MIDDLE + 0.5));
-                    LandPathGameTests.findPath(
-                            helper, walker.animal, new BlockPos(18, FLOOR_Y, MIDDLE));
-                })
-                .thenExecuteFor(100, () -> walker.assertRung(StuckRung.NONE, "its path leads on"))
-                .thenExecute(() -> {
-                    walker.assertBetween(6.5, 11, "behind its mate");
-                    mate.discard();
-                    fill(helper, 12, 12, MIDDLE, MIDDLE, Blocks.STONE);
-                })
-                // When the mate led, the walker leads now, and a new leader drops its walk.
-                .thenExecuteAfter(2, () -> walker.wantTo(new Vec3(18.5, FLOOR_Y, MIDDLE + 0.5)))
-                .thenWaitUntil(() -> walker.assertRung(StuckRung.NEW_PATH, "a wall holds it"))
-                .thenSucceed();
     }
 
     /**
@@ -529,45 +467,6 @@ public final class StuckGameTests {
                         })
                 .thenExecuteFor(
                         40, () -> held.assertBetween(MIDDLE, turn[0].x + 1, "back from its run"))
-                .thenSucceed();
-    }
-
-    /**
-     * A mate that does not move stands in the lane. When it goes away after 130 ticks, the animal
-     * does not go on to the end of the lane.
-     */
-    public static void aRunBehindAMateEndsInTime(GameTestHelper helper) {
-        GameTestSequence sequence = helper.startSequence();
-        Held held = addRunToTheEast(helper, sequence);
-        Dinosaur mate =
-                LandPathGameTests.walker(
-                        helper,
-                        EntityInit.VELOCIRAPTOR.get(),
-                        new BlockPos(MIDDLE + 5, FLOOR_Y, MIDDLE),
-                        1);
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur member : List.of(mate, held.animal)) {
-            new JoinGroup<Dinosaur>().tryStart(level, member, level.getGameTime());
-        }
-        mate.setNoAi(true);
-        Vec3[] end = new Vec3[1];
-        sequence.thenExecute(
-                        () -> {
-                            helper.assertTrue(
-                                    GroupManager.groupOf(mate) != null
-                                            && GroupManager.groupOf(mate)
-                                                    == GroupManager.groupOf(held.animal),
-                                    "the two are no herd");
-                            held.stopWanting();
-                        })
-                .thenExecuteAfter(
-                        130,
-                        () -> {
-                            held.assertBetween(MIDDLE + 1, MIDDLE + 5, "behind its mate");
-                            end[0] = held.relative();
-                            mate.discard();
-                        })
-                .thenExecuteFor(60, () -> held.assertNear(end[0], 1))
                 .thenSucceed();
     }
 

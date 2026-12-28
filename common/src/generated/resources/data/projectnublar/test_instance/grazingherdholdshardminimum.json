@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:grazingherdholdshardminimum",
-  "function": "projectnublar:grazingherdholdshardminimum",
-  "max_ticks": 3000,
-  "structure": "projectnublar:herd_field"
-}

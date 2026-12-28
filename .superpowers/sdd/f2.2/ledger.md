@@ -158,3 +158,12 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - Cost of 100 animals with 4 searches a tick: median 3.8 ms a tick for five species, 2.6 to 2.7 ms for the Gallimimus. A builder used the machine at the same time, so read the medians, not the peaks. P1 repeats it.
 - A structure rule (packages on a cycle) stopped W2: `ProjectNublar.init()` registered the GameTests, so each package that a GameTest uses came on a cycle. The entry point of each loader registers them now. 20 frozen exceptions are gone, and W5 can move classes into `ai.util` with their tests.
 - 7,491 unit tests, 0 failed. 85 GameTests on Fabric and on NeoForge, 0 failed.
+
+### W3 (tag xhigh), done 2026-12-28: the herd is out of the animals
+
+- Builder: Opus, xhigh. Reviewer: a fresh Opus, xhigh: no wrong behaviour for an animal with no group, the hunters or the young; 5 findings (two kept rules without a test, one test that could not fail, seven dead config keys, unused templates), all accepted and fixed in round 1.
+- 7,442 unit tests, 0 failed. All server GameTests (2,838 on each loader): the test of the fright (time limit, fixed), `theIncubatorAnswersByWhatLiesInThePlace` (chance, F1.15 has fixed it) and once on NeoForge `theBeginsOfManyMeasuresCountForTheLimitOfATick` (passes in two more runs; cause unknown; W4 works on those classes). Left out: the lane test of W13 and two egg push tests that F1.15 has fixed. The 5 new tests pass on both loaders, and each fails when its rule is broken (6 mutants).
+- In the game: no dinosaur roars at a rival now. Only the challenge for the lead of a herd did it. F2.18 brings it back.
+- For P1 and the planning session: `tools/perf-gate/perf_gate.py` and `.agents/skills/run-package/SKILL.md` still name `HerdTravelCostClientGameTest`, which is gone. P1 writes its successor. Until then a performance record of a test build has no herd scene.
+- For the planning session: `docs/plan/engineering-backlog.md` still lists the seven config keys (about lines 6508 and 6509).
+- W4 is in work, on top of W3.

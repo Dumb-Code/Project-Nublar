@@ -18,11 +18,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The scenes of the GameTests of one body: the arenas, a corner, and the ways to put an animal into
- * them. No scene here needs a herd or makes one.
+ * them.
  *
  * <p>An animal of {@link #hatch} is the same in each run: an adult female with no edited gene and
- * no rolled value, so it has the size of its species file. It joins no group, also when others of
- * its species stand beside it.
+ * no rolled value, so it has the size of its species file.
  *
  * <p>A test with an adult Brachiosaurus needs an open sky ({@code openSky} of its entry in {@code
  * ModGameTestProvider}): under the barrier roof that vanilla puts on each other test, its head is
@@ -154,39 +153,18 @@ public final class WalkScenes {
     }
 
     /**
-     * Spawns an adult with full need bars and with all its behaviours that joins no group.
+     * Spawns an adult female of its own species with all its behaviours, as an incubated egg gives
+     * it: the genome, then full hunger and thirst, and stamina at the {@code energy} of its
+     * species. Its first server tick applies the stats of its species and keeps those bars.
      *
      * @param feet the place, relative to the test
      */
     static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, Vec3 feet) {
-        Dinosaur dinosaur = spawnAdult(helper, type, feet, 0);
-        staysAlone(dinosaur);
-        return dinosaur;
-    }
-
-    /** Keeps an adult out of every group. With no hatch place it changes nothing else. */
-    static void staysAlone(Dinosaur dinosaur) {
-        dinosaur.setAlone(true);
-    }
-
-    /**
-     * Spawns an adult female of its own species, as an incubated egg gives it: the genome, then
-     * full hunger and thirst, and stamina at the {@code energy} of its species. Its first server
-     * tick applies the stats of its species and keeps those bars. It can join a group.
-     *
-     * @param aggressionGene the value of its aggression gene; 0 for no edit
-     */
-    static Dinosaur spawnAdult(
-            GameTestHelper helper,
-            EntityType<? extends Dinosaur> type,
-            Vec3 feet,
-            double aggressionGene) {
         Dinosaur dinosaur = helper.spawn(type, feet);
         DinoData data = new DinoData();
         data.setBaseDino(type);
         data.setBasePercentage(FULL_SHARE);
         data.setGeneValue(GeneInit.GENDER.get(), FEMALE);
-        data.setGeneValue(GeneInit.AGGRESSION.get(), aggressionGene);
         dinosaur.setDinoData(data);
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
         dinosaur.setStartingNeeds(

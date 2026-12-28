@@ -8,8 +8,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * The keys of the server file ({@link NublarConfig#SERVER_FILE}) for the body of a dinosaur (F2.1
  * part A): growth, mass, death, water, path prices, the reverse and the jump; and for its travel
- * (F2.2): newcomers, companions, path searches, gates, the stuck rule and the pen check. The server
- * sends the file to each client. {@link NublarConfig#species()} gives the one instance.
+ * (F2.2): path searches, gates, the stuck rule and the pen check. The server sends the file to each
+ * client. {@link NublarConfig#species()} gives the one instance.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While no server file is
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
@@ -32,8 +32,6 @@ public final class SpeciesCoreConfig {
     private final ModConfigSpec.DoubleValue agilityTurnRateSpread;
     private final WaterKeys water;
     private final PathKeys path;
-    private final AttentionKeys attention;
-    private final CompanionKeys companion;
     private final AiKeys ai;
     private final RoomKeys room;
 
@@ -54,8 +52,6 @@ public final class SpeciesCoreConfig {
         builder.pop();
         water = new WaterKeys(builder);
         path = new PathKeys(builder);
-        attention = new AttentionKeys(builder);
-        companion = new CompanionKeys(builder);
         ai = new AiKeys(builder);
         room = new RoomKeys(builder);
     }
@@ -341,62 +337,6 @@ public final class SpeciesCoreConfig {
      */
     public int jumpGapTicks() {
         return read(movement.jumpGapTicks);
-    }
-
-    /**
-     * Returns how far in blocks a herd animal notices a newcomer of its herd ({@code
-     * attention.newcomer_radius}), 0 to 48.
-     */
-    public double newcomerRadius() {
-        return read(attention.newcomerRadius);
-    }
-
-    /**
-     * Returns the most newcomers of one event that an animal looks for ({@code
-     * attention.newcomer_scan_max}), 0 to 64; 0 turns the looks off.
-     */
-    public int newcomerScanMax() {
-        return read(attention.newcomerScanMax);
-    }
-
-    /**
-     * Returns how far in blocks a young animal looks for a companion ({@code
-     * companion.pick_radius}), 4 to 48.
-     */
-    public double companionPickRadius() {
-        return read(companion.pickRadius);
-    }
-
-    /**
-     * Returns the distance in blocks up to which two companions count as together ({@code
-     * companion.together_radius}), 4 to 48.
-     */
-    public double companionTogetherRadius() {
-        return read(companion.togetherRadius);
-    }
-
-    /**
-     * Returns the most animals near it that a young animal checks in one search for a companion
-     * ({@code companion.pick_candidates}), 1 to 64.
-     */
-    public int companionPickCandidates() {
-        return read(companion.pickCandidates);
-    }
-
-    /**
-     * Returns the ticks between two searches of a young animal for a companion ({@code
-     * companion.pick_interval_ticks}), 20 to 2,400.
-     */
-    public int companionPickIntervalTicks() {
-        return read(companion.pickIntervalTicks);
-    }
-
-    /**
-     * Returns the ticks apart after which two companions are no longer companions ({@code
-     * companion.apart_ticks}), 0 to 2,400,000.
-     */
-    public int companionApartTicks() {
-        return read(companion.apartTicks);
     }
 
     /**
@@ -734,67 +674,6 @@ public final class SpeciesCoreConfig {
                             "danger_fire_cost",
                             8.0,
                             "The path price of a place beside fire (BD-34).");
-            builder.pop();
-        }
-    }
-
-    /** The {@code attention} keys: the look at a newcomer of the herd. */
-    private static final class AttentionKeys {
-        private final ModConfigSpec.DoubleValue newcomerRadius;
-        private final ModConfigSpec.IntValue newcomerScanMax;
-
-        private AttentionKeys(ModConfigSpec.Builder builder) {
-            builder.push("attention");
-            newcomerRadius =
-                    builder.comment(
-                                    "How far in blocks an animal notices a newcomer that joins its",
-                                    "herd, and looks at it (D732). " + TUNED)
-                            .defineInRange("newcomer_radius", 28.0, 0.0, 48.0);
-            newcomerScanMax =
-                    builder.comment(
-                                    "The most newcomers that one animal looks for when animals",
-                                    "join its herd at once; 0 turns the looks off (D732).",
-                                    TUNED)
-                            .defineInRange("newcomer_scan_max", 8, 0, 64);
-            builder.pop();
-        }
-    }
-
-    /** The {@code companion} keys: the bond of two young animals. */
-    private static final class CompanionKeys {
-        private final ModConfigSpec.DoubleValue pickRadius;
-        private final ModConfigSpec.DoubleValue togetherRadius;
-        private final ModConfigSpec.IntValue pickCandidates;
-        private final ModConfigSpec.IntValue pickIntervalTicks;
-        private final ModConfigSpec.IntValue apartTicks;
-
-        private CompanionKeys(ModConfigSpec.Builder builder) {
-            builder.push("companion");
-            pickRadius =
-                    builder.comment(
-                                    "How far in blocks a young dinosaur looks for another young",
-                                    "one as its companion (D736). " + TUNED)
-                            .defineInRange("pick_radius", 16.0, 4.0, 48.0);
-            togetherRadius =
-                    builder.comment(
-                                    "The distance in blocks up to which a young dinosaur and its",
-                                    "companion count as together (D736). " + TUNED)
-                            .defineInRange("together_radius", 16.0, 4.0, 48.0);
-            pickCandidates =
-                    builder.comment(
-                                    "The most animals near it that a young dinosaur checks in one",
-                                    "search for a companion (D736). " + TUNED)
-                            .defineInRange("pick_candidates", 8, 1, 64);
-            pickIntervalTicks =
-                    builder.comment(
-                                    "The ticks between two searches of a young dinosaur for a",
-                                    "companion (D736). " + TUNED)
-                            .defineInRange("pick_interval_ticks", 200, 20, 2400);
-            apartTicks =
-                    builder.comment(
-                                    "The ticks that companions are apart before the bond ends",
-                                    "(24000 = one in-game day) (D736). " + TUNED)
-                            .defineInRange("apart_ticks", 24_000, 0, 2_400_000);
             builder.pop();
         }
     }

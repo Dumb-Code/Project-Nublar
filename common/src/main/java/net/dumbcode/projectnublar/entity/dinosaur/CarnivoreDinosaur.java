@@ -1,25 +1,14 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.data.CladeResolution;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.golem.AbstractGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
-import net.tslat.smartbrainlib.util.BrainUtil;
-import net.tslat.smartbrainlib.util.SensoryUtil;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 public abstract class CarnivoreDinosaur extends Dinosaur {
     /** How many times its own threat score a starving hunter counts. */
@@ -28,10 +17,6 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
     public CarnivoreDinosaur(EntityType<? extends CarnivoreDinosaur> $$0, Level $$1, int flinchAnimLength) {
         super($$0, $$1, flinchAnimLength);
 
-    }
-
-    public boolean canHuntWithPack() {
-        return this.hasGroup() && !this.isDinoBaby() && !this.isJuvanile();
     }
 
     /**
@@ -48,9 +33,9 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
      * {@inheritDoc}
      *
      * <p>Only an adult hunts, and only possible prey ({@link #isPreyKind}) that is not too strong
-     * ({@link #isStrongEnoughFor}) and not behind a fence. It never hunts its family or its group. A
-     * hunter that does not starve also spares a player that it trusts and its owner. The fence test
-     * reads each block between the two, so it comes after all the others.
+     * ({@link #isStrongEnoughFor}) and not behind a fence. It never hunts its family. A hunter that
+     * does not starve also spares a player that it trusts and its owner. The fence test reads each
+     * block between the two, so it comes after all the others.
      */
     @Override
     public boolean canTarget(LivingEntity target) {
@@ -60,7 +45,7 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
         if (this.getType() == target.getType() && !this.avoidsItsOwnSpecies(target)) {
             return false;
         }
-        if (this.isFamily(target) || this.isGroupMate(target)) {
+        if (this.isFamily(target)) {
             return false;
         }
         if (target instanceof ServerPlayer player
@@ -73,44 +58,6 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
         }
         return this.isStrongEnoughFor(target)
                 && DinoNeedsUtils.isTargetInsideEnclosure(target, this);
-    }
-
-    /** Whether a target is a member of this animal's own group. */
-    private boolean isGroupMate(LivingEntity target) {
-        if (!(target instanceof Dinosaur other)) {
-            return false;
-        }
-        @Nullable DinoGroup group = GroupManager.groupOf(this);
-        return group != null && GroupManager.groupOf(other) == group;
-    }
-
-    /**
-     * Returns the members of this hunter's group that go for its prey too: each other adult within
-     * its follow range that has no target, that nothing holds from a hunt, and that may hunt this
-     * prey itself. A member that is not hungry is one of them: the pack hunts together. It makes an
-     * entity query, so ask it only when a hunt starts.
-     *
-     * @param prey the prey of the hunt that starts
-     */
-    public List<Dinosaur> packFor(LivingEntity prey) {
-        if (!this.hasGroup()) {
-            return List.of();
-        }
-        AABB range = this.getBoundingBox().inflate(this.getAttributeValue(Attributes.FOLLOW_RANGE));
-        return this.level()
-                .getEntitiesOfClass(
-                        Dinosaur.class, range, mate -> mate != this && this.isJoinedBy(mate, prey));
-    }
-
-    private boolean isJoinedBy(Dinosaur mate, LivingEntity prey) {
-        return this.isGroupMate(mate)
-                && SensoryUtil.isInFollowRange(this, mate)
-                && mate.isAdult()
-                && !BrainUtil.hasMemory(mate, MemoryModuleType.ATTACK_TARGET)
-                && !mate.isHuntingBlocked()
-                && !HerdNeeds.isDown(mate)
-                && !mate.isInterrupted()
-                && mate.isHuntTarget(prey);
     }
 
     /**

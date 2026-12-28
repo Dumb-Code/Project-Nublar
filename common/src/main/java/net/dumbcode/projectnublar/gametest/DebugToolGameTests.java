@@ -36,8 +36,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord.Result;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecords;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
@@ -94,8 +92,8 @@ import org.jetbrains.annotations.Nullable;
  * and put them back, so each has an environment of its own; the test with growth off needs {@code
  * growth.enabled} at false for its batch. The room tests need an open sky.
  *
- * <p>The tests of the path, the spacing and the pins have an environment each, because they watch
- * that no chunk loads, switch the spacing of all herds or fill the pins of the level.
+ * <p>The tests of the path and the pins have an environment each, because they watch that no chunk
+ * loads or fill the pins of the level.
  */
 public final class DebugToolGameTests {
     private static final BlockPos MIDDLE = GrowthGameTests.MIDDLE;
@@ -260,92 +258,9 @@ public final class DebugToolGameTests {
         player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
     }
 
-    // The Debug Stick: spacing, path and ground.
-
-    /**
-     * An adult Gallimimus: the chest is 1.23 ahead of its middle and the tail tip 2.95 behind it,
-     * and it is 0.8 wide. The third number is not the length of two trunks in line, 2.73. A
-     * follower walks through open ground and then through a corridor 3 wide. A dying animal has a
-     * spacing too: it lies there for some seconds and a tester can click it.
-     */
-    public static void theSpacingMessageNamesBothSpacingsAndTheOneInUse(GameTestHelper helper) {
-        int middle = 12;
-        for (BlockPos pos : BlockPos.betweenClosed(28, FLOOR_Y, 0, 42, WALL_HEIGHT, 23)) {
-            if (Math.abs(pos.getZ() - middle) > 1) {
-                helper.setBlock(pos, Blocks.STONE);
-            }
-        }
-        LandPathGameTests.setMorning(helper);
-        List<Dinosaur> animals = new ArrayList<>();
-        for (int x : new int[] {10, 6, 3}) {
-            BlockPos place = new BlockPos(x, FLOOR_Y, middle);
-            animals.add(HerdGameTests.hatch(helper, EntityInit.GALLIMIMUS.get(), place, x));
-        }
-        Dinosaur follower = animals.get(1);
-        ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
-        holder.setShiftKeyDown(true);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            Dinosaur dying =
-                                    GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), 1);
-                            dying.setHealth(0);
-                            assertSpacing(helper, holder, dying, "tight_everywhere");
-                            assertSpacing(helper, holder, dying, "open");
-                            dying.discard();
-                            joinAndSetOff(helper, animals, new BlockPos(56, FLOOR_Y, middle));
-                        })
-                .thenWaitUntil(() -> assertIsPast(helper, follower, 14))
-                .thenExecute(() -> assertSpacing(helper, holder, follower, "tight_everywhere"))
-                // The herd walks in tight rows now, and the message tells of the rule from now on.
-                .thenExecuteAfter(
-                        SETTLE_TICKS, () -> assertSpacing(helper, holder, follower, "open"))
-                .thenWaitUntil(() -> assertIsPast(helper, follower, 34))
-                .thenExecute(() -> {
-                    assertSpacing(helper, holder, follower, "tight_everywhere");
-                    assertSpacing(helper, holder, follower, "tight");
-                    animals.forEach(Dinosaur::discard);
-                })
-                .thenSucceed();
-    }
-
-    private static void joinAndSetOff(
-            GameTestHelper helper, List<Dinosaur> animals, BlockPos goal) {
-        ServerLevel level = helper.getLevel();
-        for (int round = 0; round < 3; round++) {
-            for (Dinosaur animal : animals) {
-                new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
-            }
-        }
-        HerdScenes.assertOneHerd(helper, animals);
-        Vec3 place = Vec3.atBottomCenterOf(helper.absolutePos(goal));
-        helper.assertTrue(
-                LeaderJourney.beginRoam(animals.getFirst(), place), "the herd starts no journey");
-    }
-
     private static void assertIsPast(GameTestHelper helper, Dinosaur animal, int x) {
         double now = LandPathGameTests.relative(helper, animal).x;
         helper.assertTrue(now > x, "the animal is at " + now + " and not past " + x);
-    }
-
-    /** Switches the spacing of all herds with the stick and checks what it answers. */
-    private static void assertSpacing(
-            GameTestHelper helper, ServerPlayer holder, Dinosaur animal, String inUse) {
-        sent(holder).clear();
-        useStick(holder, animal);
-        helper.assertValueEqual(
-                messages(holder, true),
-                List.of(
-                        Component.translatable(
-                                "debug.projectnublar.spacing",
-                                "4.18",
-                                "3.80",
-                                "2.80",
-                                "2.80",
-                                Component.translatable("debug.projectnublar.spacing." + inUse))),
-                "the line above the hotbar");
     }
 
     /** The way goes to the wall, 2 blocks before the place that was asked for. */
