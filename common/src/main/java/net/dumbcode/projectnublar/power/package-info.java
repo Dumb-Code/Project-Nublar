@@ -8,6 +8,11 @@
  * after it can check every cell for a connection. It checks a missing neighbour again at the
  * heartbeat. A line in grid memory keeps its last state and sends no update.
  *
+ * <p>Networks that share a lab machine are one line. The manager keeps and saves a {@link
+ * net.dumbcode.projectnublar.power.LineRecord} for each line with a generator, so that the line
+ * still knows its generators, its lab machines and what its other users drew while a part of it is
+ * not loaded. Nothing else of a network is saved.
+ *
  * <p>This package may use other common mod packages. Blocks, block entities and machines use only
  * the leaf contracts in {@code power.api}: {@code PowerHooks} for membership and draw or supply
  * changes, {@code PowerSource} for generators, and {@code PowerConsumer} for rated endpoints. This
