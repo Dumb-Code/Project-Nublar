@@ -146,7 +146,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
 
     /** Leaves the blue contact visible in each empty socket behind the door. */
     @Override
-    protected void addHiddenBones(SequencerBlockEntity machine, Set<String> hidden) {
+    protected void addHiddenBones(SequencerBlockEntity machine, int partsMask, Set<String> hidden) {
         hidden.addAll(hiddenChipBones(machine.tier(SequencerMachine.CHIP_UPGRADE)));
     }
 

@@ -5,9 +5,10 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.client.ghost.MachineGhost;
+import net.dumbcode.projectnublar.client.ghost.MachineGhostLayer;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
-import net.dumbcode.projectnublar.client.machine.PlacementBoxes;
 import net.dumbcode.projectnublar.client.machine.WorkLoops;
 import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -27,6 +28,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 
 /**
@@ -108,8 +110,21 @@ public final class NeoForgeClientGameEvents {
         Minecraft minecraft = Minecraft.getInstance();
         ClientClock.clientTick(minecraft.level, minecraft.isPaused());
         HoverBoxOverlay.clientTick(minecraft);
-        PlacementBoxes.clientTick(minecraft);
+        MachineGhost.tick(minecraft);
         WorkLoops.clientTick(minecraft);
+    }
+
+    /**
+     * Draws the ghost of the part that a click would place ({@link MachineGhostLayer#submit}).
+     *
+     * @param event the collection of a frame's draws
+     */
+    @SubscribeEvent
+    public static void drawMachineGhost(SubmitCustomGeometryEvent event) {
+        MachineGhostLayer.submit(
+                event.getPoseStack(),
+                event.getSubmitNodeCollector(),
+                event.getLevelRenderState().cameraRenderState);
     }
 
     /**

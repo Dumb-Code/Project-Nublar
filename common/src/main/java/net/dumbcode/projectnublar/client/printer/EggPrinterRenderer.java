@@ -105,9 +105,10 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     }
 
     @Override
-    protected void addHiddenBones(EggPrinterBlockEntity machine, Set<String> hidden) {
+    protected void addHiddenBones(
+            EggPrinterBlockEntity machine, int partsMask, Set<String> hidden) {
         hidden.add("Egg");
-        if ((machine.partsMask() & (1 << EggPrinterMachine.BODY)) == 0) {
+        if ((partsMask & (1 << EggPrinterMachine.BODY)) == 0) {
             hidden.add("Door");
         }
     }

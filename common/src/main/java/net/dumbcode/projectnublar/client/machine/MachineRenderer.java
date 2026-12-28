@@ -13,6 +13,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -117,6 +118,10 @@ import org.jetbrains.annotations.Nullable;
  * have it ({@link PartBones}). During a housing fade the tint uses the translucent phase so it
  * stays on top.
  * <p>
+ * <b>Ghost.</b> {@link #submitPartGhost} draws the parts that a click would place, see-through,
+ * on the model of a machine that stands in no level. The bones of the parts that stand already
+ * draw nothing there, and keep their turns for the bones below them.
+ * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
  * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
  * display is in range. {@link #shouldRenderOffScreen} is true, so the game asks for a draw
@@ -141,7 +146,7 @@ import org.jetbrains.annotations.Nullable;
  * @param <T> the machine's master block entity class
  */
 public abstract class MachineRenderer<T extends MachineBlockEntity>
-        extends GeoBlockRenderer<T, BlockEntityRenderState> {
+        extends GeoBlockRenderer<T, BlockEntityRenderState> implements PartGhostRenderer<T> {
     /** The bones to hide in this frame: the machine's cached hidden set. */
     private static final DataTicket<String[]> HIDDEN_BONES =
             DataTicket.create("projectnublar_machine_hidden_bones", String[].class);
@@ -169,6 +174,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /** The machine's status panel, in a frame that shows it. */
     private static final DataTicket<StatusDisplay> STATUS =
             DataTicket.create("projectnublar_machine_status", StatusDisplay.class);
+    /** The look of a frame that draws only a ghost. */
+    private static final DataTicket<Ghost> GHOST =
+            DataTicket.create("projectnublar_machine_ghost", Ghost.class);
     /** The brightness of a steady glow, the default of {@link #glowBrightness}: the full mask. */
     protected static final float STEADY_GLOW = 1.0F;
     /** The glow colour that draws no glow pass ({@link #glowColour}). */
@@ -193,6 +201,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /** The glints draw over the dyed glass. */
     protected static final int GLINT_ORDER = GLASS_ORDER + 1;
     private static final int CRACK_ORDER = GLINT_ORDER + 1;
+    /** Over every pass of the machine that stands. */
+    private static final int GHOST_ORDER = CRACK_ORDER + 1;
     /** No bone to hide. */
     private static final String[] NO_BONES = new String[0];
     /**
@@ -315,10 +325,35 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * adds must depend on those alone. The set already holds the bones of the parts that are not
      * placed. The base adds nothing.
      *
-     * @param machine the machine
-     * @param hidden  the bones to hide; add to it
+     * @param machine   the machine
+     * @param partsMask the placed parts, one bit per part index
+     * @param hidden    the bones to hide; add to it
      */
-    protected void addHiddenBones(T machine, Set<String> hidden) {
+    protected void addHiddenBones(T machine, int partsMask, Set<String> hidden) {
+    }
+
+    /**
+     * Returns the names of the bones that show while some bones are hidden with all their children.
+     *
+     * @param model  the baked model
+     * @param hidden the names of the hidden bones
+     */
+    static List<String> shownBones(BakedGeoModel model, Set<String> hidden) {
+        List<String> shown = new ArrayList<>();
+        for (GeoBone bone : model.topLevelBones()) {
+            addShownBones(bone, hidden, shown);
+        }
+        return List.copyOf(shown);
+    }
+
+    private static void addShownBones(GeoBone bone, Set<String> hidden, List<String> shown) {
+        if (hidden.contains(bone.name())) {
+            return;
+        }
+        shown.add(bone.name());
+        for (GeoBone child : bone.children()) {
+            addShownBones(child, hidden, shown);
+        }
     }
 
     /**
@@ -752,7 +787,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     @Override
     public final void submitRenderTasks(RenderPassInfo<BlockEntityRenderState> pass,
             OrderedSubmitNodeCollector tasks, @Nullable RenderType renderType) {
-        if (Boolean.FALSE.equals(pass.getGeckolibData(DRAW_MODEL))) {
+        if (Boolean.FALSE.equals(pass.getGeckolibData(DRAW_MODEL))
+                || pass.getGeckolibData(GHOST) != null) {
             return;
         }
         MachineView view = pass.getGeckolibData(LIT_VIEW);
@@ -776,6 +812,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     @Override
     public final void applyRenderLayers(RenderPassInfo<BlockEntityRenderState> pass,
             SubmitNodeCollector tasks) {
+        Ghost ghost = pass.getGeckolibData(GHOST);
+        if (ghost != null) {
+            submitGhostPasses(pass, tasks, ghost);
+            return;
+        }
         boolean fullModel = !Boolean.FALSE.equals(pass.getGeckolibData(DRAW_MODEL));
         if (fullModel) {
             super.applyRenderLayers(pass, tasks);
@@ -860,6 +901,63 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         }
         if (Boolean.TRUE.equals(pass.getGeckolibData(POSED))) {
             poseBones(pass, snapshots);
+        }
+        if (view != null && view.standingBones != null) {
+            for (String bone : view.standingBones) {
+                BoneSnapshot snapshot = snapshots.get(bone).orElse(null);
+                if (snapshot != null) {
+                    snapshot.skipRender(true);
+                }
+            }
+        }
+    }
+
+    /**
+     * Draws only the parts, in the pose of rest: no contents, no screen and no panel. The build
+     * keeps its bones from its first frame, so give a new one when other parts stand.
+     */
+    @Override
+    public final void submitPartGhost(T build, Ghost ghost, PoseStack poses,
+            SubmitNodeCollector tasks, CameraRenderState camera) {
+        BlockEntityRenderState renderState = createRenderState();
+        super.extractRenderState(build, renderState, 0, camera.pos, null);
+        renderState.addGeckolibData(POSED, Boolean.TRUE);
+        addPoseData(build, renderState, 0);
+        renderState.addGeckolibData(GHOST, ghost);
+        MachineView view = view(build);
+        if (view.standingBones == null) {
+            view.standingBones = standingBones(build, ghost.standing());
+        }
+        int added = build.partsMask() & ~ghost.standing();
+        if ((added & 1 << build.definition().glassPart()) == 0) {
+            view.glassTexture = null;
+        }
+        super.submit(renderState, poses, tasks, camera);
+    }
+
+    private List<String> standingBones(T build, int standing) {
+        if (standing == 0) {
+            return List.of();
+        }
+        Set<String> hidden = hiddenBones(build.definition().parts(), standing);
+        addHiddenBones(build, standing, hidden);
+        return shownBones(GeckoLibResources.getBakedModels().getModel(this.look.model()), hidden);
+    }
+
+    private void submitGhostPasses(RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks, Ghost ghost) {
+        MachineView view = pass.getGeckolibData(LIT_VIEW);
+        if (view == null || !pass.willRender() || pass.model().isMissingno()) {
+            return;
+        }
+        // An unfinished machine is dark, so its missing part is dark too.
+        Identifier texture = baseTexture(this.look, null, null, 0);
+        view.submitLit(pass, tasks.order(GHOST_ORDER),
+                RenderTypes.entityTranslucent(ghost.tint().apply(texture)), ghost.colour());
+        if (view.glassTexture != null) {
+            view.submitLit(pass, tasks.order(GHOST_ORDER + 1),
+                    RenderTypes.entityTranslucent(ghost.tint().apply(view.glassTexture)),
+                    ghost.colour());
         }
     }
 
@@ -1106,7 +1204,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     private void rebuild(MachineView view, T machine, BlockState state) {
         Set<String> hidden = hiddenBones(machine.definition().parts(),
                 state.getValue(MachineBlock.PARTS));
-        addHiddenBones(machine, hidden);
+        addHiddenBones(machine, state.getValue(MachineBlock.PARTS), hidden);
         view.hiddenBones = hidden.toArray(NO_BONES);
         Direction facing = state.getValue(MachineBlock.FACING);
         view.box = renderBox(machine.getBlockPos(), facing);
@@ -1185,6 +1283,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private long handoverEnd = NO_HANDOVER;
         private @Nullable BlockState state;
         private String[] hiddenBones = NO_BONES;
+        /** For a ghost, the bones that stand already and draw nothing; null for a real machine. */
+        private @Nullable List<String> standingBones;
         private AABB box = EVERYWHERE;
 
         MachineView(MachineDefinition definition, Font font, BooleanSupplier slopeRule) {

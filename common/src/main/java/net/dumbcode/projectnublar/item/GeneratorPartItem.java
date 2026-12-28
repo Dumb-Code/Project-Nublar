@@ -36,6 +36,11 @@ public final class GeneratorPartItem extends Item {
         this.part = Objects.checkIndex(part, AdvancedGeneratorParts.COUNT);
     }
 
+    /** Returns the index of this part ({@link AdvancedGeneratorParts}). */
+    public int part() {
+        return part;
+    }
+
     /** Returns whether this part is already fitted. A Chassis starts a new generator. */
     public boolean isSpare(int placed) {
         return part != AdvancedGeneratorParts.CHASSIS && (placed & (1 << part)) != 0;

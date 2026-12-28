@@ -4,6 +4,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
+import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells.Cell;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -46,10 +47,13 @@ public final class AdvancedGeneratorItem extends BlockItem {
         }
         BlockState base = baseState(context);
         List<Cell> cells = placementCells(context, base);
+        Level level = context.getLevel();
         if (!PlacementCells.canPlace(cells)) {
+            if (level.isClientSide()) {
+                MachinePartItem.markBlocked(cells);
+            }
             return InteractionResult.FAIL;
         }
-        Level level = context.getLevel();
         if (!level.isClientSide()) {
             BlockPos core = cells.getFirst().pos();
             // The core must stand before a neighbour update can reach the first part.
@@ -73,7 +77,8 @@ public final class AdvancedGeneratorItem extends BlockItem {
         return placementCells(context, baseState(context));
     }
 
-    private static BlockState baseState(BlockPlaceContext context) {
+    /** Returns the state of the core that the Chassis or assembled item would place. */
+    public static BlockState baseState(BlockPlaceContext context) {
         BlockState base =
                 BlockInit.ADVANCED_GENERATOR
                         .get()

@@ -604,7 +604,7 @@ public class MachineBlock extends BaseEntityBlock {
      * @param newPartsMask the parts mask with the new part
      * @return true when the added space holds no such entity
      */
-    boolean isUnobstructed(Level level, BlockPos masterPos, BlockState masterState,
+    public boolean isUnobstructed(Level level, BlockPos masterPos, BlockState masterState,
             int newPartsMask) {
         Direction facing = masterState.getValue(FACING);
         // Cell 0's shape is the whole machine's shape, relative to the master cell.

@@ -4,13 +4,13 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.client.ghost.MachineGhost;
 import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.Pictures.Pixel;
@@ -40,8 +40,9 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The lab's blocks in the hands of a survival player: the cracks of mining, the boxes that show the
- * room of a machine, and the colour on a map (F1.14 scene S1; audits 180, 609 and 754).
+ * The lab's blocks in the hands of a survival player: the cracks of mining, the boxes that show
+ * what is in the way of a machine, and the colour on a map (F1.14 scene S1; audits 180, 609 and
+ * 754).
  *
  * <ul>
  *   <li>The player holds the left button on a side cell of an idle Sequencer, of one that works, of
@@ -51,8 +52,8 @@ import org.lwjgl.glfw.GLFW;
  *       f114_cracks_<name>_stopped}, after the button is up, shows the clean model again. When the
  *       block breaks, no cracks stay.
  *   <li>The player holds the first part of the advanced generator with one stone in its place, in
- *       each of the four directions. {@code f114_boxes_<direction>}: one red box at the stone, seen
- *       through it, and green boxes round the other 15 blocks of the place. {@code
+ *       each of the four directions, and clicks. {@code f114_boxes_<direction>}: the ghost of the
+ *       chassis is red, and one red box is at the stone, seen through it. {@code
  *       f114_boxes_assembled}: the same with the finished generator in the hand.
  *   <li>A click with a Processor Base beside a wall. {@code f114_boxes_wall}: six red boxes at the
  *       blocks of the wall that stand in the machine's place, no green box and no machine. They go
@@ -83,10 +84,9 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
 
     private static final int CRACK_SLACK = 8;
 
-    /** The two line colours of the boxes ({@code PlacementBoxes}). */
-    private static final int FREE_COLOUR = 0xFF55FF55;
-
+    /** The line colour of the boxes ({@code PlacementBoxes}). */
     private static final int BLOCKED_COLOUR = 0xFFFF5555;
+
     private static final int LINE_SLACK = 40;
     private static final int LEAST_LINE_PIXELS = 30;
     private static final long SHOWN_MILLIS = 3_000;
@@ -335,7 +335,9 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
         site.scene.input.give(Map.of());
         site.context.waitTicks(SETTLE_TICKS);
         site.context.runOnClient(client ->
-                require(boxes(client).isEmpty(), "An empty hand shows boxes: " + boxes(client)));
+                require(
+                        MachineGhost.shown() == null,
+                        "An empty hand shows " + MachineGhost.shown()));
     }
 
     private static void showTheRoom(Site site, ItemStack held, Direction direction, String name) {
@@ -351,41 +353,25 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
                 PLACE.below(),
                 Direction.UP);
         site.context.waitTicks(SETTLE_TICKS);
-        Map<BlockPos, Integer> expected = new HashMap<>();
-        for (int cell = 0; cell < AdvancedGeneratorCells.CELLS; cell++) {
-            BlockPos pos = AdvancedGeneratorCells.cellPos(PLACE, direction, cell);
-            expected.put(pos, pos.equals(stone) ? BLOCKED_COLOUR : FREE_COLOUR);
-        }
-        Map<BlockPos, Integer> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
-        require(shown.equals(expected), name + " shows " + shown + ", not " + expected);
-        Path picture = site.still(name);
-        requireLines(picture, FREE_COLOUR);
-        requireLines(picture, BLOCKED_COLOUR);
-        site.scene.processor.scene.place(stone, Blocks.AIR);
-    }
-
-    private static void clickBesideAWall(Site site) {
-        PlayerInput input = site.scene.input;
-        // The Processor's place reaches west, south and up from the clicked block.
-        Map<BlockPos, Integer> wall = new HashMap<>();
-        for (BlockPos pos : BlockPos.betweenClosed(WALLED.west(), WALLED.west().south().above(2))) {
-            wall.put(pos.immutable(), BLOCKED_COLOUR);
-        }
-        wall.keySet().forEach(pos -> site.scene.processor.scene.place(pos, Blocks.STONE));
-        ItemStack base = new ItemStack(BlockInit.PROCESSOR_MACHINE.partItems().getFirst().get());
-        input.gameMode(GameType.SURVIVAL);
-        input.give(Map.of(0, base));
-        input.select(0);
-        input.aim(Vec3.atBottomCenterOf(WALLED).add(0, 0, -2.5), WALLED.below(), Direction.UP);
-        site.context.runOnClient(client ->
-                require(boxes(client).isEmpty(), "Boxes before the click: " + boxes(client)));
+        var expected = new MachineGhost.Shown(PLACE, direction, 0, true);
+        site.context.runOnClient(client -> {
+            require(
+                    expected.equals(MachineGhost.shown()),
+                    name + " shows " + MachineGhost.shown() + ", not " + expected);
+            require(boxes(client).isEmpty(), "Boxes before the click: " + boxes(client));
+        });
         long clicked = Util.getMillis();
         input.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
         input.sync();
-        Map<BlockPos, Integer> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
-        require(shown.equals(wall), "The click beside the wall shows " + shown + ", not " + wall);
-        requireLines(site.still("f114_boxes_wall"), BLOCKED_COLOUR);
+        Set<BlockPos> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
+        require(shown.equals(Set.of(stone)), name + " shows boxes at " + shown + ", not " + stone);
+        requireLines(site.still(name));
+        waitUntilGone(site, clicked);
+        site.scene.processor.scene.place(stone, Blocks.AIR);
+    }
 
+    /** Waits until the boxes of a click go, and requires that they showed for 3 seconds. */
+    private static void waitUntilGone(Site site, long clicked) {
         long last = Util.getMillis();
         while (last - clicked <= SHOWN_MILLIS + MILLIS_SLACK
                 && !site.context.computeOnClient(client -> boxes(client).isEmpty())) {
@@ -396,6 +382,30 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
         require(
                 Math.abs(shownMillis - SHOWN_MILLIS) <= MILLIS_SLACK,
                 "The red boxes showed for " + shownMillis + " ms");
+    }
+
+    private static void clickBesideAWall(Site site) {
+        PlayerInput input = site.scene.input;
+        // The Processor's place reaches west, south and up from the clicked block.
+        Set<BlockPos> wall = new HashSet<>();
+        for (BlockPos pos : BlockPos.betweenClosed(WALLED.west(), WALLED.west().south().above(2))) {
+            wall.add(pos.immutable());
+        }
+        wall.forEach(pos -> site.scene.processor.scene.place(pos, Blocks.STONE));
+        ItemStack base = new ItemStack(BlockInit.PROCESSOR_MACHINE.partItems().getFirst().get());
+        input.gameMode(GameType.SURVIVAL);
+        input.give(Map.of(0, base));
+        input.select(0);
+        input.aim(Vec3.atBottomCenterOf(WALLED).add(0, 0, -2.5), WALLED.below(), Direction.UP);
+        site.context.runOnClient(client ->
+                require(boxes(client).isEmpty(), "Boxes before the click: " + boxes(client)));
+        long clicked = Util.getMillis();
+        input.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        input.sync();
+        Set<BlockPos> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
+        require(shown.equals(wall), "The click beside the wall shows " + shown + ", not " + wall);
+        requireLines(site.still("f114_boxes_wall"));
+        waitUntilGone(site, clicked);
         require(
                 ItemStack.matches(input.stack(0), base),
                 "The click that failed took the item: " + input.stack(0));
@@ -403,43 +413,31 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
                 require(level.getBlockState(WALLED).isAir(), "A machine stands in the wall"));
     }
 
-    /**
-     * Returns the block and the line colour of each box that the client drew in its last tick.
-     * Client thread only.
-     */
-    private static Map<BlockPos, Integer> boxes(Minecraft client) {
-        Map<BlockPos, Integer> boxes = new HashMap<>();
+    /** Returns the blocks with a red box in the client's last tick. Client thread only. */
+    private static Set<BlockPos> boxes(Minecraft client) {
+        Set<BlockPos> boxes = new HashSet<>();
         for (var gizmo : client.getPerTickGizmos()) {
-            if (!(gizmo.gizmo() instanceof CuboidGizmo box)) {
-                continue;
+            if (gizmo.gizmo() instanceof CuboidGizmo box
+                    && box.style().stroke() == BLOCKED_COLOUR) {
+                BlockPos pos = BlockPos.containing(box.aabb().getCenter());
+                boxes.add(pos);
+                require(gizmo.isAlwaysOnTop(), "The box does not show through its block: " + pos);
             }
-            int colour = box.style().stroke();
-            if (colour != FREE_COLOUR && colour != BLOCKED_COLOUR) {
-                continue;
-            }
-            BlockPos pos = BlockPos.containing(box.aabb().getCenter());
-            Integer other = boxes.put(pos, colour);
-            require(other == null || other == colour, "A red and a green box at " + pos);
-            require(
-                    gizmo.isAlwaysOnTop() == (colour == BLOCKED_COLOUR),
-                    "Only a red box shows through its block: " + pos);
         }
         return boxes;
     }
 
-    private static void requireLines(Path picture, int colour) {
+    private static void requireLines(Path picture) {
         BufferedImage image = Pictures.read(picture);
         int found = 0;
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                if (!Pictures.differs(image.getRGB(x, y), colour, LINE_SLACK)) {
+                if (!Pictures.differs(image.getRGB(x, y), BLOCKED_COLOUR, LINE_SLACK)) {
                     found++;
                 }
             }
         }
-        require(
-                found >= LEAST_LINE_PIXELS,
-                picture + " has " + found + " pixels of the colour " + Integer.toHexString(colour));
+        require(found >= LEAST_LINE_PIXELS, picture + " has " + found + " pixels of the red lines");
     }
 
     // The map (audit 754).

@@ -84,7 +84,7 @@ public class MachinePartItem extends Item {
     }
 
     /** Returns the part's index in the machine's definition; 0 is the base, which places it. */
-    int part() {
+    public int part() {
         return this.part;
     }
 
@@ -127,6 +127,48 @@ public class MachinePartItem extends Item {
     }
 
     /**
+     * Where a machine goes, and whether it fits there.
+     *
+     * @param master the master cell
+     * @param state  the state of the master
+     * @param cells  every cell, the master first
+     * @param shape  the collision shape of the placed parts, in the world
+     * @param fits   true when every cell is free and no entity stands in the shape
+     */
+    public record Placement(BlockPos master, BlockState state, List<Cell> cells, VoxelShape shape,
+            boolean fits) {}
+
+    /**
+     * Returns where a use of the base part on a top face would put its machine, and whether it
+     * fits. It changes nothing, on either side.
+     */
+    public Placement basePlacement(UseOnContext context) {
+        return placement(context, machine(), BASE_ONLY);
+    }
+
+    private static Placement placement(UseOnContext context, MachineBlock master, int partsMask) {
+        BlockPlaceContext place = new BlockPlaceContext(context);
+        Level level = context.getLevel();
+        BlockPos masterPos = place.getClickedPos();
+        Direction facing = place.getHorizontalDirection().getOpposite();
+        BlockState masterState = master.defaultBlockState()
+                .setValue(MachineBlock.FACING, facing)
+                .setValue(MachineBlock.PARTS, partsMask);
+        List<Cell> cells = PlacementCells.check(master.definition().cellCount(),
+                cell -> master.cellPos(masterPos, facing, cell),
+                (cell, pos) -> PlacementCells.isFree(level, pos));
+        VoxelShape shape = masterState.getCollisionShape(level, masterPos, collisionContext(context))
+                .move(masterPos);
+        return new Placement(masterPos, masterState, cells, shape,
+                PlacementCells.canPlace(cells, shape, whole -> level.isUnobstructed(null, whole)));
+    }
+
+    /** Marks the cells that are in the way of a build that did not fit. Call on the client only. */
+    public static void markBlocked(List<Cell> cells) {
+        clientBlocked.accept(cells);
+    }
+
+    /**
      * Places the master and the part cells of a machine, as {@code MultiBlockItem.placeBlock}
      * places a multiblock: only on a top face, and only when every cell can be replaced. The
      * machine faces the player. On the server it plays the block's place sound and then calls
@@ -144,29 +186,22 @@ public class MachinePartItem extends Item {
         if (context.getClickedFace() != Direction.UP) {
             return InteractionResult.FAIL;
         }
-        BlockPlaceContext place = new BlockPlaceContext(context);
         Level level = context.getLevel();
-        BlockPos masterPos = place.getClickedPos();
-        Direction facing = place.getHorizontalDirection().getOpposite();
-        BlockState masterState = master.defaultBlockState()
-                .setValue(MachineBlock.FACING, facing)
-                .setValue(MachineBlock.PARTS, partsMask);
-        List<Cell> cells = PlacementCells.check(master.definition().cellCount(),
-                cell -> master.cellPos(masterPos, facing, cell),
-                (cell, pos) -> PlacementCells.isFree(level, pos));
-        VoxelShape shape = masterState.getCollisionShape(level, masterPos, collisionContext(context))
-                .move(masterPos);
-        if (!PlacementCells.canPlace(cells, shape, whole -> level.isUnobstructed(null, whole))) {
+        Placement placement = placement(context, master, partsMask);
+        List<Cell> cells = placement.cells();
+        if (!placement.fits()) {
             if (level.isClientSide()) {
-                clientBlocked.accept(PlacementCells.blocked(level, cells, shape));
+                markBlocked(PlacementCells.blocked(level, cells, placement.shape()));
             }
             return InteractionResult.FAIL;
         }
         if (!level.isClientSide()) {
+            BlockPos masterPos = placement.master();
+            BlockState masterState = placement.state();
             // The master first: a part cell placed before it would find no master and leave.
             level.setBlock(masterPos, masterState, Block.UPDATE_ALL_IMMEDIATE);
             BlockState cellState = master.registration().partBlock().get().defaultBlockState()
-                    .setValue(MachinePartBlock.FACING, facing);
+                    .setValue(MachinePartBlock.FACING, masterState.getValue(MachineBlock.FACING));
             for (int cell = 1; cell < cells.size(); cell++) {
                 level.setBlock(cells.get(cell).pos(),
                         cellState.setValue(MachinePartBlock.CELL, cell),

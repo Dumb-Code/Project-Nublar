@@ -98,7 +98,7 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
     }
 
     @Override
-    protected void addHiddenBones(ProcessorBlockEntity machine, Set<String> hidden) {
+    protected void addHiddenBones(ProcessorBlockEntity machine, int partsMask, Set<String> hidden) {
         hidden.addAll(hiddenTankBones(machine.tier(ProcessorMachine.TANK_UPGRADE)));
     }
 
