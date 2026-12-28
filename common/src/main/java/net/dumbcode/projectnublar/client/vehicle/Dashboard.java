@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.vehicle;
 
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleRadio;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
@@ -243,7 +244,7 @@ final class Dashboard {
             winch = winchOf(vehicle);
             cable = VehicleWinch.cableLength(vehicle);
             longestCable = vehicle.kind().handling().extras().winchRange();
-            stalled = isStalled();
+            stalled = VehicleTerrain.isStalled(vehicle);
             readSong(vehicle);
         }
 
@@ -268,11 +269,6 @@ final class Dashboard {
                 JukeboxSong found = playing == null ? null : VehicleRadio.song(vehicle);
                 song = found == null ? null : found.description();
             }
-        }
-
-        /** Returns whether deep water has stopped the engine: no water does that. */
-        private static boolean isStalled() {
-            return false;
         }
     }
 }

@@ -12,7 +12,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public interface ParkVehicle {
 
-    /** Returns whether the engine runs: a player sits behind the wheel. */
+    /**
+     * Returns whether the engine runs: a player sits behind the wheel, and no deep water has
+     * stopped it.
+     */
     boolean isEngineOn();
 
     /**
@@ -29,7 +32,8 @@ public interface ParkVehicle {
     double topSpeedBlocksPerSecond();
 
     /**
-     * Shoves a vehicle that has no driver, as a ram does. A wall stops it. Server side.
+     * Shoves a vehicle that has no driver, as a ram does. A wall stops it, and one that stands in
+     * water three blocks deep does not move. Server side.
      *
      * @param push the way of the shove, in blocks
      */

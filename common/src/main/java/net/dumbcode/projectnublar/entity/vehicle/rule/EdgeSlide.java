@@ -37,6 +37,9 @@ public final class EdgeSlide {
      */
     private static final int TICKS_WITHOUT_RUB = 12;
 
+    /** The speed of the longest slide in its last tick, in blocks per tick. */
+    static final double FASTEST = START + (TICKS_WITHOUT_RUB - 1) * GAIN;
+
     /** A car that rubs on the blocks keeps this share of its own speed in each tick. */
     private static final double RUB = 0.8;
 

@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleDriverLink;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
@@ -57,6 +58,9 @@ public final class VehicleContactGameTests {
     private static final double JEEP_HALF_WIDTH = 1.47;
     private static final double TRUCK_TAIL = 10.04;
     private static final double HALF_PLAYER = 0.3;
+
+    /** The variation of the Jeep whose roof is closed. */
+    private static final int SOFT_TOP = 2;
 
     private static final double EXACT = 1.0E-4;
     private static final double NEAR = 0.05;
@@ -620,6 +624,50 @@ public final class VehicleContactGameTests {
                 .thenSucceed();
     }
 
+    /** The way out to the east is only one block higher, so a push would bring both Jeeps to it. */
+    public static void aStalledEmptyJeepIsNotPushedByAJeepOrABrachiosaurus(GameTestHelper helper) {
+        WaterScene scene = new WaterScene(helper, true);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        200,
+                        () -> {
+                            helper.assertTrue(
+                                    VehicleTerrain.isStalled(scene.beforeTheJeep.vehicle)
+                                            && VehicleTerrain.isStalled(
+                                                    scene.beforeTheAnimal.vehicle),
+                                    "they do not stall");
+                            helper.assertTrue(scene.pusher.isEngineOn(), "the pusher stalled");
+                            assertNear(
+                                    helper,
+                                    scene.beforeTheJeep.vehicle.getX() - scene.pusher.getX(),
+                                    JEEP_NOSE + JEEP_TAIL,
+                                    0.1,
+                                    "the way between the two Jeeps");
+                            assertStays(
+                                    helper,
+                                    scene.beforeTheJeep.vehicle,
+                                    scene.beforeTheJeep.startPlace);
+                            assertStays(
+                                    helper,
+                                    scene.beforeTheAnimal.vehicle,
+                                    scene.beforeTheAnimal.startPlace);
+                        })
+                .thenSucceed();
+    }
+
+    /** The same two pushes with the same water, but on a bottom that is one block higher. */
+    public static void anEmptyJeepInWaterTwoDeepIsPushedAsBefore(GameTestHelper helper) {
+        WaterScene scene = new WaterScene(helper, false);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(
+                    scene.beforeTheJeep.way() > 3.0,
+                    "before the other Jeep it went " + scene.beforeTheJeep.way());
+            helper.assertTrue(
+                    scene.beforeTheAnimal.way() > 3.0,
+                    "before the animal it went " + scene.beforeTheAnimal.way());
+        });
+    }
+
     /** Puts an animal with no AI to the west of a vehicle, with the motion of a walk. */
     private static void standBefore(VehicleEntity vehicle, Mob animal, double gap) {
         animal.setPos(
@@ -659,10 +707,56 @@ public final class VehicleContactGameTests {
         }
     }
 
+    /**
+     * Two troughs from west to east with water two blocks deep. In each an empty Jeep stands: one
+     * with another Jeep behind it that holds its gas, the other with its side to a Brachiosaurus
+     * that keeps walking against it.
+     */
+    private static final class WaterScene {
+        private static final double LEDGE = 2.0;
+
+        private final VehicleEntity pusher;
+        private final Track beforeTheJeep;
+        private final Track beforeTheAnimal;
+
+        /**
+         * @param isDeep whether the two empty Jeeps stand in a pit that is one block deeper
+         */
+        private WaterScene(GameTestHelper helper, boolean isDeep) {
+            VehicleTerrainGameTests.fill(helper, 8, 1, 2, 54, 3, 22, Blocks.STONE);
+            for (int[] rows : new int[][] {{4, 10}, {13, 20}}) {
+                VehicleTerrainGameTests.fill(helper, 10, 2, rows[0], 52, 3, rows[1], Blocks.WATER);
+                if (isDeep) {
+                    VehicleTerrainGameTests.fill(
+                            helper, 21, 1, rows[0], 28, 1, rows[1], Blocks.WATER);
+                }
+            }
+            double bottom = isDeep ? LEDGE - 1.0 : LEDGE;
+            VehicleEntity north = jeepAt(helper, 24.5, bottom, 7.5, EAST);
+            // The open body would be a step of less than a block for the Jeep on the ledge.
+            north.setVariation(SOFT_TOP);
+            beforeTheJeep = new Track(helper, north);
+            pusher = jeepAt(helper, 16.5, LEDGE, 7.5, EAST);
+            VehicleTestRig.mockDriver(helper, pusher);
+            VehicleTestRig.hold(pusher, CarInput.GAS);
+
+            VehicleEntity south = jeepAt(helper, 24.5, bottom, 17.0, SOUTH);
+            beforeTheAnimal = new Track(helper, south);
+            Mob animal = adult(helper, EntityInit.BRACHIOSAURUS.get(), 5.5, 17.0);
+            helper.onEachTick(() -> standBefore(south, animal, 0.5));
+        }
+
+        private static VehicleEntity jeepAt(
+                GameTestHelper helper, double x, double y, double z, float yaw) {
+            return VehicleTerrainGameTests.vehicle(helper, VehicleKind.JEEP, x, y, z, yaw);
+        }
+    }
+
     /** Follows a vehicle to the east from the time at which it was built. */
     private static final class Track {
         private final GameTestHelper helper;
         private final VehicleEntity vehicle;
+        private final Vec3 startPlace;
         private final double start;
         private double last;
         private double longestStep;
@@ -671,6 +765,7 @@ public final class VehicleContactGameTests {
         private Track(GameTestHelper helper, VehicleEntity vehicle) {
             this.helper = helper;
             this.vehicle = vehicle;
+            startPlace = vehicle.position();
             start = vehicle.getX();
             last = start;
             helper.onEachTick(this::watch);

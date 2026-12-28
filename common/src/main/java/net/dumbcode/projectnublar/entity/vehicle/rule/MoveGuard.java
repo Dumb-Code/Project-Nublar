@@ -107,6 +107,28 @@ public final class MoveGuard {
     }
 
     /**
+     * Returns the highest speed that the server takes from a car that slides off an edge. It needs
+     * no engine for that ({@link EdgeSlide}).
+     *
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedOffAnEdge() {
+        return SLACK * EdgeSlide.FASTEST * TICKS_PER_SECOND;
+    }
+
+    /**
+     * Returns the highest speed that the server takes one tick later from a car whose engine deep
+     * water has stopped. The water takes its speed, on the ground and above it, so the limit comes
+     * down as fast. It goes up at once.
+     *
+     * @param before the highest speed now, in blocks per second
+     * @param limit the highest speed at which something else than the engine moves the car
+     */
+    public static double nextGuardSpeedInAStall(double before, double limit) {
+        return Math.max(limit, before - CarModel.WATER_DRAG / TICKS_PER_SECOND);
+    }
+
+    /**
      * Returns the highest speed that the server takes one tick later. A car that comes out of the
      * water, or whose top speed a server owner has just lowered, keeps its speed for a while: it
      * rolls out, or loses a little more with the gas held, and in the air it loses nothing. So the

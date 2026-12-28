@@ -147,7 +147,7 @@ public final class CarModel {
      * The speed that deep water takes from a car that is too fast for it, in blocks per second each
      * second, whatever key is held.
      */
-    private static final double WATER_DRAG = 20.0;
+    static final double WATER_DRAG = 20.0;
 
     /**
      * A ramp that throws a car up by less than this, in blocks per tick, does not lift it off: the

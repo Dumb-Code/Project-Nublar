@@ -901,10 +901,6 @@ public final class VehicleTestInit {
                 "onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts",
                 VehicleTerrainGameTests::onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts);
         test(
-                "inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank",
-                VehicleTerrainGameTests
-                        ::inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank);
-        test(
                 "aConnectedJeepAtSpeedBreaksNaturalLeavesAndVinesAndStopsAtTheLog",
                 VehicleTerrainGameTests
                         ::aConnectedJeepAtSpeedBreaksNaturalLeavesAndVinesAndStopsAtTheLog);

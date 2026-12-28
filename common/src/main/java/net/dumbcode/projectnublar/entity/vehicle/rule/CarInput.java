@@ -62,4 +62,16 @@ public record CarInput(boolean gas, boolean brake, int steer, boolean handbrake)
     public static CarInput ofBits(int held) {
         return BY_BITS[held & (COMBINATIONS - 1)];
     }
+
+    /**
+     * Returns the same keys with neither the gas nor the brake: what is left to the driver of a car
+     * whose engine has stalled. It makes no new object.
+     */
+    public CarInput withoutPedals() {
+        int held = handbrake ? HANDBRAKE : 0;
+        if (steer != 0) {
+            held |= steer > 0 ? LEFT : RIGHT;
+        }
+        return ofBits(held);
+    }
 }

@@ -750,12 +750,30 @@ public final class VehicleMoveCheck {
             return highest;
         }
 
+        /**
+         * Returns the highest speed that the guard takes from a vehicle whose engine has stalled:
+         * that of its cable or of a slide off an edge, and else none. The hook alone is enough for
+         * the cable, because the news of the gas and the first move of the pull come together. A
+         * client can also go on for a while with a cable that has let go.
+         */
+        private double guardSpeedInAStall(VehicleEntity vehicle) {
+            boolean hasCable = cableTicks > 0 || vehicle.winchBlock() != null;
+            double highest = hasCable ? MoveGuard.guardSpeedOnTheCable(handling) : 0.0;
+            return slideMoves > 0 ? Math.max(highest, MoveGuard.guardSpeedOffAnEdge()) : highest;
+        }
+
         /** Adds what one server tick gives, up to the most that the server saves up. */
         private void fill(VehicleEntity vehicle) {
             readHandling(vehicle);
             guardSpeed =
-                    MoveGuard.nextGuardSpeed(
-                            guardSpeed, guardSpeedHere(vehicle), handling, vehicle.onGround());
+                    VehicleTerrain.isStalled(vehicle)
+                            ? MoveGuard.nextGuardSpeedInAStall(
+                                    guardSpeed, guardSpeedInAStall(vehicle))
+                            : MoveGuard.nextGuardSpeed(
+                                    guardSpeed,
+                                    guardSpeedHere(vehicle),
+                                    handling,
+                                    vehicle.onGround());
             MinecraftServer server = vehicle.level().getServer();
             double ticks =
                     server == null
@@ -764,7 +782,7 @@ public final class VehicleMoveCheck {
                                     server.getCurrentSmoothedTickTime(),
                                     server.tickRateManager().millisecondsPerTick());
             int saved = NublarConfig.vehicles().serverCheckBudgetTicks();
-            double way = setBackInTheAir ? wayFromRest : wayPerTick();
+            double way = setBackInTheAir ? Math.min(wayFromRest, wayPerTick()) : wayPerTick();
             wayLeft = Math.min(wayLeft + ticks * way, saved * way);
             turnLeft = Math.min(turnLeft + ticks * turnPerTick, saved * turnPerTick);
         }
@@ -781,7 +799,8 @@ public final class VehicleMoveCheck {
             double wayZ = rearWayZ(vehicle, to, yaw);
             double way = Math.sqrt(wayX * wayX + wayZ * wayZ);
             if (ownsTheWorld) {
-                return way <= NublarConfig.vehicles().serverCheckBudgetTicks() * wayPerTick();
+                int budget = NublarConfig.vehicles().serverCheckBudgetTicks();
+                return way <= budget * wayPerTick() + ROUNDING;
             }
             double turn = Math.abs(Mth.wrapDegrees(yaw - vehicle.getYRot()));
             boolean enough = way <= wayLeft + ROUNDING && turn <= turnLeft + ROUNDING;

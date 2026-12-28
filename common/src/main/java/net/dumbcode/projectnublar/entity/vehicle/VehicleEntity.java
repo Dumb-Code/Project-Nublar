@@ -517,7 +517,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     @Override
     public boolean isEngineOn() {
-        return driver() != null;
+        return driver() != null && !VehicleTerrain.isStalled(this);
     }
 
     @Override
@@ -735,6 +735,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             carFacesYaw = true;
             car.faceYaw(getYRot());
         }
+        VehicleTerrain.tickWater(this);
         if (!client) {
             tickServerRules();
         }

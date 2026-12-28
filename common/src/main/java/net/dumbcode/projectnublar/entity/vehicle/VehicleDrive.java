@@ -446,11 +446,14 @@ public final class VehicleDrive {
         if (puller != null) {
             WinchRule.tighten(car.winch);
         }
-        CarModel.step(
-                car,
+        CarInput keys =
                 puller == null
                         ? WinchRule.keys(car.winch, car, input)
-                        : WinchRule.dragKeys(car, input),
+                        : WinchRule.dragKeys(car, input);
+        CarModel.step(
+                car,
+                // The cable still gets the keys that the driver holds.
+                VehicleTerrain.isStalled(vehicle) ? keys.withoutPedals() : keys,
                 handling,
                 spec.wheelbase(),
                 ground.speed,

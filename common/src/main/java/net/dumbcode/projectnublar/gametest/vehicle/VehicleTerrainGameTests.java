@@ -39,7 +39,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The GameTests of the ground under a vehicle (F4.3): kinds of ground, water, leaves, ramps, falls
- * and landings. {@link VehicleEdgeGameTests} drives over the side edges of ramps.
+ * and landings. {@link VehicleEdgeGameTests} drives over the side edges of ramps, and {@link
+ * VehicleWaterGameTests} into water of two blocks and more.
  *
  * <p>The long arena is 64 blocks from west to east and 24 wide, with a wall round it and a floor at
  * height 1. A car starts with a set speed, because the arena is too short to get fast in it. The
@@ -214,63 +215,6 @@ public final class VehicleTerrainGameTests {
         VehicleTerrain.ground(vehicle, factors);
         helper.assertValueEqual(factors.brake, 1.0, "the brake on the grass of " + who);
         vehicle.discard();
-    }
-
-    // ---- Deep water ----
-
-    /**
-     * A pool of 7 blocks. Its bottom rises to the shore by one block in two, and the bank stands
-     * one block above the last step. The driver has a client, so the server's guard must take every
-     * move of a car that sinks slowly.
-     */
-    public static void inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank(
-            GameTestHelper helper) {
-        int bank = 8;
-        // A trough from north to south between two walls, filled to one block below the bank.
-        fill(helper, 1, 1, 8, LAST_X, bank, 17, Blocks.STONE);
-        for (int x = 14; x < 50; x++) {
-            int bottom = Math.max(0, bank - 1 - (49 - x) / 2);
-            fill(helper, x, bottom + 1, 9, x, bank, 16, Blocks.AIR);
-            fill(helper, x, bottom + 1, 9, x, bank - 1, 16, Blocks.WATER);
-        }
-        VehicleEntity jeep = vehicle(helper, VehicleKind.JEEP, 7.5, bank + 1.0, 13.0, EAST);
-        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
-        double[] lowest = {100.0};
-        double[] deepest = new double[1];
-        double[] fastest = new double[1];
-        helper.startSequence()
-                .thenExecuteAfter(START_TICKS, () -> driver.rollAt(10.0))
-                .thenWaitUntil(() -> {
-                    double before = place(helper, jeep).y;
-                    // It rolls off the bank at about 6 blocks per second, so the pool is long
-                    // enough to sink to its bottom.
-                    int keys = before > bank + 0.5 && lowest[0] > bank ? 0 : CarInput.GAS;
-                    Vec3 way = driver.honestTicks(keys, 1);
-                    double y = place(helper, jeep).y;
-                    lowest[0] = Math.min(lowest[0], y);
-                    if (y < bank - 3.0 && !jeep.onGround()) {
-                        deepest[0] = Math.max(deepest[0], before - y);
-                    }
-                    if (jeep.onGround() && y < bank - 1.5) {
-                        fastest[0] = Math.max(fastest[0], way.horizontalDistance() * 20.0);
-                    }
-                    helper.assertTrue(
-                            place(helper, jeep).x > 53.0 && jeep.onGround(),
-                            "it is not on the shore yet: " + place(helper, jeep));
-                })
-                .thenExecute(() -> {
-                    assertNeverSetBack(helper, driver);
-                    assertHeight(helper, jeep, bank + 1.0);
-                    helper.assertTrue(lowest[0] < 2.01, "it only sank to " + lowest[0]);
-                    // It sinks by a tenth of a block per tick; the last step of a fall is less.
-                    helper.assertTrue(
-                            deepest[0] < 0.2 && deepest[0] > 0.09,
-                            "it sank by " + deepest[0] + " in one tick");
-                    helper.assertTrue(
-                            fastest[0] < 4.31 && fastest[0] > 3.8,
-                            "on the bottom it drove " + fastest[0]);
-                })
-                .thenSucceed();
     }
 
     // ---- Leaves and vines ----
