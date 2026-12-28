@@ -224,7 +224,11 @@ public record SkinProfile(
                     species.adultStepHeightBlocks(),
                     species.pathNodeCap(),
                     species.leaves(),
-                    species.breaksLogsOnCharge());
+                    species.breaksLogsOnCharge(),
+                    species.pace(),
+                    species.heights(),
+                    species.gait(),
+                    species.options());
         }
     }
 

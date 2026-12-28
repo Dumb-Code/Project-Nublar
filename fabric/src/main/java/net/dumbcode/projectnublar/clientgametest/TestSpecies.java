@@ -120,8 +120,11 @@ final class TestSpecies {
                         base.adultHeightBlocks() * heightFactor,
                         base.walkSpeed(),
                         base.runSpeed(),
+                        base.ambleSpeed(),
                         base.turnRateDegrees(),
-                        base.hatchlingTurnRateDegrees());
+                        base.hatchlingTurnRateDegrees(),
+                        base.gait(),
+                        base.gaitByModel());
         return new SkinSet(
                 id,
                 textureSet,

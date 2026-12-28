@@ -2525,6 +2525,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The own ground speed of each species (F2.1), registered by GameTestInit.
             new TestEntry("eachadultwalksatitsownspeed", WalkScenes.TRACK, 760,
                     environment("eachadultwalksatitsownspeed"), true, true),
+            new TestEntry("anadultmovesatitsstrollpace", WalkScenes.TRACK, 1500,
+                    environment("anadultmovesatitsstrollpace"), true, true),
             new TestEntry("apathwalkofaslowanimalgetsitsfloor", WalkScenes.TRACK, 80,
                     environment("apathwalkofaslowanimalgetsitsfloor"), true, true),
             growthTest("astoponapathisnotliftedtothefloor", 20),

@@ -90,7 +90,7 @@
     }
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1103 (the growth from which it breaks them) and D1105 (only while it runs or charges). breaks_logs_on_charge: F2.2, one of the three heavy species.",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1103 (the growth from which it breaks them) and D1105 (only while it runs or charges). breaks_logs_on_charge: F2.2, one of the three heavy species. pace, heights, gait: the F2.2 design, an adult as the lead approved it on 2026-12-27; speeds in blocks per second, lengths in blocks, a shift of 1 is one step cycle. pace.calm_half_turn_seconds: on the smallest circle. heights.walk: measured on the model and its clips. duck: only this species ducks, with its stalk clip. gait.feet_settle_seconds: how long after a stop the legs go back. gait_by_model: the male draws a model of his own. Guesses, not measured on the approved motion: his strides of 4.4 and 8.5 blocks (F1.15) times the scale at which the game draws him, 0.966, with the shifts and the settling time of the species.",
     "walk_speed": 2.2,
     "run_speed": 6.5,
     "hatchling_turn_rate_deg_per_tick": 15,
@@ -100,7 +100,43 @@
       "mode": "break",
       "break_from_growth": 0.75
     },
-    "breaks_logs_on_charge": true
+    "breaks_logs_on_charge": true,
+    "pace": {
+      "amble_speed": 2.25,
+      "calm_half_turn_seconds": 4,
+      "speed_up_per_second": 2.9,
+      "brake_per_second": 4.1
+    },
+    "heights": {
+      "walk": 4,
+      "duck": 3
+    },
+    "gait": {
+      "feet_settle_seconds": 1.5,
+      "walk_clip_speed": 2.81,
+      "run_clip_speed": 6.64,
+      "walk_cycle_blocks": 4.7,
+      "run_cycle_blocks": 8.3,
+      "run_shift": 0.505,
+      "leg_shifts": {
+        "left": 0.013,
+        "right": -0.01
+      }
+    },
+    "gait_by_model": {
+      "tyrannosaurus_rex_male": {
+        "feet_settle_seconds": 1.5,
+        "walk_clip_speed": 2.55,
+        "run_clip_speed": 6.57,
+        "walk_cycle_blocks": 4.25,
+        "run_cycle_blocks": 8.21,
+        "run_shift": 0.505,
+        "leg_shifts": {
+          "left": 0.013,
+          "right": -0.01
+        }
+      }
+    }
   },
   "diet": {
     "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/tyrannosaurus_rex.json; it replaces the 1.20.1 diet_id. prey_preferences and avoids: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), split by D438. prey_preferences holds each row's weight as a fraction: highly preferred 0.51 (ceratopsia, ornithomimosaurid, ankylopollexia); somewhat preferred 0.38 (hypsilophodontidae, pachycephalosaurid); neutral 0.17 (sauropodomorpha, thyreophora, pterosauromorpha, compsognathidae). avoids has no weight; on the card the rows are: avoided 0.45 (paraves, tetanurae); highly avoided 0.8 (spinosauridae, allosauroidea, abelisauroidea, mosasauria); tyrannosauridae: no-go 0.95 on the card; avoided, so that a starving one hunts it: D963.",

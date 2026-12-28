@@ -36,6 +36,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesGait;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
@@ -352,6 +353,63 @@ class ShippedSpeciesFilesTest {
         assertTrue(file.has("band_size") && file.has("band_gap_blocks"), name);
     }
 
+    /**
+     * The table "The numbers, and where they live" of the F2.2 plan: the motion that the lead
+     * approved on 2026-12-27. Each line: the pace (amble, seconds of a half turn, speed up, brake),
+     * the heights and the gait of the model.
+     */
+    @Test
+    void eachFileHoldsTheNumbersOfTheApprovedMotion() throws IOException {
+        assertMotion("tyrannosaurus_rex", new SpeciesData.Pace(2.25, 4, 2.9, 4.1),
+                new SpeciesData.Heights(4, Optional.of(3.0)),
+                new SpeciesGait(Optional.of(1.5), 2.81, 6.64, 4.70, 8.30, 0.505,
+                        biped(0.013, -0.010)));
+        assertMotion("triceratops", new SpeciesData.Pace(0.67, 6, 1.8, 2.5),
+                new SpeciesData.Heights(4, Optional.empty()),
+                new SpeciesGait(Optional.empty(), 0.84, 3.89, 2.51, 3.56, 0.010,
+                        new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.180),
+                                Optional.of(0.140))));
+        assertMotion("brachiosaurus", new SpeciesData.Pace(0.73, 9.5, 0.9, 1.2),
+                new SpeciesData.Heights(13, Optional.empty()),
+                new SpeciesGait(Optional.empty(), 0.92, 1.62, 3.70, 4.51, 0.960,
+                        new SpeciesGait.LegShifts(0.000, 0.036, Optional.of(0.007),
+                                Optional.of(-0.039))));
+        assertMotion("gallimimus", new SpeciesData.Pace(1.15, 2.5, 12.9, 18.1),
+                new SpeciesData.Heights(4, Optional.empty()),
+                new SpeciesGait(Optional.of(1.0), 1.44, 7.59, 2.70, 6.01, 0.050,
+                        biped(0.013, -0.016)));
+        assertMotion("velociraptor", new SpeciesData.Pace(1.15, 1.4, 11.2, 15.7),
+                new SpeciesData.Heights(2, Optional.empty()),
+                new SpeciesGait(Optional.of(0.7), 1.44, 4.64, 1.92, 3.48, 0.000,
+                        biped(0.003, 0.002)));
+        assertMotion("dilophosaurus", new SpeciesData.Pace(1.96, 2.7, 7.1, 9.9),
+                new SpeciesData.Heights(3, Optional.empty()),
+                new SpeciesGait(Optional.of(0.8), 2.45, 5.04, 3.27, 5.04, 0.565,
+                        biped(0.002, 0.002)));
+
+        assertEquals(List.of("velociraptor", "dilophosaurus", "gallimimus"),
+                speciesWith(data -> data.movement().jumpsWithGene()));
+    }
+
+    private static void assertMotion(String name, SpeciesData.Pace pace,
+                                     SpeciesData.Heights heights, SpeciesGait gait)
+            throws IOException {
+        SpeciesData.Movement movement = species(name).movement();
+        assertEquals(Optional.of(pace), movement.pace(), name);
+        assertEquals(Optional.of(heights), movement.heights(), name);
+        assertEquals(Optional.of(gait), movement.gait(), name);
+        // Another model has its own way per cycle, but the shifts and the time of the species.
+        for (SpeciesGait own : movement.options().gaitByModel().values()) {
+            assertEquals(gait.feetSettleSeconds(), own.feetSettleSeconds(), name);
+            assertEquals(gait.runShift(), own.runShift(), DELTA, name);
+            assertEquals(gait.legShifts(), own.legShifts(), name);
+        }
+    }
+
+    private static SpeciesGait.LegShifts biped(double left, double right) {
+        return new SpeciesGait.LegShifts(left, right, Optional.empty(), Optional.empty());
+    }
+
     /** The load takes the built-in file, whose health is 35. */
     @Test
     void aBandLimitBelowTheBandSizeRefusesTheFile() throws IOException {
@@ -368,6 +426,9 @@ class ShippedSpeciesFilesTest {
     void aPackFileWithNoneOfTheNewKeysLoadsWithTheDefaults() throws IOException {
         JsonObject file = velociraptorOfAPack();
         removeTravelKeys(file);
+        for (String key : List.of("pace", "gait", "gait_by_model")) {
+            file.getAsJsonObject("movement").remove(key);
+        }
         List<String> errors = new ArrayList<>();
 
         SpeciesData data = loaded(file, errors);
@@ -381,6 +442,11 @@ class ShippedSpeciesFilesTest {
         assertEquals(200, data.movement().pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), data.movement().leaves());
         assertFalse(data.movement().breaksLogsOnCharge());
+        assertEquals(Optional.empty(), data.movement().pace());
+        assertEquals(Optional.empty(), data.movement().heights());
+        assertEquals(Optional.empty(), data.movement().gait());
+        assertEquals(2.2, data.movement().ambleSpeed(), DELTA, "its walk");
+        assertTrue(data.movement().jumpsWithGene(), "as two_block_jump");
         assertEquals(Optional.empty(), data.group().bandLimit());
         assertEquals(12, data.group().bandGapBlocks(), DELTA);
         assertTrue(data.group().roamsFreely());
@@ -388,7 +454,10 @@ class ShippedSpeciesFilesTest {
         assertEquals(Optional.empty(), data.group().pitchTightBlocks());
     }
 
-    /** Only the server reads the keys of F2.2, so a client gets the same bytes with them. */
+    /**
+     * Only the server reads these keys of F2.2, so a client gets the same bytes with them. The
+     * pace and the gaits are not among them: a client gets those.
+     */
     @Test
     void theProjectionBytesAreUnchanged() throws IOException {
         for (String name : SPECIES) {
@@ -401,11 +470,12 @@ class ShippedSpeciesFilesTest {
         }
     }
 
-    /** Takes the keys of F2.2 out of a species file. */
+    /** Takes the keys of F2.2 out of a species file that only the server reads. */
     private static void removeTravelKeys(JsonObject file) {
         file.getAsJsonObject("body").remove("spine");
         for (String key : List.of("turn_radius_blocks", "walk_turn_radius_blocks",
-                "adult_step_height_blocks", "path_node_cap", "leaves", "breaks_logs_on_charge")) {
+                "adult_step_height_blocks", "path_node_cap", "leaves", "breaks_logs_on_charge",
+                "heights", "jumps_with_gene")) {
             file.getAsJsonObject("movement").remove(key);
         }
         for (String key : List.of("band_limit", "band_size", "band_gap_blocks", "roams_freely",
@@ -479,7 +549,9 @@ class ShippedSpeciesFilesTest {
         assertEquals(1, sets.size());
         assertEquals("", sets.getFirst().id());
         assertEquals(9, sets.getFirst().biomeGroups().size());
-        assertEquals(new SkinNumbers(2.1, 2.2, 7.5, 10, 20), sets.getFirst().numbers());
+        SpeciesData.Movement movement = loaded.movement();
+        assertEquals(new SkinNumbers(2.1, 2.2, 7.5, 1.15, 10, 20, movement.gait(),
+                movement.options().gaitByModel()), sets.getFirst().numbers());
     }
 
     /** The male of the JPTG Dilophosaurus is paler than the female; no other set names a strength. */

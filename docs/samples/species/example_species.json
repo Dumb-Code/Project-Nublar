@@ -227,7 +227,7 @@
     "hatchling_turn_rate_deg_per_tick": 18,
     "_two_block_jump": "Optional. Default false. True only in the files of the Velociraptor and the Gallimimus: true in the file of another species stops that file.",
     "two_block_jump": false,
-    "_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the tightest circle of an adult at its run speed, in blocks. 0: no limit.",
+    "_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the tightest circle of an adult at its run speed, in blocks. 0: no limit, only in a file with no pace.",
     "turn_radius_blocks": 2.5,
     "_walk_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the curve on which an adult turns at its walk, in blocks, never wider than the circle at its run. 0: the length of the animal gives it.",
     "walk_turn_radius_blocks": 2.0,
@@ -243,7 +243,65 @@
       "break_from_growth": 0.75
     },
     "_breaks_logs_on_charge": "Optional. Default false. With true, the animal breaks logs while it charges.",
-    "breaks_logs_on_charge": false
+    "breaks_logs_on_charge": false,
+    "_pace": "Optional. The slow end of the range of an adult, and how it turns and changes its speed while it is calm. Only in a file with both speeds and a turn_radius_blocks above 0. Without the key: the slowest pace is walk_speed, a calm animal turns as fast as it can, and its weight class gives the time to its speed.",
+    "pace": {
+      "_amble_speed": "Required in the object. Above 0 and below run_speed, in blocks per second. The slowest pace of an adult.",
+      "amble_speed": 1.5,
+      "_calm_half_turn_seconds": "Required in the object. 0.5 to 30, in seconds. The time of a calm half turn on the circle of turn_radius_blocks, at the fastest calm pace on it.",
+      "calm_half_turn_seconds": 2.5,
+      "_speed_up_per_second": "Required in the object. Above 0. How much faster a calm animal gets in a second, in blocks per second.",
+      "speed_up_per_second": 7.1,
+      "_brake_per_second": "Required in the object. Above 0. How much slower it gets in a second, in blocks per second.",
+      "brake_per_second": 9.9
+    },
+    "_heights": "Optional. The free height above the floor that an adult needs to walk, in blocks. Without the key: the height of its movement box.",
+    "heights": {
+      "_walk": "Required in the object. Above 0. Upright, with its head and neck.",
+      "walk": 3,
+      "_duck": "Optional. Above 0 and below walk. With the body low. Without the key: the species does not duck.",
+      "duck": 2
+    },
+    "_gait": "Optional. How the walk clip and the run clip of the model step, for an adult. Without the key: the animal shows its walk clip at every pace.",
+    "gait": {
+      "_feet_settle_seconds": "Optional. Above 0, in seconds. How long after a stop the legs go back to the default pose. Without the key: the feet stay as they landed.",
+      "feet_settle_seconds": 0.8,
+      "_walk_clip_speed": "Required in the object. Above 0, in blocks per second. The ground speed that the walk clip is made for. Times 1.1 it is below 0.97 of run_clip_speed.",
+      "walk_clip_speed": 2.45,
+      "_run_clip_speed": "Required in the object. Above 0, in blocks per second. The ground speed that the run clip is made for.",
+      "run_clip_speed": 5.04,
+      "_walk_cycle_blocks": "Required in the object. Above 0. The way of one step cycle of the walk clip, in blocks: walk_clip_speed times the length of the clip in seconds.",
+      "walk_cycle_blocks": 3.27,
+      "_run_cycle_blocks": "Required in the object. Above 0. The same for the run clip.",
+      "run_cycle_blocks": 5.04,
+      "_run_shift": "Required in the object. -1 to 1. How far the run clip is behind the walk clip, in step cycles, so that both have the same foot on the ground.",
+      "run_shift": 0.565,
+      "_leg_shifts": "Required in the object. The same for each leg against the body.",
+      "leg_shifts": {
+        "_left": "Required in the object. -1 to 1. The left hind leg.",
+        "left": 0.002,
+        "_right": "Required in the object. -1 to 1. The right hind leg.",
+        "right": 0.002,
+        "_front_left": "Optional. -1 to 1. The left front leg. A file names both front legs, or neither for an animal on two legs.",
+        "front_left": 0.0,
+        "_front_right": "Optional. -1 to 1. The right front leg.",
+        "front_right": 0.0
+      }
+    },
+    "_gait_by_model": "Optional. At most 8 entries. The gait of each model that does not step as the model of the species does, by the name of the model, at most 64 bytes. Each entry is an object as gait.",
+    "gait_by_model": {
+      "example_species_male": {
+        "feet_settle_seconds": 0.8,
+        "walk_clip_speed": 2.5,
+        "run_clip_speed": 5.1,
+        "walk_cycle_blocks": 3.33,
+        "run_cycle_blocks": 5.1,
+        "run_shift": 0.565,
+        "leg_shifts": {"left": 0.002, "right": 0.002, "front_left": 0.0, "front_right": 0.0}
+      }
+    },
+    "_jumps_with_gene": "Optional. With true, an animal with a raised jump gene jumps as high as the gene gives. Without the key: the value of two_block_jump.",
+    "jumps_with_gene": false
   },
 
   "_mouth": "Optional.",

@@ -169,6 +169,69 @@ class MassRulesTest {
         assertEquals(1.0, MassRules.runModifier(3, 3), TOLERANCE, "a run as fast as the walk");
     }
 
+    /** The six adults: the middle of the range from the amble to the run, above today's walk. */
+    @Test
+    void theMiddleOfTheRangeIsTheStroll() {
+        assertStroll(3.82, 2.25, 6.5, 2.2, "Tyrannosaurus");
+        assertStroll(1.64, 0.67, 4.0, 1.4, "Triceratops");
+        assertStroll(1.46, 0.73, 2.9, 1.3, "Brachiosaurus");
+        assertStroll(3.14, 1.15, 8.6, 2.8, "Gallimimus");
+        assertStroll(2.94, 1.15, 7.5, 2.2, "Velociraptor");
+        assertStroll(3.51, 1.96, 6.3, 2.3, "Dilophosaurus");
+    }
+
+    private static void assertStroll(
+            double expected, double amble, double run, double walk, String species) {
+        double stroll = MassRules.paceSpeed(amble, run, 0.5);
+        assertEquals(expected, stroll, 0.02, species);
+        assertTrue(stroll > walk, species + ": " + stroll + " is no faster than its walk");
+    }
+
+    @Test
+    void evenStepsOfTheWishAreEvenFactors() {
+        double[] speeds = {0.5, 1, 2, 4, 8};
+        for (int i = 0; i < speeds.length; i++) {
+            assertEquals(speeds[i], MassRules.paceSpeed(0.5, 8, i * 0.25), TOLERANCE);
+            assertEquals(i * 0.25, MassRules.paceWish(0.5, 8, speeds[i]), TOLERANCE);
+        }
+        assertEquals(0.5, MassRules.paceSpeed(0.5, 8, -1), TOLERANCE, "never below the amble");
+        assertEquals(8, MassRules.paceSpeed(0.5, 8, 2), TOLERANCE, "never above the run");
+    }
+
+    /** The one of the Tyrannosaurus is below its amble. */
+    @Test
+    void theWishOfTodaysWalk() {
+        assertEquals(0, MassRules.paceWish(2.25, 6.5, 2.2), TOLERANCE, "Tyrannosaurus");
+        assertWishOfTheWalk(0.41, 0.67, 4.0, 1.4, "Triceratops");
+        assertWishOfTheWalk(0.42, 0.73, 2.9, 1.3, "Brachiosaurus");
+        assertWishOfTheWalk(0.44, 1.15, 8.6, 2.8, "Gallimimus");
+        assertWishOfTheWalk(0.35, 1.15, 7.5, 2.2, "Velociraptor");
+        assertWishOfTheWalk(0.14, 1.96, 6.3, 2.3, "Dilophosaurus");
+    }
+
+    private static void assertWishOfTheWalk(
+            double expected, double amble, double run, double walk, String species) {
+        double wish = MassRules.paceWish(amble, run, walk);
+        assertEquals(expected, wish, 0.01, species);
+        assertEquals(walk, MassRules.paceSpeed(amble, run, wish), TOLERANCE, species);
+    }
+
+    /** A species file may have a run as fast as its walk, and no pace of its own. */
+    @Test
+    void aSpeciesWithOneSpeedHasOnePace() {
+        assertEquals(0, MassRules.paceWish(3, 3, 3), TOLERANCE);
+        assertEquals(3, MassRules.paceSpeed(3, 3, 0.5), TOLERANCE);
+    }
+
+    @Test
+    void backwardIsAtMost1Point8WAnd2Point6() {
+        assertEquals(2.6, MassRules.backSpeed(2.81), TOLERANCE, "Tyrannosaurus");
+        assertEquals(1.512, MassRules.backSpeed(0.84), TOLERANCE, "Triceratops");
+        assertEquals(1.656, MassRules.backSpeed(0.92), TOLERANCE, "Brachiosaurus");
+        assertEquals(2.592, MassRules.backSpeed(1.44), TOLERANCE, "the two small ones");
+        assertEquals(2.6, MassRules.backSpeed(2.45), TOLERANCE, "Dilophosaurus");
+    }
+
     @Test
     void onlyTheWalkClipUpTo1Point1WAndOnlyTheRunClipFrom0Point97R() {
         assertMixedBetween(3.1, 6.4, 2.81, 6.64, "Tyrannosaurus");

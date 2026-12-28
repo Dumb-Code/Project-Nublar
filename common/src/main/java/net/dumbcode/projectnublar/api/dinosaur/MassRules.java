@@ -22,6 +22,12 @@ public final class MassRules {
     /** From this share of the run clip's speed on, only the run clip shows (F2.2 design). */
     private static final double ONLY_RUN_CLIP = 0.97;
 
+    /** The fastest pace backward, against the speed of the walk clip (F2.2 design). */
+    private static final double BACK_PER_WALK_CLIP = 1.8;
+
+    /** No animal goes backward faster than this, in blocks per second (F2.2 design). */
+    private static final double MAX_BACK_SPEED = 2.6;
+
     /** The limits of vanilla's {@code SCALE} attribute. */
     private static final double MIN_SCALE_ATTRIBUTE = 0.0625;
 
@@ -233,6 +239,56 @@ public final class MassRules {
      */
     public static double runModifier(double walkBlocksPerSecond, double runBlocksPerSecond) {
         return Math.sqrt(runBlocksPerSecond / walkBlocksPerSecond);
+    }
+
+    /**
+     * Returns amble x (top / amble)^wish, for a wish held to 0 to 1. Even steps of the wish are
+     * even factors of the speed.
+     *
+     * @param ambleSpeed the slowest pace, in blocks per second, above 0
+     * @param topSpeed the fastest pace, in blocks per second, the amble or more
+     * @param wish how fast the animal wants to go: 0 for the amble, 1 for the top speed
+     * @return the speed, in blocks per second
+     */
+    public static double paceSpeed(double ambleSpeed, double topSpeed, double wish) {
+        return ambleSpeed * Math.pow(topSpeed / ambleSpeed, Math.clamp(wish, 0.0, 1.0));
+    }
+
+    /**
+     * Returns the wish that gives a speed: ln(speed / amble) / ln(top / amble), held to 0 to 1.
+     *
+     * @param ambleSpeed the slowest pace, in blocks per second, above 0
+     * @param topSpeed the fastest pace, in blocks per second, the amble or more
+     * @param speed the wanted speed, in blocks per second, above 0
+     * @return the wish; 0 for an animal whose amble is its top speed
+     */
+    public static double paceWish(double ambleSpeed, double topSpeed, double speed) {
+        if (topSpeed <= ambleSpeed) {
+            return 0.0;
+        }
+        double wish = Math.log(speed / ambleSpeed) / Math.log(topSpeed / ambleSpeed);
+        return Math.clamp(wish, 0.0, 1.0);
+    }
+
+    /**
+     * Returns the fastest backward speed: the smaller of 1.8 x W and 2.6.
+     *
+     * @param walkClipSpeed the speed that the walk clip is made for, W, in blocks per second
+     * @return the speed, in blocks per second, above 0 for a W above 0
+     */
+    public static double backSpeed(double walkClipSpeed) {
+        return Math.min(BACK_PER_WALK_CLIP * walkClipSpeed, MAX_BACK_SPEED);
+    }
+
+    /**
+     * Returns whether there are speeds between the last one of the walk clip alone and the first
+     * one of the run clip alone, so that {@link #runClipShare} has a share for each speed.
+     *
+     * @param walkClipSpeed the speed that the walk clip is made for, W
+     * @param runClipSpeed the speed that the run clip is made for, R, in the same unit
+     */
+    static boolean canMixClips(double walkClipSpeed, double runClipSpeed) {
+        return ONLY_WALK_CLIP * walkClipSpeed < ONLY_RUN_CLIP * runClipSpeed;
     }
 
     /**

@@ -10,6 +10,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -106,12 +107,12 @@ class SkinDataTest {
         ByteBufCodecs.VAR_INT.encode(baseLast, 2);
         writeSet(baseLast, "sorna", "rex_sorna");
         writeSet(baseLast, "", "");
-        baseLast.writeBoolean(false);
+        writeNoGait(baseLast).writeBoolean(false);
         assertThrows(DecoderException.class, () -> SkinData.STREAM_CODEC.decode(baseLast));
 
         ByteBuf noSet = Unpooled.buffer();
         ByteBufCodecs.VAR_INT.encode(noSet, 0);
-        noSet.writeBoolean(false);
+        writeNoGait(noSet).writeBoolean(false);
         assertThrows(DecoderException.class, () -> SkinData.STREAM_CODEC.decode(noSet));
     }
 
@@ -196,11 +197,12 @@ class SkinDataTest {
     /** Each number of a set in turn, the others good: the ranges of a species file. */
     @Test
     void aNumberOutsideTheRangeOfASpeciesFileFailsTheDecode() {
-        double[] good = {4, 2, 6, 8, 16, 1, 4.1, 6.7, 5.3};
+        double[] good = {4, 2, 6, 1.5, 8, 16, 1, 4.1, 6.7, 5.3};
         double[][] bad = {
             {0, -1, 0.009, 15.1},
             {-1, 0.4, 8.1},
             {-1, 0.4, 12.1},
+            {0, -1, 6, 6.1},
             {0, -2, 1.9, 30.1},
             {0, -2, 1.9, 30.1},
             {0, -0.5, 0.09, 1.1},
@@ -214,7 +216,7 @@ class SkinDataTest {
                         "rex_sorna",
                         List.of(),
                         Optional.of(new SkinModel(SORNA_MODEL, 4.1, 6.7, 5.3)),
-                        new SkinNumbers(4, 2, 6, 8, 16),
+                        new SkinNumbers(4, 2, 6, 1.5, 8, 16, Optional.empty(), Map.of()),
                         1),
                 SkinData.Entry.STREAM_CODEC.decode(wireOfNumbers(good)).set());
         for (int place = 0; place < good.length; place++) {
@@ -275,25 +277,160 @@ class SkinDataTest {
                                         BiomeGroup.SWAMP,
                                         BiomeGroup.RIVER),
                                 Optional.empty(),
-                                new SkinNumbers(4, 2, 6, 8, 16),
+                                SpeciesDataCodecTest.numbersOfFull(4, 2, 6, 8, 16),
                                 1),
                         new SkinSet(
                                 "sorna",
                                 "rex_sorna_skin",
                                 List.of(BiomeGroup.HILLS, BiomeGroup.CAVES),
                                 Optional.of(new SkinModel(SORNA_MODEL, 4.13, 6.7, 5.3)),
-                                new SkinNumbers(4.41, 2.13, 6.37, 9.1, 14.3),
+                                SpeciesDataCodecTest.numbersOfFull(4.41, 2.13, 6.37, 9.1, 14.3),
                                 0.65),
                         new SkinSet(
                                 "jw",
                                 "rex_jw",
                                 List.of(BiomeGroup.BADLANDS),
                                 Optional.empty(),
-                                new SkinNumbers(4, 2, 6, 8, 16),
+                                SpeciesDataCodecTest.numbersOfFull(4, 2, 6, 8, 16),
                                 1)),
                 client);
         assertEquals(Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)), sent.eyeshine());
         assertNotEquals(sent, sentToAClient(full), "other sets give other skin data");
+    }
+
+    /** An animal whose walk is its run has no slower pace: the amble is the walk. */
+    @Test
+    void anAmbleThatIsTheWalkReachesTheClient() {
+        double[] numbers = {4, 6, 6, 6, 8, 16, 1, 4.1, 6.7, 5.3};
+
+        SkinNumbers read =
+                SkinData.Entry.STREAM_CODEC.decode(wireOfNumbers(numbers)).set().numbers();
+
+        assertEquals(6, read.ambleSpeed());
+    }
+
+    /** The gaits are in the packet one time, and each set of the client has them. */
+    @Test
+    void theGaitsTravelOneTimeForAllSets() {
+        SpeciesGait own = gait(0.5);
+        SkinData none = new SkinData(withGaits(2, Optional.empty(), Map.of()), Optional.empty());
+        SkinData two = new SkinData(withGaits(2, Optional.of(own), models(1)), Optional.empty());
+        SkinData three = new SkinData(withGaits(3, Optional.of(own), models(1)), Optional.empty());
+
+        assertEquals(two, SkinData.STREAM_CODEC.decode(encoded(two)));
+        // On two legs: 5 doubles, 2 for the legs, and a byte for each of the 3 absent numbers.
+        int gaitBytes = 7 * 8 + 3;
+        int withName = 1 + "model_0".length() + gaitBytes;
+        assertEquals(
+                encoded(none).readableBytes() + gaitBytes + withName, encoded(two).readableBytes());
+        SkinData threeWithNone =
+                new SkinData(withGaits(3, Optional.empty(), Map.of()), Optional.empty());
+        assertEquals(
+                encoded(threeWithNone).readableBytes() + gaitBytes + withName,
+                encoded(three).readableBytes());
+    }
+
+    @Test
+    void twoSetsWithOtherGaitsAreRefused() {
+        List<SkinData.Entry> ofTwo = new ArrayList<>(withGaits(1, Optional.empty(), Map.of()));
+        ofTwo.add(withGaits(2, Optional.of(gait(0.5)), Map.of()).getLast());
+        assertThrows(IllegalArgumentException.class, () -> new SkinData(ofTwo, Optional.empty()));
+
+        ofTwo.set(1, withGaits(2, Optional.empty(), models(1)).getLast());
+        assertThrows(IllegalArgumentException.class, () -> new SkinData(ofTwo, Optional.empty()));
+    }
+
+    @Test
+    void aNinthModelOrALongNameFailsTheDecode() {
+        List<SkinData.Entry> eight = withGaits(1, Optional.empty(), models(8));
+        ByteBuf fits = encoded(new SkinData(eight, Optional.empty()));
+        SkinData read = SkinData.STREAM_CODEC.decode(fits);
+        assertEquals(8, read.sets().getFirst().set().numbers().gaitByModel().size());
+
+        ByteBuf nine = Unpooled.buffer();
+        ByteBufCodecs.VAR_INT.encode(nine, 1);
+        writeSet(nine, "", "");
+        nine.writeBoolean(false);
+        ByteBufCodecs.VAR_INT.encode(nine, 9);
+        DecoderException refused =
+                assertThrows(DecoderException.class, () -> SkinData.STREAM_CODEC.decode(nine));
+        assertTrue(refused.getMessage().contains("8"), refused.getMessage());
+
+        ByteBuf longName = Unpooled.buffer();
+        ByteBufCodecs.VAR_INT.encode(longName, 1);
+        writeSet(longName, "", "");
+        longName.writeBoolean(false);
+        ByteBufCodecs.VAR_INT.encode(longName, 1);
+        ByteBufCodecs.STRING_UTF8.encode(longName, "m".repeat(65));
+        refused =
+                assertThrows(DecoderException.class, () -> SkinData.STREAM_CODEC.decode(longName));
+        assertTrue(refused.getMessage().contains("at most 64"), refused.getMessage());
+    }
+
+    /** The rules of a species file, asked on the client: legs with such numbers never step. */
+    @Test
+    void aGaitThatNoSpeciesFileMayHaveFailsTheDecode() {
+        for (double cycle : new double[] {0, -1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            Optional<SpeciesGait> bad = Optional.of(gait(cycle));
+            SkinData own = new SkinData(withGaits(1, bad, Map.of()), Optional.empty());
+            SkinData ofModel =
+                    new SkinData(
+                            withGaits(1, Optional.empty(), Map.of("rex", gait(cycle))),
+                            Optional.empty());
+            for (SkinData data : List.of(own, ofModel)) {
+                DecoderException refused =
+                        assertThrows(
+                                DecoderException.class,
+                                () -> SkinData.STREAM_CODEC.decode(encoded(data)));
+                assertTrue(
+                        refused.getMessage().contains("walk_cycle_blocks"), refused.getMessage());
+            }
+        }
+    }
+
+    /** The first {@code count} sets of {@link #entry}, each with these gaits. */
+    private static List<SkinData.Entry> withGaits(
+            int count, Optional<SpeciesGait> gait, Map<String, SpeciesGait> gaitByModel) {
+        List<SkinData.Entry> sets = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            SkinSet set = entry(i).set();
+            sets.add(
+                    new SkinData.Entry(
+                            new SkinSet(
+                                    set.id(),
+                                    set.textureSet(),
+                                    set.biomeGroups(),
+                                    set.model(),
+                                    set.numbers().withGaits(gait, gaitByModel),
+                                    set.maleColourStrength())));
+        }
+        return sets;
+    }
+
+    private static Map<String, SpeciesGait> models(int count) {
+        Map<String, SpeciesGait> gaits = new HashMap<>();
+        for (int i = 0; i < count; i++) {
+            gaits.put("model_" + i, gait(1.5 + i));
+        }
+        return gaits;
+    }
+
+    /** A gait on two legs whose feet stay as they landed. */
+    private static SpeciesGait gait(double walkCycle) {
+        return new SpeciesGait(
+                Optional.empty(),
+                1.44,
+                4.64,
+                walkCycle,
+                3.48,
+                0.25,
+                new SpeciesGait.LegShifts(0.013, -0.016, Optional.empty(), Optional.empty()));
+    }
+
+    private static ByteBuf encoded(SkinData data) {
+        ByteBuf buf = Unpooled.buffer();
+        SkinData.STREAM_CODEC.encode(buf, data);
+        return buf;
     }
 
     @Test
@@ -383,8 +520,11 @@ class SkinDataTest {
                                 1.1 + 0.8 * i,
                                 0.7 + 0.4 * i,
                                 1.9 + 0.6 * i,
+                                0.3 + 0.5 * i,
                                 2.3 + 1.1 * i,
-                                5.9 + 1.3 * i),
+                                5.9 + 1.3 * i,
+                                Optional.empty(),
+                                Map.of()),
                         1 - i * 0.05));
     }
 
@@ -401,8 +541,7 @@ class SkinDataTest {
         for (int i = 1; i < count; i++) {
             writeSet(buf, "set_" + i, "folder");
         }
-        buf.writeBoolean(false);
-        return buf;
+        return writeNoGait(buf).writeBoolean(false);
     }
 
     /** The wire form of the base set and an eyeshine, written by hand. */
@@ -410,12 +549,20 @@ class SkinDataTest {
         ByteBuf buf = Unpooled.buffer();
         ByteBufCodecs.VAR_INT.encode(buf, 1);
         writeSet(buf, "", "");
-        return buf.writeBoolean(true).writeInt(colour).writeDouble(pupil);
+        return writeNoGait(buf).writeBoolean(true).writeInt(colour).writeDouble(pupil);
+    }
+
+    /** No gait of the species, and none of another model. */
+    private static ByteBuf writeNoGait(ByteBuf buf) {
+        buf.writeBoolean(false);
+        ByteBufCodecs.VAR_INT.encode(buf, 0);
+        return buf;
     }
 
     /**
-     * The wire form of a set with a model, written by hand: the height, the two speeds, the two
-     * turn rates and the colour strength, then the height and the bounds of the model.
+     * The wire form of a set with a model, written by hand: the height, the walk, the run, the
+     * amble, the two turn rates and the colour strength, then the height and the bounds of the
+     * model.
      */
     private static ByteBuf wireOfNumbers(double... numbers) {
         ByteBuf buf = Unpooled.buffer();
@@ -424,8 +571,8 @@ class SkinDataTest {
         ByteBufCodecs.VAR_INT.encode(buf, 0);
         buf.writeBoolean(true);
         ByteBufCodecs.STRING_UTF8.encode(buf, "projectnublar:rex_sorna");
-        buf.writeDouble(numbers[6]).writeDouble(numbers[7]).writeDouble(numbers[8]);
-        for (int i = 0; i < 6; i++) {
+        buf.writeDouble(numbers[7]).writeDouble(numbers[8]).writeDouble(numbers[9]);
+        for (int i = 0; i < 7; i++) {
             buf.writeDouble(numbers[i]);
         }
         return buf;
@@ -477,7 +624,8 @@ class SkinDataTest {
             ByteBufCodecs.VAR_INT.encode(buf, group);
         }
         buf.writeBoolean(false);
-        buf.writeDouble(4).writeDouble(2).writeDouble(6).writeDouble(8).writeDouble(16);
+        buf.writeDouble(4).writeDouble(2).writeDouble(6).writeDouble(2);
+        buf.writeDouble(8).writeDouble(16);
         buf.writeDouble(1);
     }
 

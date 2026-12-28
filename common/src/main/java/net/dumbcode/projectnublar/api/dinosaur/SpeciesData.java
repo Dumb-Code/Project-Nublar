@@ -163,13 +163,19 @@ public record SpeciesData(
      * path, with no list index ({@code look.palettes.offset}). The one list of nested records:
      * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
      * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are not
-     * records, so they are not in it. Its iteration order is unspecified.
+     * records, so they are not in it. Neither is {@code movement.gait_by_model}, whose keys are
+     * names of models: each of its entries is a {@code movement.gait}. Its iteration order is
+     * unspecified.
      */
     static final Map<String, MapCodec<?>> NESTED_CODECS = Map.ofEntries(
             Map.entry(GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC),
             Map.entry(BODY_KEY + ".spine", BodySpine.MAP_CODEC),
             Map.entry(BODY_KEY + ".spine.trunk", BodySpine.TrunkBox.MAP_CODEC),
             Map.entry(MOVEMENT_KEY + ".leaves", LeafRule.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY + ".pace", Pace.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY + ".heights", Heights.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY + ".gait", SpeciesGait.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY + ".gait.leg_shifts", SpeciesGait.LegShifts.MAP_CODEC),
             Map.entry(GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC),
             Map.entry(GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
@@ -870,6 +876,14 @@ public record SpeciesData(
      *                             swims looks at 560, or at this number when it is higher
      * @param leaves               {@code leaves}: what the animal does at leaves
      * @param breaksLogsOnCharge   {@code breaks_logs_on_charge}: whether a charge breaks logs
+     * @param pace                 {@code pace}: the slowest pace of the species and how it turns
+     *                             and changes its speed while it is calm; empty for a species whose
+     *                             amble is its walk ({@link #ambleSpeed})
+     * @param heights              {@code heights}: the free height that it needs to walk; empty for
+     *                             the height of its movement box
+     * @param gait                 {@code gait}: how its clips step; empty for a species that shows
+     *                             its walk clip at every pace
+     * @param options              the keys {@code gait_by_model} and {@code jumps_with_gene}
      */
     public record Movement(
             Optional<Double> walkSpeed,
@@ -883,7 +897,11 @@ public record SpeciesData(
             Optional<Double> adultStepHeightBlocks,
             int pathNodeCap,
             LeafRule leaves,
-            boolean breaksLogsOnCharge) {
+            boolean breaksLogsOnCharge,
+            Optional<Pace> pace,
+            Optional<Heights> heights,
+            Optional<SpeciesGait> gait,
+            MovementOptions options) {
         /** The adult's top turn rate in a file that names none, in degrees per tick. */
         public static final double DEFAULT_TURN_RATE = 10;
 
@@ -927,7 +945,11 @@ public record SpeciesData(
                         LeafRule.CODEC.optionalFieldOf("leaves", LeafRule.DEFAULT)
                                 .forGetter(Movement::leaves),
                         Codec.BOOL.optionalFieldOf("breaks_logs_on_charge", false)
-                                .forGetter(Movement::breaksLogsOnCharge)
+                                .forGetter(Movement::breaksLogsOnCharge),
+                        Pace.CODEC.optionalFieldOf("pace").forGetter(Movement::pace),
+                        Heights.CODEC.optionalFieldOf("heights").forGetter(Movement::heights),
+                        SpeciesGait.CODEC.optionalFieldOf("gait").forGetter(Movement::gait),
+                        MovementOptions.MAP_CODEC.forGetter(Movement::options)
                 ).apply(instance, Movement::fromFile));
 
         /** The {@code movement} block as a JSON object. */
@@ -940,18 +962,24 @@ public record SpeciesData(
             Objects.requireNonNull(walkToRunSwitchSpeed, "walkToRunSwitchSpeed");
             Objects.requireNonNull(adultStepHeightBlocks, "adultStepHeightBlocks");
             Objects.requireNonNull(leaves, "leaves");
+            Objects.requireNonNull(pace, "pace");
+            Objects.requireNonNull(heights, "heights");
+            Objects.requireNonNull(gait, "gait");
+            Objects.requireNonNull(options, "options");
         }
 
         /**
-         * A block that names no turning circle, no step height, no node cap and nothing about
-         * leaves and logs.
+         * A block that names no turning circle, no step height, no node cap, nothing about leaves
+         * and logs, no pace, no heights and no gait.
          */
         public Movement(Optional<Double> walkSpeed, Optional<Double> runSpeed,
                         Optional<Double> walkToRunSwitchSpeed, double turnRateDegPerTick,
                         double hatchlingTurnRateDegPerTick, boolean twoBlockJump) {
             this(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
                     hatchlingTurnRateDegPerTick, twoBlockJump, DEFAULT_TURN_RADIUS_BLOCKS,
-                    DEFAULT_WALK_TURN_RADIUS_BLOCKS, Optional.empty(), DEFAULT_PATH_NODE_CAP, LeafRule.DEFAULT, false);
+                    DEFAULT_WALK_TURN_RADIUS_BLOCKS, Optional.empty(), DEFAULT_PATH_NODE_CAP,
+                    LeafRule.DEFAULT, false, Optional.empty(), Optional.empty(), Optional.empty(),
+                    MovementOptions.DEFAULT);
         }
 
         private static Movement fromFile(Optional<Double> walkSpeed, Optional<Double> runSpeed,
@@ -962,10 +990,13 @@ public record SpeciesData(
                                          double walkTurnRadiusBlocks,
                                          Optional<Double> adultStepHeightBlocks,
                                          int pathNodeCap, LeafRule leaves,
-                                         boolean breaksLogsOnCharge) {
+                                         boolean breaksLogsOnCharge, Optional<Pace> pace,
+                                         Optional<Heights> heights, Optional<SpeciesGait> gait,
+                                         MovementOptions options) {
             return new Movement(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
                     hatchlingTurnRate.orElse(turnRateDegPerTick), twoBlockJump, turnRadiusBlocks,
-                    walkTurnRadiusBlocks, adultStepHeightBlocks, pathNodeCap, leaves, breaksLogsOnCharge);
+                    walkTurnRadiusBlocks, adultStepHeightBlocks, pathNodeCap, leaves,
+                    breaksLogsOnCharge, pace, heights, gait, options);
         }
 
         /** Returns the hatchling rate, or empty when it is the adult rate: a file needs no key. */
@@ -973,6 +1004,116 @@ public record SpeciesData(
             return Double.compare(hatchlingTurnRateDegPerTick, turnRateDegPerTick) == 0
                     ? Optional.empty()
                     : Optional.of(hatchlingTurnRateDegPerTick);
+        }
+
+        /**
+         * Returns the slowest pace of an adult, in blocks per second: that of {@code pace}, else
+         * its walk; 0 for a species that names no speed.
+         */
+        public double ambleSpeed() {
+            // Tested first, so that no default is boxed.
+            if (pace.isPresent()) {
+                return pace.orElseThrow().ambleSpeed();
+            }
+            return walkSpeed.isPresent() ? walkSpeed.orElseThrow() : 0;
+        }
+
+        /**
+         * Returns whether an animal with a raised jump gene jumps by it: {@code jumps_with_gene},
+         * else {@code two_block_jump}.
+         */
+        public boolean jumpsWithGene() {
+            return options.jumpsWithGene().orElse(twoBlockJump);
+        }
+    }
+
+    /**
+     * The {@code movement.pace} object: the slow end of the range of an adult, whose fast end is
+     * {@code run_speed}, and how it turns and changes its speed while it is calm. A hunt and a
+     * flight have times of their own ({@link BodyProfile#accelerationTicks}).
+     *
+     * @param ambleSpeed          {@code amble_speed}: the slowest pace, in blocks per second, below
+     *                            the run speed
+     * @param calmHalfTurnSeconds {@code calm_half_turn_seconds}: the time of a half turn on the
+     *                            smallest circle ({@code turn_radius_blocks}) at the fastest calm
+     *                            pace on it. It gives the top turn rate of a calm animal
+     * @param speedUpPerSecond    {@code speed_up_per_second}: how much faster the animal gets in a
+     *                            second, in blocks per second
+     * @param brakePerSecond      {@code brake_per_second}: how much slower it gets in a second, in
+     *                            blocks per second
+     */
+    public record Pace(double ambleSpeed, double calmHalfTurnSeconds, double speedUpPerSecond,
+                       double brakePerSecond) {
+        /** The keys of the {@code pace} object, for {@link #NESTED_CODECS}. */
+        static final MapCodec<Pace> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("amble_speed").forGetter(Pace::ambleSpeed),
+                        Codec.DOUBLE.fieldOf("calm_half_turn_seconds")
+                                .forGetter(Pace::calmHalfTurnSeconds),
+                        Codec.DOUBLE.fieldOf("speed_up_per_second")
+                                .forGetter(Pace::speedUpPerSecond),
+                        Codec.DOUBLE.fieldOf("brake_per_second").forGetter(Pace::brakePerSecond)
+                ).apply(instance, Pace::new));
+
+        /** The {@code pace} object. */
+        public static final Codec<Pace> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The {@code movement.heights} object: the free height above the floor that an adult of the
+     * base height needs to walk, in blocks.
+     *
+     * @param walk {@code walk}: upright, with its head and neck
+     * @param duck {@code duck}: with the body low, less than {@code walk}; empty for a species that
+     *             does not duck
+     */
+    public record Heights(double walk, Optional<Double> duck) {
+        /** The keys of the {@code heights} object, for {@link #NESTED_CODECS}. */
+        static final MapCodec<Heights> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("walk").forGetter(Heights::walk),
+                        Codec.DOUBLE.optionalFieldOf("duck").forGetter(Heights::duck)
+                ).apply(instance, Heights::new));
+
+        /** The {@code heights} object. */
+        public static final Codec<Heights> CODEC = MAP_CODEC.codec();
+
+        /** Checks the reference component. */
+        public Heights {
+            Objects.requireNonNull(duck, "duck");
+        }
+    }
+
+    /**
+     * Two optional keys of the {@code movement} block. A record of their own, because a record
+     * codec takes at most 16 fields; in the file they lie flat in the block.
+     *
+     * @param gaitByModel   {@code gait_by_model}: the gait of each model that does not step as the
+     *                      model of the species does, by the name of the model, such as
+     *                      {@code velociraptor_sorna}; empty when the key is absent
+     * @param jumpsWithGene {@code jumps_with_gene}: whether an animal with a raised jump gene jumps
+     *                      by it; empty for a file with no key ({@link Movement#jumpsWithGene})
+     */
+    public record MovementOptions(
+            Map<String, SpeciesGait> gaitByModel, Optional<Boolean> jumpsWithGene) {
+        /** A block that names neither of the two keys. */
+        public static final MovementOptions DEFAULT =
+                new MovementOptions(Map.of(), Optional.empty());
+
+        /** The two keys, for {@link Movement#MAP_CODEC}. */
+        static final MapCodec<MovementOptions> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.unboundedMap(Codec.STRING, SpeciesGait.CODEC)
+                                .optionalFieldOf("gait_by_model", Map.of())
+                                .forGetter(MovementOptions::gaitByModel),
+                        Codec.BOOL.optionalFieldOf("jumps_with_gene")
+                                .forGetter(MovementOptions::jumpsWithGene)
+                ).apply(instance, MovementOptions::new));
+
+        /** Copies the map and checks both components. */
+        public MovementOptions {
+            gaitByModel = Map.copyOf(gaitByModel);
+            Objects.requireNonNull(jumpsWithGene, "jumpsWithGene");
         }
     }
 

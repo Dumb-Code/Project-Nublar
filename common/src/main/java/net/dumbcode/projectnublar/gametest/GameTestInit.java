@@ -2083,6 +2083,8 @@ public final class GameTestInit {
         // F2.1: the own ground speed of each species.
         TEST_FUNCTIONS.register("eachadultwalksatitsownspeed",
                 () -> SpeciesSpeedGameTests::eachAdultWalksAtItsOwnSpeed);
+        TEST_FUNCTIONS.register("anadultmovesatitsstrollpace",
+                () -> SpeciesSpeedGameTests::anAdultMovesAtItsStrollPace);
         TEST_FUNCTIONS.register("apathwalkofaslowanimalgetsitsfloor",
                 () -> SpeciesSpeedGameTests::aPathWalkOfASlowAnimalGetsItsFloor);
         TEST_FUNCTIONS.register("astoponapathisnotliftedtothefloor",

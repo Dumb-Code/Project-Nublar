@@ -104,6 +104,13 @@ public final class SpeciesValidation {
     private static final double MIN_TURN_RATE = 2;
     private static final double MAX_TURN_RATE = 30;
     private static final double MAX_TURN_RADIUS_BLOCKS = 32;
+    private static final String AMBLE_FIELD = "movement.pace.amble_speed";
+    private static final double MIN_HALF_TURN_SECONDS = 0.5;
+    private static final double MAX_HALF_TURN_SECONDS = 30;
+    private static final String GAIT_FIELD = "movement.gait";
+    private static final String GAIT_BY_MODEL_FIELD = "movement.gait_by_model";
+    /** A shift is a part of a step cycle, to either side. */
+    private static final double MAX_GAIT_SHIFT = 1;
     private static final double MIN_STEP_HEIGHT_BLOCKS = 0.5;
     private static final double MAX_STEP_HEIGHT_BLOCKS = 4;
     private static final int MIN_PATH_NODE_CAP = 50;
@@ -162,8 +169,9 @@ public final class SpeciesValidation {
      * counts, at any level. Both root load-condition keys are allowed. Fabric reads only
      * {@code fabric:load_conditions}, and NeoForge reads only {@code neoforge:conditions}.
      * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes},
-     * {@code diet.prey_preferences} and {@code behaviour.idle.acts} are data, not checked. The
-     * known keys come from the codecs
+     * {@code diet.prey_preferences} and {@code behaviour.idle.acts} are data, not checked. So are
+     * the names of the models in {@code movement.gait_by_model}, but not the keys inside each
+     * entry, which are those of {@code movement.gait}. The known keys come from the codecs
      * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
      * cannot drift from them.
      *
@@ -223,8 +231,29 @@ public final class SpeciesValidation {
             Set<String> recordKeys = recordKeysAt(keyPath);
             if (recordKeys != null) {
                 addUnknownInRecord(keyPath, entry.getValue(), recordKeys, unknown);
+            } else if (keyPath.equals(GAIT_BY_MODEL_FIELD)) {
+                addUnknownOfModels(entry.getValue(), unknown);
             }
         }
+    }
+
+    /** Checks each gait of {@code movement.gait_by_model} as {@code movement.gait}. */
+    private static void addUnknownOfModels(JsonElement gaits, List<String> unknown) {
+        if (!gaits.isJsonObject()) {
+            return;
+        }
+        for (Map.Entry<String, JsonElement> gait : gaits.getAsJsonObject().entrySet()) {
+            List<String> inGait = new ArrayList<>();
+            addUnknownInRecord(GAIT_FIELD, gait.getValue(), RECORD_KEYS.get(GAIT_FIELD), inGait);
+            for (String path : inGait) {
+                unknown.add(gaitField(gait.getKey()) + path.substring(GAIT_FIELD.length()));
+            }
+        }
+    }
+
+    /** The path of the gait of a model of its own. */
+    private static String gaitField(String model) {
+        return GAIT_BY_MODEL_FIELD + "." + model;
     }
 
     /**
@@ -285,6 +314,14 @@ public final class SpeciesValidation {
      * {@code movement.adult_step_height_blocks} 0.5
      * to 4, {@code movement.path_node_cap} 50 to 2,000 and
      * {@code movement.leaves.break_from_growth} 0 to 1;
+     * {@code movement.pace} only in a file with both speeds and a turn radius above 0, its
+     * {@code amble_speed} above 0 and below the run speed, its {@code calm_half_turn_seconds} 0.5
+     * to 30, its {@code speed_up_per_second} and {@code brake_per_second} above 0; both
+     * {@code movement.heights} above 0, and {@code duck} below {@code walk}; in
+     * {@code movement.gait} and in each of at most 8 entries of {@code movement.gait_by_model}
+     * {@code feet_settle_seconds}, both clip speeds and both ways per cycle above 0, 1.1 of
+     * {@code walk_clip_speed} below 0.97 of {@code run_clip_speed}, each shift -1 to 1 and 2 or 4
+     * legs;
      * {@code behaviour.tracking_range_chunks} 1 to 32; {@code behaviour.idle.calm_ticks} 0 to 600,
      * and {@code behaviour.idle.acts} at most 24 weights that are not 1, each 0 to 100;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
@@ -309,8 +346,8 @@ public final class SpeciesValidation {
      * <p>Each text that {@link SpeciesProjection} sends to the clients is at most as long as its
      * wire codec allows, in UTF-8 bytes: {@code entity_type} 64, {@code fossil.period} 32,
      * {@code look.egg_model} 64, and in each {@code look.palettes} entry the variant 32 and the
-     * layer 64, and each name of {@code behaviour.idle.acts} 32. So a file that loads can always be
-     * sent.
+     * layer 64, each name of {@code behaviour.idle.acts} 32, and each name of a model in
+     * {@code movement.gait_by_model} 64. So a file that loads can always be sent.
      *
      * <p>The entries of {@code look.variants} have rules of their own ({@link #variantBreaks} and
      * {@link #overrideBreaks}), because a mistake in one does not stop the file.
@@ -794,6 +831,118 @@ public final class SpeciesValidation {
         }
         breaks.within("movement.leaves.break_from_growth", movement.leaves().breakFromGrowth(), 0,
                 MAX_GROWTH);
+        movement.pace().ifPresent(pace -> checkPace(pace, movement, breaks));
+        movement.heights().ifPresent(heights -> checkHeights(heights, breaks));
+        checkGaits(movement.gait(), movement.options().gaitByModel(), breaks);
+    }
+
+    /** The pace is the slow end of a range that the run speed ends, and its turn needs a circle. */
+    private static void checkPace(SpeciesData.Pace pace, SpeciesData.Movement movement,
+                                  Breaks breaks) {
+        Optional<Double> run = movement.runSpeed();
+        // A file with only one of the two speeds has a message already.
+        if (run.isEmpty() && movement.walkSpeed().isEmpty()) {
+            breaks.add("movement.run_speed", "absent", "present in a file with movement.pace");
+        }
+        checkAmble(pace.ambleSpeed(), run.orElse(Double.POSITIVE_INFINITY), breaks);
+        breaks.within("movement.pace.calm_half_turn_seconds", pace.calmHalfTurnSeconds(),
+                MIN_HALF_TURN_SECONDS, MAX_HALF_TURN_SECONDS);
+        // A radius below 0 has a message already.
+        if (movement.turnRadiusBlocks() == 0) {
+            breaks.add("movement.turn_radius_blocks", movement.turnRadiusBlocks(),
+                    "above 0 in a file with movement.pace");
+        }
+        breaks.aboveZero("movement.pace.speed_up_per_second", pace.speedUpPerSecond());
+        breaks.aboveZero("movement.pace.brake_per_second", pace.brakePerSecond());
+    }
+
+    private static void checkAmble(double amble, double run, Breaks breaks) {
+        breaks.aboveZero(AMBLE_FIELD, amble);
+        breaks.below(AMBLE_FIELD, amble, "movement.run_speed", run);
+    }
+
+    /**
+     * The messages of {@link #ruleBreaks} for the amble of an animal alone: a client checks what it
+     * gets. A species with no pace of its own ambles at its walk, which its own rules check.
+     */
+    static List<String> ambleBreaks(double amble, double walk, double run) {
+        Breaks breaks = new Breaks();
+        if (!Double.isFinite(amble)) {
+            breaks.add(AMBLE_FIELD, amble, "a finite number");
+        } else if (amble != walk) {
+            checkAmble(amble, run, breaks);
+        }
+        return breaks.messages();
+    }
+
+    private static void checkHeights(SpeciesData.Heights heights, Breaks breaks) {
+        String walkField = "movement.heights.walk";
+        String duckField = "movement.heights.duck";
+        breaks.aboveZero(walkField, heights.walk());
+        heights.duck().ifPresent(duck -> {
+            breaks.aboveZero(duckField, duck);
+            breaks.below(duckField, duck, walkField, heights.walk());
+        });
+    }
+
+    /** The messages of {@link #ruleBreaks} for the gaits alone: a client checks what it gets. */
+    static List<String> gaitBreaks(Optional<SpeciesGait> gait,
+                                   Map<String, SpeciesGait> gaitByModel) {
+        Breaks breaks = new Breaks();
+        gait.ifPresent(own ->
+                addNotFinite(GAIT_FIELD, encoded(SpeciesGait.CODEC, own), breaks));
+        gaitByModel.forEach((model, own) ->
+                addNotFinite(gaitField(model), encoded(SpeciesGait.CODEC, own), breaks));
+        checkGaits(gait, gaitByModel, breaks);
+        return breaks.messages();
+    }
+
+    private static void checkGaits(Optional<SpeciesGait> gait,
+                                   Map<String, SpeciesGait> gaitByModel, Breaks breaks) {
+        gait.ifPresent(own -> checkGait(GAIT_FIELD, own, breaks));
+        if (gaitByModel.size() > SpeciesGait.MAX_MODELS) {
+            breaks.add(GAIT_BY_MODEL_FIELD, gaitByModel.size() + " models",
+                    "at most " + SpeciesGait.MAX_MODELS);
+        }
+        for (Map.Entry<String, SpeciesGait> own : gaitByModel.entrySet()) {
+            breaks.atMostBytes(GAIT_BY_MODEL_FIELD, own.getKey(), SpeciesGait.MAX_MODEL_BYTES);
+            checkGait(gaitField(own.getKey()), own.getValue(), breaks);
+        }
+    }
+
+    private static void checkGait(String field, SpeciesGait gait, Breaks breaks) {
+        gait.feetSettleSeconds().ifPresent(
+                seconds -> breaks.aboveZero(field + ".feet_settle_seconds", seconds));
+        double walk = gait.walkClipSpeed();
+        double run = gait.runClipSpeed();
+        String walkField = field + ".walk_clip_speed";
+        breaks.aboveZero(walkField, walk);
+        breaks.aboveZero(field + ".run_clip_speed", run);
+        // A speed of 0 or less has its own message; the comparison would blame the other one.
+        if (walk > 0 && run > 0 && Double.isFinite(walk) && Double.isFinite(run)
+                && !MassRules.canMixClips(walk, run)) {
+            breaks.add(walkField, walk,
+                    "1.1 of it below 0.97 of " + field + ".run_clip_speed (" + run + ")");
+        }
+        breaks.aboveZero(field + ".walk_cycle_blocks", gait.walkCycleBlocks());
+        breaks.aboveZero(field + ".run_cycle_blocks", gait.runCycleBlocks());
+        checkShift(field + ".run_shift", gait.runShift(), breaks);
+
+        SpeciesGait.LegShifts legs = gait.legShifts();
+        String legsField = field + ".leg_shifts";
+        checkShift(legsField + ".left", legs.left(), breaks);
+        checkShift(legsField + ".right", legs.right(), breaks);
+        legs.frontLeft().ifPresent(
+                shift -> checkShift(legsField + ".front_left", shift, breaks));
+        legs.frontRight().ifPresent(
+                shift -> checkShift(legsField + ".front_right", shift, breaks));
+        if (legs.frontLeft().isPresent() != legs.frontRight().isPresent()) {
+            breaks.add(legsField, "3 legs", "2 or 4 legs");
+        }
+    }
+
+    private static void checkShift(String field, double shift, Breaks breaks) {
+        breaks.within(field, shift, -MAX_GAIT_SHIFT, MAX_GAIT_SHIFT);
     }
 
     /** A file has both speeds or neither, and an animal never runs slower than it walks. */
@@ -1159,6 +1308,12 @@ public final class SpeciesValidation {
         void within(String field, double value, double low, double high) {
             if (Double.isFinite(value) && (value < low || value > high)) {
                 add(field, value, "within " + low + " to " + high);
+            }
+        }
+
+        void aboveZero(String field, double value) {
+            if (Double.isFinite(value) && value <= 0) {
+                add(field, value, "above 0");
             }
         }
 

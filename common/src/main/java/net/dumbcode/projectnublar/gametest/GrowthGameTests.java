@@ -238,7 +238,10 @@ public final class GrowthGameTests {
                 .thenSucceed();
     }
 
-    /** A living animal whose species loses both speeds in a reload goes at the base attribute. */
+    /**
+     * A living animal whose species loses both speeds in a reload goes at the base attribute, at
+     * one pace for each wish.
+     */
     public static void aSpeciesWithNoWalkSpeedKeepsTheBaseAttribute(GameTestHelper helper) {
         RecordChange record = new RecordChange(helper, EntityInit.VELOCIRAPTOR.get());
         Dinosaur animal = spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
@@ -246,13 +249,22 @@ public final class GrowthGameTests {
                 .thenExecuteAfter(SETTLE_TICKS, record.step(record::removeSpeeds))
                 .thenExecuteAfter(
                         GrowthCurve.PASS_TICKS,
-                        record.lastStep(() ->
-                                assertStat(
+                        record.lastStep(() -> {
+                            assertStat(
+                                    helper,
+                                    animal,
+                                    Stat.SPEED,
+                                    0.25,
+                                    "movement attribute with no walk speed");
+                            for (double wish : new double[] {0, Dinosaur.STROLL, 1}) {
+                                assertNear(
                                         helper,
-                                        animal,
-                                        Stat.SPEED,
-                                        0.25,
-                                        "movement attribute with no walk speed")))
+                                        animal.paceModifier(wish),
+                                        1,
+                                        0,
+                                        "the modifier of the wish " + wish);
+                            }
+                        }))
                 .thenSucceed();
     }
 

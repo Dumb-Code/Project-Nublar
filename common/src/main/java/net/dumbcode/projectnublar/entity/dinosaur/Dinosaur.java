@@ -415,6 +415,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** The speed modifier of the run at an attack target, for a species with no run speed of its own. */
     private static final float DEFAULT_RUN_MODIFIER = 1.5F;
 
+    /** The wish of a calm walk for {@link #paceModifier}: the middle of the range of its species. */
+    public static final double STROLL = 0.5;
+
     /** The reach of a bite, in widths of the animal. */
     private static final double BITE_REACH_WIDTHS = 3;
 
@@ -2942,6 +2945,23 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return DEFAULT_RUN_MODIFIER;
         }
         return (float) MassRules.runModifier(movement.walkSpeed().orElseThrow(), movement.runSpeed().orElseThrow());
+    }
+
+    /**
+     * Returns the speed modifier of a wish: 0 for the amble of the animal's skin set, 1 for its run, and even factors
+     * of the ground speed between them ({@link MassRules#paceSpeed}). 1, its one walk, for a species with no speeds. As
+     * {@link #runModifier}, it works on the animal's own movement attribute and is the server's only. The ground speed
+     * goes with its square ({@link GroundSpeed#groundSpeed}).
+     *
+     * @param wish how fast the animal wants to go, held to 0 to 1; {@link #STROLL} for a calm walk
+     */
+    public float paceModifier(double wish) {
+        SpeciesData.Movement movement = this.skinProfile().movement();
+        if (movement.walkSpeed().isEmpty() || movement.runSpeed().isEmpty()) {
+            return 1F;
+        }
+        double pace = MassRules.paceSpeed(movement.ambleSpeed(), movement.runSpeed().orElseThrow(), wish);
+        return (float) MassRules.attributeFactor(pace / movement.walkSpeed().orElseThrow());
     }
 
     @Override

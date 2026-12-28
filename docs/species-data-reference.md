@@ -75,12 +75,17 @@ How to read the table:
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
 | `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | `Dinosaur`, `SpeciesProjection` |
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
-| `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6 | `Dinosaur`, `BendBrake` |
+| `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit, and only in a file with no `pace`. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6 | `Dinosaur`, `BendBrake` |
 | `walk_turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the curve on which an adult turns at its walk in open ground, in blocks; never wider than the circle at its run. 0: the curve that its slow turn on the spot gives, by its length. With a tighter curve than that one the species also turns faster on the spot. Brachiosaurus 3.1, Gallimimus 1.1, Velociraptor 0.63 | `Dinosaur`, `TurnCircle` |
 | `adult_step_height_blocks` | `movement` | number | Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Absent: the height of the movement box gives it. Only the file of the Brachiosaurus sets it: 2.5 | `GrowthPass` |
 | `path_node_cap` | `movement` | whole number | Optional, default 200. 50 to 2,000. The most places that one path search of the animal looks at on land; one that comes to water in which it swims looks at 560, or at this number when it is higher. 200 in all six Beta files | `PathCosts` |
 | `leaves` | `movement` | object: `mode` (one of `pass`, `break`, `solid`), `break_from_growth` (number) | Optional (see "Leaves"). The Tyrannosaurus and the Triceratops break leaves from a growth of 0.75, the Brachiosaurus from 0.5; the other three pass them (D1103) | `BlockFilter`, `BodyBreaks` |
 | `breaks_logs_on_charge` | `movement` | boolean | Optional, default false. The animal breaks logs while it charges. True for the Tyrannosaurus, the Triceratops and the Brachiosaurus | `BlockFilter` |
+| `pace` | `movement` | object (see "Pace, heights and gait") | Optional. The slowest pace of an adult, and how it turns and changes its speed while it is calm. Needs both speeds and a `turn_radius_blocks` above 0 | `Dinosaur`, `SkinNumbers`; the turn and the change of speed: planned: F2.2 |
+| `heights` | `movement` | object (see "Pace, heights and gait") | Optional. The free height that an adult needs to walk, in blocks. Absent: the height of the movement box | planned: F2.2 |
+| `gait` | `movement` | object (see "Pace, heights and gait") | Optional. How the walk clip and the run clip of the model step. Absent: the walk clip at every pace | `SkinNumbers`; the legs: planned: F2.2 |
+| `gait_by_model` | `movement` | object: the name of a model to an object as `gait` | Optional, default empty. At most 8 entries. The gait of each model that does not step as the model of the species does. Set for `tyrannosaurus_rex_male`, `brachiosaurus_sorna` and `velociraptor_sorna` | `SkinNumbers`; the legs: planned: F2.2 |
+| `jumps_with_gene` | `movement` | boolean | Optional. An animal with a raised jump gene jumps as high as the gene gives (D47, D575). Absent: the value of `two_block_jump`. True for the Gallimimus, the Velociraptor and the Dilophosaurus | planned: F2.2 |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_scale` | `look` | number | Optional, default 1. 0.5 to 2. The size of the egg in the world: the placed egg, its hit box, the shell pieces and the egg in the Egg Printer. 1.5 in the file of the Brachiosaurus | `SpeciesRegistry`, `SpeciesValidation` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
@@ -171,6 +176,26 @@ The acts are the clips `idle2`, `sniffair`, `sniffair_2`, `sniffground`, `lookle
 | --- | --- | --- |
 | `mode` | one of `pass`, `break`, `solid` | Optional, default `pass`. With `pass` the animal goes through leaves, and they stay. With `break` it goes through them, and it breaks the leaves that its body touches while it runs or charges. With `solid` leaves stop it |
 | `break_from_growth` | number | Optional, default 0. 0 to 1. For `break` only: the growth from which the animal breaks leaves. A smaller one goes through them, and they stay |
+
+## Pace, heights and gait
+
+`movement.pace`, `movement.heights` and `movement.gait` hold the motion of an adult of the height `base_height_blocks`. The walking of F2.2 reads them: an animal then walks at any pace from `amble_speed` to `run_speed`. Even steps of its wish are even factors of its speed: half way, a Tyrannosaurus goes 3.82 blocks per second. A smaller animal has these lengths times its size ratio.
+
+| Key | Object | Type | Rule |
+| --- | --- | --- | --- |
+| `amble_speed` | `pace` | number | Required. Above 0 and below `run_speed`, in blocks per second. The slowest pace |
+| `calm_half_turn_seconds` | `pace` | number | Required. 0.5 to 30. The time of a calm half turn on the circle of `turn_radius_blocks`, at the fastest calm pace on it |
+| `speed_up_per_second` | `pace` | number | Required. Above 0. How much faster a calm animal gets in a second, in blocks per second |
+| `brake_per_second` | `pace` | number | Required. Above 0. How much slower it gets in a second, in blocks per second |
+| `walk` | `heights` | number | Required. Above 0. The free height that it needs upright, in blocks |
+| `duck` | `heights` | number | Optional. Above 0 and below `walk`. The same with the body low. Absent: the species does not duck. Only the Tyrannosaurus does |
+| `feet_settle_seconds` | `gait` | number | Optional. Above 0. How long after a stop the legs go back to the default pose. Absent: the feet stay as they landed, as those of the Triceratops and the Brachiosaurus |
+| `walk_clip_speed`, `run_clip_speed` | `gait` | number | Required. Above 0, in blocks per second. The ground speed that each clip is made for: its way per cycle over its length. Only the walk clip shows up to 1.1 of the first one, only the run clip from 0.97 of the second one on, and a mix of both between them. So 1.1 of the first one is below 0.97 of the second one |
+| `walk_cycle_blocks`, `run_cycle_blocks` | `gait` | number | Required. Above 0. The way of one step cycle of each clip, in blocks |
+| `run_shift` | `gait` | number | Required. −1 to 1. How far the run clip is behind the walk clip, in step cycles, so that both have the same foot on the ground |
+| `leg_shifts` | `gait` | object | Required. The same for each leg against the body: `left` and `right`, the hind legs, and for an animal on four legs also `front_left` and `front_right`. Each −1 to 1 |
+
+A model of its own, such as that of the male Tyrannosaurus, has other steps than the model of the species. Its `gait` is in `movement.gait_by_model`, by the name of its model files with no namespace, at most 64 bytes in UTF-8. Such an entry has all keys of `gait`; nothing is taken from the species.
 
 ## Weight class file
 

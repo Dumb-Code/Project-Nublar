@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -73,11 +75,12 @@ class SpeciesProjectionBudgetTest {
     }
 
     /**
-     * 10,186 bytes without the skin data; then 1 for the count of the sets, 182 for the base set,
-     * 214 for each of the 16 others and 13 for the eyeshine; 17 for the size weights of the two
-     * sexes; and 821 for the idle habits: 34 for each of 24 acts, 2 for each calm number and 1 for
-     * the count. The medians are not in it: 8 bytes each, and all species together have at most
-     * 1,024.
+     * 10,186 bytes without the skin data; then 1 for the count of the sets, 190 for the base set,
+     * 222 for each of the 16 others, 84 for the gait of the species, 1,185 for those of eight more
+     * models (65 for each name and 83 for each gait) and 13 for the eyeshine; 17 for the size
+     * weights of the two sexes; and 821 for the idle habits: 34 for each of 24 acts, 2 for each
+     * calm number and 1 for the count. The medians are not in it: 8 bytes each, and all species
+     * together have at most 1,024.
      */
     @Test
     void oneBoundSizedProjectionWithSeventeenSetsHasTheWorstCaseSize() {
@@ -87,15 +90,16 @@ class SpeciesProjectionBudgetTest {
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
         assertEquals(17, projection.skins().sets().size());
-        assertEquals(14_644, buf.readableBytes());
-        assertEquals(14_644, projection.encodedBytes());
-        assertEquals(14_628, projection.withSizeWeights(Optional.empty()).encodedBytes());
+        assertEquals(16_049, buf.readableBytes());
+        assertEquals(16_049, projection.encodedBytes());
+        assertEquals(16_033, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 
     /**
      * The largest species that a species file can make: 96 palette entries with a median, 16 skin
-     * sets with a model of their own, and each biome group in one set. It takes one chunk.
+     * sets with a model of their own, each biome group in one set, and a gait for each of nine
+     * models. It takes one chunk.
      */
     @Test
     void theLargestSpeciesWithSeventeenEntriesStaysInsideItsChunks() {
@@ -110,15 +114,24 @@ class SpeciesProjectionBudgetTest {
                             0.65,
                             SkinProfile.Overrides.NONE));
         }
-        SpeciesData full = SpeciesDataCodecTest.full();
-        SkinData skins = SkinData.of(full.withLook(full.look().withVariants(variants)));
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject movement = json.getAsJsonObject("movement");
+        JsonElement gait =
+                SpeciesGait.CODEC.encodeStart(JsonOps.INSTANCE, boundSizedGait()).getOrThrow();
+        JsonObject gaitByModel = new JsonObject();
+        boundSizedModels().keySet().forEach(model -> gaitByModel.add(model, gait));
+        movement.add("gait", gait);
+        movement.add("gait_by_model", gaitByModel);
+        SpeciesData species = SpeciesDataCodecTest.parse(json).getOrThrow();
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(species));
+        SkinData skins = SkinData.of(species.withLook(species.look().withVariants(variants)));
         SpeciesProjection largest = boundSized(0, 96, skins);
 
         List<SpeciesSyncPayload> payloads =
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
 
         assertEquals(17, skins.sets().size());
-        assertEquals(15_147, largest.encodedBytes());
+        assertEquals(16_552, largest.encodedBytes());
         assertEquals(1, payloads.size());
         RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
         assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
@@ -307,9 +320,12 @@ class SpeciesProjectionBudgetTest {
 
     /**
      * 17 sets, each with a folder, a model and all nine biome groups: more than a species record
-     * can give, because its base set has no folder and no model, and each group is in one set.
+     * can give, because its base set has no folder and no model, and each group is in one set. The
+     * species has a gait on four legs, and one for each of eight more models.
      */
     private static SkinData boundSizedSkins() {
+        Optional<SpeciesGait> gait = Optional.of(boundSizedGait());
+        Map<String, SpeciesGait> gaitByModel = boundSizedModels();
         List<SkinData.Entry> sets = new ArrayList<>();
         for (int i = 0; i < 17; i++) {
             sets.add(
@@ -319,10 +335,30 @@ class SpeciesProjectionBudgetTest {
                                     "t".repeat(32),
                                     List.of(BiomeGroup.values()),
                                     Optional.of(new SkinModel(id("m", 64), 4.1, 6.7, 5.3)),
-                                    new SkinNumbers(4.2, 2.1, 6.4, 9.1, 14.3),
+                                    new SkinNumbers(
+                                            4.2, 2.1, 6.4, 1.9, 9.1, 14.3, gait, gaitByModel),
                                     0.65)));
         }
         return new SkinData(sets, Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
+    }
+
+    private static Map<String, SpeciesGait> boundSizedModels() {
+        Map<String, SpeciesGait> gaits = new HashMap<>();
+        for (int i = 0; i < 8; i++) {
+            gaits.put("m".repeat(62) + (10 + i), boundSizedGait());
+        }
+        return gaits;
+    }
+
+    private static SpeciesGait boundSizedGait() {
+        return new SpeciesGait(
+                Optional.of(1.5),
+                0.84,
+                3.89,
+                2.51,
+                3.56,
+                0.01,
+                new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.18), Optional.of(0.14)));
     }
 
     private static SpeciesProjection boundSized(int species, int medians, SkinData skins) {

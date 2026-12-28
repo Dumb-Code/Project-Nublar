@@ -976,7 +976,11 @@ public final class LeafGameTests {
                         movement.adultStepHeightBlocks(),
                         movement.pathNodeCap(),
                         leaves,
-                        movement.breaksLogsOnCharge());
+                        movement.breaksLogsOnCharge(),
+                        movement.pace(),
+                        movement.heights(),
+                        movement.gait(),
+                        movement.options());
         return new SpeciesData(
                 data.entityType(),
                 data.clade(),

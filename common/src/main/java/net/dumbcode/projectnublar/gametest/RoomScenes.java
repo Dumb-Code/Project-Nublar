@@ -269,7 +269,11 @@ final class RoomScenes {
                         Optional.of(adultStepBlocks),
                         movement.pathNodeCap(),
                         movement.leaves(),
-                        movement.breaksLogsOnCharge());
+                        movement.breaksLogsOnCharge(),
+                        movement.pace(),
+                        movement.heights(),
+                        movement.gait(),
+                        movement.options());
         return new SpeciesData(
                 data.entityType(),
                 data.clade(),

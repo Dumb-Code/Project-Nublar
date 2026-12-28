@@ -5,6 +5,7 @@ import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
@@ -40,13 +41,19 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
                     SkinData::decodedEyeshine);
 
     /**
-     * The sets, then the optional eyeshine. More than {@link #MAX_SETS} sets fail the decode before
-     * one is read, and so does a list that does not start with the base set.
+     * The sets, the optional gait, the gaits by model, then the optional eyeshine. The gaits are
+     * the same in each set, so they travel one time: with 17 sets they would take 20 kilobytes
+     * more. More than {@link #MAX_SETS} sets fail the decode before one is read, and so do a list
+     * that does not start with the base set and a gait that a species file may not have.
      */
     public static final StreamCodec<ByteBuf, SkinData> STREAM_CODEC =
             StreamCodec.composite(
                     Entry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_SETS)),
                     SkinData::sets,
+                    ByteBufCodecs.optional(SpeciesGait.STREAM_CODEC),
+                    data -> data.baseNumbers().gait(),
+                    SpeciesGait.BY_MODEL_STREAM_CODEC,
+                    data -> data.baseNumbers().gaitByModel(),
                     ByteBufCodecs.optional(EYESHINE),
                     SkinData::eyeshine,
                     SkinData::decoded);
@@ -55,8 +62,8 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
      * Copies the sets and checks them.
      *
      * @throws NullPointerException if a component or a set is null
-     * @throws IllegalArgumentException if there are more than {@link #MAX_SETS} sets, or the first
-     *     one is not the base set
+     * @throws IllegalArgumentException if there are more than {@link #MAX_SETS} sets, the first one
+     *     is not the base set, or two sets have different gaits
      */
     public SkinData {
         sets = List.copyOf(sets);
@@ -69,6 +76,15 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
             throw new IllegalArgumentException(
                     "The first skin set is not the base set: "
                             + sets.stream().map(entry -> entry.set().id()).toList());
+        }
+        SkinNumbers base = sets.getFirst().set().numbers();
+        for (Entry entry : sets) {
+            if (!entry.set().numbers().hasGaitsOf(base)) {
+                throw new IllegalArgumentException(
+                        "The skin set \""
+                                + entry.set().id()
+                                + "\" has other gaits than the base set");
+            }
         }
     }
 
@@ -100,9 +116,22 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
         return new SkinData(List.of(new Entry(base)), Optional.empty());
     }
 
-    private static SkinData decoded(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine) {
+    private SkinNumbers baseNumbers() {
+        return sets.getFirst().set().numbers();
+    }
+
+    private static SkinData decoded(
+            List<Entry> sets,
+            Optional<SpeciesGait> gait,
+            Map<String, SpeciesGait> gaitByModel,
+            Optional<SpeciesData.Eyeshine> eyeshine) {
+        List<String> breaks = SpeciesValidation.gaitBreaks(gait, gaitByModel);
+        if (!breaks.isEmpty()) {
+            throw new DecoderException("Bad gaits: " + breaks);
+        }
+        List<Entry> whole = sets.stream().map(entry -> entry.withGaits(gait, gaitByModel)).toList();
         try {
-            return new SkinData(sets, eyeshine);
+            return new SkinData(whole, eyeshine);
         } catch (IllegalArgumentException e) {
             throw new DecoderException("Bad skin sets: " + e.getMessage(), e);
         }
@@ -159,7 +188,10 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
                         SkinModel::boundsHeight,
                         SkinModel::new);
 
-        /** Five doubles, so that a client has exactly the numbers of the server. */
+        /**
+         * Six doubles, so that a client has exactly the numbers of the server. The gaits are not in
+         * it: {@link SkinData#STREAM_CODEC} has them one time for all sets.
+         */
         private static final StreamCodec<ByteBuf, SkinNumbers> NUMBERS =
                 StreamCodec.composite(
                         ByteBufCodecs.DOUBLE,
@@ -169,16 +201,27 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
                         ByteBufCodecs.DOUBLE,
                         SkinNumbers::runSpeed,
                         ByteBufCodecs.DOUBLE,
+                        SkinNumbers::ambleSpeed,
+                        ByteBufCodecs.DOUBLE,
                         SkinNumbers::turnRateDegrees,
                         ByteBufCodecs.DOUBLE,
                         SkinNumbers::hatchlingTurnRateDegrees,
-                        SkinNumbers::new);
+                        (height, walk, run, amble, turnRate, hatchlingTurnRate) ->
+                                new SkinNumbers(
+                                        height,
+                                        walk,
+                                        run,
+                                        amble,
+                                        turnRate,
+                                        hatchlingTurnRate,
+                                        Optional.empty(),
+                                        Map.of()));
 
         /**
          * The id, the texture folder, the biome groups by id, the optional model, the numbers and
-         * the colour strength of the males as a double. A text over its byte bound, more groups
-         * than there are and an unknown group id fail the decode, and so does a folder or a number
-         * that a species file may not have.
+         * the colour strength of the males as a double; the gaits are not in it. A text over its
+         * byte bound, more groups than there are and an unknown group id fail the decode, and so
+         * does a folder or a number that a species file may not have.
          */
         public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC =
                 StreamCodec.composite(
@@ -219,6 +262,18 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
             return new Entry(set);
         }
 
+        /** Returns this set with the gaits of its species. */
+        private Entry withGaits(Optional<SpeciesGait> gait, Map<String, SpeciesGait> gaitByModel) {
+            return new Entry(
+                    new SkinSet(
+                            set.id(),
+                            set.textureSet(),
+                            set.biomeGroups(),
+                            set.model(),
+                            set.numbers().withGaits(gait, gaitByModel),
+                            set.maleColourStrength()));
+        }
+
         // The rules are those of the server, asked in its own code. So a set that a server loads
         // always decodes, also after a range changes.
 
@@ -238,8 +293,7 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
 
         /** The rules for the height, the speeds and the turn rates. */
         private static List<String> numberBreaks(SkinNumbers numbers) {
-            return SpeciesValidation.overrideBreaks(
-                    SpeciesData.FALLBACK,
+            var overrides =
                     new SkinProfile.Overrides(
                             new SkinProfile.GrowthValues(
                                     Optional.of(numbers.adultHeightBlocks()),
@@ -251,7 +305,14 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
                                     Optional.empty(),
                                     Optional.of(numbers.turnRateDegrees()),
                                     Optional.of(numbers.hatchlingTurnRateDegrees())),
-                            SkinProfile.BodyValues.NONE));
+                            SkinProfile.BodyValues.NONE);
+            List<String> breaks =
+                    new ArrayList<>(
+                            SpeciesValidation.overrideBreaks(SpeciesData.FALLBACK, overrides));
+            breaks.addAll(
+                    SpeciesValidation.ambleBreaks(
+                            numbers.ambleSpeed(), numbers.walkSpeed(), numbers.runSpeed()));
+            return breaks;
         }
 
         /** The speed as a species file has it: 0 is a species that names none. */

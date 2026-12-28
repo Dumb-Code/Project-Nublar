@@ -1,12 +1,17 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.ToDoubleFunction;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -17,9 +22,9 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of the ground speed of each species (F2.1): each walks at the pace of its file, and no
- * walk of a slow species is so slow that the client shows no walk clip. All run on the track of 64
- * x 24 blocks.
+ * GameTests of the ground speed of each species (F2.1, F2.2): each walks and strolls at the paces
+ * of its file, and no walk of a slow species is so slow that the client shows no walk clip. All run
+ * on the track of 64 x 24 blocks.
  */
 public final class SpeciesSpeedGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -34,8 +39,6 @@ public final class SpeciesSpeedGameTests {
 
     /** The pace of a graze walk, of a leader that waits and of a fallback path. */
     private static final float SLOW_PACE = 0.6F;
-
-    private static final double MEASURED_BLOCKS = 20;
 
     private static final int HERD_X = 6;
 
@@ -55,22 +58,126 @@ public final class SpeciesSpeedGameTests {
                         new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.065));
         helper.onEachTick(() -> walks.forEach(Walk::measure));
         helper.startSequence()
-                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> walks.forEach(Walk::start))
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> walks.forEach(walk -> walk.start(1)))
                 .thenWaitUntil(() -> walks.forEach(Walk::assertThere))
                 .thenExecute(() -> walks.forEach(Walk::assertSpeed))
                 .thenExecute(() -> walks.forEach(Walk::end))
                 .thenSucceed();
     }
 
-    /** One adult on a straight way, timed from its fourth block on. */
+    /**
+     * All six go side by side over 30 blocks, three times: at the speed modifier 1, at a stroll and
+     * at a run. Each is a female of the clean genome of its species. The stroll is the middle of
+     * the range from the amble to the run, in blocks per second. The other two paces only go to the
+     * log: a change of the movement must keep them (F2.2, W10).
+     */
+    public static void anAdultMovesAtItsStrollPace(GameTestHelper helper) {
+        List<PaceLane> lanes =
+                List.of(
+                        new PaceLane(helper, EntityInit.TYRANNOSAURUS_REX.get(), 3, 3.82),
+                        new PaceLane(helper, EntityInit.VELOCIRAPTOR.get(), 6, 2.94),
+                        new PaceLane(helper, EntityInit.DILOPHOSAURUS.get(), 9, 3.51),
+                        new PaceLane(helper, EntityInit.GALLIMIMUS.get(), 12, 3.14),
+                        new PaceLane(helper, EntityInit.TRICERATOPS.get(), 15, 1.64),
+                        new PaceLane(helper, EntityInit.BRACHIOSAURUS.get(), 19, 1.46));
+        helper.onEachTick(() -> lanes.forEach(PaceLane::measure));
+        GameTestSequence sequence = helper.startSequence();
+        walkAll(sequence, lanes, _ -> 1);
+        walkAll(sequence, lanes, animal -> animal.paceModifier(Dinosaur.STROLL));
+        walkAll(sequence, lanes, Dinosaur::runModifier);
+        sequence.thenExecute(() -> lanes.forEach(PaceLane::log))
+                .thenExecute(() -> lanes.forEach(PaceLane::assertStroll))
+                .thenSucceed();
+    }
+
+    /** One walk of a new animal in each lane; it ends when the slowest speed is known. */
+    private static void walkAll(
+            GameTestSequence sequence, List<PaceLane> lanes, ToDoubleFunction<Dinosaur> modifier) {
+        sequence.thenExecute(() -> lanes.forEach(PaceLane::spawn))
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> lanes.forEach(lane -> lane.start(modifier)))
+                .thenWaitUntil(() -> lanes.forEach(lane -> lane.walk().assertThere()))
+                .thenExecute(() -> lanes.forEach(lane -> lane.walk().end()));
+    }
+
+    /** The walks of one species, one after the other: at the modifier 1, a stroll and a run. */
+    private static final class PaceLane {
+        private static final double TICKS_PER_SECOND = 20;
+
+        private final GameTestHelper helper;
+        private final EntityType<? extends Dinosaur> type;
+        private final int z;
+        private final double strollPerTick;
+        private final List<Walk> walks = new ArrayList<>();
+
+        PaceLane(
+                GameTestHelper helper,
+                EntityType<? extends Dinosaur> type,
+                int z,
+                double strollPerSecond) {
+            this.helper = helper;
+            this.type = type;
+            this.z = z;
+            this.strollPerTick = strollPerSecond / TICKS_PER_SECOND;
+        }
+
+        void spawn() {
+            this.walks.add(new Walk(this.helper, this.type, this.z, this.strollPerTick));
+        }
+
+        /** The walk of now. */
+        Walk walk() {
+            return this.walks.getLast();
+        }
+
+        void start(ToDoubleFunction<Dinosaur> modifier) {
+            walk().start(modifier.applyAsDouble(walk().animal));
+        }
+
+        void measure() {
+            if (!this.walks.isEmpty()) {
+                walk().measure();
+            }
+        }
+
+        void log() {
+            Constants.LOG.info(
+                    String.format(
+                            Locale.ROOT,
+                            "steady speed %s: modifier 1 = %.3f, stroll = %.3f, run = %.3f",
+                            EntityType.getKey(this.type).getPath(),
+                            this.walks.get(0).speed * TICKS_PER_SECOND,
+                            this.walks.get(1).speed * TICKS_PER_SECOND,
+                            this.walks.get(2).speed * TICKS_PER_SECOND));
+        }
+
+        void assertStroll() {
+            this.walks.get(1).assertSpeed();
+        }
+    }
+
+    /**
+     * One adult on a straight way of 30 blocks, timed by its place from the 8th block to the 24th.
+     * A Tyrannosaurus that speeds up and brakes as a calm one needs 7.3 blocks to its run and 5.2
+     * to stop.
+     */
     private static final class Walk {
         private static final int START_X = 3;
-        private static final double RUN_UP_BLOCKS = 4;
+        private static final double RUN_UP_BLOCKS = 8;
+        private static final double MEASURED_BLOCKS = 16;
+
+        /** Below the follow range of 35 blocks, which is the longest path that an animal plans. */
+        private static final int WAY_BLOCKS = 30;
 
         private final GameTestHelper helper;
         private final Dinosaur animal;
         private final BlockPos start;
+
+        /** The speed that {@link #assertSpeed} expects. */
         private final double blocksPerTick;
+
         private double fromX = Double.NaN;
         private long fromTick;
         private double speed = Double.NaN;
@@ -86,9 +193,11 @@ public final class SpeciesSpeedGameTests {
             this.blocksPerTick = blocksPerTick;
         }
 
-        void start() {
-            Path path = LandPathGameTests.findPath(this.helper, this.animal, this.start.east(28));
+        void start(double speedModifier) {
+            BlockPos goal = this.start.east(WAY_BLOCKS);
+            Path path = LandPathGameTests.findPath(this.helper, this.animal, goal);
             this.helper.assertTrue(path.canReach(), this.animal + " finds no way");
+            this.animal.getNavigation().setSpeedModifier(speedModifier);
         }
 
         void measure() {

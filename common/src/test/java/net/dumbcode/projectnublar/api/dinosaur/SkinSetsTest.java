@@ -68,7 +68,7 @@ class SkinSetsTest {
             assertEquals("", base.id());
             assertEquals("", base.textureSet());
             assertEquals(Optional.empty(), base.model());
-            assertEquals(new SkinNumbers(4, 2, 6, 8, 16), base.numbers());
+            assertEquals(SpeciesDataCodecTest.numbersOfFull(4, 2, 6, 8, 16), base.numbers());
             assertEquals(1, base.maleColourStrength(), DELTA);
         }
         assertEquals(List.of("", "plain", "sorna"), idsOf(speciesWith(List.of(PLAIN, SORNA))));
@@ -127,7 +127,12 @@ class SkinSetsTest {
         assertEquals("raptor_sorna", sorna.textureSet());
         assertEquals(Optional.of(new SkinModel(SORNA_MODEL, 2.5, 3, 4)), sorna.model());
         assertEquals(0.65, sorna.maleColourStrength(), DELTA);
-        assertEquals(new SkinNumbers(5.5, 2.5, 6, 12, 16), sorna.numbers());
+        // The pace and the gaits are those of the species: no set has its own.
+        assertEquals(SpeciesDataCodecTest.numbersOfFull(5.5, 2.5, 6, 12, 16), sorna.numbers());
+        assertEquals(species.movement().pace(), profile.movement().pace());
+        assertEquals(species.movement().heights(), profile.movement().heights());
+        assertEquals(species.movement().gait(), profile.movement().gait());
+        assertEquals(species.movement().options(), profile.movement().options());
         assertEquals(Optional.of(3.78), profile.growth().heightRangeMin());
         assertEquals(45, profile.growth().growthDays());
         assertEquals(Optional.of(4.0), profile.movement().walkToRunSwitchSpeed());

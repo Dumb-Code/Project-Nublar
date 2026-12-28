@@ -977,7 +977,11 @@ public final class WalkMeasureGameTests {
                         old.adultStepHeightBlocks(),
                         old.pathNodeCap(),
                         old.leaves(),
-                        old.breaksLogsOnCharge());
+                        old.breaksLogsOnCharge(),
+                        old.pace(),
+                        old.heights(),
+                        old.gait(),
+                        old.options());
         return new SpeciesData(
                 data.entityType(),
                 data.clade(),

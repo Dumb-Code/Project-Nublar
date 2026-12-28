@@ -126,7 +126,12 @@ class SpeciesDataCodecTest {
                         Optional.of(0.05)),
                 new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0), 8,
                         16, false, 5, 3.5, Optional.of(2.5), 300,
-                        new LeafRule(LeafRule.Mode.BREAK, 0.75), true),
+                        new LeafRule(LeafRule.Mode.BREAK, 0.75), true,
+                        Optional.of(new SpeciesData.Pace(1.5, 4, 2.9, 4.1)),
+                        Optional.of(new SpeciesData.Heights(4, Optional.of(3.0))),
+                        Optional.of(gait()),
+                        new SpeciesData.MovementOptions(
+                                Map.of("rex_plain", gaitOfPlain()), Optional.of(true))),
                 new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus")), 0xE8D8C0,
                         List.of(new SpeciesData.Variant("plain", "rex_plain", List.of("desert"),
                                 Optional.of(new SkinModel(Constants.modLoc("rex_plain"), 4.4, 7,
@@ -155,6 +160,25 @@ class SpeciesDataCodecTest {
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
                 BodyProfile.FALLBACK,
                 Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
+    }
+
+    /** A gait whose every number is different, of an animal on four legs. */
+    private static SpeciesGait gait() {
+        return new SpeciesGait(Optional.of(1.5), 2.81, 6.64, 4.70, 8.30, 0.505,
+                new SpeciesGait.LegShifts(0.013, -0.010, Optional.of(0.140), Optional.of(-0.180)));
+    }
+
+    /** The gait of another model, on two legs, whose feet stay as they landed. */
+    private static SpeciesGait gaitOfPlain() {
+        return new SpeciesGait(Optional.empty(), 2.55, 6.57, 4.25, 8.21, 0.405,
+                new SpeciesGait.LegShifts(0.003, 0.002, Optional.empty(), Optional.empty()));
+    }
+
+    /** Numbers with the amble and the gaits of {@link #full()}. */
+    static SkinNumbers numbersOfFull(double height, double walk, double run, double turnRate,
+                                     double hatchlingTurnRate) {
+        return new SkinNumbers(height, walk, run, 1.5, turnRate, hatchlingTurnRate,
+                Optional.of(gait()), Map.of("rex_plain", gaitOfPlain()));
     }
 
     /** A spine whose every number is different. */
@@ -378,7 +402,7 @@ class SpeciesDataCodecTest {
     void theNestedListNamesEveryNestedRecord() {
         Set<String> freeFormMaps =
                 Set.of("fossil.biomes", "diet.prey_preferences", "look.named_variants.genes",
-                        "behaviour.idle.acts");
+                        "behaviour.idle.acts", "movement.gait_by_model");
         JsonObject json = toJson(withColourGroups());
         json.getAsJsonObject("look").add("named_variants", JsonParser.parseString("""
                 [{"id": "blue", "skin": "plain", "genes": {"aggression": 40}}]"""));
@@ -593,6 +617,7 @@ class SpeciesDataCodecTest {
         assertEquals(List.of(), breaksOf(full(), json -> {
             json.getAsJsonObject("movement").remove("walk_speed");
             json.getAsJsonObject("movement").remove("run_speed");
+            json.getAsJsonObject("movement").remove("pace");
         }));
     }
 
@@ -824,6 +849,106 @@ class SpeciesDataCodecTest {
                 "trunk"), json.getAsJsonObject("body").getAsJsonObject("spine").keySet());
     }
 
+    /** The keys of F2.2 for the pace and the legs, each value by its own accessor. */
+    @Test
+    void thePaceTheHeightsAndTheGaitsReadTheirOwnValues() {
+        JsonObject json = toJson(full());
+        JsonObject movement = json.getAsJsonObject("movement");
+        movement.add("pace", JsonParser.parseString("""
+                {"amble_speed": 1.1, "calm_half_turn_seconds": 5, "speed_up_per_second": 1.8,
+                 "brake_per_second": 2.5}"""));
+        movement.add("heights", JsonParser.parseString("""
+                {"walk": 13, "duck": 7}"""));
+        movement.add("gait_by_model", JsonParser.parseString("""
+                {"rex_plain": {
+                  "feet_settle_seconds": 0.7, "walk_clip_speed": 0.84, "run_clip_speed": 3.89,
+                  "walk_cycle_blocks": 2.51, "run_cycle_blocks": 3.56, "run_shift": 0.01,
+                  "leg_shifts": {"front_right": 0.14, "right": 0.084, "front_left": -0.18,
+                                 "left": -0.034}}}"""));
+        movement.addProperty("jumps_with_gene", false);
+
+        SpeciesData.Movement read = parse(json).getOrThrow().movement();
+
+        SpeciesData.Pace pace = read.pace().orElseThrow();
+        assertEquals(1.1, pace.ambleSpeed(), DELTA);
+        assertEquals(5, pace.calmHalfTurnSeconds(), DELTA);
+        assertEquals(1.8, pace.speedUpPerSecond(), DELTA);
+        assertEquals(2.5, pace.brakePerSecond(), DELTA);
+        assertEquals(1.1, read.ambleSpeed(), DELTA);
+        SpeciesData.Heights heights = read.heights().orElseThrow();
+        assertEquals(13, heights.walk(), DELTA);
+        assertEquals(Optional.of(7.0), heights.duck());
+        assertEquals(Optional.of(gait()), read.gait());
+        assertEquals(Set.of("rex_plain"), read.options().gaitByModel().keySet());
+        SpeciesGait own = read.options().gaitByModel().get("rex_plain");
+        assertEquals(Optional.of(0.7), own.feetSettleSeconds());
+        assertEquals(0.84, own.walkClipSpeed(), DELTA);
+        assertEquals(3.89, own.runClipSpeed(), DELTA);
+        assertEquals(2.51, own.walkCycleBlocks(), DELTA);
+        assertEquals(3.56, own.runCycleBlocks(), DELTA);
+        assertEquals(0.01, own.runShift(), DELTA);
+        assertEquals(-0.034, own.legShifts().left(), DELTA);
+        assertEquals(0.084, own.legShifts().right(), DELTA);
+        assertEquals(Optional.of(-0.18), own.legShifts().frontLeft());
+        assertEquals(Optional.of(0.14), own.legShifts().frontRight());
+        assertFalse(read.jumpsWithGene());
+        assertTrue(full().movement().jumpsWithGene());
+    }
+
+    /** The defaults: its walk is its amble, and who jumps two blocks jumps with the gene. */
+    @Test
+    void aFileWithNoneOfTheNewBlocksReadsTheDefaults() {
+        JsonObject json = toJson(full());
+        JsonObject block = json.getAsJsonObject("movement");
+        for (String key : List.of("pace", "heights", "gait", "gait_by_model", "jumps_with_gene")) {
+            assertNotNull(block.remove(key), key);
+        }
+        SpeciesData data = parse(json).getOrThrow();
+        SpeciesData.Movement movement = data.movement();
+
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
+        assertEquals(Optional.empty(), movement.pace());
+        assertEquals(2, movement.ambleSpeed(), DELTA);
+        assertEquals(0, SpeciesData.Movement.NONE.ambleSpeed(), DELTA);
+        assertEquals(Optional.empty(), movement.heights());
+        assertEquals(Optional.empty(), movement.gait());
+        assertEquals(Map.of(), movement.options().gaitByModel());
+        assertFalse(movement.jumpsWithGene());
+        assertEquals(json, toJson(data), "a file needs no key for a default");
+
+        block.addProperty("two_block_jump", true);
+        assertTrue(parse(json).getOrThrow().movement().jumpsWithGene());
+    }
+
+    @Test
+    void aGaitWithAMissingKeyFailsWithTheKey() {
+        for (String key : List.of("walk_clip_speed", "run_clip_speed", "walk_cycle_blocks",
+                "run_cycle_blocks", "run_shift", "leg_shifts")) {
+            JsonObject json = toJson(full());
+            json.getAsJsonObject("movement").getAsJsonObject("gait").remove(key);
+            assertMissing(json, key);
+            JsonObject ofModel = toJson(full());
+            ofModel.getAsJsonObject("movement").getAsJsonObject("gait_by_model")
+                    .getAsJsonObject("rex_plain").remove(key);
+            assertMissing(ofModel, key);
+        }
+        JsonObject oneLeg = toJson(full());
+        oneLeg.getAsJsonObject("movement").getAsJsonObject("gait").getAsJsonObject("leg_shifts")
+                .remove("right");
+        assertMissing(oneLeg, "right");
+        for (String key : List.of("amble_speed", "calm_half_turn_seconds", "speed_up_per_second",
+                "brake_per_second")) {
+            JsonObject json = toJson(full());
+            json.getAsJsonObject("movement").getAsJsonObject("pace").remove(key);
+            assertMissing(json, key);
+        }
+    }
+
+    private static void assertMissing(JsonObject json, String key) {
+        String message = parse(json).error().orElseThrow().message();
+        assertTrue(message.startsWith("movement: ") && message.contains(key), message);
+    }
+
     @Test
     void aBandLimitWithNoBandSizeIsTheSize() {
         JsonObject json = toJson(full());
@@ -869,6 +994,9 @@ class SpeciesDataCodecTest {
                 "movement.walk_turn_radius_blocks",
                 "movement.adult_step_height_blocks", "movement.path_node_cap", "movement.leaves",
                 "movement.leaves.mode", "movement.leaves.break_from_growth",
+                "movement.pace.amble_speed", "movement.heights.duck", "movement.gait.run_shift",
+                "movement.gait.leg_shifts.front_left", "movement.gait_by_model",
+                "movement.jumps_with_gene",
                 "movement.breaks_logs_on_charge", "group.band_limit", "group.band_size",
                 "group.band_gap_blocks", "group.roams_freely", "group.pitch_open_blocks",
                 "group.pitch_tight_blocks")) {

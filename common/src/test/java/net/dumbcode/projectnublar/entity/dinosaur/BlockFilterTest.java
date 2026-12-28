@@ -427,7 +427,11 @@ class BlockFilterTest {
                 Optional.empty(),
                 none.pathNodeCap(),
                 new LeafRule(mode, FROM_GROWTH),
-                breaksLogs);
+                breaksLogs,
+                none.pace(),
+                none.heights(),
+                none.gait(),
+                none.options());
     }
 
     /** Stone at the height 0 and below it; every other place is air until a test sets a block. */

@@ -8,6 +8,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -517,7 +519,7 @@ class SpeciesValidationTest {
         assertRange("group", "band_gap_blocks", 0, 24, -0.5, 24.5);
         assertRange("group", "pitch_open_blocks", 0.1, 32, 0, 32.5);
         assertRange("group", "pitch_tight_blocks", 0.1, 32, 0, 32.5);
-        assertRange("movement", "turn_radius_blocks", 0, 32, -0.5, 32.5);
+        assertRange("movement", "turn_radius_blocks", 0.5, 32, -0.5, 32.5);
         assertRange("movement", "walk_turn_radius_blocks", 0, 32, -0.5, 32.5);
         assertRange("movement", "adult_step_height_blocks", 0.5, 4, 0.25, 4.5);
         for (int allowed : new int[] {50, 2000}) {
@@ -527,6 +529,141 @@ class SpeciesValidationTest {
         assertOneBreak(with("movement", "path_node_cap", 49), "movement.path_node_cap", "49");
         assertOneBreak(with("movement", "path_node_cap", 2001), "movement.path_node_cap", "2001");
         assertRange("movement.leaves", "break_from_growth", 0, 1, -0.5, 1.5);
+    }
+
+    @Test
+    void theAmbleIsAboveZeroAndBelowTheRun() {
+        assertRange("movement.pace", "amble_speed", 0.01, 5.99, 0, 6);
+        assertOneBreak(withNumber("movement.pace", "amble_speed", 7),
+                "movement.pace.amble_speed", "7.0");
+        // The end of the range: a file with a pace has both speeds.
+        assertOneBreak(edited(json -> {
+            json.getAsJsonObject("movement").remove("walk_speed");
+            json.getAsJsonObject("movement").remove("run_speed");
+        }), "movement.run_speed", "absent");
+    }
+
+    /** A skin set that runs slower than its species ambles has the values of its species. */
+    @Test
+    void aSetDoesNotRunSlowerThanTheAmbleOfItsSpecies() {
+        SpeciesData full = SpeciesDataCodecTest.full();
+        assertEquals(List.of(), SpeciesValidation.overrideBreaks(full, speeds(1.0, 1.6)));
+
+        List<String> breaks = SpeciesValidation.overrideBreaks(full, speeds(1.0, 1.5));
+
+        assertEquals(1, breaks.size(), breaks.toString());
+        assertTrue(breaks.getFirst().startsWith("field=movement.pace.amble_speed value=1.5 "),
+                breaks.getFirst());
+    }
+
+    private static SkinProfile.Overrides speeds(double walk, double run) {
+        return new SkinProfile.Overrides(SkinProfile.GrowthValues.NONE,
+                new SkinProfile.MovementValues(Optional.of(walk), Optional.of(run),
+                        Optional.empty(), Optional.empty(), Optional.empty()),
+                SkinProfile.BodyValues.NONE);
+    }
+
+    @Test
+    void aCalmHalfTurnHasATimeAndACircle() {
+        assertRange("movement.pace", "calm_half_turn_seconds", 0.5, 30, 0.4, 30.5);
+        assertOneBreak(withNumber("movement", "turn_radius_blocks", 0),
+                "movement.turn_radius_blocks", "0.0");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(edited(json -> {
+            json.getAsJsonObject("movement").addProperty("turn_radius_blocks", 0);
+            json.getAsJsonObject("movement").remove("pace");
+        })), "no pace, no circle");
+    }
+
+    @Test
+    void aPaceSpeedsUpAndBrakes() {
+        assertRange("movement.pace", "speed_up_per_second", 0.01, 100, 0, -1);
+        assertRange("movement.pace", "brake_per_second", 0.01, 100, 0, -1);
+    }
+
+    @Test
+    void aDuckedBodyIsLowerThanAnUprightOne() {
+        assertRange("movement.heights", "duck", 0.01, 3.99, 0, 4);
+        assertOneBreak(withNumber("movement.heights", "walk", 3), "movement.heights.duck", "3.0");
+        assertOneBreak(edited(json -> {
+            JsonObject heights = json.getAsJsonObject("movement").getAsJsonObject("heights");
+            heights.remove("duck");
+            heights.addProperty("walk", 0);
+        }), "movement.heights.walk", "0.0");
+    }
+
+    /** Both the gait of the species and the one of a model of its own. */
+    @Test
+    void theTwoClipsOfAGaitCanMixAndStep() {
+        for (String gait : List.of("movement.gait", "movement.gait_by_model.rex_plain")) {
+            assertRange(gait, "feet_settle_seconds", 0.01, 60, 0, -1);
+            assertRange(gait, "walk_cycle_blocks", 0.01, 60, 0, -1);
+            assertRange(gait, "run_cycle_blocks", 0.01, 60, 0, -1);
+            assertRange(gait, "run_shift", -1, 1, -1.1, 1.1);
+            assertRange(gait + ".leg_shifts", "left", -1, 1, -1.1, 1.1);
+            assertRange(gait + ".leg_shifts", "right", -1, 1, -1.1, 1.1);
+            // 1.1 x 4.40 = 4.84 and 0.97 x 5.00 = 4.85; 1.1 x 4.41 = 4.851.
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(withClips(gait, 4.40, 5)));
+            assertOneBreak(withClips(gait, 4.41, 5), gait + ".walk_clip_speed", "4.41");
+            assertOneBreak(withClips(gait, 0, 5), gait + ".walk_clip_speed", "0.0");
+            assertOneBreak(withClips(gait, 1, 0), gait + ".run_clip_speed", "0.0");
+        }
+    }
+
+    private static SpeciesData withClips(String gait, double walk, double run) {
+        return edited(json -> {
+            at(json, gait).addProperty("walk_clip_speed", walk);
+            at(json, gait).addProperty("run_clip_speed", run);
+        });
+    }
+
+    @Test
+    void anAnimalHasTwoOrFourLegs() {
+        String legs = "movement.gait.leg_shifts";
+        assertRange(legs, "front_left", -1, 1, -1.1, 1.1);
+        assertRange(legs, "front_right", -1, 1, -1.1, 1.1);
+        for (String leg : List.of("front_left", "front_right")) {
+            assertOneBreak(edited(json -> at(json, legs).remove(leg)), legs, "3 legs");
+        }
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(edited(json -> {
+            at(json, legs).remove("front_left");
+            at(json, legs).remove("front_right");
+        })), "two legs");
+    }
+
+    /** A file that loads can always be sent to the clients. */
+    @Test
+    void aFileHasAtMostEightModelsWithShortNames() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withModels(8, "m".repeat(63))));
+        assertOneBreak(withModels(9, "m"), "movement.gait_by_model", "9 models");
+        String tooLong = "m".repeat(64);
+        assertOneBreak(withModels(1, tooLong), "movement.gait_by_model", tooLong + "0");
+    }
+
+    private static SpeciesData withModels(int count, String start) {
+        return edited(json -> {
+            JsonObject gaits = at(json, "movement.gait_by_model");
+            JsonElement gait = gaits.remove("rex_plain");
+            for (int i = 0; i < count; i++) {
+                gaits.add(start + i, gait);
+            }
+        });
+    }
+
+    /** The name of a model is free; the keys of its gait are not. */
+    @Test
+    void anUnknownKeyInTheGaitOfAModelIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject gait = at(json, "movement.gait_by_model.rex_plain");
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+        gait.addProperty("_basis", "a note");
+        gait.addProperty("feet_setle_seconds", 1);
+        gait.getAsJsonObject("leg_shifts").addProperty("middle", 0.1);
+        at(json, "movement.gait.leg_shifts").addProperty("middle", 0.1);
+
+        assertEquals(Set.of("movement.gait_by_model.rex_plain.feet_setle_seconds",
+                        "movement.gait_by_model.rex_plain.leg_shifts.middle",
+                        "movement.gait.leg_shifts.middle"),
+                Set.copyOf(SpeciesValidation.unknownKeys(json)));
     }
 
     @Test
@@ -595,13 +732,16 @@ class SpeciesValidationTest {
     }
 
     private static SpeciesData withNumber(String path, String key, double value) {
-        return edited(json -> {
-            JsonObject object = json;
-            for (String part : path.split("\\.")) {
-                object = object.getAsJsonObject(part);
-            }
-            object.addProperty(key, value);
-        });
+        return edited(json -> at(json, path).addProperty(key, value));
+    }
+
+    /** The object at a path of block and object keys. */
+    private static JsonObject at(JsonObject json, String path) {
+        JsonObject object = json;
+        for (String part : path.split("\\.")) {
+            object = object.getAsJsonObject(part);
+        }
+        return object;
     }
 
     /** Clutch, height range, depth and intelligence rating: the other four pairs. */
