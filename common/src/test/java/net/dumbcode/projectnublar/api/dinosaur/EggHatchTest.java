@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
@@ -96,6 +97,43 @@ class EggHatchTest {
         assertFalse(result.hatched());
         assertSame(egg, result.rolled());
         assertTrue(result.rolled().variation().isEmpty());
+    }
+
+    @Test
+    void aSureRollKeepsEveryLaterDraw() {
+        SpeciesData species = SpeciesDataCodecTest.full();
+        int compared = 0;
+        for (int i = 0; compared < 200; i++) {
+            UUID id = fixedId(i);
+            if (!EggHatch.hatches(id, 0.75)) {
+                continue;
+            }
+            var rolled = EggHatch.roll(genome(), species, id, EggOrigin.LAB, false);
+            assertTrue(rolled.hatched());
+            assertFalse(rolled.rolled().variation().isEmpty());
+            assertEquals(rolled, EggHatch.roll(genome(), species, id, EggOrigin.LAB, true));
+            compared++;
+        }
+    }
+
+    @Test
+    void aSureRollHatchesAnIdThatFails() {
+        SpeciesData species = SpeciesDataCodecTest.full();
+        int n = 0;
+        while (EggHatch.hatches(fixedId(n), 0.75)) {
+            n++;
+        }
+        UUID id = fixedId(n);
+        assertFalse(EggHatch.roll(genome(), species, id, EggOrigin.LAB, false).hatched());
+        var sure = EggHatch.roll(genome(), species, id, EggOrigin.LAB, true);
+        assertTrue(sure.hatched());
+        assertEquals(EggHatch.babyId(id), sure.babyId());
+        assertFalse(sure.rolled().variation().isEmpty());
+    }
+
+    /** Hashed, because ids that follow each other give first draws that are close together. */
+    private static UUID fixedId(int n) {
+        return UUID.nameUUIDFromBytes(("egg-" + n).getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test

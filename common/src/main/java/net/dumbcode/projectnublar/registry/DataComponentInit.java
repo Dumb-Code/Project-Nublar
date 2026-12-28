@@ -59,6 +59,14 @@ public class DataComponentInit {
                     .persistent(HiddenColours.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(HiddenColours.CODEC)).build());
 
+    /**
+     * True on an egg that luck never kills ({@code projectnublar:sure_hatch}): a creative egg, and
+     * a placed egg that won its hatch roll and was picked up. An egg with no such component rolls.
+     */
+    public static final DeferredSupplier<DataComponentType<Boolean>> SURE_HATCH = COMPONENTS.register("sure_hatch",
+            () -> DataComponentType.<Boolean>builder()
+                    .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
+
     /** The fence post a wire spool is linked to ({@code projectnublar:fence_position}). */
     public static final DeferredSupplier<DataComponentType<BlockPos>> FENCE_POSITION = COMPONENTS.register("fence_position",
             () -> DataComponentType.<BlockPos>builder()

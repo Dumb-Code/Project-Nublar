@@ -256,6 +256,29 @@ class EggTooltipTest {
     }
 
     @Test
+    void aSureEggShowsOneLineInPlaceOfItsChanceBeforeAndAfterTheIncubation() {
+        DinoData genome = genome();
+        // 6 % failure and 76 % hatch chance on an egg with no mark, as in the tests above.
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.FROG, null), 25);
+        var gender = Component.translatable(GENDER + "random");
+        var sure = Component.translatable(EGG + "sure_hatch");
+        var donor = Component.translatable(EGG + "donor", EntityTypes.FROG.getDescription(), 25L);
+        assertEquals(
+                List.of(EntityTypes.COW.getDescription(), gender, sure, donor),
+                lines(genome, EggKind.UNINCUBATED, true));
+        assertEquals(List.of(gender, sure, donor), lines(genome, EggKind.INCUBATED, true));
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00"),
+                        gender,
+                        sure,
+                        donor),
+                incubatingLines(genome, true, 40, 21_600, true));
+    }
+
+    @Test
     void eachDonorAndEachEditHasItsLine() {
         DinoData genome = genome();
         genome.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 75);
@@ -506,9 +529,18 @@ class EggTooltipTest {
 
     private static List<Component> incubatingLines(
             @Nullable DinoData genome, int percent, int ticksLeft, boolean withGenome) {
+        return incubatingLines(genome, false, percent, ticksLeft, withGenome);
+    }
+
+    private static List<Component> incubatingLines(
+            @Nullable DinoData genome,
+            boolean sure,
+            int percent,
+            int ticksLeft,
+            boolean withGenome) {
         var lines = new ArrayList<Component>();
         EggTooltip.appendIncubatingGenome(
-                genome, EGG_NAME, percent, ticksLeft, withGenome, lines::add);
+                genome, EGG_NAME, sure, percent, ticksLeft, withGenome, lines::add);
         return List.copyOf(lines);
     }
 
@@ -526,8 +558,12 @@ class EggTooltipTest {
     }
 
     private static List<Component> lines(DinoData genome, EggKind kind) {
+        return lines(genome, kind, false);
+    }
+
+    private static List<Component> lines(DinoData genome, EggKind kind, boolean sure) {
         var lines = new ArrayList<Component>();
-        EggTooltip.appendGenome(genome, lines::add, kind, 0.756, 0);
+        EggTooltip.appendGenome(genome, lines::add, kind, 0.756, sure, 0);
         return List.copyOf(lines);
     }
 }

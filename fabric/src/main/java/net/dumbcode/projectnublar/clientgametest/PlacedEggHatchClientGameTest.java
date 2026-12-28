@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -64,7 +65,8 @@ import org.lwjgl.glfw.GLFW;
  *       stands on the floor.
  *   <li>{@code f19_p11_item_survival} and {@code f19_p11_item_creative}: the egg item lies on the
  *       floor where the egg stood, and no egg model stands there.
- *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg.
+ *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg. The
+ *       shell comes from a world from before F1.15.
  *   <li>{@code f19_p14_no_room}: a whole egg under a stone block, with the line "The egg has no
  *       room to hatch" above the hotbar.
  *   <li>{@code f19_p14_after}: one baby Brachiosaurus on that place, with no stone block and no
@@ -348,7 +350,10 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         }
     }
 
-    /** P11: a hit gives the same egg back; picked up and placed again, it hatches its animal. */
+    /**
+     * P11: a hit gives the same egg back, now sure to hatch; picked up and placed again, it hatches
+     * its animal.
+     */
     private static void giveBack(EggScene scene, GameType mode) {
         DinoData genome =
                 DefaultBase.cleanGenome(Species.TRICERATOPS.type())
@@ -357,20 +362,22 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
         genome.saveTo(stack);
 
-        Egg egg = placeByHand(scene, mode, Species.TRICERATOPS, stack);
+        Egg egg = scene.sure(placeByHand(scene, mode, Species.TRICERATOPS, stack));
+        ItemStack back = stack.copy();
+        back.set(DataComponentInit.SURE_HATCH.get(), true);
         int left = scene.input.count(held -> held.is(ItemInit.INCUBATED_EGG.get()));
         require(
                 left == (mode == GameType.CREATIVE ? 1 : 0),
                 "In " + mode + " the right-click left " + left + " eggs in the inventory");
         scene.input.give(Map.of());
         hit(scene, egg);
-        requireOnlyDrop(scene, stack);
+        requireOnlyDrop(scene, back);
         showDrop(scene, "f19_p11_item_" + mode.getName());
 
         scene.input.gameMode(mode);
         scene.input.stand(SPOT, SPOT.add(0, 1, 1));
         scene.context.waitFor(
-                client -> ItemStack.matches(client.player.getInventory().getItem(0), stack));
+                client -> ItemStack.matches(client.player.getInventory().getItem(0), back));
         Egg again = useEgg(scene, Species.TRICERATOPS);
         UUID baby = scene.hatch(again);
         onServer(
@@ -385,7 +392,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.clear();
     }
 
-    /** P12: a broken egg stands still, gives no baby, and a hit gives one cracked egg. */
+    /** P12: the broken egg of an old world stands still, and a hit gives one cracked egg. */
     private static void hitBroken(EggScene scene) {
         Egg broken = scene.fail(scene.place(Species.TYRANNOSAURUS, SPOT));
         scene.context.waitTicks(STAND_STILL_TICKS);

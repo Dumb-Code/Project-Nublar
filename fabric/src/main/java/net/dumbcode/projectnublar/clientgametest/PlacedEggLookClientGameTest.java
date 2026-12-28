@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
@@ -83,7 +84,7 @@ import org.joml.Vector3f;
  *       f19_p05_pair_west} and {@code f19_p05_pair_above}: a {@code round} and a {@code normal} egg
  *       with a closed shell on that side, with no hole and no clear or checkered pixel.
  *   <li>{@code f19_p12_broken_front} and {@code f19_p12_broken_above}: five upright eggs with their
- *       top part gone, with no stamp and no crack.
+ *       top part gone, with no stamp and no crack, as a world from before F1.15 holds them.
  *   <li>{@code f19_p02_six_species}: from right to left the Brachiosaurus, Tyrannosaurus,
  *       Triceratops, Gallimimus, Velociraptor and Dilophosaurus eggs, the last two with one shape
  *       and two tints.
@@ -216,7 +217,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
         return angle;
     }
 
-    /** Breaks the five eggs by a real failed hatch, then checks and shows the broken models. */
+    /** Loads the five eggs as the broken shells of an old world, then checks and shows them. */
     private static void broken(EggScene scene, List<Egg> intact, Map<View, BufferedImage> empty) {
         scene.setStage(intact, 0, REST_TICKS);
         List<Double> tops =
@@ -528,6 +529,8 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
 
         private static final String START_KEY = "start_game_time";
         private static final String HATCH_KEY = "hatch_game_time";
+        private static final String BROKEN_KEY = "broken";
+        private static final String OUTCOME_KEY = "outcome";
 
         final ClientGameTestContext context;
         final TestSingleplayerContext world;
@@ -557,11 +560,16 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             return this.world.getServer().computeOnServer(server -> step.run(server.overworld()));
         }
 
-        /** Places an egg of the species and waits until the client has it. */
+        /** Places an egg of the species that will hatch and waits until the client has it. */
         Egg place(Species species, Vec3 pos) {
+            ItemStack stack = species.stack(GenderChoice.MALE);
             UUID id =
                     onServer(level ->
-                            PlacedEggEntity.place(level, pos, species.stack(GenderChoice.MALE))
+                            PlacedEggEntity.place(
+                                            level,
+                                            pos,
+                                            stack,
+                                            EggTestSupport.idWithOutcome(level, stack, true))
                                     .orElseThrow(
                                             () -> new IllegalStateException("No egg of " + species))
                                     .getUUID());
@@ -590,21 +598,26 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             return baby;
         }
 
-        /** Breaks the egg by a failed hatch and waits until the client has the broken egg. */
+        /**
+         * Loads the egg as the shell that a failed hatch left in a world from before F1.15, and
+         * waits until the client has the broken egg.
+         */
         Egg fail(Egg egg) {
-            UUID id =
-                    onServer(level -> {
-                        PlacedEggEntity failing = EggTestSupport.failingEgg(egg(level, egg.id()));
-                        HatchResult result = failing.completeHatchNow();
-                        require(
-                                result == HatchResult.FAILED && failing.isBroken(),
-                                egg + " gave " + result + " in place of a broken egg");
-                        return failing.getUUID();
-                    });
+            onServer(level -> {
+                PlacedEggEntity shell = egg(level, egg.id());
+                editSave(
+                        shell,
+                        tag -> {
+                            tag.putBoolean(BROKEN_KEY, true);
+                            tag.remove(OUTCOME_KEY);
+                        });
+                require(shell.isBroken(), egg + " did not load as a broken egg");
+                return shell;
+            });
             this.context.waitFor(client ->
-                    client.level.getEntity(id) instanceof PlacedEggEntity placed
+                    client.level.getEntity(egg.id()) instanceof PlacedEggEntity placed
                             && placed.isBroken());
-            return new Egg(id, egg.species());
+            return egg;
         }
 
         /** Stops the ticks and waits until the client's game time is the server's. */
@@ -666,15 +679,24 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
                             && placed.getHatchGameTime() == start + hatchTicks);
         }
 
-        private static void loadTimes(PlacedEggEntity egg, long start, long hatch) {
+        /** Loads the egg's own save into it again after a change. */
+        private static void editSave(PlacedEggEntity egg, Consumer<CompoundTag> change) {
             var registries = egg.level().registryAccess();
             TagValueOutput saved =
                     TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
             egg.saveWithoutId(saved);
             CompoundTag tag = saved.buildResult();
-            tag.putLong(START_KEY, start);
-            tag.putLong(HATCH_KEY, hatch);
+            change.accept(tag);
             egg.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+        }
+
+        private static void loadTimes(PlacedEggEntity egg, long start, long hatch) {
+            editSave(
+                    egg,
+                    tag -> {
+                        tag.putLong(START_KEY, start);
+                        tag.putLong(HATCH_KEY, hatch);
+                    });
             require(
                     egg.getStartGameTime() == start && egg.getHatchGameTime() == hatch,
                     egg + " did not load its times");

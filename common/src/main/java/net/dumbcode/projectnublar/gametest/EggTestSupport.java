@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.Outcome;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,61 +32,77 @@ public final class EggTestSupport {
     }
 
     /**
-     * Returns a successful egg, replacing the placed egg only if its UUID would fail. The new egg
-     * keeps the placer.
+     * Returns an id that no entity has and whose hatch roll for the genome of the stack wins or
+     * loses, as asked. The mark of a sure egg plays no part in it.
      *
-     * @throws IllegalStateException on an invalid egg, impossible success or refused placement
+     * @throws IllegalStateException on an invalid egg, or a species that never gives that roll
      */
-    public static PlacedEggEntity sureEgg(PlacedEggEntity placed) {
-        return withOutcome(placed, true);
-    }
-
-    /**
-     * Returns a failing egg, replacing the placed egg only if its UUID would succeed. The new egg
-     * keeps the placer.
-     *
-     * @throws IllegalStateException on an invalid egg, impossible failure or refused placement
-     */
-    public static PlacedEggEntity failingEgg(PlacedEggEntity placed) {
-        return withOutcome(placed, false);
-    }
-
-    private static PlacedEggEntity withOutcome(PlacedEggEntity placed, boolean success) {
-        if (!(placed.level() instanceof ServerLevel level)
-                || placed.isRemoved()
-                || placed.isBroken()) {
-            throw new IllegalStateException("Expected a live, intact server egg " + placed);
-        }
-        ItemStack stack = placed.getEgg();
+    public static UUID idWithOutcome(ServerLevel level, ItemStack stack, boolean hatches) {
         var genome =
                 EggHatch.validGenome(stack)
                         .orElseThrow(() -> new IllegalStateException("Invalid egg " + stack));
         var species = SpeciesRegistry.records().get(genome.getBaseDino());
         if (species == null) {
-            throw new IllegalStateException("No loaded species for " + placed.getSpeciesId());
+            throw new IllegalStateException("No loaded species for " + stack);
         }
         double rate = EggHatch.rate(species, EggOrigin.LAB);
-        if (EggHatch.hatches(placed.getUUID(), rate) == success) {
-            return placed;
-        }
-        if (rate <= 0 || rate >= 1) {
-            throw new IllegalStateException("Cannot change egg outcome at rate " + rate);
+        if (hatches ? rate <= 0 : rate >= 1) {
+            throw new IllegalStateException("No such roll at the rate " + rate);
         }
 
         // Several eggs from the same stack may hatch in the same arena on one tick.
         for (int n = 0; ; n++) {
             UUID id = UUID.nameUUIDFromBytes(("sure-egg-" + n).getBytes(StandardCharsets.UTF_8));
-            if (EggHatch.hatches(id, rate) == success
+            if (EggHatch.hatches(id, rate) == hatches
                     && level.getEntity(id) == null
                     && level.getEntity(EggHatch.babyId(id)) == null) {
-                Vec3 position = placed.position();
-                placed.discard();
-                return PlacedEggEntity.place(
-                                level, position, stack, id, placed.getYRot(), placed.getPlacerId())
-                        .orElseThrow(
-                                () -> new IllegalStateException("Could not replace egg " + id));
+                return id;
             }
         }
+    }
+
+    /**
+     * Places one egg of the stack in the arena, by an id that gives it this outcome from the start,
+     * so its drive counts no other roll. The stack keeps all its eggs.
+     */
+    static PlacedEggEntity placeWithOutcome(
+            GameTestHelper helper, ItemStack stack, boolean hatches) {
+        ServerLevel level = helper.getLevel();
+        Vec3 place = Vec3.atBottomCenterOf(helper.absolutePos(GenomeGameTests.ANIMAL_POS));
+        PlacedEggEntity egg =
+                PlacedEggEntity.place(level, place, stack, idWithOutcome(level, stack, hatches))
+                        .orElseThrow(
+                                () -> new IllegalStateException("Could not place an egg " + stack));
+        Outcome expected = hatches ? Outcome.WILL_HATCH : Outcome.NEVER;
+        helper.assertValueEqual(egg.outcome(), expected, "outcome of the placed egg");
+        return egg;
+    }
+
+    /**
+     * Returns the placed egg, or, when it lost its roll, a winner of the same stack in its place.
+     * The new egg keeps the heading and the placer. The loser has counted on its drive by then, so
+     * a test of the counts takes {@link #placeWithOutcome}.
+     *
+     * @throws IllegalStateException on an egg with no roll yet, a broken or invalid egg, or a
+     *     refused placement
+     */
+    public static PlacedEggEntity sureEgg(PlacedEggEntity placed) {
+        if (!(placed.level() instanceof ServerLevel level)
+                || placed.isRemoved()
+                || placed.isBroken()
+                || placed.outcome() == Outcome.UNDECIDED) {
+            throw new IllegalStateException(
+                    "Expected an intact server egg after its roll " + placed);
+        }
+        if (placed.outcome() == Outcome.WILL_HATCH) {
+            return placed;
+        }
+        ItemStack stack = placed.getEgg();
+        UUID id = idWithOutcome(level, stack, true);
+        placed.discard();
+        return PlacedEggEntity.place(
+                        level, placed.position(), stack, id, placed.getYRot(), placed.getPlacerId())
+                .orElseThrow(() -> new IllegalStateException("Could not replace egg " + id));
     }
 
     /**
@@ -113,9 +131,14 @@ public final class EggTestSupport {
         return added.getFirst();
     }
 
-    /** Uses one egg and finishes its normal successful hatch on the server thread. */
+    /**
+     * Uses one egg of the stack as a player does and finishes its hatch on the server thread. The
+     * egg gets the mark of a sure egg first, so no lost roll counts on its drive.
+     */
     static Dinosaur hatchEgg(GameTestHelper helper, ItemStack stack) {
-        return hatch(helper, useEgg(helper, stack));
+        ItemStack egg = stack.split(1);
+        egg.set(DataComponentInit.SURE_HATCH.get(), true);
+        return hatch(helper, useEgg(helper, egg));
     }
 
     /** Finishes the normal successful hatch of a placed egg on the server thread. */

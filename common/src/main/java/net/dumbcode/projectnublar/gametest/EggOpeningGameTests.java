@@ -68,22 +68,20 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
-    /** Failure, a second try on the broken egg and a blocked hatch produce no opening. */
+    /** An egg that lost its roll, a hit on it and a blocked hatch produce no opening. */
     public static void aFailedOrBlockedEggLeavesNoShell(GameTestHelper helper) {
-        PlacedEggEntity failed = EggTestSupport.failingEgg(EggTestSupport.useEgg(helper, egg()));
-        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.FAILED, "failed roll");
-        helper.assertTrue(failed.isBroken(), "failed egg stayed intact");
-        assertNoShell(helper);
-        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.IGNORED, "broken egg");
+        PlacedEggEntity failed = EggTestSupport.placeWithOutcome(helper, egg(), false);
+        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.IGNORED, "losing egg");
+        helper.assertTrue(!failed.isBroken() && failed.isAlive(), "the losing egg opened");
         assertNoShell(helper);
         var level = helper.getLevel();
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.assertTrue(
                 failed.hurtServer(level, level.damageSources().playerAttack(player), 1),
-                "could not pick up the broken egg");
+                "could not pick up the losing egg");
         assertNoShell(helper);
 
-        PlacedEggEntity blocked = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, egg()));
+        PlacedEggEntity blocked = EggTestSupport.placeWithOutcome(helper, egg(), true);
         helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.STONE);
         helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
         assertNoShell(helper);
@@ -256,16 +254,15 @@ public final class EggOpeningGameTests {
         var output =
                 TagValueOutput.createWithContext(
                         ProblemReporter.DISCARDING, level.registryAccess());
-        placed.saveWithoutId(output);
-        // sureEgg may replace the egg. Take only its winning UUID, keeping the player's rotation.
+        // sureEgg may replace the egg. The save must hold a winner, with the player's rotation.
         PlacedEggEntity winning = EggTestSupport.sureEgg(placed);
+        winning.saveWithoutId(output);
         winning.discard();
         PlacedEggEntity loaded = EntityInit.PLACED_EGG.get().create(level, EntitySpawnReason.LOAD);
         helper.assertTrue(loaded != null, "could not create the saved egg");
         loaded.load(
                 TagValueInput.create(
                         ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
-        loaded.setUUID(winning.getUUID());
         helper.assertTrue(level.addFreshEntity(loaded), "could not reload the placed egg");
         return loaded;
     }

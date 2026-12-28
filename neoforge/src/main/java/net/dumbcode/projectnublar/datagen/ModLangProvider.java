@@ -135,6 +135,7 @@ public class ModLangProvider extends LanguageProvider {
         add("message.projectnublar.egg.no_room", "The egg has no room to hatch");
         add("tooltip.projectnublar.egg.incubation_failure", "Incubation failure: %s%%");
         add("tooltip.projectnublar.egg.hatch_chance", "Hatch chance: %s%%");
+        add("tooltip.projectnublar.egg.sure_hatch", "Sure to hatch");
         add("tooltip.projectnublar.egg.may_be_random", "%s (may be random)");
         add("tooltip.projectnublar.egg.donor", "Donor: %1$s (%2$s%%)");
         add("tooltip.projectnublar.egg.edit", "%1$s: %2$s%%");

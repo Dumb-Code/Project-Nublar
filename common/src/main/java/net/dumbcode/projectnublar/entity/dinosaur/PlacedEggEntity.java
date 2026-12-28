@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +40,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -60,8 +62,9 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * One pushable lab egg or its broken shell. Game-thread only. The server owns the genome and
- * resolves each egg once. Clients need only the species, the two clock readings and the shell flag.
+ * One pushable lab egg. Game-thread only. The server owns the genome and rolls once, when the egg
+ * is placed, whether it hatches: a losing egg lies still for good. Clients need only the species,
+ * the two clock readings, the outcome of the roll and the shell flag of an old save.
  */
 public final class PlacedEggEntity extends Entity {
     private static final EntityDataAccessor<String> SPECIES =
@@ -72,11 +75,14 @@ public final class PlacedEggEntity extends Entity {
             SynchedEntityData.defineId(PlacedEggEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Boolean> BROKEN =
             SynchedEntityData.defineId(PlacedEggEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Byte> OUTCOME =
+            SynchedEntityData.defineId(PlacedEggEntity.class, EntityDataSerializers.BYTE);
 
     private static final String EGG_KEY = "egg";
     private static final String START_KEY = "start_game_time";
     private static final String HATCH_KEY = "hatch_game_time";
     private static final String BROKEN_KEY = "broken";
+    private static final String OUTCOME_KEY = "outcome";
     private static final String PLACED_BY_KEY = "placed_by";
     private static final int TICKS_PER_SECOND = 20;
     private static final int RETRY_TICKS = 100;
@@ -127,6 +133,7 @@ public final class PlacedEggEntity extends Entity {
         builder.define(START, 0L);
         builder.define(HATCH, 0L);
         builder.define(BROKEN, false);
+        builder.define(OUTCOME, Outcome.UNDECIDED.id());
     }
 
     /** Places one copy with a fresh identity. Only the caller consumes the held item on success. */
@@ -141,7 +148,8 @@ public final class PlacedEggEntity extends Entity {
     }
 
     /**
-     * Places one copy with the supplied identity. Only the caller consumes the held item.
+     * Places one copy with the supplied identity and rolls at once whether it hatches. A losing egg
+     * counts on its drive here. Only the caller consumes the held item.
      *
      * @param level the level of the egg
      * @param pos the bottom centre of the egg
@@ -176,11 +184,44 @@ public final class PlacedEggEntity extends Entity {
         if (!level.addFreshEntity(placed)) {
             return Optional.empty();
         }
-        // The first rock starts at placement. The first entity tick may be a tick later.
-        if (!placed.isRemoved() && !placed.isBroken() && placed.level() == level) {
-            placed.playRockEffects(level, start, placed.getHatchGameTime(), start);
+        // Only an egg in the world rolls: a refused add must not count on the drive.
+        if (!placed.isRemoved() && placed.level() == level) {
+            placed.decideOutcome(level);
+            // The first rock starts at placement. The first entity tick may be a tick later.
+            if (placed.outcome() == Outcome.WILL_HATCH) {
+                placed.playRockEffects(level, start, placed.getHatchGameTime(), start);
+            }
         }
         return Optional.of(placed);
+    }
+
+    /**
+     * Rolls once whether this egg hatches. With no record of its species it stays undecided. The
+     * roll follows from the id, so an old save gets the result that its hatch would have had.
+     */
+    private void decideOutcome(ServerLevel level) {
+        if (outcome() != Outcome.UNDECIDED) {
+            return;
+        }
+        SpeciesData species = SpeciesRegistry.records().get(speciesType);
+        if (species == null) {
+            return;
+        }
+        if (EggHatch.isSure(egg)
+                || EggHatch.hatches(getUUID(), EggHatch.rate(species, EggOrigin.LAB))) {
+            setOutcome(Outcome.WILL_HATCH);
+            return;
+        }
+        setOutcome(Outcome.NEVER);
+        try {
+            HatchLedger.recordFailedEgg(level, egg.get(DataComponentInit.DINO_DATA.get()));
+        } catch (ArithmeticException overflow) {
+            log.error("Cannot count failed egg {} on its drive", getUUID(), overflow);
+        }
+    }
+
+    private void setOutcome(Outcome outcome) {
+        entityData.set(OUTCOME, outcome.id());
     }
 
     private static long hatchTicks() {
@@ -275,9 +316,14 @@ public final class PlacedEggEntity extends Entity {
         return entityData.get(HATCH);
     }
 
-    /** Returns whether the roll left a broken shell. */
+    /** Returns whether this is the broken shell of an old save. No new egg breaks by its roll. */
     public boolean isBroken() {
         return entityData.get(BROKEN);
+    }
+
+    /** Returns what the hatch roll of this egg said, on both sides. */
+    public Outcome outcome() {
+        return Outcome.byId(entityData.get(OUTCOME));
     }
 
     /**
@@ -307,6 +353,7 @@ public final class PlacedEggEntity extends Entity {
         out.putLong(START_KEY, getStartGameTime());
         out.putLong(HATCH_KEY, getHatchGameTime());
         out.putBoolean(BROKEN_KEY, isBroken());
+        out.store(OUTCOME_KEY, Outcome.CODEC, outcome());
         out.storeNullable(PLACED_BY_KEY, UUIDUtil.CODEC, placerId);
     }
 
@@ -326,7 +373,13 @@ public final class PlacedEggEntity extends Entity {
         long start = savedHatch.isEmpty() ? now : in.getLongOr(START_KEY, hatch - duration);
         entityData.set(START, start);
         entityData.set(HATCH, hatch);
-        entityData.set(BROKEN, in.getBooleanOr(BROKEN_KEY, false));
+        boolean broken = in.getBooleanOr(BROKEN_KEY, false);
+        entityData.set(BROKEN, broken);
+        // A broken shell lost its roll before the outcome was saved, and its drive has the count.
+        setOutcome(
+                broken
+                        ? Outcome.NEVER
+                        : in.read(OUTCOME_KEY, Outcome.CODEC).orElse(Outcome.UNDECIDED));
         placerId = in.read(PLACED_BY_KEY, UUIDUtil.CODEC).orElse(null);
         retryAt = 0;
     }
@@ -382,19 +435,24 @@ public final class PlacedEggEntity extends Entity {
             return;
         }
         moveEgg(level);
-        if (isRemoved() || level() != level || isBroken() || speciesType == null) {
+        if (isRemoved() || level() != level || speciesType == null) {
+            return;
+        }
+        // An egg of an old save, or one placed while the record of its species was missing.
+        decideOutcome(level);
+        if (outcome() == Outcome.NEVER) {
             return;
         }
         long now = level.getGameTime();
         long hatch = getHatchGameTime();
         if (now >= hatch && now >= retryAt) {
             completeHatchNow();
-            if (isRemoved() || isBroken() || level() != level) {
+            if (isRemoved() || level() != level) {
                 return;
             }
         }
         long start = getStartGameTime();
-        if (now > start) {
+        if (outcome() == Outcome.WILL_HATCH && now > start) {
             playRockEffects(level, start, hatch, now);
         }
     }
@@ -469,6 +527,9 @@ public final class PlacedEggEntity extends Entity {
         if (action != Action.PICK_UP && (isBroken() || speciesType == null)) {
             return false;
         }
+        if (action == Action.HATCH && outcome() == Outcome.NEVER) {
+            return false;
+        }
         transitioning = true;
         return true;
     }
@@ -488,7 +549,7 @@ public final class PlacedEggEntity extends Entity {
     private HatchResult hatch(ServerLevel level) {
         DinoData genome = egg.get(DataComponentInit.DINO_DATA.get());
         EntityType<?> type = genome.getBaseDino();
-        // SpeciesRegistry.get supplies a fallback. Absence here must never spend the egg's roll.
+        // SpeciesRegistry.get supplies a fallback. The egg must wait for its own record.
         SpeciesData species = SpeciesRegistry.records().get(type);
         if (species == null) {
             retryAt = level.getGameTime() + RETRY_TICKS;
@@ -496,18 +557,12 @@ public final class PlacedEggEntity extends Entity {
             return HatchResult.IGNORED;
         }
 
-        EggHatch.Result result = EggHatch.roll(genome, species, getUUID(), EggOrigin.LAB);
-        if (!result.hatched()) {
-            entityData.set(BROKEN, true);
-            try {
-                HatchLedger.recordFailedEgg(level, genome);
-            } catch (ArithmeticException overflow) {
-                log.error("Cannot count failed egg {} on its drive", getUUID(), overflow);
-            }
-            playBreakEffects(level);
+        decideOutcome(level);
+        if (outcome() == Outcome.NEVER) {
             return HatchResult.FAILED;
         }
-
+        // The outcome is final, so the roll here only makes the clone.
+        EggHatch.Result result = EggHatch.roll(genome, species, getUUID(), EggOrigin.LAB, true);
         if (!(type.create(level, EntitySpawnReason.BREEDING) instanceof Dinosaur baby)) {
             return retry(level);
         }
@@ -578,10 +633,7 @@ public final class PlacedEggEntity extends Entity {
         }
         try {
             if (action == Action.PICK_UP && !egg.isEmpty()) {
-                ItemStack drop =
-                        isBroken()
-                                ? new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get())
-                                : getEgg();
+                ItemStack drop = pickedUpEgg();
                 if (!level.addFreshEntity(new ItemEntity(level, getX(), getY(), getZ(), drop))) {
                     return false;
                 }
@@ -596,6 +648,19 @@ public final class PlacedEggEntity extends Entity {
         }
     }
 
+    /** The item that a player's hit gives. A winner keeps its luck when it is placed again. */
+    private ItemStack pickedUpEgg() {
+        return switch (outcome()) {
+            case NEVER -> new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get());
+            case WILL_HATCH -> {
+                ItemStack winner = getEgg();
+                winner.set(DataComponentInit.SURE_HATCH.get(), true);
+                yield winner;
+            }
+            case UNDECIDED -> getEgg();
+        };
+    }
+
     /** Returns the read-only rendering stack. Its identity is stable until the look changes. */
     public ItemStack lookStack() {
         var look = eggAppearance(speciesType, true);
@@ -603,12 +668,12 @@ public final class PlacedEggEntity extends Entity {
         int tint = look.eggTint();
         boolean broken = isBroken();
         int stage =
-                broken
-                        ? 0
-                        : EggTimeline.stage(
+                outcome() == Outcome.WILL_HATCH
+                        ? EggTimeline.stage(
                                 getStartGameTime(),
                                 getHatchGameTime(),
-                                ClientClock.ticks(level(), 0));
+                                ClientClock.ticks(level(), 0))
+                        : 0;
         if (lastLook == null
                 || !lastLook.eggModel().equals(model)
                 || lastLook.tintRgb() != tint
@@ -620,9 +685,9 @@ public final class PlacedEggEntity extends Entity {
         return lastStack;
     }
 
-    /** Returns the interpolated shell angle in degrees. Broken shells stay still. */
+    /** Returns the interpolated shell angle in degrees. Only an egg that will hatch rocks. */
     public float rockDegrees(float partialTick) {
-        if (isBroken()) {
+        if (outcome() != Outcome.WILL_HATCH) {
             return 0;
         }
         double now = ClientClock.now(level(), partialTick);
@@ -636,15 +701,61 @@ public final class PlacedEggEntity extends Entity {
         DESTROY
     }
 
-    /** Outcome of an attempt to finish an egg on the server. */
+    /**
+     * What the one hatch roll of an egg said. The id goes to the clients and the name into the
+     * save: both are fixed.
+     */
+    public enum Outcome implements StringRepresentable {
+        /**
+         * No roll yet: the record of the species is missing, or the save is older than the roll.
+         */
+        UNDECIDED(0),
+        /** The egg rocks, cracks and hatches. */
+        WILL_HATCH(1),
+        /** The egg lost its roll. It lies still for good. */
+        NEVER(2);
+
+        /** The saved form: the lower-case name. */
+        public static final EnumCodec<Outcome> CODEC =
+                StringRepresentable.fromEnum(Outcome::values);
+
+        private static final Outcome[] outcomes = values();
+
+        private final byte id;
+        private final String serializedName = name().toLowerCase(Locale.ROOT);
+
+        Outcome(int id) {
+            this.id = (byte) id;
+        }
+
+        private byte id() {
+            return id;
+        }
+
+        private static Outcome byId(byte id) {
+            for (Outcome outcome : outcomes) {
+                if (outcome.id == id) {
+                    return outcome;
+                }
+            }
+            return UNDECIDED;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return serializedName;
+        }
+    }
+
+    /** Result of an attempt to finish an egg on the server. */
     public enum HatchResult {
         /** The baby was added and the egg removed. */
         HATCHED,
-        /** A failed roll left a broken shell. */
+        /** The roll of an egg that was still undecided failed. The egg lies still from now on. */
         FAILED,
         /** The baby could not be placed. The egg remains for another attempt. */
         NO_ROOM,
-        /** No roll or side effect was possible. */
+        /** No roll or side effect was possible, as on an egg that lost its roll before. */
         IGNORED
     }
 }

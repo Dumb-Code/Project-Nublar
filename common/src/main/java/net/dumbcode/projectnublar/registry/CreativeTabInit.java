@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.RemainsItem;
@@ -219,6 +220,7 @@ public class CreativeTabInit {
                                 output.accept(ItemInit.CRACKED_ARTIFICIAL_EGG.get());
 
                                 for (var type : EntityInit.dinosaurTypes()) {
+                                    output.accept(sure(IncubatorMachine.unincubatedEgg(type)));
                                     output.accept(creativeEgg(type, GenderChoice.MALE));
                                     output.accept(creativeEgg(type, GenderChoice.FEMALE));
                                 }
@@ -294,7 +296,13 @@ public class CreativeTabInit {
     private static ItemStack creativeEgg(EntityType<?> type, GenderChoice choice) {
         ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
         DefaultBase.cleanGenome(type).withGenderChoice(choice, true).saveTo(stack);
-        return stack;
+        return sure(stack);
+    }
+
+    /** Marks an egg of the tab, so that luck never kills it, and returns the same stack. */
+    private static ItemStack sure(ItemStack egg) {
+        egg.set(DataComponentInit.SURE_HATCH.get(), true);
+        return egg;
     }
 
     /**

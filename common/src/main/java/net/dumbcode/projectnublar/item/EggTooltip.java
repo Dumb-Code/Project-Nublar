@@ -115,7 +115,7 @@ public final class EggTooltip {
                 hatchChance = projection.labHatchSuccess();
             }
         }
-        appendGenome(genome, tooltips, kind, hatchChance, 0);
+        appendGenome(genome, tooltips, kind, hatchChance, EggHatch.isSure(stack), 0);
     }
 
     /**
@@ -138,13 +138,20 @@ public final class EggTooltip {
         Objects.requireNonNull(tooltips, "tooltips");
         DinoData genome = EggHatch.validGenome(stack).orElse(null);
         appendIncubatingGenome(
-                genome, stack.getStyledHoverName(), percent, ticksLeft, withGenome, tooltips);
+                genome,
+                stack.getStyledHoverName(),
+                EggHatch.isSure(stack),
+                percent,
+                ticksLeft,
+                withGenome,
+                tooltips);
     }
 
-    /** As the public method, with the genome and the name of the stack. */
+    /** As the public method, with the genome, the name and the luck of the stack. */
     static void appendIncubatingGenome(
             @Nullable DinoData genome,
             Component eggName,
+            boolean sure,
             int percent,
             int ticksLeft,
             boolean withGenome,
@@ -154,7 +161,7 @@ public final class EggTooltip {
                 appendProgress((double) percent / PERCENT, Math.max(0, ticksLeft), tooltips);
         if (withGenome && genome != null) {
             var values = genome.eggValues();
-            appendGenderAndChance(genome, values, tooltips, EggKind.UNINCUBATED, Double.NaN);
+            appendGenderAndChance(genome, values, tooltips, EggKind.UNINCUBATED, Double.NaN, sure);
             int room = MAX_DETAIL_LINES - 1 - progressLines - GENDER_AND_CHANCE_LINES;
             appendGenomeLines(genome, values, tooltips, room);
         } else {
@@ -168,7 +175,7 @@ public final class EggTooltip {
             Consumer<Component> tooltips,
             EggKind kind,
             double hatchChance) {
-        appendGenome(genome, tooltips, kind, hatchChance, 1);
+        appendGenome(genome, tooltips, kind, hatchChance, false, 1);
     }
 
     static void appendGenome(
@@ -176,6 +183,7 @@ public final class EggTooltip {
             Consumer<Component> tooltips,
             EggKind kind,
             double hatchChance,
+            boolean sure,
             int precedingLines) {
         if (genome == null) {
             return;
@@ -186,7 +194,7 @@ public final class EggTooltip {
             room--;
         }
         var values = genome.eggValues();
-        appendGenderAndChance(genome, values, tooltips, kind, hatchChance);
+        appendGenderAndChance(genome, values, tooltips, kind, hatchChance, sure);
         room -= appendProgress(genome.getIncubationProgress(), values.timeLeftTicks(), tooltips);
         appendGenomeLines(genome, values, tooltips, room);
     }
@@ -196,11 +204,14 @@ public final class EggTooltip {
             DinoData.EggValues values,
             Consumer<Component> tooltips,
             EggKind kind,
-            double hatchChance) {
+            double hatchChance,
+            boolean sure) {
         var gender = Component.translatable(GENDER + values.gender().getSerializedName());
         boolean uncertain = genome.genderChoice() != GenderChoice.RANDOM && !genome.genderSure();
         tooltips.accept(uncertain ? Component.translatable(EGG + "may_be_random", gender) : gender);
-        if (kind == EggKind.UNINCUBATED) {
+        if (sure) {
+            tooltips.accept(Component.translatable(EGG + "sure_hatch"));
+        } else if (kind == EggKind.UNINCUBATED) {
             tooltips.accept(
                     Component.translatable(
                             EGG + "incubation_failure",

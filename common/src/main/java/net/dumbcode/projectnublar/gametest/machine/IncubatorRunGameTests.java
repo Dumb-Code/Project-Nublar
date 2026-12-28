@@ -33,6 +33,8 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.edit
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.eggs;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.energy;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBed;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.finish;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.genome;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.genomeAlone;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.nineSpot;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.open;
@@ -46,6 +48,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.read
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.reload;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setGenome;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
@@ -62,6 +65,7 @@ import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -624,6 +628,77 @@ public final class IncubatorRunGameTests {
                             }
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * The roll of 0 would kill both eggs, for each has an edit and so a risk. The sure egg in place
+     * 0 takes it and lives, so the plain egg in place 1 gets the good roll after it.
+     */
+    public static void aSureEggIgnoresAFailingRiskRoll(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        takeIn(helper, incubator, 5);
+        putEgg(helper, incubator, sure(editedEgg(helper)), MID_PX, MID_PY);
+        putEgg(helper, incubator, editedEgg(helper), RIGHT_PX, MID_PY);
+        incubator.queueRolls(new float[] {0.0F, 0.9F});
+        finish(helper, incubator, 2);
+        for (int place = 0; place < 2; place++) {
+            assertKind(helper, incubator, place, EggKind.READY);
+            helper.assertValueEqual(
+                    isSure(incubator.getItem(place)), place == 0, "the mark in place " + place);
+        }
+
+        // The same roll on an egg with no mark, so that the genome is one that can fail.
+        incubator.removeItem(0, 1);
+        incubator.removeItem(1, 1);
+        putEgg(helper, incubator, editedEgg(helper), MID_PX, MID_PY);
+        incubator.queueRolls(new float[] {0.0F});
+        finish(helper, incubator, 1);
+        assertKind(helper, incubator, 0, EggKind.DEAD);
+        helper.succeed();
+    }
+
+    /** Luck is one thing and care another: the mark does not save an egg that lies in the cold. */
+    public static void aSureEggDiesAfterFiveMinutesWithNoPower(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        takeIn(helper, incubator, 5);
+        putEgg(helper, incubator, sure(rexEgg()), MID_PX, MID_PY);
+        incubator.getEnergyStorage().setEnergy(0);
+        setCount(helper, incubator, 0, "stall", 5990);
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> assertKind(helper, incubator, 0, EggKind.INCUBATING))
+                .thenExecuteAfter(
+                        15,
+                        () -> {
+                            assertKind(helper, incubator, 0, EggKind.DEAD);
+                            assertStack(
+                                    helper,
+                                    incubator.getItem(0),
+                                    ItemInit.CRACKED_ARTIFICIAL_EGG.get(),
+                                    1,
+                                    "place 0");
+                        })
+                .thenSucceed();
+    }
+
+    /** A Tyrannosaurus egg with one gene edit, which gives its incubation a small risk. */
+    private static ItemStack editedEgg(GameTestHelper helper) {
+        ItemStack egg = rexEgg();
+        CompoundTag genes = new CompoundTag();
+        genes.putDouble("speed", 20);
+        CompoundTag genome = genome(helper, egg);
+        genome.put("genes", genes);
+        setGenome(egg, genome);
+        return egg;
+    }
+
+    /** Marks an egg as the Eggs tab does, and returns it. */
+    private static ItemStack sure(ItemStack egg) {
+        egg.set(DataComponentInit.SURE_HATCH.get(), true);
+        return egg;
+    }
+
+    private static boolean isSure(ItemStack egg) {
+        return egg.getOrDefault(DataComponentInit.SURE_HATCH.get(), false);
     }
 
     /**

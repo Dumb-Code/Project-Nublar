@@ -630,7 +630,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Ends the incubation of a place: the egg is ready, or it dies by the risk of its genome.
+     * Ends the incubation of a place: the egg is ready, or it dies by the risk of its genome. An
+     * egg that is sure to hatch takes its roll too, so the next egg gets the same roll as ever, but
+     * no roll kills it.
      *
      * @return true when the egg is ready
      */
@@ -640,7 +642,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
         ItemStack egg = eggStack(place);
         DinoData genome = DinoData.fromStack(egg);
-        if (IncubatorRules.fails(roll(server), genome.eggValues().failureChance())) {
+        boolean fails = IncubatorRules.fails(roll(server), genome.eggValues().failureChance());
+        if (fails && !EggHatch.isSure(egg)) {
             killEgg(place, server.getGameTime());
             return false;
         }
@@ -649,6 +652,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         genome.setIncubationTimeLeft(-1);
         genome.saveTo(ready);
         HiddenColours.carry(egg, ready);
+        ready.copyFrom(DataComponentInit.SURE_HATCH.get(), egg);
         replaceEgg(place, ready, server.getGameTime());
         return true;
     }
