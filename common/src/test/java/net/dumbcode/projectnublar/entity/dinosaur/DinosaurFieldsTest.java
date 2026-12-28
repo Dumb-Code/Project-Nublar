@@ -284,6 +284,7 @@ class DinosaurFieldsTest {
                             "Dinosaur.startingNeedsSet",
                             "only the first tick of a new animal reads it"),
                     notSaved("Dinosaur.eggClimbEnd", "a loaded hatchling has no opening to finish"),
+                    notSaved("Dinosaur.eggCrawlWay", "a loaded hatchling has no opening to finish"),
                     notSaved("Dinosaur.lyingEgg", "a loaded hatchling has no opening to finish"),
                     notSaved(
                             "Dinosaur.staminaDrainTick",

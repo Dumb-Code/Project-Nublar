@@ -199,15 +199,16 @@ public record LyingEggOpening(LyingEgg.Opening way, float rollDegrees) {
 
     /**
      * Fits the whole hatchling inside the shell and takes it out: through the open end, or over the
-     * rim. It moves along the ground toward the place that {@link #exitBlocks} gives, and stands
-     * there at the end.
+     * rim. It moves along the ground toward its place and stands there at the end. With a shorter
+     * way than {@link #exitBlocks} it walks as far as that and waits there, on the ground.
      *
      * @param ticks elapsed game ticks including the partial tick
      * @param eggModel the shell's resolved model
      * @param eggScale the shell's scale in the world
      * @param model the unscaled model's turning diameter and height in blocks
      * @param hatchlingScale normal render scale including growth, size edits and clone variation
-     * @return the pose against the hatchling that stands at its exit place
+     * @param exit how far ahead of the middle of the egg the hatchling stands at the end, in blocks
+     * @return the pose against the hatchling that stands at that place
      * @throws IllegalArgumentException for an unknown egg model, nonfinite time or invalid scale
      */
     public BabyPose baby(
@@ -215,7 +216,8 @@ public record LyingEggOpening(LyingEgg.Opening way, float rollDegrees) {
             Identifier eggModel,
             float eggScale,
             EntityDimensions model,
-            float hatchlingScale) {
+            float hatchlingScale,
+            float exit) {
         double time = EggOpening.seconds(ticks);
         EggOpening.requireScales(eggScale, hatchlingScale);
         if (ticks >= LyingEgg.OPEN_TICKS) {
@@ -230,17 +232,16 @@ public record LyingEggOpening(LyingEgg.Opening way, float rollDegrees) {
                 0.49 * EggOpening.ramp(time, 1.12, 1.81) + 0.51 * EggOpening.ramp(time, 1.59, 2.78);
         double scale = EggOpening.mix(start, 1, grown);
         double ahead = tailAhead(time, length) * unit + tail * scale;
-        double up = feet(time, radius, length) + edgeLift(eggModel, time);
+        // With its place in the lower half of the shell, there is no rim to climb over.
+        boolean climbs = way == LyingEgg.Opening.OVER_RIM && exit > length / 2 * unit;
+        double up = feet(time, radius, length, climbs) + edgeLift(eggModel, time);
         return new BabyPose(
-                (float) scale,
-                (float) (ahead - exitBlocks(eggModel, eggScale, model, hatchlingScale)),
-                (float) (up * unit),
-                0);
+                (float) scale, (float) Math.min(ahead - exit, 0), (float) (up * unit), 0);
     }
 
     /**
-     * Returns how far ahead of the middle of the lying egg the hatchling stands when it is out, in
-     * blocks. The parameters are those of {@link #baby}.
+     * Returns how far ahead of the middle of the lying egg the hatchling stands when it is out and
+     * its way was free, in blocks. The parameters are those of {@link #baby}.
      *
      * @throws IllegalArgumentException for an unknown egg model
      */
@@ -290,8 +291,8 @@ public record LyingEggOpening(LyingEgg.Opening way, float rollDegrees) {
     }
 
     /** Returns the height of the feet: down to the ground, or first over the rim. */
-    private double feet(double time, double radius, double length) {
-        if (way == LyingEgg.Opening.THROUGH_END) {
+    private double feet(double time, double radius, double length, boolean climbs) {
+        if (!climbs) {
             return FEET * (1 - EggOpening.ramp(time, 1.58, 1.94));
         }
         boolean hasLid = side() == 2;

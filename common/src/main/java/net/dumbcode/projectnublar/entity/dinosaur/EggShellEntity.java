@@ -93,7 +93,7 @@ public final class EggShellEntity extends Entity {
         Objects.requireNonNull(egg, "egg");
         long start = level.getGameTime();
         float yaw = baby.getYRot();
-        baby.beginEggClimb(start, yaw, lying);
+        baby.beginEggClimb(start, yaw, lying, egg.position());
         EggShellEntity shell =
                 EntityInit.EGG_SHELL.get().create(level, EntitySpawnReason.TRIGGERED);
         if (shell == null) {
@@ -149,7 +149,7 @@ public final class EggShellEntity extends Entity {
         long start = entityData.get(START);
         if (ClientClock.ticks(level(), 0) - start < EggOpening.OPEN_TICKS
                 && level().getEntity(entityData.get(BABY_ID)) instanceof Dinosaur baby) {
-            baby.beginEggClimb(start, getYRot(), lying);
+            baby.beginEggClimb(start, getYRot(), lying, position());
             linked = true;
         }
     }

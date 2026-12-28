@@ -1415,8 +1415,8 @@ public final class GameTestInit {
                 () -> EggOpeningGameTests::aLyingEggHatchesOneBabyOverItsRim);
         TEST_FUNCTIONS.register("thewayisthesameafterareload",
                 () -> EggOpeningGameTests::theWayIsTheSameAfterAReload);
-        TEST_FUNCTIONS.register("ababywithnoroomatitsendplacewaits",
-                () -> EggOpeningGameTests::aBabyWithNoRoomAtItsEndPlaceWaits);
+        TEST_FUNCTIONS.register("alyingegghatchesatawall",
+                () -> EggOpeningGameTests::aLyingEggHatchesAtAWall);
         TEST_FUNCTIONS.register("astandingeggopensasbefore",
                 () -> EggOpeningGameTests::aStandingEggOpensAsBefore);
         TEST_FUNCTIONS.register("asaveinmidcrawlloadsababyontheground",

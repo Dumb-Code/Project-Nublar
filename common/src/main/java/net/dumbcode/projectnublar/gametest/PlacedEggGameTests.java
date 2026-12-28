@@ -89,10 +89,6 @@ import org.joml.Vector3f;
 /** Server GameTests for an incubated egg from the player's hand to the hatch ledger. */
 public final class PlacedEggGameTests {
     private static final BlockPos PAD = GenomeGameTests.ANIMAL_POS;
-
-    /** Where the hatchling of an egg on {@link #PAD} crawls to: its top points to the north. */
-    private static final BlockPos EXIT = PAD.north();
-
     private static final long HATCH_TICKS = 1_200L;
     private static final int RETRY_TICKS = 100;
 
@@ -358,17 +354,17 @@ public final class PlacedEggGameTests {
     public static void aBlockedEggStaysAndHatchesOneHundredTicksAfterTheSpaceClearsNotAtNinetyNine(
             GameTestHelper helper) {
         PlacedEggEntity egg = dueAt(helper, sureEgg(helper), helper.getLevel().getGameTime());
-        helper.setBlock(EXIT, Blocks.STONE);
+        helper.setBlock(PAD, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
         assertWaiting(helper, egg);
-        helper.setBlock(EXIT, Blocks.AIR);
+        helper.setBlock(PAD, Blocks.AIR);
         waitForRetry(helper, egg);
     }
 
     /** The action bar reaches the edge of the eight-block sphere and stops there. */
     public static void theNoRoomLineReachesAPlayerAtSevenBlocksAndNotAtNine(GameTestHelper helper) {
         PlacedEggEntity egg = sureEgg(helper);
-        helper.setBlock(EXIT, Blocks.STONE);
+        helper.setBlock(PAD, Blocks.STONE);
         ServerPlayer near = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
         ServerPlayer edge = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
         ServerPlayer far = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
@@ -394,7 +390,7 @@ public final class PlacedEggGameTests {
     public static void aBlockedEggSendsTheLineAtEachTryAndNoneAfterTheHatch(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PlacedEggEntity egg = dueAt(helper, sureEgg(helper), level.getGameTime());
-        helper.setBlock(EXIT, Blocks.STONE);
+        helper.setBlock(PAD, Blocks.STONE);
         ServerPlayer listener = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
         level.players().add(listener);
         try {
@@ -415,7 +411,7 @@ public final class PlacedEggGameTests {
         helper.getLevel().players().remove(listener);
         assertWaiting(helper, egg);
         assertNoRoomLines(helper, listener, 2);
-        helper.setBlock(EXIT, Blocks.AIR);
+        helper.setBlock(PAD, Blocks.AIR);
         helper.getLevel().players().add(listener);
     }
 
@@ -456,10 +452,10 @@ public final class PlacedEggGameTests {
         failed.discard();
 
         PlacedEggEntity egg = withSink(helper, sureEgg(helper), sink);
-        helper.setBlock(EXIT, Blocks.STONE);
+        helper.setBlock(PAD, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, "blocked egg");
         helper.assertTrue(sink.traces.isEmpty(), "blocked egg emitted a trace");
-        helper.setBlock(EXIT, Blocks.AIR);
+        helper.setBlock(PAD, Blocks.AIR);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "successful retry");
         assertIgnored(helper, egg);
         Dinosaur baby = onlyBaby(helper, egg);
@@ -621,7 +617,7 @@ public final class PlacedEggGameTests {
             GameTestHelper helper) {
         UUID drive = UUID.randomUUID();
         PlacedEggEntity egg = load(helper, oldSave(helper, trackedEgg(drive), false));
-        helper.setBlock(EXIT, Blocks.STONE);
+        helper.setBlock(PAD, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.FAILED, "failed hatch");
         assertLiesStill(helper, egg);
         assertIgnored(helper, egg);

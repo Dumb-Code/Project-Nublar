@@ -572,6 +572,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private long eggClimbEnd;
     /** How the lying egg of this hatch opens; null for an egg that stood. */
     private @Nullable LyingEggOpening lyingEgg;
+    /** How far this hatchling stands from the middle of that lying egg, in blocks. */
+    private float eggCrawlWay;
     /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
@@ -2345,9 +2347,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 DinoNeedsUtils.getMaxStamina(this));
     }
 
-    void beginEggClimb(long start, float yaw, @Nullable LyingEggOpening lying) {
+    void beginEggClimb(long start, float yaw, @Nullable LyingEggOpening lying, Vec3 egg) {
         this.eggClimbEnd = start + EggOpening.OPEN_TICKS;
         this.lyingEgg = lying;
+        this.eggCrawlWay = (float) this.position().subtract(egg).horizontalDistance();
         // snapTo sets the facing, but the standing body follows the head on both sides.
         this.setYHeadRot(yaw);
         this.setYBodyRot(yaw);
@@ -2411,7 +2414,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         EntityDimensions bounds = EggOpening.hatchlingBounds(this.drawnModel(), this.modelBounds());
         return this.lyingEgg == null
                 ? EggOpening.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor())
-                : this.lyingEgg.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor());
+                : this.lyingEgg.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor(),
+                        this.eggCrawlWay);
     }
 
     /**
@@ -2425,6 +2429,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         var look = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
         Identifier shell = look.resolvedEggModel();
         float ticks = eggClimbTicks(ClientClock.ticks(this.level(), 0), this.eggClimbEnd);
+        if (this.eggClimbAt(ticks).forward() >= 0) {
+            // It is at its place already, because its way out was short.
+            return 0;
+        }
         return this.lyingEgg.crawled(ticks, shell, look.eggScale())
                 - this.lyingEgg.crawled(ticks - 1, shell, look.eggScale());
     }

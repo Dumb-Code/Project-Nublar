@@ -2223,7 +2223,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("alyingegghatchesonebabythroughitsend"),
             speciesTest("alyingegghatchesonebabyoveritsrim"),
             speciesTest("thewayisthesameafterareload"),
-            speciesTest("ababywithnoroomatitsendplacewaits"),
+            speciesTest("alyingegghatchesatawall"),
             speciesTest("astandingeggopensasbefore"),
             speciesTest("asaveinmidcrawlloadsababyontheground"),
             speciesTest("alyingeggstillhatchesonebaby"),
