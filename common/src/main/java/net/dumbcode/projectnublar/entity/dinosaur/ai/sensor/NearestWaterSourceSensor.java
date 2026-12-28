@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.sensor;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NearestBlock;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -46,13 +47,16 @@ protected SquareRadius radius = new SquareRadius(10, 3);
     /**
      * Sets the drink spot to the nearest block that passes the predicate, or clears it when no
      * block does, so the brain holds no spot longer than one scan after its water is gone. An
-     * alone lab hatchling finds only water inside its home ({@link LabHatchling#mayGoTo}).
+     * alone lab hatchling finds only water inside its home ({@link LabHatchling#mayGoTo}). Water that
+     * the animal could not get to is left out ({@link FailedGoals}).
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
         // Before the scan replaces the old spot: a walk to it must end with its water.
         WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
 
+        FailedGoals failedGoals = entity.failedGoals();
+        long now = level.getGameTime();
         BlockPos feet = entity.blockPosition();
         BlockPos nearestWater = NearestBlock.find(
                 level,
@@ -60,7 +64,8 @@ protected SquareRadius radius = new SquareRadius(10, 3);
                 BoundingBox.fromCorners(feet.subtract(this.radius.toVec3i()), feet.offset(this.radius.toVec3i())),
                 LevelChunkSection::hasFluid,
                 state -> this.predicate().test(entity, state),
-                pos -> LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D));
+                pos -> LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)
+                        && !failedGoals.isFailedWater(pos, now));
 
         if (nearestWater == null) {
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());

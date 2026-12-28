@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -26,6 +27,9 @@ final class PlacedBlocks {
     private static final int REMOVE_FLAGS =
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
+    /** The fence blocks of a pen, one on the other. */
+    private static final int PEN_HEIGHT = 5;
+
     private final GameTestHelper helper;
 
     /** What was at each place before the test. */
@@ -36,16 +40,28 @@ final class PlacedBlocks {
         helper.runBeforeTestEnd(this::remove);
     }
 
-    /** A meat feeder with a stack of beef. */
+    /** A meat feeder with a stack of beef and its lid shut. */
     PlacedBlocks meatFeeder(BlockPos pos) {
+        return feeder(pos, Items.BEEF, false);
+    }
+
+    /** A meat feeder with a stack of this food and its lid open. */
+    PlacedBlocks openFeeder(BlockPos pos, Item food) {
+        return feeder(pos, food, true);
+    }
+
+    private PlacedBlocks feeder(BlockPos pos, Item food, boolean isOpen) {
         set(pos, BlockInit.CARNIVORE_FEEDER_ONE.get());
         guarded(
                         () -> {
                             DinosaurFeederBlockEntity feeder =
                                     helper.getBlockEntity(pos, DinosaurFeederBlockEntity.class);
                             helper.assertTrue(
-                                    feeder.fill(new ItemStack(Items.BEEF, 64)),
-                                    "the feeder took no beef");
+                                    feeder.fill(new ItemStack(food, 64)),
+                                    "the feeder took no " + food);
+                            if (isOpen) {
+                                feeder.dispenseFood();
+                            }
                         })
                 .run();
         return this;
@@ -73,6 +89,23 @@ final class PlacedBlocks {
         }
         for (BlockPos pos : BlockPos.betweenClosed(edge.offset(-2, -1, -2), edge.offset(2, 0, 2))) {
             set(pos, Blocks.AIR);
+        }
+        return this;
+    }
+
+    /** A closed pen of oak fences round a place, higher than any animal jumps. */
+    PlacedBlocks fencePen(BlockPos middle, int radius) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        middle.offset(-radius, 0, -radius),
+                        middle.offset(radius, PEN_HEIGHT - 1, radius))) {
+            int fromMiddle =
+                    Math.max(
+                            Math.abs(pos.getX() - middle.getX()),
+                            Math.abs(pos.getZ() - middle.getZ()));
+            if (fromMiddle == radius) {
+                set(pos, Blocks.OAK_FENCE);
+            }
         }
         return this;
     }

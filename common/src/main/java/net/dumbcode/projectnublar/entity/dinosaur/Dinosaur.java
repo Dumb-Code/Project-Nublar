@@ -61,6 +61,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimation
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
 import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.time.ClientClock;
@@ -468,6 +469,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final NewcomerLook newcomerLook = new NewcomerLook();
     /** Server: how long this animal stays where it is before its next stroll ({@link #linger}). It is not saved. */
     private final Linger linger = new Linger();
+    /** Server: the food and the water that this animal could not get to ({@link #failedGoals}). It is not saved. */
+    private final FailedGoals failedGoals = new FailedGoals();
     /** Server: the other young animal at whose side this one walks and lies down ({@link #companion}). */
     private final Companion companion = new Companion(this);
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
@@ -2667,6 +2670,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.linger;
     }
 
+    /** Returns the food and the water that this animal could not get to a short time ago. The server's only. */
+    public FailedGoals failedGoals() {
+        return this.failedGoals;
+    }
+
     /** Returns the companion of this animal while it is young, and what it does beside it. The server's only. */
     public Companion companion() {
         return this.companion;
@@ -2676,6 +2684,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return target.getBlock() instanceof DinosaurFeederBlock;
     }
 
+    /**
+     * Returns whether this animal wants an item on the ground: food of its diet that it did not fail to get to a short
+     * time ago ({@link #failedGoals}).
+     */
     public boolean canTargetFoodItem(ItemEntity target) {
         if(this.isSleeping()){
             return false;
@@ -2683,7 +2695,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(target.getItem().is(Items.AIR)){
             return false;
         }
-        return this.isInDiet(target.getItem());
+        return this.isInDiet(target.getItem())
+                && !this.failedGoals.isFailedItem(target, this.level().getGameTime());
     }
 
     /**
@@ -3220,7 +3233,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             // The hungry flag follows the bar (set below 75 %, cleared above 90 %, lead 2026-10-27), also for a bar
             // set by a command; a hunter that no longer wants food stops hunting.
             DinoNeedsUtils.updateHungryFlag(this);
-            if(!DinoNeedsUtils.isHungry(this) && BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())){
+            // One with no prey goes to a feeder with its food as soon as it knows one; a fight goes on.
+            if(BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())
+                    && (!DinoNeedsUtils.isHungry(this) || this.leavesHuntForFeeder())){
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
             }
             // Last of the needs: it can kill the animal, and a dead one gets no step (D466).
@@ -3231,6 +3246,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
             this.bodyHits.tick(serverLevel);
         }
+    }
+
+    private boolean leavesHuntForFeeder() {
+        return BrainUtil.getTargetOfEntity(this) == null
+                && this.level() instanceof ServerLevel level && SetHunting.knowsFeederWithFood(level, this);
     }
 
     /** A vehicle moves its passenger after the passenger's tick, so the parts follow once more. */

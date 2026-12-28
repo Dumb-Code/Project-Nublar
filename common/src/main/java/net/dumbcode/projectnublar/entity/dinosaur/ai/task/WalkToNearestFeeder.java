@@ -54,6 +54,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     /** Where the animal was when it last left a spot, and how many ticks ago that was. */
     private Vec3 lastPlace = Vec3.ZERO;
     private int stillTicks;
+    private final WalkTry walkTry = new WalkTry();
 
     public WalkToNearestFeeder() {
         // It runs for the whole walk and ends by shouldKeepRunning, however long the walk takes.
@@ -94,7 +95,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
         this.spot = standingSpot(this.target, entity);
         this.lastPlace = entity.position();
         this.stillTicks = 0;
-        BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));
+        this.walkTry.walk(entity, this.target, new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));
         NeedWalkNavigation.name(entity, this.spot);
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
     }
@@ -130,15 +131,20 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     /**
      * In reach, the walk target goes, so the animal stops beside the feeder and eats. A walk cut short (another walk
      * took over, the path ended away from the feeder, or the animal is no longer hungry) forgets the feeder too, so a
-     * new walk waits for the sensor's next scan instead of starting again on the next tick.
+     * new walk waits for the sensor's next scan instead of starting again on the next tick. A feeder to which there is
+     * no way is no goal for a while ({@link WalkTry}).
      */
     @Override
     protected void stop(E entity) {
+        this.walkTry.note(entity);
         WalkTarget walkTarget = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
         if (walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)) {
             BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
         }
         if (!EatFromMeatFeeder.inReach(entity, this.target)) {
+            if (this.walkTry.hasFailed(entity, this.target)) {
+                entity.failedGoals().addFeeder(this.target, entity.level().getGameTime());
+            }
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
         }
         this.target = null;
