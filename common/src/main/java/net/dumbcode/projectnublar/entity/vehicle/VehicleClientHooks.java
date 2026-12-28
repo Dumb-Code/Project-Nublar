@@ -28,6 +28,9 @@ public final class VehicleClientHooks {
     /** Where the drawn body of a vehicle has a point now; the riders on a client sit there. */
     public static RiderSeats.Body body = RiderSeats.Body.LEVEL;
 
+    /** Ends the press of the use key: the game clicks no more until the player presses it again. */
+    public static Runnable endUsePress = () -> {};
+
     private VehicleClientHooks() {
         throw new AssertionError("No instances");
     }

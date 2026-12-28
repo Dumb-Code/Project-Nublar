@@ -201,7 +201,7 @@ public final class VehiclePortal {
     /** Vanilla carries the vehicle over; it stands at rest at its new place. */
     private static void travel(VehicleEntity vehicle, TeleportTransition exit, Place place) {
         // Before the trip: vanilla puts the riders out for it, and they must read the text too.
-        VehicleWinch.comeLoose(vehicle);
+        VehicleWinch.goesAway(vehicle);
         // Vanilla adds the old pitch to that of the exit, and the vehicle may be in a jump.
         vehicle.setXRot(0.0F);
         Entity arrived =

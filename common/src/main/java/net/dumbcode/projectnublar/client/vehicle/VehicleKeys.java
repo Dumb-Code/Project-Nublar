@@ -54,7 +54,7 @@ public final class VehicleKeys {
     public static final KeyMapping LIGHTS =
             new ActionKey("lights", InputConstants.KEY_J, VehicleActionPayload.LIGHTS);
 
-    /** Hooks the winch or lets it go. */
+    /** Takes the hook of the winch off what holds it. */
     public static final KeyMapping WINCH =
             new ActionKey("winch", InputConstants.KEY_R, VehicleActionPayload.WINCH);
 

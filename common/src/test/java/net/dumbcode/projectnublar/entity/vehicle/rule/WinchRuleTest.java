@@ -105,18 +105,6 @@ class WinchRuleTest {
         assertFalse(WinchRule.isAsSlowAsACable(-8.0, JEEP.extras()));
     }
 
-    @Test
-    void theHookFliesSixteenBlocksAndThirtyDegreesToEachSide() {
-        assertTrue(WinchRule.reaches(16.0, 0.0, 16.0, 16.0));
-        assertFalse(WinchRule.reaches(16.1, 0.0, 16.1, 16.0));
-        assertTrue(WinchRule.reaches(8.0, 4.61, 9.23, 16.0), "29.95 degrees to the left");
-        assertTrue(WinchRule.reaches(8.0, -4.61, 9.23, 16.0), "29.95 degrees to the right");
-        assertFalse(WinchRule.reaches(8.0, 4.63, 9.24, 16.0), "30.06 degrees");
-        assertFalse(WinchRule.reaches(-8.0, 0.0, 8.0, 16.0), "behind");
-        assertFalse(WinchRule.reaches(1.9, 0.0, 1.9, 16.0), "it would let go at once");
-        assertFalse(WinchRule.reaches(3.0, 0.0, 3.0, 0.0), "no winch");
-    }
-
     // ---- The pull ----
 
     /** The car state carries the winch along: into a copy, and away when it is cleared. */

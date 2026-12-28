@@ -7,20 +7,13 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -60,7 +53,6 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
     private static final double SLOW_CABLE = 1.0;
 
     private static final double LEAST_WAY = 8.0;
-    private static final double NOSE = 2.8;
     private static final int GROUND = VehicleScene.GROUND_Y;
 
     @Override
@@ -94,7 +86,7 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
 
             scene.change(level -> {
                 for (int i = 0; i < JEEPS; i++) {
-                    hookByHand(VehicleScene.vehicle(level, jeeps.get(i)), drivers.get(i));
+                    hook(VehicleScene.vehicle(level, jeeps.get(i)), drivers.get(i));
                 }
             });
             jeeps.forEach(id -> scene.guestKeys(id, CarInput.GAS));
@@ -124,27 +116,12 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
         Constants.LOG.info("Vehicle tick cost, {}: {}", what, times);
     }
 
-    /**
-     * A driver gets out, puts the hook of his Jeep on a block with two clicks, as a player does it,
-     * and gets in again. Server thread only.
-     */
-    private static void hookByHand(VehicleEntity jeep, VehicleGuest driver) {
-        ServerLevel level = driver.level();
-        driver.stopRiding();
-        driver.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        Entity front = jeep.section(0);
-        Vec3 bumper = jeep.position().add(0, VehicleSpec.JEEP.winchPoint().up(), NOSE);
-        driver.interactOn(front, InteractionHand.MAIN_HAND, bumper.subtract(front.position()));
-
+    /** A driver gets out, puts the hook of his Jeep on a block and gets in. Server thread only. */
+    private static void hook(VehicleEntity jeep, VehicleGuest driver) {
         BlockPos block = jeep.blockPosition().south(BLOCK_AHEAD);
-        level.setBlockAndUpdate(block, Blocks.STONE.defaultBlockState());
-        driver.setPos(block.getX() + 0.5, block.getY(), block.getZ() - 1.5);
-        BlockHitResult hit =
-                new BlockHitResult(Vec3.atCenterOf(block), Direction.NORTH, block, false);
-        driver.gameMode.useItemOn(driver, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
-        if (!VehicleWinch.isHooked(jeep)) {
-            throw new IllegalStateException("No hook on the block at " + block);
-        }
+        driver.level().setBlockAndUpdate(block, Blocks.STONE.defaultBlockState());
+        driver.stopRiding();
+        VehicleScene.hookByHand(jeep, driver, block);
         jeep.setRider(0, driver);
     }
 

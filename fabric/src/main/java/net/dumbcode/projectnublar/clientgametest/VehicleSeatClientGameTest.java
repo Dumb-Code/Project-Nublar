@@ -35,6 +35,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -619,7 +620,7 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
         actions.add(winch, "Winch pull");
         JudgeSheet sheet = JudgeSheet.whole("f115_seat_keys_hook", 1, List.of("hook"));
         try (VehicleRun run = new VehicleRun(scene, id, "a jeep with its hook on a log")) {
-            scene.context.getInput().pressKey(VehicleKeys.WINCH);
+            scene.hookByHand(id, new BlockPos(logX, ground + 1, 0));
             run.until("the hook is on the log", 20, now -> now.car().winchBlock() != null);
             run.ticks(LIST_TICKS, now -> {});
             run.ticks(

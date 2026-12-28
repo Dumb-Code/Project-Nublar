@@ -18,11 +18,6 @@ public final class WinchRule {
      */
     private static final double STRETCH = 4.0;
 
-    /** The hook flies at most this far to each side of the nose, in degrees. */
-    public static final double REACH_DEGREES = 30.0;
-
-    private static final double REACH_SLOPE = Math.tan(Math.toRadians(REACH_DEGREES));
-
     /**
      * A car on its cable hangs no higher than this above the ground that it stood on, in blocks.
      */
@@ -198,21 +193,6 @@ public final class WinchRule {
      */
     public static boolean isTooLong(double length, double range) {
         return range <= 0.0 || length > range + STRETCH;
-    }
-
-    /**
-     * Returns whether the hook can fly to a place.
-     *
-     * @param forward the place, in blocks ahead of the winch
-     * @param left the place, in blocks to the left of it
-     * @param distance the way to the place, in blocks
-     * @param range the length of the cable, in blocks; 0 = no winch
-     */
-    public static boolean reaches(double forward, double left, double distance, double range) {
-        return distance <= range
-                && distance > SHORTEST
-                && forward > 0.0
-                && Math.abs(left) <= forward * REACH_SLOPE;
     }
 
     /**

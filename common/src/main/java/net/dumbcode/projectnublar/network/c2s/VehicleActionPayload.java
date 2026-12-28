@@ -30,7 +30,7 @@ public record VehicleActionPayload(int vehicleId, byte action) implements Custom
     /** Opens or closes the Jeep's soft top. */
     public static final byte ROOF = 2;
 
-    /** Hooks the winch or lets it go. */
+    /** Takes the hook of the winch off what holds it. */
     public static final byte WINCH = 3;
 
     /** Sounds the horn. */

@@ -79,6 +79,10 @@ public final class VehicleInteract {
         if (held.getItem() instanceof WrenchItem) {
             return useWrench(vehicle, player, held);
         }
+        if (hand == InteractionHand.MAIN_HAND
+                && VehicleWinch.useOnVehicle(vehicle, player, place)) {
+            return InteractionResult.SUCCESS;
+        }
         if (!vehicle.isComplete()) {
             return InteractionResult.PASS;
         }
@@ -90,14 +94,6 @@ public final class VehicleInteract {
                 VehicleRadio.insert(vehicle, player, held);
             }
             return InteractionResult.SUCCESS;
-        }
-        if (hand == InteractionHand.MAIN_HAND
-                && !player.isSecondaryUseActive()
-                && VehicleWinch.isOnTheBumper(vehicle, place)) {
-            InteractionResult forTheHook = VehicleWinch.useBumper(vehicle, player);
-            if (forTheHook != InteractionResult.PASS) {
-                return forTheHook;
-            }
         }
         if (player.isSecondaryUseActive()) {
             return !isOnTheDeck(vehicle, clicked) && takesDiscOut(vehicle, player, hand)

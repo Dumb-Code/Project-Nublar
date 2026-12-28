@@ -663,6 +663,10 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         super.onSyncedDataUpdated(accessor);
         if (PARTS.equals(accessor)) {
             placeSections();
+        } else if (WINCH_BLOCK.equals(accessor)
+                || WINCH_ENTITY.equals(accessor)
+                || WINCH_HOLDER.equals(accessor)) {
+            VehicleWinch.noteHook(this);
         }
     }
 
@@ -686,7 +690,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
         if (!level().isClientSide()) {
-            VehicleWinch.comeLoose(this);
+            VehicleWinch.goesAway(this);
             riders.dot.hide(this);
             sections.discard();
         }

@@ -11,7 +11,6 @@ import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.NORTH_SIDE;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.SOFT_TOP;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.SOUTH;
-import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.assertHookedOn;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.jeepWithDriver;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.press;
 
@@ -315,8 +314,7 @@ public final class VehicleExtrasGameTests {
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, LOG);
+                            VehicleHookGameTests.putOn(helper, jeep, LOG);
                             helper.assertTrue(
                                     jeep.flag(VehicleEntity.RADIO_ON), "the radio is off");
                             jeep.setAsInsidePortal(

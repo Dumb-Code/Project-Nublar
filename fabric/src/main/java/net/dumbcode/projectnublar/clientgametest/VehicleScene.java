@@ -25,6 +25,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
@@ -36,9 +37,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -46,11 +49,13 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
@@ -472,6 +477,34 @@ final class VehicleScene implements AutoCloseable {
                 SYNC_LIMIT_TICKS,
                 client -> client.level.getEntity(id) != null);
         return guest;
+    }
+
+    /** Lets a guest come who puts the hook of a standing Jeep on a block and goes home again. */
+    void hookByHand(UUID jeep, BlockPos block) {
+        Vec3 beside = new Vec3(block.getX() + 0.5, GROUND_Y, block.getZ() - 2.5);
+        VehicleGuest hand = guest("Hand", beside);
+        change(level -> hookByHand(vehicle(level, jeep), hand, block));
+        sendHome(hand);
+    }
+
+    /**
+     * Lets a guest on foot put the hook of a standing Jeep on a block, with the two clicks of a
+     * player: one on the bumper and one on the middle of the block. Server thread only.
+     */
+    static void hookByHand(VehicleEntity jeep, VehicleGuest guest, BlockPos block) {
+        Vec3 bumper = VehicleWinch.outlet(jeep);
+        Entity front = jeep.section(0);
+        guest.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        guest.interactOn(front, InteractionHand.MAIN_HAND, bumper.subtract(front.position()));
+
+        guest.setPos(block.getX() + 0.5, block.getY(), block.getZ() - 1.5);
+        BlockHitResult hit =
+                new BlockHitResult(Vec3.atCenterOf(block), Direction.NORTH, block, false);
+        guest.gameMode.useItemOn(
+                guest, guest.level(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+        if (!block.equals(jeep.winchBlock())) {
+            throw new IllegalStateException("The hook is not on the block at " + block);
+        }
     }
 
     /** Sends a guest home and waits until the client no longer sees him. */
