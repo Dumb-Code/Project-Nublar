@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.LoopType;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
@@ -128,6 +129,21 @@ final class ModelClips {
     /** Whether the loaded file has a clip of this name; false while none is loaded. */
     boolean hasClip(String name) {
         return this.file != null && this.file.getAnimation(name) != null;
+    }
+
+    /**
+     * Returns a clip of the loaded file by its name, to play alone for any time ({@link
+     * DinoAnimator#preview}): it loops when the file says so, else its last frame stays. Null when
+     * the file has no such clip.
+     */
+    @Nullable
+    RawAnimation alone(String name) {
+        Animation clip = this.file == null ? null : this.file.getAnimation(name);
+        if (clip == null) {
+            return null;
+        }
+        RawAnimation raw = RawAnimation.begin();
+        return clip.loopType() == LoopType.LOOP ? raw.thenLoop(name) : raw.thenPlayAndHold(name);
     }
 
     private static RawAnimation heldLieDown() {

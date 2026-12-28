@@ -230,7 +230,7 @@ public enum AnimationChoice {
      * The length in ticks (rounded up) of a clip, or {@link #LENGTH_UNKNOWN} for one with no length: NaN, or
      * {@code Double.MAX_VALUE}, which GeckoLib gives a clip that has neither a length nor a keyframe.
      */
-    static int ticks(double seconds) {
+    public static int ticks(double seconds) {
         boolean isKnown = seconds > 0D && seconds < Double.MAX_VALUE;
         return isKnown ? (int) Math.ceil(seconds * TICKS_PER_SECOND - TICK_ROUNDING) : LENGTH_UNKNOWN;
     }

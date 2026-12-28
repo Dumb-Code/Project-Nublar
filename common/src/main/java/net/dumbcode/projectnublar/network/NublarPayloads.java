@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.ClipPreviewPayload;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
@@ -114,7 +115,9 @@ public final class NublarPayloads {
             new ClientboundEntry<>(VehicleCorrectionPayload.TYPE,
                     VehicleCorrectionPayload.STREAM_CODEC, VehicleCorrectionPayload::handle),
             new ClientboundEntry<>(DeckRiderPayload.TYPE, DeckRiderPayload.STREAM_CODEC,
-                    DeckRiderPayload::handle));
+                    DeckRiderPayload::handle),
+            new ClientboundEntry<>(ClipPreviewPayload.TYPE, ClipPreviewPayload.STREAM_CODEC,
+                    ClipPreviewPayload::handle));
 
     static {
         // Both loaders load this class to register the payloads, before a server starts.

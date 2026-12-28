@@ -41,6 +41,7 @@ import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.command.DebugPoseCommand;
 import net.dumbcode.projectnublar.machine.command.DebugRouteCommand;
 import net.dumbcode.projectnublar.machine.command.DebugSpawnCommand;
 import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
@@ -806,6 +807,11 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugWatchCommand.NONE_KEY, "You do not watch an animal");
         add(DebugWatchCommand.NOT_DINOSAUR_KEY, "%s is not a dinosaur");
         add(DebugWatchCommand.OTHER_DIMENSION_KEY, "%s is in another dimension");
+        add(DebugPoseCommand.NO_WATCH_KEY,
+                "You do not watch an animal. Run /projectnublar debug watch first.");
+        add(DebugPoseCommand.UNKNOWN_KEY, "%s has no clip %s. It has: %s");
+        add(DebugPoseCommand.TICKS_KEY, "The ticks are %s. The limits are 1 and %s.");
+        add(DebugPoseCommand.NO_LENGTH_KEY, "The clip %s has no length. Add the ticks.");
     }
 
     /** The lines of the Debug Stick on spacing, path and ground (F2.2). */

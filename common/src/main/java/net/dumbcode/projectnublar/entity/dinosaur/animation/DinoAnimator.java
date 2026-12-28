@@ -94,6 +94,9 @@ import java.util.function.Function;
  * animal comes back into view, in the first frame that draws it, and when its clips start again from another file. So
  * an animal that died or lay down behind the player lies when he looks, and does not fall then. An animal that was in
  * the state when the client got it has no known start, and its first frame starts the clip.
+ * <p>
+ * Preview: {@link #preview} plays one clip for an operator in place of all of the above. The main
+ * controller plays it before every state, also before the death, and the other three stop at once.
  */
 public final class DinoAnimator {
     /**
@@ -188,6 +191,12 @@ public final class DinoAnimator {
      */
     private final Set<KeyFrameData> reportedEvents = new ReferenceArraySet<>();
 
+    /** The clip that {@link #preview} plays now, or null with none. */
+    private @Nullable RawAnimation preview;
+    /** The client tick at which the preview began, and for how many ticks it plays. */
+    private long previewSince;
+    private int previewTicks;
+
     public DinoAnimator(Dinosaur dinosaur) {
         this(dinosaur, ModelClips::of);
     }
@@ -218,8 +227,47 @@ public final class DinoAnimator {
             this.actions.forgetPicks();
             // Every model of a species has the leg bones and the walk of the species.
             this.stance = new Stance(WalkLegs.of(species.getPath()));
+            endPreview();
         }
         return now;
+    }
+
+    /**
+     * Plays one clip of the present model in place of every other clip, on this client only: the
+     * command {@code /projectnublar debug pose}. It starts at its first frame with no blend, so all
+     * of it shows when the ticks are its length. A clip that is over before stays on its last
+     * frame, or starts again when it loops. Its keyframes are not reported
+     * ({@link #reportKeyframes}).
+     * <p>
+     * The preview is over after its ticks, and at once when the animal gets another model or a
+     * resource reload loads the files again. Then each controller starts again as after such a
+     * reload ({@link #restartChangedClips}). An animal that leaves the client's world takes its
+     * preview with it.
+     *
+     * @param clip  the name of the clip, or null for none
+     * @param ticks for how many client ticks it plays; 0 ends the preview
+     */
+    public void preview(@Nullable String clip, int ticks) {
+        ModelClips clips = followModel();
+        endPreview();
+        if (clip == null || ticks <= 0) {
+            return;
+        }
+        this.preview = clips.alone(clip);
+        this.previewSince = this.dinosaur.tickCount;
+        this.previewTicks = ticks;
+        if (this.preview == null) {
+            // The server knows the file in the mod, not the one of a resource pack.
+            RenderNotices.once(RenderNotices.Reason.MISSING_CLIP,
+                    clip + " in " + this.dinosaur.drawnModel().withPrefix("entity/"));
+        }
+    }
+
+    private void endPreview() {
+        if (this.preview != null) {
+            this.preview = null;
+            restart(this.mainController);
+        }
     }
 
     /**
@@ -252,6 +300,7 @@ public final class DinoAnimator {
      * Makes the log name each keyframe event of a clip that the mod has no handler for: a sound, a particle or an
      * instruction that an artist wrote into the clip. Today the mod handles none, so nothing plays for any of them.
      * With no handler at all GeckoLib would log a warning at every start of such a clip.
+     * A {@link #preview} is silent: it names none.
      *
      * @param controller a controller of this animal
      * @return {@code controller}
@@ -265,7 +314,7 @@ public final class DinoAnimator {
 
     /** Logs the name of a keyframe event once for each clip until the next resource reload. */
     private void report(KeyFrameEvent<Dinosaur, ?> event, String name) {
-        if (this.reportedEvents.add(event.keyframeData())) {
+        if (this.preview == null && this.reportedEvents.add(event.keyframeData())) {
             String clip = event.controller().getCurrentAnimationPoint().animation().name();
             RenderNotices.once(RenderNotices.Reason.BAD_KEYFRAME_NAME,
                     name + " in " + clip + " of " + this.dinosaur.drawnModel().withPrefix("entity/"));
@@ -275,6 +324,10 @@ public final class DinoAnimator {
     /** Once per client tick, after the entity moved: the gait and the starts of states. */
     public void clientTick() {
         ModelClips clips = followModel();
+        if (this.preview != null
+                && this.dinosaur.tickCount - this.previewSince >= this.previewTicks) {
+            endPreview();
+        }
         clips.followScale(this.dinosaur.scaleFactor());
         double dx = this.dinosaur.getX() - this.dinosaur.xo;
         double dz = this.dinosaur.getZ() - this.dinosaur.zo;
@@ -438,7 +491,12 @@ public final class DinoAnimator {
         if (this.held == null || !this.clips.holds(this.held)) {
             return RestartableAnimationController.NOT_HELD;
         }
-        double ticks = state.renderState().getAnimatableAge() - this.heldSince;
+        return secondsSince(this.heldSince, state);
+    }
+
+    /** The time from a client tick to this frame, in seconds. */
+    private static double secondsSince(long tick, AnimationTest<Dinosaur> state) {
+        double ticks = state.renderState().getAnimatableAge() - tick;
         return Math.max(0D, ticks) / AnimationChoice.TICKS_PER_SECOND;
     }
 
@@ -525,6 +583,10 @@ public final class DinoAnimator {
      */
     public PlayState movement(AnimationTest<Dinosaur> state) {
         this.movementController = (RestartableAnimationController<?>) state.controller();
+        if (this.preview != null) {
+            this.stance.stops(this.movementController);
+            return stopController(state);
+        }
         if (this.dinosaur.isDeadOrDying() || !legsMove()) {
             this.stance.stops(this.movementController);
             return blendToRest(state);
@@ -554,13 +616,16 @@ public final class DinoAnimator {
 
     /**
      * The stance controller: it keeps the feet in their place while the animal stands, and later takes the legs back to
-     * the default pose ({@link Stance#play}).
+     * the default pose ({@link Stance#play}). Package-private for the test.
      */
-    private PlayState stance(AnimationTest<Dinosaur> state) {
+    PlayState stance(AnimationTest<Dinosaur> state) {
         boolean isOnFeet = !legsMove() && !floats() && !this.dinosaur.isDeadOrDying();
         RawAnimation walk = followModel().first(AnimationChoice.WALK);
-        if (state.renderState().getGeckolibData(RestartableAnimationController.BACK_IN_VIEW) != null) {
+        if (this.preview != null
+                || state.renderState().getGeckolibData(RestartableAnimationController.BACK_IN_VIEW)
+                        != null) {
             // The walk did not blend out in view, and a walk that began out of view does not blend in.
+            // The legs of a previewed clip do not stand as the last walk left them.
             this.stance.forget();
             return stopController(state);
         }
@@ -605,6 +670,9 @@ public final class DinoAnimator {
         if (isFirstFrame && this.sawHeldStart) {
             this.mainController.takeUpState();
         }
+        if (this.preview != null) {
+            return playPreview(state);
+        }
         Action action = observeActions();
         if (dino.isDeadOrDying()) {
             return play(state, AnimationChoice.DEAD, clips.first(AnimationChoice.DEAD));
@@ -639,6 +707,13 @@ public final class DinoAnimator {
         return stop(state);
     }
 
+    /** Plays the clip of {@link #preview}. It goes on while no frame draws the animal. */
+    private PlayState playPreview(AnimationTest<Dinosaur> state) {
+        this.mainController.setStateSeconds(secondsSince(this.previewSince, state));
+        state.controller().setTransitionTicks(0);
+        return show(state, this.clips, this.preview, null);
+    }
+
     private PlayState playAction(AnimationTest<Dinosaur> state, Action action) {
         assert action.choice != null;
         if (action.clip == null) {
@@ -660,8 +735,12 @@ public final class DinoAnimator {
     /**
      * The turn pose controller: the species' pose while the animal steps through a turn, blended in and out over the
      * transition ticks. Not while the main controller plays an action, whose own pose counts.
+     * Package-private for the test.
      */
-    private PlayState turnPose(AnimationTest<Dinosaur> state) {
+    PlayState turnPose(AnimationTest<Dinosaur> state) {
+        if (this.preview != null) {
+            return stopController(state);
+        }
         if (this.turnPose == null || this.clips.isPlaying() || floats() || this.dinosaur.isDeadOrDying()) {
             return blendToRest(state);
         }

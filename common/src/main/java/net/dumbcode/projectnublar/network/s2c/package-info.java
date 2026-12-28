@@ -5,10 +5,12 @@
  * stream codec only; its handler lives in {@code NublarPayloads}, so this package depends on no
  * package that sends it.
  *
- * <p>Two payloads hold their handler themselves. {@code GrowthClockPayload} holds its send too:
+ * <p>Some payloads hold their handler themselves. {@code GrowthClockPayload} holds its send too:
  * {@code NublarPayloads} may not name {@code GrowthClock}, and {@code GrowthClock} may not name a
  * payload, because each would close a new package cycle. This package names the species package of
  * {@code GrowthClock} already. {@code VehicleCorrectionPayload} gets its handler from the client
- * set-up of the vehicles, so no class outside them names a vehicle class.
+ * set-up of the vehicles, so no class outside them names a vehicle class. {@code
+ * ClipPreviewPayload} gets its handler from the common client set-up, because only client code can
+ * name the client's world.
  */
 package net.dumbcode.projectnublar.network.s2c;

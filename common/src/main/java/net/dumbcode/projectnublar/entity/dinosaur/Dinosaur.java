@@ -635,6 +635,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.animator.restartChangedClips();
     }
 
+    /**
+     * Client: plays one clip on this animal in place of every other one, or ends that
+     * ({@link DinoAnimator#preview}).
+     *
+     * @param clip  the name of a clip of the model that this animal draws, or null for none
+     * @param ticks for how many client ticks it plays; 0 for none
+     */
+    public void previewClip(@Nullable String clip, int ticks) {
+        this.animator.preview(clip, ticks);
+    }
+
     // DEATH
 
     /**
