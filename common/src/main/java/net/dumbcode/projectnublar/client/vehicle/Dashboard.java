@@ -219,7 +219,7 @@ final class Dashboard {
             lights = vehicle.flag(VehicleEntity.LIGHTS);
             handbrake = state.wheelsLocked;
             drift = chargeOf(vehicle);
-            driftAllowed = isDriftAllowed();
+            driftAllowed = vehicle.kind().handling().drift().enabled();
             winch = winchOf(vehicle);
             stalled = isStalled();
             readSong(vehicle);
@@ -246,11 +246,6 @@ final class Dashboard {
                 JukeboxSong found = playing == null ? null : VehicleRadio.song(vehicle);
                 song = found == null ? null : found.description();
             }
-        }
-
-        /** Returns whether the vehicle can drift: no setting forbids it. */
-        private static boolean isDriftAllowed() {
-            return true;
         }
 
         /** Returns whether deep water has stopped the engine: no water does that. */
