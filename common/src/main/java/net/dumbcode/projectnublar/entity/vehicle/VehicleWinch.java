@@ -175,6 +175,20 @@ public final class VehicleWinch {
         return puller != null && beyondRange(puller) > 0.0;
     }
 
+    /**
+     * Returns the height that the vehicle with the hook on it has when its hooked end is as high as
+     * the winch of the one that drags it, in the coordinates of the world.
+     *
+     * @param puller the vehicle that drags
+     */
+    static double heightAtTheOutlet(VehicleEntity puller) {
+        VehicleSpec.Point winch = puller.spec().winchPoint();
+        // Two numbers of the same kind: else a drag on flat ground would seem to go up by a hair.
+        return winch == null
+                ? puller.getY()
+                : puller.getY() + (double) ((float) winch.up() - puller.winchOffset().z());
+    }
+
     /** Returns how much longer than its range the cable of a vehicle is, in blocks; any sign. */
     static double beyondRange(VehicleEntity vehicle) {
         return cableLength(vehicle) - range(vehicle.kind());

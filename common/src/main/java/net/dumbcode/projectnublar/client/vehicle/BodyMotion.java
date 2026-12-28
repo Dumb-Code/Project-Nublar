@@ -676,7 +676,9 @@ public final class BodyMotion {
     private double nextHeight(Tick tick, double drawnY) {
         double way = tick.y - tick.oldY;
         if (cameFromCable) {
-            double onCable = RiderSeats.heightOnTheCable(kind.spec(), pitch);
+            // Only a vehicle that still hangs can have its tail up.
+            double raised = tick.hangs ? pitch : Math.max(0.0, pitch);
+            double onCable = RiderSeats.heightOnTheCable(kind.spec(), raised);
             double next = drawnY + way + Math.clamp(onCable - height, -CABLE_STEP, CABLE_STEP);
             return tick.hangs ? next : Math.max(next, highestGroundBelow(tick.y));
         }

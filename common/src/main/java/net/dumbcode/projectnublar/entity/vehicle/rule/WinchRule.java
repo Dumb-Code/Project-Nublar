@@ -458,7 +458,8 @@ public final class WinchRule {
     /**
      * Brings a car after the one that drags it for one tick, after its own step: toward the winch
      * of that one, with the speed that takes the cable back to its range. Away from it the car does
-     * not get, and its brakes hold it where it is.
+     * not get, and its brakes hold it where it is. At a bank it rises as one on its own winch does,
+     * until its wheels are as high as those of the one that drags.
      *
      * @param winch the winch state of the dragged car; it is changed
      * @param car the dragged car; it is changed
@@ -466,6 +467,7 @@ public final class WinchRule {
      * @param cable the way from its hooked end to the winch; the lever of a hook at the tail is
      *     below 0
      * @param beyond how much longer than its range the cable is, in blocks
+     * @param height the height of the dragged car, in the coordinates of the world
      * @param puller the values of the vehicle that drags
      * @param mostTurn the most that an honest car turns in a tick, in radians
      */
@@ -475,6 +477,7 @@ public final class WinchRule {
             CarInput held,
             Cable cable,
             double beyond,
+            double height,
             VehicleHandling puller,
             double mostTurn) {
         boolean holds = held.brake() || held.handbrake();
@@ -483,6 +486,10 @@ public final class WinchRule {
         winch.speed = holds || flat < ABOVE ? 0.0 : Math.min(beyond / DT, towSpeed(puller));
         follow(winch, car, cable, mostTurn);
         rollWheels(car, before);
+        if (winch.lifted) {
+            double room = highest(winch.ground, cable.hookY()) - height;
+            lift(winch, car, holds, room, puller.extras().winchLiftSpeed() * DT);
+        }
     }
 
     // ---- The lift and the end of the cable ----
@@ -698,25 +705,35 @@ public final class WinchRule {
      * ends with the front wheels on the bank. When the pull ends, the nose comes down again with
      * the car, and the car lands as after a jump.
      *
+     * <p>A dragged car can hang by its tail. Then the tail is up, and the wheels at that end come
+     * onto the bank first.
+     *
      * @param winch the winch; it is changed
      * @param car the car; it is changed
      * @param height the height of the car now, in the coordinates of the world
-     * @param underFront the height of the ground under the front wheels, above the car; NaN = none
+     * @param underEnd the height of the ground under the wheels at the raised end, above the car;
+     *     NaN = none
      * @param baseline the way from the first to the last axle, in blocks
+     * @param isTailFirst whether the cable holds the tail
      */
     public static void hang(
-            State winch, CarState car, double height, double underFront, double baseline) {
+            State winch,
+            CarState car,
+            double height,
+            double underEnd,
+            double baseline,
+            boolean isTailFirst) {
         // A brake stops the cable too, and then the car hangs where it is.
-        boolean isOver = winch.pulls && !winch.blocked && winch.speed > 0.0 && !car.standing;
-        winch.freeTicks = isOver ? winch.freeTicks + 1 : 0;
         boolean goesOn = winch.pulls && !winch.blocked && winch.speed > 0.0;
-        double wanted = goesOn ? 0.0 : pitchDegrees(height - winch.ground, baseline);
+        winch.freeTicks = goesOn && !car.standing ? winch.freeTicks + 1 : 0;
+        double risen = goesOn ? 0.0 : pitchDegrees(height - winch.ground, baseline);
+        double wanted = isTailFirst ? -risen : risen;
         double most = winch.pulls ? TILT : STEEPEST;
         car.airPitch += Math.clamp(wanted - car.airPitch, -most, most);
         boolean onTheBank =
-                underFront >= -ON_THE_BANK && height + underFront > winch.ground + ON_THE_BANK;
+                underEnd >= -ON_THE_BANK && height + underEnd > winch.ground + ON_THE_BANK;
         // While the way goes on, the rear end comes up first. The next bank begins a new lift.
-        if (onTheBank && (!goesOn || car.airPitch < LEVEL)) {
+        if (onTheBank && (!goesOn || Math.abs(car.airPitch) < LEVEL)) {
             winch.lifted = false;
             CarModel.endFlight(car);
             CarModel.forgetGround(car);

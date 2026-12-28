@@ -53,6 +53,21 @@ class MoveGuardTest {
     }
 
     @Test
+    void aTruckWithNoPullerHasNoCableAllowance() {
+        double own = VehicleHandling.TRUCK_START.extras().winchSpeed();
+        assertEquals(0.0, MoveGuard.cableWayPerTick(own));
+    }
+
+    /** 12.6 blocks per second. That of the winch, 4.5, would set an honest drag at 8.4 back. */
+    @Test
+    void theTowAllowanceIsOneAndAHalfTimesTheTowSpeedAndNotTheWinchSpeed() {
+        double tow = WinchRule.towSpeed(VehicleHandling.JEEP_START);
+        assertEquals(12.6 / 20.0, MoveGuard.cableWayPerTick(tow), 1.0E-9);
+        double winch = VehicleHandling.JEEP_START.extras().winchSpeed();
+        assertEquals(4.5 / 20.0, MoveGuard.cableWayPerTick(winch), 1.0E-9);
+    }
+
+    @Test
     void aTakenOverCarKeepsTheSpeedOfFastWaterAndOfAFastCable() {
         VehicleHandling inWater = jeep(5.0, 1.0, 20.0, 2.0);
         assertEquals(25.0, CarModel.possibleSpeed(154.0, inWater), TOLERANCE);

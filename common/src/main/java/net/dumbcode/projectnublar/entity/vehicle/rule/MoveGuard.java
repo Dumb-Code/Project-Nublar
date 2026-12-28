@@ -15,6 +15,9 @@ public final class MoveGuard {
     /** What the server allows above the most that the car model can do. */
     private static final double SLACK = 1.1;
 
+    /** What the server allows above the speed of a cable to a vehicle that hangs on it. */
+    private static final double CABLE_SLACK = 1.5;
+
     /** A full slide comes or goes in no fewer ticks than this. */
     private static final double FASTEST_SLIDE_TICKS = 6.0;
 
@@ -89,6 +92,18 @@ public final class MoveGuard {
      */
     public static double guardSpeedOnTheTow(VehicleHandling puller) {
         return SLACK * WinchRule.towSpeed(puller);
+    }
+
+    /**
+     * Returns the way over the ground that the server takes for one tick from a car that hangs or
+     * falls on a cable.
+     *
+     * @param cableSpeed the speed of the cable in blocks per second: that of its own winch, or the
+     *     tow speed of the vehicle that drags it; 0 = no cable
+     * @return the way in blocks
+     */
+    public static double cableWayPerTick(double cableSpeed) {
+        return CABLE_SLACK * cableSpeed / TICKS_PER_SECOND;
     }
 
     /**
