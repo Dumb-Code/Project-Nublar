@@ -104,8 +104,8 @@ public final class SkinSetGameTests {
     private static final int CALL = 2;
     private static final int FRIGHT = 3;
 
-    /** The call of the big model: 2.71 seconds. */
-    private static final int CALL_TICKS = 55;
+    /** The call of the big model: the blend of 5 ticks and the clip of 2.71 seconds. */
+    private static final int CALL_TICKS = 5 + 55;
 
     /** The death clip of the big model, 0.9583 seconds, and the 8 ticks that a death is longer. */
     private static final int DEATH_TICKS = 28;

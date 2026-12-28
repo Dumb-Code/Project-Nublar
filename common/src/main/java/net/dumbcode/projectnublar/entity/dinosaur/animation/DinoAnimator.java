@@ -68,8 +68,7 @@ import java.util.function.Function;
  * <p>
  * Stop: in GeckoLib 5.5.8 a handler that only returns {@code STOP} ends a looping or holding clip
  * with GeckoLib's own end blend, which runs at the controller's speed and does not blend from the
- * pose on screen: it blends from the clip's end pose, or, before the clip's first loop wrap, from
- * the point the clip's start blended from. So every stop here ends the animation through
+ * pose on screen: it blends from the clip's end pose. So every stop here ends the animation through
  * {@code reset()}. The movement controller first blends the legs back to rest over its transition
  * ticks ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it; the stance controller adds the
  * pose of the legs in the same ticks, so the feet do not slide. The main controller ends
@@ -83,15 +82,14 @@ import java.util.function.Function;
  * other starts. A walk or run takes the main controller's whole pose ({@link #playGait}), so a bone only the main
  * clip moves fades to rest in the walk's ease-in. A main clip blends from the movement controller's pose (the stop
  * pose while it blends to rest) on the bones the main clip moves ({@link #playMain}); the movement controller keeps
- * the others. The pose handed over keeps its own clip time, so no bone that {@code query.anim_time} moves jumps. A
- * controller still in its own ease-in would hand over its clip's first frame, not the pose shown; at the usual walk
- * start the idle began when the gait stopped, at least {@link MovementGait#HOLD_TICKS} earlier, and main clips play
- * at GeckoLib's default speed 1 (nothing here sets another), so their ease-in is over, as the walk's is (Task 56).
- * A blend of {@link #FAR_TRANSITION_TICKS} is longer than that hold: a walk that starts in the
- * first ticks after a drink or a meal takes the first frame of the idle.
- * The hold does not cover the other way: a main clip (an attack, a flinch, a roar) that starts within
- * {@link #MOVEMENT_TRANSITION_TICKS} of a gait start takes the walk's ease-in point, its first frame, not the pose
- * shown. That is no worse than before the hand-over, when every such start blended from rest.
+ * the others. The pose handed over keeps its own clip time, so no bone that {@code
+ * query.anim_time} moves jumps.
+ * <p>
+ * Cut of a blend: a hit can come while the head goes down to the water, and a walk while it comes
+ * up again. The clip that cuts a blend, on the same controller or on the other one, goes on from
+ * the pose that shows ({@link RestartableAnimationController}). Its own blend is no shorter than
+ * the one that it cuts ({@link #blendTicks}), because the animal can still be near the far pose: a
+ * rest ends one tick before the animal gets up, and an idle begins in that tick.
  * <p>
  * The age of a state: {@link #clientTick} notes when a state began whose clip plays once and stays on its last frame
  * ({@link #heldState}). It runs while no frame draws the animal, and a resource reload does not touch it. A clip that
@@ -450,7 +448,7 @@ public final class DinoAnimator {
                         RestartableAnimationController.HandOver.PREVIOUS_SHARED_BONES);
                 return PlayState.CONTINUE;
             }
-            controller.setTransitionTicks(AnimationChoice.blendTicks(from, this.choice));
+            controller.setTransitionTicks(blendTicks(controller, from, this.choice));
             return playMain(state, this.clip, movement);
         }
     }
@@ -652,8 +650,8 @@ public final class DinoAnimator {
      * frame; an attack, eat or drink plays on. Package-private for the test.
      * <p>
      * At a slow walk's rate (0.25 when a Velociraptor grazes) the ease-in would last 5 / 0.25 = 20 ticks, longer than
-     * a gait's shortest hold ({@link MovementGait#HOLD_TICKS}), and a stop inside it would blend from the clip's first
-     * frame and not from the pose on screen.
+     * a gait's shortest hold ({@link MovementGait#HOLD_TICKS}): a short walk would end before it
+     * shows.
      * <p>
      * GeckoLib moves the time on before it calls the handler, and on the frame that selects a new clip the controller
      * still tells of the old one: so that frame sets speed 1 too. Only the first stage is the ease-in: GeckoLib is
@@ -788,10 +786,20 @@ public final class DinoAnimator {
      * @return the blend, in ticks
      */
     private int blendInto(AnimationTest<Dinosaur> state, AnimationChoice choice) {
-        int ticks = AnimationChoice.blendTicks(this.playedLast, choice);
+        int ticks = blendTicks(state.controller(), this.playedLast, choice);
         this.playedLast = choice;
         state.controller().setTransitionTicks(ticks);
         return ticks;
+    }
+
+    /**
+     * The blend of the main controller from one state into the next, in ticks. A clip that cuts a
+     * blend takes at least as long as that one ({@link AnimationChoice#blendTicks}).
+     */
+    private static int blendTicks(AnimationController<?> main, @Nullable AnimationChoice from,
+            AnimationChoice to) {
+        boolean isCut = ((RestartableAnimationController<?>) main).isEasingIn();
+        return AnimationChoice.blendTicks(from, to, isCut ? main.getTransitionTicks() : 0);
     }
 
     /**

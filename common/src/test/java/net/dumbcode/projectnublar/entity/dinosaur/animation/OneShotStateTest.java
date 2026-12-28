@@ -52,7 +52,9 @@ class OneShotStateTest {
 
     @Test
     void lengthComesFromTheFileOrTheFallback() {
-        assertEquals(53, OneShotAction.CALLING.lengthTicks(53));
+        assertEquals(53 + 5, OneShotAction.CALLING.lengthTicks(53), "the blend and the whole clip");
+        assertEquals(95 + 5, OneShotAction.SENTRY.lengthTicks(95), "the blend and the whole clip");
+        assertEquals(74, OneShotAction.STARTLED.lengthTicks(74), "the time of the clip alone");
         assertEquals(0, OneShotAction.CALLING.lengthTicks(AnimationChoice.LENGTH_NOT_DEFINED), "species without a call: no call");
         assertEquals(0, OneShotAction.CALLING.lengthTicks(AnimationChoice.LENGTH_UNKNOWN), "unknown file: set off at once");
         assertEquals(OneShotAction.SENTRY_FALLBACK_TICKS, OneShotAction.SENTRY.lengthTicks(AnimationChoice.LENGTH_UNKNOWN));

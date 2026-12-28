@@ -56,6 +56,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip
 import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs.Leg;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
@@ -326,9 +327,9 @@ class StandingFeetTest {
     @Test
     void noFootJumpsWhenAnActionCutsTheWayBack() {
         for (Adult adult : ADULTS) {
-            double usual = farthestStepIntoAction(adult, true, 20);
+            double usual = farthestStepIntoAction(adult, 20);
             for (int ticks = 62; ticks < 250; ticks += 11) {
-                double farthest = farthestStepIntoAction(adult, true, ticks);
+                double farthest = farthestStepIntoAction(adult, ticks);
                 String numbers = adult.species + " after " + ticks + " ticks: " + farthest;
                 assertTrue(farthest < 1.2 * usual + 0.02, numbers + ", usual " + usual);
             }
@@ -767,21 +768,17 @@ class StandingFeetTest {
     /**
      * An action soon after a stop, and a walk soon after an action: the blend turns round where it
      * is, and no foot jumps. After a stop the walk and the stance both blend out, so the legs may
-     * go twice as fast as with whole blends. The idle clip of a Brachiosaurus has keys on its legs,
-     * and GeckoLib leaves it with a jump of its own when an action cuts its blend.
+     * go twice as fast as with whole blends.
      */
     @Test
     void noFootJumpsWhenABlendTurnsRound() {
         for (Adult adult : ADULTS) {
-            double wholeAction = farthestStepIntoAction(adult, true, 20);
+            double wholeAction = farthestStepIntoAction(adult, 20);
             double wholeWalk = farthestStepIntoWalk(adult, 20);
             for (int ticks = 1; ticks <= 4; ticks++) {
                 String when = adult.species + " after " + ticks + " ticks: ";
-                double alone = farthestStepIntoAction(adult, false, ticks);
-                double action = farthestStepIntoAction(adult, true, ticks);
-                assertTrue(
-                        action < Math.max(2.1 * wholeAction, alone + 0.01),
-                        when + "an action, " + action + ", with no stance " + alone);
+                double action = farthestStepIntoAction(adult, ticks);
+                assertTrue(action < 2.1 * wholeAction, when + "an action, " + action);
                 double walk = farthestStepIntoWalk(adult, ticks);
                 assertTrue(walk < wholeWalk + 0.07, when + "a walk, " + walk);
                 double back = farthestStepInShortAction(adult, ticks);
@@ -790,11 +787,47 @@ class StandingFeetTest {
         }
     }
 
+    /**
+     * A drink soon after a stop, at 20 frames per second. The legs still blend to rest and the
+     * stance still adds to them, and the drink moves the feet, which an idle does not. A foot that
+     * began at rest there would turn by up to 95 degrees in that frame.
+     */
+    @Test
+    void noBoneJumpsWhenADrinkCutsTheStop() {
+        for (Adult adult : ADULTS) {
+            for (int stop = 0; stop < STOPS; stop++) {
+                for (int ticks = 1; ticks <= 4; ticks++) {
+                    Walk walk = new Walk(adult, true);
+                    walk.framesPerTick = 1;
+                    walk.walkAndStop(stop);
+                    walk.play(0, ticks);
+                    Map<String, BoneSnapshot> last = Objects.requireNonNull(walk.lastPose);
+                    walk.act("drink");
+                    walk.play(0, 1);
+                    for (Map.Entry<String, BoneSnapshot> bone : walk.lastPose.entrySet()) {
+                        double turn = degreesBetween(last.get(bone.getKey()), bone.getValue());
+                        String when = adult.species + " after " + ticks + " ticks: ";
+                        assertTrue(turn < 15, when + bone.getKey() + " turns " + turn);
+                    }
+                }
+            }
+        }
+    }
+
+    private static double degreesBetween(BoneSnapshot one, BoneSnapshot other) {
+        double dot = Math.abs(rotationOf(one).dot(rotationOf(other)));
+        return Math.toDegrees(2 * Math.acos(Math.min(1, dot)));
+    }
+
+    private static Quaternionf rotationOf(BoneSnapshot bone) {
+        return new Quaternionf().rotationZYX(bone.getRotZ(), bone.getRotY(), bone.getRotX());
+    }
+
     /** The farthest way of a foot in one frame, of all stops. */
-    static double farthestStepIntoAction(Adult adult, boolean keepsStance, int ticksAfterStop) {
+    static double farthestStepIntoAction(Adult adult, int ticksAfterStop) {
         double farthest = 0;
         for (int stop = 0; stop < STOPS; stop++) {
-            Walk walk = new Walk(adult, keepsStance);
+            Walk walk = new Walk(adult, true);
             walk.walkAndStop(stop);
             walk.play(0, ticksAfterStop);
             walk.farthestStep = 0;

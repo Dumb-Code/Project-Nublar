@@ -12,6 +12,10 @@ public enum OneShotAction {
     NONE(null),
     SENTRY(AnimationChoice.SENTRY),
     CALLING(AnimationChoice.CALL),
+    /**
+     * It lasts as long as its clip alone. The blend into the clip is a part of that time, so the
+     * last 5 ticks of the clip do not play.
+     */
     STARTLED(AnimationChoice.STARTLED);
 
     /** Sentry length when the server cannot read the file: the Gallimimus sentry, 4.74 s. */
@@ -54,7 +58,8 @@ public enum OneShotAction {
     }
 
     /**
-     * How long the action plays, in ticks, or 0 when it does not play.
+     * How long the action plays, in ticks, or 0 when it does not play. A call and a watch last for
+     * the blend into the clip and the whole clip.
      *
      * @param known the length from the species' file, {@link AnimationChoice#LENGTH_NOT_DEFINED} or
      *              {@link AnimationChoice#LENGTH_UNKNOWN}
@@ -71,7 +76,7 @@ public enum OneShotAction {
                 case CALLING, NONE -> 0;
             };
         }
-        return known;
+        return this == STARTLED ? known : AnimationChoice.blendTicks(null, this.choice) + known;
     }
 
     /** How long a roaming journey's first walk waits for a call of {@code callTicks}. */

@@ -127,8 +127,22 @@ public enum AnimationChoice {
      * @param to   the state whose clip starts
      */
     public static int blendTicks(@Nullable AnimationChoice from, AnimationChoice to) {
+        return blendTicks(from, to, 0);
+    }
+
+    /**
+     * Returns the same for a clip that can cut a blend. The pose on screen is then on its way
+     * between two states before this one, so the new blend is no shorter than the one it cuts.
+     *
+     * @param cutTicks the length of the blend that the clip cuts, or 0 when none runs
+     */
+    static int blendTicks(@Nullable AnimationChoice from, AnimationChoice to, int cutTicks) {
         boolean hasItsOwn = to == FLINCH || to == ATTACK || to == STARTLED || to == DEAD;
-        return from == null || hasItsOwn ? to.entryTicks : Math.max(from.entryTicks, to.entryTicks);
+        if (hasItsOwn) {
+            return to.entryTicks;
+        }
+        int longer = from == null ? to.entryTicks : Math.max(from.entryTicks, to.entryTicks);
+        return Math.max(longer, cutTicks);
     }
 
     /** Number of candidate names. */

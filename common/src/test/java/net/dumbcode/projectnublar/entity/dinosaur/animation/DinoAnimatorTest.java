@@ -16,6 +16,7 @@ import com.geckolib.animation.AnimationProcessor;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.AnimationTest;
 import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.BoneSnapshot;
@@ -23,6 +24,8 @@ import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.animation.BoneAnimation;
+import com.geckolib.cache.animation.Keyframe;
+import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.cache.animation.keyframeevent.CustomInstructionKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.SoundKeyframeData;
@@ -32,6 +35,7 @@ import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.geckolib.loading.math.MathParser;
 import com.geckolib.loading.math.MolangQueries;
+import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
@@ -44,6 +48,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -66,6 +71,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,6 +106,8 @@ class DinoAnimatorTest {
     private final GeoRenderState frame = new Frame();
     private final AnimationController<Dinosaur> legs;
     private final AnimationController<Dinosaur> body;
+    private @Nullable ControllerState legsState;
+    private @Nullable ControllerState bodyState;
     private double age;
 
     @SuppressWarnings("unchecked") // Every controller of a dinosaur is made for a dinosaur.
@@ -389,6 +397,502 @@ class DinoAnimatorTest {
             this.animal.setState(Dinosaur.IS_EATING_STATE, false);
         }
         assertEquals(Set.of("eat1", "eat2"), played);
+    }
+
+    /** A bone turns by less than this between two frames that show one pose, in degrees. */
+    private static final double SAME_DEGREES = 1;
+
+    /** The same for the place of a bone, in pixels of the model, and for its size. */
+    private static final double SAME_PIXELS = 0.1;
+
+    /** The most that a bone may turn in a tick: a frame of a game at 20 frames per second. */
+    private static final double MOST_DEGREES_IN_A_TICK = 15;
+
+    /**
+     * A hit, a bite, a drink and a walk cut the 10 ticks in which the head goes down to the water
+     * or comes up again. The first frame of the new clip shows the pose of the last one drawn.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "tyrannosaurus_rex",
+                "tyrannosaurus_rex_male",
+                "brachiosaurus",
+                "brachiosaurus_sorna",
+                "dilophosaurus",
+                "velociraptor",
+                "velociraptor_sorna",
+                "gallimimus",
+                "triceratops"
+            })
+    void aClipThatCutsABlendGoesOnFromThePoseThatShows(String name) throws IOException {
+        BakedAnimations file = MissingClipPoseTest.load(name);
+        // The Triceratops has no clip for a hit, so its hit is no state.
+        boolean flinches = file.getAnimation("flinch") != null;
+        for (int tick = 1; tick < 10; tick++) {
+            for (boolean isGoingDown : new boolean[] {true, false}) {
+                if (flinches) {
+                    assertGoesOn(name, file, tick, isGoingDown, Dinosaur.IS_FLINCHING_STATE);
+                }
+                assertGoesOn(name, file, tick, isGoingDown, Dinosaur.IS_ATTACKING_STATE);
+                assertGoesOn(name, file, tick, isGoingDown, Dinosaur.IS_DRINKING_STATE);
+            }
+            assertGoesOn(name, file, tick, false, null);
+        }
+    }
+
+    /**
+     * Cuts a blend and checks the frame of the cut.
+     *
+     * @param tick the tick of the blend in which the cut comes
+     * @param isGoingDown whether the blend is the one into a drink, or the one out of it
+     * @param cut the state that changes, or null for a walk
+     */
+    private static void assertGoesOn(
+            String name,
+            BakedAnimations file,
+            int tick,
+            boolean isGoingDown,
+            @Nullable EntityDataAccessor<Boolean> cut) {
+        DinoAnimatorTest scene = awake(name, file);
+        scene.animal.setState(Dinosaur.IS_DRINKING_STATE, !isGoingDown);
+        scene.stand(30);
+        scene.animal.setState(Dinosaur.IS_DRINKING_STATE, isGoingDown);
+        scene.stand(tick);
+        String what =
+                "%s, tick %d %s a drink, %s"
+                        .formatted(name, tick, isGoingDown ? "into" : "out of", cut);
+        assertTrue(scene.body.isTransitioning(), what);
+
+        Map<String, BoneSnapshot> last = scene.shown();
+        if (cut == null) {
+            // The gait begins some ticks after the animal does.
+            while (scene.legsState == null) {
+                last = scene.shown();
+                scene.firstFrameOfATick(0.1);
+            }
+        } else {
+            scene.animal.setState(cut, !scene.animal.getEntityData().get(cut));
+            scene.firstFrameOfATick(0);
+        }
+
+        assertSamePose(last, scene.shown(), what);
+    }
+
+    /** An animal that is awake and has not been drawn yet. */
+    private static DinoAnimatorTest awake(String name, BakedAnimations file) {
+        DinoAnimatorTest scene = new DinoAnimatorTest();
+        scene.animal.model = Constants.modLoc(name);
+        scene.files.put(scene.animal.model, file);
+        scene.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        return scene;
+    }
+
+    private void firstFrameOfATick(double blocksPerTick) {
+        this.animal.standAt(this.animal.getX() + blocksPerTick, 64, 0);
+        this.animator.clientTick();
+        this.animal.tickCount++;
+        drawFrame();
+    }
+
+    /** The bones as the legs and then the body wrote them in the last frame. */
+    private Map<String, BoneSnapshot> shown() {
+        Map<String, BoneSnapshot> bones = new HashMap<>();
+        Scene.apply(this.legsState, bones);
+        Scene.apply(this.bodyState, bones);
+        return bones;
+    }
+
+    private static void assertSamePose(
+            Map<String, BoneSnapshot> expected, Map<String, BoneSnapshot> actual, String what) {
+        for (String name : bonesOf(expected, actual)) {
+            BoneSnapshot before = bone(expected, name);
+            BoneSnapshot after = bone(actual, name);
+            String bone = what + ": " + name;
+            assertEquals(0, Scene.degreesBetween(before, after), SAME_DEGREES, bone);
+            assertEquals(0, pixelsBetween(before, after), SAME_PIXELS, bone);
+            assertEquals(before.getScaleX(), after.getScaleX(), SAME_PIXELS, bone);
+        }
+    }
+
+    private static Set<String> bonesOf(
+            Map<String, BoneSnapshot> one, Map<String, BoneSnapshot> other) {
+        Set<String> names = new HashSet<>(one.keySet());
+        names.addAll(other.keySet());
+        return names;
+    }
+
+    /** A bone that no clip moves is at rest. */
+    private static BoneSnapshot bone(Map<String, BoneSnapshot> bones, String name) {
+        BoneSnapshot moved = bones.get(name);
+        return moved == null ? Scene.snapshot(name) : moved;
+    }
+
+    private static double pixelsBetween(BoneSnapshot one, BoneSnapshot other) {
+        return Vector3f.distance(
+                one.getTranslateX(),
+                one.getTranslateY(),
+                one.getTranslateZ(),
+                other.getTranslateX(),
+                other.getTranslateY(),
+                other.getTranslateZ());
+    }
+
+    /**
+     * An animal that drinks and stops again on every tick cuts one cut after the other. The old
+     * pose stays plain numbers, one per axis: a pose that asked the one before it would cost more
+     * with each cut.
+     */
+    @Test
+    void manyCutsKeepTheOldPoseAsNumbers() throws IOException {
+        DinoAnimatorTest scene =
+                awake("tyrannosaurus_rex", MissingClipPoseTest.load("tyrannosaurus_rex"));
+        scene.stand(30);
+        for (int cut = 1; cut <= 20; cut++) {
+            Map<String, BoneSnapshot> last = scene.shown();
+            scene.animal.setState(Dinosaur.IS_DRINKING_STATE, cut % 2 == 1);
+            scene.firstFrameOfATick(0);
+            assertSamePose(last, scene.shown(), "cut " + cut);
+            if (cut > 1) {
+                assertPlainNumbers(Objects.requireNonNull(scene.bodyState).prevAnimationPoint());
+            }
+            scene.drawFrame();
+            scene.drawFrame();
+        }
+    }
+
+    private static void assertPlainNumbers(@Nullable AnimationPoint pose) {
+        assertNotNull(pose);
+        for (BoneAnimation bone : pose.animation().boneAnimations()) {
+            for (KeyframeStack keys :
+                    List.of(
+                            bone.rotationKeyFrames(),
+                            bone.positionKeyFrames(),
+                            bone.scaleKeyFrames())) {
+                for (Keyframe[] axis :
+                        List.of(keys.xKeyframes(), keys.yKeyframes(), keys.zKeyframes())) {
+                    assertEquals(1, axis.length, bone.boneName());
+                    assertSame(Constant.class, axis[0].startValue().getClass(), bone.boneName());
+                }
+            }
+        }
+    }
+
+    /**
+     * After a walk the legs blend to rest while the body goes into its idle. A drink that begins in
+     * these ticks also moves bones that the idle does not, such as the feet. Those go on from the
+     * legs.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "tyrannosaurus_rex",
+                "tyrannosaurus_rex_male",
+                "brachiosaurus",
+                "brachiosaurus_sorna",
+                "dilophosaurus",
+                "velociraptor",
+                "velociraptor_sorna",
+                "gallimimus",
+                "triceratops"
+            })
+    void aDrinkSoonAfterAWalkTakesThePoseThatShows(String name) throws IOException {
+        BakedAnimations file = MissingClipPoseTest.load(name);
+        for (int tick = 1; tick < DinoAnimator.MOVEMENT_TRANSITION_TICKS; tick++) {
+            for (boolean isOnJourney : new boolean[] {false, true}) {
+                String what = "%s, tick %d, on a journey %s".formatted(name, tick, isOnJourney);
+                DinoAnimatorTest drinks = soonAfterAWalk(name, file, tick, isOnJourney);
+                DinoAnimatorTest stands = soonAfterAWalk(name, file, tick, isOnJourney);
+                assertTakesOver(drinks, stands, Dinosaur.IS_DRINKING_STATE, 0, what);
+            }
+        }
+    }
+
+    /**
+     * An animal some ticks after the first frame in which its walk no longer plays.
+     *
+     * @param isOnJourney whether it plays its main idle alone. That of a Triceratops moves no bone,
+     *     and the Sorna Velociraptor has none
+     */
+    private static DinoAnimatorTest soonAfterAWalk(
+            String name, BakedAnimations file, int ticks, boolean isOnJourney) {
+        DinoAnimatorTest scene = awake(name, file);
+        scene.animal.getEntityData().set(Dinosaur.HERD_TRAVELS, isOnJourney);
+        scene.play(40);
+        while (nameOfClip(scene.legs).equals("move.walk")) {
+            scene.firstFrameOfATick(0);
+        }
+        scene.drawFrame();
+        scene.drawFrame();
+        scene.stand(ticks - 1);
+        return scene;
+    }
+
+    /**
+     * A walk that stops is no cut: the idle after it blends from the walk clip itself, and not from
+     * a copy of its pose in numbers, which costs 3 to 15 times as much.
+     */
+    @Test
+    void theIdleAfterAWalkBlendsFromTheWalkItself() throws IOException {
+        DinoAnimatorTest scene =
+                awake("tyrannosaurus_rex", MissingClipPoseTest.load("tyrannosaurus_rex"));
+        scene.walkAndStop(40);
+
+        AnimationPoint from = Objects.requireNonNull(scene.bodyState).prevAnimationPoint();
+        assertNotNull(from);
+        assertEquals("move.walk", from.animation().name());
+    }
+
+    /** The most that a bone turns in a frame when a walk stops: a foot of a Dilophosaurus. */
+    private static final double MOST_DEGREES_IN_A_STOP = 12;
+
+    /**
+     * An animal stops into an idle that plays once, and another idle follows. GeckoLib would draw
+     * the pose of the old walk once more in the frame after the end of the first idle.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "dilophosaurus",
+                "velociraptor",
+                "tyrannosaurus_rex",
+                "gallimimus",
+                "brachiosaurus"
+            })
+    void anIdleThatPlaysOnceEndsWithoutATwitch(String name) throws IOException {
+        BakedAnimations file = MissingClipPoseTest.load(name);
+        Set<String> notSeen = new HashSet<>();
+        for (int i = 0; i < AnimationChoice.IDLE.size(); i++) {
+            Animation idle = file.getAnimation(AnimationChoice.IDLE.name(i));
+            if (idle != null && idle.loopType() != LoopType.LOOP) {
+                notSeen.add(idle.name());
+            }
+        }
+        assertFalse(notSeen.isEmpty(), name);
+        for (int roll = 0; !notSeen.isEmpty(); roll++) {
+            assertTrue(roll < 1_000, name + " never plays " + notSeen);
+            DinoAnimatorTest scene = awake(name, file);
+            for (int i = 0; i < roll; i++) {
+                scene.animal.getRandom().nextDouble();
+            }
+            scene.walkAndStop(20);
+            String idle = nameOfClip(scene.body);
+            if (notSeen.remove(idle)) {
+                scene.assertNoTwitchUntilTheNextIdle(name + ", " + idle);
+            }
+        }
+    }
+
+    /** Walks for some ticks, and draws the first frame in which the walk no longer plays. */
+    private void walkAndStop(int ticks) {
+        play(ticks);
+        while (nameOfClip(this.legs).equals("move.walk")) {
+            firstFrameOfATick(0);
+        }
+    }
+
+    /** Checks each frame until the next idle is blended in. */
+    private void assertNoTwitchUntilTheNextIdle(String what) {
+        AnimationTimeline idle = Objects.requireNonNull(this.body.getTimeline());
+        Map<String, BoneSnapshot> last = shown();
+        for (int frame = 1;
+                this.body.getTimeline() == idle || this.body.isTransitioning();
+                frame++) {
+            assertTrue(frame < 2_000, what + " never ends");
+            if (frame % FRAMES_PER_TICK == 0) {
+                firstFrameOfATick(0);
+            } else {
+                drawFrame();
+            }
+            Map<String, BoneSnapshot> now = shown();
+            boolean isOver =
+                    this.body.getTimeline() == idle
+                            && idle.hasFinishedAnimations(this.body.getCurrentTimelineTime());
+            double most = isOver ? SAME_DEGREES : MOST_DEGREES_IN_A_STOP;
+            for (String bone : bonesOf(last, now)) {
+                double degrees = Scene.degreesBetween(bone(last, bone), bone(now, bone));
+                assertTrue(
+                        degrees <= most,
+                        what + ", frame " + frame + ": " + bone + " turns " + degrees);
+            }
+            last = now;
+        }
+    }
+
+    /** A bite of a walking animal can leave the legs alone, and a hit moves them. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "tyrannosaurus_rex",
+                "brachiosaurus",
+                "dilophosaurus",
+                "velociraptor",
+                "gallimimus"
+            })
+    void aHitInABiteTakesTheStrideOfTheLegs(String name) throws IOException {
+        BakedAnimations file = MissingClipPoseTest.load(name);
+        for (int tick = 6; tick < 16; tick++) {
+            DinoAnimatorTest[] pair = new DinoAnimatorTest[2];
+            for (int i = 0; i < 2; i++) {
+                pair[i] = awake(name, file);
+                pair[i].play(40);
+                pair[i].animal.setState(Dinosaur.IS_ATTACKING_STATE, true);
+                pair[i].play(tick);
+            }
+            String what = name + ", tick " + tick;
+            assertTakesOver(pair[0], pair[1], Dinosaur.IS_FLINCHING_STATE, 0.1, what);
+        }
+    }
+
+    /**
+     * Turns a state on and checks the first frame of its clip. A bone that the body moved is where
+     * it was. Every other one is where the legs have it in this frame, and those that the body
+     * takes from a blend of the legs are where that blend had them.
+     *
+     * @param control the same animal, for which nothing changes
+     */
+    private static void assertTakesOver(
+            DinoAnimatorTest scene,
+            DinoAnimatorTest control,
+            EntityDataAccessor<Boolean> state,
+            double blocksPerTick,
+            String what) {
+        Map<String, BoneSnapshot> last = scene.shown();
+        Map<String, BoneSnapshot> body = new HashMap<>();
+        Scene.apply(scene.bodyState, body);
+        AnimationTimeline before = scene.body.getTimeline();
+        scene.animal.setState(state, true);
+        scene.firstFrameOfATick(blocksPerTick);
+        control.firstFrameOfATick(blocksPerTick);
+        assertNotSame(before, scene.body.getTimeline(), what);
+        assertNotNull(control.legsState, what);
+
+        Map<String, BoneSnapshot> expected = new HashMap<>();
+        Scene.apply(control.legsState, expected);
+        if (control.legs.isTransitioning()) {
+            Map<String, BoneSnapshot> taken = new HashMap<>();
+            Scene.apply(scene.bodyState, taken);
+            taken.keySet().forEach(name -> expected.put(name, bone(last, name)));
+        }
+        expected.putAll(body);
+        assertSamePose(expected, scene.shown(), what);
+    }
+
+    /**
+     * The server ends the rest one tick before the animal gets up, so an idle begins for that tick.
+     * The body goes up by the frames of that tick, and the clip to get up takes it from there: the
+     * animal does not stand first and lie down once more.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "tyrannosaurus_rex",
+                "tyrannosaurus_rex_male",
+                "brachiosaurus",
+                "brachiosaurus_sorna",
+                "dilophosaurus"
+            })
+    void anAnimalThatGetsUpFromItsRestDoesNotStandFirst(String name) throws IOException {
+        DinoAnimatorTest scene = awake(name, MissingClipPoseTest.load(name));
+        scene.stand(30);
+        Map<String, BoneSnapshot> stands = scene.shown();
+        Map<String, BoneSnapshot> lies = scene.lieDown();
+        String body = farthestBone(lies, stands);
+        assertTrue(pixelsBetween(bone(lies, body), bone(stands, body)) > 15, "it lies on its feet");
+
+        scene.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        scene.stand(1);
+        double inTheGap = wayUp(body, lies, scene.shown(), stands);
+        // Two of the 30 frames of the blend into the idle: the first one shows the rest.
+        assertEquals(2 / 30D, inTheGap, 0.001);
+
+        scene.animal.setState(Dinosaur.IS_RISING_STATE, true);
+        for (int frame = 0; frame < 10 * FRAMES_PER_TICK; frame++) {
+            if (frame % FRAMES_PER_TICK == 0) {
+                scene.firstFrameOfATick(0);
+            } else {
+                scene.drawFrame();
+            }
+            double way = wayUp(body, lies, scene.shown(), stands);
+            assertTrue(way <= inTheGap + 0.001, name + " is up in frame " + frame + ": " + way);
+        }
+        assertEquals("getup", nameOfClip(scene.body));
+    }
+
+    /**
+     * An animal with no clip to get up goes into its main idle. When another idle began in the tick
+     * before, the main one cuts it and still has the 10 ticks out of the rest.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"velociraptor", "velociraptor_sorna", "gallimimus"})
+    void anAnimalWithNoClipToGetUpRisesInOneSmoothBlend(String name) throws IOException {
+        BakedAnimations file = MissingClipPoseTest.load(name);
+        DinoAnimatorTest scene;
+        int roll = 0;
+        do {
+            scene = awake(name, file);
+            for (int i = 0; i < roll; i++) {
+                scene.animal.getRandom().nextDouble();
+            }
+            scene.lieDown();
+            scene.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+            scene.stand(1);
+            roll++;
+            assertTrue(roll < 100, "it never picks another idle");
+        } while (nameOfClip(scene.body).equals("misc.idle") || scene.playsNothing());
+
+        AnimationTimeline cut = scene.body.getTimeline();
+        Map<String, BoneSnapshot> last = scene.shown();
+        scene.animal.setState(Dinosaur.IS_RISING_STATE, true);
+        scene.firstFrameOfATick(0);
+        assertNotSame(cut, scene.body.getTimeline(), "the main idle does not begin");
+        assertEquals(10, scene.ticksOfBlend(), DELTA);
+        assertSamePose(last, scene.shown(), name);
+        for (int tick = 1; tick <= 12; tick++) {
+            scene.drawFrame();
+            scene.drawFrame();
+            scene.firstFrameOfATick(0);
+            Map<String, BoneSnapshot> now = scene.shown();
+            for (String bone : bonesOf(last, now)) {
+                double degrees = Scene.degreesBetween(bone(last, bone), bone(now, bone));
+                assertTrue(
+                        degrees <= MOST_DEGREES_IN_A_TICK,
+                        name + " tick " + tick + ": " + bone + " turns " + degrees);
+            }
+            last = now;
+        }
+    }
+
+    /** Whether the model stands still in place of a main idle that it does not have. */
+    private boolean playsNothing() {
+        return nameOfClip(this.body).equals("internal.wait");
+    }
+
+    /** Rests until the clip of the rest plays alone, and returns that pose. */
+    private Map<String, BoneSnapshot> lieDown() {
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
+        stand(200);
+        return shown();
+    }
+
+    /** The bone that has the longest way between two poses. */
+    private static String farthestBone(
+            Map<String, BoneSnapshot> from, Map<String, BoneSnapshot> to) {
+        return bonesOf(from, to).stream()
+                .max(
+                        Comparator.comparingDouble(
+                                name -> pixelsBetween(bone(from, name), bone(to, name))))
+                .orElseThrow();
+    }
+
+    /** How far a bone is on its way from one pose to another one, 0 to 1. */
+    private static double wayUp(
+            String name,
+            Map<String, BoneSnapshot> lies,
+            Map<String, BoneSnapshot> now,
+            Map<String, BoneSnapshot> stands) {
+        double whole = pixelsBetween(bone(lies, name), bone(stands, name));
+        return 1 - pixelsBetween(bone(now, name), bone(stands, name)) / whole;
     }
 
     /** Loads the file of a model; a second call is a resource reload. */
@@ -806,15 +1310,15 @@ class DinoAnimatorTest {
     /** Draws a frame in which the animal is as old as in the one before. */
     private void drawAgain() {
         this.animal.restartClipsIfModelChanged();
-        extract(this.legs);
-        extract(this.body);
+        this.legsState = extract(this.legs);
+        this.bodyState = extract(this.body);
     }
 
-    private void extract(AnimationController<Dinosaur> controller) {
+    private @Nullable ControllerState extract(AnimationController<Dinosaur> controller) {
         MolangQueries.Actor<Dinosaur> actor =
                 new MolangQueries.Actor<>(
                         this.animal, this.frame, controller, this.age, 0.5F, null, null, null);
-        controller.extractControllerState(this.animal, this.frame, null, actor, this.model);
+        return controller.extractControllerState(this.animal, this.frame, null, actor, this.model);
     }
 
     /** Checks that the controller plays the clip of this file, and not one of the same name. */
@@ -1111,8 +1615,7 @@ class DinoAnimatorTest {
                     continue;
                 }
                 Quaternionf before = previous.getOrDefault(name, new Quaternionf());
-                double dot = Math.abs(before.dot(entry.getValue()));
-                double degrees = Math.toDegrees(2 * Math.acos(Math.min(1, dot)));
+                double degrees = Scene.degreesBetween(before, entry.getValue());
                 assertTrue(degrees <= 25, () -> pose + " " + name + " turned " + degrees);
             }
             previous = next;
@@ -1152,9 +1655,13 @@ class DinoAnimatorTest {
         scene.gait = MovementGait.Gait.WALK;
         scene.play(2);
         assertTrue(scene.movement.isTransitioning());
+        Map<String, BoneSnapshot> last = new HashMap<>();
+        Scene.apply(scene.legs, last);
         scene.switchGait(MovementGait.Gait.RUN, 1);
         scene.frame();
-        assertEquals(1.0E-5F, scene.legs.prevAnimationPoint().animTime(), 1.0E-9);
+        Map<String, BoneSnapshot> first = new HashMap<>();
+        Scene.apply(scene.legs, first);
+        assertSamePose(last, first, scene.toString());
     }
 
     @ParameterizedTest
@@ -1417,12 +1924,20 @@ class DinoAnimatorTest {
             apply(legs, bones);
             apply(body, bones);
             Map<String, Quaternionf> result = new HashMap<>();
-            bones.forEach((name, bone) ->
-                    result.put(
-                            name,
-                            new Quaternionf()
-                                    .rotationZYX(bone.getRotZ(), bone.getRotY(), bone.getRotX())));
+            bones.forEach((name, bone) -> result.put(name, rotationOf(bone)));
             return result;
+        }
+
+        private static Quaternionf rotationOf(BoneSnapshot bone) {
+            return new Quaternionf().rotationZYX(bone.getRotZ(), bone.getRotY(), bone.getRotX());
+        }
+
+        private static double degreesBetween(BoneSnapshot one, BoneSnapshot other) {
+            return degreesBetween(rotationOf(one), rotationOf(other));
+        }
+
+        private static double degreesBetween(Quaternionf one, Quaternionf other) {
+            return Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(one.dot(other)))));
         }
 
         private static void apply(

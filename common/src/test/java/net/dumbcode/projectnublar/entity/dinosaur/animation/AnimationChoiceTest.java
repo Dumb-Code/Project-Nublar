@@ -262,6 +262,23 @@ class AnimationChoiceTest {
         }
     }
 
+    /**
+     * An idle that cuts the blend out of a drink still has 10 ticks: the head is not up yet. A hit
+     * does not wait.
+     */
+    @Test
+    void aClipThatCutsABlendTakesAsLongAsThatBlend() {
+        assertEquals(
+                10, AnimationChoice.blendTicks(AnimationChoice.IDLE, AnimationChoice.IDLE, 10));
+        assertEquals(10, AnimationChoice.blendTicks(null, AnimationChoice.WALK, 10));
+        assertEquals(5, AnimationChoice.blendTicks(AnimationChoice.IDLE, AnimationChoice.IDLE, 2));
+        assertEquals(10, AnimationChoice.blendTicks(AnimationChoice.IDLE, AnimationChoice.EAT, 5));
+        assertEquals(
+                2, AnimationChoice.blendTicks(AnimationChoice.DRINK, AnimationChoice.FLINCH, 10));
+        assertEquals(
+                5, AnimationChoice.blendTicks(AnimationChoice.EAT, AnimationChoice.STARTLED, 10));
+    }
+
     @Test
     void flinchPlaysOnceAndHolds() {
         // The flinch state outlasts the animation by a tick or two; a loop restarted the flinch just before it cleared.
