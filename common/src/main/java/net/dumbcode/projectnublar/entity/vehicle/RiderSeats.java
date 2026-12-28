@@ -225,6 +225,10 @@ public final class RiderSeats {
 
         @Override
         public Vec3 point(VehicleEntity vehicle, double forward, double left, double up) {
+            VehicleEntity carrier = VehicleLashing.carrier(vehicle);
+            if (carrier != null) {
+                return VehicleLashing.bodyPoint(vehicle, carrier, forward, left, up);
+            }
             double[] forwards = vehicle.spec().wheelForward();
             double pivot = (forwards[0] + forwards[forwards.length - 1]) / 2.0;
             boolean hangs = VehicleDrive.isOnItsCable(vehicle);

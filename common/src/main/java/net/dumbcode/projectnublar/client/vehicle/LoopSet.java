@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleNoise;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
@@ -336,9 +337,12 @@ public final class LoopSet {
             now.landing = car.landingSpeed > 0.0 ? car.landingSpeed : -1.0;
         } else {
             now.bits = vehicle.flags();
+            // On the deck of another vehicle its engine only idles.
             now.speed =
-                    Math.hypot(now.x - vehicle.xo, now.z - vehicle.zo)
-                            * SharedConstants.TICKS_PER_SECOND;
+                    VehicleLashing.isLashed(vehicle)
+                            ? 0.0
+                            : Math.hypot(now.x - vehicle.xo, now.z - vehicle.zo)
+                                    * SharedConstants.TICKS_PER_SECOND;
             // The event comes a little before the drawn vehicle is down.
             now.landing = landed ? seenFall : -1.0;
         }

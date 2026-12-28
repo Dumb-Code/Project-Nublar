@@ -86,6 +86,16 @@ public final class VehicleLashing {
         return null;
     }
 
+    /**
+     * Returns where a vehicle stands on the one that carries it; it counts only while {@link
+     * #isLashed} says so. The object stays the same until the place changes.
+     *
+     * @param load the vehicle on top
+     */
+    public static LashRule.Place placeOf(VehicleEntity load) {
+        return load.lashing.place;
+    }
+
     // ---- Lashing and setting free ----
 
     /**
@@ -346,6 +356,30 @@ public final class VehicleLashing {
                         place.z(carrier.zo, carrier.yRotO)),
                 Mth.wrapDegrees(carrier.yRotO + place.yaw()),
                 0.0F);
+    }
+
+    /**
+     * Returns where the body of the carrier has a point of its load: on a slope the seats of the
+     * load go with the deck. Server side; a client asks the drawn body.
+     *
+     * @param load the vehicle on top
+     * @param carrier the vehicle below
+     * @param forward the point, in blocks ahead of the place of the load
+     * @param left the point, in blocks to the left of it
+     * @param up the point, in blocks above it
+     * @return the point as seen from the place of the load, along the axes of the world
+     */
+    static Vec3 bodyPoint(
+            VehicleEntity load, VehicleEntity carrier, double forward, double left, double up) {
+        LashRule.Place place = load.lashing.place;
+        return carrier.riderSeats
+                .point(
+                        carrier,
+                        place.forward() + VehicleSpec.offsetZ(forward, left, place.yaw()),
+                        place.left() + VehicleSpec.offsetX(forward, left, place.yaw()),
+                        place.up() + up)
+                .add(carrier.position())
+                .subtract(load.position());
     }
 
     /**

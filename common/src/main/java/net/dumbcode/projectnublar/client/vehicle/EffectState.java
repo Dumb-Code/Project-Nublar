@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleClientHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
@@ -335,7 +336,8 @@ public final class EffectState {
             drive.landing = VehicleDrive.landing(vehicle);
         } else {
             drive.flags = vehicle.flags();
-            drive.speed = SmokeRule.perSecond(drive.way());
+            // On the deck of another vehicle its engine only idles.
+            drive.speed = VehicleLashing.isLashed(vehicle) ? 0.0 : SmokeRule.perSecond(drive.way());
             drive.landing = toldLanding;
         }
         toldLanding = VehicleStatePayload.NO_LANDING;

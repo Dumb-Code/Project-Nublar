@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.Footprint;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
+import net.dumbcode.projectnublar.entity.vehicle.rule.LashRule;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -1413,6 +1414,75 @@ class BodyMotionTest {
             most = Math.max(most, Math.abs(seatUp(motion.pose(1.0F)) - 1.14));
         }
         assertTrue(most > 0.002, "the drawn body shakes");
+    }
+
+    /**
+     * On the deck of a truck on a hill. The Jeep comes into the tilt in half a second. Then each of
+     * its points is where the drawn deck has it, also when the Jeep looks to the rear or stands at
+     * a slant.
+     */
+    @Test
+    void aLashedJeepTakesThePitchAndRollOfItsTruck() {
+        BodyMotion truck = new BodyMotion();
+        BodyMotion.Tick stands = VehicleBonesTest.standing();
+        for (int i = 0; i < 40; i++) {
+            stands.count = i;
+            truck.step(
+                    VehicleKind.TRUCK,
+                    stands,
+                    pose -> VehicleBonesTest.tilted(VehicleKind.TRUCK, pose, 12.0, 5.0));
+        }
+        for (float yaw : new float[] {0.0F, 180.0F, 30.0F}) {
+            LashRule.Place place = new LashRule.Place(-6.0F, 0.2F, 1.94F, yaw);
+            BodyMotion jeep = new BodyMotion();
+            BodyMotion.Tick tick = VehicleBonesTest.standing();
+            jeep.step(VehicleKind.JEEP, tick, pose -> tilt(pose, 0.0, 0.0));
+            double last = 0.0;
+            for (int i = 1; i <= 20; i++) {
+                tick.count = i;
+                jeep.standOn(truck, place);
+                jeep.step(VehicleKind.JEEP, tick, pose -> tilt(pose, 0.0, 0.0));
+                double pitch = Math.toDegrees(jeep.pose(1.0F).groundPitch());
+                assertTrue(Math.abs(pitch - last) < 2.0, "it jumps to " + pitch + " at " + i);
+                last = pitch;
+            }
+            assertOnTheDeck(truck, jeep, place);
+            if (yaw == 0.0F) {
+                BodyMotion.Pose below = truck.pose(1.0F);
+                assertTrue(below.bodyPitch() > Math.toRadians(10.0), "the truck is on a hill");
+                assertTrue(below.bodyRoll() > Math.toRadians(4.0), "it leans to the left");
+                BodyMotion.Pose pose = jeep.pose(1.0F);
+                assertEquals(below.bodyPitch(), pose.bodyPitch(), 1.0E-4);
+                assertEquals(below.bodyRoll(), pose.bodyRoll(), 1.0E-4);
+                assertEquals(below.viewPitch(), pose.viewPitch(), 1.0E-4);
+            }
+        }
+    }
+
+    /** Checks the hood and the four seats of a Jeep against the same points on the truck. */
+    private static void assertOnTheDeck(BodyMotion truck, BodyMotion jeep, LashRule.Place place) {
+        List<VehicleSpec.Point> points = new ArrayList<>(VehicleSpec.JEEP.seats());
+        points.add(new VehicleSpec.Point(2.5, 0.0, 1.5));
+        for (VehicleSpec.Point point : points) {
+            Vec3 onJeep =
+                    RiderPose.placeOf(
+                                    jeep.pose(1.0F),
+                                    point.forward(),
+                                    point.left(),
+                                    point.up(),
+                                    place.yaw())
+                            .add(place.x(0.0, 0.0), place.up(), place.z(0.0, 0.0));
+            double left = VehicleSpec.offsetX(point.forward(), point.left(), place.yaw());
+            double forward = VehicleSpec.offsetZ(point.forward(), point.left(), place.yaw());
+            Vec3 onTruck =
+                    RiderPose.placeOf(
+                            truck.pose(1.0F),
+                            place.forward() + forward,
+                            place.left() + left,
+                            place.up() + point.up(),
+                            0.0F);
+            assertEquals(0.0, onJeep.distanceTo(onTruck), 1.0E-4, point + " at " + place);
+        }
     }
 
     private static double seatUp(BodyMotion.Pose pose) {

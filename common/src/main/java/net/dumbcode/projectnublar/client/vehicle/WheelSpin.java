@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.vehicle;
 
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
@@ -63,8 +64,14 @@ public final class WheelSpin {
         }
     }
 
-    /** Returns the way of the last tick along the nose, in blocks; below 0 in reverse. */
+    /**
+     * Returns the way of the last tick along the nose, in blocks; below 0 in reverse. A vehicle on
+     * the deck of another one does not drive: its wheels stand still.
+     */
     static double wayForward(VehicleEntity vehicle) {
+        if (VehicleLashing.isLashed(vehicle)) {
+            return 0.0;
+        }
         return VehicleSpec.forwardOf(
                 vehicle.getX() - vehicle.xo, vehicle.getZ() - vehicle.zo, vehicle.getYRot());
     }
