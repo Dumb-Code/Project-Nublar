@@ -340,12 +340,15 @@ public final class MachineGhostClientGameTest implements FabricClientGameTest {
     }
 
     private static void aimAtTheBuild(Site site) {
+        Vec3 clicked = Vec3.atBottomCenterOf(PLACE).add(0, AIM_HEIGHT, 0);
         // The first piece of a Sequencer or an Incubator stands beside the clicked cell.
         Vec3 target =
                 site.context.computeOnClient(client -> {
                     BlockState build = client.level.getBlockState(PLACE);
                     AABB piece = build.getShape(client.level, PLACE).bounds().move(PLACE);
-                    return piece.getBottomCenter().add(0, AIM_HEIGHT, 0);
+                    return piece.contains(clicked)
+                            ? clicked
+                            : piece.getBottomCenter().add(0, AIM_HEIGHT, 0);
                 });
         site.scene.input.aim(feet(), target, hit -> hit.getBlockPos().getY() == PLACE.getY());
         site.context.waitTicks(SETTLE_TICKS);
