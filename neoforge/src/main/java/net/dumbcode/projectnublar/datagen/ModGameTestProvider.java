@@ -4731,7 +4731,66 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             drivingTest("aHookOnTheTopFaceOfTheBankBringsTheJeepOnToIt", HerdGameTests.ARENA, 400),
             drivingTest("anHonestDriverInALiftOfFiveBlocksIsNeverSetBack",
                     HerdGameTests.ARENA, 500),
-            drivingTest("aChangedClientThatRisesAboveItsHookIsSetBack", HerdGameTests.ARENA, 300));
+            drivingTest("aChangedClientThatRisesAboveItsHookIsSetBack", HerdGameTests.ARENA, 300),
+
+            // A hook on the ground of the bank (F1.15 V7b).
+            drivingTest("aHookOnTheGroundBringsAJeepOutOfAHoleFourDeep", HerdGameTests.ARENA, 500),
+
+            // What a click for a hook does, and the end of the cable (F1.15 V7, V15).
+            vehicleTest("theLineUnderTheCrosshairSaysWhatTheClickDoes", 100),
+            vehicleTest("aClickForAHookPutsNoPartOn", 100),
+            drivingTest("aPushTakesNoJeepPastTheEndOfItsCable", HerdGameTests.TRACK, 100),
+            drivingTest("theLiftGoesOnWhenADriverGetsInAndOut", HerdGameTests.ARENA, 600),
+            drivingTest("theMotorStopsBeforeAHookOnABridge", HerdGameTests.ARENA, 300),
+
+            // A Jeep drags another vehicle (F1.15 V9).
+            drivingTest("aJeepDragsAnEmptyTruckTwentyBlocks", HerdGameTests.TRACK, 500),
+            drivingTest("aJeepDragsATruckWithItsDriverAndHeIsNeverSetBack",
+                    HerdGameTests.TRACK, 500),
+            drivingTest("aDraggedJeepComesTailFirst", HerdGameTests.TRACK, 500),
+            drivingTest("aTruckAgainstAWallHoldsTheJeepAtTheEndOfTheCable",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("theJeepIsSlowWhileTheCableIsTight", HerdGameTests.TRACK, 400),
+            drivingTest("aSecondJeepCannotHookATowedTruck", HerdGameTests.TRACK, 100),
+            drivingTest("twoJeepsCannotTowEachOther", HerdGameTests.TRACK, 100),
+            drivingTest("takingTheHookOffClearsBothEnds", HerdGameTests.TRACK, 100),
+            drivingTest("removingTheTruckBringsTheHookBack", HerdGameTests.TRACK, 100),
+            drivingTest("aChangedClientInADraggedTruckThatDrivesAwayIsSetBack",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aDraggedTruckComesOutOfAHoleThreeDeep", HerdGameTests.TRACK, 800),
+            drivingTest("aTruckWithItsDriverIsDraggedOverADropOfThreeBlocksAndIsNeverSetBack",
+                    HerdScenes.FIELD, 500),
+            drivingTest("theSameDropAtTwiceTheTowSpeedIsSetBack", HerdScenes.FIELD, 500),
+
+            // Water two deep slows a vehicle, and water three deep stalls it (F1.15 V11).
+            drivingTest("inWaterTwoDeepTheJeepCrawlsAndDrivesOut", HerdGameTests.FOREST, 800),
+            drivingTest("inWaterTwoDeepOverMudTheEngineRuns", HerdGameTests.ARENA, 40),
+            drivingTest("inWaterThreeDeepTheJeepStalls", HerdGameTests.FOREST, 300),
+            drivingTest("inWaterThreeDeepTheTruckStalls", HerdGameTests.FOREST, 300),
+            drivingTest("inWaterSixDeepTheJeepStalls", HerdGameTests.FOREST, 300),
+            drivingTest("inThreeBlocksOfWaterOverSlabsTheJeepStalls", HerdGameTests.FOREST, 300),
+            drivingTest("aStalledJeepRollsOutAndStops", HerdGameTests.FOREST, 300),
+            drivingTest("aFloodedParkedJeepStallsWhenItsDriverGivesGas", HerdGameTests.FOREST, 200),
+            drivingTest("whenTheWaterGoesTheEngineRunsAgain", HerdGameTests.FOREST, 200),
+            drivingTest("theHornWorksInAStall", HerdGameTests.FOREST, 100),
+            drivingTest("atAShoreAJeepWithItsBoxHalfOverTheBankWadesAsToday",
+                    HerdGameTests.ARENA, 40),
+            drivingTest("aJeepWithItsPlaceOverTheBankAndItsSideOverWaterThreeDeepIsNotStalled",
+                    HerdGameTests.ARENA, 40),
+            drivingTest("aJeepWithItsPlaceOverWaterThreeDeepAndItsNoseOnTheBankIsStalled",
+                    HerdGameTests.ARENA, 40),
+            drivingTest("theDepthIsReadOncePerTickHoweverOftenItIsAsked", HerdGameTests.ARENA, 40),
+            drivingTest("aJeepOnItsWinchComesOutOfWaterFourDeep", HerdGameTests.FOREST, 800),
+            drivingTest("aFastJeepAndADeepRiver", HerdGameTests.FOREST, 300),
+            drivingTest("aStalledEmptyJeepIsNotPushedByAJeepOrABrachiosaurus",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("anEmptyJeepInWaterTwoDeepIsPushedAsBefore", HerdGameTests.TRACK, 600),
+            drivingTest("aChangedClientThatDrivesInAStallIsSetBack", HerdGameTests.TRACK, 200),
+            drivingTest("anHonestStalledCarOnACableIsNeverSetBack", HerdGameTests.TRACK, 300),
+            drivingTest("aStalledJeepThatSlidesOffALedgeUnderWaterIsNeverSetBack",
+                    HerdGameTests.FOREST, 400),
+            drivingTest("aDraggedTruckComesOutOfWaterThreeDeepWithAndWithoutItsDriver",
+                    HerdGameTests.TRACK, 900));
 
     /** Every test of the mod. */
     private static final List<TestEntry> ALL_TESTS =

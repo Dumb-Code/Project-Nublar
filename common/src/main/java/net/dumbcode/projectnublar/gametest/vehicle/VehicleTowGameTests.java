@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleExtras;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
@@ -175,6 +176,74 @@ public final class VehicleTowGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Two basins side by side, each with a stalled truck: an empty one, and one that its driver's
+     * client drives with no key held. Each has a Jeep of its own on the bank. Before the drag the
+     * guard has taken no way from the trucks for so long that nothing is saved up.
+     */
+    public static void aDraggedTruckComesOutOfWaterThreeDeepWithAndWithoutItsDriver(
+            GameTestHelper helper) {
+        fill(helper, new BlockPos(1, 1, 1), new BlockPos(62, 3, 22), Blocks.STONE);
+        int[] middles = {6, 17};
+        VehicleEntity[] trucks = new VehicleEntity[middles.length];
+        VehicleEntity[] jeeps = new VehicleEntity[middles.length];
+        for (int i = 0; i < middles.length; i++) {
+            int z = middles[i];
+            fill(helper, new BlockPos(2, 1, z - 3), new BlockPos(19, 3, z + 3), Blocks.WATER);
+            trucks[i] =
+                    VehicleTestRig.built(
+                            helper, VehicleKind.TRUCK, new BlockPos(BEHIND, 1, z), EAST);
+            jeeps[i] = VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(26, 4, z), EAST);
+            VehicleHookGameTests.putOnVehicle(helper, jeeps[i], trucks[i], trucks[i].spec().nose());
+        }
+        double floor = trucks[0].getY();
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, trucks[1]);
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecuteFor(50, () -> driver.honestTicks(0, 1))
+                .thenExecute(() -> {
+                    for (int i = 0; i < middles.length; i++) {
+                        helper.assertTrue(
+                                VehicleTerrain.isStalled(trucks[i]),
+                                "truck " + i + " does not stall");
+                        driveOff(helper, jeeps[i]);
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    driver.honestTicks(0, 1);
+                    boolean areThere = true;
+                    for (VehicleEntity jeep : jeeps) {
+                        if (fromWest(helper, jeep) > ROAD_END) {
+                            VehicleTestRig.hold(jeep, CarInput.HANDBRAKE);
+                        } else {
+                            areThere = false;
+                        }
+                    }
+                    helper.assertTrue(areThere, "a Jeep still drives");
+                })
+                .thenExecuteFor(TO_ROLL_OUT, () -> driver.honestTicks(0, 1))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(setBacks(driver), 0, "the times it was set back");
+                    for (int i = 0; i < middles.length; i++) {
+                        assertOutOfTheWater(helper, jeeps[i], trucks[i], floor);
+                    }
+                    helper.assertTrue(trucks[1].isEngineOn(), "the engine is still off");
+                })
+                .thenSucceed();
+    }
+
+    private static void assertOutOfTheWater(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity truck, double floor) {
+        double up = truck.getY() - floor;
+        helper.assertTrue(
+                Math.abs(up - 3.0) < 1.0E-4 && truck.onGround(),
+                "the truck is " + up + " above the bottom");
+        double tail = fromWest(helper, truck) + truck.spec().tail();
+        helper.assertTrue(tail > 18.0, "its tail is still at " + tail);
+        helper.assertFalse(VehicleTerrain.isStalled(truck), "it still stalls");
+        helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
+    }
+
     /** From a road 3 blocks high: 100 ticks at the tow speed, over its end and on. */
     public static void aTruckWithItsDriverIsDraggedOverADropOfThreeBlocksAndIsNeverSetBack(
             GameTestHelper helper) {
@@ -308,10 +377,13 @@ public final class VehicleTowGameTests {
 
     // ---- The guard ----
 
-    /** 20 blocks per second, away from the Jeep, on the bottom of water 4 deep. */
+    /**
+     * 20 blocks per second, away from the Jeep, on the bottom of water 2 deep. In deeper water the
+     * engine stalls, and the guard would stop the truck before the end of the cable.
+     */
     public static void aChangedClientInADraggedTruckThatDrivesAwayIsSetBack(GameTestHelper helper) {
-        fill(helper, new BlockPos(1, 1, 8), new BlockPos(38, 4, 16), Blocks.STONE);
-        fill(helper, new BlockPos(2, 1, 9), new BlockPos(37, 4, 15), Blocks.WATER);
+        fill(helper, new BlockPos(1, 1, 8), new BlockPos(38, 2, 16), Blocks.STONE);
+        fill(helper, new BlockPos(2, 1, 9), new BlockPos(37, 2, 15), Blocks.WATER);
         VehicleEntity truck = vehicle(helper, VehicleKind.TRUCK, 34, EAST);
         VehicleEntity jeep = vehicle(helper, VehicleKind.JEEP, 50, EAST);
         VehicleHookGameTests.putOnVehicle(helper, jeep, truck, truck.spec().nose());

@@ -752,14 +752,23 @@ public final class VehicleMoveCheck {
 
         /**
          * Returns the highest speed that the guard takes from a vehicle whose engine has stalled:
-         * that of its cable or of a slide off an edge, and else none. The hook alone is enough for
-         * the cable, because the news of the gas and the first move of the pull come together. A
-         * client can also go on for a while with a cable that has let go.
+         * that of its own cable, of the one that drags it or of a slide off an edge, and else none.
+         * A hook alone is enough for a cable, because the first move of a pull or of a drag can
+         * come before the server has seen the cable tight. A client can also go on for a while with
+         * a cable that has let go.
          */
         private double guardSpeedInAStall(VehicleEntity vehicle) {
-            boolean hasCable = cableTicks > 0 || vehicle.winchBlock() != null;
-            double highest = hasCable ? MoveGuard.guardSpeedOnTheCable(handling) : 0.0;
-            return slideMoves > 0 ? Math.max(highest, MoveGuard.guardSpeedOffAnEdge()) : highest;
+            double highest = slideMoves > 0 ? MoveGuard.guardSpeedOffAnEdge() : 0.0;
+            if (cableTicks > 0) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOfACable(cableSpeed));
+            }
+            if (vehicle.winchBlock() != null) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOnTheCable(handling));
+            }
+            VehicleEntity puller = VehicleWinch.puller(vehicle);
+            return puller == null
+                    ? highest
+                    : Math.max(highest, MoveGuard.guardSpeedOnTheTow(puller.kind().handling()));
         }
 
         /** Adds what one server tick gives, up to the most that the server saves up. */

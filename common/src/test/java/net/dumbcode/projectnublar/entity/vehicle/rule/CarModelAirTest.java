@@ -512,6 +512,23 @@ class CarModelAirTest {
         assertEquals(3.0, car.speed, EXACT);
     }
 
+    /** The other end is 1 block beyond its range in each tick, so the cable takes in all it can. */
+    @Test
+    void aTowStillDragsACarWhoseEngineDeepWaterHasStopped() {
+        CarState car = new CarState();
+        car.standing = true;
+        car.deepWater = true;
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        WinchRule.Cable cable = new WinchRule.Cable(0.0, 25.0, 0.0, 4.49);
+        for (int tick = 0; tick < 40; tick++) {
+            WinchRule.tighten(car.winch);
+            CarInput keys = WinchRule.dragKeys(car, GAS).withoutPedals();
+            CarModel.step(car, keys, jeep, WHEELBASE, 0.0, 1.0, false);
+            WinchRule.drag(car.winch, car, GAS, cable, 1.0, 0.0, jeep, 0.1);
+            assertEquals(WinchRule.towSpeed(jeep), car.speed, EXACT, "in tick " + tick);
+        }
+    }
+
     @Test
     void withoutPedalsTheSteeringAndTheHandbrakeStay() {
         for (int side : new int[] {0, CarInput.LEFT, CarInput.RIGHT}) {

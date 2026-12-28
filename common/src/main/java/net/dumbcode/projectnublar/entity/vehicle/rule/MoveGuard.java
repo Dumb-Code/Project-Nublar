@@ -95,6 +95,17 @@ public final class MoveGuard {
     }
 
     /**
+     * Returns the highest speed that the server takes from a car that nothing but a cable moves.
+     *
+     * @param cableSpeed the speed of the cable in blocks per second: that of its own winch, or the
+     *     tow speed of the vehicle that drags it
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedOfACable(double cableSpeed) {
+        return SLACK * cableSpeed;
+    }
+
+    /**
      * Returns the way over the ground that the server takes for one tick from a car that hangs or
      * falls on a cable.
      *
