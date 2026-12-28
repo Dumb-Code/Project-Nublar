@@ -7,11 +7,18 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.golem.AbstractGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 public abstract class CarnivoreDinosaur extends Dinosaur {
     /** How many times its own threat score a starving hunter counts. */
@@ -73,6 +80,34 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
         return group != null
                 && target instanceof Dinosaur other
                 && GroupManager.groupOf(other) == group;
+    }
+
+    /**
+     * Returns the members of this hunter's group that go for its prey too: each other adult within
+     * its follow range that has no target, that nothing holds from a hunt, and that may hunt this
+     * prey itself. A member that is not hungry is one of them: the pack hunts together. It makes an
+     * entity query, so ask it only when a hunt starts.
+     *
+     * @param prey the prey of the hunt that starts
+     */
+    public List<Dinosaur> packFor(LivingEntity prey) {
+        if (!this.hasGroup()) {
+            return List.of();
+        }
+        AABB range = this.getBoundingBox().inflate(this.getAttributeValue(Attributes.FOLLOW_RANGE));
+        return this.level()
+                .getEntitiesOfClass(
+                        Dinosaur.class, range, mate -> mate != this && this.isJoinedBy(mate, prey));
+    }
+
+    private boolean isJoinedBy(Dinosaur mate, LivingEntity prey) {
+        return this.isGroupMate(mate)
+                && SensoryUtil.isInFollowRange(this, mate)
+                && mate.isAdult()
+                && !BrainUtil.hasMemory(mate, MemoryModuleType.ATTACK_TARGET)
+                && !mate.isHuntingBlocked()
+                && !mate.isInterrupted()
+                && mate.isHuntTarget(prey);
     }
 
     /**

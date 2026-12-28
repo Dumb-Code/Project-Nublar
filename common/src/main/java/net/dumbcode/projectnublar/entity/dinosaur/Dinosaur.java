@@ -2564,7 +2564,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The hunt's target test (SoloHuntingBehaviour): the test that each target must pass all the time ({@link
+     * The hunt's target test, for the hunter (SoloHuntingBehaviour) and for each member of its pack
+     * ({@link CarnivoreDinosaur#packFor}): the test that each target must pass all the time ({@link
      * #isValidTarget}), then what counts only at the start of a hunt. Its test for a dead target matters here too: the
      * hunt picks from a nearby-entity list that is rescanned only every 20 ticks, and its score rises as the target's
      * health falls, so without it a hunter picks its kill again during the death animation. Not a target that no bite
@@ -2573,7 +2574,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * in the shallows is prey. The species rule ({@link #canTarget}) comes last, because it can read each block between
      * the two.
      */
-    private boolean isHuntTarget(LivingEntity target) {
+    boolean isHuntTarget(LivingEntity target) {
         if (!this.isValidTarget(target)) {
             return false;
         }

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
+import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -113,12 +114,20 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
         return !level.getEntitiesOfClass(ItemEntity.class, range, hunter::canTargetFoodItem).isEmpty();
     }
 
-    /** Starts the hunt. No hunt gives the wish to break a fence. */
+    /** Starts the hunt, also for the pack. No hunt gives the wish to break a fence. */
     @Override
     protected void start(E entity) {
-        BrainUtil.setTargetOfEntity(entity, this.toTarget);
-        entity.setHuntTarget(this.toTarget);
+        LivingEntity prey = this.toTarget;
         this.toTarget = null;
-        BrainUtil.clearMemory(entity, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        hunt(entity, prey);
+        if (entity instanceof CarnivoreDinosaur hunter) {
+            hunter.packFor(prey).forEach(mate -> hunt(mate, prey));
+        }
+    }
+
+    private static void hunt(Dinosaur hunter, LivingEntity prey) {
+        BrainUtil.setTargetOfEntity(hunter, prey);
+        hunter.setHuntTarget(prey);
+        BrainUtil.clearMemory(hunter, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
     }
 }
