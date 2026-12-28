@@ -29,7 +29,7 @@ public final class VehicleClientState {
     /** The light of the lamps on the road and the halo of the rear lamps. */
     public final GroundLight ground = new GroundLight();
 
-    /** The light of the world on the body, without that of any headlight. */
+    /** The light on the body and on the riders. */
     final BodyLight.Held bodyLight = new BodyLight.Held();
 
     private VehicleClientState() {}

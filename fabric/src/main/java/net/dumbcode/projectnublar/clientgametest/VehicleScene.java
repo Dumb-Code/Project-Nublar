@@ -34,6 +34,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -92,6 +93,12 @@ final class VehicleScene implements AutoCloseable {
 
     /** The eyes of a standing or sitting player above his feet, so the view does not sink. */
     private static final float EYE_HEIGHT = 1.62F;
+
+    /**
+     * The middle of the game's block light, which flickers a little at random in each tick. In the
+     * pictures it stands still, so that a change of the light in them comes from the mod.
+     */
+    private static final float STEADY_BLOCK_LIGHT = 1.4F;
 
     /** No drops and no updates of the neighbours: the blocks stay as the test puts them. */
     private static final int BLOCK_FLAGS =
@@ -754,6 +761,9 @@ final class VehicleScene implements AutoCloseable {
             var time = DeltaTrackerDefaultValueAccessor.create(partialTick);
             client.gameRenderer.update(time);
             client.gameRenderer.extract(time, true);
+            LightmapRenderState light = client.gameRenderer.gameRenderState().lightmapRenderState;
+            light.blockFactor = STEADY_BLOCK_LIGHT;
+            light.needsUpdate = true;
             client.gameRenderer.render(time, true);
             RenderSystem.getDevice().createCommandEncoder().submit();
             Screenshot.takeScreenshot(

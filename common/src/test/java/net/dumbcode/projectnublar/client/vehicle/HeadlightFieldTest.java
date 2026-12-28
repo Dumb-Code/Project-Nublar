@@ -698,23 +698,28 @@ class HeadlightFieldTest {
         assertEquals(0, field.strongestAt(MIDDLE), "the player has left the game");
     }
 
+    /** The third car has no cells, but it can drive in the light of the two others. */
     @Test
-    void onlyACarWithTheRealLightGlows() {
+    void everyCarWithItsLightsOnGlowsWhileACellCanExist() {
         for (int id = 1; id <= 3; id++) {
             LightCellsTest.note(field, id, VehicleSpec.JEEP, 8.5, 64.0, 0.5, 0.0F).distance =
                     10.0 * id;
         }
         step();
-        assertEquals(
-                List.of(14, 14, 0), List.of(field.glowOf(1), field.glowOf(2), field.glowOf(3)));
-        assertTrue(field.isRanked(3), "the third one has the soft light");
+        assertTrue(field.hasLights(1) && field.hasLights(3));
+        assertEquals(14, field.glow());
+
         softLight = true;
         drive(1, 0.5);
-        assertEquals(10, field.glowOf(1));
-        assertEquals(0, field.glowOf(2), "its lights are off");
+        assertEquals(10, field.glow());
+        assertFalse(field.hasLights(3), "its lights are off");
+
+        note(1, 0.5);
+        field.step(world, world, 0, true, true);
+        assertEquals(0, field.glow(), "headlight_cars is 0");
         realLight = false;
         drive(1, 0.5);
-        assertEquals(0, field.glowOf(1), "the setting is off");
+        assertEquals(0, field.glow(), "the setting is off");
     }
 
     @Test

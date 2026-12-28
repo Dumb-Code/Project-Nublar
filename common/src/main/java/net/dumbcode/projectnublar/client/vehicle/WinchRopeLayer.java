@@ -64,7 +64,8 @@ final class WinchRopeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRen
                 new Rope(
                         from.subtract(place).toVector3f(),
                         hook.subtract(place).toVector3f(),
-                        light(vehicle.level(), from),
+                        // At the lamps the light of the headlights jumps; on the body it does not.
+                        state.lightCoords,
                         light(vehicle.level(), beforeHook)));
     }
 

@@ -83,14 +83,14 @@ public final class HeadlightField {
     /** The sections in which the light has changed, each with the tick of its last change. */
     private final Long2IntOpenHashMap changedSections = new Long2IntOpenHashMap();
 
-    /** The cells that shine since the last {@link #step}, for {@link #mostFromCells}. */
+    /** The cells that shine since the last {@link #step}, for {@link #strongestAt}. */
     private final long[] shiningPlaces = new long[REAL_LIGHT_CARS * LightCells.PER_CAR];
 
     private final int[] shiningLevels = new int[REAL_LIGHT_CARS * LightCells.PER_CAR];
 
     private int shining;
 
-    /** The least light on a vehicle that has the real light since the last {@link #step}. */
+    /** The value of {@link #glow()} since the last {@link #step}. */
     private int glow;
 
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -274,24 +274,16 @@ public final class HeadlightField {
     }
 
     /**
-     * Returns the block light that a vehicle and its riders have at least while its own headlights
-     * give the real light, else 0. It is as bright as the nearest cell can be, so nobody sees on
-     * the vehicle where its cells stand: they come up to its lamps before a wall or a hill.
+     * Returns the block light that the body of a vehicle is drawn with; see {@link BodyLight}.
      *
      * @param vehicle the vehicle
+     * @param probe the block at its eyes
+     * @param found the block light in it
      */
-    public static int glow(VehicleEntity vehicle) {
-        return FIELD.glowOf(vehicle.getId());
-    }
-
-    /**
-     * Returns the most block light that the cells of all vehicles can give to a block: the light of
-     * each one with a free way to it. It is 0 when no cell is near.
-     *
-     * @param place the block
-     */
-    static int mostFromCells(BlockPos place) {
-        return FIELD.strongestAt(place);
+    static int lightOnBody(VehicleEntity vehicle, BlockPos probe, int found) {
+        return VehicleClientState.of(vehicle)
+                .bodyLight
+                .onBody(FIELD, vehicle.getId(), vehicle.tickCount, probe, found);
     }
 
     /** Runs at the end of each client tick, after every vehicle was {@link #seen}. */
@@ -373,13 +365,26 @@ public final class HeadlightField {
         return car != null && car.ranked;
     }
 
-    /** As {@link #glow}, from the entity id. */
-    int glowOf(int id) {
-        LightCells.Car car = find(id);
-        return car != null && car.hasRealLight ? glow : 0;
+    /** Returns whether a vehicle has its lights on. */
+    boolean hasLights(int id) {
+        return find(id) != null;
     }
 
-    /** As {@link #mostFromCells}. */
+    /**
+     * Returns the light on a vehicle with its lights on, or in the light of another one. It is as
+     * bright as the nearest cell can be, so nobody sees on a vehicle where the cells stand: before
+     * a wall or a hill they come up to its lamps. It is 0 while the settings allow no cell.
+     */
+    int glow() {
+        return glow;
+    }
+
+    /**
+     * Returns the most block light that the cells of all vehicles can give to a block: the light of
+     * each one with a free way to it. It is 0 when no cell is near.
+     *
+     * @param place the block
+     */
     int strongestAt(BlockPos place) {
         int most = 0;
         for (int i = 0; i < shining; i++) {
@@ -442,7 +447,7 @@ public final class HeadlightField {
                 changed = true;
             }
         }
-        glow = realLight ? LightCells.level(0, softLight) : 0;
+        glow = realLight && most > 0 ? LightCells.level(0, softLight) : 0;
         if (realLight) {
             ask(world, softLight, looks);
         }

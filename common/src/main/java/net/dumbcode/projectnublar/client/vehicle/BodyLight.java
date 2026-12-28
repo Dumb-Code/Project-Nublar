@@ -8,8 +8,16 @@ import net.minecraft.world.entity.Entity;
  * The block light on the body of a vehicle and on its riders. The game lights a whole entity by the
  * one block at its eyes. The real light of the headlights ({@link HeadlightField}) comes from light
  * blocks that jump on while the car drives, so that block gets lighter and darker many times a
- * second, and the whole vehicle with it. Here a vehicle with this light keeps one brightness, and
- * the light of another car's headlights does not count for it.
+ * second, and the whole vehicle with it. That can harm a player. Here a vehicle keeps one
+ * brightness, whoever those headlights belong to:
+ *
+ * <ul>
+ *   <li>With its own lights on it is always as bright as the brightest of those light blocks.
+ *   <li>With its lights off it gets just as bright when it drives through the light of another
+ *       vehicle, and stays so for a second after that.
+ *   <li>When it stands with its lights off, the headlights of another vehicle do not count for it.
+ *   <li>Its riders, their hands and the items in them are as bright as the vehicle.
+ * </ul>
  *
  * <p>Client render thread only. A question makes no object.
  */
@@ -34,29 +42,12 @@ public final class BodyLight {
             return found;
         }
         if (entity instanceof VehicleEntity vehicle) {
-            return drawn(
-                    VehicleClientState.of(vehicle).bodyLight,
-                    probe,
-                    found,
-                    HeadlightField.mostFromCells(probe),
-                    HeadlightField.glow(vehicle));
+            return HeadlightField.lightOnBody(vehicle, probe, found);
         }
-        return entity.getVehicle() instanceof VehicleEntity vehicle
-                ? Math.max(found, HeadlightField.glow(vehicle))
+        // The game draws a burning rider at full light.
+        return entity.getVehicle() instanceof VehicleEntity vehicle && !entity.isOnFire()
+                ? VehicleClientState.of(vehicle).bodyLight.onRider(found)
                 : found;
-    }
-
-    /**
-     * Returns the block light that a vehicle is drawn with.
-     *
-     * @param held what the vehicle knows; it learns from this look
-     * @param probe the block at its eyes
-     * @param found the block light in it
-     * @param mostFromCells the most that the cells can give to it, 0 when none is near
-     * @param glow the light that the vehicle has at least, 0 while it has no real light
-     */
-    static int drawn(Held held, BlockPos probe, int found, int mostFromCells, int glow) {
-        return Math.max(held.withoutCells(probe, found, mostFromCells), glow);
     }
 
     /**
@@ -69,37 +60,67 @@ public final class BodyLight {
         isOff = off;
     }
 
-    /**
-     * What a vehicle knows about the light that is there without the cells of any headlight. The
-     * game's light engine keeps only the brightest light of a block, so inside a beam nobody can
-     * read the light of the world. But it cannot be brighter than what is found, and it changes by
-     * one level at most from a free block to the next one.
-     */
+    /** What one vehicle keeps from frame to frame. */
     static final class Held {
+        /** So long the light of a beam stays on a vehicle that has left it or stands, in ticks. */
+        private static final int BEAM_TICKS = 20;
+
         private static final long NOWHERE = LightCells.Sight.NOWHERE;
 
-        /** The block that {@link #light} belongs to, or {@link #NOWHERE} before the first look. */
+        /** The block of the last look, or {@link #NOWHERE} before the first one. */
         private long probe = NOWHERE;
 
-        private int light;
+        /**
+         * The light in that block without the light blocks of any headlight, as far as the client
+         * can know it. The game's light engine keeps only the brightest light of a block, so inside
+         * a beam nobody can read the light of the world. But that is never brighter than what is
+         * found, and it changes by one level at most from a free block to the next one. So this
+         * value is never darker than the world, unless somebody changes the world inside the beam.
+         */
+        private int withoutCells;
+
+        /** In this tick of the vehicle the light of the beam goes off it. */
+        private int beamEnd = Integer.MIN_VALUE;
+
+        private int drawn;
 
         /**
-         * Returns the light in the block of a vehicle without the cells, as far as the client can
-         * know it. It is never darker than the world is there, unless somebody has changed the
-         * world inside the beam.
+         * Returns the light that the vehicle is drawn with, and keeps it for its riders.
          *
-         * @param place the block at the eyes of the vehicle
+         * @param field the headlights
+         * @param vehicleId the entity id of the vehicle
+         * @param tick the ticks that the vehicle has lived
+         * @param place the block at its eyes
          * @param found the block light in it
-         * @param mostFromCells the most that the cells can give to it, 0 when none is near
          */
-        int withoutCells(BlockPos place, int found, int mostFromCells) {
-            boolean isFromCells = found <= mostFromCells;
-            light =
+        int onBody(HeadlightField field, int vehicleId, int tick, BlockPos place, int found) {
+            int mostFromCells = field.strongestAt(place);
+            boolean isFromCells = mostFromCells > 0 && found <= mostFromCells;
+            int blocks = probe == NOWHERE ? 0 : LightCells.blocksBetween(place, probe);
+            withoutCells =
                     isFromCells && probe != NOWHERE
-                            ? Math.min(found, light + LightCells.blocksBetween(place, probe))
+                            ? Math.min(found, withoutCells + blocks)
                             : found;
             probe = place.asLong();
-            return light;
+
+            boolean hasLights = field.hasLights(vehicleId);
+            if (isFromCells && blocks > 0 && !hasLights) {
+                beamEnd = tick + BEAM_TICKS;
+            }
+            drawn =
+                    hasLights || tick < beamEnd
+                            ? Math.max(withoutCells, field.glow())
+                            : withoutCells;
+            return drawn;
+        }
+
+        /**
+         * Returns the light that a rider is drawn with: that of the vehicle.
+         *
+         * @param found the block light at his own eyes; it counts until the vehicle is drawn
+         */
+        int onRider(int found) {
+            return probe == NOWHERE ? found : drawn;
         }
     }
 }

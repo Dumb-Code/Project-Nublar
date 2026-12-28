@@ -35,7 +35,6 @@ final class NightTwoVehicles {
      * @param headLamps how strongly its headlight faces are drawn, 0 to 1
      * @param tailLamps the same for its rear lamps
      * @param ranked whether it is one of the vehicles that light the road
-     * @param glow the least light on it while it has the real light, else 0
      * @param blockLight the block light that it is drawn with
      */
     private record Look(
@@ -44,7 +43,6 @@ final class NightTwoVehicles {
             double headLamps,
             double tailLamps,
             boolean ranked,
-            int glow,
             int blockLight) {
         static Look at(Minecraft client, UUID vehicle) {
             VehicleEntity car = VehicleScene.vehicle(client.level, vehicle);
@@ -56,7 +54,6 @@ final class NightTwoVehicles {
                     drawn.lamp("_lamps_head"),
                     drawn.lamp("_lamps_tail"),
                     HeadlightField.ranked(car),
-                    HeadlightField.glow(car),
                     LightCoordsUtil.block(state.lightCoords));
         }
 
@@ -94,9 +91,7 @@ final class NightTwoVehicles {
                 scene.context.waitTicks(10);
                 String what = "the other Jeep " + who + ", headlight_cars " + cars;
                 boolean isSame = pressTwice(own, other, what + ", rule on");
-                // With one car in the setting the light goes on to the other driver: its limit.
-                boolean lightGoesOver = cars == 1 && scene.onClient(other, NightTwoVehicles::isLit);
-                scene.check(isSame || lightGoesOver, "the lights key changes " + what);
+                scene.check(isSame, "the lights key changes " + what);
                 scene.context.runOnClient(client -> BodyLight.switchOffForTests(true));
                 try {
                     pressTwice(own, other, what + ", rule off");
@@ -105,10 +100,6 @@ final class NightTwoVehicles {
                 }
             }
         }
-    }
-
-    private static boolean isLit(VehicleEntity vehicle) {
-        return vehicle.flag(VehicleEntity.LIGHTS);
     }
 
     /** Switches the own lights on and off, and returns whether the other Jeep looks the same. */
