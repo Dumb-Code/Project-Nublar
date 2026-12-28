@@ -1263,8 +1263,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return isCreative() || this.syncedBurning;
     }
 
+    // Not through the block's supplier: each of its reads makes a set of all block names.
     private boolean isCreative() {
-        return getBlockState().getBlock() == BlockInit.CREATIVE_GENERATOR.get();
+        return getBlockState().getBlock() instanceof GeneratorBlock block
+                && block.kind() == GeneratorBlock.Kind.CREATIVE;
     }
 
     /**
