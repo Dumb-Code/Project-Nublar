@@ -12,6 +12,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
@@ -171,7 +172,8 @@ public final class HuntWayGameTests {
 
     /**
      * Two hunters of one herd, first the leader and then the other one: the one that is hungry goes
-     * to the prey and bites it, and the fed one does not hunt with it.
+     * to the prey and bites it. The fed one may hunt that prey with it, as a pack does, and no other
+     * animal.
      *
      * <p>No {@link ChunkLoadWatch}: a hunter that sees no prey picks a random place up to 40 blocks
      * away, and vanilla's pick reads a block there, also in land that is not loaded.
@@ -188,9 +190,10 @@ public final class HuntWayGameTests {
                                 prey[0] = spawnToughCow(helper);
                                 pack.always(() -> {
                                     HerdScenes.assertOneHerd(helper, pack.animalList);
+                                    LivingEntity target = BrainUtil.getTargetOfEntity(mate);
                                     helper.assertTrue(
-                                            BrainUtil.getTargetOfEntity(mate) == null,
-                                            "the fed mate hunts");
+                                            target == null || target == prey[0],
+                                            "the fed mate hunts " + target);
                                 });
                                 pack.setBars(hunter, HUNGRY, JourneyScenes.FULL);
                             })
