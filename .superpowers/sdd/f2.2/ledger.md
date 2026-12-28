@@ -94,3 +94,18 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 
 - `m1/f1.15-build` at `7032e8fd2` is offered to build on (D4, D5, D6b, D10a, D15 and more are in). It has 16 failing GameTests of eating and drinking, whose fix is in work there. Next there: D6c, D10c with D13, D11; then D9, D7, D8, D12, D14.
 - Kept free of F2.2 until then: `entity/dinosaur/animation`, the need clock, `SoloHuntingBehaviour`.
+
+### Round 3, 2026-12-28: F1.15's first part is merged in
+
+- Merge `07f26226c`. 7,192 unit tests, 0 failed; both loaders compile. GameTests on Fabric at F1.15's commit (its run, not repeated here): 16 of 1,149 fail, 11 of the meals of D6b, the lane test, three Brachiosaurus drink tests at lava, the tired thirsty swimmer. Its fix is in work.
+- This is before the plan's start condition 2 (F1.15 merged into the milestone branch). The lead wants no waiting, and F1.15 pushed its part for this.
+- Step 0 so far: D4 as planned (`ACTION_VARIANT` last, after `REVERSING`; no other synced field). D5 as planned: `Drink` calls no reverse. D6b: `Trigger.DEPARTURE` is gone; the `faced` parameter of `ReverseMove.tryStart` and the key `movement.reverse.departure_clear_blocks` are left with no effect, so W13 deletes them. D15 as planned. Open: D6c, D7, D8, D9, D10c, D11, D12, D13, V20.
+- The old world of 0.0.36 (start condition 6) is the planning session's part, on the lead's computer. Its first check belongs before W3.
+- W1 is built in a worktree of its own (Opus, medium).
+
+### W9 (tag high), first review
+
+- Builder: Opus, medium. Reviewer: a fresh Opus, high. 7 findings, all accepted, 2 of them serious: a look could last for minutes at a long wall, and an animal came to a gate from the side and could not line up. Fix round 1 is in work.
+- Rulings that change the plan's text: a look has the places up to 16 ahead, not the whole path; at a pass point the curves onto its line come first; a request within 1 block goes on with its look. `CurveLook` is a file of its own.
+- **For W12, wrong in the plan:** a long legal detour kills a good order. A new, longer path earns no award until it beats the old mark: a Brachiosaurus on a 40-block detour gets "no way" at tick 401 while it walks freely. Proposal: a newly adopted path gets its extra way as granted time, once per award, as a checked turn does.
+- For W11: the pass point has to lie before the opening, else the trunk still turns in it: a gate exactly as wide as the body was passed in 6 of 120 starts.
