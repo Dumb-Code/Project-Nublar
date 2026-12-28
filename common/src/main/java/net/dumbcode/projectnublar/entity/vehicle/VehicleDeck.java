@@ -501,7 +501,7 @@ public final class VehicleDeck {
             return false;
         }
         DeckCarry.Pose from = way.from();
-        double underItsMiddle =
+        double middle =
                 heightOverBody(
                         vehicle,
                         animal.getX() - from.x(),
@@ -510,14 +510,14 @@ public final class VehicleDeck {
                         0.0,
                         (float) from.yawDegrees(),
                         STANDS_WITHIN_BLOCKS);
-        if (underItsMiddle > STANDS_WITHIN_BLOCKS && animal.mainSupportingBlockPos.isPresent()) {
+        AABB box = animal.getBoundingBox();
+        AABB feet = box.expandTowards(0.0, -STANDS_WITHIN_BLOCKS, 0.0).setMaxY(box.minY);
+        if (middle > STANDS_WITHIN_BLOCKS && !animal.level().noBlockCollision(animal, feet)) {
             return true;
         }
-        AABB feet = animal.getBoundingBox().expandTowards(0.0, -STANDS_WITHIN_BLOCKS, 0.0);
-        List<VehicleSectionEntity> under =
-                animal.level().getEntitiesOfClass(VehicleSectionEntity.class, feet);
-        for (int i = 0; i < under.size(); i++) {
-            VehicleEntity other = under.get(i).parent();
+        for (VehicleSectionEntity section :
+                animal.level().getEntitiesOfClass(VehicleSectionEntity.class, feet)) {
+            VehicleEntity other = section.parent();
             Guest guest = other == null ? null : other.deck.guest(animal.getId());
             if (other != vehicle && guest != null && guest.isTold) {
                 return true;
