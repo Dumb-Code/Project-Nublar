@@ -15,8 +15,10 @@ import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Answer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Chip;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Cue;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Held;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Message;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.MessageQueue;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.SpotCheck;
@@ -160,6 +162,12 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     /** Whether the egg of {@link #press} follows the mouse. */
     private boolean dragging;
 
+    /**
+     * The square and the chip of this frame, by the place of the mouse. Null from a change of an
+     * egg or of the drag until the next frame.
+     */
+    private @Nullable Answer answer;
+
     private @Nullable EggLines eggLines;
 
     /** Opens the Incubator with the framework tabs and status bar. */
@@ -236,6 +244,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     protected void extractMachine(
             GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
         placeEggSlots();
+        answer = answerAt(mouseX, mouseY);
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 FRAME,
@@ -255,7 +264,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
             // Before the bar and the icon: with reduced motion neither shows.
             arrival = null;
         }
-        Chip chip = shownChip();
+        Chip chip = answer.chip();
         if (chip == Chip.NO_PLANT_MATTER) {
             plantGlow.extract(graphics, now);
         }
@@ -376,7 +385,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     /** Draws the cue under the egg that the player holds or drags. */
     @Override
     public void extractCarriedItem(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        Cue cue = cueAt(mouseX, mouseY);
+        Cue cue = shownAnswer().cue();
         if (cue != Cue.NONE) {
             graphics.nextStratum();
             extractCue(graphics, cue, mouseX, mouseY);
@@ -425,12 +434,25 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     // The state.
 
-    private Chip shownChip() {
-        return IncubatorScreenRules.chip(menu.state(), holdsEgg(), placesTaken());
+    /** Returns this frame's answer, or the one for a mouse that is not over the bed. */
+    private Answer shownAnswer() {
+        return answer == null ? answerFor(false, false, false) : answer;
     }
 
-    private boolean holdsEgg() {
-        return menu.getCarried().is(ItemInit.UNINCUBATED_EGG.get());
+    private Answer answerFor(boolean overPane, boolean usable, boolean fits) {
+        return IncubatorScreenRules.answer(
+                menu.state(), held(), dragging, overPane, usable, fits, placesTaken());
+    }
+
+    private Held held() {
+        ItemStack carried = menu.getCarried();
+        if (carried.is(ItemInit.UNINCUBATED_EGG.get())) {
+            return shapeOf(carried) == NO_SHAPE ? Held.UNKNOWN : Held.CAN_INCUBATE;
+        }
+        if (carried.is(ItemInit.INCUBATED_EGG.get())) {
+            return Held.ALREADY_INCUBATED;
+        }
+        return carried.is(ItemInit.CRACKED_ARTIFICIAL_EGG.get()) ? Held.DEAD : Held.NOTHING;
     }
 
     private int placesTaken() {
@@ -513,7 +535,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     protected @Nullable Component contentTooltip(int mouseX, int mouseY) {
         int x = mouseX - leftPos;
         int y = mouseY - topPos;
-        Status status = statuses.get(shownChip());
+        Status status = statuses.get(shownAnswer().chip());
         if (status.cut()
                 && x >= status.left()
                 && x < CHIP_RIGHT
@@ -521,7 +543,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 && y < CHIP_TOP + StatusChip.HEIGHT) {
             return status.full();
         }
-        if (holdsEgg()) {
+        if (held() != Held.NOTHING) {
             return null;
         }
         if (hoveredSlot == bulbSlot.slot) {
@@ -573,7 +595,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     /** Gives the full state and the message while it is visible. */
     @Override
     protected @Nullable Component stateNarration() {
-        Status status = statuses.get(shownChip());
+        Status status = statuses.get(shownAnswer().chip());
         if (status == null) {
             return null;
         }
@@ -592,20 +614,20 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         return Mth.floor(mouseY) - topPos - PANE_Y;
     }
 
-    /** Returns the cue of the egg that the player holds or drags at this place of the screen. */
-    private Cue cueAt(double mouseX, double mouseY) {
+    /** Returns the answer to the egg that the player holds or drags at this place of the screen. */
+    private Answer answerAt(double mouseX, double mouseY) {
         int px = paneX(mouseX);
         int py = paneY(mouseY);
-        if (!dragging && !holdsEgg() || !IncubatorScreenRules.overPane(px, py)) {
-            return Cue.NONE;
-        }
+        boolean overPane = IncubatorScreenRules.overPane(px, py);
+        boolean usable = IncubatorRules.inPane(px, py);
+        boolean asksForRoom = usable && (dragging || held() == Held.CAN_INCUBATE);
+        return answerFor(overPane, usable, asksForRoom && fitsAt(px, py));
+    }
+
+    private boolean fitsAt(int px, int py) {
         int moved = dragging ? press.place() : NO_PLACE;
         ItemStack egg = dragging ? menu.getSlot(moved).getItem() : menu.getCarried();
-        // A dragged egg needs no place of its own.
-        int taken = dragging ? placesTaken() - 1 : placesTaken();
-        boolean usable = IncubatorRules.inPane(px, py);
-        boolean fits = usable && spotCheck.fits(px, py, shapeOf(egg), others, collectOthers(moved));
-        return IncubatorScreenRules.cue(true, usable, fits, taken);
+        return spotCheck.fits(px, py, shapeOf(egg), others, collectOthers(moved));
     }
 
     /** Writes the spots of the bed into {@link #others} with no gap and returns their count. */
@@ -708,21 +730,26 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     }
 
     /**
-     * Sends the place of a click on the bed with an egg on the cursor. The server checks it again.
-     * On the marker of a placed egg only a green cue places; else the click is one on that egg.
+     * Sends the place of a click on the bed with an egg on the cursor, where the cue is green. The
+     * server checks it again. Where it is red, the click stays the container's: on the marker of a
+     * placed egg it is one on that egg.
      */
     private boolean placeHeldEgg(MouseButtonEvent event) {
-        int px = paneX(event.x());
-        int py = paneY(event.y());
-        if (!holdsEgg()
-                || !IncubatorRules.inPane(px, py)
-                || eggPlaceAt(event.x(), event.y()) != NO_PLACE
-                        && cueAt(event.x(), event.y()) != Cue.OK) {
+        if (answerAt(event.x(), event.y()).cue() != Cue.OK) {
             return false;
         }
-        Services.NETWORK.sendToServer(new PlaceIncubatorEggPacket(menu.containerId, px, py));
+        Services.NETWORK.sendToServer(
+                new PlaceIncubatorEggPacket(menu.containerId, paneX(event.x()), paneY(event.y())));
+        answer = null;
         spentButtons |= 1 << event.button();
         return true;
+    }
+
+    @Override
+    protected void slotClicked(
+            @Nullable Slot slot, int slotId, int button, ContainerInput containerInput) {
+        super.slotClicked(slot, slotId, button, containerInput);
+        answer = null;
     }
 
     @Override
@@ -736,12 +763,16 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     /** Lets the pressed egg follow the mouse once it is far enough from the press. */
     private void followPress(MouseButtonEvent event) {
-        dragging |= IncubatorScreenRules.drag(press.x(), press.y(), event.x(), event.y());
+        if (!dragging && IncubatorScreenRules.drag(press.x(), press.y(), event.x(), event.y())) {
+            dragging = true;
+            answer = null;
+        }
     }
 
     private void endPress() {
         press = null;
         dragging = false;
+        answer = null;
     }
 
     /**
@@ -773,7 +804,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         if (!dragging) {
             Slot slot = menu.getSlot(held.place());
             slotClicked(slot, slot.index, event.button(), ContainerInput.PICKUP);
-        } else if (cueAt(event.x(), event.y()) == Cue.OK) {
+        } else if (answerAt(event.x(), event.y()).cue() == Cue.OK) {
             Services.NETWORK.sendToServer(
                     new MoveIncubatorEggPacket(
                             menu.containerId,

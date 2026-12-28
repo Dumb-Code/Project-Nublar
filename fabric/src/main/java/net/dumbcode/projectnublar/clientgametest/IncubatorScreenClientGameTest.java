@@ -109,6 +109,7 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                 bed.rapidReturn();
                 bed.hoverAndPower();
                 bed.gestures();
+                bed.refusals();
                 bed.controls();
                 bed.fullBed();
                 bed.results();
@@ -641,17 +642,45 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
         }
 
         private void cue(int px, int py, boolean fits, String name) {
+            if (name.equals("nine")) {
+                cue(px, py, fits, "Bed full", "warn", name);
+            } else {
+                cue(px, py, fits, fits ? "Place egg" : "No room here", fits ? "ok" : "warn", name);
+            }
+        }
+
+        private void cue(int px, int py, boolean fits, String label, String colour, String name) {
             point(px, py);
             context.waitTick();
-            chip(
-                    name.equals("nine") ? "Bed full" : "Place egg",
-                    name.equals("nine") ? "warn" : "ok");
+            chip(label, colour);
             context.runOnClient(client -> {
                 var state = frame(client);
                 sprite(client, state, fits ? "cue_ok" : "cue_full");
                 sprite(client, state, fits ? "cue_check" : "cue_cross");
             });
             scene.capture(PREFIX + name);
+        }
+
+        /**
+         * An egg that the bed never takes has a red square and its reason, and a click keeps it.
+         */
+        void refusals() {
+            refusal(ItemInit.INCUBATED_EGG.get(), "Already incubated", "already_incubated");
+            refusal(ItemInit.CRACKED_ARTIFICIAL_EGG.get(), "Dead egg", "dead_egg");
+            // Without a genome.
+            refusal(ItemInit.UNINCUBATED_EGG.get(), "Unknown egg", "unknown_egg");
+            input.parkMouse();
+        }
+
+        private void refusal(Item egg, String label, String name) {
+            input.give(Map.of(STORAGE, new ItemStack(egg)));
+            input.clickSlot(input.inventorySlot(STORAGE), GLFW_MOUSE_BUTTON_LEFT);
+            cue(MID_PX, MID_PY, false, label, "fault", name);
+            context.getInput().pressMouse(GLFW_MOUSE_BUTTON_LEFT);
+            input.sync();
+            await(menu -> menu.getCarried().is(egg) && !menu.getSlot(0).hasItem());
+            input.clickSlot(input.inventorySlot(STORAGE), GLFW_MOUSE_BUTTON_LEFT);
+            input.give(Map.of());
         }
 
         /** A round egg can get close to the corners. Search outwards from each control centre. */

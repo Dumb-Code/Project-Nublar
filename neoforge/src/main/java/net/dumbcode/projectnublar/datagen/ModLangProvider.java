@@ -267,6 +267,10 @@ public class ModLangProvider extends LanguageProvider {
         add("gui.projectnublar.incubator.chip.egg_died", "Egg died");
         add("gui.projectnublar.incubator.chip.place_egg", "Place egg");
         add("gui.projectnublar.incubator.chip.bed_full", "Bed full");
+        add("gui.projectnublar.incubator.chip.no_room", "No room here");
+        add("gui.projectnublar.incubator.chip.already_incubated", "Already incubated");
+        add("gui.projectnublar.incubator.chip.dead_egg", "Dead egg");
+        add("gui.projectnublar.incubator.chip.unknown_egg", "Unknown egg");
         add("gui.projectnublar.incubator.message.plant_matter", "+%s plant matter");
         add("gui.projectnublar.incubator.message.egg_ready", "Egg ready");
         add("gui.projectnublar.incubator.tooltip.bulb.empty",
