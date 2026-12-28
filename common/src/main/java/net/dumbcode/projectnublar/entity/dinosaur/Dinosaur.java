@@ -789,7 +789,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.entityData.get(IS_FLINCHING_STATE);
     }
 
-    /** Whether a hit, a startle, a call or a watch plays now, which a client shows in place of a drink. */
+    /** Whether a hit, a startle, a call or a watch plays now, which a client shows in place of a drink or a meal. */
     public boolean isInterrupted() {
         return this.isFlinching() || this.oneShot() != OneShotAction.NONE;
     }
@@ -3065,7 +3065,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 new SeekBank<>(),
                 // Also while the animal lies awake: a newcomer of the herd gets a look (D732).
                 new DinosaurLookAtTarget<>().stopIf(dinosaur -> !NewcomerLook.mayLook(dinosaur)),
-                new ChaseWalk().stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
+                // It does not start in a drink or a meal, whatever else the animal wants to walk to.
+                new ChaseWalk().startCondition(dinosaur -> !dinosaur.isDrinking() && !dinosaur.isEating())
+                        .stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isEating() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
                 // D36: on a journey an animal leaves the line only for a need that is critical (HerdNeeds.mayLeaveFor).
                 new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkToWater),
@@ -3098,6 +3100,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD) && !dinosaur.companion.goesToRestFirst();
     }
 
+    /** Whether a meal at food in reach may start: an animal that is down gets up first. */
+    private static boolean mayStartMeal(Dinosaur dinosaur) {
+        return mayWalkToFood(dinosaur) && !HerdNeeds.isDown(dinosaur);
+    }
+
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         return List.of(
@@ -3110,12 +3117,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         // and a tired swimmer goes to its bank before.
                         new Drink<>().startCondition(dinosaur -> !dinosaur.seeksBank() && mayDrink(dinosaur) && !HerdNeeds.isDown(dinosaur))
                                 .stopIf(Dinosaur::seeksBank),
-                        new EatFromMeatFeeder<>(20).startCondition(Dinosaur::mayEat)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
-                                .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
-                        new Eat<>(69).startCondition(Dinosaur::mayEat)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
-                                .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
+                        // The two meals set their own pose too.
+                        new EatFromMeatFeeder<>().startCondition(Dinosaur::mayStartMeal),
+                        new Eat<>().startCondition(Dinosaur::mayStartMeal),
                         // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
 
 /**
@@ -35,6 +36,19 @@ public final class Linger {
      */
     public void stayFor(long now, int ticks) {
         this.until = Math.max(this.until, now + ticks);
+    }
+
+    /**
+     * Keeps the animal where it is for a time between two numbers of its species, or longer when it
+     * already stays longer.
+     *
+     * @param now the game time
+     * @param ticks the least and the most ticks
+     * @param random where the time is drawn from
+     */
+    public void stayFor(long now, InclusiveRange<Integer> ticks, RandomSource random) {
+        this.stayFor(
+                now, random.nextIntBetweenInclusive(ticks.minInclusive(), ticks.maxInclusive()));
     }
 
     /**

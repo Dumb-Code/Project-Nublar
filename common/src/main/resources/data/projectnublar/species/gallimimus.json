@@ -3,7 +3,7 @@
   "entity_type": "projectnublar:gallimimus",
   "clade": "ornithomimosaurid",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 8 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full and stay_after_drink_ticks: F1.15, start values for the playtest; an empty thirst bar takes two rounds of its clip of 5 seconds, the placeholder.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 8 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full and stay_after_drink_ticks: F1.15, start values for the playtest; an empty thirst bar takes two rounds of its clip of 5 seconds, the placeholder. stay_after_meal_ticks: F1.15, a start value for the playtest; as at water: a nervous animal leaves soon.",
     "max_health": 40,
     "health_regen_ticks_per_half_heart": 240,
     "attack_damage": 3,
@@ -13,7 +13,8 @@
     "hunger": 40,
     "thirst": 35,
     "drink_seconds_to_full": 10,
-    "stay_after_drink_ticks": [60, 160]
+    "stay_after_drink_ticks": [60, 160],
+    "stay_after_meal_ticks": [60, 160]
   },
   "group": {
     "_basis": "group_size_min and group_size_max: section 11.16 (L3). dominance_weights: the constants of Dominance.java today. band_limit and band_size: D1112. band_gap_blocks: D1113, a start value for the playtest. pitch_open_blocks and pitch_tight_blocks absent: the bodies of the animals give them (F2.2).",

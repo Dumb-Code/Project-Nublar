@@ -130,8 +130,7 @@ public final class TurnGameTests {
     }
 
     /**
-     * The meal at the closed end of a lane ends with a step back from the food, and that is no
-     * reason to wait with the way out: the animal backs on to the mouth of the lane and turns
+     * After a meal at the closed end of a lane the animal backs to the mouth of the lane and turns
      * there. It has its own brain here; the test gives it only the place to go to.
      */
     public static void aTriceratopsThatAteAtTheEndOfALaneThreeWideBacksOutBeforeItTurns(
@@ -161,10 +160,6 @@ public final class TurnGameTests {
                 })
                 .thenWaitUntil(
                         () -> helper.assertFalse(meal.isEating(), "it does not end its meal"))
-                .thenExecute(() ->
-                        helper.assertTrue(
-                                meal.animal().getEntityData().get(Dinosaur.REVERSING),
-                                "it does not step back from its food"))
                 .thenWaitUntil(() -> {
                     double x = LandPathGameTests.relative(helper, meal.animal()).x;
                     helper.assertTrue(x > 16, "it came only to x " + x);

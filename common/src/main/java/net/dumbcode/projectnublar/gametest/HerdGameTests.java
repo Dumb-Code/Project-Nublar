@@ -317,13 +317,8 @@ public final class HerdGameTests {
      */
     private static final float HUNGRY_SHARE = 0.5F;
     /**
-     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: the delay of the brain's {@code Eat}
-     * ({@code Dinosaur}).
-     */
-    private static final int EAT_DELAY_TICKS = 69;
-    /**
-     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: ticks with the food held or the
-     * {@code Eat} running, longer than the eat delay.
+     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: longer than the time to the first bite
+     * of a Gallimimus, which has no eat clip.
      */
     private static final int EAT_WATCH_TICKS = 80;
 
@@ -1553,8 +1548,8 @@ public final class HerdGameTests {
      * file. It is hungry and holds the wheat at its feet as its wanted item. {@code Eat}'s own
      * start check ({@code tryStart}, the path the brain runs) returns false and does not throw;
      * without its guard it threw, which in a brain tick is a server crash. The brain then ticks
-     * {@link #EAT_WATCH_TICKS} with the memory held, past the eat delay, and the wheat is not
-     * eaten. The test replaces the species records and puts them back as
+     * {@link #EAT_WATCH_TICKS} with the memory held, past the first bite of a meal, and the wheat
+     * is not eaten. The test replaces the species records and puts them back as
      * {@link #aSpeciesWithNoRecordUsesTheFallback} does.
      *
      * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
@@ -1608,8 +1603,7 @@ public final class HerdGameTests {
         ServerLevel level = helper.getLevel();
         boolean started;
         try {
-            started = new Eat<Dinosaur>(EAT_DELAY_TICKS).tryStart(level, animal,
-                    level.getGameTime());
+            started = new Eat<Dinosaur>().tryStart(level, animal, level.getGameTime());
         } catch (RuntimeException e) {
             BrainUtil.clearMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
             helper.fail("Eat's start check threw for an animal with no diet: " + e);
@@ -1634,18 +1628,14 @@ public final class HerdGameTests {
      * {@code Eat} uses the ground item up only when it feeds the animal. A Gallimimus, whose diet
      * holds wheat but no meat, starts {@code Eat} on the wheat at its feet ({@code tryStart}, the
      * path the brain runs). The item then becomes beef, as a data pack reload can take the food
-     * out of the diet during the eat delay. When the delay ends, the beef lies there whole. The
-     * test drives an {@code Eat} of its own, each tick, because the brain's {@code Eat} does not
-     * start on food outside the diet; a callback shows that the delayed action ran.
+     * out of the diet during a meal. The meal ends in the next tick, and the beef lies there whole
+     * after the time of the first bite. The test drives an {@code Eat} of its own, each tick,
+     * because the brain's {@code Eat} does not start on food outside the diet.
      */
     public static void eatLeavesFoodOutsideItsDiet(GameTestHelper helper) {
         Dinosaur animal = helper.spawn(EntityInit.GALLIMIMUS.get(), SPECIES_POS);
         ItemEntity food = helper.spawnItem(Items.WHEAT, SPECIES_POS);
-        Eat<Dinosaur> eat = new Eat<>(EAT_DELAY_TICKS);
-        boolean[] delayEnded = {false};
-        eat.whenActivating(_ -> {
-            delayEnded[0] = true;
-        });
+        Eat<Dinosaur> eat = new Eat<>();
         ServerLevel level = helper.getLevel();
         helper.onEachTick(() -> {
             if (eat.getStatus() == Behavior.Status.RUNNING) {
@@ -1655,8 +1645,9 @@ public final class HerdGameTests {
         helper.startSequence()
                 .thenExecuteAfter(SPECIES_SETTLE_TICKS,
                         () -> startEatThenMakeTheFoodBeef(helper, animal, food, eat))
+                .thenExecuteAfter(1, () -> helper.assertTrue(
+                        eat.getStatus() == Behavior.Status.STOPPED, "Eat goes on with beef"))
                 .thenExecuteAfter(EAT_WATCH_TICKS, () -> {
-                    helper.assertTrue(delayEnded[0], "Eat's delayed action did not run");
                     helper.assertTrue(food.isAlive() && food.getItem().is(Items.BEEF)
                                     && food.getItem().getCount() == 1,
                             "Eat used up beef, which the Gallimimus does not eat");
@@ -1714,7 +1705,8 @@ public final class HerdGameTests {
         SpeciesData.Stats changed = new SpeciesData.Stats(maxHealth,
                 stats.healthRegenTicksPerHalfHeart(), stats.attackDamage(), stats.defense(),
                 stats.speed(), stats.energy(), stats.hunger(), stats.thirst(),
-                stats.drinkSecondsToFull(), stats.stayAfterDrinkTicks());
+                stats.drinkSecondsToFull(), stats.stayAfterDrinkTicks(),
+                stats.stayAfterMealTicks());
         return new SpeciesData(data.entityType(), data.clade(), changed, data.group(),
                 data.breeding(), data.growth(), data.behaviour(), data.diet(), data.fossil(),
                 data.movement(), data.look(), data.carriedOver(), data.body(), data.mouth(),

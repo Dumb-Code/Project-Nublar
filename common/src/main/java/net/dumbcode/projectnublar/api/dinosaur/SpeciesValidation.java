@@ -262,7 +262,8 @@ public final class SpeciesValidation {
      * {@code growth.young_size_ratios} above 0 and at most 1, and the hatchling's at most the
      * infant's; no negative stat;
      * {@code speed} 0.05 to 2.0; {@code stats.drink_seconds_to_full} 1 to 600 and
-     * {@code stats.stay_after_drink_ticks} 0 to 12,000; both hatch rates 0 to 1; a depth pair has both ends or neither;
+     * {@code stats.stay_after_drink_ticks} and {@code stats.stay_after_meal_ticks} 0 to 12,000;
+     * both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
@@ -524,9 +525,13 @@ public final class SpeciesValidation {
         breaks.notNegative("stats.thirst", stats.thirst());
         breaks.within("stats.drink_seconds_to_full", stats.drinkSecondsToFull(),
                 MIN_DRINK_SECONDS, MAX_DRINK_SECONDS);
-        InclusiveRange<Integer> stay = stats.stayAfterDrinkTicks();
+        checkStay("stats.stay_after_drink_ticks", stats.stayAfterDrinkTicks(), breaks);
+        checkStay("stats.stay_after_meal_ticks", stats.stayAfterMealTicks(), breaks);
+    }
+
+    private static void checkStay(String field, InclusiveRange<Integer> stay, Breaks breaks) {
         if (stay.minInclusive() < 0 || stay.maxInclusive() > MAX_STAY_TICKS) {
-            breaks.add("stats.stay_after_drink_ticks", stay, "within 0 to " + MAX_STAY_TICKS);
+            breaks.add(field, stay, "within 0 to " + MAX_STAY_TICKS);
         }
     }
 

@@ -29,6 +29,7 @@ How to read the table:
 | `thirst` | `stats` | number | Required. Not negative | planned: F2.12 |
 | `drink_seconds_to_full` | `stats` | number | Required. 1 to 600. In seconds. An empty thirst bar gets full after so much time of the drink clip. The animal drinks whole rounds of its clip, so it can take a little longer. Tyrannosaurus 20, Velociraptor 13, Dilophosaurus 12, Triceratops 21, Brachiosaurus 41, Gallimimus 10 | `Drink` |
 | `stay_after_drink_ticks` | `stats` | list of 2 whole numbers: the least and the most | Required. 0 to 12,000, in ticks. An animal with no herd that drank until it was full takes no stroll for a time between the two. A walk to food or water, a hunt and a flight do not wait. One number, not in a list, is the least and the most | `Drink` |
+| `stay_after_meal_ticks` | `stats` | list of 2 whole numbers: the least and the most | Required. 0 to 12,000, in ticks. An animal with no herd that ate from the ground or from a feeder until it was full, or until the food was gone, takes no stroll for a time between the two. A walk to food or water, a hunt and a flight do not wait. One number, not in a list, is the least and the most | `RoundMeal` |
 | `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.12 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
 | `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |

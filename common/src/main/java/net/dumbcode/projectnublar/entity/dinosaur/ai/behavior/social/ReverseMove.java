@@ -41,8 +41,6 @@ import org.jetbrains.annotations.Nullable;
 public final class ReverseMove implements BodyMove {
     /** What makes an animal walk backward. */
     public enum Trigger {
-        /** It leaves the feeder or the water in front of it. */
-        DEPARTURE,
         /** It has no room for a tight turn. */
         TIGHT_TURN,
         /** It flees into a dead end. */
@@ -59,9 +57,6 @@ public final class ReverseMove implements BodyMove {
 
     /** How near a threat behind the animal stops it, in blocks (start value). */
     private static final double THREAT_BLOCKS = 16;
-
-    /** The cosine of 60 degrees (start value): a block this near to straight ahead is faced. */
-    private static final double FACED_COSINE = 0.5;
 
     /** What vanilla leaves of a fall speed in each tick. */
     private static final double FALL_KEPT = 0.98;
@@ -128,8 +123,8 @@ public final class ReverseMove implements BodyMove {
      *
      * @param animal the animal, on the server
      * @param trigger why it makes room
-     * @param faced the block that it leaves; with {@link Trigger#DEPARTURE} no reverse starts for
-     *     {@code null} or for a block that is not in front of the animal
+     * @param faced the block that it leaves: the reverse ends when it is clear of it; {@code null}
+     *     for none
      * @return whether the reverse runs now
      */
     public static boolean tryStart(Dinosaur animal, Trigger trigger, @Nullable BlockPos faced) {
@@ -142,10 +137,6 @@ public final class ReverseMove implements BodyMove {
             return false;
         }
         Vec3 facing = Vec3.directionFromRotation(0, animal.yBodyRot);
-        if (trigger == Trigger.DEPARTURE && (faced == null || !isFaced(animal, facing, faced))) {
-            return false;
-        }
-
         boolean keepsGap = trigger == Trigger.RING;
         ReverseMove move = new ReverseMove(animal, facing, faced, limits, keepsGap);
         double firstSpeed = move.isClear(animal) ? 0 : move.nextSpeed(animal);
@@ -248,18 +239,6 @@ public final class ReverseMove implements BodyMove {
     }
 
     // The test of a step.
-
-    /**
-     * Whether a block is in front of the animal; not one beside it or in the column of its feet. An
-     * animal that wades drinks from the water at its feet, and can never get clear of it.
-     */
-    private static boolean isFaced(Dinosaur animal, Vec3 facing, BlockPos block) {
-        if (block.getX() == animal.getBlockX() && block.getZ() == animal.getBlockZ()) {
-            return false;
-        }
-        Vec3 way = Vec3.atCenterOf(block).subtract(animal.position()).horizontal();
-        return way.dot(facing) > way.length() * FACED_COSINE;
-    }
 
     /** Whether the animal may take a level step now. */
     private static boolean mayStep(Dinosaur animal, Vec3 facing, Vec3 step) {

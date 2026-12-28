@@ -9,8 +9,6 @@ import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.InclusiveRange;
-import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -174,11 +172,11 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         long now = entity.level().getGameTime();
         if (this.isFull) {
-            InclusiveRange<Integer> stay = entity.getSpeciesData().stats().stayAfterDrinkTicks();
-            int ticks =
-                    entity.getRandom()
-                            .nextIntBetweenInclusive(stay.minInclusive(), stay.maxInclusive());
-            entity.linger().stayFor(now, ticks);
+            entity.linger()
+                    .stayFor(
+                            now,
+                            entity.getSpeciesData().stats().stayAfterDrinkTicks(),
+                            entity.getRandom());
         } else {
             this.sip(entity, now);
         }
@@ -190,13 +188,9 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** Ends the walk to the water and the look at it. A look that another behaviour set stays. */
     private void forgetWater(E entity) {
         // The walk looks at the water that the sensor holds, which can be another block by now.
-        BlockPos found = BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
-        if (BrainUtil.getMemory(entity, MemoryModuleType.LOOK_TARGET)
-                        instanceof BlockPosTracker look
-                && (look.currentBlockPosition().equals(this.drinkSpot)
-                        || look.currentBlockPosition().equals(found))) {
-            BrainUtil.clearMemory(entity, MemoryModuleType.LOOK_TARGET);
-        }
+        NeedLook.end(
+                entity, BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get()));
+        NeedLook.end(entity, this.drinkSpot);
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
         BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
     }

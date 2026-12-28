@@ -1,11 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.FoodWay;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -13,22 +11,19 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
-import java.util.Map;
 import java.util.Set;
-import java.util.function.BiPredicate;
 
 /**
  * A hungry animal in reach of the feeder its sensor found eats the food of its diet there. Any hungry animal in reach
  * eats, not only one that walked there. An animal on its walk to the feeder ({@link WalkToNearestFeeder}) first ends
- * that walk, so it eats beside the feeder and not at the edge of its reach.
+ * that walk, so it eats beside the feeder and not at the edge of its reach. It eats in whole rounds of its clip, one
+ * item with each bite ({@link RoundMeal}).
  */
-public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
+public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS =
             MemoryTest.builder(2).hasMemory(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get())
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
@@ -48,13 +43,7 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
     /** An animal this near is beside the feeder, and its walk there ends: 1.41 blocks, squared, from the same point. */
     private static final double BESIDE_SQR = 2.0D;
 
-    protected BiPredicate<E,? extends DinosaurFeederBlockEntity> targetPredicate = (dinosaur, feeder) -> true ;
-
     private DinosaurFeederBlockEntity feeder;
-
-    public EatFromMeatFeeder(int delayTicks) {
-        super(delayTicks);
-    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
@@ -84,11 +73,11 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
         BlockPos pos = BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        if (level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity fbe && fbe.holdsFoodFor(dinosaur)) {
-            feeder = fbe;
-            return inReach(dinosaur, pos) && (isBeside(dinosaur, pos) || !isOnWalkTo(dinosaur, pos));
+        if (dinosaur.isInterrupted() || !(level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity found)) {
+            return false;
         }
-        return false;
+        this.feeder = found;
+        return this.isFoodInReach(dinosaur) && (isBeside(dinosaur, pos) || !isOnWalkTo(dinosaur, pos));
     }
 
     /** Whether the animal is on its walk to this feeder, which goes to a block beside it. */
@@ -97,65 +86,62 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
         return walk != null && walk.getTarget().currentBlockPosition().distManhattan(feeder) == 1;
     }
 
+    @Override
+    boolean isFoodInReach(E dinosaur) {
+        BlockPos pos = this.feeder.getBlockPos();
+        return dinosaur.level().getBlockEntity(pos) == this.feeder && this.feeder.holdsFoodFor(dinosaur)
+                && inReach(dinosaur, pos);
+    }
+
     /**
-     * Eats from the first feeder slot that holds food in the animal's diet, one item at a time through
-     * {@link DinoNeedsUtils#feed} (as {@code Eat} does with food on the ground), until the animal no longer wants food
-     * (above 90 % hunger, lead 2026-10-27; {@link DinoNeedsUtils#FULL_ABOVE}) or the slot is empty. The diet is keyed by
-     * item description id; the old check looked items up by stack, which never matched, so a feeder visit fed nothing
-     * (the same on 1.20.1).
+     * Eats one item of the first feeder slot that holds food in the animal's diet. The diet is keyed by item
+     * description id; the old check looked items up by stack, which never matched, so a feeder visit fed nothing (the
+     * same on 1.20.1).
      */
     @Override
-    protected void doDelayedAction(E dinosaur) {
-        DinoDietData dinoDiet = dinosaur.getDinoDiet();
-        if (this.feeder == null || dinoDiet == null) {
-            return;
-        }
-        Map<String, Double> diet = dinoDiet.foodMap();
+    void eatPiece(E dinosaur) {
         for (int slot = 0; slot < this.feeder.getContainerSize(); slot++) {
-            ItemStack stack = this.feeder.getItem(slot);
-            if (stack.isEmpty() || !diet.containsKey(stack.getItem().getDescriptionId())) {
-                continue;
-            }
-            String food = stack.getItem().getDescriptionId();
-            while (!this.feeder.getItem(slot).isEmpty() && DinoNeedsUtils.isHungry(dinosaur)) {
-                float before = DinoNeedsUtils.getCurrentHunger(dinosaur);
+            String food = this.feeder.getItem(slot).getItem().getDescriptionId();
+            if (DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), food)) {
                 DinoNeedsUtils.feed(dinosaur, food);
                 this.feeder.removeItem(slot, 1);
-                // feed fills the hunger bar to the animal's own maximum at most. Food that adds nothing ends the meal
-                // here, so the slot is not emptied for nothing.
-                if (DinoNeedsUtils.getCurrentHunger(dinosaur) <= before) {
-                    break;
-                }
+                break;
             }
-            // An emptied feeder stops showing food; otherwise SetHunting keeps waiting for it and the carnivore
-            // keeps walking back to an empty feeder.
-            if (this.feeder.isEmpty()) {
-                this.feeder.setTexture(false);
-            }
-            return;
+        }
+        // An emptied feeder stops showing food; otherwise SetHunting keeps waiting for it and the carnivore keeps
+        // walking back to an empty feeder.
+        if (this.feeder.isEmpty()) {
+            this.feeder.setTexture(false);
         }
     }
 
+    /**
+     * Until the clip starts, a walk to the feeder that is over where the animal stands takes the place of any other, as
+     * food on the ground and water have it. So the animal stands still, and neither its herd nor a stroll moves it off
+     * before it eats. While it eats, it has no walk at all.
+     */
     @Override
-    protected void start(E dinosaur) {
-        BrainUtil.clearMemory(dinosaur,MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        // Also a walk of another behaviour: the animal stands still while it eats.
-        BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
-      BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_EATING.get(), true);
+    protected void tick(E dinosaur) {
+        super.tick(dinosaur);
+        if (dinosaur.isEating()) {
+            BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
+            return;
+        }
+        BlockPos spot = WalkToNearestFeeder.standingSpot(this.feeder.getBlockPos(), dinosaur);
+        BrainUtil.setMemory(dinosaur, MemoryModuleType.WALK_TARGET,
+                new WalkTarget(spot, 1F, spot.distManhattan(dinosaur.blockPosition())));
     }
 
     @Override
     protected void stop(E dinosaur) {
-
-        BrainUtil.clearMemory(dinosaur,MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        BrainUtil.clearMemory(dinosaur,MemoryModuleTypeInit.IS_EATING.get());
+        super.stop(dinosaur);
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
-        BrainUtil.clearMemory(dinosaur, MemoryModuleType.LOOK_TARGET);
-        // An animal that still wants the rest of the food does not leave it.
-        if (!DinoNeedsUtils.isHungry(dinosaur) || !this.feeder.holdsFoodFor(dinosaur)) {
-            ReverseMove.tryStart(
-                    dinosaur, ReverseMove.Trigger.DEPARTURE, this.feeder.getBlockPos());
-        }
+    }
+
+    @Override
+    void leaveFood(E dinosaur) {
+        BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
+        NeedLook.end(dinosaur, this.feeder.getBlockPos());
     }
 
 }

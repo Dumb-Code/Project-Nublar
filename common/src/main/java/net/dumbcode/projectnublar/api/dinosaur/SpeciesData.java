@@ -200,8 +200,8 @@ public record SpeciesData(
      * 1.20.1 species configs share (eat and drink rate 5 per day, 7 days without food, 3 without
      * water, stamina drain 2 per second, uncomfortable 0.6, rage 0.4, social need 50, taming
      * trust 100, vision 100, aggression 80, intelligence 10, fertility 100, immunity 10), except
-     * {@code can_form_group} false. The two keys of the drink were not in 1.20.1: a full bar in 20
-     * seconds, and a stay of 100 to 200 ticks.
+     * {@code can_form_group} false. The keys of the drink and the meal were not in 1.20.1: a full
+     * thirst bar in 20 seconds, and a stay of 100 to 200 ticks after each.
      *
      * <p>Inert placeholders for the other required keys: nothing reads these keys yet, so the
      * values only have to pass the rules. Dominance weights age 0.5, size 0.3, aggression 0.2;
@@ -216,7 +216,7 @@ public record SpeciesData(
             Identifier.withDefaultNamespace("pig"),
             Optional.empty(),
             new Stats(200, Optional.empty(), 5, 2, 0.5, 200, 100, 100, 20,
-                    new InclusiveRange<>(100, 200)),
+                    new InclusiveRange<>(100, 200), new InclusiveRange<>(100, 200)),
             new Group(1, 1, new DominanceWeights(0.5, 0.3, 0.2)),
             new Breeding(0, 0, 0, 0, 30),
             new Growth(45, 1.0, Optional.empty(), Optional.empty(),
@@ -378,6 +378,8 @@ public record SpeciesData(
      * @param stayAfterDrinkTicks          {@code stay_after_drink_ticks}: how long an animal with
      *                                     no herd stays at the water after it drank enough, the
      *                                     least and the most
+     * @param stayAfterMealTicks           {@code stay_after_meal_ticks}: the same at the food,
+     *                                     after a meal from the ground or from a feeder
      */
     public record Stats(
             double maxHealth,
@@ -389,7 +391,8 @@ public record SpeciesData(
             double hunger,
             double thirst,
             double drinkSecondsToFull,
-            InclusiveRange<Integer> stayAfterDrinkTicks) {
+            InclusiveRange<Integer> stayAfterDrinkTicks,
+            InclusiveRange<Integer> stayAfterMealTicks) {
         /** The keys of the {@code stats} block. */
         public static final MapCodec<Stats> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -405,7 +408,9 @@ public record SpeciesData(
                         Codec.DOUBLE.fieldOf("drink_seconds_to_full")
                                 .forGetter(Stats::drinkSecondsToFull),
                         InclusiveRange.codec(WholeNumber.CODEC).fieldOf("stay_after_drink_ticks")
-                                .forGetter(Stats::stayAfterDrinkTicks)
+                                .forGetter(Stats::stayAfterDrinkTicks),
+                        InclusiveRange.codec(WholeNumber.CODEC).fieldOf("stay_after_meal_ticks")
+                                .forGetter(Stats::stayAfterMealTicks)
                 ).apply(instance, Stats::new));
 
         /** The {@code stats} block as a JSON object. */
@@ -415,6 +420,7 @@ public record SpeciesData(
         public Stats {
             Objects.requireNonNull(healthRegenTicksPerHalfHeart, "healthRegenTicksPerHalfHeart");
             Objects.requireNonNull(stayAfterDrinkTicks, "stayAfterDrinkTicks");
+            Objects.requireNonNull(stayAfterMealTicks, "stayAfterMealTicks");
         }
     }
 

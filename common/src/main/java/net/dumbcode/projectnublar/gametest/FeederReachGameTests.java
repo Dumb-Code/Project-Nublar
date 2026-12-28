@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
  * holds the food back.
  */
 public final class FeederReachGameTests {
-    /** An animal that is held back in reach eats before this many ticks are over. */
+    /** An animal that is held back in reach starts its meal before this many ticks are over. */
     private static final int HELD_TICKS = 30;
 
     private FeederReachGameTests() {

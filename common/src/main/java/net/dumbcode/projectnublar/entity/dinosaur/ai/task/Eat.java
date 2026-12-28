@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -10,14 +9,13 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 import java.util.Set;
-import java.util.function.BiPredicate;
 
-public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
+/** A hungry animal eats from a stack of food on the ground, one item with each bite ({@link RoundMeal}). */
+public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS =
             MemoryTest.builder(2).hasMemory(MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
@@ -33,31 +31,17 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
     /** Two scans of the sensor that finds food on the ground, one in each 20 ticks. */
     private static final int NEXT_BITE_TICKS = 40;
 
-    protected BiPredicate<E,? extends ItemEntity> targetPredicate = (dinosaur, foodItem) -> true ;
-
     private ItemEntity foodItem;
-
-    public Eat(int delayTicks) {
-        super(delayTicks);
-    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return MEMORY_REQUIREMENTS;
     }
 
-    /**
-     * Starts only for food of the animal's diet within reach ({@link #REACH_SQR}). An animal with no diet does not
-     * start: a data pack reload can take the diet away while the wanted-item memory remains.
-     */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        foodItem = BrainUtil.getMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        String food = foodItem.getItem().getItem().getDescriptionId();
-        if (!DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), food)) {
-            return false;
-        }
-        return inReach(dinosaur, foodItem);
+        this.foodItem = BrainUtil.getMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
+        return !dinosaur.isInterrupted() && this.isFoodInReach(dinosaur);
     }
 
     /** Whether the animal's body is in eating reach of the item ({@link #REACH_SQR}). */
@@ -65,40 +49,32 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
         return dinosaur.bodyBoxInWorld().distanceToSqr(item.position()) <= REACH_SQR;
     }
 
-    /**
-     * Eats the item: feeds the animal and uses one item up. Nothing happens when a reload took
-     * the diet, or this food out of it, away during the delay.
-     */
+    /** An item can burn, and a data pack reload can take the food out of the diet, or the whole diet away. */
     @Override
-    protected void doDelayedAction(E dinosaur) {
-        DinoDietData diet = dinosaur.getDinoDiet();
-        if (foodItem == null || diet == null) {
-            return;
-        }
-        ItemStack foodItemstack = foodItem.getItem();
-        //Check to prevent bug where air sometimes ends up in the feed method.
-        if (DinoNeedsUtils.inDiet(diet, foodItemstack.getItem().getDescriptionId())) {
-            DinoNeedsUtils.feed(dinosaur, foodItemstack.getItem().getDescriptionId());
-            foodItemstack.shrink(1);
-        }
+    boolean isFoodInReach(E dinosaur) {
+        ItemStack stack = this.foodItem.getItem();
+        return this.foodItem.isAlive() && !stack.isEmpty()
+                && DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), stack.getItem().getDescriptionId())
+                && inReach(dinosaur, this.foodItem);
     }
 
     @Override
-    protected void start(E dinosaur) {
-      BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_EATING.get(), true);
+    void eatPiece(E dinosaur) {
+        ItemStack stack = this.foodItem.getItem();
+        DinoNeedsUtils.feed(dinosaur, stack.getItem().getDescriptionId());
+        stack.shrink(1);
     }
 
     @Override
-    protected void stop(E dinosaur) {
-        BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_EATING.get());
+    void leaveFood(E dinosaur) {
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        // One run eats one item. A hungry animal goes on with the next one, or looks for more.
+        NeedLook.end(dinosaur, this.foodItem.blockPosition());
+        // One meal eats from one stack. A hungry animal goes on with the next one, or looks for more.
         if (DinoNeedsUtils.isHungry(dinosaur)) {
             waitForNextBite(dinosaur);
             return;
         }
-        // The walk to the item is over. Else the animal stands where its food was. It does not back
-        // away first, as it does from a feeder and from water.
+        // The walk to the item is over. Else the animal stands where its food was.
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
     }
 

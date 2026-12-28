@@ -241,10 +241,10 @@ final class ReverseScene {
                 "the reverse does not start");
     }
 
-    /** Starts the reverse of an animal that leaves {@link #FACED}. */
+    /** Starts a reverse that ends when the animal is clear of {@link #FACED}. */
     void leaveFood(Dinosaur animal) {
         this.helper.assertTrue(
-                ReverseMove.tryStart(animal, Trigger.DEPARTURE, this.helper.absolutePos(FACED)),
+                ReverseMove.tryStart(animal, Trigger.TIGHT_TURN, this.helper.absolutePos(FACED)),
                 "the reverse does not start");
     }
 }
