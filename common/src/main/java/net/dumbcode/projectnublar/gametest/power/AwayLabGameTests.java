@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.power.AwayLineEdgeGameTests.assertStands;
 import static net.dumbcode.projectnublar.gametest.power.AwayLineEdgeGameTests.eggStall;
-import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.assertWithinOneTick;
 
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
@@ -92,7 +91,7 @@ public final class AwayLabGameTests {
                 .settle()
                 .then(() -> {
                     labs.assertTimesAway(1, TRIP - 200);
-                    assertWithinOneTick(helper, labs.loaded(), labs.away(), WORK_TICKS);
+                    labs.assertTwins(WORK_TICKS);
                     long replayed = labs.away().record().replayedTicks() - replayedBefore[0];
                     helper.assertTrue(
                             replayed >= 24_000 && replayed <= 26_000, "replayed ticks " + replayed);
@@ -178,7 +177,7 @@ public final class AwayLabGameTests {
                 .then(() -> {
                     labs.assertTimesAway(1, TRIP - 200);
                     assertStoppedByItsOutput(helper, labs.away());
-                    assertWithinOneTick(helper, labs.loaded(), labs.away(), 2 * RUN_TICKS);
+                    labs.assertTwins(2 * RUN_TICKS);
                 })
                 .clearAndSucceed();
     }
@@ -250,7 +249,7 @@ public final class AwayLabGameTests {
                 .settle()
                 .then(() -> {
                     labs.assertTimesAway(1, TRIP + 6_000 - 200);
-                    assertWithinOneTick(helper, labs.loaded(), labs.away(), 5 * RUN_TICKS);
+                    labs.assertTwins(5 * RUN_TICKS);
                 })
                 .clearAndSucceed();
     }
@@ -262,14 +261,20 @@ public final class AwayLabGameTests {
         labs.start(AwayLabGameTests::stock);
         for (int trip = 0; trip < 10; trip++) {
             int leave = LEAVE + trip * 3_600;
-            // It fails when the lab still owes time as it leaves again.
-            labs.leaveAt(leave).untilTick(leave + 3_540).load().settle();
+            int back = leave + 3_540;
+            // The coal of the loaded lab burns up to tick 24,000: the first six compares, up to
+            // tick 21,640, see a tick that is lost. Leaving again fails while the lab owes time.
+            labs.leaveAt(leave)
+                    .untilTick(back)
+                    .load()
+                    .settle()
+                    .then(() -> labs.assertTwins(Math.min(WORK_TICKS, back - 1)));
         }
         labs.then(
                         () -> {
                             labs.assertTimesAway(10, 3_500);
                             assertUsedUp(helper, labs.loaded());
-                            assertWithinOneTick(helper, labs.loaded(), labs.away(), WORK_TICKS);
+                            labs.assertTwins(WORK_TICKS);
                         })
                 .clearAndSucceed();
     }
@@ -296,9 +301,10 @@ public final class AwayLabGameTests {
                 .then(() -> {
                     helper.assertFalse(labs.away().owesNothing(), "it has caught up already");
                     labs.restartAway(nether);
-                    helper.assertFalse(labs.away().owesNothing(), "the save lost the debt");
                 })
                 .settle()
+                // The coal burns up to tick 24,000, so a tick that the save lost shows here.
+                .then(() -> labs.assertTwins(TRIP / 2 - 1))
                 .leaveAt(TRIP / 2 + LEAVE)
                 .untilTick(TRIP)
                 .load()
@@ -306,7 +312,7 @@ public final class AwayLabGameTests {
                 .then(() -> {
                     labs.assertTimesAway(2, TRIP / 2 - 200);
                     assertUsedUp(helper, labs.loaded());
-                    assertWithinOneTick(helper, labs.loaded(), labs.away(), WORK_TICKS);
+                    labs.assertTwins(WORK_TICKS);
                 })
                 .clearAndSucceed();
     }

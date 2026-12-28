@@ -9,12 +9,14 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.Lab;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jetbrains.annotations.Nullable;
@@ -281,6 +283,19 @@ final class AwayLabFixtures {
         }
     }
 
+    /**
+     * Fails unless both labs, read in this tick, are at most one tick apart in what they did and
+     * hold ({@link AwayLineFixtures#assertWithinOneTick}), with as many tubes in their output. Only
+     * a compare while the coal burns sees each lost tick: a dark lab stays as it is.
+     *
+     * @param leastWork the fewest ticks of work of the first lab
+     */
+    void assertTwins(int leastWork) {
+        AwayLineFixtures.assertWithinOneTick(this.helper, this.loaded, this.away, leastWork);
+        this.helper.assertValueEqual(
+                this.away.tubesInOutput(), this.loaded.tubesInOutput(), "tubes in the output");
+    }
+
     // The save of a level.
 
     /**
@@ -314,7 +329,20 @@ final class AwayLabFixtures {
                 this.away.record().fedTo(), fedTo, "the time of the last feed in the save");
         // The lines are there first, as in a start: each block that loads tells them of itself.
         for (BlockPos pos : List.of(this.away.machine(0), this.away.generator())) {
+            AwayMember member = memberAt(level, pos);
+            long clock = member.awayClock();
             AwayLineFixtures.saveAndLoad(level, pos);
+            AwayMember loadedAgain = memberAt(level, pos);
+            this.helper.assertTrue(loadedAgain != member, "it is the old block at " + pos);
+            this.helper.assertValueEqual(
+                    loadedAgain.awayClock(), clock, "the saved clock of the block at " + pos);
         }
+    }
+
+    private AwayMember memberAt(ServerLevel level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof AwayMember member) {
+            return member;
+        }
+        throw this.helper.assertionException(Component.literal("no member of a line at " + pos));
     }
 }
