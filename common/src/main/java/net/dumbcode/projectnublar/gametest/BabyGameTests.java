@@ -25,7 +25,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -505,7 +504,7 @@ public final class BabyGameTests {
 
     /**
      * A Triceratops hatchling and an adult, saved with the same four hunger times of this morning:
-     * in 600 ticks each loses four hunger ticks, 4 × 67 ÷ 7 days ÷ 5 per day = 7.66 of 67.
+     * in 600 ticks each takes four hunger steps, 4 × 67 ÷ 2 days ÷ 5 per day = 26.8 of 67.
      */
     public static void aHatchlingGetsHungryAsFastAsAnAdult(GameTestHelper helper) {
         prepare(helper);
@@ -519,7 +518,7 @@ public final class BabyGameTests {
                             double lostByHatchling =
                                     67 - DinoNeedsUtils.getCurrentHunger(hatchling);
                             GrowthGameTests.assertNear(
-                                    helper, lostByAdult, 7.66, 0.38, "the hunger of the adult");
+                                    helper, lostByAdult, 26.8, 1.34, "the hunger of the adult");
                             GrowthGameTests.assertNear(
                                     helper,
                                     lostByHatchling,
@@ -675,51 +674,24 @@ public final class BabyGameTests {
                 .thenSucceed();
     }
 
-    /**
-     * At the last of its days without food the next hunger tick kills at any age, and on the day
-     * before it does not. An empty bar alone never kills. A meal starts the days again.
-     */
+    /** At any age the ten hunger steps of 2 days empty a full bar. */
     public static void aYoungAnimalStarvesAtTheSameDayAsAnAdult(GameTestHelper helper) {
         for (double fraction : new double[] {0, 1}) {
             String who = "an animal of the growth fraction " + fraction;
             Dinosaur animal =
                     GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), fraction);
-            int lastDay = animal.getSpeciesData().carriedOver().maxDaysWithoutFood();
-            DinoNeedsUtils.setCurrentHunger(animal, 0F);
+            for (int step = 1; step <= 10; step++) {
+                helper.assertFalse(
+                        DinoNeedsUtils.starving(animal), who + " starves before step " + step);
+                DinoNeedsUtils.tickHunger(animal);
+            }
             helper.assertTrue(
-                    livesThroughAHungerTick(animal, 0), who + " died of an empty bar on day 0");
-            helper.assertTrue(
-                    livesThroughAHungerTick(animal, lastDay - 1), who + " died a day too early");
-
-            setDaysWithoutFood(animal, lastDay);
-            DinoNeedsUtils.feed(animal, Items.BEEF.getDescriptionId());
-            helper.assertTrue(
-                    livesThroughAHungerTick(animal, daysWithoutFood(animal)),
-                    who + " died after a meal");
-
-            setDaysWithoutFood(animal, lastDay);
-            helper.assertFalse(
-                    livesThroughAHungerTick(animal, daysWithoutFood(animal)),
-                    who + " lives past its last day without food");
+                    DinoNeedsUtils.starving(animal),
+                    who + " has the hunger " + DinoNeedsUtils.getCurrentHunger(animal));
+            helper.assertTrue(animal.isAlive(), who + " died of a hunger step");
             animal.discard();
         }
         helper.succeed();
-    }
-
-    private static boolean livesThroughAHungerTick(Dinosaur animal, int daysWithoutFood) {
-        DinoNeedsUtils.tickHunger(
-                animal,
-                daysWithoutFood,
-                animal.getSpeciesData().carriedOver().maxDaysWithoutFood());
-        return animal.isAlive() && !animal.isDeadOrDying();
-    }
-
-    private static void setDaysWithoutFood(Dinosaur animal, int days) {
-        BrainUtil.setMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), days);
-    }
-
-    private static int daysWithoutFood(Dinosaur animal) {
-        return BrainUtil.getMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get());
     }
 
     // The set-up.

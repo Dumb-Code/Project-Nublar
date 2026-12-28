@@ -197,11 +197,11 @@ public record SpeciesData(
      *
      * <p>Basis, the 1.20.1 common values: stats max health 200, attack damage 5, defense 2,
      * energy 200, hunger 100, thirst 100, speed 0.5; {@code carried_over} the values that all six
-     * 1.20.1 species configs share (eat and drink rate 5 per day, 7 days without food, 3 without
-     * water, stamina drain 2 per second, uncomfortable 0.6, rage 0.4, social need 50, taming
-     * trust 100, vision 100, aggression 80, intelligence 10, fertility 100, immunity 10), except
-     * {@code can_form_group} false. The keys of the drink and the meal were not in 1.20.1: a full
-     * thirst bar in 20 seconds, and a stay of 100 to 200 ticks after each.
+     * 1.20.1 species configs share (eat and drink rate 5 per day, stamina drain 2 per second, rage
+     * 0.4, social need 50, taming trust 100, vision 100, aggression 80, intelligence 10, fertility
+     * 100, immunity 10), except {@code can_form_group} false. The other values of the needs are not
+     * those of 1.20.1: hunger from full to empty in 2 days and thirst in 1, uncomfortable 0.75, a
+     * full thirst bar in 20 seconds, and a stay of 100 to 200 ticks after a drink and a meal.
      *
      * <p>Inert placeholders for the other required keys: nothing reads these keys yet, so the
      * values only have to pass the rules. Dominance weights age 0.5, size 0.3, aggression 0.2;
@@ -229,7 +229,7 @@ public record SpeciesData(
                     Optional.empty()),
             Movement.NONE,
             Look.NONE,
-            new CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, false, 50, 100, 100, 80, 10, 100, 10),
+            new CarriedOver(5.0, 5.0, 2, 1, 2.0, 0.75, 0.4, false, 50, 100, 100, 80, 10, 100, 10),
             Optional.empty(),
             Mouth.NONE,
             BodyProfile.FALLBACK);
@@ -1373,15 +1373,17 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code carried_over} block: values of the 1.20.1 species configs, under their old keys
-     * and unchanged, until later packages replace them.
+     * The {@code carried_over} block: values of the 1.20.1 species configs, under their old keys,
+     * until later packages replace them, and the pace of hunger and thirst.
      *
-     * @param eatRatePerDay         {@code eat_rate_per_day}
-     * @param drinkRatePerDay       {@code drink_rate_per_day}
-     * @param maxDaysWithoutFood    {@code max_days_without_food}
-     * @param maxDaysWithoutWater   {@code max_days_without_water}
+     * @param eatRatePerDay         {@code eat_rate_per_day}: the hunger steps of a day
+     * @param drinkRatePerDay       {@code drink_rate_per_day}: the thirst steps of a day
+     * @param hungerDrainDays       {@code hunger_drain_days}: the days in which the steps empty a
+     *                              full hunger bar
+     * @param thirstDrainDays       {@code thirst_drain_days}: the same for the thirst bar
      * @param staminaDrainPerSecond {@code stamina_drain_per_second}
-     * @param uncomfortableThreshold {@code uncomfortable_threshold}
+     * @param uncomfortableThreshold {@code uncomfortable_threshold}: below this share of its thirst
+     *                              bar an animal looks for water
      * @param rageThreshold         {@code rage_threshold}
      * @param canFormGroup          {@code can_form_group}
      * @param maxSocialNeed         {@code max_social_need}
@@ -1395,8 +1397,8 @@ public record SpeciesData(
     public record CarriedOver(
             double eatRatePerDay,
             double drinkRatePerDay,
-            int maxDaysWithoutFood,
-            int maxDaysWithoutWater,
+            double hungerDrainDays,
+            double thirstDrainDays,
             double staminaDrainPerSecond,
             double uncomfortableThreshold,
             double rageThreshold,
@@ -1415,10 +1417,10 @@ public record SpeciesData(
                                 .forGetter(CarriedOver::eatRatePerDay),
                         Codec.DOUBLE.fieldOf("drink_rate_per_day")
                                 .forGetter(CarriedOver::drinkRatePerDay),
-                        WholeNumber.CODEC.fieldOf("max_days_without_food")
-                                .forGetter(CarriedOver::maxDaysWithoutFood),
-                        WholeNumber.CODEC.fieldOf("max_days_without_water")
-                                .forGetter(CarriedOver::maxDaysWithoutWater),
+                        Codec.DOUBLE.fieldOf("hunger_drain_days")
+                                .forGetter(CarriedOver::hungerDrainDays),
+                        Codec.DOUBLE.fieldOf("thirst_drain_days")
+                                .forGetter(CarriedOver::thirstDrainDays),
                         Codec.DOUBLE.fieldOf("stamina_drain_per_second")
                                 .forGetter(CarriedOver::staminaDrainPerSecond),
                         Codec.DOUBLE.fieldOf("uncomfortable_threshold")

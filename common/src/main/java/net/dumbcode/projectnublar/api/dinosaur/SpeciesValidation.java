@@ -89,10 +89,11 @@ public final class SpeciesValidation {
     private static final String RATE_RULE = "above 0 and at most " + MAX_RATE_PER_DAY
             + " (a safety ceiling for the daily need schedule, not a balance value)";
     /**
-     * The fewest days without food or water: the need ticks kill an animal when its days without
-     * reach the maximum, so a maximum of 0 kills it at its first need tick.
+     * The days in which hunger or thirst empties a full bar. Bounds for a typing error, not balance
+     * values.
      */
-    private static final int MIN_DAYS_WITHOUT_NEED = 1;
+    private static final double MIN_DRAIN_DAYS = 0.25;
+    private static final double MAX_DRAIN_DAYS = 30;
     /** The least walk and run speed, in blocks per second. */
     private static final double MIN_BODY_SPEED = 0.5;
     private static final double MAX_WALK_SPEED = 8;
@@ -266,7 +267,7 @@ public final class SpeciesValidation {
      * both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
-     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
+     * most 100; {@code hunger_drain_days} and {@code thirst_drain_days} 0.25 to 30;
      * {@code body.adult_mass_kg} 0.1 to 200,000, {@code body.acceleration_ticks} 1 to 200,
      * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; the four reaches and
      * the half width of {@code body.spine} 0 to 32, and in each of its trunk boxes {@code ahead}
@@ -682,20 +683,19 @@ public final class SpeciesValidation {
     }
 
     /**
-     * The rates bound a loop and divide the need ticks ({@code DinoNeedsUtils.tickHunger},
-     * {@code tickThirst}): 0 divides by zero and a huge rate fills memory. The same ticks kill an
-     * animal when its days without food or water reach the maximum days, so 0 kills every animal
-     * of the species at its first need tick.
+     * The rates and the drain days divide the bar of a need step
+     * ({@code DinoNeedsUtils.needStep}): 0 divides by zero. The rates also bound a loop, and a huge
+     * rate fills memory.
      */
     private static void checkCarriedOver(SpeciesData.CarriedOver carriedOver, Breaks breaks) {
         breaks.aboveZeroAtMost("carried_over.eat_rate_per_day", carriedOver.eatRatePerDay(),
                 MAX_RATE_PER_DAY, RATE_RULE);
         breaks.aboveZeroAtMost("carried_over.drink_rate_per_day", carriedOver.drinkRatePerDay(),
                 MAX_RATE_PER_DAY, RATE_RULE);
-        breaks.atLeast("carried_over.max_days_without_food", carriedOver.maxDaysWithoutFood(),
-                MIN_DAYS_WITHOUT_NEED);
-        breaks.atLeast("carried_over.max_days_without_water", carriedOver.maxDaysWithoutWater(),
-                MIN_DAYS_WITHOUT_NEED);
+        breaks.within("carried_over.hunger_drain_days", carriedOver.hungerDrainDays(),
+                MIN_DRAIN_DAYS, MAX_DRAIN_DAYS);
+        breaks.within("carried_over.thirst_drain_days", carriedOver.thirstDrainDays(),
+                MIN_DRAIN_DAYS, MAX_DRAIN_DAYS);
     }
 
     /**

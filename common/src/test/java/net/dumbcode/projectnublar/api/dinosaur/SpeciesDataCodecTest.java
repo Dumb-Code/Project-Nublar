@@ -143,8 +143,8 @@ class SpeciesDataCodecTest {
                                 new Palette.Layer(VariantLayer.ownSet("outline"), List.of(),
                                         Optional.of(new Palette.Offset("body", -10, 0, -8)))),
                         1.6, List.of(), List.of(), List.of(), 1.5F),
-                new SpeciesData.CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, true, 50, 100, 100, 80,
-                        10, 100, 10),
+                new SpeciesData.CarriedOver(5.0, 5.0, 2.5, 1.5, 2.0, 0.75, 0.4, true, 50, 100, 100,
+                        80, 10, 100, 10),
                 Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
                         Optional.of(0.6), Optional.of(0.45), Optional.of(spine()))),
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
@@ -858,8 +858,7 @@ class SpeciesDataCodecTest {
                 List.of("behaviour", "call_interval_ticks"),
                 List.of("behaviour", "stress_threshold"),
                 List.of("behaviour", "tracking_range_chunks"),
-                List.of("fossil", "depth_min"),
-                List.of("carried_over", "max_days_without_water"));
+                List.of("fossil", "depth_min"));
         for (List<String> path : wholeNumberKeys) {
             JsonObject json = toJson(full());
             json.getAsJsonObject(path.getFirst()).addProperty(path.getLast(), 45.5);
@@ -988,10 +987,10 @@ class SpeciesDataCodecTest {
         assertFalse(carried.canFormGroup());
         assertEquals(5.0, carried.eatRatePerDay(), DELTA);
         assertEquals(5.0, carried.drinkRatePerDay(), DELTA);
-        assertEquals(7, carried.maxDaysWithoutFood());
-        assertEquals(3, carried.maxDaysWithoutWater());
+        assertEquals(2, carried.hungerDrainDays(), DELTA);
+        assertEquals(1, carried.thirstDrainDays(), DELTA);
         assertEquals(2.0, carried.staminaDrainPerSecond(), DELTA);
-        assertEquals(0.6, carried.uncomfortableThreshold(), DELTA);
+        assertEquals(0.75, carried.uncomfortableThreshold(), DELTA);
         assertEquals(0.4, carried.rageThreshold(), DELTA);
         assertEquals(50, carried.maxSocialNeed(), DELTA);
         assertEquals(100, carried.tamingTrustThreshold(), DELTA);

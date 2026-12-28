@@ -23,16 +23,8 @@ public class MemoryModuleTypeInit {
             DeferredRegister.create(Constants.MODID, Registries.MEMORY_MODULE_TYPE);
 
     // Feeding and drinking.
-    public static final DeferredSupplier<MemoryModuleType<Integer>> DAYS_SINCE_LAST_FED =
-            MEMORIES.register("days_since_last_meal", () -> new MemoryModuleType<>(Optional.empty()));
-    public static final DeferredSupplier<MemoryModuleType<Integer>> DAYS_SINCE_LAST_DRANK =
-            MEMORIES.register("days_since_last_drink", () -> new MemoryModuleType<>(Optional.empty()));
     public static final DeferredSupplier<MemoryModuleType<Integer>> MEAL_COUNTER =
             MEMORIES.register("meal_counter", () -> new MemoryModuleType<>(Optional.empty()));
-    public static final DeferredSupplier<MemoryModuleType<Boolean>> DRANK_TODAY =
-            MEMORIES.register("has_drank_today", () -> new MemoryModuleType<>(Optional.empty()));
-    public static final DeferredSupplier<MemoryModuleType<Boolean>> EATEN_TODAY =
-            MEMORIES.register("has_eaten_today", () -> new MemoryModuleType<>(Optional.empty()));
 
     // Turf wars.
     public static final DeferredSupplier<MemoryModuleType<Byte>> INITIATED_TURF_WAR =

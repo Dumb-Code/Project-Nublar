@@ -98,12 +98,6 @@ class DinosaurFieldsTest {
                     saved("Dinosaur.cachedDayTime", "day_count"),
                     saved("Dinosaur.hungerSchedule", "hunger_times"),
                     saved("Dinosaur.thirstSchedule", "thirst_times"),
-                    // The first tick sets the two from the saved counts.
-                    saved("Dinosaur.daysSincelastAte", "days_without_food"),
-                    saved("Dinosaur.daysSincelastDrink", "days_without_water"),
-                    // A save before the first tick writes them again.
-                    saved("Dinosaur.loadedDaysWithoutFood", "days_without_food"),
-                    saved("Dinosaur.loadedDaysWithoutWater", "days_without_water"),
                     // Saved by the key itself: the key is there once the mode is fixed.
                     saved("Dinosaur.scaleModeFixed", "scale_mode"),
                     // The growth.
@@ -300,7 +294,6 @@ class DinosaurFieldsTest {
                                     + " second"),
                     notSaved("Dinosaur.lastEatTime", NO_USE),
                     notSaved("Dinosaur.lastDrinkTime", NO_USE),
-                    notSaved("Dinosaur.eatenToday", NO_USE),
                     notSaved("Dinosaur.socialDrainTick", "no code counts it up: it is always 0"),
                     notSaved(
                             "Dinosaur.breedingCoolDown",
@@ -409,12 +402,12 @@ class DinosaurFieldsTest {
                     "FenceAwareNavigation: a path ends at a load, and the behaviours ask for a new"
                             + " one",
                     "LivingEntity.brain",
-                    "only the two day counts are saved (days_without_food, days_without_water). The"
-                            + " first tick makes an animal hungry under 75 % hunger, thirsty with"
-                            + " any thirst and tired under 40 % stamina. One that was still eating"
-                            + " between 75 % and 90 % hunger is no longer hungry after a load, and"
-                            + " stops until it is under 75 %. The sensors and behaviours find the"
-                            + " rest again");
+                    "no memory is saved. The first tick makes an animal hungry under 75 % hunger,"
+                            + " thirsty under 75 % thirst and tired under 40 % stamina. One that"
+                            + " was still eating between 75 % and 90 % hunger is no longer hungry"
+                            + " after a load, and one that was still drinking over 75 % thirst no"
+                            + " longer thirsty: each stops until it is under 75 %. The sensors and"
+                            + " behaviours find the rest again");
 
     private static final Map<String, Class<?>> VANILLA_OWNERS =
             Map.of("Mob", Mob.class, "LivingEntity", LivingEntity.class);

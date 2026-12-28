@@ -10,7 +10,7 @@ How to read the table:
 - "Whole number" rejects a fraction: `45.5` is an error, not 45.
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
-- A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
+- A `carried_over` key keeps a 1.20.1 value under its old name. Three do not: F1.15 added `hunger_drain_days` and `thirst_drain_days` and set `uncomfortable_threshold`. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
 - The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look` and `body`, three have `eyeshine`, and none has `mouth` yet.
 
 ## Keys
@@ -110,10 +110,10 @@ How to read the table:
 | `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | `SkinData`, `GlowMasks` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
-| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.12 |
-| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.12 |
+| `hunger_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the hunger steps empty a full bar. An empty hunger bar costs 1 health each 4 seconds. All six Beta files set 2 (D258) | `DinoNeedsUtils`; until F2.12 |
+| `thirst_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the thirst steps empty a full bar. An empty thirst bar costs 1 health each 2 seconds. All six Beta files set 1 (D259) | `DinoNeedsUtils`; until F2.12 |
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
-| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.12 |
+| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of the thirst maximum. Below it the animal looks for water, until its bar is full. All six Beta files set 0.75 | `DinoNeedsUtils`; until F2.12 |
 | `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.12 |
 | `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until M2 |
 | `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |

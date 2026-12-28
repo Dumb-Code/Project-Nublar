@@ -114,13 +114,13 @@
     }
   },
   "carried_over": {
-    "_basis": "The 1.20.1 dilophosaurus_config.json, unchanged, under its old keys (L4).",
+    "_basis": "The 1.20.1 dilophosaurus_config.json, unchanged, under its old keys (L4), but for three keys. hunger_drain_days and thirst_drain_days: the lead's days from a full bar to an empty one, the same for all six species (D258, D259). uncomfortable_threshold: the line of the feature spec below which an animal seeks water, 75 % thirst.",
     "eat_rate_per_day": 5.0,
     "drink_rate_per_day": 5.0,
-    "max_days_without_food": 7,
-    "max_days_without_water": 3,
+    "hunger_drain_days": 2,
+    "thirst_drain_days": 1,
     "stamina_drain_per_second": 2.0,
-    "uncomfortable_threshold": 0.6,
+    "uncomfortable_threshold": 0.75,
     "rage_threshold": 0.4,
     "can_form_group": true,
     "max_social_need": 50,

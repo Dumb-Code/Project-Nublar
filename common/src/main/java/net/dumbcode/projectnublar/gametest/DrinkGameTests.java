@@ -84,8 +84,8 @@ public final class DrinkGameTests {
     /** Ticks for the animal's brain to have run after a change of the pool. */
     private static final int SETTLE_TICKS = 2;
 
-    /** One round of the clip of each species fills the rest of this bar. */
-    private static final float ONE_ROUND_PERCENT = 75F;
+    /** Thirsty (below 75 %), and one round of the clip of each species fills the rest. */
+    private static final float ONE_ROUND_PERCENT = 70F;
 
     /** One round of no species fills the rest of this bar. */
     private static final float VERY_THIRSTY_PERCENT = 25F;

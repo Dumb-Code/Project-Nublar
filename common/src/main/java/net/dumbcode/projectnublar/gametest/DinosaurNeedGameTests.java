@@ -14,24 +14,29 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * GameTests for a dinosaur's hunger and thirst bars and their ticks: the new day
- * ({@code Dinosaur.processNewDay}) and the day's hunger and thirst times, and for the loaded food
- * animal tags. Each runs in an empty environment of its own
+ * GameTests for a dinosaur's hunger and thirst bars: their steps, at the new day
+ * ({@code Dinosaur.processNewDay}) and at the day's hunger and thirst times, and what an empty bar
+ * costs, and for the loaded food animal tags. Each runs in an empty environment of its own
  * ({@code ModGameTestProvider}, a species test). Run a test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  * <ul>
- * <li>{@code dinosaurdiesonceofthirstandhunger}</li>
  * <li>{@code latedinosaurgetsnoearlierneedticks}</li>
  * <li>{@code dinosauraliveatdawngetseveryneedtick}</li>
  * <li>{@code severaldueneedtimesgiveonetickeach}</li>
@@ -41,6 +46,16 @@ import java.util.function.Supplier;
  * <li>{@code sipandgrazecountnomealandnodrink}</li>
  * <li>{@code anemptybardoesnotkillatthenextstep}</li>
  * <li>{@code alivinganimalkeepsitsshareofanewmaximum}</li>
+ * <li>{@code noanimaldieswithfoodinitsbar}</li>
+ * <li>{@code olddaycountsareignored}</li>
+ * <li>{@code thirstyfollowsthebar}</li>
+ * <li>{@code hungercostsonehealtheacheightyticks}</li>
+ * <li>{@code thirstcostsoneeachfortyticks}</li>
+ * <li>{@code bothemptybarscostboth}</li>
+ * <li>{@code howlongastarvinganimallives}</li>
+ * <li>{@code foodbeforetheendsavesit}</li>
+ * <li>{@code astarvinganimaldiesoncewithonemessage}</li>
+ * <li>{@code astarvinganimaldrinksandeatsuntilitisfull}</li>
  * <li>{@code foodsourcetagsholdtheiranimals}</li>
  * </ul>
  * A test that sets the world's clock runs only on the GameTest server: with
@@ -55,32 +70,14 @@ public final class DinosaurNeedGameTests {
     private static final long DAY_LENGTH_TICKS = 24_000L;
     /** A morning day time, as the herd tests set it. */
     private static final long MORNING_DAY_TIME = 1000L;
-    /** The morning of world day 3: a day after day 0, so a day before it is day 2. */
-    private static final long DAY_THREE_MORNING = 3 * DAY_LENGTH_TICKS + MORNING_DAY_TIME;
     /** Ticks for an animal's first server tick, and the new day of that tick, to have run. */
     private static final int SETTLE_TICKS = 2;
-    /** One day: the data of the dying animals was saved one day before the test's day. */
+    /** One day: data saved one day before the test's day. */
     private static final int ONE_DAY = 1;
-    /** The days without food of the animal that ate on the day of its save. */
-    private static final int FED = 0;
-    /**
-     * The hunger and thirst time left from the day before in the dying animals' data: late in
-     * that day, so not due on the test's morning.
-     */
-    private static final List<Long> YESTERDAYS_TIMES = List.of(23_000L);
     /** The save keys of a dinosaur's day count and need data ({@code Dinosaur}). */
     private static final String DAY_COUNT_KEY = "day_count";
-    private static final String DAYS_WITHOUT_FOOD_KEY = "days_without_food";
-    private static final String DAYS_WITHOUT_WATER_KEY = "days_without_water";
     private static final String HUNGER_TIMES_KEY = "hunger_times";
     private static final String THIRST_TIMES_KEY = "thirst_times";
-    /**
-     * dinosaurDiesOnceOfThirstAndHunger: the name of the animal that dies of both, so that the
-     * server log shows its death message apart from the others.
-     */
-    private static final String DIES_OF_BOTH_NAME = "Velociraptor dying of thirst and hunger";
-    private static final BlockPos DIES_OF_BOTH_POS = new BlockPos(8, FLOOR_Y, 12);
-    private static final BlockPos DIES_OF_THIRST_POS = new BlockPos(16, FLOOR_Y, 12);
     /**
      * lateDinosaurGetsNoEarlierNeedTicks: the evening of world day 3 (Task 9's failing clock),
      * later than every hunger and thirst time of a day animal (0 to 12 000).
@@ -123,28 +120,22 @@ public final class DinosaurNeedGameTests {
     private static final List<Long> LATER_THIRST_TIMES = List.of(11_500L, 11_700L, 11_900L);
     private static final BlockPos ALL_DUE_POS = new BlockPos(8, FLOOR_Y, 12);
     private static final BlockPos ONE_DUE_POS = new BlockPos(16, FLOOR_Y, 12);
-    /** deadDinosaurGetsNoDueNeedTick: two thirst times past at the test's time. */
-    private static final List<Long> TWO_PAST_THIRST_TIMES = List.of(2_000L, 4_000L);
-    /** deadDinosaurGetsNoDueNeedTick: one hunger time past at the test's time. */
-    private static final List<Long> ONE_PAST_HUNGER_TIME = List.of(3_000L);
     /** No hunger or thirst time. */
     private static final List<Long> NO_TIMES = List.of();
     /** An animal with no hunger time and no thirst time. */
     private static final NeedTimes NO_NEED_TIMES = new NeedTimes(NO_TIMES, NO_TIMES);
-    /** The days without water of an animal that drank on the day of its save. */
-    private static final int DRANK = 0;
-    /** deadDinosaurGetsNoDueNeedTick: the one thirst tick of a new day. */
-    private static final int NEW_DAY_TICK = 1;
-    /**
-     * deadDinosaurGetsNoDueNeedTick: the name of the animal that dies at a due thirst time, so
-     * that the server log shows its death message apart from the others.
-     */
-    private static final String DIES_AT_DUE_TIME_NAME =
-            "Velociraptor dying of thirst at a due time";
-    private static final BlockPos DIES_AT_DUE_TIME_POS = new BlockPos(8, FLOOR_Y, 12);
-    private static final BlockPos DIES_OF_HUNGER_AT_DAWN_POS = new BlockPos(16, FLOOR_Y, 12);
     /** Room for the float rounding of a need bar. */
     private static final float BAR_TOLERANCE = 0.01F;
+
+    /** hungerCostsOneHealthEachEightyTicks and the two after it: ten hits of hunger. */
+    private static final int DAMAGE_WATCH_TICKS = 800;
+    /** aStarvingAnimalDiesOnceWithOneMessage: longer than the death clip of a Velociraptor. */
+    private static final int AFTER_DEATH_TICKS = 100;
+    /** foodBeforeTheEndSavesIt: longer than the time between two hits. */
+    private static final int SAVED_WATCH_TICKS = 200;
+    /** aStarvingAnimalDrinksAndEatsUntilItIsFull: water, and later food, one block from it. */
+    private static final BlockPos BESIDE_IT = new BlockPos(13, FLOOR_Y, 12);
+    private static final BlockPos AT_ITS_NEEDS_POS = new BlockPos(12, FLOOR_Y, 12);
 
     /** everyWayOfSpawningStartsFull: a bar below the old 100 and one above it. */
     private static final List<FullBars> FULL_BARS = List.of(
@@ -153,83 +144,6 @@ public final class DinosaurNeedGameTests {
 
     private DinosaurNeedGameTests() {
         throw new AssertionError("no instances");
-    }
-
-    /**
-     * A dinosaur that dies of thirst and of hunger in the same tick dies once (the lead's
-     * decision D466): after a death from a need, no further need tick, new-day step or schedule
-     * entry runs on it, so {@code die} runs once and an owner gets one message. Two Velociraptors
-     * load on the morning of day 3 from data saved the day before, with the day before's hunger
-     * and thirst times ({@link #YESTERDAYS_TIMES}), as a chunk loads them:
-     * <ul>
-     * <li>{@code diesOfBoth}: one day less than the species' most days without food and without
-     * water. Its first tick runs the new day, which makes both counts that most: it dies of
-     * thirst, and the hunger tick that would kill it a second time does not run;</li>
-     * <li>{@code diesOfThirst}: the same for water, but it ate on the day before: it dies of
-     * thirst, and its hunger bar stays full, as no hunger tick runs after the death.</li>
-     * </ul>
-     * Both have health 0 and are not alive, and both save the day before's times: the new day
-     * rolls no new times after the death. {@code diesOfBoth} has a name of its own
-     * ({@link #DIES_OF_BOTH_NAME}), so the server log shows its one death message.
-     */
-    public static void dinosaurDiesOnceOfThirstAndHunger(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        helper.setTime(DAY_THREE_MORNING);
-        int yesterday = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS)
-                - ONE_DAY;
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        SpeciesData.CarriedOver needs = SpeciesRegistry.get(type).carriedOver();
-        int lastFoodDay = needs.maxDaysWithoutFood() - ONE_DAY;
-        int lastWaterDay = needs.maxDaysWithoutWater() - ONE_DAY;
-        Dinosaur diesOfBoth = HerdGameTests.loadDinosaur(helper, type,
-                savedOn(yesterday, lastFoodDay, lastWaterDay), DIES_OF_BOTH_POS);
-        diesOfBoth.setCustomName(Component.literal(DIES_OF_BOTH_NAME));
-        Dinosaur diesOfThirst = HerdGameTests.loadDinosaur(helper, type,
-                savedOn(yesterday, FED, lastWaterDay), DIES_OF_THIRST_POS);
-
-        helper.startSequence()
-                .thenExecuteAfter(SETTLE_TICKS, () -> {
-                    DinosaurSaveGameTests.checkDead(helper, diesOfBoth,
-                            "the Velociraptor at its last day without food and water");
-                    DinosaurSaveGameTests.checkDead(helper, diesOfThirst,
-                            "the Velociraptor at its last day without water");
-                    float hunger = DinoNeedsUtils.getCurrentHunger(diesOfThirst);
-                    float maxHunger = DinoNeedsUtils.getMaxHunger(diesOfThirst);
-                    helper.assertTrue(hunger >= maxHunger,
-                            "the Velociraptor that died of thirst got a hunger tick after its "
-                                    + "death: hunger " + hunger + " of " + maxHunger);
-                    checkNoNewTimes(helper, diesOfBoth, "the Velociraptor that died of both");
-                    checkNoNewTimes(helper, diesOfThirst, "the Velociraptor that died of thirst");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * dinosaurDiesOnceOfThirstAndHunger: data saved on {@code day} with these days without food
-     * and without water, and the day before's hunger and thirst times.
-     */
-    private static CompoundTag savedOn(int day, int daysWithoutFood, int daysWithoutWater) {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt(DAY_COUNT_KEY, day);
-        tag.putInt(DAYS_WITHOUT_FOOD_KEY, daysWithoutFood);
-        tag.putInt(DAYS_WITHOUT_WATER_KEY, daysWithoutWater);
-        DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, YESTERDAYS_TIMES);
-        DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, YESTERDAYS_TIMES);
-        return tag;
-    }
-
-    /**
-     * dinosaurDiesOnceOfThirstAndHunger: the dead {@code animal} saves the times it loaded, so
-     * its new day rolled no new times after its death.
-     */
-    private static void checkNoNewTimes(GameTestHelper helper, Dinosaur animal, String who) {
-        CompoundTag saved = DinosaurSaveGameTests.save(helper, animal);
-        List<Long> hungerTimes = DinosaurSaveGameTests.timesOf(saved, HUNGER_TIMES_KEY);
-        List<Long> thirstTimes = DinosaurSaveGameTests.timesOf(saved, THIRST_TIMES_KEY);
-        helper.assertTrue(YESTERDAYS_TIMES.equals(hungerTimes),
-                who + " saved hunger_times " + hungerTimes + " after its death");
-        helper.assertTrue(YESTERDAYS_TIMES.equals(thirstTimes),
-                who + " saved thirst_times " + thirstTimes + " after its death");
     }
 
     /**
@@ -243,8 +157,7 @@ public final class DinosaurNeedGameTests {
      * </ul>
      * Each runs a new day on its first tick, which takes one hunger and one thirst tick. After
      * {@link #LATE_CHECK_TICKS} ticks each lives, and its hunger and thirst are within one need
-     * tick of full. Before the fix each took 11 thirst ticks in its first 4 ticks: 73 % of
-     * its bar.
+     * tick of full. Before the fix each took 11 thirst ticks in its first 4 ticks.
      */
     public static void lateDinosaurGetsNoEarlierNeedTicks(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
@@ -279,13 +192,13 @@ public final class DinosaurNeedGameTests {
         float thirst = DinoNeedsUtils.getCurrentThirst(animal);
         float maxThirst = DinoNeedsUtils.getMaxThirst(animal);
         float thirstTick =
-                needTick(maxThirst, needs.maxDaysWithoutWater(), needs.drinkRatePerDay());
+                needTick(maxThirst, needs.thirstDrainDays(), needs.drinkRatePerDay());
         helper.assertTrue(thirst >= maxThirst - thirstTick - BAR_TOLERANCE,
                 who + "'s thirst is " + thirst + " of " + maxThirst
                         + ": more than one thirst tick of " + thirstTick + " lost");
         float hunger = DinoNeedsUtils.getCurrentHunger(animal);
         float maxHunger = DinoNeedsUtils.getMaxHunger(animal);
-        float hungerTick = needTick(maxHunger, needs.maxDaysWithoutFood(), needs.eatRatePerDay());
+        float hungerTick = needTick(maxHunger, needs.hungerDrainDays(), needs.eatRatePerDay());
         helper.assertTrue(hunger >= maxHunger - hungerTick - BAR_TOLERANCE,
                 who + "'s hunger is " + hunger + " of " + maxHunger
                         + ": more than one hunger tick of " + hungerTick + " lost");
@@ -327,11 +240,11 @@ public final class DinosaurNeedGameTests {
                     Bars afterDawn = Bars.of(animal);
                     int hungerTicks = ticksTaken(beforeDawn[0].hunger(), afterDawn.hunger(),
                             needTick(DinoNeedsUtils.getMaxHunger(animal),
-                                    needs.maxDaysWithoutFood(), needs.eatRatePerDay()))
+                                    needs.hungerDrainDays(), needs.eatRatePerDay()))
                             + timesIn(saved, HUNGER_TIMES_KEY);
                     int thirstTicks = ticksTaken(beforeDawn[0].thirst(), afterDawn.thirst(),
                             needTick(DinoNeedsUtils.getMaxThirst(animal),
-                                    needs.maxDaysWithoutWater(), needs.drinkRatePerDay()))
+                                    needs.thirstDrainDays(), needs.drinkRatePerDay()))
                             + timesIn(saved, THIRST_TIMES_KEY);
                     helper.assertTrue(hungerTicks == needs.eatRatePerDay(),
                             "the Velociraptor alive at dawn has " + hungerTicks
@@ -388,55 +301,24 @@ public final class DinosaurNeedGameTests {
     }
 
     /**
-     * A dinosaur that dies of a need gets no further need tick from a hunger or thirst time due
-     * in the same tick (the lead's decision D466), and those due times are removed all the same.
-     * Two Velociraptors load on the late afternoon of day 3 ({@link #DAY_THREE_AFTERNOON}):
-     * <ul>
-     * <li>{@code diesAtDueTime}, saved that day at the species' most days without water, with two
-     * past thirst times and one past hunger time: the first due thirst time kills it. The second
-     * gives no second
-     * death: its name ({@link #DIES_AT_DUE_TIME_NAME}) shows its one death message in the server
-     * log. The due hunger time gives no hunger tick: its hunger bar stays full;</li>
-     * <li>{@code diesOfHungerAtDawn}, saved the day before at one day less than the species' most
-     * days without food, with water that day and two of that day's thirst times not yet used: its
-     * new day takes one thirst tick and then kills it of hunger, before it rolls new times. The
-     * two old thirst times, past at this time of day, give the dead animal no thirst tick.</li>
-     * </ul>
-     * Both are dead with health 0 and save no hunger or thirst time.
+     * A dead dinosaur gets no need tick (the lead's decision D466). A Velociraptor loads on the
+     * late afternoon of day 3 ({@link #DAY_THREE_AFTERNOON}) from data saved that day, with
+     * hunger and thirst times that are past, and it is killed before its first tick. Its bars stay
+     * full.
      */
     public static void deadDinosaurGetsNoDueNeedTick(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_AFTERNOON);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        SpeciesData.CarriedOver needs = SpeciesRegistry.get(type).carriedOver();
-        CompoundTag lastWaterDay = savedWithTimes(today,
-                new NeedTimes(ONE_PAST_HUNGER_TIME, TWO_PAST_THIRST_TIMES));
-        lastWaterDay.putInt(DAYS_WITHOUT_WATER_KEY, needs.maxDaysWithoutWater());
-        Dinosaur diesAtDueTime = HerdGameTests.loadDinosaur(helper, type, lastWaterDay,
-                DIES_AT_DUE_TIME_POS);
-        diesAtDueTime.setCustomName(Component.literal(DIES_AT_DUE_TIME_NAME));
-        CompoundTag lastFoodDay = savedWithTimes(today - ONE_DAY,
-                new NeedTimes(NO_TIMES, TWO_PAST_THIRST_TIMES));
-        lastFoodDay.putInt(DAYS_WITHOUT_FOOD_KEY, needs.maxDaysWithoutFood() - ONE_DAY);
-        lastFoodDay.putInt(DAYS_WITHOUT_WATER_KEY, DRANK);
-        Dinosaur diesOfHungerAtDawn = HerdGameTests.loadDinosaur(helper, type, lastFoodDay,
-                DIES_OF_HUNGER_AT_DAWN_POS);
+        Dinosaur dead = HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
+                savedWithTimes(today, new NeedTimes(PAST_HUNGER_TIMES, PAST_THIRST_TIMES)),
+                ALL_DUE_POS);
+        dead.kill(helper.getLevel());
 
         helper.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
-                    String atDueTime = "the Velociraptor that died of thirst at a due time";
-                    DinosaurSaveGameTests.checkDead(helper, diesAtDueTime, atDueTime);
-                    int hungerTicks = hungerTicksTaken(diesAtDueTime);
-                    helper.assertTrue(hungerTicks == 0, atDueTime + " took " + hungerTicks
-                            + " hunger ticks after its death");
-                    checkSavedTimes(helper, diesAtDueTime, NO_NEED_TIMES, atDueTime);
-                    String atDawn = "the Velociraptor that died of hunger at dawn";
-                    DinosaurSaveGameTests.checkDead(helper, diesOfHungerAtDawn, atDawn);
-                    int thirstTicks = thirstTicksTaken(diesOfHungerAtDawn);
-                    helper.assertTrue(thirstTicks == NEW_DAY_TICK, atDawn + " took " + thirstTicks
-                            + " thirst ticks, not only the one of its new day");
-                    checkSavedTimes(helper, diesOfHungerAtDawn, NO_NEED_TIMES, atDawn);
+                    DinosaurSaveGameTests.checkDead(helper, dead, "the killed Velociraptor");
+                    checkTicksTaken(helper, dead, new NeedTicks(0, 0), "the killed Velociraptor");
                 })
                 .thenSucceed();
     }
@@ -503,8 +385,8 @@ public final class DinosaurNeedGameTests {
     }
 
     /**
-     * {@code sip} and {@code graze} add to a bar, up to its maximum, and count nothing: no meal,
-     * and no day without food or water starts again. A full thirst bar ends the thirst.
+     * {@code sip} and {@code graze} add to a bar, up to its maximum, and count no meal. A full
+     * thirst bar ends the thirst.
      */
     public static void sipAndGrazeCountNoMealAndNoDrink(GameTestHelper helper) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.BRACHIOSAURUS.get(), 1);
@@ -512,8 +394,6 @@ public final class DinosaurNeedGameTests {
         DinoNeedsUtils.setCurrentThirst(animal, 0F);
         DinoNeedsUtils.updateHungryFlag(animal);
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
-        BrainUtil.setMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), ONE_DAY);
-        BrainUtil.setMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(), ONE_DAY);
 
         DinoNeedsUtils.graze(animal, 40F);
         DinoNeedsUtils.sip(animal, 35F);
@@ -532,11 +412,6 @@ public final class DinosaurNeedGameTests {
                 "a full animal is thirsty");
 
         helper.assertTrue(mealsOf(animal) == 0, mealsOf(animal) + " meals from grazing");
-        for (var days : List.of(MemoryModuleTypeInit.DAYS_SINCE_LAST_FED,
-                MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK)) {
-            helper.assertValueEqual(BrainUtil.getMemory(animal, days.get()), ONE_DAY,
-                    "the days without food or water");
-        }
         animal.discard();
         helper.succeed();
     }
@@ -548,18 +423,17 @@ public final class DinosaurNeedGameTests {
     }
 
     /**
-     * An animal whose bar is empty lives through the next thirst or hunger step, and the bar stays
-     * at 0: before, that step killed it.
+     * An animal whose bar is empty lives through the next thirst or hunger step with all its
+     * health, and the bar stays at 0: only the hits of an empty bar cost health.
      */
     public static void anEmptyBarDoesNotKillAtTheNextStep(GameTestHelper helper) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
-        SpeciesData.CarriedOver needs = animal.getSpeciesData().carriedOver();
         DinoNeedsUtils.setCurrentThirst(animal, 0F);
         DinoNeedsUtils.setCurrentHunger(animal, 0F);
 
-        DinoNeedsUtils.tickThirst(animal, DRANK, needs.maxDaysWithoutWater());
+        DinoNeedsUtils.tickThirst(animal);
         helper.assertTrue(animal.isAlive(), "the thirst step at an empty bar killed it");
-        DinoNeedsUtils.tickHunger(animal, FED, needs.maxDaysWithoutFood());
+        DinoNeedsUtils.tickHunger(animal);
         helper.assertTrue(animal.isAlive(), "the hunger step at an empty bar killed it");
 
         helper.assertValueEqual(DinoNeedsUtils.getCurrentThirst(animal), 0F, "the thirst");
@@ -586,6 +460,254 @@ public final class DinosaurNeedGameTests {
         helper.assertValueEqual(Bars.of(animal), new Bars(13.5F, 11.5F), "half of its own bars");
         animal.discard();
         helper.succeed();
+    }
+
+    /**
+     * A Velociraptor that drinks and never eats lives past the dawn of its seventh day with food in
+     * its bar and all its health: before, a count of its days killed it there. The clock goes from
+     * evening to evening, so each day gives only the one step of its dawn.
+     */
+    public static void noAnimalDiesWithFoodInItsBar(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(DAY_THREE_EVENING);
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        GameTestSequence sequence = helper.startSequence().thenIdle(SETTLE_TICKS);
+        for (int dawn = 1; dawn <= 7; dawn++) {
+            long evening = DAY_THREE_EVENING + dawn * DAY_LENGTH_TICKS;
+            float[] before = new float[1];
+            sequence.thenExecute(() -> {
+                        DinoNeedsUtils.sip(animal, DinoNeedsUtils.getMaxThirst(animal));
+                        before[0] = DinoNeedsUtils.getCurrentHunger(animal);
+                        helper.setTime(evening);
+                    })
+                    .thenExecuteAfter(SETTLE_TICKS, () -> {
+                        float hunger = DinoNeedsUtils.getCurrentHunger(animal);
+                        helper.assertTrue(hunger > 0F && hunger < before[0],
+                                "the hunger went from " + before[0] + " to " + hunger);
+                        helper.assertTrue(animal.isAlive(), "it died with the hunger " + hunger);
+                        helper.assertValueEqual(animal.getHealth(), animal.getMaxHealth(),
+                                "the health");
+                    });
+        }
+        sequence.thenSucceed();
+    }
+
+    /**
+     * A save of the time when an animal died on its seventh day without food and on its third
+     * without water holds both counts. An animal at its last of these days loads, lives through a
+     * new day like any other, and saves no count.
+     */
+    public static void oldDayCountsAreIgnored(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(DAY_THREE_EVENING);
+        int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
+        CompoundTag old = savedWithTimes(today - ONE_DAY, NO_NEED_TIMES);
+        old.putInt("days_without_food", 6);
+        old.putInt("days_without_water", 2);
+        Dinosaur animal = HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), old,
+                AT_DAWN_POS);
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    helper.assertTrue(animal.isAlive(), "the old counts killed it");
+                    checkTicksTaken(helper, animal, new NeedTicks(1, 1), "the old animal");
+                    CompoundTag saved = DinosaurSaveGameTests.save(helper, animal);
+                    helper.assertFalse(saved.contains("days_without_food")
+                            || saved.contains("days_without_water"), "it saves a count again");
+                })
+                .thenSucceed();
+    }
+
+    /** One step leaves 80 % of the thirst bar, and a second one 60 %: the line is at 75 %. */
+    public static void thirstyFollowsTheBar(GameTestHelper helper) {
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        float maximum = DinoNeedsUtils.getMaxThirst(animal);
+        DinoNeedsUtils.tickThirst(animal);
+        checkThirsty(helper, animal, false, "after one step");
+        DinoNeedsUtils.tickThirst(animal);
+        checkThirsty(helper, animal, true, "after two steps");
+        DinoNeedsUtils.sip(animal, 0.3F * maximum);
+        checkThirsty(helper, animal, true, "in the middle of a drink");
+        DinoNeedsUtils.sip(animal, maximum);
+        checkThirsty(helper, animal, false, "after a full drink");
+        animal.discard();
+        helper.succeed();
+    }
+
+    private static void checkThirsty(GameTestHelper helper, Dinosaur animal, boolean expected,
+                                     String when) {
+        helper.assertValueEqual(
+                BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get()), expected,
+                "thirsty at " + DinoNeedsUtils.getCurrentThirst(animal) + ", " + when);
+    }
+
+    // The hits of an empty bar.
+
+    /** The hunger bar is empty, and the thirst bar full. */
+    public static void hungerCostsOneHealthEachEightyTicks(GameTestHelper helper) {
+        checkCost(helper, 0F, 1F, 10);
+    }
+
+    /** The thirst bar is empty, and the hunger bar full. */
+    public static void thirstCostsOneEachFortyTicks(GameTestHelper helper) {
+        checkCost(helper, 1F, 0F, 20);
+    }
+
+    /** Two hits of 1 in one tick would count once: vanilla drops the second one. */
+    public static void bothEmptyBarsCostBoth(GameTestHelper helper) {
+        checkCost(helper, 0F, 0F, 30);
+    }
+
+    /**
+     * Holds the two bars of a Tyrannosaurus at these shares for {@link #DAMAGE_WATCH_TICKS} and
+     * checks the health that it loses. Its test record has no natural heal. The records are static,
+     * so the loaded ones go back at every end ({@link SpeciesRecordSwap}).
+     */
+    private static void checkCost(GameTestHelper helper, float hungerShare, float thirstShare,
+                                  int expected) {
+        SpeciesRecordSwap.require(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
+        SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type,
+                HealingGameTests.withRate(SpeciesRegistry.get(type), Optional.empty())));
+        Dinosaur animal = GrowthGameTests.spawn(helper, type, 1);
+        helper.onEachTick(() -> holdBars(animal, hungerShare, thirstShare));
+        float[] before = new float[1];
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> before[0] = animal.getHealth())
+                .thenExecuteAfter(DAMAGE_WATCH_TICKS, HerdGameTests.restoringSpecies(loaded, () ->
+                        GrowthGameTests.assertNear(helper, before[0] - animal.getHealth(), expected,
+                                1, "the health that it lost")))
+                .thenExecute(() -> SpeciesRegistry.replace(loaded))
+                .thenSucceed();
+    }
+
+    /** No step of the day changes the bars then. */
+    private static void holdBars(Dinosaur animal, float hungerShare, float thirstShare) {
+        DinoNeedsUtils.setCurrentHunger(animal, hungerShare * DinoNeedsUtils.getMaxHunger(animal));
+        DinoNeedsUtils.setCurrentThirst(animal, thirstShare * DinoNeedsUtils.getMaxThirst(animal));
+    }
+
+    /**
+     * The time from an empty hunger bar to the death, with water and with the natural heal of the
+     * species: worked out, 3,650 ticks for a Velociraptor and 16,700 for a Tyrannosaurus.
+     */
+    public static void howLongAStarvingAnimalLives(GameTestHelper helper) {
+        Starving raptor = new Starving(helper, EntityInit.VELOCIRAPTOR.get(), ALL_DUE_POS);
+        Starving tyrannosaurus =
+                new Starving(helper, EntityInit.TYRANNOSAURUS_REX.get(), ONE_DUE_POS);
+        helper.startSequence()
+                .thenWaitUntil(raptor::assertIsDead)
+                .thenExecute(() -> raptor.assertDiedWithin(3_000, 4_300))
+                .thenWaitUntil(tyrannosaurus::assertIsDead)
+                .thenExecute(() -> tyrannosaurus.assertDiedWithin(14_000, 19_500))
+                .thenSucceed();
+    }
+
+    /** One piece of meat at 3 health points: after it the health does not fall any more. */
+    public static void foodBeforeTheEndSavesIt(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(DAY_THREE_EVENING);
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        float[] health = new float[1];
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    animal.setHealth(4F);
+                    DinoNeedsUtils.setCurrentHunger(animal, 0F);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(animal.getHealth() <= 3F,
+                        "the empty bar costs nothing: " + animal.getHealth()))
+                .thenExecute(() -> {
+                    DinoNeedsUtils.feed(animal, Items.BEEF.getDescriptionId());
+                    health[0] = animal.getHealth();
+                })
+                .thenExecuteFor(SAVED_WATCH_TICKS, () ->
+                        helper.assertTrue(animal.getHealth() >= health[0],
+                                "it still loses health: " + animal.getHealth()))
+                .thenSucceed();
+    }
+
+    /**
+     * An animal with both bars empty dies of a hit as of any other (D466): once, with one carcass
+     * and with one message to its owner, which names the hunger.
+     */
+    public static void aStarvingAnimalDiesOnceWithOneMessage(GameTestHelper helper) {
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        ServerPlayer owner = DebugToolGameTests.player(
+                helper, GameType.SURVIVAL, PermissionSet.NO_PERMISSIONS);
+        animal.setOwner(owner);
+        Component message = Component.translatable("death.attack.starve", animal.getDisplayName());
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    animal.setHealth(2F);
+                    holdBars(animal, 0F, 0F);
+                })
+                .thenWaitUntil(() -> DinosaurSaveGameTests.checkDead(helper, animal, "it"))
+                .thenExecuteAfter(AFTER_DEATH_TICKS, () -> {
+                    int carcasses = CarcassGameTests.carcasses(helper).size();
+                    helper.assertValueEqual(carcasses, 1, "the carcasses");
+                    helper.assertValueEqual(DebugToolGameTests.messages(owner, false),
+                            List.of(message), "the messages to the owner");
+                    CarcassGameTests.clear(helper);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The hits of an empty bar do not stop the drink or the meal that saves the animal. A
+     * Brachiosaurus shows a hit for about 63 ticks, and with both bars empty one comes each 40. It
+     * drinks until it is full, in one drink. Then it has no water any more, an empty thirst bar and
+     * food, and it eats until it is full, in one meal.
+     */
+    public static void aStarvingAnimalDrinksAndEatsUntilItIsFull(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        helper.setTime(DrinkGameTests.MORNING);
+        PlacedBlocks pool = new PlacedBlocks(helper).water(BESIDE_IT.getX(), BESIDE_IT.getZ());
+        Dinosaur animal = DrinkGameTests.load(helper, EntityInit.BRACHIOSAURUS.get(), 0F,
+                AT_ITS_NEEDS_POS);
+        Vec3 place = animal.position();
+        // The starts of the drink clip and of the eat clip.
+        int[] starts = new int[2];
+        boolean[] plays = new boolean[2];
+        helper.onEachTick(() -> {
+            animal.setPos(place);
+            starts[0] += animal.isDrinking() && !plays[0] ? 1 : 0;
+            starts[1] += animal.isEating() && !plays[1] ? 1 : 0;
+            plays[0] = animal.isDrinking();
+            plays[1] = animal.isEating();
+        });
+        float[] health = new float[1];
+        pool.startSequence()
+                // The first tick fills a bar that the loaded data does not name.
+                .thenExecuteAfter(SETTLE_TICKS, () -> DinoNeedsUtils.setCurrentHunger(animal, 0F))
+                .thenWaitUntil(() -> helper.assertTrue(DinoNeedsUtils.isThirstFull(animal)
+                        && !animal.isDrinking(), "it does not drink until it is full"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(starts[0], 1, "the drinks");
+                    helper.assertTrue(DinoNeedsUtils.starving(animal), "it ate already");
+                    health[0] = checkWasHurt(helper, animal, animal.getMaxHealth());
+                    pool.remove();
+                    DinoNeedsUtils.setCurrentThirst(animal, 0F);
+                    helper.spawnItem(Items.WHEAT, Vec3.atBottomCenterOf(BESIDE_IT))
+                            .setItem(new ItemStack(Items.WHEAT, 64));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!DinoNeedsUtils.isHungry(animal)
+                        && !animal.isEating(), "it does not eat until it is full"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(starts[1], 1, "the meals");
+                    checkWasHurt(helper, animal, health[0]);
+                    CarcassGameTests.clear(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** The empty bars cost health since then, or the test proves nothing. Returns the health. */
+    private static float checkWasHurt(GameTestHelper helper, Dinosaur animal, float before) {
+        float health = animal.getHealth();
+        helper.assertTrue(health < before - 5F, "the health went from " + before + " to " + health);
+        return health;
     }
 
     /**
@@ -628,7 +750,7 @@ public final class DinosaurNeedGameTests {
         SpeciesData.CarriedOver needs = animal.getSpeciesData().carriedOver();
         float maxHunger = DinoNeedsUtils.getMaxHunger(animal);
         return ticksTaken(maxHunger, DinoNeedsUtils.getCurrentHunger(animal),
-                needTick(maxHunger, needs.maxDaysWithoutFood(), needs.eatRatePerDay()));
+                needTick(maxHunger, needs.hungerDrainDays(), needs.eatRatePerDay()));
     }
 
     /** The thirst ticks that {@code animal}, its thirst bar full at its load, took since. */
@@ -636,7 +758,7 @@ public final class DinosaurNeedGameTests {
         SpeciesData.CarriedOver needs = animal.getSpeciesData().carriedOver();
         float maxThirst = DinoNeedsUtils.getMaxThirst(animal);
         return ticksTaken(maxThirst, DinoNeedsUtils.getCurrentThirst(animal),
-                needTick(maxThirst, needs.maxDaysWithoutWater(), needs.drinkRatePerDay()));
+                needTick(maxThirst, needs.thirstDrainDays(), needs.drinkRatePerDay()));
     }
 
     /** {@code animal} saves exactly the hunger and thirst times of {@code expected}, in order. */
@@ -660,11 +782,11 @@ public final class DinosaurNeedGameTests {
      * The bar that one hunger or thirst tick takes, as {@code DinoNeedsUtils} computes it.
      *
      * @param maximum     the animal's hunger or thirst maximum
-     * @param mostDays    the species' most days without food or water
+     * @param drainDays   the species' {@code hunger_drain_days} or {@code thirst_drain_days}
      * @param ticksPerDay the species' {@code eat_rate_per_day} or {@code drink_rate_per_day}
      */
-    private static float needTick(float maximum, int mostDays, double ticksPerDay) {
-        return (float) (maximum / mostDays / ticksPerDay);
+    private static float needTick(float maximum, double drainDays, double ticksPerDay) {
+        return (float) (maximum / drainDays / ticksPerDay);
     }
 
     /** The need ticks that took a bar from {@code before} down to {@code after}. */
@@ -734,6 +856,37 @@ public final class DinosaurNeedGameTests {
         static Bars of(Dinosaur animal) {
             return new Bars(DinoNeedsUtils.getCurrentHunger(animal),
                     DinoNeedsUtils.getCurrentThirst(animal));
+        }
+    }
+
+    /** howLongAStarvingAnimalLives: an animal with water and no food, and the time of its death. */
+    private static final class Starving {
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        /** The ticks from the empty bar to the death; 0 while it lives. */
+        private long diedAfter;
+
+        Starving(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos) {
+            this.helper = helper;
+            this.animal = GrowthGameTests.spawn(helper, type, pos, 1);
+            helper.onEachTick(this::tick);
+        }
+
+        private void tick() {
+            if (this.diedAfter == 0 && this.animal.isDeadOrDying()) {
+                this.diedAfter = this.helper.getTick();
+            }
+            holdBars(this.animal, 0F, 1F);
+        }
+
+        void assertIsDead() {
+            this.helper.assertTrue(this.diedAfter > 0, this.animal + " is alive");
+        }
+
+        void assertDiedWithin(long least, long most) {
+            this.helper.assertTrue(this.diedAfter >= least && this.diedAfter <= most,
+                    this.animal + " died after " + this.diedAfter + " ticks, not within " + least
+                            + " to " + most);
         }
     }
 

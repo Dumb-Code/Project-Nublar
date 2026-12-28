@@ -152,8 +152,6 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         float points = this.rounds.sip(now, maxThirst, secondsToFull);
         if (points > 0) {
             DinoNeedsUtils.sip(dinosaur, points);
-            // Until F1.15 D10b removes the count: an animal that drinks does not die by its days.
-            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(), 0);
         }
     }
 

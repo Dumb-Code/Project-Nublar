@@ -539,14 +539,16 @@ public final class GrowthGameTests {
         GrowthClock.get(level.getServer()).tick(level);
     }
 
-    /** Four dawns by the day clock, with a drink and a meal on each day. */
+    /**
+     * Four dawns by the day clock, with a drink and a meal on each day. Before the drink of a day
+     * its thirst is down by at least the step of the dawn.
+     */
     public static void aDinosaurThatDrinksEachDayLivesPastDayThree(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Dinosaur animal = spawn(helper, EntityInit.VELOCIRAPTOR.get(), 0.25);
-        // The first tick on a late world day counts one day already; this drink ends that count.
+        // The first tick on a late world day takes a step already.
         var sequence =
-                helper.startSequence()
-                        .thenExecuteAfter(SETTLE_TICKS, () -> DinoNeedsUtils.drink(animal));
+                helper.startSequence().thenExecuteAfter(SETTLE_TICKS, () -> fillBars(animal));
         for (int day = 1; day <= 4; day++) {
             sequence.thenExecute(() ->
                             level.getServer()
@@ -557,13 +559,12 @@ public final class GrowthGameTests {
                     .thenExecuteAfter(
                             SETTLE_TICKS,
                             () -> {
-                                Integer days = daysWithoutWater(animal);
+                                float thirst = DinoNeedsUtils.getCurrentThirst(animal);
+                                float maximum = DinoNeedsUtils.getMaxThirst(animal);
                                 helper.assertTrue(
-                                        days != null && days == 1,
-                                        "days without water after a dawn: " + days);
-                                DinoNeedsUtils.drink(animal);
-                                DinoNeedsUtils.setCurrentHunger(
-                                        animal, DinoNeedsUtils.getMaxHunger(animal));
+                                        thirst < 0.81F * maximum,
+                                        "the thirst after a dawn: " + thirst + " of " + maximum);
+                                fillBars(animal);
                             });
         }
         sequence.thenExecuteAfter(
@@ -571,13 +572,14 @@ public final class GrowthGameTests {
                         () -> {
                             helper.assertTrue(animal.isAlive(), "the animal died");
                             helper.assertValueEqual(
-                                    daysWithoutWater(animal), 0, "days without water at the end");
+                                    animal.getHealth(), animal.getMaxHealth(), "the health");
                         })
                 .thenSucceed();
     }
 
-    private static Integer daysWithoutWater(Dinosaur animal) {
-        return BrainUtil.getMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get());
+    private static void fillBars(Dinosaur animal) {
+        DinoNeedsUtils.graze(animal, DinoNeedsUtils.getMaxHunger(animal));
+        DinoNeedsUtils.sip(animal, DinoNeedsUtils.getMaxThirst(animal));
     }
 
     // Age.

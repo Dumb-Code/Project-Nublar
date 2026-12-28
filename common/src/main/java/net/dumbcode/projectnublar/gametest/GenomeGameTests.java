@@ -388,10 +388,10 @@ public final class GenomeGameTests {
                                     factor < 1, "a camel donor gives a thirst factor of " + factor);
                             SpeciesData.CarriedOver needs = raptor.getSpeciesData().carriedOver();
                             float before = DinoNeedsUtils.getCurrentThirst(raptor);
-                            DinoNeedsUtils.tickThirst(raptor, 0, needs.maxDaysWithoutWater());
+                            DinoNeedsUtils.tickThirst(raptor);
                             double expected =
                                     VELOCIRAPTOR_THIRST
-                                            / needs.maxDaysWithoutWater()
+                                            / needs.thirstDrainDays()
                                             / needs.drinkRatePerDay()
                                             * factor;
                             assertNear(
@@ -424,10 +424,10 @@ public final class GenomeGameTests {
                                     "a camel donor gives a stomach factor of " + factor);
                             SpeciesData.CarriedOver needs = raptor.getSpeciesData().carriedOver();
                             float before = DinoNeedsUtils.getCurrentHunger(raptor);
-                            DinoNeedsUtils.tickHunger(raptor, 0, needs.maxDaysWithoutFood());
+                            DinoNeedsUtils.tickHunger(raptor);
                             double expected =
                                     VELOCIRAPTOR_HUNGER
-                                            / needs.maxDaysWithoutFood()
+                                            / needs.hungerDrainDays()
                                             / needs.eatRatePerDay()
                                             * factor;
                             assertNear(

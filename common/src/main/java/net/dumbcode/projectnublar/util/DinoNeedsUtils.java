@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.registry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,6 +57,14 @@ public class DinoNeedsUtils {
      * last digit.
      */
     private static final double EMPTY_BELOW = 0.001D;
+    /** An empty thirst bar costs one health point each this many ticks. */
+    static final int THIRST_DAMAGE_TICKS = 40;
+    /**
+     * An empty hunger bar costs one health point each this many ticks: a whole number of
+     * {@link #THIRST_DAMAGE_TICKS}, so the two needs hurt in one hit. Vanilla would drop the second
+     * of two hits of 1 in one tick.
+     */
+    static final int HUNGER_DAMAGE_TICKS = 2 * THIRST_DAMAGE_TICKS;
 
     /** The registered holder of a mod attribute: 26.2 reads and sets attributes by {@code Holder<Attribute>}. */
     private static Holder<Attribute> holder(Supplier<Attribute> attribute) {
@@ -192,11 +201,22 @@ public class DinoNeedsUtils {
 
     /**
      * Returns whether the thirst bar is below the species' {@code uncomfortable_threshold} share
-     * of its maximum.
+     * of its maximum: the line at which an animal starts to look for water.
      */
     public static boolean isThirsty(Dinosaur dinosaur) {
         double threshold = dinosaur.getSpeciesData().carriedOver().uncomfortableThreshold();
         return getCurrentThirst(dinosaur) < getMaxThirst(dinosaur) * threshold;
+    }
+
+    /**
+     * Sets the {@code IS_THIRSTY} memory, which the walk to water and the drink need, when the
+     * animal {@link #isThirsty is thirsty}. Only a full bar clears it ({@link #sip}). A thirst step
+     * and the first tick after a load call this: the memory is not saved.
+     */
+    public static void updateThirstyFlag(Dinosaur dinosaur) {
+        if (isThirsty(dinosaur)) {
+            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+        }
     }
 
     /**
@@ -262,78 +282,74 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * Applies one hunger tick: the bar drops by its maximum / {@code starvationTime} times the
-     * stomach capacity factor ({@code Dinosaur.geneFactors()}), split over the species'
-     * {@code eat_rate_per_day} ticks of a day, to 0 at least. The animal dies when it has gone
-     * {@code starvationTime} days without food: its health goes to 0. An empty bar alone does not
-     * kill it. A dead animal gets no tick, so it dies once (the lead's decision D466).
-     *
-     * @param dinosaur          the animal
-     * @param timeSinceLastMeal days since it last ate
-     * @param starvationTime    the species' {@code max_days_without_food}
+     * Applies one hunger step: the bar drops by {@link #needStep} with the species'
+     * {@code hunger_drain_days} and {@code eat_rate_per_day} and the stomach capacity factor
+     * ({@code Dinosaur.geneFactors()}), to 0 at least. No step kills: {@link #tickEmptyBars} hurts.
      */
-    public static void tickHunger(Dinosaur dinosaur, int timeSinceLastMeal, int starvationTime){
-        // A second die() would send a second death message (a thirst death in the same tick).
-        if (dinosaur.isDeadOrDying()) {
-            return;
-        }
-        if (timeSinceLastMeal >= starvationTime) {
-            dieOfNeed(dinosaur);
-            return;
-        }
-
+    public static void tickHunger(Dinosaur dinosaur) {
+        SpeciesData.CarriedOver needs = dinosaur.getSpeciesData().carriedOver();
         float maxHunger = getMaxHunger(dinosaur);
-        double eatRate = dinosaur.getSpeciesData().carriedOver().eatRatePerDay();
-        //get how much hunger can decrease per day
-        double dailyFoodDecrease = ((double) maxHunger / starvationTime)
+        double step = needStep(maxHunger, needs.hungerDrainDays(), needs.eatRatePerDay())
                 * dinosaur.geneFactors().factor(GeneInit.STOMACH_CAPACITY.get());
-        //get how much hunger is lost per hunger tick
-        double hungerDecrease = dailyFoodDecrease / eatRate;
-        setCurrentHunger(dinosaur,
-                changedBar(getCurrentHunger(dinosaur), -hungerDecrease, maxHunger));
+        setCurrentHunger(dinosaur, changedBar(getCurrentHunger(dinosaur), -step, maxHunger));
         // Wants food only below the 75 % line, not after every tick (before Task 40 every tick set it, at 97 % too).
         updateHungryFlag(dinosaur);
     }
 
     /**
-     * Applies one thirst tick: the bar drops by its maximum / {@code dehydrationTime} times the
-     * thirst factor ({@code Dinosaur.geneFactors()}), split over the species'
-     * {@code drink_rate_per_day} ticks of a day, to 0 at least. The animal dies when it has gone
-     * {@code dehydrationTime} days without water: its health goes to 0. An empty bar alone does
-     * not kill it. A dead animal gets no tick, so it dies once (the lead's decision D466).
-     *
-     * @param dinosaur           the animal
-     * @param timeSinceLastDrink days since it last drank
-     * @param dehydrationTime    the species' {@code max_days_without_water}
+     * Applies one thirst step: the bar drops by {@link #needStep} with the species'
+     * {@code thirst_drain_days} and {@code drink_rate_per_day} and the thirst factor
+     * ({@code Dinosaur.geneFactors()}), to 0 at least. No step kills: {@link #tickEmptyBars} hurts.
      */
-    public static void tickThirst(Dinosaur dinosaur, int timeSinceLastDrink, int dehydrationTime){
-        // A second die() would send a second death message (two due thirst times in one tick).
-        if (dinosaur.isDeadOrDying()) {
-            return;
-        }
-        if (timeSinceLastDrink >= dehydrationTime) {
-            dieOfNeed(dinosaur);
-            return;
-        }
-
+    public static void tickThirst(Dinosaur dinosaur) {
+        SpeciesData.CarriedOver needs = dinosaur.getSpeciesData().carriedOver();
         float maxThirst = getMaxThirst(dinosaur);
-        double drinkRate = dinosaur.getSpeciesData().carriedOver().drinkRatePerDay();
-        double dailyThirstDecrease = ((double) maxThirst / dehydrationTime)
+        double step = needStep(maxThirst, needs.thirstDrainDays(), needs.drinkRatePerDay())
                 * dinosaur.geneFactors().factor(GeneInit.THIRST.get());
-        double thirstDecrease = dailyThirstDecrease / drinkRate;
-        setCurrentThirst(dinosaur,
-                changedBar(getCurrentThirst(dinosaur), -thirstDecrease, maxThirst));
-        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+        setCurrentThirst(dinosaur, changedBar(getCurrentThirst(dinosaur), -step, maxThirst));
+        updateThirstyFlag(dinosaur);
     }
 
     /**
-     * Kills the animal of hunger or thirst. Its health goes to 0 first, as for an animal killed by
-     * damage (the lead, 2026-11-30): {@code die} alone leaves the health, and vanilla saves the
-     * health but not the dead flag, so without the health of 0 the animal loads alive again.
+     * Returns what one hunger or thirst step takes from a bar, before the genes: a full bar lasts
+     * {@code drainDays} days of {@code stepsPerDay} steps.
+     *
+     * @param maximum     the maximum of the bar
+     * @param drainDays   the species' {@code hunger_drain_days} or {@code thirst_drain_days}
+     * @param stepsPerDay the species' {@code eat_rate_per_day} or {@code drink_rate_per_day}
      */
-    private static void dieOfNeed(Dinosaur dinosaur) {
-        dinosaur.setHealth(0F);
-        dinosaur.die(dinosaur.damageSources().starve());
+    public static double needStep(float maximum, double drainDays, double stepsPerDay) {
+        return maximum / (drainDays * stepsPerDay);
+    }
+
+    /**
+     * Server, each tick: hurts an animal with an empty hunger or thirst bar
+     * ({@link #emptyBarDamage}) with vanilla's damage of starvation. Its id moves the ticks, so a
+     * herd is not hurt in one tick.
+     */
+    public static void tickEmptyBars(ServerLevel level, Dinosaur dinosaur) {
+        int damage = emptyBarDamage(level.getGameTime() + dinosaur.getId(),
+                starving(dinosaur), dehyrdrated(dinosaur));
+        if (damage > 0) {
+            dinosaur.hurtServer(level, dinosaur.damageSources().starve(), damage);
+        }
+    }
+
+    /**
+     * Returns the health points that empty bars cost in one tick: 1 each
+     * {@link #HUNGER_DAMAGE_TICKS} for hunger and 1 each {@link #THIRST_DAMAGE_TICKS} for thirst.
+     *
+     * @param clock the time of the animal, in ticks
+     */
+    static int emptyBarDamage(long clock, boolean isHungerEmpty, boolean isThirstEmpty) {
+        int damage = 0;
+        if (isHungerEmpty && clock % HUNGER_DAMAGE_TICKS == 0) {
+            damage++;
+        }
+        if (isThirstEmpty && clock % THIRST_DAMAGE_TICKS == 0) {
+            damage++;
+        }
+        return damage;
     }
 
     /**
@@ -496,7 +512,7 @@ public class DinoNeedsUtils {
 
     /**
      * Feeds the animal an amount of hunger: a food item ({@link #feed}) or a bite of a carcass. The hunger bar rises
-     * to its maximum at most; a bar that gets full counts one meal of the day. The days without food start again at 0.
+     * to its maximum at most; a bar that gets full counts one meal of the day.
      *
      * @param animal the animal
      * @param hunger the hunger points to add, 0 or more
@@ -506,13 +522,11 @@ public class DinoNeedsUtils {
             Integer meals = BrainUtil.getMemory(animal, MemoryModuleTypeInit.MEAL_COUNTER.get());
             BrainUtil.setMemory(animal, MemoryModuleTypeInit.MEAL_COUNTER.get(), meals == null ? 1 : meals + 1);
         }
-        BrainUtil.setMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), 0);
         graze(animal, hunger);
     }
 
     /**
-     * Adds to the hunger bar, up to its maximum. It counts no meal, and the days without food go
-     * on: only {@link #feedAmount} does both.
+     * Adds to the hunger bar, up to its maximum. It counts no meal: {@link #feedAmount} does.
      *
      * @param animal the animal
      * @param points the hunger points to add, 0 or more
@@ -526,7 +540,6 @@ public class DinoNeedsUtils {
 
     /**
      * Adds to the thirst bar, up to its maximum. A full bar clears the {@code IS_THIRSTY} memory.
-     * The days without water go on: only {@link #drink} starts them again.
      *
      * @param animal the animal
      * @param points the thirst points to add, 0 or more
@@ -538,26 +551,4 @@ public class DinoNeedsUtils {
             BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get());
         }
     }
-
-    /** Fills the thirst bar and starts the days-without-water count again ({@link #daysWithoutWater}). */
-    public static void drink(Dinosaur dinosaur){
-        DinoNeedsUtils.setCurrentThirst(dinosaur, getMaxThirst(dinosaur));
-        Integer stored = BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get());
-        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(), daysWithoutWater(stored, true));
-    }
-
-    /**
-     * The days-without-water count (the {@code DAYS_SINCE_LAST_DRANK} memory) after a drink or a day rollover, from the
-     * stored count ({@code null} before the first rollover). A drink starts the count again at 0, as {@link #feed} does
-     * for days without food; a rollover adds one day, and {@link #tickThirst} kills the animal when the count reaches
-     * {@code max_days_without_water} (3 for every species). Before Task 40 no drink set the count back (the same on
-     * 1.20.1), so every animal died of thirst on its third day.
-     */
-    public static int daysWithoutWater(@Nullable Integer stored, boolean drinks) {
-        if (drinks) {
-            return 0;
-        }
-        return stored == null ? 1 : stored + 1;
-    }
-
 }

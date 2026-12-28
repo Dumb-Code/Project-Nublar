@@ -811,14 +811,17 @@ public final class BodyRuleGameTests {
                 .thenSucceed();
     }
 
-    /** The same wound: ten times the threat of a hunter that starves is still enough. */
+    /**
+     * A like wound: ten times the threat of a hunter that starves is still enough. It has a point
+     * of health to spare, because its empty bar can cost one in the 20 ticks.
+     */
     public static void aStarvingWoundedHunterHuntsOn(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         Dinosaur hunter = loadStarvingHunter(helper);
         Pig pig = spawnToughPig(helper);
         helper.startSequence()
                 .thenWaitUntil(() -> assertHunts(helper, hunter, pig))
-                .thenExecute(() -> hunter.setHealth(1))
+                .thenExecute(() -> hunter.setHealth(2))
                 .thenExecuteFor(20, () -> assertHunts(helper, hunter, pig))
                 .thenSucceed();
     }
@@ -1448,8 +1451,8 @@ public final class BodyRuleGameTests {
     }
 
     /**
-     * An adult Velociraptor that starves, with its AI. It is loaded with no hunger tick left on its
-     * day, because a hunger tick kills an animal that starves.
+     * An adult Velociraptor that starves, with its AI. It is loaded with no hunger or thirst time
+     * left on its day.
      */
     private static Dinosaur loadStarvingHunter(GameTestHelper helper) {
         CompoundTag tag = new CompoundTag();
