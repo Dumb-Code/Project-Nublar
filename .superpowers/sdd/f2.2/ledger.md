@@ -66,3 +66,10 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - D10a, food and water bars per species (`d91b31313`, not on GitHub yet when told): two new root keys in the save, `hunger_max` and `thirst_max`. The share of a bar is kept when the maximum changes. An animal loaded with no bar is full. A test that sets a bar as a number out of 100 must use `DinoNeedsUtils.getMaxHunger` and `getMaxThirst`: for the tests of W3, W15 (all needs at zero) and W17. The test `ayounganimalwithnofoodstarvesasanadultdoes` is now `ayounganimalstarvesatthesamedayasanadult`. Nothing under `ai/` changed.
 - E3, eleven spawn eggs (`02d02aa30`): `Dinosaur.java` changed only in `applyImplicitComponents` and pick block.
 - In work there: D4, T3a, E5, M7.
+
+## Round 2, 2026-12-28: tasks that only add new files
+
+- The lead, 2026-12-28: "the fuck did you stop for". So the build goes on where F1.15 is not in the way.
+- W9 (`WalkPlanner`, `OrderProgress`, plain logic on fakes) and A2 (`MixedGait`) create new files only. W9 runs before W8: it sees `SweptBody` only through an interface. Both are built side by side.
+- Still blocked by F1.15's dinosaur part: every other task, because it changes files that F1.15 changes now.
+- The lead, same day, on the app's prompt at each `git push`: no more asking. Commits stay local until the lead says to push.
