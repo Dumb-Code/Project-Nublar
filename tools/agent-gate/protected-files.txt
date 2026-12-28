@@ -204,6 +204,7 @@ common/src/generated/resources/data/projectnublar/test_environment/ahatchlingeat
 common/src/generated/resources/data/projectnublar/test_environment/ahatchlinggetshungryasfastasanadult.json
 common/src/generated/resources/data/projectnublar/test_environment/ahatchlingroarisafifthasloudasanadultroar.json
 common/src/generated/resources/data/projectnublar/test_environment/ahatchlingstartswithfullstaminaatitseditedmaximum.json
+common/src/generated/resources/data/projectnublar/test_environment/ahatchlingthatmisseditsthirsttimeslives.json
 common/src/generated/resources/data/projectnublar/test_environment/ahatchreachesitsdrivethenexttimeitisinasequencer.json
 common/src/generated/resources/data/projectnublar/test_environment/ahealtheditchangesmaximumhealth.json
 common/src/generated/resources/data/projectnublar/test_environment/aheateditcutsfiredamage.json
@@ -1007,7 +1008,7 @@ common/src/generated/resources/data/projectnublar/test_environment/runningmachin
 common/src/generated/resources/data/projectnublar/test_environment/runningmachinesgettheirdrawbeforeanybuffercharges.json
 common/src/generated/resources/data/projectnublar/test_environment/saveandloadkeeplyingtiptimeyawandroll.json
 common/src/generated/resources/data/projectnublar/test_environment/scale_switch.json
-common/src/generated/resources/data/projectnublar/test_environment/severaldueneedtimesgiveonetickeach.json
+common/src/generated/resources/data/projectnublar/test_environment/severaldueneedtimesgiveonestep.json
 common/src/generated/resources/data/projectnublar/test_environment/sipandgrazecountnomealandnodrink.json
 common/src/generated/resources/data/projectnublar/test_environment/sixbadledgesdonothideagoodone.json
 common/src/generated/resources/data/projectnublar/test_environment/sixtyidleconduitsrunnotick.json
@@ -1993,6 +1994,7 @@ common/src/generated/resources/data/projectnublar/test_instance/ahatchlingreache
 common/src/generated/resources/data/projectnublar/test_instance/ahatchlingroarisafifthasloudasanadultroar.json
 common/src/generated/resources/data/projectnublar/test_instance/ahatchlingstartswithfullstaminaatitseditedmaximum.json
 common/src/generated/resources/data/projectnublar/test_instance/ahatchlingstephaspitchtwoandanadultstepone.json
+common/src/generated/resources/data/projectnublar/test_instance/ahatchlingthatmisseditsthirsttimeslives.json
 common/src/generated/resources/data/projectnublar/test_instance/ahatchlingtwentyblocksunderthesurfacerisestoitsline.json
 common/src/generated/resources/data/projectnublar/test_instance/ahatchlingvoicehasvolume0point2andanadult1point0.json
 common/src/generated/resources/data/projectnublar/test_instance/ahatchlingwithasizefactorofonehalfisstillright.json
@@ -3614,7 +3616,7 @@ common/src/generated/resources/data/projectnublar/test_instance/sequencerpipewat
 common/src/generated/resources/data/projectnublar/test_instance/sequencersynthstartswithgeneratoroncore.json
 common/src/generated/resources/data/projectnublar/test_instance/sequencingandsynthesistogetherdrawthesum.json
 common/src/generated/resources/data/projectnublar/test_instance/serverpublishessixfossilspecies.json
-common/src/generated/resources/data/projectnublar/test_instance/severaldueneedtimesgiveonetickeach.json
+common/src/generated/resources/data/projectnublar/test_instance/severaldueneedtimesgiveonestep.json
 common/src/generated/resources/data/projectnublar/test_instance/shiftclickmovesonechiponly.json
 common/src/generated/resources/data/projectnublar/test_instance/shiftclickmovesplantmatterintotheincubator.json
 common/src/generated/resources/data/projectnublar/test_instance/shiftclickmovestotherightslots.json
@@ -4794,6 +4796,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/AdvancedGenerator
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/AdvancedGeneratorStatesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/AnimalScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ArrivalWatch.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/BackStepClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/BakeCacheClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/BakedSkins.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/BlackoutAndOverloadClientGameTest.java
@@ -4987,6 +4990,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleLightCostC
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleNightClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehiclePerformanceClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleProbe.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleRainClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleRealLightClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleRidersClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleRun.java

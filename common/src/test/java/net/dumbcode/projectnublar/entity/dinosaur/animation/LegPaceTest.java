@@ -218,8 +218,8 @@ class LegPaceTest {
 
     /**
      * A hatchling backs up at {@value #HATCHLING_SPEED} of that pace. Its legs would need more than
-     * the limit of the leg rate, but for the female Tyrannosaurus. A Triceratops and a Brachiosaurus
-     * are so slow then that they count as standing, and their legs do not step.
+     * the limit of the leg rate, but for the female Tyrannosaurus. A Triceratops and a
+     * Brachiosaurus are so slow then that they count as standing, and their legs do not step.
      */
     @Test
     void theLegsOfAHatchlingThatBacksUpStayAtTheLimit() {

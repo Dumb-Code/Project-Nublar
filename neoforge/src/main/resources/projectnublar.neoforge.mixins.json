@@ -26,7 +26,8 @@
         "ItemInHandRendererMixin",
         "LivingEntityRendererMixin",
         "MinecraftMixin",
-        "VehicleLightPacketMixin"
+        "VehicleLightPacketMixin",
+        "WeatherRoofMixin"
     ],
     "injectors": {
         "defaultRequire": 1

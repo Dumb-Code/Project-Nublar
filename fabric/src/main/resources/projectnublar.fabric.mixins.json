@@ -27,7 +27,8 @@
         "LivingEntityRendererMixin",
         "MinecraftMixin",
         "SectionCompileCountMixin",
-        "VehicleLightPacketMixin"
+        "VehicleLightPacketMixin",
+        "WeatherRoofMixin"
     ],
     "injectors": {
         "defaultRequire": 1
