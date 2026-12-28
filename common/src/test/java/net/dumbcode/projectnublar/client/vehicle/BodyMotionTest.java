@@ -71,6 +71,18 @@ class BodyMotionTest {
                 return z < 16 ? 0.5 * (z + 1) : 0.0;
             }
         },
+        /** The ramp of stairs, and nothing behind its upper end. */
+        STEEP_JUMP(8.0) {
+            @Override
+            double top(int z) {
+                return z < 8 ? STAIRS.top(z) : 0.0;
+            }
+
+            @Override
+            double mean(int x, int z) {
+                return z < 8 ? STAIRS.mean(x, z) : 0.0;
+            }
+        },
         /** A causeway of one block. */
         KERB(1.0) {
             @Override
@@ -173,6 +185,9 @@ class BodyMotionTest {
         /** The eyes of the driver's entity after the last tick. */
         private Vec3 eyes;
 
+        /** The keys that the driver holds in the air, as {@link CarInput} counts them. */
+        private int keysInTheAir;
+
         Ride(VehicleKind kind, Land land, double speed, double x, double z, float yaw, boolean w) {
             this.kind = kind;
             this.land = land;
@@ -258,7 +273,7 @@ class BodyMotionTest {
             car.speed = speed;
             CarModel.step(
                     car,
-                    CarInput.ofBits(0),
+                    CarInput.ofBits(car.airTicks > 0 ? keysInTheAir : 0),
                     kind.handling(),
                     kind.spec().wheelbase(),
                     1.0,
@@ -566,6 +581,22 @@ class BodyMotionTest {
                 double now = stepAt(number, i);
                 double same = before * now > 0.0 ? Math.abs(before) : 0.0;
                 largest = Math.max(largest, Math.abs(now) - same);
+            }
+            return largest;
+        }
+
+        /**
+         * Returns the most by which the turn of the nose changes from one tick to the next, from
+         * the take-off to the first touch. For another player the flight begins while he still sees
+         * the car drive up the ramp, so there the first tick counts only as the start.
+         */
+        double largestJumpOfTheTurnInTheAir() {
+            double largest = 0.0;
+            for (int i = 2; i < seen.size(); i++) {
+                if (seen.get(i).air && (!watched || seen.get(i - 1).air)) {
+                    double change = stepAt(Seen::pitch, i) - stepAt(Seen::pitch, i - 1);
+                    largest = Math.max(largest, Math.abs(change));
+                }
             }
             return largest;
         }
@@ -1077,6 +1108,61 @@ class BodyMotionTest {
                     assertSmooth(ride);
                 }
             }
+        }
+    }
+
+    /**
+     * Off the ends of both ramps at top speed, with no key, with W and with S. Before F1.15 the
+     * nose dipped by 10 degrees in the tick of the take-off and went up again by 11 in the next.
+     */
+    @Test
+    void theDrawnNoseHasNoJerkInAFlight() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (Land land : List.of(Land.STEEP_JUMP, Land.JUMP)) {
+                for (int keys : new int[] {0, CarInput.GAS, CarInput.BRAKE}) {
+                    for (boolean watched : new boolean[] {false, true}) {
+                        double top = kind.handling().engine().topSpeed();
+                        Ride ride = new Ride(kind, land, top, 0.0, -3.0, 0.0F, watched);
+                        ride.keysInTheAir = keys;
+                        ride.drive(90);
+                        assertTrue(
+                                ride.largestJumpOfTheTurnInTheAir() <= 0.5 + ROUNDING, ride::table);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The jump of a Jeep lasts 44 ticks here. In the first half the nose finds its pitch. */
+    @Test
+    void theDrawnNoseComesToThePitchOfTheCarInAFlight() {
+        for (int keys : new int[] {0, CarInput.GAS, CarInput.BRAKE}) {
+            Ride ride = new Ride(VehicleKind.JEEP, Land.STEEP_JUMP, 28.0, 0.0, -3.0, 0.0F, false);
+            ride.keysInTheAir = keys;
+            while (ride.car.airTicks < 22) {
+                ride.drive();
+            }
+            for (int tick = 0; tick < 22; tick++) {
+                assertEquals(ride.car.airPitch, ride.motion.pitchDegrees(), 0.1, ride::table);
+                ride.drive();
+            }
+        }
+    }
+
+    /** The drawn nose is still on its way down when the car lands. Only the car's pitch counts. */
+    @Test
+    void theLandingIsJudgedByTheModelsPitchAsBefore() {
+        for (double pitch : new double[] {-31.0, -29.0}) {
+            Ride ride = new Ride(VehicleKind.JEEP, Land.STEEP_JUMP, 28.0, 0.0, -3.0, 0.0F, false);
+            ride.keysInTheAir = CarInput.GAS;
+            while (ride.car.airTicks < 6) {
+                ride.drive();
+            }
+            ride.car.airPitch = pitch;
+            assertTrue(ride.motion.pitchDegrees() > 30.0, ride::table);
+            boolean bad = CarModel.land(ride.car, VehicleKind.JEEP.handling(), 0.0, 0.0);
+            assertEquals(pitch < -30.0, bad);
+            assertEquals(bad ? 14.0 : 28.0, ride.car.speed, ROUNDING);
         }
     }
 

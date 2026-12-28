@@ -451,12 +451,12 @@ class EffectStateTest {
     // ---- The ground ----
 
     @Test
-    void onSandThereIsDustAndNoMark() {
+    void onSandThereIsDustAndAMark() {
         TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.floor.ground = GroundKind.SAND;
         drive.tick.flags = CarModel.DRIFT_LEFT;
         drive.go(TOP_WAY, 10);
-        assertTrue(drive.marks.isEmpty());
+        assertFalse(drive.marks.isEmpty());
         assertEquals(80, drive.puffs.size(), 2, "2 wheels, 14 blocks, 0.35 apart");
         assertEquals(0x9B9B9B, drive.puffs.getFirst().argb() & 0xFFFFFF);
     }
@@ -938,7 +938,7 @@ class EffectStateTest {
                         "vehicle_smoke", 5,
                         "vehicle_spark", 1,
                         "vehicle_wind_line", 1,
-                        "vehicle_tyre_mark", 2);
+                        "vehicle_tyre_mark", 4);
         for (Map.Entry<String, Integer> particle : pictures.entrySet()) {
             JsonArray names;
             try (InputStream file = resource("particles/" + particle.getKey() + ".json")) {
@@ -956,6 +956,7 @@ class EffectStateTest {
             }
         }
         // The marks count on this order: 0 is the id of the Jeep's tread and 1 that of the truck's.
+        // The two white prints for sand and mud follow in the same order.
         assertEquals(0, Tread.JEEP.id());
         assertEquals(1, Tread.TRUCK.id());
         resource("textures/entity/vehicle/backfire.png").close();

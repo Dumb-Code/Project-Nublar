@@ -621,8 +621,8 @@ public final class EffectState {
     }
 
     /**
-     * Returns whether the ground takes a square of a mark and holds all of it. {@code floor} then
-     * is at the middle of the square.
+     * Returns whether the ground takes a square of a mark and holds all of it. The top of {@code
+     * floor} then is the height of the mark.
      */
     private static boolean liesFlat(TyreMarkRule.Trail trail, Tread tread, double y, Ground floor) {
         double x = trail.middleX();
@@ -630,7 +630,7 @@ public final class EffectState {
         if (!floor.find(x, y, z) || floor.wet || !TyreMarkRule.takesMarks(floor.kind)) {
             return false;
         }
-        double top = floor.top;
+        double top = floor.markTop();
         double reach = MARK_REACH * TyreMarkRule.width(tread);
         for (int side = 0; side < 4; side++) {
             double ahead = side == 0 ? reach : side == 1 ? -reach : 0.0;
@@ -640,7 +640,7 @@ public final class EffectState {
                             x + VehicleSpec.offsetX(ahead, aside, trail.yaw()),
                             y,
                             z + VehicleSpec.offsetZ(ahead, aside, trail.yaw()));
-            if (!holds || floor.top < top - MARK_EDGE) {
+            if (!holds || floor.markTop() < top - MARK_EDGE) {
                 return false;
             }
         }
@@ -782,6 +782,9 @@ public final class EffectState {
         /** The height of the ground in the world, and what it is made of. */
         double top;
 
+        /** The top of the sand, snow or mud that a player sees there; none on other ground. */
+        private double looseTop = Double.NEGATIVE_INFINITY;
+
         GroundKind kind = GroundKind.GRASS;
 
         /** The colour of its dust. */
@@ -802,6 +805,7 @@ public final class EffectState {
             int column = Mth.floor(x);
             int row = Mth.floor(z);
             top = Double.NaN;
+            looseTop = Double.NEGATIVE_INFINITY;
             wet = false;
             boolean known = false;
             int lowest = Mth.floor(y - REACH) - 1;
@@ -828,12 +832,20 @@ public final class EffectState {
                     known =
                             kind != GroundKind.GRASS
                                     || shape.max(Direction.Axis.Y) > VehicleTerrain.THIN_COVER;
+                    if (TyreMarkRule.isLoose(kind)) {
+                        looseTop = TyreMarkRule.top(state, blocks, cell, x, z);
+                    }
                 }
                 if (known && !Double.isNaN(top)) {
                     break;
                 }
             }
             return Math.abs(top - y) <= REACH;
+        }
+
+        /** Returns the height on which a mark lies there, which is what a player sees. */
+        double markTop() {
+            return Math.max(top, looseTop);
         }
     }
 }

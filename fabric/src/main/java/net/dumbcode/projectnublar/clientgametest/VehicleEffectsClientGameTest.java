@@ -8,6 +8,7 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.part;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.client.vehicle.EffectState;
 import net.dumbcode.projectnublar.client.vehicle.VehicleClientState;
@@ -46,9 +48,11 @@ import org.jetbrains.annotations.Nullable;
  * it; with nobody in the car there is none. Smoke, sparks and marks of a drift begin at the rear
  * tyres, in the colour of the ground, and the smoke goes to the outside of the turn. A brake from
  * top speed marks the ground behind every wheel with no gap until the car stands, and one from a
- * third of it leaves nothing. Flames come out of the opening when a boost begins. Four cars that
- * burn their tyres for six seconds never have more than 300 puffs, and each of them has some. A
- * teleport leaves no streak, and a car that comes into view with a boost pops no flame.
+ * third of it leaves nothing. On sand, red sand, mud and snow a hard brake leaves marks in the
+ * colour of the block, on top of what a player sees of it (F1.15). Flames come out of the opening
+ * when a boost begins. Four cars that burn their tyres for six seconds never have more than 300
+ * puffs, and each of them has some. A teleport leaves no streak, and a car that comes into view
+ * with a boost pops no flame.
  *
  * <p>Each file but the last one is a sheet of cells with a white gap between them. Where the camera
  * stands beside the vehicle the driver's seat is empty, because the game never draws the tested
@@ -93,6 +97,11 @@ import org.jetbrains.annotations.Nullable;
  *       speed, from above. A straight dark mark with a tread lies behind every wheel up to the
  *       wheel itself, with no gap. The marks of the front and the rear wheels of a side lie on one
  *       another, so there is one long line on each side, and nothing in it is cut out.
+ *   <li>{@code f115_effects_loose_marks}: four cells, the Jeep after a hard brake on sand, on red
+ *       sand, on mud and on snow, from above. A mark with the tread of the tyre lies behind the
+ *       wheels on each side, as on stone, but it is a darker shade of its ground: dark yellow on
+ *       sand, dark orange on red sand, dark grey on mud and light grey on snow. None is black, and
+ *       none is missing or half in the ground.
  *   <li>{@code f43_effects_crowd}: four parked cars that burn their tyres. Each one has faint grey
  *       smoke at its rear wheels, and through the smoke the cars are still to be seen.
  * </ul>
@@ -118,6 +127,15 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
 
     private static final int STONE_GREY = 0x9B9B9B;
     private static final int DIRT_BROWN = 0xB69982;
+
+    /** The ground that a tyre presses its mark into, and the colour of a mark on it. */
+    private static final Map<Block, Integer> LOOSE_GROUND =
+            Map.of(
+                    Blocks.SAND, 0x948B61,
+                    Blocks.RED_SAND, 0x814C1E,
+                    Blocks.MUD, 0x343737,
+                    Blocks.SNOW_BLOCK, 0x999999);
+
     private static final int CYAN_SPARK = 0x66FAFF;
     private static final int ORANGE_SPARK = 0xFFAA29;
 
@@ -158,6 +176,9 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
                 new JudgeSheet("f43_effects_backfire", 2, List.of("jeep", "truck"));
         private final JudgeSheet brake =
                 JudgeSheet.whole("f43_effects_brake", 2, List.of("jeep", "truck"));
+        private final JudgeSheet loose =
+                JudgeSheet.whole(
+                        "f115_effects_loose_marks", 2, List.of("sand", "red_sand", "mud", "snow"));
 
         Sheets() {
             List<String> cells =
@@ -173,7 +194,8 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
 
         void save(VehicleScene scene) {
             this.exhaust.values().forEach(sheet -> sheet.save(scene));
-            for (JudgeSheet sheet : List.of(this.outside, this.drift, this.backfire, this.brake)) {
+            for (JudgeSheet sheet :
+                    List.of(this.outside, this.drift, this.backfire, this.brake, this.loose)) {
                 sheet.save(scene);
             }
         }
@@ -211,6 +233,10 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
                     scene,
                     "a drift on dirt",
                     () -> aDriftSmokesAtTheRearTyres(scene, VehicleKind.JEEP, Blocks.DIRT, sheets));
+            looseGround(scene, "sand", Blocks.SAND, sheets);
+            looseGround(scene, "red_sand", Blocks.RED_SAND, sheets);
+            looseGround(scene, "mud", Blocks.MUD, sheets);
+            looseGround(scene, "snow", Blocks.SNOW_BLOCK, sheets);
             scene.part("the sheets", () -> sheets.save(scene));
             part(scene, "a long drift", () -> theSmokeOfALongDriftStaysBelowTheLimit(scene));
             part(scene, "a teleport", () -> aTeleportLeavesNoStreak(scene));
@@ -219,6 +245,13 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
             part(scene, "a crowd", () -> aCrowdSharesTheSmoke(scene));
             scene.report();
         }
+    }
+
+    private static void looseGround(VehicleScene scene, String cell, Block ground, Sheets sheets) {
+        part(
+                scene,
+                "a brake on " + cell,
+                () -> aHardBrakeMarksLooseGround(scene, ground, sheets.loose.cell(cell)));
     }
 
     // ---- The exhaust ----
@@ -692,6 +725,46 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
                         run.pictureFrom(
                                 now.client(),
                                 sheets.brake.cell(word),
+                                VehicleRun.beside(now.car(), tail - 5, 7, 9),
+                                VehicleRun.beside(now.car(), tail - 3, 0, 0));
+                    });
+        }
+        leave(scene, id);
+        scene.context.runOnClient(client -> client.particleEngine.clearParticles());
+    }
+
+    /** The marks have the colour of the ground, and lie on the block that a player sees. */
+    private static void aHardBrakeMarksLooseGround(
+            VehicleScene scene, Block ground, Consumer<NativeImage> cell) {
+        scene.floor(ground, -40, -56, 20, -40);
+        UUID id = parked(scene, VehicleKind.JEEP, -20, -48);
+        // Sand, snow and mud let a car drive at 70 % of its top speed.
+        scene.rollAt(id, 0.7 * VehicleRun.topSpeed(VehicleKind.JEEP));
+        try (VehicleRun run = new VehicleRun(scene, id, "jeep that brakes on " + ground)) {
+            run.ticks(3, now -> {});
+            scene.hold(VehicleKeys.BRAKE);
+            run.until("it stands", 80, now -> now.car().car().speed <= 0);
+            scene.releaseAll();
+            run.ticks(
+                    1,
+                    now -> {
+                        List<DrawnPuff> marks =
+                                DrawnPuff.all(
+                                        now.client(), DrawnPuff.TYRE_MARK, VehicleRun.END_OF_TICK);
+                        run.check(marks.size() > 40, "it left " + marks.size() + " marks");
+                        for (DrawnPuff mark : marks) {
+                            run.check(
+                                    isNear(mark.rgb(), LOOSE_GROUND.get(ground)),
+                                    "a mark of the colour " + Integer.toHexString(mark.rgb()));
+                            double above = mark.place().y - VehicleScene.GROUND_Y;
+                            run.check(
+                                    above > 0 && above < 0.03,
+                                    "a mark lies " + above + " above the top of the block");
+                        }
+                        double tail = VehicleKind.JEEP.spec().tail();
+                        run.pictureFrom(
+                                now.client(),
+                                cell,
                                 VehicleRun.beside(now.car(), tail - 5, 7, 9),
                                 VehicleRun.beside(now.car(), tail - 3, 0, 0));
                     });

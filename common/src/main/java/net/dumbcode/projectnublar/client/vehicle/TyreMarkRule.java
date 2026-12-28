@@ -5,6 +5,12 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Which wheels of a vehicle leave marks on the ground, and how a mark is cut into pieces. A
@@ -17,6 +23,9 @@ final class TyreMarkRule {
 
     /** A mark lies this far above the ground, in blocks. */
     static final double HEIGHT = 0.013;
+
+    /** A mark on sand or mud has the colour of its block on a map, with this share of its light. */
+    private static final float LOOSE_LIGHT = 0.6F;
 
     private TyreMarkRule() {
         throw new AssertionError("No instances");
@@ -37,10 +46,46 @@ final class TyreMarkRule {
 
     /** Returns whether tyres leave marks on a kind of ground. */
     static boolean takesMarks(GroundKind ground) {
+        return ground != GroundKind.ICE;
+    }
+
+    /**
+     * Returns whether a tyre presses its mark into the ground: then the mark has the colour of the
+     * ground, and elsewhere it is the black of the tyre.
+     */
+    static boolean isLoose(GroundKind ground) {
         return switch (ground) {
-            case ROAD, GRASS, DIRT -> true;
-            case SAND, MUD, ICE -> false;
+            case SAND, MUD -> true;
+            case ROAD, GRASS, DIRT, ICE -> false;
         };
+    }
+
+    /**
+     * Returns the colour of a mark on a block of sand, snow or mud: that of the block, but darker.
+     *
+     * @param mapColour the colour of the block on a map
+     */
+    static int looseColour(int mapColour) {
+        return ARGB.scaleRGB(mapColour, LOOSE_LIGHT);
+    }
+
+    /**
+     * Returns the height in the world on which a mark lies on a block. A car sinks into snow and
+     * mud, so there the block that a player sees is higher than the one that carries the wheel.
+     *
+     * @param state the block at the place
+     * @param blocks the blocks of the level
+     * @param pos where the block is
+     * @param x the middle of the mark
+     * @param z the middle of the mark
+     * @return minus infinity when the block has nothing there
+     */
+    static double top(BlockState state, BlockGetter blocks, BlockPos pos, double x, double z) {
+        VoxelShape shape =
+                isLoose(GroundKind.of(state))
+                        ? state.getShape(blocks, pos)
+                        : state.getCollisionShape(blocks, pos);
+        return pos.getY() + shape.max(Direction.Axis.Y, z - pos.getZ(), x - pos.getX());
     }
 
     /** Returns the tread of a kind of vehicle. */
