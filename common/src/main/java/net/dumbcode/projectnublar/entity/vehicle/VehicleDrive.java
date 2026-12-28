@@ -497,8 +497,9 @@ public final class VehicleDrive {
     }
 
     /**
-     * Holds a car at the end of its cable, as a wall does: it loses what leads it away from the
-     * hook, and that much of its speed. A vehicle that holds the hook and is stuck holds it too.
+     * Holds a car at the end of its cable: it loses what leads it away from the hook, and its speed
+     * with it ({@link WinchRule#slowAtTheEnd}). A vehicle that holds the hook and is stuck holds it
+     * too.
      *
      * @param stepX the way that the rear point wants to go in this tick, in blocks to the east
      * @param stepZ the same way to the south
@@ -506,25 +507,28 @@ public final class VehicleDrive {
      */
     private static void holdAtTheEnd(
             VehicleEntity vehicle, CarState car, double stepX, double stepZ, Pose pose) {
-        Vec3 before =
-                VehicleWinch.wayToHook(
-                        vehicle, vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
-        Vec3 after = VehicleWinch.wayToHook(vehicle, pose.x, pose.y, pose.z, pose.yaw);
-        if (before == null || after == null) {
+        Vec3 back = VehicleWinch.wayBack(vehicle, pose.x, pose.y, pose.z, pose.yaw);
+        if (back == null) {
             return;
         }
-        double flat = after.horizontalDistance();
-        double range = vehicle.kind().handling().extras().winchRange();
-        double end = WinchRule.heldAt(range, vehicle.winchBlock() != null);
-        double back = WinchRule.beyondTheEnd(before.horizontalDistance(), flat, after.y, end);
-        if (back == 0.0) {
-            return;
+        Vec3 cable = VehicleWinch.wayToHook(vehicle);
+        double beyond = back.horizontalDistance();
+        double left = WinchRule.slowAtTheEnd(car, stepX, stepZ, cable.x, cable.z, beyond);
+        if (car.speed == 0.0) {
+            // It stops here, so its wheels do not turn it either.
+            car.heading = car.oldHeading;
+            pose.x = vehicle.getX() + left * stepX;
+            pose.z = vehicle.getZ() + left * stepZ;
+            pose.yaw = vehicle.getYRot();
+        } else {
+            pose.x -= (1.0 - left) * stepX;
+            pose.z -= (1.0 - left) * stepZ;
         }
-        double backX = after.x / flat * back;
-        double backZ = after.z / flat * back;
-        pose.x += backX;
-        pose.z += backZ;
-        CarModel.afterMove(car, stepX, stepZ, stepX + backX, stepZ + backZ, true);
+        back = VehicleWinch.wayBack(vehicle, pose.x, pose.y, pose.z, pose.yaw);
+        if (back != null) {
+            pose.x += back.x;
+            pose.z += back.z;
+        }
     }
 
     /**
@@ -552,10 +556,14 @@ public final class VehicleDrive {
         State state = vehicle.drive;
         double speed = CarModel.possibleSpeed(speedHere(vehicle), vehicle.kind().handling());
         double fall = state.followed ? 0.0 : car.verticalSpeed;
+        boolean hangs = isOnItsCable(vehicle);
         state.followed = false;
         restart(vehicle, speed);
         car.verticalSpeed = fall;
         flyOn(vehicle);
+        if (hangs) {
+            hangOn(vehicle, car);
+        }
     }
 
     /**
@@ -565,7 +573,11 @@ public final class VehicleDrive {
      * @param vehicle the vehicle, already at its place
      */
     public static void corrected(VehicleEntity vehicle) {
+        boolean hangs = isOnItsCable(vehicle);
         restart(vehicle, 0.0);
+        if (hangs) {
+            hangOn(vehicle, vehicle.car());
+        }
         vehicle.drive.leftAt = vehicle.position();
     }
 
@@ -643,10 +655,14 @@ public final class VehicleDrive {
         }
 
         if (state.followed) {
+            boolean hangs = isOnItsCable(vehicle);
             state.followed = false;
             state.sender.forget();
             restart(vehicle, CarModel.possibleSpeed(seenSpeed, vehicle.kind().handling()));
             flyOn(vehicle);
+            if (hangs) {
+                hangOn(vehicle, vehicle.car());
+            }
         } else if (moving || !vehicle.position().closerThan(state.leftAt, TELEPORT_BLOCKS)) {
             // No drawing of the way between the two places.
             vehicle.setOldPosAndRot();
@@ -669,6 +685,23 @@ public final class VehicleDrive {
         return Math.abs(seen.y - told.y) < SAME_HEIGHT
                 && seen.closerThan(told, DRAWN_BEHIND)
                 && !seen.closerThan(told, SAME_PLACE);
+    }
+
+    /**
+     * Lets a car that hung on its cable until now hang on, with its tilt, when another side runs it
+     * from now on. Only that side knew the ground from which it was lifted, so this one looks for
+     * it. A car that is over the edge already stands there.
+     *
+     * @param vehicle the vehicle
+     * @param car the new state of the car; it is changed
+     */
+    public static void hangOn(VehicleEntity vehicle, CarState car) {
+        double range = vehicle.kind().handling().extras().winchRange();
+        double down = VehicleTerrain.wayDown(vehicle, range);
+        if (down > WinchRule.ON_THE_BANK) {
+            WinchRule.hangOn(car.winch, car, vehicle.getY() - down);
+            car.airPitch = -vehicle.getXRot();
+        }
     }
 
     /** Lets a car that is in the air for everybody else fly on with its tilt. */

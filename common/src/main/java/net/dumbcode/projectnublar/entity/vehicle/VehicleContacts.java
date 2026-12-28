@@ -246,7 +246,11 @@ public final class VehicleContacts {
             return;
         }
         VehicleMover.Result result = vehicle.contacts.pushed;
-        VehicleMover.move(vehicle, push, vehicle.getYRot(), result);
+        float yaw = vehicle.getYRot();
+        Vec3 to = vehicle.position().add(push);
+        // Its own cable holds it against a push too.
+        Vec3 back = VehicleWinch.wayBack(vehicle, to.x, to.y, to.z, yaw);
+        VehicleMover.move(vehicle, back == null ? push : push.add(back), yaw, result);
         vehicle.car().standing = result.stands;
     }
 

@@ -74,7 +74,7 @@ public final class WinchRule {
     private static final double LEAST_AHEAD = 0.2;
 
     /** The front wheels are on the bank when it is at most this far below the car, in blocks. */
-    private static final double ON_THE_BANK = 0.3;
+    public static final double ON_THE_BANK = 0.3;
 
     /**
      * A car whose way is free lies on the bank after a few ticks. With nothing under it for longer
@@ -536,6 +536,38 @@ public final class WinchRule {
         return Math.max(0.0, after - Math.max(before, longest));
     }
 
+    /**
+     * Takes the speed from a car whose step leads beyond the end of its cable. What leads away from
+     * the hook is lost, and so is what the engine has won by it: a cable never makes a car faster
+     * across its line, and a car that only pulls at its cable comes to rest. A step straight across
+     * the cable or toward the hook costs nothing.
+     *
+     * @param car the car, after its own step; it is changed
+     * @param stepX the way that it wants to go in this tick, in blocks to the east
+     * @param stepZ the same way to the south
+     * @param wayX the way from the winch to the hook, in blocks to the east
+     * @param wayZ the same way to the south
+     * @param beyond how far the step leads beyond the end, in blocks
+     * @return the part of the step that is left, from 0 to 1
+     */
+    public static double slowAtTheEnd(
+            CarState car, double stepX, double stepZ, double wayX, double wayZ, double beyond) {
+        double step = Math.hypot(stepX, stepZ);
+        double flat = Math.hypot(wayX, wayZ);
+        double away = flat == 0.0 ? 1.0 : -(stepX * wayX + stepZ * wayZ) / (step * flat);
+        if (away <= 0.0) {
+            return 1.0;
+        }
+        double before = car.speed;
+        double speed = Math.abs(before);
+        double won = Math.max(0.0, speed - Math.abs(car.oldSpeed));
+        double left = Math.max(0.0, speed * (1.0 - away * away) - won * away);
+        car.speed = Math.copySign(left, before);
+        rollWheels(car, before);
+        double free = Math.max(0.0, 1.0 - beyond / (step * away));
+        return speed == 0.0 ? free : free + (1.0 - free) * left / speed;
+    }
+
     // ---- After the move ----
 
     /**
@@ -649,6 +681,18 @@ public final class WinchRule {
     }
 
     /**
+     * Lets a car hang on whose lift another side has run until now.
+     *
+     * @param winch the winch; it is changed
+     * @param car the car; it is changed
+     * @param ground the height of the ground under it, in the coordinates of the world
+     */
+    public static void hangOn(State winch, CarState car, double ground) {
+        lift(winch, car);
+        winch.ground = ground;
+    }
+
+    /**
      * Holds a car that hangs on its cable, after its move: the nose is up and the rear wheels stand
      * on the old ground. When the way ahead is free the cable pulls the rear end up too, and it
      * ends with the front wheels on the bank. When the pull ends, the nose comes down again with
@@ -662,7 +706,8 @@ public final class WinchRule {
      */
     public static void hang(
             State winch, CarState car, double height, double underFront, double baseline) {
-        boolean isOver = winch.pulls && !winch.blocked && !car.standing;
+        // A brake stops the cable too, and then the car hangs where it is.
+        boolean isOver = winch.pulls && !winch.blocked && winch.speed > 0.0 && !car.standing;
         winch.freeTicks = isOver ? winch.freeTicks + 1 : 0;
         boolean goesOn = winch.pulls && !winch.blocked && winch.speed > 0.0;
         double wanted = goesOn ? 0.0 : pitchDegrees(height - winch.ground, baseline);

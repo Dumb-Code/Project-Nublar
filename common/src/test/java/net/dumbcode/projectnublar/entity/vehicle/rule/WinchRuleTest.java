@@ -413,6 +413,46 @@ class WinchRuleTest {
         assertTrue(z < 1.0, "it drives away from its cable: " + z);
     }
 
+    /**
+     * The hook is a little off the line of the nose. Held at the end, it must not swing round it.
+     */
+    @Test
+    void aCarThatOnlyPullsAtItsCableComesToRest() {
+        for (double off : new double[] {2.0, 10.0, 45.0}) {
+            for (int steer : new int[] {0, CarInput.LEFT}) {
+                car.clear();
+                x = 0.0;
+                z = 0.0;
+                range = 24.0;
+                double angle = Math.toRadians(off);
+                hookAt(24.0 * Math.sin(angle), WINCH_UP, NOSE + 24.0 * Math.cos(angle));
+                ground();
+                ticks(CarInput.ofBits(CarInput.BRAKE | steer), 200);
+                assertEquals(0.0, car.speed, EXACT, off + " degrees off");
+                assertEquals(0.0, Math.hypot(x, z), 1.0E-3, off + " degrees off");
+                assertEquals(0.0, car.heading, EXACT, off + " degrees off");
+            }
+        }
+    }
+
+    /** It passes the hook at 20 blocks per second. The cable only ever takes speed away. */
+    @Test
+    void aCarThatRollsPastItsHookIsStoppedWithNoSlide() {
+        range = 24.0;
+        hookAt(5.0, WINCH_UP, NOSE - 15.0);
+        ground();
+        car.speed = 20.0;
+        double before = car.speed;
+        for (int tick = 0; tick < 100; tick++) {
+            tick(NO_KEY);
+            assertTrue(car.speed <= before + EXACT, "it gets faster in tick " + tick);
+            assertEquals(0.0, car.skid, EXACT, "it slides in tick " + tick);
+            assertTrue(wayToHook() <= 24.0 + 1.0E-6, "the cable is " + wayToHook() + " long");
+            before = car.speed;
+        }
+        assertEquals(0.0, car.speed, EXACT);
+    }
+
     /** It gets no farther, and it can come back. */
     @Test
     void aCarBeyondTheEndOfItsCableGetsNoFarther() {
@@ -631,6 +671,25 @@ class WinchRuleTest {
         assertFalse(winch.isLifted());
     }
 
+    /** With each of the two brakes, for 5 seconds; after that the motor lifts it on. */
+    @Test
+    void theBrakeHoldsACarThatHangs() {
+        hookAt(0.0, 8.5, 9.0);
+        ground();
+        bank(7.0);
+        motor = true;
+        ticks(NO_KEY, 100);
+        double height = y;
+        assertTrue(height > 2.0 && height < 6.0, "it hangs at " + height);
+        ticks(CarInput.ofBits(CarInput.BRAKE), 100);
+        assertEquals(height, y, 0.051, "the foot brake");
+        ticks(CarInput.ofBits(CarInput.HANDBRAKE), 100);
+        assertEquals(height, y, 0.051, "the handbrake");
+        assertTrue(winch.isLifted());
+        ticks(NO_KEY, 200);
+        assertEquals(7.0, y, 1.0E-6);
+    }
+
     /** No step of the lift changes the speed upward by more than a quarter of the lift speed. */
     @Test
     void theLiftHasNoJerk() {
@@ -825,6 +884,14 @@ class WinchRuleTest {
         return z + NOSE * Math.cos(car.heading + car.slip);
     }
 
+    /** Returns how far a step and a turn lead the winch beyond the end of its cable. */
+    private double beyondTheEnd(double before, double stepX, double stepZ, double yaw) {
+        double nextX = hookX - (x + stepX + NOSE * Math.sin(yaw));
+        double nextZ = hookZ - (z + stepZ + NOSE * Math.cos(yaw));
+        double up = hookY - y - WINCH_UP;
+        return WinchRule.beyondTheEnd(before, Math.hypot(nextX, nextZ), up, range);
+    }
+
     /** Runs a car on open ground that hangs with one end on the cable of another one. */
     private void dragTicks(CarInput held, double end, int ticks) {
         for (int tick = 0; tick < ticks; tick++) {
@@ -882,16 +949,23 @@ class WinchRuleTest {
         double newYaw = car.heading + car.slip;
         double swingX = REAR * (Math.sin(oldYaw) - Math.sin(newYaw));
         double swingZ = REAR * (Math.cos(oldYaw) - Math.cos(newYaw));
-        double nextX = hookX - (x + swingX + rearX + NOSE * Math.sin(newYaw));
-        double nextZ = hookZ - (z + swingZ + rearZ + NOSE * Math.cos(newYaw));
-        double next = Math.hypot(nextX, nextZ);
-        double back = WinchRule.beyondTheEnd(distance, next, hookY - y - WINCH_UP, range);
-        if (back > 0.0) {
-            double wantedX = rearX;
-            double wantedZ = rearZ;
+        double beyond = beyondTheEnd(distance, swingX + rearX, swingZ + rearZ, newYaw);
+        if (beyond > 0.0 && step != 0.0) {
+            double left = WinchRule.slowAtTheEnd(car, rearX, rearZ, wayX, wayZ, beyond);
+            if (car.speed == 0.0) {
+                car.heading = car.oldHeading;
+                newYaw = oldYaw;
+                swingX = 0.0;
+                swingZ = 0.0;
+            }
+            rearX *= left;
+            rearZ *= left;
+            double back = beyondTheEnd(distance, swingX + rearX, swingZ + rearZ, newYaw);
+            double nextX = hookX - (x + swingX + rearX + NOSE * Math.sin(newYaw));
+            double nextZ = hookZ - (z + swingZ + rearZ + NOSE * Math.cos(newYaw));
+            double next = Math.hypot(nextX, nextZ);
             rearX += nextX / next * back;
             rearZ += nextZ / next * back;
-            CarModel.afterMove(car, wantedX, wantedZ, rearX, rearZ, true);
         }
         boxes.set(OUTLINE, (float) -Math.toDegrees(newYaw));
         boolean stood = car.standing;

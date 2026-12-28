@@ -411,8 +411,12 @@ public final class VehicleTestRig {
         }
 
         private void stopClientCar(VehicleEntity vehicle) {
+            boolean hangs = VehicleDrive.isOnItsCable(vehicle);
             clientCar.clear();
             clientCar.faceYaw(vehicle.getYRot());
+            if (hangs) {
+                VehicleDrive.hangOn(vehicle, clientCar);
+            }
         }
 
         /** Does what the server does each tick for a player on its list. */

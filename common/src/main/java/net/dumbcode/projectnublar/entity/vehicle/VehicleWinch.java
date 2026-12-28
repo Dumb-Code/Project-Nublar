@@ -305,17 +305,45 @@ public final class VehicleWinch {
      * holds the hook. Both sides may ask.
      */
     static @Nullable Vec3 wayToBlock(VehicleEntity vehicle) {
-        return vehicle.winchBlock() == null
-                ? null
-                : wayToHook(
-                        vehicle, vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
+        return vehicle.winchBlock() == null ? null : wayToHook(vehicle);
+    }
+
+    /**
+     * Returns the way from the winch of a vehicle to its hook, or null when nothing holds the hook.
+     */
+    static @Nullable Vec3 wayToHook(VehicleEntity vehicle) {
+        return wayToHook(
+                vehicle, vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
+    }
+
+    /**
+     * Returns the way back toward the hook, over the ground, from a place beyond the end of the
+     * cable; null for every other place, and when nothing holds the hook. A vehicle that is beyond
+     * the end already gets no farther.
+     *
+     * @param vehicle the vehicle with the winch, still at its old place
+     * @param x the place to which it wants to go
+     * @param y the place to which it wants to go
+     * @param z the place to which it wants to go
+     * @param yaw the yaw that it wants to have there
+     */
+    static @Nullable Vec3 wayBack(VehicleEntity vehicle, double x, double y, double z, float yaw) {
+        Vec3 before = isHooked(vehicle) ? wayToHook(vehicle) : null;
+        Vec3 after = before == null ? null : wayToHook(vehicle, x, y, z, yaw);
+        if (after == null) {
+            return null;
+        }
+        double flat = after.horizontalDistance();
+        double end = WinchRule.heldAt(range(vehicle.kind()), vehicle.winchBlock() != null);
+        double back = WinchRule.beyondTheEnd(before.horizontalDistance(), flat, after.y, end);
+        return back == 0.0 ? null : new Vec3(after.x / flat * back, 0.0, after.z / flat * back);
     }
 
     /**
      * Returns the way from the winch of a vehicle to its hook, if the vehicle stood at a place, or
      * null when nothing holds the hook.
      */
-    static @Nullable Vec3 wayToHook(
+    private static @Nullable Vec3 wayToHook(
             VehicleEntity vehicle, double x, double y, double z, float yaw) {
         Vec3 hook = hook(vehicle);
         VehicleSpec.Point winch = vehicle.spec().winchPoint();
@@ -697,7 +725,8 @@ public final class VehicleWinch {
     /**
      * Returns whether a vehicle stands in a hole or before a bank on which its hook is: on the bank
      * itself, or on a trunk or a post that stands there. It is none when the vehicle can drive up
-     * to it, and a pillar or a thin wall is none. Both sides ask it when the hook is near.
+     * to it. A pillar, a thin wall, a bridge and a roof are none: a vehicle that comes up to them
+     * would hang there. Both sides ask it when the hook is near.
      *
      * @param vehicle the vehicle with the winch
      */
@@ -718,10 +747,21 @@ public final class VehicleWinch {
                 return false;
             }
             if (top > 0.0 && isDeep(vehicle, hooked, y + top, drivable)) {
-                return true;
+                return isFullBelow(chunk, cell, Mth.floor(vehicle.getY()));
             }
         }
         return false;
+    }
+
+    /** Returns whether a bank has ground under it, down to a height. The cell is changed. */
+    private static boolean isFullBelow(BlockGetter chunk, BlockPos.MutableBlockPos cell, int y) {
+        while (cell.getY() > y) {
+            cell.move(Direction.DOWN);
+            if (topOf(chunk, cell) == 0.0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Returns whether the ground at a hook goes on so far that a vehicle can stand on it. */
