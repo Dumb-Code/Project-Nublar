@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
@@ -219,13 +220,15 @@ final class AwayCreditTrip<M extends MachineBlockEntity> {
     }
 
     /**
-     * Leaves the line alone for a time, and lets the far end go. Both ends are held, so no line
-     * gave the near end a verdict yet.
+     * Leaves the line alone for a time, and lets the far end go. The near end stays held, so no
+     * line gave it a verdict yet. The far end stays in memory, as a chunk at the edge of the loaded
+     * area does in play, and it comes back free.
      *
      * @param ticks the ticks of the time away
      * @param stock runs with both ends held, in the tick from which the clocks go back
      */
     GameTestSequence leave(GameTestSequence sequence, int ticks, Runnable stock) {
+        AwayMember[] farEnd = new AwayMember[1];
         return sequence.thenExecute(
                         () -> {
                             hold();
@@ -238,8 +241,10 @@ final class AwayCreditTrip<M extends MachineBlockEntity> {
                             this.helper.assertValueEqual(
                                     generator().awayClock(), back, "its clock");
                             this.helper.assertValueEqual(record().fedTo(), back, "the last feed");
+                            farEnd[0] = this.farPart == 0 ? generator() : machine();
                         })
-                .thenWaitUntil(chunkWait(this.helper, () -> setLoaded(this.farPart, false)));
+                .thenWaitUntil(chunkWait(this.helper, () -> setLoaded(this.farPart, false)))
+                .thenExecute(() -> farEnd[0].setHeldForTests(false));
     }
 
     /** Lets the near end go on: it waits for the far one, and so the line gets its verdict. */

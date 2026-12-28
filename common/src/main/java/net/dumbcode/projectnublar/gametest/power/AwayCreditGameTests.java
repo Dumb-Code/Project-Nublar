@@ -61,6 +61,8 @@ public final class AwayCreditGameTests {
     /** Two runs of a Processor with no chip. */
     private static final int TWO_RUNS = 9_600;
 
+    private static final int LEAVES_IN_A_STACK = 64;
+
     /** A quarter of an incubation. */
     private static final int QUARTER = 9_000;
 
@@ -626,17 +628,29 @@ public final class AwayCreditGameTests {
             AwayCreditTrip<IncubatorBlockEntity> trip, GameTestHelper helper, Runnable stock) {
         var filled =
                 trip.start()
+                        .thenExecute(() -> putLeaves(trip.machine(), LEAVES_IN_A_STACK))
+                        .thenWaitUntil(
+                                () -> assertPlantMatter(helper, trip.machine(), LEAVES_IN_A_STACK))
+                        // The gauge holds more than one stack.
                         .thenExecute(() ->
-                                trip.machine()
-                                        .setItem(
-                                                IncubatorMachine.SLOT_PLANT_MATTER,
-                                                new ItemStack(Items.OAK_LEAVES, 64)))
+                                putLeaves(
+                                        trip.machine(),
+                                        trip.machine().plantCapacity() - LEAVES_IN_A_STACK))
                         .thenWaitUntil(() ->
-                                helper.assertValueEqual(
-                                        trip.machine().plantMatter(),
-                                        trip.machine().plantCapacity(),
-                                        "units of plant matter in the gauge"));
+                                assertPlantMatter(
+                                        helper, trip.machine(), trip.machine().plantCapacity()));
         return trip.leaveAndWait(filled, QUARTER, stock);
+    }
+
+    private static void putLeaves(IncubatorBlockEntity incubator, int count) {
+        incubator.setItem(
+                IncubatorMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, count));
+    }
+
+    private static void assertPlantMatter(
+            GameTestHelper helper, IncubatorBlockEntity incubator, int units) {
+        helper.assertValueEqual(
+                incubator.plantMatter(), units, "units of plant matter in the gauge");
     }
 
     private static void putOldEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
@@ -685,10 +699,8 @@ public final class AwayCreditGameTests {
                                         before[place],
                                         "the egg at place " + place);
                             }
-                            helper.assertValueEqual(
-                                    trip.machine().plantMatter(),
-                                    trip.machine().plantCapacity(),
-                                    "units of plant matter in the gauge");
+                            assertPlantMatter(
+                                    helper, trip.machine(), trip.machine().plantCapacity());
                         }));
     }
 
