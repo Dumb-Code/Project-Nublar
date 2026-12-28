@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
+import net.dumbcode.projectnublar.gametest.EggPushGameTests;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -241,7 +243,12 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         Egg egg = scene.place(Species.VELOCIRAPTOR, SPOT);
         scene.input.gameMode(GameType.SPECTATOR);
         scene.look(new AABB(SPOT.add(-2.5, 0, -0.6), SPOT.add(1.5, 2.6, 0.6)), EggScene.FRONT);
-        UUID walker = scene.onServer(PlacedEggHatchClientGameTest::spawnWalker);
+        EggPushGameTests.Pass pass =
+                scene.onServer(
+                        level ->
+                                new EggPushGameTests.Pass(
+                                        spawnWalker(level), EggScene.egg(level, egg.id())));
+        UUID walker = pass.animalId();
         scene.context.waitFor(client -> client.level.getEntity(walker) instanceof Dinosaur);
         WalkTarget goal = new WalkTarget(SPOT.add(WALK_BLOCKS, 0, 0), WALK_SPEED, 0);
 
@@ -249,7 +256,11 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         boolean shown = false;
         boolean passed = false;
         for (int tick = 0; tick < WALK_TIMEOUT_TICKS && !passed; tick++) {
-            passed = scene.onServer(level -> walk(EggScene.dinosaur(level, walker), goal));
+            passed =
+                    scene.onServer(level -> {
+                        pass.tick();
+                        return walk(EggScene.dinosaur(level, walker), goal);
+                    });
             scene.context.waitTick();
             path.add(clientPosition(scene, egg));
             if (!shown && path.getLast().distanceTo(SPOT) >= MIN_PUSH_BLOCKS) {
@@ -257,11 +268,16 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
                 shown = true;
             }
         }
-        require(shown, "The Gallimimus moved the egg only to " + path.getLast());
+        Vec3 lastRead = path.getLast();
         for (int tick = 0; tick < SLIDE_TICKS; tick++) {
+            onServer(scene, _ -> pass.tick());
             scene.context.waitTick();
             path.add(clientPosition(scene, egg));
         }
+        // Before the check, so that a run that fails logs its numbers too.
+        String read = String.format(Locale.ROOT, "%.3f", lastRead.distanceTo(SPOT));
+        onServer(scene, _ -> pass.log("PlacedEggHatch, the client egg moved " + read));
+        require(shown, "The Gallimimus moved the egg only to " + lastRead);
         checkSmooth(path);
         // The client follows a moving egg a few ticks late, so compare the two when it rests.
         Vec3 server = scene.onServer(level -> EggScene.egg(level, egg.id()).position());
@@ -279,14 +295,14 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.clear();
     }
 
-    private static UUID spawnWalker(ServerLevel level) {
+    private static Dinosaur spawnWalker(ServerLevel level) {
         var type = EntityInit.GALLIMIMUS.get();
         Dinosaur animal =
                 type.spawn(level, FLOOR.above().west((int) WALK_BLOCKS), EntitySpawnReason.COMMAND);
         require(animal != null, "No Gallimimus spawned");
         animal.setDinoData(DefaultBase.cleanGenome(type));
         animal.setStartingNeeds(100F, 100F, (float) animal.getSpeciesData().stats().energy());
-        return animal.getUUID();
+        return animal;
     }
 
     /** Keeps the animal on its way past the egg; returns true when it is past. */
