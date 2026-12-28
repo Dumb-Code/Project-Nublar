@@ -31,6 +31,7 @@ import net.minecraft.world.Clearable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
@@ -45,7 +46,8 @@ import org.jetbrains.annotations.Nullable;
  * region of its own ({@link GridMemoryFixtures#regionChunk}): a Basic Generator at the west end of
  * a run of conduits, and at the east end a Processor and a GameTest consumer. A compact lab stands
  * in the arena of its test: a Processor and a generator that touches it. The generator has no fuel,
- * and the Processor is empty; {@link Lab#stock} gives them work.
+ * and the Processor is empty; {@link Lab#stock} gives them work. A lab in one chunk is a compact
+ * lab in the far west ({@link #oneChunk}).
  */
 public final class AwayLineFixtures {
     /**
@@ -79,6 +81,9 @@ public final class AwayLineFixtures {
 
     /** The Processor is two blocks wide, and its master is the east one. */
     private static final int PROCESSOR_WIDTH = 2;
+
+    /** Above the roof of the Nether. */
+    static final int NETHER_Y = 180;
 
     private AwayLineFixtures() {
         throw new AssertionError("No instances");
@@ -123,6 +128,37 @@ public final class AwayLineFixtures {
     static Lab nearAndFar(GameTestHelper helper, int region, int chunks, boolean incubator) {
         Lab lab = new Lab(helper, region, chunks, true);
         lab.build(incubator);
+        return lab;
+    }
+
+    /**
+     * Builds a Processor with a Basic Generator at its east side in one away chunk. It has no
+     * conduit and no other user. The chunk is loaded at first; {@link Lab#setForced} lets it go.
+     *
+     * @param helper the running test
+     * @param level the level of the lab: that of the test, or the Nether, where it stands above the
+     *     roof
+     * @param region the lab's region number, unique among all tests with regions
+     */
+    static Lab oneChunk(GameTestHelper helper, ServerLevel level, int region) {
+        Lab lab = new Lab(helper, level, region);
+        lab.placeGenerator();
+        ProcessorFixtures.place(level, lab.processor);
+        return lab;
+    }
+
+    /**
+     * Builds a lab as {@link #oneChunk} does, in the level of the test, but with an Incubator in
+     * the place of the Processor.
+     *
+     * @param helper the running test
+     * @param region the lab's region number, unique among all tests with regions
+     */
+    static Lab oneChunkWithIncubator(GameTestHelper helper, int region) {
+        Lab lab = new Lab(helper, helper.getLevel(), region);
+        lab.placeGenerator();
+        lab.incubator = lab.processor;
+        IncubatorFixtures.place(lab.level, lab.incubator);
         return lab;
     }
 
@@ -417,14 +453,39 @@ public final class AwayLineFixtures {
             this.consumer = nearProcessor ? null : this.lastConduit.north();
         }
 
-        private void build(boolean withIncubator) {
-            for (int i = 0; i < this.parts; i++) {
-                this.level.setChunkForced(part(i).x(), part(i).z(), true);
-            }
+        /** Makes a lab in one away chunk and loads the chunk. */
+        private Lab(GameTestHelper helper, ServerLevel level, int region) {
+            this.helper = helper;
+            this.level = level;
+            this.first = GridMemoryFixtures.regionChunk(helper, region);
+            this.parts = 1;
+            int y =
+                    level.dimension() == Level.NETHER
+                            ? NETHER_Y
+                            : helper.absolutePos(new BlockPos(0, GridMemoryFixtures.FLOOR_Y, 0))
+                                    .getY();
+            this.processor = this.first.getBlockAt(PROCESSOR_LOCAL_X, y, LOCAL_Z);
+            this.generator = this.processor.east();
+            this.lastConduit = null;
+            this.consumer = null;
+            loadAllNow();
+        }
+
+        private void loadAllNow() {
+            setForced(true);
             // The ticket of a part loads the chunks beside it later. The run needs them now.
             for (int x = this.first.x(); x <= part(this.parts - 1).x(); x++) {
                 this.level.getChunk(x, this.first.z());
             }
+        }
+
+        private void placeGenerator() {
+            this.level.setBlockAndUpdate(
+                    this.generator, BlockInit.BASIC_GENERATOR.get().defaultBlockState());
+        }
+
+        private void build(boolean withIncubator) {
+            loadAllNow();
             BlockState conduit =
                     BlockInit.POWER_CONDUIT
                             .get()
@@ -434,8 +495,7 @@ public final class AwayLineFixtures {
             for (BlockPos pos : BlockPos.betweenClosed(this.generator.east(), lastConduit())) {
                 this.level.setBlockAndUpdate(pos, conduit);
             }
-            this.level.setBlockAndUpdate(
-                    this.generator, BlockInit.BASIC_GENERATOR.get().defaultBlockState());
+            placeGenerator();
             ProcessorFixtures.place(this.level, this.processor);
             if (this.consumer != null) {
                 this.level.setBlockAndUpdate(
@@ -451,6 +511,16 @@ public final class AwayLineFixtures {
             return new ChunkPos(this.first.x() + index * CHUNKS_APART, this.first.z());
         }
 
+        /**
+         * Forces every chunk of a lab of away chunks, or lets all of them go in the same tick. They
+         * need some ticks to load or to leave: see {@link #assertTicks} and {@link #assertAway}.
+         */
+        void setForced(boolean forced) {
+            for (int i = 0; i < this.parts; i++) {
+                this.level.setChunkForced(part(i).x(), part(i).z(), forced);
+            }
+        }
+
         /** Returns the generator's position. */
         public BlockPos generator() {
             return this.generator;
@@ -459,7 +529,7 @@ public final class AwayLineFixtures {
         /**
          * Returns the master cell of a lab machine.
          *
-         * @param index the machine's number: 0 for the Processor, 1 for a far Incubator
+         * @param index the machine's number: 0 for the Processor, 1 for an Incubator
          * @throws IndexOutOfBoundsException if the lab has no such machine
          */
         public BlockPos machine(int index) {
@@ -494,7 +564,7 @@ public final class AwayLineFixtures {
             return entityAt(this.processor, ProcessorBlockEntity.class);
         }
 
-        /** Returns the far Incubator now. Its chunk must be loaded. */
+        /** Returns the Incubator now. Its chunk must be loaded. */
         IncubatorBlockEntity incubatorEntity() {
             return entityAt(machine(1), IncubatorBlockEntity.class);
         }
@@ -667,6 +737,13 @@ public final class AwayLineFixtures {
                     "part " + index + " of the lab is loaded");
         }
 
+        /** Fails while the chunk of any part is loaded. */
+        void assertAway() {
+            for (int i = 0; i < this.parts; i++) {
+                assertNotLoaded(i);
+            }
+        }
+
         /**
          * Removes the lab, and lets the chunks of a lab of away chunks go. Every part must be
          * loaded.
@@ -689,9 +766,7 @@ public final class AwayLineFixtures {
                     this.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
                 }
             }
-            for (int i = 0; i < this.parts; i++) {
-                this.level.setChunkForced(part(i).x(), part(i).z(), false);
-            }
+            setForced(false);
         }
     }
 }

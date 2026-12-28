@@ -31,7 +31,7 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
     private static final long WORLD_AGE_TICKS = 1_000_000;
 
     /** The budget of a level tick, so that no test hangs on the measured one of play. */
-    private static final int BUDGET_MEMBER_TICKS = 2_000;
+    static final int BUDGET_MEMBER_TICKS = 2_000;
 
     private static final List<ServerConfigTestEnvironment> NO_BYPRODUCTS =
             List.of(

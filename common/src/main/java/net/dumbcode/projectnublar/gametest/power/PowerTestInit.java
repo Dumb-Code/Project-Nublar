@@ -1626,6 +1626,27 @@ public final class PowerTestInit {
                 "aprinterwhoseeggwastakenprintsnothingofthepast",
                 () -> AwayCreditGameTests::aPrinterWhoseEggWasTakenPrintsNothingOfThePast);
         TEST_FUNCTIONS.register(
+                "alabthatwasawayendsasalabthatstayed",
+                () -> AwayLabGameTests::aLabThatWasAwayEndsAsALabThatStayed);
+        TEST_FUNCTIONS.register(
+                "withafulloutputthelabstopsasaloadedlab",
+                () -> AwayLabGameTests::withAFullOutputTheLabStopsAsALoadedLab);
+        TEST_FUNCTIONS.register(
+                "thegeneratorchunkloadsfiveminuteslater",
+                () -> AwayLabGameTests::theGeneratorChunkLoadsFiveMinutesLater);
+        TEST_FUNCTIONS.register(
+                "tentripsofthreeminutesequaloneofthirty",
+                () -> AwayLabGameTests::tenTripsOfThreeMinutesEqualOneOfThirty);
+        TEST_FUNCTIONS.register(
+                "asaveinthemiddlechangesnothing",
+                () -> AwayLabGameTests::aSaveInTheMiddleChangesNothing);
+        TEST_FUNCTIONS.register(
+                "aneggwithnopowerforsixminutesisdead",
+                () -> AwayLabGameTests::anEggWithNoPowerForSixMinutesIsDead);
+        TEST_FUNCTIONS.register(
+                "aneggwithnopowerforfourminuteslives",
+                () -> AwayLabGameTests::anEggWithNoPowerForFourMinutesLives);
+        TEST_FUNCTIONS.register(
                 "thecostofalabwithtwomembers",
                 () -> AwayLineCostGameTests::theCostOfALabWithTwoMembers);
         TEST_FUNCTIONS.register(

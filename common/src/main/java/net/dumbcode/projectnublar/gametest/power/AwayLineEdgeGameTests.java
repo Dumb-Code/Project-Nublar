@@ -79,9 +79,6 @@ public final class AwayLineEdgeGameTests {
 
     private static final int LONG_TWIN_ROW = 12;
 
-    /** Above the roof of the Nether. */
-    private static final int NETHER_Y = 180;
-
     /** The most FE that two generators can be apart when they are one tick apart. */
     private static final int BASIC_TICK_FE = 200;
 
@@ -243,7 +240,11 @@ public final class AwayLineEdgeGameTests {
                 .thenSucceed();
     }
 
-    private static void assertStands(GameTestHelper helper, Lab lab, int progress, int storedFe) {
+    /**
+     * Fails unless the generator's chunk is away and the Processor waits for it: it holds this work
+     * and this charge, is lit, does not say "No power", and its bar stands.
+     */
+    static void assertStands(GameTestHelper helper, Lab lab, int progress, int storedFe) {
         lab.assertNotLoaded(0);
         assertVerdict(helper, lab.machine(0), Verdict.WAIT);
         ProcessorBlockEntity processor = lab.processor();
@@ -454,7 +455,8 @@ public final class AwayLineEdgeGameTests {
         return incubator.tasks().getFirst().progressTicks();
     }
 
-    private static int eggStall(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    /** Returns the ticks in a row in which the egg of the first place did not incubate. */
+    static int eggStall(GameTestHelper helper, IncubatorBlockEntity incubator) {
         return IncubatorFixtures.count(helper, incubator, 0, "stall");
     }
 
@@ -1141,7 +1143,7 @@ public final class AwayLineEdgeGameTests {
                 AwayLineFixtures.compact(
                         helper,
                         nether,
-                        chunk.getBlockAt(8, NETHER_Y, 8),
+                        chunk.getBlockAt(8, AwayLineFixtures.NETHER_Y, 8),
                         BlockInit.CREATIVE_GENERATOR.get());
         int[] atStart = new int[2];
         // Another test counts on a Nether with no other lab, also when this one is red.
@@ -1213,7 +1215,8 @@ public final class AwayLineEdgeGameTests {
         };
     }
 
-    private static ServerLevel nether(GameTestHelper helper) {
+    /** Returns the Nether of the test's server. */
+    static ServerLevel nether(GameTestHelper helper) {
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         helper.assertTrue(nether != null, "the server has no Nether");
         return nether;
@@ -1326,7 +1329,7 @@ public final class AwayLineEdgeGameTests {
         nether.getChunk(chunk.x(), chunk.z());
         List<Lab> labs = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            BlockPos master = chunk.getBlockAt(2 + i % 4 * 4, NETHER_Y, i / 4 * 3);
+            BlockPos master = chunk.getBlockAt(2 + i % 4 * 4, AwayLineFixtures.NETHER_Y, i / 4 * 3);
             Lab lab =
                     AwayLineFixtures.compact(
                             helper, nether, master, BlockInit.BASIC_GENERATOR.get());

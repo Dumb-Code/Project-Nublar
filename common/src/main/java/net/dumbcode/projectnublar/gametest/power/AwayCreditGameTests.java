@@ -375,7 +375,8 @@ public final class AwayCreditGameTests {
                         }));
     }
 
-    private static void fillOutputs(ProcessorBlockEntity processor, int from) {
+    /** Fills the output slots with stone, from the slot with this number on. */
+    static void fillOutputs(ProcessorBlockEntity processor, int from) {
         for (int i = from; i < ProcessorBlockEntity.OUTPUT_SLOT_COUNT; i++) {
             processor.setItem(
                     ProcessorBlockEntity.OUTPUT_SLOT_START + i, new ItemStack(Items.STONE, 64));

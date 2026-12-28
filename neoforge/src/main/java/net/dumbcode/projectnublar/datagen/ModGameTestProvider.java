@@ -201,6 +201,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             environment("away_credit");
 
     /**
+     * The shared environment of the tests of two equal labs. They last half an hour of game time
+     * each, so they run side by side, and no other test waits for them.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> AWAY_LAB =
+            environment("away_lab");
+
+    /** The time limit of a test of two equal labs: 42,000 ticks and what the chunks need. */
+    private static final int AWAY_LAB_TICKS = 44_000;
+
+    /**
      * The environments of the tests of the time away ({@link AwayReplayTestEnvironment}). A test
      * that sets the budget of a tick, or measures one, has one of its own; one that is in {@link
      * #CONFIG_ENVIRONMENTS} or {@link #SERVER_CONFIG_ENVIRONMENTS} too also gets its config value.
@@ -208,6 +218,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> AWAY_REPLAY_ENVIRONMENTS =
             Set.of(AWAY_REPLAY,
                     AWAY_CREDIT,
+                    AWAY_LAB,
                     environment("asettlementtakesslices"),
                     environment("twentylinestaketurns"),
                     environment("alinethatcostsmorethanthebudgetstillsettles"),
@@ -3515,6 +3526,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             creditTest("aheldsequencestaysheldwhenitsoutputwasemptied", 4000),
             creditTest("aswappeddrivehasnocredit", 4000),
             creditTest("aprinterwhoseeggwastakenprintsnothingofthepast", 4000),
+            awayLabTest("alabthatwasawayendsasalabthatstayed"),
+            awayLabTest("withafulloutputthelabstopsasaloadedlab"),
+            awayLabTest("thegeneratorchunkloadsfiveminuteslater"),
+            awayLabTest("tentripsofthreeminutesequaloneofthirty"),
+            awayLabTest("asaveinthemiddlechangesnothing"),
+            awayLabTest("aneggwithnopowerforsixminutesisdead"),
+            awayLabTest("aneggwithnopowerforfourminuteslives"),
             configuredMachineTest("thecostofalabwithtwomembers", 200),
             configuredMachineTest("thecostofanincubatorwithnineeggs", 200),
             configuredMachineTest("thecostofalineofthirtymembers", 200),
@@ -5203,6 +5221,21 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
     private static TestEntry machineTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
                 true);
+    }
+
+    /** A required machine test in the shared environment {@link #AWAY_REPLAY}. */
+    private static TestEntry awayTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, AWAY_REPLAY, true);
+    }
+
+    /** A required machine test in the shared environment {@link #AWAY_CREDIT}. */
+    private static TestEntry creditTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, AWAY_CREDIT, true);
+    }
+
+    /** A required test of two equal labs in the shared environment {@link #AWAY_LAB}. */
+    private static TestEntry awayLabTest(String id) {
+        return new TestEntry(id, HerdGameTests.ARENA, AWAY_LAB_TICKS, AWAY_LAB, true);
     }
 
     /** A required machine test with its own config batch named after the test. */
