@@ -885,9 +885,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return playedSounds.getInt(IncubatorSounds.EGG_DIES_ID);
     }
 
-    /** Returns the number of arm move events that this Incubator played. */
-    public int armMoveSounds() {
-        return playedSounds.getInt(IncubatorSounds.ARM_MOVE_ID);
+    /**
+     * Returns how often this Incubator played one of the four events of its arm.
+     *
+     * @param event the id of the event in {@link IncubatorSounds}
+     */
+    public int armSounds(Identifier event) {
+        return playedSounds.getInt(event);
     }
 
     /** Returns the number of lid opening events that this Incubator played. */

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block.entity;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.NO_PLACE;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
@@ -15,13 +16,16 @@ import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.registry.SoundInit;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The arm of one Incubator. On the server it lays each egg down in a new direction after a time of
  * incubation, with another face up: first the egg that waited longest, then each other egg that is
  * due, then it goes back to rest. It keeps one {@link ArmEvent}, and {@link ArmTimeline} gives the
- * pose of any game time from it. On a client it holds only the event of the last sync.
+ * pose of any game time from it. Each phase of a move is heard once, in its first tick. On a client
+ * it holds only the event of the last sync.
  */
 final class IncubatorArm {
     private static final float FULL_TURN_DEGREES = 360;
@@ -108,6 +112,28 @@ final class IncubatorArm {
         if (atRest() && gameTime >= searchFrom) {
             startTurn(gameTime, advancedMask, 0);
         }
+        playPhaseStart(gameTime);
+    }
+
+    /**
+     * Plays the sound of a phase that begins in this tick. The event tells it, so a phase that was
+     * over before a load, or before a first turn under a lifted lid began, stays silent.
+     */
+    private void playPhaseStart(long gameTime) {
+        ArmTimeline.Phase phase = ArmTimeline.phaseAt(event, gameTime);
+        if (phase != ArmTimeline.phaseAt(event, gameTime - 1)) {
+            incubator.playStateSound(soundOf(phase));
+        }
+    }
+
+    private static @Nullable Supplier<SoundEvent> soundOf(ArmTimeline.Phase phase) {
+        return switch (phase) {
+            case SWING, SWING_BACK -> SoundInit.INCUBATOR_ARM_SWING;
+            case REACH, FOLD -> SoundInit.INCUBATOR_ARM_REACH;
+            case GRIP, RELEASE -> SoundInit.INCUBATOR_ARM_GRIP;
+            case TURN -> SoundInit.INCUBATOR_ARM_TURN;
+            case LID, SETTLE, DOWN, LIFT, OVER -> null;
+        };
     }
 
     /**
@@ -198,11 +224,10 @@ final class IncubatorArm {
         begin(event.startReturn(gameTime, handAt(gameTime), movedEgg));
     }
 
-    /** Starts a turn or a return, which is heard once. */
+    /** Starts a turn or a return. */
     private void begin(ArmEvent next) {
         event = next;
         incubator.poseChanged();
-        incubator.playStateSound(SoundInit.INCUBATOR_ARM_MOVE);
     }
 
     /** Returns where the claw is in this tick, by the event that still runs. */

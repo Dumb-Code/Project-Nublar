@@ -1122,7 +1122,10 @@ public class ModLangProvider extends LanguageProvider {
         add("subtitles.projectnublar.block.incubator.egg_placed", "Egg placed");
         add("subtitles.projectnublar.block.incubator.egg_done", "Egg is ready");
         add("subtitles.projectnublar.block.incubator.egg_dies", "Egg dies");
-        add("subtitles.projectnublar.block.incubator.arm_move", "Incubator arm moves");
+        add("subtitles.projectnublar.block.incubator.arm_swing", "Incubator arm swings");
+        add("subtitles.projectnublar.block.incubator.arm_reach", "Incubator arm reaches");
+        add("subtitles.projectnublar.block.incubator.arm_grip", "Incubator claw moves");
+        add("subtitles.projectnublar.block.incubator.arm_turn", "Incubator arm turns egg");
         add("subtitles.projectnublar.block.incubator.lid_open", "Incubator lid opens");
         add("subtitles.projectnublar.block.incubator.lid_close", "Incubator lid closes");
         add("subtitles.projectnublar.block.incubator.power_down", "Incubator powers down");

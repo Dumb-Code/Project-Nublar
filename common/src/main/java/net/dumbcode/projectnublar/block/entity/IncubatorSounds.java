@@ -20,8 +20,17 @@ public final class IncubatorSounds {
     /** An egg dies, at the end of its incubation or because it stalled too long. */
     public static final Identifier EGG_DIES_ID = id("egg_dies");
 
-    /** The arm goes to an egg, to the next egg or back. */
-    public static final Identifier ARM_MOVE_ID = id("arm_move");
+    /** The folded arm turns to an egg or back to its place. */
+    public static final Identifier ARM_SWING_ID = id("arm_swing");
+
+    /** The arm reaches out to an egg, goes across to the next one or folds. */
+    public static final Identifier ARM_REACH_ID = id("arm_reach");
+
+    /** The claw closes on an egg or opens again. */
+    public static final Identifier ARM_GRIP_ID = id("arm_grip");
+
+    /** The claw turns an egg. */
+    public static final Identifier ARM_TURN_ID = id("arm_turn");
 
     /** The lid goes up for a viewer or for the arm. */
     public static final Identifier LID_OPEN_ID = id("lid_open");

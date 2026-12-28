@@ -327,11 +327,32 @@
     "sounds": ["projectnublar:block/incubator/egg_dies"]
   },
 
-  "block.incubator.arm_move":
+  "block.incubator.arm_swing":
   {
     "category": "block",
-    "subtitle": "subtitles.projectnublar.block.incubator.arm_move",
+    "subtitle": "subtitles.projectnublar.block.incubator.arm_swing",
     "sounds": ["projectnublar:block/incubator/arm_move"]
+  },
+
+  "block.incubator.arm_reach":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.arm_reach",
+    "sounds": []
+  },
+
+  "block.incubator.arm_grip":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.arm_grip",
+    "sounds": []
+  },
+
+  "block.incubator.arm_turn":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.arm_turn",
+    "sounds": []
   },
 
   "block.incubator.lid_open":

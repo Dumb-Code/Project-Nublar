@@ -15,6 +15,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fill
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBuffer;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.halfTurnsInPlace;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.offerEgg;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.open;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.place;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.plantMatter;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.powered;
@@ -38,6 +39,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorSounds;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
@@ -51,6 +53,7 @@ import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -800,6 +803,101 @@ public final class IncubatorArmGameTests {
                         () ->
                                 helper.assertValueEqual(
                                         incubator.armEvent().place(), 1, "the turn with power"))
+                .thenSucceed();
+    }
+
+    // The sounds.
+
+    /** One sound of the arm and the tick in which it played. */
+    private record ArmSound(Identifier event, long tick) {}
+
+    /** Returns a list that gets each sound of the arm from now on, with its game tick. */
+    private static List<ArmSound> recordSounds(
+            GameTestHelper helper, IncubatorBlockEntity incubator) {
+        var events =
+                List.of(
+                        IncubatorSounds.ARM_SWING_ID,
+                        IncubatorSounds.ARM_REACH_ID,
+                        IncubatorSounds.ARM_GRIP_ID,
+                        IncubatorSounds.ARM_TURN_ID);
+        int[] counts = new int[events.size()];
+        List<ArmSound> heard = new ArrayList<>();
+        helper.onEachTick(() -> {
+            for (int i = 0; i < counts.length; i++) {
+                int count = incubator.armSounds(events.get(i));
+                for (; counts[i] < count; counts[i]++) {
+                    heard.add(new ArmSound(events.get(i), now(helper)));
+                }
+            }
+        });
+        return heard;
+    }
+
+    /** Checks all sounds of the arm, each with its ticks from the start of the first turn. */
+    private static void assertSounds(
+            GameTestHelper helper, List<ArmSound> heard, long start, ArmSound... expected) {
+        List<ArmSound> fromStart = new ArrayList<>();
+        for (ArmSound sound : heard) {
+            fromStart.add(new ArmSound(sound.event(), sound.tick() - start));
+        }
+        helper.assertValueEqual(fromStart, List.of(expected), "the sounds of the arm");
+    }
+
+    /** The first turn takes 155 ticks, the next one 110, and then the arm goes back. */
+    public static void eachPhaseSoundsOnceAtItsFirstTick(GameTestHelper helper) {
+        var incubator = withEggs(helper, MASTER, DUE + 1, DUE);
+        var heard = recordSounds(helper, incubator);
+        long[] start = new long[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 0))
+                .thenExecute(() -> start[0] = incubator.armEvent().startGameTime())
+                .thenWaitUntil(() -> reach(helper, incubator, RETURN, 2, 0))
+                .thenWaitUntil(() -> assertRests(helper, incubator))
+                .thenExecute(() ->
+                        assertSounds(
+                                helper,
+                                heard,
+                                start[0],
+                                new ArmSound(IncubatorSounds.ARM_SWING_ID, 20),
+                                new ArmSound(IncubatorSounds.ARM_REACH_ID, 55),
+                                new ArmSound(IncubatorSounds.ARM_GRIP_ID, 85),
+                                new ArmSound(IncubatorSounds.ARM_TURN_ID, 95),
+                                new ArmSound(IncubatorSounds.ARM_GRIP_ID, 145),
+                                new ArmSound(IncubatorSounds.ARM_REACH_ID, 165),
+                                new ArmSound(IncubatorSounds.ARM_GRIP_ID, 195),
+                                new ArmSound(IncubatorSounds.ARM_TURN_ID, 205),
+                                new ArmSound(IncubatorSounds.ARM_GRIP_ID, 255),
+                                new ArmSound(IncubatorSounds.ARM_REACH_ID, 275),
+                                new ArmSound(IncubatorSounds.ARM_SWING_ID, 295)))
+                .thenSucceed();
+    }
+
+    /** The screen holds the lid up, so the turn starts 20 ticks in the past, with its swing. */
+    public static void aTurnThatStartsWithTheLidUpPlaysNoPastSound(GameTestHelper helper) {
+        var incubator = withEggs(helper, MASTER, DUE - 40);
+        var heard = recordSounds(helper, incubator);
+        long[] start = new long[1];
+        open(helper, makeMenuPlayer(helper, MASTER), MASTER);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 0))
+                .thenExecute(() -> {
+                    start[0] = incubator.armEvent().startGameTime();
+                    helper.assertValueEqual(now(helper) - start[0], 20L, "the turn's age");
+                })
+                .thenWaitUntil(() -> reach(helper, incubator, RETURN, 1, 0))
+                .thenWaitUntil(() -> assertRests(helper, incubator))
+                .thenExecute(() ->
+                        assertSounds(
+                                helper,
+                                heard,
+                                start[0],
+                                new ArmSound(IncubatorSounds.ARM_SWING_ID, 20),
+                                new ArmSound(IncubatorSounds.ARM_REACH_ID, 55),
+                                new ArmSound(IncubatorSounds.ARM_GRIP_ID, 85),
+                                new ArmSound(IncubatorSounds.ARM_TURN_ID, 95),
+                                new ArmSound(IncubatorSounds.ARM_GRIP_ID, 145),
+                                new ArmSound(IncubatorSounds.ARM_REACH_ID, 165),
+                                new ArmSound(IncubatorSounds.ARM_SWING_ID, 185)))
                 .thenSucceed();
     }
 

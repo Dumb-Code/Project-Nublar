@@ -131,6 +131,45 @@ public final class ArmTimeline {
         return (float) (rest + Math.copySign(Math.max(0, Math.abs(distance) - travel), distance));
     }
 
+    /** One part of a move of the arm. */
+    public enum Phase {
+        /** The arm waits for the lid. */
+        LID,
+
+        /** The folded arm turns to the side of the egg. */
+        SWING,
+
+        /** The arm shakes after it turned. */
+        SETTLE,
+
+        /** The claw goes to the place above the egg, from the folded arm or from the last egg. */
+        REACH,
+
+        /** The claw goes down to the egg. */
+        DOWN,
+
+        /** The claw closes on the egg. */
+        GRIP,
+
+        /** The claw turns the egg. */
+        TURN,
+
+        /** The claw opens again. */
+        RELEASE,
+
+        /** The claw goes up from the egg. */
+        LIFT,
+
+        /** The arm folds on its way back. */
+        FOLD,
+
+        /** The folded arm turns back to its place beside the lid. */
+        SWING_BACK,
+
+        /** The arm does not move. */
+        OVER
+    }
+
     /** The direction and height of one egg in a frame. Reuse one per egg on the render thread. */
     public static final class EggLean {
         private double side;
@@ -193,6 +232,58 @@ public final class ArmTimeline {
             case TURN -> ticks >= (isFirst(event) ? FIRST_TURN_TICKS : CHAIN_TURN_TICKS);
             case RETURN -> ticks >= RETURN_TICKS;
         };
+    }
+
+    /**
+     * Returns what the arm does in this tick. A time before the start counts as the start. An arm
+     * at rest and a move whose ticks are all done are {@link Phase#OVER}.
+     */
+    public static Phase phaseAt(ArmEvent event, long gameTime) {
+        if (event.kind() == ArmEvent.Kind.REST || over(event, gameTime)) {
+            return Phase.OVER;
+        }
+        long ticks = gameTime - event.startGameTime();
+        if (event.kind() == ArmEvent.Kind.RETURN) {
+            return returnPhase(ticks);
+        }
+        long ticksFromDown = ticks - downStart(event);
+        if (ticksFromDown >= 0) {
+            return eggPhase(ticksFromDown);
+        }
+        if (isFirst(event)) {
+            return firstPhase(ticks);
+        }
+        return ticks < LIFT ? Phase.LIFT : Phase.REACH;
+    }
+
+    private static Phase firstPhase(long ticks) {
+        if (ticks < LID) {
+            return Phase.LID;
+        }
+        if (ticks < LID + YAW) {
+            return Phase.SWING;
+        }
+        return ticks < LID + YAW + SETTLE ? Phase.SETTLE : Phase.REACH;
+    }
+
+    private static Phase eggPhase(long ticksFromDown) {
+        if (ticksFromDown < DOWN) {
+            return Phase.DOWN;
+        }
+        if (ticksFromDown < DOWN + GRIP) {
+            return Phase.GRIP;
+        }
+        return ticksFromDown < DOWN + GRIP + SPIN ? Phase.TURN : Phase.RELEASE;
+    }
+
+    private static Phase returnPhase(long ticks) {
+        if (ticks < LIFT) {
+            return Phase.LIFT;
+        }
+        if (ticks < LIFT + REACH) {
+            return Phase.FOLD;
+        }
+        return ticks < LIFT + REACH + YAW ? Phase.SWING_BACK : Phase.SETTLE;
     }
 
     /** Returns whether the arm needs the lid up at this tick. */

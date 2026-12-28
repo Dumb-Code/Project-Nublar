@@ -786,7 +786,10 @@ public final class IncubatorGameTests {
         heard.put("egg_placed", incubator.eggPlacedSounds());
         heard.put("egg_done", incubator.eggDoneSounds());
         heard.put("egg_dies", incubator.eggDiesSounds());
-        heard.put("arm_move", incubator.armMoveSounds());
+        heard.put("arm_swing", incubator.armSounds(IncubatorSounds.ARM_SWING_ID));
+        heard.put("arm_reach", incubator.armSounds(IncubatorSounds.ARM_REACH_ID));
+        heard.put("arm_grip", incubator.armSounds(IncubatorSounds.ARM_GRIP_ID));
+        heard.put("arm_turn", incubator.armSounds(IncubatorSounds.ARM_TURN_ID));
         heard.put("lid_open", incubator.lidOpenSounds());
         heard.put("lid_close", incubator.lidCloseSounds());
         heard.put("power_down", incubator.powerDownSounds());
@@ -795,7 +798,7 @@ public final class IncubatorGameTests {
     }
 
     /**
-     * Checks the sounds since the last check: these, each one time, and no other.
+     * Checks the sounds since the last check: these, each as often as it is named, and no other.
      *
      * @param heard the count of each sound up to the last check; the new ones are added
      */
@@ -896,7 +899,7 @@ public final class IncubatorGameTests {
                 .thenSucceed();
     }
 
-    /** Two turns and the return are heard one time each, and so are the two ways of the lid. */
+    /** The phases of two turns and the return are heard once each, and the lid's two ways too. */
     public static void eachMoveOfTheIncubatorArmIsHeardOnce(GameTestHelper helper) {
         var incubator = withEggs(helper, MASTER, DUE - 20, DUE - 21);
         Map<String, Integer> heard = new HashMap<>();
@@ -911,12 +914,31 @@ public final class IncubatorGameTests {
                                 heard,
                                 "in the first turn",
                                 "lid_open",
-                                "arm_move"))
-                .thenWaitUntil(() -> reach(helper, incubator, TURN, 2, 100))
-                .thenExecute(
-                        () -> assertNew(helper, incubator, heard, "in the second turn", "arm_move"))
+                                "arm_swing",
+                                "arm_reach",
+                                "arm_grip",
+                                "arm_turn"))
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 2, 90))
+                .thenExecute(() ->
+                        assertNew(
+                                helper,
+                                incubator,
+                                heard,
+                                "up to the second turn of an egg",
+                                "arm_grip",
+                                "arm_reach",
+                                "arm_grip",
+                                "arm_turn"))
                 .thenWaitUntil(() -> reach(helper, incubator, RETURN, 2, 45))
-                .thenExecute(() -> assertNew(helper, incubator, heard, "in the return", "arm_move"))
+                .thenExecute(() ->
+                        assertNew(
+                                helper,
+                                incubator,
+                                heard,
+                                "up to the way back",
+                                "arm_grip",
+                                "arm_reach",
+                                "arm_swing"))
                 .thenWaitUntil(() -> assertRests(helper, incubator))
                 .thenExecuteAfter(
                         20,
@@ -924,7 +946,10 @@ public final class IncubatorGameTests {
                 .thenSucceed();
     }
 
-    /** One lid is up for a turn. The other was up for a screen that nobody looks at any more. */
+    /**
+     * One lid is up for a turn. The other was up for a screen that nobody looks at any more. The
+     * loaded arm plays only the phases that it still begins.
+     */
     public static void aReloadedIncubatorWithAnOpenLidPlaysNoLidSound(GameTestHelper helper) {
         var turning = new IncubatorBlockEntity[] {withEggs(helper, MASTER, DUE)};
         var watched = new IncubatorBlockEntity[] {withEggs(helper, SECOND, 0)};
@@ -950,7 +975,12 @@ public final class IncubatorGameTests {
                         assertHeard(
                                 helper,
                                 turning[0],
-                                Map.of("arm_move", 1, "lid_close", 1),
+                                Map.of(
+                                        "arm_grip", 2,
+                                        "arm_turn", 1,
+                                        "arm_reach", 1,
+                                        "arm_swing", 1,
+                                        "lid_close", 1),
                                 "after the return"))
                 .thenSucceed();
     }
@@ -984,8 +1014,9 @@ public final class IncubatorGameTests {
 
     /**
      * A structure file can bring an Incubator from a world with a later game time, so its turn
-     * starts only in the future. The arm rests then, and with power the turn starts again. That
-     * turn is heard, and the lid is not: the first check after a load plays no lid sound.
+     * starts only in the future. The arm rests then, and with power the turn starts again. The
+     * swing of that turn is heard, and the lid is not: the first check after a load plays no lid
+     * sound.
      */
     public static void aTurnFromAWorldWithALaterGameTimeStartsAgain(GameTestHelper helper) {
         var powered = withEggs(helper, MASTER, DUE);
@@ -998,8 +1029,8 @@ public final class IncubatorGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, dark, TURN, 1, 40))
                 .thenExecute(() -> {
-                    assertNew(helper, powered, heard, "before", "start", "arm_move");
-                    assertNew(helper, dark, heardInTheDark, "before", "start", "arm_move");
+                    assertNew(helper, powered, heard, "before", "start", "arm_swing");
+                    assertNew(helper, dark, heardInTheDark, "before", "start", "arm_swing");
                     wait[0] = count(helper, dark, 0, "turn_wait");
                     dark.getEnergyStorage().setEnergy(0);
                     startInTheFuture(helper, dark);
@@ -1017,9 +1048,12 @@ public final class IncubatorGameTests {
                                     powered.armEvent().startGameTime(), now(helper), "the start");
                             assertSpin(helper, powered, 0, 0);
                             helper.assertTrue(powered.lid().up(), "the lid is down in a turn");
-                            assertNew(helper, powered, heard, "of the new turn", "arm_move");
+                            assertNew(helper, powered, heard, "at the start of the new turn");
                             assertNew(helper, dark, heardInTheDark, "of the resting arm");
                         })
+                .thenWaitUntil(() -> reach(helper, powered, TURN, 1, 40))
+                .thenExecute(
+                        () -> assertNew(helper, powered, heard, "of the new turn", "arm_swing"))
                 .thenWaitUntil(() -> reach(helper, powered, RETURN, 1, 0))
                 .thenExecute(() -> {
                     assertSpin(helper, powered, 0, 180);

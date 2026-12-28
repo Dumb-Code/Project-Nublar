@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
@@ -613,6 +614,61 @@ class ArmTimelineTest {
         assertEquals(EGG.x(), frame(BACK, START - 1, 0.5F).x);
         assertEquals(EGG.y(), frame(BACK, START - 1, 0.5F).y);
         assertEquals(180, ArmTimeline.eggSpin(SECOND, START - 500, 0), TOLERANCE);
+    }
+
+    @Test
+    void eachTickHasOnePhase() {
+        assertEquals(
+                List.of(
+                        "LID 20",
+                        "SWING 20",
+                        "SETTLE 15",
+                        "REACH 20",
+                        "DOWN 10",
+                        "GRIP 10",
+                        "TURN 50",
+                        "RELEASE 10"),
+                phases(FIRST, ArmTimeline.FIRST_TURN_TICKS));
+        assertEquals(
+                List.of("LIFT 10", "REACH 20", "DOWN 10", "GRIP 10", "TURN 50", "RELEASE 10"),
+                phases(SECOND, ArmTimeline.CHAIN_TURN_TICKS));
+        assertEquals(
+                List.of("LIFT 10", "FOLD 20", "SWING_BACK 20", "SETTLE 15"),
+                phases(BACK, ArmTimeline.RETURN_TICKS));
+        assertEquals(ArmTimeline.Phase.OVER, ArmTimeline.phaseAt(ArmEvent.AT_REST, START));
+        assertEquals(ArmTimeline.Phase.LID, ArmTimeline.phaseAt(FIRST, START - 1));
+    }
+
+    /** Returns each phase of a move with its number of ticks. The tick after them is over. */
+    private static List<String> phases(ArmEvent event, int ticks) {
+        List<String> phases = new ArrayList<>();
+        ArmTimeline.Phase phase = ArmTimeline.phaseAt(event, START);
+        int began = 0;
+        for (int tick = 1; tick <= ticks; tick++) {
+            ArmTimeline.Phase next = ArmTimeline.phaseAt(event, START + tick);
+            if (next != phase) {
+                phases.add(phase + " " + (tick - began));
+                phase = next;
+                began = tick;
+            }
+        }
+        assertEquals(ArmTimeline.Phase.OVER, phase, "after " + ticks + " ticks");
+        return phases;
+    }
+
+    /** The server starts the turn earlier by the ticks that the lid has lifted already. */
+    @Test
+    void aFirstTurnUnderALiftedLidStartsPastTheLidPhase() {
+        ArmEvent lifted = firstTurnFrom(START - LidLift.TICKS);
+        assertEquals(ArmTimeline.Phase.LID, ArmTimeline.phaseAt(lifted, START - 1));
+        assertEquals(ArmTimeline.Phase.SWING, ArmTimeline.phaseAt(lifted, START));
+        ArmEvent lifting = firstTurnFrom(START - 8);
+        assertEquals(ArmTimeline.Phase.LID, ArmTimeline.phaseAt(lifting, START + 11));
+        assertEquals(ArmTimeline.Phase.SWING, ArmTimeline.phaseAt(lifting, START + 12));
+    }
+
+    private static ArmEvent firstTurnFrom(long startGameTime) {
+        return new ArmEvent(ArmEvent.Kind.TURN, 4, startGameTime, 1, HandPose.REST, EGG, 20, 0, 0);
     }
 
     @Test
