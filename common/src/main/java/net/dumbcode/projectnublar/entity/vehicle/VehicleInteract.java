@@ -23,6 +23,9 @@ public final class VehicleInteract {
     /** A packet rounds the clicked place, but by less than this, in blocks. */
     private static final double ROUNDING = 0.01;
 
+    /** The first section of the truck that is its deck; the ones before it are the cab. */
+    private static final int FIRST_DECK_SECTION = 4;
+
     private VehicleInteract() {
         throw new AssertionError("No instances");
     }
@@ -34,8 +37,9 @@ public final class VehicleInteract {
      * <p>A part, the Wrench and a dye end the click also when they change nothing. Else the game
      * would go on to the other hand, and an empty one gets in.
      *
-     * <p>The place comes from the player's client. One beside the clicked entity does nothing: else
-     * a changed client could put a wheel on at the far end of a truck.
+     * <p>The place comes from the player's client. One that is neither on the clicked box nor on
+     * the drawn body at that section ({@link VehicleAim}) does nothing: else a changed client could
+     * put a wheel on at the far end of a truck.
      *
      * @param vehicle the vehicle
      * @param clicked what the player has clicked: the vehicle itself or one of its sections
@@ -50,13 +54,15 @@ public final class VehicleInteract {
             Player player,
             InteractionHand hand,
             Vec3 location) {
-        if (vehicle.isRemoved()
-                || player.getVehicle() == vehicle
-                || !isOn(location, clicked.getBbWidth())) {
+        if (vehicle.isRemoved() || player.getVehicle() == vehicle) {
+            return InteractionResult.PASS;
+        }
+        Vec3 place = clicked.position().add(location);
+        if (!isOn(location, clicked.getBbWidth())
+                && !VehicleAim.isOnTheBody(vehicle, clicked, place)) {
             return InteractionResult.PASS;
         }
 
-        Vec3 place = clicked.position().add(location);
         ItemStack held = player.getItemInHand(hand);
         if (held.getItem() instanceof VehiclePartItem item) {
             Vec3 way = place.subtract(vehicle.position());
@@ -85,7 +91,7 @@ public final class VehicleInteract {
             return InteractionResult.SUCCESS;
         }
         if (player.isSecondaryUseActive()) {
-            return takesDiscOut(vehicle, player, hand)
+            return !isOnTheDeck(vehicle, clicked) && takesDiscOut(vehicle, player, hand)
                     ? InteractionResult.SUCCESS
                     : openGoods(vehicle, player);
         }
@@ -320,6 +326,13 @@ public final class VehicleInteract {
         }
         Vec3 look = click.getClickLocation().subtract(player.getEyePosition());
         return DyeTarget.seatOverTheBoxes(player, look) != null;
+    }
+
+    /** Returns whether a click is on the deck of a truck: there it is for the goods alone. */
+    private static boolean isOnTheDeck(VehicleEntity vehicle, Entity clicked) {
+        return vehicle.kind() == VehicleKind.TRUCK
+                && clicked instanceof VehicleSectionEntity section
+                && section.index() >= FIRST_DECK_SECTION;
     }
 
     /** An empty main hand takes the disc out of the radio, before it opens the goods. */

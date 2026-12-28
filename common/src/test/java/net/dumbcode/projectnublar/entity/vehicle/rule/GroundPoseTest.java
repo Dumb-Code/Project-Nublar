@@ -216,6 +216,20 @@ class GroundPoseTest {
         assertThrows(IllegalArgumentException.class, () -> solveJeep(pose, (forward, left) -> 0.0));
     }
 
+    /** With no ground a pose keeps its last tilt, and that can be the one of another car. */
+    @Test
+    void aPoseThatIsSetLevelHoldsNothingOfTheCarBefore() {
+        GroundPose pose = jeep((forward, left) -> 0.5 * forward - 0.2 * left - 1.0);
+        solveJeep(pose, (forward, left) -> NO_GROUND);
+        assertTrue(pose.pitchDegrees() > 20.0 && pose.chassisHeight() < -0.5, "it kept its tilt");
+
+        pose.setLevel();
+        solveJeep(pose, (forward, left) -> NO_GROUND);
+        assertEquals(0.0, pose.pitchDegrees());
+        assertEquals(0.0, pose.rollDegrees());
+        assertEquals(0.0, pose.chassisHeight());
+    }
+
     /** Where the renderer draws the foot of a wheel: rolled, then pitched, about the pivot. */
     private static double drawnHeight(GroundPose pose, double forward, double left, int wheel) {
         double pitch = Math.toRadians(pose.pitchDegrees());

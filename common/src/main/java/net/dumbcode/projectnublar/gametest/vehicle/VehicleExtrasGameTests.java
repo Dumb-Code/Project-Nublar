@@ -15,10 +15,11 @@ import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.jeepWithDriver;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleWinchGameTests.press;
 
-import net.dumbcode.projectnublar.entity.vehicle.TruckEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -32,6 +33,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -47,6 +49,12 @@ public final class VehicleExtrasGameTests {
     private static final Vec3 BESIDE = new Vec3(18.5, 1.0, 12.5);
 
     private static final int OPEN = 3;
+
+    /** The sections of the truck up to this one are its cab, and the deck begins with the next. */
+    private static final int LAST_CAB_SECTION = 3;
+
+    /** The middle of the piece that both of them cover, in blocks ahead of the truck's place. */
+    private static final double BORDER_FORWARD = -1.89;
 
     /** The test song: half a second, and the pause of one second that vanilla adds. */
     private static final int SONG_TICKS = 30;
@@ -148,26 +156,112 @@ public final class VehicleExtrasGameTests {
                 .thenSucceed();
     }
 
-    public static void sneakAndAnEmptyHandTakeTheDiscOutBeforeTheGoodsOpen(GameTestHelper helper) {
-        VehicleEntity truck =
-                VehicleTestRig.built(helper, VehicleKind.TRUCK, new BlockPos(12, 1, 14), SOUTH);
-        VehicleTestRig.Connected guest = VehicleTestRig.connectedPlayer(helper, MIDDLE);
-        ServerPlayer player = guest.player();
-        player.setPos(helper.absoluteVec(BESIDE));
-        putIn(player, truck, new ItemStack(Items.MUSIC_DISC_CAT));
-        player.setShiftKeyDown(true);
-        click(player, truck);
-        helper.assertTrue(player.getMainHandItem().is(Items.MUSIC_DISC_CAT), "no disc in his hand");
-        helper.assertTrue(truck.disc().isEmpty(), "the disc is still in");
-        helper.assertFalse(truck.flag(VehicleEntity.RADIO_ON), "the radio plays on");
-        helper.assertTrue(player.containerMenu == player.inventoryMenu, "the goods opened");
+    // ---- The disc and the goods of a truck (D1203) ----
 
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        click(player, truck);
-        helper.assertTrue(player.containerMenu != player.inventoryMenu, "the goods stay shut");
-        player.closeContainer();
-        helper.assertTrue(truck instanceof TruckEntity && truck.disc().isEmpty(), "a second disc");
+    public static void sneakAndAnEmptyHandOnTheCabTakeTheDiscOut(GameTestHelper helper) {
+        VehicleEntity truck = truckWithDisc(helper);
+        for (Entity clicked : new Entity[] {truck.section(LAST_CAB_SECTION), truck}) {
+            ServerPlayer player = sneaking(helper);
+            clickBehindTheCab(player, truck, clicked);
+            helper.assertTrue(
+                    player.getMainHandItem().is(Items.MUSIC_DISC_CAT), "no disc in his hand");
+            helper.assertTrue(truck.disc().isEmpty(), "the disc is still in");
+            helper.assertFalse(truck.flag(VehicleEntity.RADIO_ON), "the radio plays on");
+            assertGoodsAreOpen(helper, player, false);
+            putIn(player, truck, new ItemStack(Items.MUSIC_DISC_CAT));
+        }
         helper.succeed();
+    }
+
+    public static void sneakAndAnEmptyHandOnTheDeckOpenTheStorageAndTheDiscStays(
+            GameTestHelper helper) {
+        VehicleEntity truck = truckWithDisc(helper);
+        int last = truck.spec().sections().size() - 1;
+        for (int index : new int[] {LAST_CAB_SECTION + 1, last}) {
+            ServerPlayer player = sneaking(helper);
+            clickBehindTheCab(player, truck, truck.section(index));
+            assertGoodsAreOpen(helper, player, true);
+            player.closeContainer();
+            helper.assertTrue(player.getMainHandItem().isEmpty(), "the disc is in his hand");
+            helper.assertTrue(truck.disc().is(Items.MUSIC_DISC_CAT), "the disc is out");
+            helper.assertTrue(truck.flag(VehicleEntity.RADIO_ON), "the radio is off");
+        }
+        helper.succeed();
+    }
+
+    public static void onTheCabWithNoDiscTheStorageOpens(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper);
+        ServerPlayer player = sneaking(helper);
+        clickBehindTheCab(player, truck, truck.section(LAST_CAB_SECTION));
+        assertGoodsAreOpen(helper, player, true);
+        player.closeContainer();
+        helper.succeed();
+    }
+
+    public static void aDiscInTheHandGoesInFromTheDeck(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper);
+        ServerPlayer player = sneaking(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.MUSIC_DISC_CAT));
+        clickBehindTheCab(player, truck, truck.section(LAST_CAB_SECTION + 1));
+        helper.assertTrue(truck.disc().is(Items.MUSIC_DISC_CAT), "the disc is not in");
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "the disc is still in his hand");
+        assertGoodsAreOpen(helper, player, false);
+        helper.succeed();
+    }
+
+    public static void sneakWithAWrenchOnTheDeckStillTakesAPartOff(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper);
+        ServerPlayer player = sneaking(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VehicleInit.WRENCH.get()));
+        clickBehindTheCab(player, truck, truck.section(LAST_CAB_SECTION + 1));
+        helper.assertFalse(truck.hasPart(truck.spec().seatsBit()), "the seats are still on");
+        assertGoodsAreOpen(helper, player, false);
+        helper.succeed();
+    }
+
+    private static VehicleEntity truck(GameTestHelper helper) {
+        return VehicleTestRig.built(
+                helper, VehicleKind.TRUCK, VehicleBuildGameTests.TRUCK_PLACE, SOUTH);
+    }
+
+    private static VehicleEntity truckWithDisc(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper);
+        putIn(player(helper, BESIDE), truck, new ItemStack(Items.MUSIC_DISC_CAT));
+        return truck;
+    }
+
+    /** A player whose screens open, with an empty hand. */
+    private static ServerPlayer sneaking(GameTestHelper helper) {
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, MIDDLE).player();
+        player.setPos(helper.absoluteVec(BESIDE));
+        player.setShiftKeyDown(true);
+        return player;
+    }
+
+    /**
+     * Clicks where the last sections of the cab and the first ones of the deck lie over each other,
+     * so that only the clicked one tells the two apart; a section farther back in its middle.
+     */
+    private static void clickBehindTheCab(Player player, VehicleEntity truck, Entity clicked) {
+        Vec3 border =
+                truck.position()
+                        .add(
+                                VehicleSpec.offsetX(BORDER_FORWARD, 0.0, SOUTH),
+                                1.0,
+                                VehicleSpec.offsetZ(BORDER_FORWARD, 0.0, SOUTH))
+                        .subtract(clicked.position());
+        boolean isAtTheBorder = Math.abs(border.z) <= clicked.getBbWidth() / 2.0;
+        player.interactOn(
+                clicked,
+                InteractionHand.MAIN_HAND,
+                isAtTheBorder ? border : new Vec3(0.0, 1.0, 0.0));
+    }
+
+    private static void assertGoodsAreOpen(
+            GameTestHelper helper, ServerPlayer player, boolean areOpen) {
+        helper.assertTrue(
+                (player.containerMenu != player.inventoryMenu) == areOpen,
+                areOpen ? "the goods stay shut" : "the goods opened");
     }
 
     /** Five hits, and {@code /kill}; each with the game rule for entity drops off. */

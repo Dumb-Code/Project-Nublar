@@ -91,6 +91,7 @@ public final class VehicleClientInit {
      */
     public static void vehicleTick(VehicleEntity vehicle) {
         VehicleClientState.of(vehicle).tick(vehicle);
+        AimPick.seen(vehicle);
         DeckRide.seen(vehicle);
         HeadlightField.seen(vehicle);
     }

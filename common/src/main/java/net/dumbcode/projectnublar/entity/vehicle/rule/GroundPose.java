@@ -52,6 +52,14 @@ public final class GroundPose {
         wheelOffsets = new double[wheelCount];
     }
 
+    /**
+     * Makes this the pose of a car that stands level, as a new one is, so that it can be reused.
+     */
+    public void setLevel() {
+        setTilt(0.0, 0.0);
+        chassisHeight = 0.0;
+    }
+
     /** The ground around a vehicle, in its own frame. */
     @FunctionalInterface
     public interface Heights {

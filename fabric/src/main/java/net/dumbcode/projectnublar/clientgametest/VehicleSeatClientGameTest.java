@@ -5,7 +5,9 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.leave;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.onField;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.part;
+import static net.dumbcode.projectnublar.clientgametest.VehicleRun.placed;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
+import static net.dumbcode.projectnublar.clientgametest.VehicleRun.word;
 
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.event.entity.CompileEntityRenderStateEvent;
@@ -25,6 +27,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSeats;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -34,11 +37,17 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Scene 2, part 2 (F4.3): what a driver sees on his seat, with the HUD on: his hands on the wheel,
@@ -122,11 +131,18 @@ import org.jetbrains.annotations.Nullable;
  *       behind, from its left, from its right, from above and from below. The Jeep looks as in
  *       {@code f43_build} and has no gap, no line and no flicker at the edge of a door or at the
  *       cut in the sill.
+ *   <li>{@code f115_aim_slope_jeep}, {@code f115_aim_slope_truck}: two whole pictures (F1.15,
+ *       PT43). A Jeep, then a truck, stands nose down on a ramp of slabs, and a player on the ramp
+ *       looks at the driver's door. The crosshair in the middle of the picture lies on the drawn
+ *       door. In code: with one click there he sits behind the wheel.
  * </ul>
  */
 public final class VehicleSeatClientGameTest implements FabricClientGameTest {
     /** The colours of a needle: with roll bars, open and in the truck, and with the soft top. */
     private static final List<Integer> NEEDLE_COLOURS = List.of(0xFFFF6B51, 0xFFFF8060);
+
+    /** The nose of a vehicle on the ramp looks down it. */
+    private static final float WEST = 90;
 
     /** One flat strip. */
     private static final int NEEDLE_CORNERS = 4;
@@ -182,6 +198,24 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
 
     /** So high above the field the parked Jeep stands on barriers, which nobody sees. */
     private static final int BLOCKS_ABOVE_THE_FIELD = 8;
+
+    /**
+     * A box around the door on the driver's side, as the model has it on level ground.
+     *
+     * @param low its lower rear corner on the side of the vehicle: forward, left and up
+     * @param high its upper front corner on the outside
+     */
+    private record Door(Vec3 low, Vec3 high) {}
+
+    private static final Door JEEP_DOOR =
+            new Door(new Vec3(-0.98, 0.94, 0.92), new Vec3(0.38, 1.07, 1.57));
+    private static final Door TRUCK_DOOR =
+            new Door(new Vec3(-0.12, 1.25, 1.85), new Vec3(1.05, 1.70, 2.90));
+
+    /** The ramp of the aim part climbs to the east from here, half a block per block. */
+    private static final int RAMP_X = 30;
+
+    private static final int RAMP_LENGTH = 16;
 
     /** One model with its name in the pictures. */
     private record Model(String name, VehicleKind kind, int variation) {}
@@ -295,6 +329,14 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                 part(scene, "the hook on a log", () -> theListSaysHowToPull(scene));
                 part(scene, "the cost of the instruments", () -> timeTheInstruments(scene));
                 part(scene, "the speed disc", () -> theDiscShowsTheSpeed(scene, sheets.hud));
+                part(
+                        scene,
+                        "the Jeep's door on a slope",
+                        () -> oneClickOnTheDrawnDoorGetsIn(scene, MODELS.get(2), JEEP_DOOR));
+                part(
+                        scene,
+                        "the truck's door on a slope",
+                        () -> oneClickOnTheDrawnDoorGetsIn(scene, MODELS.get(3), TRUCK_DOOR));
                 scene.part("the sheets", () -> sheets.save(scene));
             }
             try (Restore _ = scene.fieldOfView(DOOR_FIELD_OF_VIEW)) {
@@ -885,5 +927,85 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                 .filter(text -> text.chars().allMatch(Character::isDigit))
                 .findFirst()
                 .orElse(null);
+    }
+
+    // ---- The aim on a slope ----
+
+    /**
+     * The nose looks down the ramp, so the solid boxes stand in the air over the drawn body; those
+     * of the truck are out of the player's reach. He aims at the middle of the door as the game
+     * draws it there.
+     */
+    private static void oneClickOnTheDrawnDoorGetsIn(VehicleScene scene, Model model, Door door) {
+        UUID level = placed(scene, model.kind, onField(0, 0), WEST, model.variation);
+        List<Integer> panel = cornersIn(door, scene.drawn(level).model());
+        scene.check(panel.size() >= 4, "The door has only the corners " + panel);
+        scene.discard(level);
+
+        ramp(scene);
+        double x = RAMP_X + 1 + model.kind.spec().nose();
+        double y = rampTop(Mth.floor(x - model.kind.spec().tail()));
+        UUID id = placed(scene, model.kind, new Vec3(x, y, 0.5), WEST, model.variation);
+        scene.context.waitTicks(10);
+        DrawnVehicle drawn = scene.drawn(id);
+        Vec3 sum = Vec3.ZERO;
+        for (int corner : panel) {
+            sum = sum.add(drawn.model().place(corner));
+        }
+        Vec3 aimed = drawn.at().add(sum.scale(1.0 / panel.size()));
+
+        scene.gameMode(GameType.SURVIVAL);
+        scene.input.put(Map.of(0, ItemStack.EMPTY));
+        // In the middle of a slab, so that the next one does not push him.
+        int slab = Mth.floor(aimed.x);
+        scene.stand(new Vec3(slab + 0.5, rampTop(slab), aimed.z + 1.7), aimed);
+        scene.until(
+                "the crosshair is on the drawn door",
+                VehicleWorkshop.AIM_LIMIT_TICKS,
+                client ->
+                        client.hitResult instanceof EntityHitResult hit
+                                && hit.getEntity() instanceof VehicleSectionEntity piece
+                                && piece.parent() == VehicleScene.vehicle(client.level, id));
+        scene.picture("f115_aim_slope_" + word(model.kind));
+        scene.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        scene.input.sync();
+        int seat = scene.onClient(id, car -> car.seatOf(Minecraft.getInstance().player));
+        scene.check(seat == 0, "After one click on the door he sits on seat " + seat);
+
+        leave(scene, id);
+        scene.gameMode(GameType.CREATIVE);
+    }
+
+    /** Returns the corners of a level vehicle that lie in the box of its door. */
+    private static List<Integer> cornersIn(Door door, DrawnVehicle.Pass model) {
+        AABB box = new AABB(door.low, door.high);
+        List<Integer> corners = new ArrayList<>();
+        for (int corner = 0; corner < model.size(); corner++) {
+            if (box.contains(model.forward(corner), model.left(corner), model.up(corner))) {
+                corners.add(corner);
+            }
+        }
+        return corners;
+    }
+
+    private static void ramp(VehicleScene scene) {
+        for (int step = 0; step < RAMP_LENGTH; step++) {
+            int x = RAMP_X + step;
+            int ground = VehicleScene.GROUND_Y;
+            int whole = step / 2;
+            if (whole > 0) {
+                scene.box(
+                        Blocks.STONE.defaultBlockState(), x, ground, -6, x, ground + whole - 1, 6);
+            }
+            if (step % 2 == 1) {
+                int y = ground + whole;
+                scene.box(Blocks.STONE_SLAB.defaultBlockState(), x, y, -6, x, y, 6);
+            }
+        }
+        scene.settle();
+    }
+
+    private static double rampTop(int x) {
+        return VehicleScene.GROUND_Y + (x - RAMP_X) / 2.0;
     }
 }
