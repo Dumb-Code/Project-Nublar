@@ -12,7 +12,8 @@ import net.minecraft.server.level.ServerLevel;
  * The GameTest environment of the tests of the time away ({@code projectnublar:away_replay}). Its
  * setup switches the verdicts and the replay on in every level ({@link
  * PowerNetworkManager#setAwayReplayForTests}); its teardown switches them off again when the batch
- * ends, whether its tests passed, failed, timed out or were stopped,.
+ * ends, whether its tests passed, failed, timed out or were stopped, and puts the replay budget
+ * back.
  *
  * <p>In such a batch a Processor gives no by-product, so no roll decides which slots a run fills.
  */
@@ -49,7 +50,9 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
     @Override
     public void teardown(ServerLevel level, List<Object> weightsAtStart) {
         for (ServerLevel each : level.getServer().getAllLevels()) {
-            PowerNetworkManager.get(each).setAwayReplayForTests(false);
+            PowerNetworkManager manager = PowerNetworkManager.get(each);
+            manager.setAwayReplayForTests(false);
+            manager.setReplayBudgetForTests(PowerNetworkManager.REPLAY_MEMBER_TICKS_PER_LEVEL_TICK);
         }
         for (int i = 0; i < NO_BYPRODUCTS.size(); i++) {
             NO_BYPRODUCTS.get(i).teardown(level, weightsAtStart.get(i));

@@ -325,7 +325,7 @@ public final class IncubatorFixtures {
     }
 
     /** Puts one Tyrannosaurus egg in the middle of the bed. */
-    static void putEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static void putEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
         putEgg(helper, incubator, rexEgg(), MID_PX, MID_PY);
     }
 
@@ -438,13 +438,13 @@ public final class IncubatorFixtures {
     }
 
     /** Gives a placed Incubator one egg, 64 plant matter and a full buffer. */
-    static void prepare(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static void prepare(GameTestHelper helper, IncubatorBlockEntity incubator) {
         fillBuffer(incubator);
         takeIn(helper, incubator, 64);
         putEgg(helper, incubator);
     }
 
-    static void fillBuffer(IncubatorBlockEntity incubator) {
+    public static void fillBuffer(IncubatorBlockEntity incubator) {
         incubator.getEnergyStorage().setEnergy(FULL_BUFFER);
     }
 
@@ -512,7 +512,7 @@ public final class IncubatorFixtures {
     // The save.
 
     /** Loads the Incubator's save into it again after a change. */
-    static void editSave(
+    public static void editSave(
             GameTestHelper helper, IncubatorBlockEntity incubator, Consumer<CompoundTag> change) {
         var registries = helper.getLevel().registryAccess();
         CompoundTag save = incubator.saveWithFullMetadata(registries);
@@ -548,7 +548,8 @@ public final class IncubatorFixtures {
     }
 
     /** Returns a count of one egg: {@code stall} or {@code turn_wait}. */
-    static int count(GameTestHelper helper, IncubatorBlockEntity incubator, int place, String key) {
+    public static int count(
+            GameTestHelper helper, IncubatorBlockEntity incubator, int place, String key) {
         return egg(helper, save(helper, incubator), place).getIntOr(key, -1);
     }
 

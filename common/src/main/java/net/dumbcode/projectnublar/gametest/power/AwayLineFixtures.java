@@ -6,10 +6,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.api.AwayMember;
@@ -25,6 +31,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
@@ -44,10 +51,26 @@ public final class AwayLineFixtures {
      */
     private static final int CHUNKS_APART = GridMemoryFixtures.UNLOADED_CHUNKS_APART;
 
+    /** What {@link Lab#stock} gives a Processor: enough for ten runs. */
+    private static final int WATER_MB = 2_500;
+
+    private static final int TUBES = 10;
+
+    /** The first conduit and the length of the run of {@link #longLine}. */
+    private static final int LONG_RUN_X = 2;
+
+    static final int LONG_RUN = 20;
+    private static final int LONG_LINE_GENERATORS = 4;
+    private static final int LONG_LINE_MACHINES = 26;
+
     /** The parts of a lab that stays loaded. Its twin is a lab of as many away chunks. */
     private static final int HOME_PARTS = 2;
 
     private static final int GENERATOR_LOCAL_X = 2;
+
+    /** Blocks from the generator to the master of a Processor that stands beside it. */
+    private static final int NEAR_PROCESSOR_X = 4;
+
     private static final int PROCESSOR_LOCAL_X = 13;
     private static final int LOCAL_Z = 8;
 
@@ -80,8 +103,23 @@ public final class AwayLineFixtures {
      * @param chunks the number of away chunks, at least 1
      */
     public static Lab away(GameTestHelper helper, int region, int chunks) {
-        Lab lab = new Lab(helper, region, chunks);
-        lab.build();
+        Lab lab = new Lab(helper, region, chunks, false);
+        lab.build(false);
+        return lab;
+    }
+
+    /**
+     * Builds a lab in away chunks: the generator and the Processor in the first, and an Incubator
+     * at the end of the conduits in the last. It has no consumer.
+     *
+     * @param helper the running test
+     * @param region the lab's region number, unique among all tests with regions
+     * @param chunks the number of away chunks, at least 2
+     * @param incubator false for a twin that has the conduits but no Incubator
+     */
+    static Lab nearAndFar(GameTestHelper helper, int region, int chunks, boolean incubator) {
+        Lab lab = new Lab(helper, region, chunks, true);
+        lab.build(incubator);
         return lab;
     }
 
@@ -95,10 +133,127 @@ public final class AwayLineFixtures {
      * @param generator the block of the generator, Basic or Creative
      */
     public static Lab compact(GameTestHelper helper, BlockPos master, Block generator) {
-        Lab lab = new Lab(helper, helper.absolutePos(master));
-        lab.level.setBlockAndUpdate(lab.generator, generator.defaultBlockState());
-        ProcessorFixtures.place(lab.level, lab.processor);
+        return compact(helper, helper.getLevel(), helper.absolutePos(master), generator);
+    }
+
+    /** As {@link #compact}, at an absolute place in any level. Its chunk must be loaded. */
+    static Lab compact(GameTestHelper helper, ServerLevel level, BlockPos master, Block generator) {
+        Lab lab = new Lab(helper, level, master);
+        level.setBlockAndUpdate(lab.generator, generator.defaultBlockState());
+        ProcessorFixtures.place(level, lab.processor);
         return lab;
+    }
+
+    /**
+     * Builds a line of thirty members in the arena: a run of twenty conduits along x, four Creative
+     * Generators and 26 Test Machines at its two sides, all with a full buffer.
+     *
+     * @param helper the running test
+     * @param z the row of the conduits, relative to the arena
+     * @param consumers how many consumers stand on the run, at most {@value #LONG_RUN}
+     * @return the machines; the first generator stands at {@link #longLineGenerator}
+     */
+    static List<TestMachineBlockEntity> longLine(GameTestHelper helper, int z, int consumers) {
+        BlockPos start = new BlockPos(LONG_RUN_X, GridMemoryFixtures.FLOOR_Y, z);
+        PowerNetworkGameTests.placeRun(helper, start, LONG_RUN);
+        for (int i = 0; i < LONG_LINE_GENERATORS; i++) {
+            helper.setBlock(start.east(i).north(), BlockInit.CREATIVE_GENERATOR.get());
+        }
+        for (int i = 0; i < consumers; i++) {
+            PowerFlowFixtures.placeConsumer(helper, start.east(i).above());
+        }
+        List<TestMachineBlockEntity> machines = new ArrayList<>();
+        for (int i = 0; machines.size() < LONG_LINE_MACHINES; i++) {
+            machines.add(
+                    PowerNetworkGameTests.placeAssembledTestMachine(helper, start.east(i).south()));
+            if (i >= LONG_LINE_GENERATORS && machines.size() < LONG_LINE_MACHINES) {
+                machines.add(
+                        PowerNetworkGameTests.placeAssembledTestMachine(
+                                helper, start.east(i).north()));
+            }
+        }
+        return machines;
+    }
+
+    /** Gives a Processor fossils with all that ten runs need ({@link Lab#stock}). */
+    static void stockProcessor(GameTestHelper helper, ProcessorBlockEntity machine, int fossils) {
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_TANK_UPGRADE,
+                new ItemStack(ItemInit.IRON_TANK_UPGRADE.get()));
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_TEST_TUBE,
+                new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), TUBES));
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_INPUT,
+                FossilItem.pristineRexSkull().copyWithCount(fossils));
+        helper.assertValueEqual(
+                machine.getFluidTank().fill(0, Fluids.WATER, WATER_MB, false),
+                WATER_MB,
+                "mB of water that went in");
+    }
+
+    /** Returns the absolute place of the first generator of a {@link #longLine}. */
+    static BlockPos longLineGenerator(GameTestHelper helper, int z) {
+        return helper.absolutePos(new BlockPos(LONG_RUN_X, GridMemoryFixtures.FLOOR_Y, z).north());
+    }
+
+    /**
+     * Holds every member of a line that is loaded, as if the player were away, or lets them go. The
+     * line then owes the ticks between.
+     *
+     * @param level the level of the line
+     * @param member the absolute place of one of its members
+     */
+    static void hold(ServerLevel level, BlockPos member, boolean held) {
+        for (LineRecord.Member known : recordAt(level, member).members()) {
+            BlockPos pos = BlockPos.of(known.pos());
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof AwayMember found) {
+                found.setHeldForTests(held);
+            }
+        }
+    }
+
+    /**
+     * Returns true when a member's line has a record, the last feed was in the present tick, and
+     * every member is loaded and did that tick too.
+     */
+    static boolean owesNothing(ServerLevel level, BlockPos member) {
+        long now = level.getGameTime();
+        LineRecord record = PowerNetworkManager.get(level).recordAt(member);
+        if (record == null) {
+            return false;
+        }
+        for (LineRecord.Member known : record.members()) {
+            BlockPos pos = BlockPos.of(known.pos());
+            if (!level.isLoaded(pos)
+                    || !(level.getBlockEntity(pos) instanceof AwayMember found)
+                    || found.awayClock() < now) {
+                return false;
+            }
+        }
+        return record.fedTo() == now;
+    }
+
+    private static LineRecord recordAt(ServerLevel level, BlockPos member) {
+        LineRecord record = PowerNetworkManager.get(level).recordAt(member);
+        if (record == null) {
+            throw new IllegalStateException("No record knows the member at " + member);
+        }
+        return record;
+    }
+
+    /** Replaces a block entity by one that a chunk load makes from its save. */
+    static void saveAndLoad(ServerLevel level, BlockPos pos) {
+        BlockEntity saved = level.getBlockEntity(pos);
+        BlockEntity loaded =
+                BlockEntity.loadStatic(
+                        pos,
+                        saved.getBlockState(),
+                        saved.saveWithFullMetadata(level.registryAccess()),
+                        level.registryAccess());
+        level.setBlockEntity(Objects.requireNonNull(loaded, "the save gave no block entity"));
     }
 
     /**
@@ -179,9 +334,6 @@ public final class AwayLineFixtures {
 
     /** One lab. All positions are absolute. */
     public static final class Lab {
-        private static final int WATER_MB = 2_500;
-        private static final int TUBES = 10;
-
         private final GameTestHelper helper;
         private final ServerLevel level;
 
@@ -191,30 +343,40 @@ public final class AwayLineFixtures {
         private final int parts;
         private final BlockPos generator;
         private final BlockPos processor;
-        private final @Nullable BlockPos consumer;
 
-        private Lab(GameTestHelper helper, BlockPos processor) {
+        /** The conduit at the east end; null in a compact lab. */
+        private final @Nullable BlockPos lastConduit;
+
+        private final @Nullable BlockPos consumer;
+        private @Nullable BlockPos incubator;
+        private final List<BlockPos> testMachines = new ArrayList<>();
+
+        private Lab(GameTestHelper helper, ServerLevel level, BlockPos processor) {
             this.helper = helper;
-            this.level = helper.getLevel();
+            this.level = level;
             this.first = null;
             this.parts = 0;
             this.generator = processor.east();
             this.processor = processor;
+            this.lastConduit = null;
             this.consumer = null;
         }
 
-        private Lab(GameTestHelper helper, int region, int parts) {
+        private Lab(GameTestHelper helper, int region, int parts, boolean nearProcessor) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.first = GridMemoryFixtures.regionChunk(helper, region);
             this.parts = parts;
             int y = helper.absolutePos(new BlockPos(0, GridMemoryFixtures.FLOOR_Y, 0)).getY();
             this.generator = this.first.getBlockAt(GENERATOR_LOCAL_X, y, LOCAL_Z);
-            this.processor = part(parts - 1).getBlockAt(PROCESSOR_LOCAL_X, y, LOCAL_Z);
-            this.consumer = lastConduit().north();
+            BlockPos eastEnd = part(parts - 1).getBlockAt(PROCESSOR_LOCAL_X, y, LOCAL_Z);
+            this.lastConduit = eastEnd.west(PROCESSOR_WIDTH);
+            this.processor =
+                    nearProcessor ? this.generator.offset(NEAR_PROCESSOR_X, 0, 1) : eastEnd;
+            this.consumer = nearProcessor ? null : this.lastConduit.north();
         }
 
-        private void build() {
+        private void build(boolean withIncubator) {
             for (int i = 0; i < this.parts; i++) {
                 this.level.setChunkForced(part(i).x(), part(i).z(), true);
             }
@@ -234,8 +396,14 @@ public final class AwayLineFixtures {
             this.level.setBlockAndUpdate(
                     this.generator, BlockInit.BASIC_GENERATOR.get().defaultBlockState());
             ProcessorFixtures.place(this.level, this.processor);
-            this.level.setBlockAndUpdate(
-                    this.consumer, PowerTestInit.CONSUMER.get().defaultBlockState());
+            if (this.consumer != null) {
+                this.level.setBlockAndUpdate(
+                        this.consumer, PowerTestInit.CONSUMER.get().defaultBlockState());
+            }
+            if (withIncubator) {
+                this.incubator = lastConduit().east(PROCESSOR_WIDTH);
+                IncubatorFixtures.place(this.level, this.incubator);
+            }
         }
 
         private ChunkPos part(int index) {
@@ -250,21 +418,24 @@ public final class AwayLineFixtures {
         /**
          * Returns the master cell of a lab machine.
          *
-         * @param index the machine's number: 0 for the Processor, the only one
+         * @param index the machine's number: 0 for the Processor, 1 for a far Incubator
          * @throws IndexOutOfBoundsException if the lab has no such machine
          */
         public BlockPos machine(int index) {
-            return List.of(this.processor).get(index);
+            return (this.incubator == null
+                            ? List.of(this.processor)
+                            : List.of(this.processor, this.incubator))
+                    .get(index);
         }
 
         /** Returns the position of the consumer, beside {@link #lastConduit}. */
         BlockPos consumer() {
-            return Objects.requireNonNull(this.consumer, "a compact lab has no consumer");
+            return Objects.requireNonNull(this.consumer, "the lab has no consumer");
         }
 
-        /** Returns the conduit that touches the Processor. */
+        /** Returns the conduit at the east end, which touches the machine there. */
         BlockPos lastConduit() {
-            return this.processor.west(PROCESSOR_WIDTH);
+            return Objects.requireNonNull(this.lastConduit, "a compact lab has no conduit");
         }
 
         /** Returns a conduit in the middle of a part, for a part between the first and the last. */
@@ -274,12 +445,40 @@ public final class AwayLineFixtures {
 
         /** Returns the generator now; fails when it is gone. Its chunk must be loaded. */
         GeneratorBlockEntity generatorEntity() {
-            return blockEntityAt(this.helper, this.generator, GeneratorBlockEntity.class);
+            return entityAt(this.generator, GeneratorBlockEntity.class);
         }
 
         /** Returns the Processor now; fails when it is gone. Its chunk must be loaded. */
         ProcessorBlockEntity processor() {
-            return blockEntityAt(this.helper, this.processor, ProcessorBlockEntity.class);
+            return entityAt(this.processor, ProcessorBlockEntity.class);
+        }
+
+        /** Returns the far Incubator now. Its chunk must be loaded. */
+        IncubatorBlockEntity incubatorEntity() {
+            return entityAt(machine(1), IncubatorBlockEntity.class);
+        }
+
+        private <T extends BlockEntity> T entityAt(BlockPos pos, Class<T> type) {
+            if (type.isInstance(this.level.getBlockEntity(pos))) {
+                return type.cast(this.level.getBlockEntity(pos));
+            }
+            throw this.helper.assertionException(
+                    Component.literal("no " + type.getSimpleName() + " at " + pos));
+        }
+
+        /** Returns the runs that the Processor finished since {@link #stock}. */
+        int finishedRuns() {
+            return TUBES - processor().getItem(ProcessorBlockEntity.SLOT_TEST_TUBE).getCount();
+        }
+
+        /** Returns the tubes with a sample that lie in the output slots of the Processor. */
+        int tubesInOutput() {
+            int tubes = 0;
+            for (int i = 0; i < ProcessorBlockEntity.OUTPUT_SLOT_COUNT; i++) {
+                ItemStack stack = processor().getItem(ProcessorBlockEntity.OUTPUT_SLOT_START + i);
+                tubes += stack.is(ItemInit.TEST_TUBE_ITEM.get()) ? stack.getCount() : 0;
+            }
+            return tubes;
         }
 
         /**
@@ -290,22 +489,7 @@ public final class AwayLineFixtures {
             if (coal > 0) {
                 generatorEntity().setItem(0, new ItemStack(Items.COAL, coal));
             }
-            ProcessorBlockEntity machine = processor();
-            machine.setItem(
-                    ProcessorBlockEntity.SLOT_TANK_UPGRADE,
-                    new ItemStack(ItemInit.IRON_TANK_UPGRADE.get()));
-            machine.setItem(
-                    ProcessorBlockEntity.SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
-            machine.setItem(
-                    ProcessorBlockEntity.SLOT_TEST_TUBE,
-                    new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), TUBES));
-            machine.setItem(
-                    ProcessorBlockEntity.SLOT_INPUT,
-                    FossilItem.pristineRexSkull().copyWithCount(fossils));
-            this.helper.assertValueEqual(
-                    machine.getFluidTank().fill(0, Fluids.WATER, WATER_MB, false),
-                    WATER_MB,
-                    "mB of water that went in");
+            stockProcessor(this.helper, processor(), fossils);
         }
 
         /** Moves the clocks of the loaded members and the last feed back by {@code ticks}. */
@@ -313,22 +497,27 @@ public final class AwayLineFixtures {
             manager().setBackForTests(this.generator, ticks);
         }
 
+        /** Replays all that the lab owes up to {@code gameTime} in one call, and holds it there. */
+        public void settleTo(long gameTime) {
+            manager().settleForTests(this.generator, gameTime);
+        }
+
+        /** Holds the lab as if the player were away: it owes the ticks until {@link #release}. */
+        void hold() {
+            AwayLineFixtures.hold(this.level, this.generator, true);
+        }
+
+        /** Lets a lab that was held go on. */
+        void release() {
+            AwayLineFixtures.hold(this.level, this.generator, false);
+        }
+
         /**
          * Returns true when the line's last feed was in the present tick, and every member is
          * loaded and did that tick too.
          */
         public boolean owesNothing() {
-            long now = this.level.getGameTime();
-            LineRecord record = record();
-            for (LineRecord.Member member : record.members()) {
-                BlockPos pos = BlockPos.of(member.pos());
-                if (!this.level.isLoaded(pos)
-                        || !(this.level.getBlockEntity(pos) instanceof AwayMember found)
-                        || found.awayClock() < now) {
-                    return false;
-                }
-            }
-            return record.fedTo() == now;
+            return AwayLineFixtures.owesNothing(this.level, this.generator);
         }
 
         /** Returns the record of the lab's line; fails while it has none. */
@@ -349,6 +538,33 @@ public final class AwayLineFixtures {
             for (int i = 0; i < this.parts; i++) {
                 assertTicks(i);
             }
+        }
+
+        /**
+         * Places a finished Test Machine south of a conduit of the last part.
+         *
+         * @param west blocks from the last conduit to that one
+         */
+        void addTestMachine(int west) {
+            BlockPos master = lastConduit().west(west).south();
+            var registration = TestMachineInit.MACHINE;
+            this.level.setBlockAndUpdate(
+                    master,
+                    registration
+                            .block()
+                            .get()
+                            .defaultBlockState()
+                            .setValue(
+                                    MachineBlock.PARTS, registration.definition().fullPartsMask()));
+            this.level.setBlockAndUpdate(
+                    master.above(),
+                    registration
+                            .partBlock()
+                            .get()
+                            .defaultBlockState()
+                            .setValue(MachinePartBlock.CELL, 1));
+            this.testMachines.add(master.above());
+            this.testMachines.add(master);
         }
 
         /**
@@ -386,13 +602,26 @@ public final class AwayLineFixtures {
 
         /** Removes a lab of away chunks and lets the chunks go. Every part must be loaded. */
         void clear() {
-            List<BlockPos> blocks = new ArrayList<>();
+            List<BlockPos> blocks = new ArrayList<>(this.testMachines);
+            // The stacks of a lab must not lie about in the region.
+            generatorEntity().clearContent();
+            processor().clearContent();
             processor()
                     .anyCell(cell -> {
                         blocks.add(cell.immutable());
                         return false;
                     });
-            blocks.add(this.consumer);
+            if (this.incubator != null) {
+                IncubatorBlockEntity machine = incubatorEntity();
+                machine.clearContent();
+                machine.anyCell(cell -> {
+                    blocks.add(cell.immutable());
+                    return false;
+                });
+            }
+            if (this.consumer != null) {
+                blocks.add(this.consumer);
+            }
             blocks.add(this.generator);
             for (BlockPos pos : BlockPos.betweenClosed(this.generator.east(), lastConduit())) {
                 blocks.add(pos.immutable());

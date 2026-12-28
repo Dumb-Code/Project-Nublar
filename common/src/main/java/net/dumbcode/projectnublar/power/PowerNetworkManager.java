@@ -106,9 +106,13 @@ import org.jetbrains.annotations.Nullable;
  * the block entities tick ({@link #beforeTick}). A member does only a tick that its line allowed.
  * While a part of the line is away, the line waits: its members stand still, and its networks keep
  * their state. After the tick a line feeds only when each member that was allowed did its tick, and
- * at most once for a game time. The manager finds a member by its position at each use and keeps no
- * block entity, because another one can take its place. In play the verdicts are still switched off
- * ({@link #setAwayReplayForTests}): each member ticks, and the catch-up burn of a generator runs.
+ * at most once for a game time. A line that is whole again owes the ticks since its last feed: it
+ * replays them one by one, by the rules of a loaded lab ({@link LineSettlement}). All lines of the
+ * level share one budget for it in each tick, so a long time away takes some ticks, and between two
+ * of them the line is an ordinary one that waits. The manager finds a member by its position at
+ * each use and keeps no block entity, because another one can take its place. In play the verdicts
+ * are still switched off ({@link #setAwayReplayForTests}): each member ticks, and the catch-up burn
+ * of a generator runs.
  *
  * <p><b>Machine tabs.</b> The machines on one network show each other as tabs ({@link
  * #machinesLinkedTo}): the loader entry points set it as the lookup of {@code MachineNetworks},
@@ -120,6 +124,13 @@ import org.jetbrains.annotations.Nullable;
 public final class PowerNetworkManager extends SavedData {
     /** Ticks between two heartbeats of one network. */
     public static final int HEARTBEAT_TICKS = 60;
+
+    /**
+     * The member ticks that all lines of the level together may replay in one level tick, where one
+     * member that does one replayed tick is 1. A guess: 10 ms of a level tick at 5 microseconds for
+     * a member tick.
+     */
+    public static final int REPLAY_MEMBER_TICKS_PER_LEVEL_TICK = 2_000;
 
     /** The saved form: the records of the level's lines. */
     public static final Codec<PowerNetworkManager> CODEC =
@@ -863,8 +874,8 @@ public final class PowerNetworkManager extends SavedData {
     /**
      * Gives each line its verdict for the tick that comes; the level tick hook of each loader calls
      * it at the start of the level's tick, before its block entities tick. It allows the generators
-     * and lab machines that may tick, and lets the other lines wait. A line that owes time gives it
-     * up. It does nothing in frozen time, and nothing while the time away is switched off ({@link
+     * and lab machines that may tick, replays the time that a line owes, and lets the other lines
+     * wait. It does nothing in frozen time, and nothing while the time away is switched off ({@link
      * #setAwayReplayForTests}).
      *
      * @param level this manager's level
@@ -887,6 +898,26 @@ public final class PowerNetworkManager extends SavedData {
      */
     public void setAwayReplayForTests(boolean on) {
         this.awayReplay = on;
+    }
+
+    /**
+     * GameTest seam: the budget of one level tick in member ticks, in place of {@link
+     * #REPLAY_MEMBER_TICKS_PER_LEVEL_TICK}.
+     */
+    public void setReplayBudgetForTests(int memberTicks) {
+        this.lines.setReplayBudgetForTests(memberTicks);
+    }
+
+    /**
+     * GameTest seam: replays all that the line of a member owes, up to the game time {@code upTo},
+     * in one call, and holds its members.
+     *
+     * @param member a member's position, as for {@link #recordAt}
+     * @param upTo the last game time to replay
+     * @throws IllegalStateException if no record knows the member, or a part of the line is away
+     */
+    public void settleForTests(BlockPos member, long upTo) {
+        this.lines.settleForTests(ownLevel(), member, upTo);
     }
 
     /**

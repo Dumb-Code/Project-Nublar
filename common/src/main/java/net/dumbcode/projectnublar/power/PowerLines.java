@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
@@ -37,6 +38,9 @@ final class PowerLines {
     /** How far from a generator a test's remembered load lies: no test loads a chunk there. */
     private static final int TEST_LOAD_BLOCKS_AWAY = 1_000_000;
 
+    private static final Comparator<OwingLine> LONGEST_WAIT_FIRST =
+            Comparator.comparingLong(line -> line.record().waitsSince());
+
     private final PowerNetworkManager manager;
 
     /** The positions of the members that are loaded, on a network or not. */
@@ -62,6 +66,12 @@ final class PowerLines {
 
     /** True when a member or a record came or went since {@link #membersWithNoRecord} was made. */
     private boolean membersChanged = true;
+
+    /** The lines that owe time in the tick that comes; empty between two calls. */
+    private final List<OwingLine> owing = new ArrayList<>();
+
+    /** The member ticks that all lines together may replay in one tick of the level. */
+    private int replayBudget = PowerNetworkManager.REPLAY_MEMBER_TICKS_PER_LEVEL_TICK;
 
     private final NetworkStep.Live liveStep = new NetworkStep.Live();
 
@@ -93,6 +103,11 @@ final class PowerLines {
         return this.recordByMember.get(member);
     }
 
+    /** GameTest seam ({@link PowerNetworkManager#setReplayBudgetForTests}). */
+    void setReplayBudgetForTests(int memberTicks) {
+        this.replayBudget = memberTicks;
+    }
+
     /** Returns the verdict of a member's line; {@code RUN} for a member that no record knows. */
     LineWait.Verdict verdictAt(ServerLevel level, long member, long comingTick) {
         LineRecord record = recordAt(member);
@@ -105,8 +120,9 @@ final class PowerLines {
 
     /**
      * Gives each line its verdict for the tick of the game time {@code comingTick}: allows the
-     * members that may tick, and lets the others wait. A line of which a GameTest holds a member
-     * gets nothing. A line at work costs a few reads for each member and makes no object.
+     * members that may tick, replays the time that lines owe, and lets the others wait. A line of
+     * which a GameTest holds a member gets nothing. A line at work, and one that is not loaded at
+     * all, costs a few reads for each member and makes no object.
      */
     void beforeTick(ServerLevel level, long comingTick) {
         if (this.membersChanged) {
@@ -120,12 +136,28 @@ final class PowerLines {
         }
         for (int i = 0; i < this.records.size(); i++) {
             LineRecord record = this.records.get(i);
-            if (isAtWork(level, record, comingTick - 1)) {
+            if (!hasLoadedMember(level, record)) {
+                record.waitTick(comingTick, false);
+            } else if (isAtWork(level, record, comingTick - 1)) {
                 allow(level, record, comingTick);
             } else if (!isHeldForTests(level, record)) {
                 decide(level, record, comingTick);
             }
         }
+        if (!this.owing.isEmpty()) {
+            settleInTurns(level, comingTick);
+            this.owing.clear();
+        }
+    }
+
+    private static boolean hasLoadedMember(ServerLevel level, LineRecord record) {
+        List<LineRecord.Member> members = record.members();
+        for (int i = 0; i < members.size(); i++) {
+            if (PowerNetworkManager.chunkAt(level, members.get(i).pos()) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void findMembersWithNoRecord() {
@@ -215,7 +247,7 @@ final class PowerLines {
         record.allowTick(comingTick);
     }
 
-    /** Works out the verdict of a line and does what it says. */
+    /** Works out the verdict of a line and does what it says, but for a settlement. */
     private void decide(ServerLevel level, LineRecord known, long comingTick) {
         long lastTick = comingTick - 1;
         Found found = find(level, known, comingTick);
@@ -227,28 +259,17 @@ final class PowerLines {
         LineRecord record = takeBack(level, known, found, comingTick);
         switch (verdict) {
             case RUN -> run(level, record, comingTick);
-            case SETTLE -> giveUp(level, record, comingTick);
+            case SETTLE -> settleLater(level, record, found, comingTick);
             case SETTLE_WITHOUT_ABSENT -> {
                 record = leaveAbsentBehind(level, record, found);
                 if (found.state().owed() == 0) {
                     run(level, record, comingTick);
                 } else {
-                    giveUp(level, record, comingTick);
+                    settleLater(level, record, found, comingTick);
                 }
             }
             default -> waitForLine(level, record, found.state().waitHasLimit(), comingTick);
         }
-    }
-
-    /** Lets a line go on that owes time: it gives the time up, as long as nothing replays it. */
-    private void giveUp(ServerLevel level, LineRecord record, long comingTick) {
-        for (LineRecord.Member member : record.members()) {
-            AwayMember found = member.behind() ? null : loadedMember(level, member);
-            if (found != null) {
-                found.skipAway(comingTick - 1);
-            }
-        }
-        run(level, record, comingTick);
     }
 
     private void run(ServerLevel level, LineRecord record, long comingTick) {
@@ -363,6 +384,88 @@ final class PowerLines {
         }
         this.manager.setDirty();
         return made;
+    }
+
+    /** Asks each member of a line that owes time whether it is whole, and notes the line. */
+    private void settleLater(ServerLevel level, LineRecord record, Found found, long comingTick) {
+        AwayMember.Readiness readiness = prepareReplay(level, record);
+        if (readiness == AwayMember.Readiness.GONE) {
+            drop(level, record, comingTick);
+        } else if (readiness == AwayMember.Readiness.WAIT || found.main() == null) {
+            waitForLine(level, record, false, comingTick);
+        } else {
+            record.owesFrom(comingTick);
+            this.owing.add(new OwingLine(record, found.main()));
+        }
+    }
+
+    private AwayMember.Readiness prepareReplay(ServerLevel level, LineRecord record) {
+        AwayMember.Readiness line = AwayMember.Readiness.READY;
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = member.behind() ? null : loadedMember(level, member);
+            if (found == null || !found.takesPart()) {
+                continue;
+            }
+            AwayMember.Readiness own = found.prepareReplay();
+            if (own == AwayMember.Readiness.GONE) {
+                return own;
+            }
+            if (own == AwayMember.Readiness.WAIT) {
+                line = own;
+            }
+        }
+        return line;
+    }
+
+    /**
+     * Shares the budget of this tick out among the lines that owe time, the one that waits longest
+     * first. A line that owes nothing after its turn does the coming tick; each other one waits.
+     */
+    private void settleInTurns(ServerLevel level, long comingTick) {
+        this.owing.sort(LONGEST_WAIT_FIRST);
+        int lines = this.owing.size();
+        int turns = LineWait.turns(this.replayBudget, lines);
+        for (int i = 0; i < lines; i++) {
+            OwingLine line = this.owing.get(i);
+            LineRecord record = line.record();
+            if (i < turns) {
+                int ticks =
+                        LineWait.sliceTicks(this.replayBudget, lines, record.membersNotBehind());
+                settle(level, record, line.line(), comingTick - 1, ticks);
+                if (record.fedTo() == comingTick - 1) {
+                    allow(level, record, comingTick);
+                    continue;
+                }
+                record.hadTurn(comingTick);
+            }
+            waitForLine(level, record, false, comingTick);
+        }
+    }
+
+    /** Replays what a line owes up to {@code target}, but at most {@code maxTicks} exact ticks. */
+    private void settle(
+            ServerLevel level, LineRecord record, Line line, long target, long maxTicks) {
+        repairClocks(level, record, target);
+        List<LineRecord.Network> remembered = new ArrayList<>();
+        for (int i = 0; i < line.networks.size(); i++) {
+            remembered.add(new LineRecord.Network(LongList.of(), List.of()));
+        }
+        for (LineRecord.Network network : record.networks()) {
+            int index = indexOfSameNetwork(line, network);
+            if (index >= 0) {
+                remembered.set(index, remembered.get(index).with(network));
+            }
+        }
+        LineSettlement settlement =
+                new LineSettlement(this.manager, record, line.networks, remembered);
+        for (LineRecord.Member member : record.members()) {
+            AwayMember found = member.behind() ? null : loadedMember(level, member);
+            if (found != null) {
+                settlement.add(member.pos(), found);
+            }
+        }
+        settlement.replay(target, maxTicks);
+        this.manager.setDirty();
     }
 
     // The tick of the level: the networks run.
@@ -1014,6 +1117,25 @@ final class PowerLines {
         this.manager.setDirty();
     }
 
+    /** GameTest seam ({@link PowerNetworkManager#settleForTests}). */
+    void settleForTests(ServerLevel level, BlockPos member, long upTo) {
+        LineRecord record = recordForTests(member);
+        Found found = find(level, record, upTo + 1);
+        if (found.main() == null || found.state().membersChanged() || found.state().absent() > 0) {
+            throw new IllegalStateException("The line of " + member + " is not whole: " + found);
+        }
+        if (prepareReplay(level, record) != AwayMember.Readiness.READY) {
+            throw new IllegalStateException("A member of the line of " + member + " is not whole");
+        }
+        settle(level, record, found.main(), upTo, Long.MAX_VALUE);
+        for (LineRecord.Member known : record.members()) {
+            AwayMember held = loadedMember(level, known);
+            if (held != null) {
+                held.setHeldForTests(true);
+            }
+        }
+    }
+
     /** GameTest seam ({@link PowerNetworkManager#addRestLoadForTests}). */
     void addRestLoadForTests(BlockPos generator, int drawFePerTick, int lossTenThousandths) {
         LineRecord record = recordForTests(generator);
@@ -1109,6 +1231,9 @@ final class PowerLines {
         /** It ran for this game time already. */
         RAN
     }
+
+    /** A line that owes time, with the networks that its members are on. */
+    private record OwingLine(LineRecord record, Line line) {}
 
     /**
      * How a line stands before a tick.

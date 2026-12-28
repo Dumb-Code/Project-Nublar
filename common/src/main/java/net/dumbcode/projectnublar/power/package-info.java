@@ -13,7 +13,8 @@
  * still knows its generators, its lab machines and what its other users drew while a part of it is
  * not loaded. Nothing else of a network is saved. Before each tick of the level the manager gives
  * the line its verdict, and a generator or a lab machine does only a tick that its line allowed
- * ({@code AwayMember.allowTick}). This is still switched off in play.
+ * ({@code AwayMember.allowTick}). A line that was away replays the ticks that it owes. This is
+ * still switched off in play.
  *
  * <p>This package may use other common mod packages. Blocks, block entities and machines use only
  * the leaf contracts in {@code power.api}: {@code PowerHooks} for membership and draw or supply
