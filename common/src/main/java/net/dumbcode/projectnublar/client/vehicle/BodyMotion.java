@@ -66,6 +66,13 @@ public final class BodyMotion {
      */
     private static final double FLIGHT_JERK = 0.5;
 
+    /**
+     * A nose that turns on the ramp goes on with that turn into the jump, up to this much in a
+     * tick, in degrees. The end of a ramp of slabs sinks it by 2.4. From a faster start it would
+     * swing far past the pitch of the car.
+     */
+    private static final double FASTEST_START = 2.5;
+
     /** A sinking body falls faster by this in each tick, in blocks: about as things fall. */
     private static final double FALL_GROWTH = 0.08;
 
@@ -324,11 +331,11 @@ public final class BodyMotion {
         }
 
         /**
-         * Whether a ramp throws the driver's own car in this tick. Its front wheels are over the
-         * end of the ramp then, and it still stands.
+         * Whether a ramp throws the car in this tick. Its front wheels are over the end of the ramp
+         * then, and it still stands.
          */
         private boolean takesOff() {
-            return air && stands && !hangs && !leansOver && !pitchComesLate;
+            return air && stands && !hangs && !leansOver;
         }
     }
 
@@ -557,15 +564,14 @@ public final class BodyMotion {
         rollStep = nextStep(wantedRoll - roll, rollStep, flies, true, MAX_TURN, free);
         roll += rollStep;
 
-        if (tick.takesOff()) {
-            // The hole behind the ramp would pull the nose down for this one tick.
-            pitchStep = 0.0;
-            return;
-        }
-        if (flies && !fallsOff && !tick.hangs) {
-            double lastStep =
-                    airTicks == 1 ? Math.clamp(pitchStep, -FLIGHT_JERK, FLIGHT_JERK) : pitchStep;
-            pitchStep = flightStep(wantedPitch - pitch, wantedTurn, lastStep);
+        boolean takesOff = tick.takesOff() && !settles;
+        if (takesOff || (flies && !fallsOff && !tick.hangs)) {
+            if (airTicks <= 1) {
+                pitchStep = Math.clamp(pitchStep, -FASTEST_START, FASTEST_START);
+            }
+            // The hole behind the ramp would pull the nose down in the tick of the take-off.
+            double rest = takesOff ? 0.0 : wantedPitch - pitch;
+            pitchStep = flightStep(rest, wantedTurn, pitchStep);
             pitch += pitchStep;
             return;
         }

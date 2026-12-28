@@ -4,11 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
+import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
@@ -22,8 +27,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -58,9 +65,14 @@ class TyreMarkRuleTest {
                 List.of(
                         holder(Blocks.SAND),
                         holder(Blocks.RED_SAND),
+                        holder(Blocks.SOUL_SAND),
                         holder(Blocks.SNOW),
                         holder(Blocks.SNOW_BLOCK)));
-        tags.put(VehicleInit.GROUND_MUD, List.of(holder(Blocks.MUD)));
+        List<Holder<Block>> mud = List.of(holder(Blocks.MUD), holder(Blocks.MUDDY_MANGROVE_ROOTS));
+        tags.put(BlockTags.MUD, mud);
+        tags.put(
+                VehicleInit.GROUND_MUD,
+                List.of(mud.getFirst(), mud.getLast(), holder(Blocks.CLAY)));
         tags.put(VehicleInit.GROUND_ROAD, List.of(holder(Blocks.STONE), holder(Blocks.OAK_PLANKS)));
         tags.put(VehicleInit.GROUND_DIRT, List.of(holder(Blocks.DIRT), holder(Blocks.MUD)));
         bindTags(tags);
@@ -151,11 +163,54 @@ class TyreMarkRuleTest {
 
     @Test
     void aMarkOnSandHasTheColourOfItsBlockAndOneOnSnowIsNotSandColoured() {
-        // 60 % of the colours on a map: 247 233 163, 216 127 51, 255 255 255 and 87 92 92.
+        // 60 % of the colours on a map: 247 233 163, 216 127 51 and 255 255 255.
         assertEquals(0x948B61, colourOn(Blocks.SAND.defaultBlockState()));
         assertEquals(0x814C1E, colourOn(Blocks.RED_SAND.defaultBlockState()));
         assertEquals(0x999999, colourOn(Blocks.SNOW_BLOCK.defaultBlockState()));
-        assertEquals(0x343737, colourOn(Blocks.MUD.defaultBlockState()));
+    }
+
+    /**
+     * A new mark at its strongest pixel, 80 % of its colour over the picture of the block, has
+     * about 70 to 75 % of the light of that picture. The colour of mud on a map is much lighter
+     * than its picture.
+     */
+    @Test
+    void aMarkIsDarkerThanThePictureOfItsBlockByAboutAQuarter() throws IOException {
+        Map<Block, String> pictures =
+                Map.of(
+                        Blocks.SAND, "sand",
+                        Blocks.RED_SAND, "red_sand",
+                        Blocks.SOUL_SAND, "soul_sand",
+                        Blocks.SNOW_BLOCK, "snow",
+                        Blocks.CLAY, "clay",
+                        Blocks.MUD, "mud",
+                        Blocks.MUDDY_MANGROVE_ROOTS, "muddy_mangrove_roots_top");
+        for (Map.Entry<Block, String> entry : pictures.entrySet()) {
+            double ground = lightOfPicture(entry.getValue());
+            double mark = light(colourOn(entry.getKey().defaultBlockState()));
+            double share = (0.8 * mark + 0.2 * ground) / ground;
+            assertTrue(share > 0.65 && share < 0.8, entry.getValue() + ": " + share);
+        }
+    }
+
+    /** Returns the mean light of a picture of the game, 0 to 255. */
+    private static double lightOfPicture(String name) throws IOException {
+        String path = "/assets/minecraft/textures/block/" + name + ".png";
+        BufferedImage picture;
+        try (InputStream file = TyreMarkRuleTest.class.getResourceAsStream(path)) {
+            picture = ImageIO.read(Objects.requireNonNull(file, path));
+        }
+        double sum = 0.0;
+        for (int y = 0; y < picture.getHeight(); y++) {
+            for (int x = 0; x < picture.getWidth(); x++) {
+                sum += light(picture.getRGB(x, y));
+            }
+        }
+        return sum / (picture.getWidth() * picture.getHeight());
+    }
+
+    private static double light(int rgb) {
+        return 0.299 * ARGB.red(rgb) + 0.587 * ARGB.green(rgb) + 0.114 * ARGB.blue(rgb);
     }
 
     @Test

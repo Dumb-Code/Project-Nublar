@@ -1112,23 +1112,33 @@ class BodyMotionTest {
     }
 
     /**
-     * Off the ends of both ramps at top speed, with no key, with W and with S. Before F1.15 the
-     * nose dipped by 10 degrees in the tick of the take-off and went up again by 11 in the next.
+     * Off the ends of both ramps, at top speed and at half of it, with no key, with W and with S.
+     * The wheels meet the last blocks at another moment from each start place, and in some of them
+     * the nose sinks already in the tick before the take-off: it goes on with that turn.
      */
     @Test
     void theDrawnNoseHasNoJerkInAFlight() {
         for (VehicleKind kind : VehicleKind.values()) {
+            double top = kind.handling().engine().topSpeed();
             for (Land land : List.of(Land.STEEP_JUMP, Land.JUMP)) {
-                for (int keys : new int[] {0, CarInput.GAS, CarInput.BRAKE}) {
-                    for (boolean watched : new boolean[] {false, true}) {
-                        double top = kind.handling().engine().topSpeed();
-                        Ride ride = new Ride(kind, land, top, 0.0, -3.0, 0.0F, watched);
-                        ride.keysInTheAir = keys;
-                        ride.drive(90);
-                        assertTrue(
-                                ride.largestJumpOfTheTurnInTheAir() <= 0.5 + ROUNDING, ride::table);
+                for (double speed : new double[] {0.5 * top, top}) {
+                    for (int place = 0; place < 28; place++) {
+                        assertNoJerkInTheAir(kind, land, speed, -3.0 - 0.05 * place);
                     }
                 }
+            }
+        }
+    }
+
+    private static void assertNoJerkInTheAir(
+            VehicleKind kind, Land land, double speed, double start) {
+        for (int keys : new int[] {0, CarInput.GAS, CarInput.BRAKE}) {
+            for (boolean watched : new boolean[] {false, true}) {
+                Ride ride = new Ride(kind, land, speed, 0.0, start, 0.0F, watched);
+                ride.keysInTheAir = keys;
+                ride.drive(100);
+                assertTrue(ride.seen.stream().anyMatch(now -> now.air), "it flies");
+                assertTrue(ride.largestJumpOfTheTurnInTheAir() <= 0.5 + ROUNDING, ride::table);
             }
         }
     }
