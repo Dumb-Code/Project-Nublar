@@ -16,13 +16,19 @@ import net.minecraft.world.phys.HitResult;
  * only.
  */
 public final class AimPick {
-    /** The vehicles near the player, by their ids, as they were when a vehicle ticked last. */
+    /** The vehicles that the player may reach, by their ids, from the last tick that had one. */
     private static final IntList NEAR = new IntArrayList();
 
     private static final VehicleAim AIM = new VehicleAim();
 
-    /** The game time of the tick that {@link #NEAR} is from. In a frozen game both stand still. */
-    private static long nearSince;
+    /** He and the vehicle come this much nearer at most until the vehicle ticks again. */
+    private static final double STEP_BLOCKS = 1.0;
+
+    /**
+     * Whether {@link #NEAR} is from an earlier client tick. The next vehicle that ticks empties it
+     * then. In a paused game none does, and in a frozen one only a vehicle with a player on it.
+     */
+    private static boolean isOld;
 
     private AimPick() {
         throw new AssertionError("No instances");
@@ -34,15 +40,31 @@ public final class AimPick {
      * @param vehicle the vehicle
      */
     static void seen(VehicleEntity vehicle) {
-        long now = vehicle.level().getGameTime();
-        if (now != nearSince) {
-            nearSince = now;
+        if (isOld) {
+            isOld = false;
             NEAR.clear();
         }
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && VehicleAim.isNear(player, vehicle)) {
+        if (player != null && mayReach(player, vehicle)) {
             NEAR.add(vehicle.getId());
         }
+    }
+
+    /** Returns whether some part of a vehicle may be in reach, on any slope: a cheap test. */
+    private static boolean mayReach(LocalPlayer player, VehicleEntity vehicle) {
+        return VehicleBones.cullingBox(
+                        vehicle.spec(),
+                        vehicle.variation(),
+                        vehicle.getX(),
+                        vehicle.getY(),
+                        vehicle.getZ())
+                .inflate(player.entityInteractionRange() + STEP_BLOCKS)
+                .contains(player.getEyePosition());
+    }
+
+    /** Runs at the end of each client tick, after every entity has ticked. */
+    static void tick() {
+        isOld = true;
     }
 
     /**
@@ -61,7 +83,8 @@ public final class AimPick {
     /**
      * Returns whether a click on what is under the crosshair goes to the server although the box of
      * the entity is out of reach. On a slope the box of a section can stand blocks above the drawn
-     * place that he aims at, and it was that place that had to be within his reach.
+     * place that he aims at, and it was that place that had to be within his reach. {@link
+     * VehicleAim#correct} names no section whose click the server would drop.
      *
      * @param aimed the entity under the crosshair
      */

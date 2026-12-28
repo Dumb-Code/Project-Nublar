@@ -77,6 +77,7 @@ public final class VehicleClientInit {
     /** Runs at the end of each client tick. */
     public static void clientTick() {
         VehicleKeys.clientTick();
+        AimPick.tick();
         DeckRide.tick();
         GhostPart.tick();
         HeadlightField.tick();

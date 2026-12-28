@@ -145,6 +145,24 @@ public final class VehicleTerrain {
         solve(vehicle, wheels(vehicle).drawn(), out);
     }
 
+    /**
+     * Sets the pose of the last read of {@link #groundPose}, and reads the ground only when the
+     * vehicle has moved since. This is for a look at the vehicle, in each frame and tick. When the
+     * ground of a parked vehicle changes, a wheel goes to it at once after a tick with no read, and
+     * in small steps when there is a read in each tick. The picture reads it once in 20 ticks, so
+     * with a read by each look it would find a wheel halfway and keep it there for a second.
+     *
+     * @param vehicle the vehicle
+     * @param out the pose of this vehicle, made for its number of wheels
+     */
+    static void lastGroundPose(VehicleEntity vehicle, GroundPose out) {
+        WheelGrounds last = vehicle.terrain.wheels(vehicle.spec());
+        boolean isRead =
+                last.driven()
+                        .isAt(vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
+        solve(vehicle, (isRead ? last : wheels(vehicle)).drawn(), out);
+    }
+
     private static void solve(VehicleEntity vehicle, WheelGround wheels, GroundPose out) {
         VehicleSpec spec = vehicle.spec();
         GroundPose.solve(

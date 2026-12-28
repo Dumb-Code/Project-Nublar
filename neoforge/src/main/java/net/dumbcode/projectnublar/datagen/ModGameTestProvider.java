@@ -4351,6 +4351,19 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             drivingTest("ridersOnASlopeSitInTheJeepAndNotAboveIt", HerdGameTests.TRACK, 200),
             drivingTest("upASlopeTheDriverRisesEvenlyWithNoHopAtASlab", HerdGameTests.TRACK, 200),
 
+            // A click on a vehicle as it is drawn, on a slope and on a wheel (F1.15 V3).
+            vehicleTest("aClickOnTheDrawnDoorOfAJeepOnASlope", 100),
+            vehicleTest("withTheCorrectedAimThePlayerSitsBehindTheWheel", 400),
+            vehicleTest("aSectionThatTheServerDoesNotReachIsNoTarget", 20),
+            vehicleTest("aBlockBeforeTheDoorWins", 20),
+            vehicleTest("aCowBeforeTheDoorWins", 20),
+            vehicleTest("theSameClickThroughABlockDoesNothing", 20),
+            vehicleTest("aPlaceOneBlockBesideTheShapeIsRefused", 20),
+            vehicleTest("aLookDoesNotMoveTheWheelsOfAParkedVehicle", 20),
+            vehicleTest("theWrenchOnTheLowerHalfOfEachWheelTakesTheLastPartOff", 20),
+            vehicleTest("aDyeOnTheLowerHalfOfAWheelColoursTheVehicle", 20),
+            vehicleTest("anEmptyHandOnTheLowerHalfOfAWheelGetsIn", 20),
+
             // Fix round 1 of Task 9: getting out, leaving in a jump, and the deck on slopes.
             vehicleTest("atEachYawARiderStandsClearOfTheJeep", 20),
             drivingTest("onABridgeTheDriverGetsOutOnTheSideWithGround", HerdGameTests.FOREST, 60),

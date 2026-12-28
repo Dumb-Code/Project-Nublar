@@ -143,14 +143,15 @@ final class DyeTarget {
      */
     static void intoBodyFrame(
             VehicleEntity vehicle, Vec3 eye, Vec3 way, double[] eyeOut, double[] wayOut) {
-        intoBodyFrame(
-                vehicle, new GroundPose(vehicle.spec().wheelCount()), eye, way, eyeOut, wayOut);
+        GroundPose pose = new GroundPose(vehicle.spec().wheelCount());
+        VehicleTerrain.groundPose(vehicle, pose);
+        intoBodyFrame(vehicle, pose, eye, way, eyeOut, wayOut);
     }
 
     /**
-     * Does the same with a pose that the caller keeps, for a look in each frame.
+     * Does the same with a pose that the caller has.
      *
-     * @param pose any pose for the number of wheels of the vehicle; what it holds does not count
+     * @param pose how the body lies on the ground
      */
     static void intoBodyFrame(
             VehicleEntity vehicle,
@@ -161,8 +162,6 @@ final class DyeTarget {
             double[] wayOut) {
         intoFrame(vehicle, eye.subtract(vehicle.position()), eyeOut);
         intoFrame(vehicle, way, wayOut);
-        pose.setLevel();
-        VehicleTerrain.groundPose(vehicle, pose);
         DyeAim.turnIntoBody(pose, eyeOut, wayOut);
     }
 

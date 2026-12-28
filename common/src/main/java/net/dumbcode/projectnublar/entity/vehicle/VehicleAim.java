@@ -34,6 +34,12 @@ public final class VehicleAim {
      */
     private static final double MORE_ON_A_SLOPE = 3.0;
 
+    /**
+     * The server takes a click on a box that is this much farther away than the reach of the
+     * player, in blocks, and drops every other one ({@code ServerGamePacketListenerImpl}).
+     */
+    private static final double SERVER_SLACK = 3.0;
+
     private final GroundPose jeepPose = new GroundPose(VehicleSpec.JEEP.wheelCount());
     private final GroundPose truckPose = new GroundPose(VehicleSpec.TRUCK.wheelCount());
     private final double[] eyeInBody = new double[DyeTarget.AXES];
@@ -60,6 +66,10 @@ public final class VehicleAim {
      * <p>A block or an entity that the ray meets first stays the target. So does a box of any
      * vehicle that the game has found: on level ground this adds little but the wheels.
      *
+     * <p>The box of a section can stand many blocks above the drawn place, and the server only
+     * looks at the box. Where it would drop the click the target stays as it was: else the arm
+     * swings for nothing, and the item in the hand or the block behind gets no turn.
+     *
      * @param found what the game has found; for a miss, how far it has looked
      * @param player the player
      * @param partialTick the part of the tick that has passed
@@ -85,8 +95,13 @@ public final class VehicleAim {
                 continue;
             }
             if (meets(vehicle, eye, way) && hit.share < share) {
-                nearest = sectionOf(vehicle, hit);
-                share = hit.share;
+                VehicleSectionEntity section = sectionOf(vehicle, hit);
+                if (section != null
+                        && player.isWithinEntityInteractionRange(
+                                section.getBoundingBox(), SERVER_SLACK)) {
+                    nearest = section;
+                    share = hit.share;
+                }
             }
         }
         return nearest == null ? found : new EntityHitResult(nearest, eye.add(way.scale(share)));
@@ -95,6 +110,8 @@ public final class VehicleAim {
     /** Returns whether a ray meets the drawn body of a vehicle; {@link #hit} takes the place. */
     private boolean meets(VehicleEntity vehicle, Vec3 eye, Vec3 way) {
         GroundPose pose = vehicle.kind() == VehicleKind.TRUCK ? truckPose : jeepPose;
+        pose.setLevel();
+        VehicleTerrain.lastGroundPose(vehicle, pose);
         DyeTarget.intoBodyFrame(vehicle, pose, eye, way, eyeInBody, wayInBody);
         return AimShape.first(
                 vehicle.spec(), vehicle.variation(), vehicle.parts(), eyeInBody, wayInBody, hit);

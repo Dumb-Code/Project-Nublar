@@ -54,6 +54,7 @@ public final class VehicleAimGameTests {
     private static final int[] SLOPES = {1, 2, 4};
 
     private static final int ONE_IN_TWO = 2;
+    private static final int ONE_IN_ONE = 4;
     private static final int FLAT = 0;
 
     /** The arena without its walls, in blocks, and the middle of it. */
@@ -66,6 +67,9 @@ public final class VehicleAimGameTests {
 
     /** After so many ticks a new vehicle stands still on its slope. */
     private static final int SETTLE_TICKS = 2;
+
+    /** In so many looks, one per tick, a wheel would go a part of its way up. */
+    private static final int LOOKS = 3;
 
     /** How much farther than the player's reach the server lets a click go, as in the game. */
     private static final double SERVER_SLACK = 3.0;
@@ -137,8 +141,11 @@ public final class VehicleAimGameTests {
     }
 
     /**
-     * One case is left out: with its nose down 1 in 1 the boxes of the truck are 10 blocks over the
-     * ground at its cab, and the server takes no click on a box farther away than 6.
+     * The truck with its nose down 1 in 1 is left out. The level box of its cab is 10 blocks over
+     * the ground there, and the server takes no click on a box farther away than 6. No client can
+     * change that, so the aim goes on past the drawn door. It is the same for about half of the
+     * looks at a truck on 1 in 1, for a few at a Jeep on 1 in 1, and on 1 in 2 for the low end of a
+     * truck: the tail from behind with the nose up, the nose from in front with the nose down.
      */
     public static void withTheCorrectedAimThePlayerSitsBehindTheWheel(GameTestHelper helper) {
         GameTestSequence sequence = helper.startSequence();
@@ -179,6 +186,36 @@ public final class VehicleAimGameTests {
                             helper.assertValueEqual(car[0].seatOf(player), 0, "seat: " + what);
                             car[0].discard();
                         });
+    }
+
+    /**
+     * He sees the door of the truck before him, but the server would drop his click. The target
+     * stays the one that the game has found: a click there may still eat, shoot or place a block.
+     */
+    public static void aSectionThatTheServerDoesNotReachIsNoTarget(GameTestHelper helper) {
+        VehicleEntity truck = park(helper, VehicleKind.TRUCK, NOSE_DOWN, ONE_IN_ONE);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            Player player = beside(helper, truck, TRUCK_DOOR);
+                            Vec3 eye = player.getEyePosition();
+                            double toTheDoor = eye.distanceTo(drawn(truck, TRUCK_DOOR));
+                            HitResult old = VehicleTestGuest.pickOfTheGame(player);
+                            helper.assertTrue(
+                                    toTheDoor < player.entityInteractionRange()
+                                            && toTheDoor < eye.distanceTo(old.getLocation())
+                                            && !(old instanceof EntityHitResult),
+                                    "the drawn door is not the first thing in his reach");
+
+                            HitResult found = VehicleTestGuest.pick(player);
+                            helper.assertTrue(
+                                    found.getType() == old.getType()
+                                            && found.getLocation().equals(old.getLocation()),
+                                    "he aims at " + found + " and not at " + old);
+                            ramp(helper, FLAT);
+                        })
+                .thenSucceed();
     }
 
     public static void aBlockBeforeTheDoorWins(GameTestHelper helper) {
@@ -272,6 +309,44 @@ public final class VehicleAimGameTests {
                             ramp(helper, FLAT);
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * The ground rises under the nose of a parked Jeep while a player looks at it in each tick. The
+     * next read finds the wheels all the way up, as if nobody had looked. The picture reads the
+     * ground once in 20 ticks, so a wheel that it finds halfway stays there for a second.
+     */
+    public static void aLookDoesNotMoveTheWheelsOfAParkedVehicle(GameTestHelper helper) {
+        VehicleEntity jeep = park(helper, VehicleKind.JEEP, NOSE_DOWN, FLAT);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            Player player = besideWheel(helper, jeep, 0);
+                            for (int x = 1; x < MIDDLE; x++) {
+                                for (int z = 1; z <= SIZE; z++) {
+                                    helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE_SLAB);
+                                }
+                            }
+                            for (int tick = 0; tick < LOOKS; tick++) {
+                                jeep.tickCount++;
+                                VehicleTestGuest.pick(player);
+                            }
+                            double afterTheLooks = pitch(jeep);
+                            // After a tick with no read the wheels go to their ground at once.
+                            jeep.tickCount += 2;
+                            double settled = pitch(jeep);
+                            helper.assertTrue(settled > 1.0, "its nose is not up: " + settled);
+                            helper.assertValueEqual(afterTheLooks, settled, "its pitch");
+                            ramp(helper, FLAT);
+                        })
+                .thenSucceed();
+    }
+
+    private static double pitch(VehicleEntity vehicle) {
+        GroundPose pose = new GroundPose(vehicle.spec().wheelCount());
+        VehicleTerrain.groundPose(vehicle, pose);
+        return pose.pitchDegrees();
     }
 
     // ---- On a wheel ----

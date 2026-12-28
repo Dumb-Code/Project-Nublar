@@ -1130,6 +1130,37 @@ public final class VehicleTestInit {
                 "upASlopeTheDriverRisesEvenlyWithNoHopAtASlab",
                 VehicleSeatGameTests::upASlopeTheDriverRisesEvenlyWithNoHopAtASlab);
 
+        // A click on a vehicle as it is drawn, on a slope and on a wheel (F1.15 V3).
+        test(
+                "aClickOnTheDrawnDoorOfAJeepOnASlope",
+                VehicleAimGameTests::aClickOnTheDrawnDoorOfAJeepOnASlope);
+        test(
+                "withTheCorrectedAimThePlayerSitsBehindTheWheel",
+                VehicleAimGameTests::withTheCorrectedAimThePlayerSitsBehindTheWheel);
+        test(
+                "aSectionThatTheServerDoesNotReachIsNoTarget",
+                VehicleAimGameTests::aSectionThatTheServerDoesNotReachIsNoTarget);
+        test("aBlockBeforeTheDoorWins", VehicleAimGameTests::aBlockBeforeTheDoorWins);
+        test("aCowBeforeTheDoorWins", VehicleAimGameTests::aCowBeforeTheDoorWins);
+        test(
+                "theSameClickThroughABlockDoesNothing",
+                VehicleAimGameTests::theSameClickThroughABlockDoesNothing);
+        test(
+                "aPlaceOneBlockBesideTheShapeIsRefused",
+                VehicleAimGameTests::aPlaceOneBlockBesideTheShapeIsRefused);
+        test(
+                "aLookDoesNotMoveTheWheelsOfAParkedVehicle",
+                VehicleAimGameTests::aLookDoesNotMoveTheWheelsOfAParkedVehicle);
+        test(
+                "theWrenchOnTheLowerHalfOfEachWheelTakesTheLastPartOff",
+                VehicleAimGameTests::theWrenchOnTheLowerHalfOfEachWheelTakesTheLastPartOff);
+        test(
+                "aDyeOnTheLowerHalfOfAWheelColoursTheVehicle",
+                VehicleAimGameTests::aDyeOnTheLowerHalfOfAWheelColoursTheVehicle);
+        test(
+                "anEmptyHandOnTheLowerHalfOfAWheelGetsIn",
+                VehicleAimGameTests::anEmptyHandOnTheLowerHalfOfAWheelGetsIn);
+
         // Fix round 1 of Task 9: getting out, leaving in a jump, and the deck on slopes.
         test(
                 "atEachYawARiderStandsClearOfTheJeep",
