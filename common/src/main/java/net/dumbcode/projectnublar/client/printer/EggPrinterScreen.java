@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.Glow;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.Look;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.OutputHistory;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.TimeText;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreenRules.UpgradeText;
 import net.dumbcode.projectnublar.gui.TextFit;
@@ -64,7 +65,7 @@ public final class EggPrinterScreen extends MachineScreen<EggPrinterMenu> {
     private final Component eggReady = Component.translatable(KEY + "message.egg_ready");
     private final UpgradeSlot chipSlot;
     private final UpgradeSlot sensorSlot;
-    private @Nullable EggOutput previousOutput;
+    private final OutputHistory outputs = new OutputHistory();
     private boolean readyMessage;
     private boolean showTime;
     private @Nullable TimeText time;
@@ -286,17 +287,18 @@ public final class EggPrinterScreen extends MachineScreen<EggPrinterMenu> {
         if (this.menu.boneMealPerEgg() == 0) {
             return;
         }
+        this.outputs.settled(this.menu.settlements());
         if (output == EggOutput.OTHER || state == PrintState.FAILED) {
             this.readyMessage = false;
             if (output == EggOutput.EGG) {
                 // The new slot can reach the client before the new state.
                 return;
             }
-        } else if (EggPrinterScreenRules.eggArrived(this.previousOutput, output)) {
+        } else if (this.outputs.eggArrived(output)) {
             this.message.show(this.eggReady, EggPrinterWidgetLooks.MESSAGE_BAR, now);
             this.readyMessage = true;
         }
-        this.previousOutput = output;
+        this.outputs.keep(output);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.printer.rule.PrintState;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
@@ -14,7 +15,8 @@ public final class EggPrinterMenu extends MachineMenu {
     private static final int GAUGE = 0;
     private static final int STATE = 1;
     private static final int PER_EGG = 2;
-    private static final int DATA_COUNT = 3;
+    private static final int SETTLEMENTS = 3;
+    private static final int DATA_COUNT = 4;
     private final ContainerData readings;
 
     /** Opens the server inventory and exposes the current readings. */
@@ -28,6 +30,8 @@ public final class EggPrinterMenu extends MachineMenu {
                             case GAUGE -> machine.boneMeal();
                             case STATE -> machine.printState().id();
                             case PER_EGG -> NublarConfig.printerBoneMealPerEgg();
+                            // A menu reading travels as a short.
+                            case SETTLEMENTS -> machine.settlements() & Short.MAX_VALUE;
                             default -> throw new IndexOutOfBoundsException(index);
                         };
                     }
@@ -65,5 +69,13 @@ public final class EggPrinterMenu extends MachineMenu {
     /** Returns the bone meal needed for one egg. */
     public int boneMealPerEgg() {
         return this.readings.get(PER_EGG);
+    }
+
+    /**
+     * Returns the low bits of {@link MachineBlockEntity#settlements}. They come with the slots, so
+     * a screen that sees another count says nothing of what is new.
+     */
+    public int settlements() {
+        return this.readings.get(SETTLEMENTS);
     }
 }

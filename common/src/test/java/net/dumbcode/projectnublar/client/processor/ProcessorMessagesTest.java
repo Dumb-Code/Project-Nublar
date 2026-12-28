@@ -19,6 +19,19 @@ class ProcessorMessagesTest {
     }
 
     @Test
+    void whatCameWhileTheProcessorWasAwayGivesNoMessage() {
+        messages.read(0, 2000, false, 0);
+        messages.settled(1);
+        assertEquals(Change.NONE, messages.read(1000, 2000, true, 1));
+        assertTrue(messages.hasReadings());
+
+        messages.settled(1);
+        assertEquals(Change.WATER, messages.read(1050, 2000, false, 2), "the next rise is news");
+        assertEquals(50, messages.waterGainMb());
+        assertEquals(Change.TUBE, messages.read(1050, 2000, true, 3), "the next tube is news");
+    }
+
+    @Test
     void tubeDropsLaterWaterRisesUntilItExpires() {
         messages.read(0, 2000, false, 0);
         assertEquals(Change.TUBE, messages.read(0, 2000, true, 1));

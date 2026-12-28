@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
@@ -19,7 +20,8 @@ public final class ProcessorMenu extends MachineMenu {
     private static final int TIME_LEFT = 2;
 
     private static final int WATER_PER_RUN = 3;
-    private static final int DATA_COUNT = 4;
+    private static final int SETTLEMENTS = 4;
+    private static final int DATA_COUNT = 5;
     private final ContainerData readings;
 
     /** Opens the server inventory and exposes the current readings. */
@@ -34,6 +36,8 @@ public final class ProcessorMenu extends MachineMenu {
                             case CAPACITY -> machine.tankMb();
                             case TIME_LEFT -> Math.min(Short.MAX_VALUE, machine.ticksLeft());
                             case WATER_PER_RUN -> NublarConfig.processorWaterPerRunMb();
+                            // A menu reading travels as a short.
+                            case SETTLEMENTS -> machine.settlements() & Short.MAX_VALUE;
                             default -> throw new IndexOutOfBoundsException(index);
                         };
                     }
@@ -76,5 +80,13 @@ public final class ProcessorMenu extends MachineMenu {
     /** Returns the water cost of one run in millibuckets. */
     public int waterPerRunMb() {
         return this.readings.get(WATER_PER_RUN);
+    }
+
+    /**
+     * Returns the low bits of {@link MachineBlockEntity#settlements}. They come with the slots, so
+     * a screen that sees another count says nothing of what is new.
+     */
+    public int settlements() {
+        return this.readings.get(SETTLEMENTS);
     }
 }

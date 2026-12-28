@@ -90,6 +90,33 @@ final class EggPrinterScreenRules {
         return previous != null && previous != EggOutput.EGG && output == EggOutput.EGG;
     }
 
+    /** What the output held at the last look. Client thread only. */
+    static final class OutputHistory {
+        /** Null before the first look. */
+        private @Nullable EggOutput last;
+
+        private int settlements;
+
+        /**
+         * Forgets the last look when the count of {@code EggPrinterMenu.settlements} changed: an
+         * egg that the printer made while it was away is no news.
+         */
+        void settled(int count) {
+            if (count != settlements) {
+                settlements = count;
+                last = null;
+            }
+        }
+
+        boolean eggArrived(EggOutput output) {
+            return EggPrinterScreenRules.eggArrived(last, output);
+        }
+
+        void keep(EggOutput output) {
+            last = output;
+        }
+    }
+
     static Chip chip(PrintState state) {
         return switch (state) {
             case IDLE -> IDLE;

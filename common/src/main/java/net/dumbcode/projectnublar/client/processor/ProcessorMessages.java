@@ -11,6 +11,7 @@ final class ProcessorMessages {
     private final double slideInSeconds;
     private final double lifeSeconds;
     private int previousWaterMb = -1;
+    private int settlements;
     private long waterGainMb;
     private double startedAtSeconds;
     private Change shown = Change.NONE;
@@ -18,6 +19,17 @@ final class ProcessorMessages {
     ProcessorMessages(double slideInSeconds, double lifeSeconds) {
         this.slideInSeconds = slideInSeconds;
         this.lifeSeconds = lifeSeconds;
+    }
+
+    /**
+     * Lets the next reading give no message when the count of {@code ProcessorMenu.settlements}
+     * changed: a tube or water that came while the Processor was away is no news.
+     */
+    void settled(int count) {
+        if (count != this.settlements) {
+            this.settlements = count;
+            this.previousWaterMb = -1;
+        }
     }
 
     Change read(int waterMb, int capacityMb, boolean tubeAdded, double now) {

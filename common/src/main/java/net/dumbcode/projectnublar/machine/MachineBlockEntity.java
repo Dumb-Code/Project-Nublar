@@ -287,6 +287,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String SCREEN_OPEN_TAG = "screen_open";
     /** The sync key of the game time of the screen flag's last flip. */
     private static final String SCREEN_FLIP_TIME_TAG = "screen_flip_time";
+    /** The sync key of {@link #settlements}. */
+    private static final String SETTLEMENTS_TAG = "settlements";
     /** The sync key of the powered flag's last flip. */
     private static final String POWER_FLIP_TIME_TAG = "power_flip_time";
     /**
@@ -426,11 +428,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private float doorAngleAtFlip = DoorSwing.CLOSED_ANGLE;
     /** The game time of the last tick that is done, or {@link #NO_CLOCK}. */
     private long awayClock = NO_CLOCK;
-    /** As {@link #awayClock}, but only a tick sets it; never saved. */
+    /** As {@link #awayClock}, but only a tick, live or replayed, sets it; never saved. */
     private long lastDoneTick = NO_CLOCK;
     private boolean heldForTests;
     /** True from {@link #beginReplay} to {@link #endReplay}, both in one level tick. */
     private boolean replaying;
+    /** The replays that ended since the block entity was made; synced, never saved. */
+    private int settlements;
     /** True from the first tick of a wait to the next live tick. */
     private boolean waitShown;
 
@@ -1919,7 +1923,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     @Override
     public final Readiness prepareReplay() {
-        if (this.cellsChecked || !(this.level instanceof ServerLevel server)) {
+        if (!(this.level instanceof ServerLevel server)) {
             return Readiness.READY;
         }
         if (!takeHandover() || !checkPartCells(server)) {
@@ -1941,12 +1945,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** {@inheritDoc} It runs the rules of a live tick and leaves the look to {@link #endReplay}. */
     @Override
     public final void replayTick(long gameTime) {
-        boolean rests = restTicks() > 0;
-        this.awayClock = gameTime;
-        if (!rests) {
-            doRules();
-            beforeEdges(gameTime);
+        if (takesPart()) {
+            boolean rests = restTicks() > 0;
+            this.awayClock = gameTime;
+            if (!rests) {
+                doRules();
+                beforeEdges(gameTime);
+            }
+        } else {
+            // It gives up the tick, and its motions stand with it.
+            moveAwayClock(gameTime);
         }
+        this.lastDoneTick = gameTime;
     }
 
     /**
@@ -1964,12 +1974,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     @Override
     public final void passRest(long ticks) {
-        this.awayClock += ticks;
+        if (takesPart()) {
+            this.awayClock += ticks;
+        } else {
+            moveAwayClock(this.awayClock + ticks);
+        }
     }
 
     @Override
     public final void endReplay() {
         this.replaying = false;
+        this.settlements++;
         stopClocks();
         setFlagsWithNoEdge(powered());
         this.faultSmoke.clear();
@@ -1980,6 +1995,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (this.level instanceof ServerLevel server) {
             afterReplay(server);
         }
+    }
+
+    /**
+     * Returns how often the machine has caught up with the time that it was away. When the count
+     * changes, what is new in the machine happened in the past, and an open screen says nothing of
+     * it. On a client the last synced count. A menu whose screen compares its slots or readings
+     * sends the count with them, because an update tag comes a tick later.
+     */
+    public final int settlements() {
+        return this.settlements;
     }
 
     /**
@@ -2697,9 +2722,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Writes the flags, issue mask, colours, upgrade tiers, power flip time, one clock per task
-     * and the screen flag with the game time and door angle of its last flip. It writes no
-     * save data.
+     * Writes the flags, issue mask, colours, upgrade tiers, power flip time, one clock per task,
+     * the screen flag with the game time and door angle of its last flip and the count of
+     * {@link #settlements}. It writes no save data.
      * <p>
      * A subclass adds what its renderer or screen reads, calls {@code super}, and reads the same
      * in {@link #readSync}. When such a value changes, it calls {@link #markSyncDirty}.
@@ -2722,6 +2747,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putBoolean(SCREEN_OPEN_TAG, this.screenOpen);
         output.putLong(SCREEN_FLIP_TIME_TAG, this.screenFlipGameTime);
         output.putFloat(DOOR_ANGLE_AT_FLIP_TAG, this.doorAngleAtFlip);
+        output.putInt(SETTLEMENTS_TAG, this.settlements);
     }
 
     /**
@@ -2754,6 +2780,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.screenOpen = input.getBooleanOr(SCREEN_OPEN_TAG, false);
         this.screenFlipGameTime = input.getLongOr(SCREEN_FLIP_TIME_TAG, 0L);
         this.doorAngleAtFlip = input.getFloatOr(DOOR_ANGLE_AT_FLIP_TAG, DoorSwing.CLOSED_ANGLE);
+        this.settlements = input.getIntOr(SETTLEMENTS_TAG, 0);
         setDye(input.read(DYE_TAG, MachineDye.CODEC).orElse(MachineDye.NONE));
         if (this.level != null && this.level.isClientSide()
                 && MachineDyeCache.client().put(this.worldPosition, this.dye)) {

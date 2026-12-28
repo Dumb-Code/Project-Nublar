@@ -1272,13 +1272,15 @@ public final class MachineAwayGameTests {
     /**
      * An Incubator on another mod's cable got no energy while it was away, and nobody knows how
      * much it missed. A replay leaves its egg, its charge and its counts as they are and moves the
-     * clock.
+     * clock, and with it the turn that the arm is in.
      */
     public static void aMachineFedFromOutsideDoesNothingInAReplay(GameTestHelper helper) {
         IncubatorBlockEntity incubator = IncubatorFixtures.ready(helper, MASTER);
+        IncubatorFixtures.setTurnWaits(helper, incubator, DUE);
         CompoundTag[] held = new CompoundTag[1];
         helper.startSequence()
-                .thenExecuteAfter(2, () -> incubator.getEnergyStorage().setEnergy(500))
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 30))
+                .thenExecute(() -> incubator.getEnergyStorage().setEnergy(500))
                 .thenExecuteAfter(2, () -> incubator.getEnergyStorage().fill(100, false))
                 .thenExecuteAfter(
                         1,
@@ -1291,8 +1293,15 @@ public final class MachineAwayGameTests {
                 .thenExecuteAfter(
                         500,
                         () -> {
-                            replay(helper, incubator, 500);
-                            held[0].getCompoundOrEmpty(ADDED).putLong(CLOCK, now(helper));
+                            ArmEvent turn = incubator.armEvent();
+                            assertReady(helper, incubator);
+                            incubator.beginReplay();
+                            replayTicks(incubator, 400);
+                            incubator.passRest(100);
+                            incubator.endReplay();
+                            CompoundTag added = held[0].getCompoundOrEmpty(ADDED);
+                            added.putLong(CLOCK, now(helper));
+                            added.store("arm", ArmEvent.CODEC, turn.delayed(500));
                             helper.assertValueEqual(
                                     save(helper, incubator), held[0], "the save after the replay");
                         })
@@ -1406,7 +1415,9 @@ public final class MachineAwayGameTests {
             }
         }
 
+        // A live tick has found every cell of this one before.
         TestMachineBlockEntity broken = assemble(helper, MACHINE);
+        MachineBlockEntity.serverTick(level, broken.getBlockPos(), broken.getBlockState(), broken);
         level.setBlock(helper.absolutePos(MACHINE.above()), Blocks.AIR.defaultBlockState(), SILENT);
         helper.assertValueEqual(broken.prepareReplay(), Readiness.GONE, "with a cell gone");
         assertMachineGone(helper, MACHINE);

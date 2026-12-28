@@ -54,8 +54,8 @@ public interface AwayMember {
     void allowTick(long gameTime);
 
     /**
-     * Returns true when the block's own tick of {@code gameTime} ran to its end. Only a tick sets
-     * it: a clock that was set does not.
+     * Returns true when {@code gameTime} is the last tick that the block did to its end, live or
+     * replayed. Only a tick sets it: a clock that was set does not, nor does {@link #passRest}.
      */
     boolean didTick(long gameTime);
 
