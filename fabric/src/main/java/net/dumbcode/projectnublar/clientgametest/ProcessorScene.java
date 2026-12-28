@@ -517,7 +517,8 @@ final class ProcessorScene {
                                 client.options.guiScale().get()));
         resize(context, size);
         int guiWidth = context.computeOnClient(client -> client.getWindow().getGuiScaledWidth());
-        if (guiWidth != size.width() / size.scale()) {
+        // The game rounds the size of the GUI up.
+        if (guiWidth != Math.ceilDiv(size.width(), size.scale())) {
             resize(context, before);
             throw new IllegalStateException(
                     "The GUI is " + guiWidth + " pixels wide in the window " + size);
