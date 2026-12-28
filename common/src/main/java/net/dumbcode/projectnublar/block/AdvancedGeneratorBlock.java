@@ -21,6 +21,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -302,6 +303,13 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
         return updateParts(level, cells, base, base.setValue(PARTS, updated));
     }
 
+    /** Gives a part that was just fitted the paint of its item, or its original paint for null. */
+    public static void paintPart(Level level, BlockPos core, int part, @Nullable DyeColor paint) {
+        if (level.getBlockEntity(core) instanceof AdvancedGeneratorBlockEntity owner) {
+            owner.setDye(owner.dye().withBody(part, paint));
+        }
+    }
+
     private static boolean updateParts(
             Level level, BlockPos[] cells, BlockState before, BlockState after) {
         // A shape update while the masks differ would see an orphan.
@@ -386,9 +394,11 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
                 continue;
             }
             var stack = new ItemStack(ItemInit.ADVANCED_GENERATOR_PARTS.get(part).get());
-            if (part == AdvancedGeneratorParts.CHASSIS && owner != null) {
-                stack.set(DataComponentInit.BODY_DYE.get(), owner.dye().body());
-                stack.set(DataComponents.CUSTOM_NAME, owner.getCustomName());
+            if (owner != null) {
+                stack.set(DataComponentInit.BODY_DYE.get(), owner.dye().body(part));
+                if (part == AdvancedGeneratorParts.CHASSIS) {
+                    stack.set(DataComponents.CUSTOM_NAME, owner.getCustomName());
+                }
             }
             drops.add(stack);
         }

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.GeckoLibResources;
+import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.ModelProperties;
 import com.geckolib.constant.dataticket.DataTicket;
@@ -46,6 +47,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -110,8 +112,10 @@ import org.jetbrains.annotations.Nullable;
  * every other pixel transparent), such as the Sequencer's dye mask, draws the model once more with
  * the mask, after the model and before the glow, in the model's own cutout render type and through
  * the same face lighting, with the vertex colour of {@link #tintColour}; the base gives none, and
- * {@link #NO_TINT} draws nothing more. During a housing fade the tint uses the translucent phase
- * so it stays on top.
+ * {@link #NO_TINT} draws nothing more. A machine whose painted parts have more than one dye draws
+ * the mask once for each dye ({@link DyePasses}), each time with only the bones of the parts that
+ * have it ({@link PartBones}). During a housing fade the tint uses the translucent phase so it
+ * stays on top.
  * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
  * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
@@ -286,6 +290,25 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
+     * Returns the part that a bone belongs to: the part whose bone it is or stands below, or the
+     * base for a bone above every part.
+     *
+     * @param parts the machine's parts, in part order
+     * @param bone  a bone of the machine's model
+     * @return the part index
+     */
+    static int partOf(List<MachinePart> parts, GeoBone bone) {
+        for (GeoBone node = bone; node != null; node = node.parent()) {
+            for (int part = 0; part < parts.size(); part++) {
+                if (parts.get(part).bone().equals(node.name())) {
+                    return part;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /**
      * Adds the bones that the machine's upgrades hide, such as the tanks of a tier that is not
      * installed. The renderer calls it only when it builds the hidden set again, that is when the
      * master's block state or a synced upgrade tier ({@code machine.tier(i)}) changes, so what it
@@ -439,17 +462,18 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Returns the vertex colour of the tint pass in this frame, ARGB: the tint mask is drawn over
-     * the model with it, so its RGB colours the mask's greys. {@link #NO_TINT} draws no pass. The
-     * renderer calls it for each frame that draws the model, when it was made with a tint mask;
-     * it runs on each frame, so it makes no objects. The base returns {@link #NO_TINT}.
+     * Returns the vertex colour of a tint pass in this frame, ARGB: the tint mask is drawn over
+     * the parts with this dye, so its RGB colours the mask's greys. {@link #NO_TINT} draws no
+     * pass. The renderer calls it for each dye on the machine in each frame that draws the model,
+     * when it was made with a tint mask; it runs on each frame, so it makes no objects. The base
+     * returns {@link #NO_TINT}.
      *
-     * @param machine     the machine
+     * @param dye         the dye of the parts that the pass draws
      * @param darkTexture true for the dark tint, false for the lit tint. During a fade the
      *                    renderer requests both colours and blends them with the housing light.
      * @return the colour, or {@link #NO_TINT}
      */
-    protected int tintColour(T machine, boolean darkTexture) {
+    protected int tintColour(DyeColor dye, boolean darkTexture) {
         return NO_TINT;
     }
 
@@ -634,8 +658,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * @implSpec Calls {@link #createScreenState} once per view. Each full model frame requests
      * {@link #glowMask}, {@link #lightsOffTexture}, {@link #shadeOverlays}, {@link #glassMask},
      * {@link #seeThroughTexture} and {@link #glintTexture}. It requests {@link #glowBrightness}
-     * for a glow, {@link #tintColour} for a tint mask, {@link #glassColour} for a glass mask and
-     * {@link #glintColour} for the glints of dyed glass.
+     * for a glow, {@link #tintColour} for each dye on a tint mask, {@link #glassColour} for a glass
+     * mask and {@link #glintColour} for the glints of dyed glass.
      */
     @Override
     public final void addRenderData(T machine, @Nullable Void relatedObject,
@@ -688,9 +712,13 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     private void selectLayers(T machine, MachineView view, float light, float partialTick) {
         view.darkOverlay = light > 0 && light < 1 ? glowColour(1 - light) : 0;
         if (this.tintRenderType != null) {
-            view.tint = light > 0 && light < 1
-                    ? ARGB.srgbLerp(light, tintColour(machine, true), tintColour(machine, false))
-                    : tintColour(machine, light == 0);
+            view.dyes.select(machine.dye(), machine.partsMask() & view.painted);
+            for (int i = 0; i < view.dyes.count(); i++) {
+                DyeColor dye = view.dyes.colour(i);
+                view.tints[i] = light > 0 && light < 1
+                        ? ARGB.srgbLerp(light, tintColour(dye, true), tintColour(dye, false))
+                        : tintColour(dye, light == 0);
+            }
         }
         view.shades = shadeOverlays(machine, usesDarkOverlays(light));
         view.glow = NO_GLOW;
@@ -776,8 +804,13 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             // Vanilla finishes all cutout geometry before translucent geometry, across orders.
             tintType = this.fadingTintRenderType;
         }
-        if (view.tint != NO_TINT && tintType != null) {
-            view.submitLit(pass, tasks.order(TINT_ORDER), tintType, view.tint);
+        if (tintType != null) {
+            for (int i = 0; i < view.dyes.count(); i++) {
+                if (view.tints[i] != NO_TINT) {
+                    view.submitParts(pass, tasks.order(TINT_ORDER), tintType, view.tints[i],
+                            view.dyes.parts(i));
+                }
+            }
         }
         for (int i = 0; i < view.shades.size(); i++) {
             RenderType shade = this.shadeTypes.computeIfAbsent(view.shades.get(i),
@@ -1125,8 +1158,14 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private boolean checkedScreens;
         /** Whether this frame draws pictures over the painted glass. */
         private boolean showScreens;
-        /** This frame's dye colour, or {@link #NO_TINT} to skip the tint pass. */
-        private int tint;
+        private final List<MachinePart> parts;
+        /** The parts that take a dye, one bit per part index. */
+        private final int painted;
+        private final DyePasses dyes = new DyePasses();
+        /** The colour of each dye pass of this frame, or {@link #NO_TINT} to skip the pass. */
+        private final int[] tints = new int[MachineDefinition.MAX_PARTS];
+        /** The bones of each part, sorted when the first pass draws some parts alone. */
+        private @Nullable PartBones partBones;
         /** The subclass supplies constant lists so a frame needs no copy. */
         private List<Identifier> shades = List.of();
         private @Nullable Identifier glowMask;
@@ -1152,6 +1191,16 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             this.tiers = new int[definition.upgrades().size()];
             this.status = new StatusDisplay(font, definition.taskCount());
             this.lighting = new BlockFaceLighting(slopeRule);
+            this.parts = definition.parts();
+            this.painted = definition.paintedMask();
+        }
+
+        /** Returns the part of each bone of the model, sorted again after a resource reload. */
+        PartBones partBones(BakedGeoModel model) {
+            if (this.partBones == null || !this.partBones.isOf(model)) {
+                this.partBones = new PartBones(model, bone -> partOf(this.parts, bone));
+            }
+            return this.partBones;
         }
 
         /** Samples the face lighting and hands this view to the frame's model and pictures. */
@@ -1176,6 +1225,21 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         void submitLit(RenderPassInfo<BlockEntityRenderState> pass,
                 OrderedSubmitNodeCollector tasks, RenderType type, int colour,
                 PoseStack.@Nullable Pose masterPose, boolean glint) {
+            LitGeometry draw = borrow(pass, colour);
+            draw.masterPose = masterPose;
+            draw.glint = glint;
+            tasks.submitCustomGeometry(pass.poseStack(), type, draw);
+        }
+
+        /** Draws only the bones of these parts, or all for {@link DyePasses#WHOLE_MODEL}. */
+        void submitParts(RenderPassInfo<BlockEntityRenderState> pass,
+                OrderedSubmitNodeCollector tasks, RenderType type, int colour, int parts) {
+            LitGeometry draw = borrow(pass, colour);
+            draw.parts = parts;
+            tasks.submitCustomGeometry(pass.poseStack(), type, draw);
+        }
+
+        private LitGeometry borrow(RenderPassInfo<BlockEntityRenderState> pass, int colour) {
             LitGeometry draw = this.available;
             if (draw == null) {
                 draw = new LitGeometry(this);
@@ -1185,9 +1249,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             }
             draw.pass = pass;
             draw.colour = colour;
-            draw.masterPose = masterPose;
-            draw.glint = glint;
-            tasks.submitCustomGeometry(pass.poseStack(), type, draw);
+            draw.parts = DyePasses.WHOLE_MODEL;
+            draw.masterPose = null;
+            draw.glint = false;
+            return draw;
         }
 
         /** Takes the machine's synced tiers; returns true when one differs from the last. */
@@ -1213,6 +1278,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private PoseStack.@Nullable Pose masterPose;
         private @Nullable VertexConsumer vertices;
         private int colour;
+        private int parts;
         private boolean glint;
 
         LitGeometry(MachineView view) {
@@ -1244,7 +1310,13 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         @Override
         public void run() {
             RenderPassInfo<BlockEntityRenderState> frame = Objects.requireNonNull(this.pass);
-            PosedDraw.renderModel(frame, Objects.requireNonNull(this.vertices), this.colour);
+            VertexConsumer target = Objects.requireNonNull(this.vertices);
+            if (this.parts == DyePasses.WHOLE_MODEL) {
+                PosedDraw.renderModel(frame, target, this.colour);
+            } else {
+                this.view.partBones(frame.model())
+                        .render(frame, target, this.parts, this.colour);
+            }
         }
     }
 

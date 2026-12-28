@@ -515,8 +515,8 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Returns one item per placed part. The base carries the paint and the glass part carries
-     * the window colour. A loot query without the master gives plain parts.
+     * Returns one item per placed part. Each painted part carries its own paint and the glass part
+     * carries the window colour too. A loot query without the master gives plain parts.
      */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
@@ -539,9 +539,11 @@ public class MachineBlock extends BaseEntityBlock {
                 continue;
             }
             ItemStack stack = new ItemStack(items.get(part).get());
-            if (part == 0 && dye.body() != null) {
-                stack.set(MachinePartItem.BODY_DYE, dye.body());
-            } else if (part == this.definition.glassPart() && dye.glass() != null) {
+            // A null colour leaves the stack plain, so it stacks with the plain parts.
+            if (this.definition.parts().get(part).painted()) {
+                stack.set(MachinePartItem.BODY_DYE, dye.body(part));
+            }
+            if (part == this.definition.glassPart()) {
                 stack.set(MachinePartItem.GLASS_DYE, dye.glass());
             }
             drops.add(stack);

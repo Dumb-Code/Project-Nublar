@@ -85,6 +85,10 @@ public final class AdvancedGeneratorRenderer
     private final RenderType glow = RenderTypes.entityTranslucentEmissive(GLOW);
     private final RenderType limeGlow = RenderTypes.entityTranslucentEmissive(LIME_GLOW);
     private final MiningCracks cracks = MiningCracks.forGenerator();
+
+    /** The dye passes of the core that submits its layers now. */
+    private final DyePasses dyes = new DyePasses();
+
     private final Map<AdvancedGeneratorBlockEntity, View> views = new WeakHashMap<>();
     private final Set<BakedGeoModel> warnedModels = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -192,7 +196,7 @@ public final class AdvancedGeneratorRenderer
         if (pose == null || pose.model != pass.model()) {
             pose = newPose(pass.model());
             view.pose = pose;
-            view.draws.bind(pose.snapshots);
+            view.draws.bind(pose.snapshots, partBones(pass.model()));
             view.draws.lighting.keepLightWhileTurned(
                     pose.pump == null ? null : pose.pump.getBone());
         }
@@ -225,6 +229,10 @@ public final class AdvancedGeneratorRenderer
         };
     }
 
+    static PartBones partBones(BakedGeoModel model) {
+        return new PartBones(model, AdvancedGeneratorRenderer::partOf);
+    }
+
     Pose newPose(BakedGeoModel model) {
         Pose pose = new Pose(model);
         if (!pose.missing.isEmpty() && warnedModels.add(model)) {
@@ -248,6 +256,7 @@ public final class AdvancedGeneratorRenderer
                 tasks,
                 view.draws,
                 pass.getOrDefaultGeckolibData(DYE, MachineDye.NONE),
+                view.parts,
                 LIT.equals(pass.getGeckolibData(TEXTURE)));
         RenderType stage = pass.getGeckolibData(MiningCracks.STAGE);
         if (stage != null) {
@@ -256,19 +265,23 @@ public final class AdvancedGeneratorRenderer
         }
     }
 
+    /** Every part has paint, so the mask draws once for each dye among the placed parts. */
     void submitLayers(
             RenderPassInfo<BlockEntityRenderState> pass,
             SubmitNodeCollector tasks,
             PosedDraw.Pool draws,
             MachineDye dye,
+            int placed,
             boolean lit) {
-        boolean lime = dye.body() == DyeColor.LIME;
-        if (dye.body() != null) {
-            int tint = MachineDyeTint.bodyTint(dye.body(), false, 1.0F);
-            draws.submit(pass, tasks.order(HULL_ORDER), hull, tint);
-            if (lime) {
-                draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
-            }
+        dyes.select(dye, placed);
+        for (int i = 0; i < dyes.count(); i++) {
+            int tint = MachineDyeTint.bodyTint(dyes.colour(i), false, 1.0F);
+            draws.submitParts(pass, tasks.order(HULL_ORDER), hull, tint, dyes.parts(i));
+        }
+        // The lamps of the two power ports are on the Housing.
+        boolean lime = dye.body(AdvancedGeneratorParts.HOUSING) == DyeColor.LIME;
+        if (lime) {
+            draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
         }
         if (lit) {
             draws.submit(pass, tasks.order(GLOW_ORDER), glow, WHITE);

@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 /** A machine renderer hides the bones of the parts that are not placed, and only those. */
 class HiddenBonesTest {
     private static final List<MachinePart> PARTS = List.of(
-            new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1)),
-            new MachinePart("top", "top", 0b01, Shapes.box(0, 1, 0, 1, 2, 1)));
+            new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1), true),
+            new MachinePart("top", "top", 0b01, Shapes.box(0, 1, 0, 1, 2, 1), true));
 
     @BeforeAll
     static void bootstrap() {

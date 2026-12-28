@@ -36,7 +36,7 @@ class MachineDefinitionTest {
     }
 
     private static MachinePart part(String name, int requiresMask) {
-        return new MachinePart(name, name, requiresMask, Shapes.block());
+        return new MachinePart(name, name, requiresMask, Shapes.block(), false);
     }
 
     /** A builder with one base part and a layout of one input slot and four environment slots. */

@@ -116,15 +116,15 @@ class MachineShapesTest {
     /** Two rows, one column, one deep: a base at y 0..1 and a top at y 1..2 that needs it. */
     private static MachineShapes twoHighMachine() {
         return new MachineShapes(MachineDefinition.builder("two_high").rows(2)
-                .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1)))
-                .part(new MachinePart("top", "top", BASE, Shapes.box(0, 1, 0, 1, 2, 1)))
+                .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1), false))
+                .part(new MachinePart("top", "top", BASE, Shapes.box(0, 1, 0, 1, 2, 1), false))
                 .build());
     }
 
     /** One row, two columns, two deep (cells 0 to 3), with one part of the given shape. */
     private static MachineShapes wideMachine(VoxelShape partShape) {
         return new MachineShapes(MachineDefinition.builder("wide").columns(2).depth(2)
-                .part(new MachinePart("base", "base", 0, partShape))
+                .part(new MachinePart("base", "base", 0, partShape, false))
                 .build());
     }
 
@@ -164,7 +164,7 @@ class MachineShapesTest {
     @Test
     void facingEastTurnsTheShape() {
         MachineShapes shapes = new MachineShapes(MachineDefinition.builder("long")
-                .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 2, 1, 1)))
+                .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 2, 1, 1), false))
                 .build());
         assertBounds(new AABB(0, 0, 0, 2, 1, 1), shapes.cellShape(BASE, Direction.NORTH, 0),
                 "north");

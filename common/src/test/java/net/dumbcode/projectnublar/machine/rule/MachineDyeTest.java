@@ -4,14 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+import java.util.List;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.Test;
 
-/** The two independent colours of a machine, in a sync and in a save. */
+/** The colours of the parts and of the glass of a machine, in a sync and in a save. */
 class MachineDyeTest {
     @Test
     void withChangesOneZoneAndKeepsTheOther() {
@@ -93,5 +98,122 @@ class MachineDyeTest {
         MachineDye.NONE.save(added);
         assertFalse(added.contains("glass_dye_color"));
         assertEquals(42, added.getIntOr("other", 0));
+    }
+
+    private static final int ARM_BASE = 3;
+
+    private static MachineDye redArmBaseOnBlue() {
+        return new MachineDye(DyeColor.BLUE, DyeColor.CYAN).withBody(ARM_BASE, DyeColor.RED);
+    }
+
+    @Test
+    void aPartKeepsItsOwnColourUntilADyeClickPaintsThemAll() {
+        MachineDye two = redArmBaseOnBlue();
+        assertEquals(DyeColor.RED, two.body(ARM_BASE));
+        for (int part : List.of(0, 1, 2, 4)) {
+            assertEquals(DyeColor.BLUE, two.body(part), "part " + part);
+        }
+        assertEquals(DyeColor.BLUE, two.body());
+        assertEquals(DyeColor.CYAN, two.glass());
+        assertSame(two, two.withBody(ARM_BASE, DyeColor.RED));
+
+        // A click with the colour of the base is still a change: it paints the red part.
+        MachineDye blue = two.with(MachineDye.Zone.BODY, DyeColor.BLUE);
+        assertEquals(new MachineDye(DyeColor.BLUE, DyeColor.CYAN), blue);
+        assertFalse(two.equals(blue));
+        assertEquals(new MachineDye(null, DyeColor.CYAN), two.withBodyOfAll(null));
+    }
+
+    @Test
+    void aGlassColourKeepsThePartsAndAPartThatMatchesAgainLeavesNoList() {
+        MachineDye red = redArmBaseOnBlue().with(MachineDye.Zone.GLASS, null);
+        assertEquals(DyeColor.RED, red.body(ARM_BASE));
+        assertNull(red.glass());
+        assertEquals(new MachineDye(DyeColor.BLUE, null), red.withBody(ARM_BASE, DyeColor.BLUE));
+    }
+
+    @Test
+    void theBaseCanHaveAColourOfItsOwn() {
+        MachineDye base = MachineDye.NONE.withBody(0, DyeColor.RED);
+        assertEquals(DyeColor.RED, base.body());
+        assertNull(base.body(1));
+        MachineDye lid = MachineDye.NONE.withBody(2, DyeColor.RED);
+        assertNull(lid.body());
+        assertEquals(DyeColor.RED, lid.body(2));
+        assertFalse(lid.isNone());
+        assertTrue(lid.withBody(2, null).isNone());
+    }
+
+    @Test
+    void noMachineHasAPartOutsideTheList() {
+        assertThrows(IndexOutOfBoundsException.class, () -> MachineDye.NONE.body(-1));
+        int tooMany = MachineDefinition.MAX_PARTS;
+        assertThrows(IndexOutOfBoundsException.class, () -> MachineDye.NONE.body(tooMany));
+        assertNull(MachineDye.NONE.body(tooMany - 1));
+        var parts = Arrays.asList(DyeColor.RED, null);
+        assertThrows(IllegalArgumentException.class, () -> new MachineDye(null, null, parts));
+    }
+
+    @Test
+    void oneColourSavesAsToday() {
+        CompoundTag today = new CompoundTag();
+        today.putString("dye_color", "red");
+        today.putString("glass_dye_color", "blue");
+        CompoundTag clicked = new CompoundTag();
+        new MachineDye(DyeColor.RED, DyeColor.BLUE).save(clicked);
+        assertEquals(today, clicked);
+
+        // The same machine, built from red parts and a plain nest.
+        CompoundTag built = new CompoundTag();
+        redArmBaseOnBlue().save(built);
+        MachineDye.NONE
+                .withBodyOfAll(DyeColor.RED)
+                .withBody(2, DyeColor.RED)
+                .with(MachineDye.Zone.GLASS, DyeColor.BLUE)
+                .withBody(ARM_BASE, DyeColor.RED)
+                .save(built);
+        assertEquals(today, built);
+    }
+
+    @Test
+    void twoColoursSaveThePartList() {
+        CompoundTag saved = new CompoundTag();
+        redArmBaseOnBlue().withBody(1, null).save(saved);
+        assertEquals("blue", saved.getStringOr("dye_color", ""));
+        assertEquals("cyan", saved.getStringOr("glass_dye_color", ""));
+        ListTag parts = saved.getListOrEmpty("part_dye_colors");
+        assertEquals(4, parts.size());
+        for (int part = 0; part < parts.size(); part++) {
+            String name = List.of("blue", "", "blue", "red").get(part);
+            assertEquals(name, parts.getStringOr(part, "?"), "part " + part);
+        }
+        assertEquals(redArmBaseOnBlue().withBody(1, null), MachineDye.load(saved));
+
+        MachineDye plainBase = MachineDye.NONE.withBody(ARM_BASE, DyeColor.RED);
+        CompoundTag second = new CompoundTag();
+        plainBase.save(second);
+        assertFalse(second.contains("dye_color"));
+        assertEquals(plainBase, MachineDye.load(second));
+    }
+
+    @Test
+    void aSaveOfTodayPaintsEveryPaintedPart() {
+        CompoundTag today = new CompoundTag();
+        today.putString("dye_color", "red");
+        MachineDye loaded = MachineDye.load(today);
+        for (int part = 0; part < MachineDefinition.MAX_PARTS; part++) {
+            assertEquals(DyeColor.RED, loaded.body(part), "part " + part);
+        }
+        assertNull(loaded.glass());
+    }
+
+    @Test
+    void theCodecSendsThePartsOnlyWhereTheyDiffer() {
+        MachineDye two = redArmBaseOnBlue();
+        assertEquals(two, MachineDye.CODEC.parse(NbtOps.INSTANCE, encode(two)).getOrThrow());
+        MachineDye plainBase = MachineDye.NONE.withBody(ARM_BASE, DyeColor.RED);
+        assertEquals(
+                plainBase, MachineDye.CODEC.parse(NbtOps.INSTANCE, encode(plainBase)).getOrThrow());
+        assertFalse(encode(new MachineDye(DyeColor.RED, null)).contains("parts"));
     }
 }

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": {
+      "force_translucent": true,
+      "sprite": "projectnublar:item/incubator_lid_glass_mask"
+    }
+  }
+}

@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 
 /**
@@ -30,10 +31,10 @@ import net.minecraft.world.level.Level;
  * lamps during work and settles to full brightness at idle. A power flip fades the housing, lamps
  * and dye together. The two glass faces carry the readout, run ring and job meters.
  *
- * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
- * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
- * MachineDyeTint#bodyTint}. The dye darkens with the housing. A Sequencer without dye skips this
- * pass. A dyed Sequencer keeps its renderer at rest.
+ * <p>A dyed Sequencer shows the colour of each part on the texture's blue paint (D539): the
+ * framework's tint pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of
+ * {@link MachineDyeTint#bodyTint}. The dye darkens with the housing. A Sequencer without dye skips
+ * this pass. A dyed Sequencer keeps its renderer at rest.
  *
  * <p>The door swings open while a player has the screen open (backlog "Animation"; no clip exists,
  * so it moves in code): the {@code Door} bone turns about Y at its pivot by the angle of {@link
@@ -102,8 +103,8 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
 
     /** Darkens the dye with the housing while the model shows the dark texture. */
     @Override
-    protected int tintColour(SequencerBlockEntity machine, boolean darkTexture) {
-        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
+    protected int tintColour(DyeColor dye, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(dye, darkTexture, UNLIT_SHADE);
     }
 
     /** Extracts the door angle and the two synced run clocks within the pose view distance. */

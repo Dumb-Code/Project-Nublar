@@ -1,0 +1,67 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "texture": {
+      "sprite": "projectnublar:block/processor_dye_mask",
+      "force_translucent": true
+    },
+    "particle": "#texture"
+  },
+  "elements": [
+    {
+      "from": [
+        2.4828,
+        0,
+        4.1379
+      ],
+      "to": [
+        13.5172,
+        16,
+        15.1724
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            2.5,
+            3.625
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            2.5,
+            0.0,
+            5.0,
+            3.625
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "south": {
+          "uv": [
+            0.0,
+            3.625,
+            2.5,
+            7.25
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            2.5,
+            3.625,
+            5.0,
+            7.25
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

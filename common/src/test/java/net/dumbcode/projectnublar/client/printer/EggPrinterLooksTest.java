@@ -78,13 +78,13 @@ final class EggPrinterLooksTest {
     @Test
     void eachBodyGetsItsOwnColourAndOnlyItsMatchingShadeUnderTheGlass() {
         var glass = new MachineDye(null, DyeColor.RED);
-        assertEquals(0, EggPrinterRenderer.bodyColour(glass, false));
+        assertEquals(0, EggPrinterRenderer.bodyColour(glass.body(), false));
         assertEquals(0, EggPrinterRenderer.windowColour(MachineDye.NONE));
         for (DyeColor body : DyeColor.VALUES) {
             var dye = new MachineDye(body, DyeColor.RED);
             int colour = ARGB.opaque(body.getTextureDiffuseColor());
-            assertEquals(colour, EggPrinterRenderer.bodyColour(dye, false));
-            assertEquals(ARGB.scaleRGB(colour, 0.835F), EggPrinterRenderer.bodyColour(dye, true));
+            assertEquals(colour, EggPrinterRenderer.bodyColour(body, false));
+            assertEquals(ARGB.scaleRGB(colour, 0.835F), EggPrinterRenderer.bodyColour(body, true));
             assertEquals(
                     ARGB.color(77, DyeColor.RED.getTextureDiffuseColor()),
                     EggPrinterRenderer.windowColour(dye));

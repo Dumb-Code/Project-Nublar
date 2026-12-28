@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/sequencer_computer",
+    "layer1": "projectnublar:item/sequencer_computer_dye_mask"
+  }
+}

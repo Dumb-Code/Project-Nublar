@@ -392,7 +392,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected void readShown(ValueInput input) {
     }
 
-    /** Restores the container name and applies the paint from a placed generator item. */
+    /**
+     * Restores the container name and applies the paint from a placed generator item to every part;
+     * a part of the Advanced Generator that goes on later brings its own.
+     */
     @Override
     protected void applyImplicitComponents(DataComponentGetter components) {
         super.applyImplicitComponents(components);
@@ -402,20 +405,23 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
     }
 
-    /** Supplies the paint alongside the container components for the block loot table. */
+    /**
+     * Supplies the paint alongside the container components for the block loot table. The Advanced
+     * Generator drops its parts itself; here it gives the paint of its Chassis.
+     */
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         components.set(DataComponentInit.BODY_DYE.get(), dye().body());
     }
 
-    /** Returns the body colour, or the last colour received on the client. */
+    /** Returns the paint of each part, or the last colours received on the client. */
     public MachineDye dye() {
         return this.dye;
     }
 
     /**
-     * Saves and sends a changed body colour once on the server game thread.
+     * Saves and sends changed paint once on the server game thread.
      *
      * @throws NullPointerException if the dye is null
      */
@@ -569,7 +575,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Returns the sync data, which {@link #loadData} reads on the client: the synced stored
-     * energy and burning flag, the trip, switch, load, two fuel clocks and any body colour.
+     * energy and burning flag, the trip, switch, load, two fuel clocks and any paint.
      *
      * @implSpec Calls writeShown after the base fields. Never copies the save.
      */
