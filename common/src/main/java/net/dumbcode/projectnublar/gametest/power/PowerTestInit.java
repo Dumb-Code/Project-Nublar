@@ -1377,6 +1377,266 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "thetickthatcomesisrightineverydimension",
                 () -> LineRecordGameTests::theTickThatComesIsRightInEveryDimension);
+        TEST_FUNCTIONS.register(
+                "aloosecableintoanunloadedchunkstopsnorecord",
+                () -> LineRecordGameTests::aLooseCableIntoAnUnloadedChunkStopsNoRecord);
+        TEST_FUNCTIONS.register(
+                "anearendthatneverleftthememoryisonanetworkagain",
+                () -> LineRecordGameTests::aNearEndThatNeverLeftTheMemoryIsOnANetworkAgain);
+        TEST_FUNCTIONS.register(
+                "atripofthirtyminuteswithcoalfortwentygivestwentyminutesofwork",
+                () ->
+                        AwayLineGameTests
+                                ::aTripOfThirtyMinutesWithCoalForTwentyGivesTwentyMinutesOfWork);
+        TEST_FUNCTIONS.register(
+                "tenhoursatrestcostnomorethanthirtyminutes",
+                () -> AwayLineGameTests::tenHoursAtRestCostNoMoreThanThirtyMinutes);
+        TEST_FUNCTIONS.register(
+                "thepowerbarsendfull", () -> AwayLineGameTests::thePowerBarsEndFull);
+        TEST_FUNCTIONS.register(
+                "acreativegeneratorpaysforallofthetimeaway",
+                () -> AwayLineGameTests::aCreativeGeneratorPaysForAllOfTheTimeAway);
+        TEST_FUNCTIONS.register(
+                "thetimeawayisoninafreshworld",
+                () -> AwayLineGameTests::theTimeAwayIsOnInAFreshWorld);
+        TEST_FUNCTIONS.register(
+                "anidlemachinegetsnotimeinwhichitwasloaded",
+                () -> AwayLineGameTests::anIdleMachineGetsNoTimeInWhichItWasLoaded);
+        TEST_FUNCTIONS.register(
+                "asettlementtakesslices", () -> AwayLineGameTests::aSettlementTakesSlices);
+        TEST_FUNCTIONS.register(
+                "ahopperbetweentwoslicesmeetsarealmachine",
+                () -> AwayLineGameTests::aHopperBetweenTwoSlicesMeetsARealMachine);
+        TEST_FUNCTIONS.register(
+                "anunloadbetweentwosliceschangesnothing",
+                () -> AwayLineGameTests::anUnloadBetweenTwoSlicesChangesNothing);
+        TEST_FUNCTIONS.register(
+                "asavebetweentwosliceschangesnothing",
+                () -> AwayLineGameTests::aSaveBetweenTwoSlicesChangesNothing);
+        TEST_FUNCTIONS.register(
+                "abreakbetweentwoslicesdropseachitemonce",
+                () -> AwayLineGameTests::aBreakBetweenTwoSlicesDropsEachItemOnce);
+        TEST_FUNCTIONS.register(
+                "twentylinestaketurns", () -> AwayLineGameTests::twentyLinesTakeTurns);
+        TEST_FUNCTIONS.register(
+                "alinethatcostsmorethanthebudgetstillsettles",
+                () -> AwayLineGameTests::aLineThatCostsMoreThanTheBudgetStillSettles);
+        TEST_FUNCTIONS.register(
+                "aswitchoninthewaitburnsnothingforthepast",
+                () -> AwayLineGameTests::aSwitchOnInTheWaitBurnsNothingForThePast);
+        TEST_FUNCTIONS.register(
+                "astartclickinthewaitburnsnothingforthepast",
+                () -> AwayLineGameTests::aStartClickInTheWaitBurnsNothingForThePast);
+        TEST_FUNCTIONS.register(
+                "reststopsbeforeageneratorcomesin",
+                () -> AwayLineGameTests::restStopsBeforeAGeneratorComesIn);
+        TEST_FUNCTIONS.register(
+                "awaitinggeneratorgivesnothingtoacablethatpulls",
+                () -> AwayLineGameTests::aWaitingGeneratorGivesNothingToACableThatPulls);
+        TEST_FUNCTIONS.register(
+                "therestcountswithitslastdraw",
+                () -> AwayLineGameTests::theRestCountsWithItsLastDraw);
+        TEST_FUNCTIONS.register(
+                "thelastburningtickisnotrest",
+                () -> AwayLineGameTests::theLastBurningTickIsNotRest);
+        TEST_FUNCTIONS.register(
+                "theresttripsthelinewhileaway",
+                () -> AwayLineGameTests::theRestTripsTheLineWhileAway);
+        TEST_FUNCTIONS.register(
+                "eachnetworkpaysitsownrememberedload",
+                () -> AwayLineGameTests::eachNetworkPaysItsOwnRememberedLoad);
+        TEST_FUNCTIONS.register(
+                "amachinewaitswhileitsgeneratorchunkisunloaded",
+                () -> AwayLineEdgeGameTests::aMachineWaitsWhileItsGeneratorChunkIsUnloaded);
+        TEST_FUNCTIONS.register(
+                "achunkthatstopsinsidetheticklosesnotick",
+                () -> AwayLineEdgeGameTests::aChunkThatStopsInsideTheTickLosesNoTick);
+        TEST_FUNCTIONS.register(
+                "theprocessorchunkloadsfiveminuteslater",
+                () -> AwayLineEdgeGameTests::theProcessorChunkLoadsFiveMinutesLater);
+        TEST_FUNCTIONS.register(
+                "thenearlabrunsonaftertwentyseconds",
+                () -> AwayLineEdgeGameTests::theNearLabRunsOnAfterTwentySeconds);
+        TEST_FUNCTIONS.register(
+                "thefarmachinegetsnoworkforthetimethelineran",
+                () -> AwayLineEdgeGameTests::theFarMachineGetsNoWorkForTheTimeTheLineRan);
+        TEST_FUNCTIONS.register(
+                "abehindgeneratorthatisloadedgivesnothing",
+                () -> AwayLineEdgeGameTests::aBehindGeneratorThatIsLoadedGivesNothing);
+        TEST_FUNCTIONS.register(
+                "thehalfwiththegeneratorrunson",
+                () -> AwayLineEdgeGameTests::theHalfWithTheGeneratorRunsOn);
+        TEST_FUNCTIONS.register(
+                "thefuelofoneoftwogeneratorsendsandthelinetrips",
+                () -> AwayLineEdgeGameTests::theFuelOfOneOfTwoGeneratorsEndsAndTheLineTrips);
+        TEST_FUNCTIONS.register(
+                "asecondjobtripsthelinewhileaway",
+                () -> AwayLineEdgeGameTests::aSecondJobTripsTheLineWhileAway);
+        TEST_FUNCTIONS.register(
+                "theadvancedgeneratorridesthentripswhileaway",
+                () -> AwayLineEdgeGameTests::theAdvancedGeneratorRidesThenTripsWhileAway);
+        TEST_FUNCTIONS.register(
+                "anoffortrippedgeneratorburnsnothingforthetimeaway",
+                () -> AwayLineEdgeGameTests::anOffOrTrippedGeneratorBurnsNothingForTheTimeAway);
+        TEST_FUNCTIONS.register(
+                "amachineontwolinesticksonce",
+                () -> AwayLineEdgeGameTests::aMachineOnTwoLinesTicksOnce);
+        TEST_FUNCTIONS.register(
+                "amachinemovedasanitemhasnoowedtime",
+                () -> AwayLineEdgeGameTests::aMachineMovedAsAnItemHasNoOwedTime);
+        TEST_FUNCTIONS.register(
+                "amachineonanothermodscablepausesastoday",
+                () -> AwayLineEdgeGameTests::aMachineOnAnotherModsCablePausesAsToday);
+        TEST_FUNCTIONS.register(
+                "eggsonalinewithnogeneratorneithergrownordie",
+                () -> AwayLineEdgeGameTests::eggsOnALineWithNoGeneratorNeitherGrowNorDie);
+        TEST_FUNCTIONS.register(
+                "amachinefedfromoutsideonadarklinepausesastoday",
+                () -> AwayLineEdgeGameTests::aMachineFedFromOutsideOnADarkLinePausesAsToday);
+        TEST_FUNCTIONS.register(
+                "amachinefedfromoutsidecomesbackwhenitslinelights",
+                () -> AwayLineEdgeGameTests::aMachineFedFromOutsideComesBackWhenItsLineLights);
+        TEST_FUNCTIONS.register(
+                "eggswithpowerandnoplantmatterdieasinaloadedlab",
+                () -> AwayLineEdgeGameTests::eggsWithPowerAndNoPlantMatterDieAsInALoadedLab);
+        TEST_FUNCTIONS.register(
+                "frozentimeowesnothing", () -> AwayLineEdgeGameTests::frozenTimeOwesNothing);
+        TEST_FUNCTIONS.register(
+                "aclockinthefutureowesnothing",
+                () -> AwayLineEdgeGameTests::aClockInTheFutureOwesNothing);
+        TEST_FUNCTIONS.register(
+                "twoendentriesinonetickfeedonce",
+                () -> AwayLineEdgeGameTests::twoEndEntriesInOneTickFeedOnce);
+        TEST_FUNCTIONS.register(
+                "asavereadintoaplacedgeneratorbringsnoclock",
+                () -> AwayLineEdgeGameTests::aSaveReadIntoAPlacedGeneratorBringsNoClock);
+        TEST_FUNCTIONS.register(
+                "alabinthenetherticksandsettles",
+                () -> AwayLineEdgeGameTests::aLabInTheNetherTicksAndSettles);
+        TEST_FUNCTIONS.register(
+                "achangedruntimekeepstheshareofthetimeaway",
+                () -> AwayLineEdgeGameTests::aChangedRunTimeKeepsTheShareOfTheTimeAway);
+        TEST_FUNCTIONS.register(
+                "alineofthirtymemberssettles",
+                () -> AwayLineEdgeGameTests::aLineOfThirtyMembersSettles);
+        TEST_FUNCTIONS.register(
+                "aquiettickoftwentylinesmakesnothing",
+                () -> AwayLineEdgeGameTests::aQuietTickOfTwentyLinesMakesNothing);
+        TEST_FUNCTIONS.register(
+                "amachinethatwasleftbehindwaitsforitsgenerator",
+                () -> AwayLineBehindGameTests::aMachineThatWasLeftBehindWaitsForItsGenerator);
+        TEST_FUNCTIONS.register(
+                "alabthatwasleftbehindrunsonwithouttheother",
+                () -> AwayLineBehindGameTests::aLabThatWasLeftBehindRunsOnWithoutTheOther);
+        TEST_FUNCTIONS.register(
+                "alabthatwasleftbehindrunsonwhentheotheristorndown",
+                () -> AwayLineBehindGameTests::aLabThatWasLeftBehindRunsOnWhenTheOtherIsTornDown);
+        TEST_FUNCTIONS.register(
+                "amachinetakenoffitscabledoesnotwait",
+                () -> AwayLineBehindGameTests::aMachineTakenOffItsCableDoesNotWait);
+        TEST_FUNCTIONS.register(
+                "amachinethatanothercablefeedsdoesnotwait",
+                () -> AwayLineBehindGameTests::aMachineThatAnotherCableFeedsDoesNotWait);
+        TEST_FUNCTIONS.register(
+                "alaboutsidetheworldborderwaits",
+                () -> AwayLineBehindGameTests::aLabOutsideTheWorldBorderWaits);
+        TEST_FUNCTIONS.register(
+                "asecondrunstartsinsideareplay",
+                () -> AwayCreditGameTests::aSecondRunStartsInsideAReplay);
+        TEST_FUNCTIONS.register(
+                "sixtyonenewfossilsgetnoworkofthepast",
+                () -> AwayCreditGameTests::sixtyOneNewFossilsGetNoWorkOfThePast);
+        TEST_FUNCTIONS.register(
+                "ahopperthatfillsbeforethefirsttickgivesnocredit",
+                () -> AwayCreditGameTests::aHopperThatFillsBeforeTheFirstTickGivesNoCredit);
+        TEST_FUNCTIONS.register(
+                "ahopperthatfillsachunkthatstoppedtickinggivesnocredit",
+                () -> AwayCreditGameTests::aHopperThatFillsAChunkThatStoppedTickingGivesNoCredit);
+        TEST_FUNCTIONS.register(
+                "anoldclockthatisraisedkeepsthecredit",
+                () -> AwayCreditGameTests::anOldClockThatIsRaisedKeepsTheCredit);
+        TEST_FUNCTIONS.register(
+                "anewchipdoesnotspeedupthepast",
+                () -> AwayCreditGameTests::aNewChipDoesNotSpeedUpThePast);
+        TEST_FUNCTIONS.register(
+                "newwatergetsnorunofthepast",
+                () -> AwayCreditGameTests::newWaterGetsNoRunOfThePast);
+        TEST_FUNCTIONS.register(
+                "emptiedoutputsgivenoroomforthepast",
+                () -> AwayCreditGameTests::emptiedOutputsGiveNoRoomForThePast);
+        TEST_FUNCTIONS.register(
+                "anoutputstackthatwastakenkeepsitsroomforthepast",
+                () -> AwayCreditGameTests::anOutputStackThatWasTakenKeepsItsRoomForThePast);
+        TEST_FUNCTIONS.register(
+                "whatwasinthemachinekeepsitscredit",
+                () -> AwayCreditGameTests::whatWasInTheMachineKeepsItsCredit);
+        TEST_FUNCTIONS.register(
+                "asecondloadbeforethesettlementkeepsthecredit",
+                () -> AwayCreditGameTests::aSecondLoadBeforeTheSettlementKeepsTheCredit);
+        TEST_FUNCTIONS.register(
+                "ahopperbeforethefirstverdictandasavekeepthebaseline",
+                () -> AwayCreditGameTests::aHopperBeforeTheFirstVerdictAndASaveKeepTheBaseline);
+        TEST_FUNCTIONS.register(
+                "anuntouchedloadsavesnocredit",
+                () -> AwayCreditGameTests::anUntouchedLoadSavesNoCredit);
+        TEST_FUNCTIONS.register(
+                "thecreditholdsoverslices", () -> AwayCreditGameTests::theCreditHoldsOverSlices);
+        TEST_FUNCTIONS.register(
+                "thesecondslicegivesnoworktowhatcameback",
+                () -> AwayCreditGameTests::theSecondSliceGivesNoWorkToWhatCameBack);
+        TEST_FUNCTIONS.register(
+                "aslotchangeafterthecommitkeepstheliverun",
+                () -> AwayCreditGameTests::aSlotChangeAfterTheCommitKeepsTheLiveRun);
+        TEST_FUNCTIONS.register(
+                "thetestercommandgivesuptheowedtime",
+                () -> AwayCreditGameTests::theTesterCommandGivesUpTheOwedTime);
+        TEST_FUNCTIONS.register(
+                "newcoalburnsnothingforthepast",
+                () -> AwayCreditGameTests::newCoalBurnsNothingForThePast);
+        TEST_FUNCTIONS.register(
+                "nineneweggsgetnoincubationofthepast",
+                () -> AwayCreditGameTests::nineNewEggsGetNoIncubationOfThePast);
+        TEST_FUNCTIONS.register(
+                "aneweggkeepsitsmarkthroughanunload",
+                () -> AwayCreditGameTests::aNewEggKeepsItsMarkThroughAnUnload);
+        TEST_FUNCTIONS.register(
+                "aneweggkeepsitsmarkthroughasavebetweentwoslices",
+                () -> AwayCreditGameTests::aNewEggKeepsItsMarkThroughASaveBetweenTwoSlices);
+        TEST_FUNCTIONS.register(
+                "anewbulbdoesnotspeedupthepast",
+                () -> AwayCreditGameTests::aNewBulbDoesNotSpeedUpThePast);
+        TEST_FUNCTIONS.register(
+                "asynthesisthatstartsinthewaitgetsnoticksofthepast",
+                () -> AwayCreditGameTests::aSynthesisThatStartsInTheWaitGetsNoTicksOfThePast);
+        TEST_FUNCTIONS.register(
+                "anewsynthesiskeepsitsmarkthroughanunload",
+                () -> AwayCreditGameTests::aNewSynthesisKeepsItsMarkThroughAnUnload);
+        TEST_FUNCTIONS.register(
+                "anewsynthesiskeepsitsmarkthroughasavebetweentwoslices",
+                () -> AwayCreditGameTests::aNewSynthesisKeepsItsMarkThroughASaveBetweenTwoSlices);
+        TEST_FUNCTIONS.register(
+                "asequenceandasynthesiskeeptheirowncredit",
+                () -> AwayCreditGameTests::aSequenceAndASynthesisKeepTheirOwnCredit);
+        TEST_FUNCTIONS.register(
+                "aheldsequencestaysheldwhenitsoutputwasemptied",
+                () -> AwayCreditGameTests::aHeldSequenceStaysHeldWhenItsOutputWasEmptied);
+        TEST_FUNCTIONS.register(
+                "aswappeddrivehasnocredit", () -> AwayCreditGameTests::aSwappedDriveHasNoCredit);
+        TEST_FUNCTIONS.register(
+                "aprinterwhoseeggwastakenprintsnothingofthepast",
+                () -> AwayCreditGameTests::aPrinterWhoseEggWasTakenPrintsNothingOfThePast);
+        TEST_FUNCTIONS.register(
+                "thecostofalabwithtwomembers",
+                () -> AwayLineCostGameTests::theCostOfALabWithTwoMembers);
+        TEST_FUNCTIONS.register(
+                "thecostofanincubatorwithnineeggs",
+                () -> AwayLineCostGameTests::theCostOfAnIncubatorWithNineEggs);
+        TEST_FUNCTIONS.register(
+                "thecostofalineofthirtymembers",
+                () -> AwayLineCostGameTests::theCostOfALineOfThirtyMembers);
+        TEST_FUNCTIONS.register(
+                "thecostoftwentylinesatonce",
+                () -> AwayLineCostGameTests::theCostOfTwentyLinesAtOnce);
     }
 
     private PowerTestInit() {

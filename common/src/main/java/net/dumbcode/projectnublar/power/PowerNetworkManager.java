@@ -110,9 +110,7 @@ import org.jetbrains.annotations.Nullable;
  * replays them one by one, by the rules of a loaded lab ({@link LineSettlement}). All lines of the
  * level share one budget for it in each tick, so a long time away takes some ticks, and between two
  * of them the line is an ordinary one that waits. The manager finds a member by its position at
- * each use and keeps no block entity, because another one can take its place. In play the verdicts
- * are still switched off ({@link #setAwayReplayForTests}): each member ticks, and the catch-up burn
- * of a generator runs.
+ * each use and keeps no block entity, because another one can take its place.
  *
  * <p><b>Machine tabs.</b> The machines on one network show each other as tabs ({@link
  * #machinesLinkedTo}): the loader entry points set it as the lookup of {@code MachineNetworks},
@@ -190,9 +188,6 @@ public final class PowerNetworkManager extends SavedData {
 
     /** The conductors whose own hook ran in this pass while their chunk was not there. */
     private final LongOpenHashSet unloadedConductors = new LongOpenHashSet();
-
-    /** Whether the lines get a verdict before each tick; see {@link #setAwayReplayForTests}. */
-    private boolean awayReplay;
 
     /** The lines that the networks make, with their records. */
     private final PowerLines lines;
@@ -286,7 +281,7 @@ public final class PowerNetworkManager extends SavedData {
         if (!this.queued.isEmpty() || !this.invalid.isEmpty()) {
             updateMembership(level);
         }
-        this.sumsComputed += this.lines.runNetworks(level, this.awayReplay);
+        this.sumsComputed += this.lines.runNetworks(level);
         this.lines.updateRecords(level);
     }
 
@@ -875,13 +870,12 @@ public final class PowerNetworkManager extends SavedData {
      * Gives each line its verdict for the tick that comes; the level tick hook of each loader calls
      * it at the start of the level's tick, before its block entities tick. It allows the generators
      * and lab machines that may tick, replays the time that a line owes, and lets the other lines
-     * wait. It does nothing in frozen time, and nothing while the time away is switched off ({@link
-     * #setAwayReplayForTests}).
+     * wait. It does nothing in frozen time.
      *
      * @param level this manager's level
      */
     public void beforeTick(ServerLevel level) {
-        if (!this.awayReplay || !level.tickRateManager().runsNormally()) {
+        if (!level.tickRateManager().runsNormally()) {
             return;
         }
         // A block that came since the last tick is on no network yet, but it may tick.
@@ -890,14 +884,6 @@ public final class PowerNetworkManager extends SavedData {
             this.lines.noteMember(chunkAt(level, pos), pos);
         }
         this.lines.beforeTick(level, comingTick(level));
-    }
-
-    /**
-     * GameTest switch: with it off (the default) the manager gives no verdict, every member ticks
-     * as it did before, and the generator's catch-up burn runs.
-     */
-    public void setAwayReplayForTests(boolean on) {
-        this.awayReplay = on;
     }
 
     /**
@@ -1105,11 +1091,6 @@ public final class PowerNetworkManager extends SavedData {
         @Override
         public void demandChanged(ServerLevel level, BlockPos pos) {
             get(level).demandChanged(pos);
-        }
-
-        @Override
-        public boolean awaitsVerdict(ServerLevel level) {
-            return get(level).awayReplay;
         }
 
         @Override

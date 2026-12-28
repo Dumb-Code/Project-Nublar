@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -134,8 +135,10 @@ public final class PowerNetworkGameTests {
 
     private static void checkFrozenPower(GameTestHelper helper, int steps) {
         BlockPos master = new BlockPos(6, FLOOR_Y, 6);
-        var receiver = SequencerGameTests.placeAssembled(helper, master).getEnergyStorage();
-        var source = PowerFlowFixtures.placeGenerator(helper, master.east()).getEnergyStorage();
+        var sequencer = SequencerGameTests.placeAssembled(helper, master);
+        var generator = PowerFlowFixtures.placeGenerator(helper, master.east());
+        var receiver = sequencer.getEnergyStorage();
+        var source = generator.getEnergyStorage();
         receiver.setEnergy(0);
         source.setEnergy(1000);
         helper.startSequence()
@@ -146,7 +149,22 @@ public final class PowerNetworkGameTests {
                             helper.assertValueEqual(receiver.getEnergy(), 200, "first delivery");
                             BlockPos cable = master.east(2);
                             helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
-                            runFrozenTicks(helper, steps);
+                            ServerLevel level = helper.getLevel();
+                            runFrozenTicks(
+                                    helper,
+                                    steps,
+                                    () -> {
+                                        generator.tick(
+                                                level,
+                                                generator.getBlockPos(),
+                                                generator.getBlockState(),
+                                                generator);
+                                        MachineBlockEntity.serverTick(
+                                                level,
+                                                sequencer.getBlockPos(),
+                                                sequencer.getBlockState(),
+                                                sequencer);
+                                    });
                             helper.assertValueEqual(
                                     source.getEnergy(), steps == 0 ? 800 : 600, "source");
                             helper.assertValueEqual(
@@ -157,8 +175,13 @@ public final class PowerNetworkGameTests {
                 .thenSucceed();
     }
 
-    // A frozen level cannot advance a GameTest sequence. Do all calls in one server tick.
-    static void runFrozenTicks(GameTestHelper helper, int steps) {
+    /**
+     * Freezes the time for 200 power ticks, and runs one tick of it when {@code steps} is 1. A
+     * frozen level cannot advance a GameTest sequence, so all of it happens in one server tick.
+     *
+     * @param blockEntities the ticks of the generators and the lab machines in that one tick
+     */
+    static void runFrozenTicks(GameTestHelper helper, int steps, Runnable blockEntities) {
         ServerLevel level = helper.getLevel();
         PowerNetworkManager manager = PowerNetworkManager.get(level);
         TickRateManager clock = level.tickRateManager();
@@ -177,8 +200,7 @@ public final class PowerNetworkGameTests {
             if (steps == 1) {
                 clock.setFrozenTicksToRun(1);
                 clock.tick();
-                manager.beforeTick(level);
-                manager.tick(level);
+                PowerFlowFixtures.runPowerTick(level, blockEntities);
                 clock.tick();
                 manager.beforeTick(level);
                 manager.tick(level);

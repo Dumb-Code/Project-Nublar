@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
 import net.dumbcode.projectnublar.power.api.AwayMember;
-import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.world.level.Level;
 
 /**
@@ -16,16 +15,12 @@ public final class AllowedTick {
 
     /**
      * Allows the member's tick of the level's game time, as the manager does for a member with no
-     * record: the time that the member owes before it is given up. It does nothing while the levels
-     * give no verdicts.
+     * record: the time that the member owes before it is given up.
      *
      * @param member the generator or the machine whose tick the caller runs next
      * @param level its level
      */
     public static void allow(AwayMember member, Level level) {
-        if (!PowerHooks.awaitsVerdict(level)) {
-            return;
-        }
         long gameTime = level.getGameTime();
         if (member.awayClock() < gameTime - 1) {
             member.skipAway(gameTime - 1);

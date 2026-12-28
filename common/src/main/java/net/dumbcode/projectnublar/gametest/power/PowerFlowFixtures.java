@@ -6,12 +6,15 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetwork;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.ServerLevelData;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -37,6 +40,29 @@ final class PowerFlowFixtures {
     static GeneratorBlockEntity placeGenerator(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, BlockInit.BASIC_GENERATOR.get());
         return helper.getBlockEntity(pos, GeneratorBlockEntity.class);
+    }
+
+    /**
+     * Runs one more power tick inside a GameTest step, at the game time after the present one: each
+     * line gets its verdict, {@code blockEntities} runs the ticks of the block entities, and the
+     * networks feed. A line waits when a member of it did not tick. The level has its own game time
+     * back at the end.
+     *
+     * @param level the level of the test
+     * @param blockEntities ticks each generator and lab machine of the lines that the test reads
+     */
+    static void runPowerTick(ServerLevel level, Runnable blockEntities) {
+        PowerNetworkManager manager = PowerNetworkManager.get(level);
+        ServerLevelData time = level.getServer().getWorldData().overworldData();
+        long now = level.getGameTime();
+        manager.beforeTick(level);
+        try {
+            time.setGameTime(now + 1);
+            blockEntities.run();
+            manager.tick(level);
+        } finally {
+            time.setGameTime(now);
+        }
     }
 
     /** Places a GameTest consumer and returns its block entity. */

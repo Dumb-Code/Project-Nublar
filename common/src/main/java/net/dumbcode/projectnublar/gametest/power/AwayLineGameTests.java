@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.Lab;
 import net.dumbcode.projectnublar.power.LineRecord;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,7 +36,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * The lab has worked while the player was away: a line replays the ticks that it owes, in slices,
- * by the rules of a loaded lab. The tests run in the environment {@link AwayReplayTestEnvironment}.
+ * by the rules of a loaded lab. The tests run in the environment {@link AwayReplayTestEnvironment},
+ * but for {@link #theTimeAwayIsOnInAFreshWorld}.
  *
  * <p>The numbers are those of the default config: a Basic Generator makes 200 FE per tick and holds
  * 20,000 FE, a coal burns for 1,600 ticks, a Processor draws 20 FE per tick, holds 1,000 FE and
@@ -234,6 +236,44 @@ public final class AwayLineGameTests {
         helper.assertValueEqual(lab.finishedRuns(), runs, "finished runs");
         helper.assertValueEqual(
                 ProcessorFixtures.progress(lab.processor()), progress, "ticks of the next run");
+    }
+
+    /**
+     * The time away is on with no set-up: this test runs in the default environment. A lab that
+     * stood still for 40 ticks gets the work of them.
+     */
+    public static void theTimeAwayIsOnInAFreshWorld(GameTestHelper helper) {
+        Lab lab = creativeLab(helper, MASTER);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertOwesNothing(helper, lab))
+                .thenExecute(() -> {
+                    lab.stock(0, 1);
+                    lab.hold();
+                })
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            helper.assertValueEqual(
+                                    ProcessorFixtures.progress(lab.processor()),
+                                    0,
+                                    "ticks of work in the wait");
+                            helper.assertValueEqual(
+                                    manager(helper).verdictAt(lab.generator()),
+                                    Verdict.SETTLE,
+                                    "the verdict after the wait");
+                            lab.release();
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertOwesNothing(helper, lab);
+                            helper.assertTrue(lab.record().settlements() > 0, "no settlement");
+                            int progress = ProcessorFixtures.progress(lab.processor());
+                            helper.assertTrue(
+                                    progress >= 40, "only " + progress + " ticks of work");
+                        })
+                .thenSucceed();
     }
 
     /**

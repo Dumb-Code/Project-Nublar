@@ -189,6 +189,36 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     withoutCopperLoss("runningmachinesgettheirdrawbeforeanoutsidecable"),
                     withoutCopperLoss("thehoverloadlinefollowsthenetwork"));
 
+    /**
+     * The shared environment of the tests that move the clocks of a power line back: its world is
+     * old, and it has the replay budget of the tests.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> AWAY_REPLAY =
+            environment("away_replay");
+
+    /** The shared environment of the tests of what comes in while a line waits. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> AWAY_CREDIT =
+            environment("away_credit");
+
+    /**
+     * The environments of the tests of the time away ({@link AwayReplayTestEnvironment}). A test
+     * that sets the budget of a tick, or measures one, has one of its own; one that is in {@link
+     * #CONFIG_ENVIRONMENTS} or {@link #SERVER_CONFIG_ENVIRONMENTS} too also gets its config value.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> AWAY_REPLAY_ENVIRONMENTS =
+            Set.of(AWAY_REPLAY,
+                    AWAY_CREDIT,
+                    environment("asettlementtakesslices"),
+                    environment("twentylinestaketurns"),
+                    environment("alinethatcostsmorethanthebudgetstillsettles"),
+                    environment("achangedruntimekeepstheshareofthetimeaway"),
+                    environment("alineofthirtymemberssettles"),
+                    environment("aquiettickoftwentylinesmakesnothing"),
+                    environment("thecostofalabwithtwomembers"),
+                    environment("thecostofanincubatorwithnineeggs"),
+                    environment("thecostofalineofthirtymembers"),
+                    environment("thecostoftwentylinesatonce"));
+
     private static Map.Entry<ResourceKey<TestEnvironmentDefinition<?>>, CommonConfigTestEnvironment>
             withoutCopperLoss(String id) {
         return Map.entry(environment(id),
@@ -1620,7 +1650,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("advancedgeneratorsharedconsumerstayspowered", 5),
             machineTest("advancedgeneratorrideendswithnotriponanopennetwork", 700),
             machineTest("advancedgeneratorridewaitsingridmemory", 700),
-            machineTest("advancedgeneratorquietmixedgridkeepsitspathsandsums", 700),
+            machineTest("advancedgeneratorquietmixedgridkeepsitspathsandsums", 1200),
             machineTest("advancedgeneratoropensitsownmenubesidethepump", 5),
             machineTest("advancedgeneratormenuhas26dataslotsonbothsides", 5),
             machineTest("advancedgeneratormenubuttonpumps", 65),
@@ -1707,7 +1737,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("atripholdsthebufferofanoffgenerator", 40),
             machineTest("thehoverstateofanoffgeneratorisoff", 20),
             machineTest("thefuellinecountsthelititemandtheslot", 140),
-            // Grid memory and the catch-up burn (F1.11 Task 7), registered by PowerTestInit.
+            // Grid memory and the fuel of a generator that is away (F1.11 Task 7), registered by PowerTestInit.
             configuredMachineTest(
                     "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
             machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 1200),
@@ -3374,7 +3404,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("areplayedtripclearsetsthereplayedtime", 20),
             machineTest("ageneratorreplayissilent", 100),
             machineTest("areplayplaysnotripandnowarning", 20),
-            machineTest("areplaytellsthenetworkwhenthefuelends", 40),
+            awayTest("areplaytellsthenetworkwhenthefuelends", 40),
             machineTest("areplaygivesnothingtooutsidecables", 40),
             machineTest("passrestburnsfuelandmakesnoenergy", 20),
             machineTest("passrestofanoffgeneratorburnsnothing", 20),
@@ -3385,7 +3415,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("preparereplaywaitswhileacellisaway", 20),
             // The records and the verdicts of the power lines (F1.15), registered by PowerTestInit.
             machineTest("alinewithageneratorgetsarecord", 20),
-            machineTest("therecordkeepsamemberwhosechunkisnotloaded", 1200),
+            machineTest("therecordkeepsamemberwhosechunkisnotloaded", 2400),
             machineTest("amachineontwolinesgivesonerecordwithtwonetworks", 20),
             machineTest("themanagersavesitsrecords", 20),
             machineTest("anunfinishedgeneratorisinnorecord", 20),
@@ -3400,6 +3430,95 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ageneratorthatgetsitslastpartgivestheverdictdrop", 20),
             machineTest("anewblockatanoldmembersplaceowesnothing", 20),
             machineTest("thetickthatcomesisrightineverydimension", 1200),
+            machineTest("aloosecableintoanunloadedchunkstopsnorecord", 1200),
+            machineTest("anearendthatneverleftthememoryisonanetworkagain", 1200),
+            // The time away of the power lines (F1.15), registered by PowerTestInit.
+            awayTest("atripofthirtyminuteswithcoalfortwentygivestwentyminutesofwork", 1200),
+            awayTest("tenhoursatrestcostnomorethanthirtyminutes", 1200),
+            awayTest("thepowerbarsendfull", 1200),
+            awayTest("acreativegeneratorpaysforallofthetimeaway", 20),
+            machineTest("thetimeawayisoninafreshworld", 100),
+            awayTest("anidlemachinegetsnotimeinwhichitwasloaded", 20),
+            configuredMachineTest("asettlementtakesslices", 20),
+            awayTest("ahopperbetweentwoslicesmeetsarealmachine", 1200),
+            awayTest("anunloadbetweentwosliceschangesnothing", 1600),
+            awayTest("asavebetweentwosliceschangesnothing", 1200),
+            awayTest("abreakbetweentwoslicesdropseachitemonce", 1200),
+            configuredMachineTest("twentylinestaketurns", 20),
+            configuredMachineTest("alinethatcostsmorethanthebudgetstillsettles", 1200),
+            awayTest("aswitchoninthewaitburnsnothingforthepast", 1200),
+            awayTest("astartclickinthewaitburnsnothingforthepast", 100),
+            awayTest("reststopsbeforeageneratorcomesin", 1200),
+            awayTest("awaitinggeneratorgivesnothingtoacablethatpulls", 5000),
+            awayTest("therestcountswithitslastdraw", 20),
+            awayTest("thelastburningtickisnotrest", 20),
+            awayTest("theresttripsthelinewhileaway", 20),
+            awayTest("eachnetworkpaysitsownrememberedload", 20),
+            awayTest("amachinewaitswhileitsgeneratorchunkisunloaded", 1600),
+            awayTest("achunkthatstopsinsidetheticklosesnotick", 3000),
+            awayTest("theprocessorchunkloadsfiveminuteslater", 10000),
+            awayTest("thenearlabrunsonaftertwentyseconds", 2400),
+            awayTest("thefarmachinegetsnoworkforthetimethelineran", 2400),
+            awayTest("abehindgeneratorthatisloadedgivesnothing", 2400),
+            awayTest("thehalfwiththegeneratorrunson", 2400),
+            awayTest("thefuelofoneoftwogeneratorsendsandthelinetrips", 1200),
+            awayTest("asecondjobtripsthelinewhileaway", 1200),
+            awayTest("theadvancedgeneratorridesthentripswhileaway", 1200),
+            awayTest("anoffortrippedgeneratorburnsnothingforthetimeaway", 1200),
+            awayTest("amachineontwolinesticksonce", 1200),
+            awayTest("amachinemovedasanitemhasnoowedtime", 1200),
+            awayTest("amachineonanothermodscablepausesastoday", 20),
+            awayTest("eggsonalinewithnogeneratorneithergrownordie", 20),
+            awayTest("amachinefedfromoutsideonadarklinepausesastoday", 1200),
+            awayTest("amachinefedfromoutsidecomesbackwhenitslinelights", 20),
+            awayTest("eggswithpowerandnoplantmatterdieasinaloadedlab", 1200),
+            awayTest("frozentimeowesnothing", 1200),
+            awayTest("aclockinthefutureowesnothing", 1200),
+            awayTest("twoendentriesinonetickfeedonce", 20),
+            awayTest("asavereadintoaplacedgeneratorbringsnoclock", 20),
+            awayTest("alabinthenetherticksandsettles", 1600),
+            configuredMachineTest("achangedruntimekeepstheshareofthetimeaway", 20),
+            configuredMachineTest("alineofthirtymemberssettles", 6000),
+            configuredMachineTest("aquiettickoftwentylinesmakesnothing", 1200),
+            awayTest("amachinethatwasleftbehindwaitsforitsgenerator", 3000),
+            awayTest("alabthatwasleftbehindrunsonwithouttheother", 3000),
+            awayTest("alabthatwasleftbehindrunsonwhentheotheristorndown", 3000),
+            awayTest("amachinetakenoffitscabledoesnotwait", 1200),
+            awayTest("amachinethatanothercablefeedsdoesnotwait", 1200),
+            awayTest("alaboutsidetheworldborderwaits", 20),
+            creditTest("asecondrunstartsinsideareplay", 4000),
+            creditTest("sixtyonenewfossilsgetnoworkofthepast", 4000),
+            creditTest("ahopperthatfillsbeforethefirsttickgivesnocredit", 4000),
+            creditTest("ahopperthatfillsachunkthatstoppedtickinggivesnocredit", 4000),
+            creditTest("anoldclockthatisraisedkeepsthecredit", 4000),
+            creditTest("anewchipdoesnotspeedupthepast", 4000),
+            creditTest("newwatergetsnorunofthepast", 4000),
+            creditTest("emptiedoutputsgivenoroomforthepast", 4000),
+            creditTest("anoutputstackthatwastakenkeepsitsroomforthepast", 4000),
+            creditTest("whatwasinthemachinekeepsitscredit", 4000),
+            creditTest("asecondloadbeforethesettlementkeepsthecredit", 4000),
+            creditTest("ahopperbeforethefirstverdictandasavekeepthebaseline", 4000),
+            creditTest("anuntouchedloadsavesnocredit", 20),
+            creditTest("thecreditholdsoverslices", 4000),
+            creditTest("thesecondslicegivesnoworktowhatcameback", 4000),
+            creditTest("aslotchangeafterthecommitkeepstheliverun", 4000),
+            creditTest("thetestercommandgivesuptheowedtime", 4000),
+            creditTest("newcoalburnsnothingforthepast", 4000),
+            creditTest("nineneweggsgetnoincubationofthepast", 4000),
+            creditTest("aneweggkeepsitsmarkthroughanunload", 4000),
+            creditTest("aneweggkeepsitsmarkthroughasavebetweentwoslices", 4000),
+            creditTest("anewbulbdoesnotspeedupthepast", 4000),
+            creditTest("asynthesisthatstartsinthewaitgetsnoticksofthepast", 4000),
+            creditTest("anewsynthesiskeepsitsmarkthroughanunload", 4000),
+            creditTest("anewsynthesiskeepsitsmarkthroughasavebetweentwoslices", 4000),
+            creditTest("asequenceandasynthesiskeeptheirowncredit", 4000),
+            creditTest("aheldsequencestaysheldwhenitsoutputwasemptied", 4000),
+            creditTest("aswappeddrivehasnocredit", 4000),
+            creditTest("aprinterwhoseeggwastakenprintsnothingofthepast", 4000),
+            configuredMachineTest("thecostofalabwithtwomembers", 200),
+            configuredMachineTest("thecostofanincubatorwithnineeggs", 200),
+            configuredMachineTest("thecostofalineofthirtymembers", 200),
+            configuredMachineTest("thecostoftwentylinesatonce", 200),
             machineTest("ageneratorchecksonlythespaceofthenewpart", 20),
             machineTest("breakingageneratorsendsoneburstatthebrokencell", 20),
             // The test tools of F2.2 and the feeder scan, registered by GameTestInit.
@@ -4897,7 +5016,8 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
 
     /**
      * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
-     * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
+     * the {@link #AWAY_REPLAY_ENVIRONMENTS}, which get the environment of the time away
+     * ({@code projectnublar:away_replay}), the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
      * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
      * the network lookup environment ({@code projectnublar:machine_network_lookup}), the
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment

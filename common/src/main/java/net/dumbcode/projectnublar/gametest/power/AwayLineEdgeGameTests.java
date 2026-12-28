@@ -1009,7 +1009,7 @@ public final class AwayLineEdgeGameTests {
                     int progress = ProcessorFixtures.progress(lab.processor());
                     int processorFe = lab.processor().storedFe();
                     int generatorFe = lab.generatorEntity().storedFe();
-                    PowerNetworkGameTests.runFrozenTicks(helper, 0);
+                    PowerNetworkGameTests.runFrozenTicks(helper, 0, () -> {});
 
                     helper.assertTrue(lab.owesNothing(), "the lab owes time");
                     helper.assertValueEqual(lab.record().fedTo(), now, "the time of the last feed");

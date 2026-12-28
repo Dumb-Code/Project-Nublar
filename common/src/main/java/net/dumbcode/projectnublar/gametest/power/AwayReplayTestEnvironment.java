@@ -13,12 +13,11 @@ import net.minecraft.world.level.storage.ServerLevelData;
 
 /**
  * The GameTest environment of the tests of the time away ({@code projectnublar:away_replay}). Its
- * setup switches the verdicts and the replay on in every level ({@link
- * PowerNetworkManager#setAwayReplayForTests}); its teardown switches them off again when the batch
- * ends, whether its tests passed, failed, timed out or were stopped, and puts the replay budget
- * back.
- *
- * <p>In such a batch a Processor gives no by-product, so no roll decides which slots a run fills.
+ * setup makes the world old, so that a test can move clocks back, forgets the lines of earlier
+ * tests in every level and sets the replay budget of the tests. A Processor gives no by-product in
+ * such a batch, so no roll decides which slots a run fills. Its teardown puts the budget and the
+ * by-products back when the batch ends, whether its tests passed, failed, timed out or were
+ * stopped.
  */
 public final class AwayReplayTestEnvironment implements TestEnvironmentDefinition<List<Object>> {
     /** The codec of the type; the environment has no settings. */
@@ -62,7 +61,6 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
             // A lab that an earlier test left must not owe time in this one.
             manager.forgetLinesForTests();
             manager.setReplayBudgetForTests(BUDGET_MEMBER_TICKS);
-            manager.setAwayReplayForTests(true);
         }
         return weightsAtStart;
     }
@@ -85,9 +83,9 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
     @Override
     public void teardown(ServerLevel level, List<Object> weightsAtStart) {
         for (ServerLevel each : level.getServer().getAllLevels()) {
-            PowerNetworkManager manager = PowerNetworkManager.get(each);
-            manager.setAwayReplayForTests(false);
-            manager.setReplayBudgetForTests(PowerNetworkManager.REPLAY_MEMBER_TICKS_PER_LEVEL_TICK);
+            PowerNetworkManager.get(each)
+                    .setReplayBudgetForTests(
+                            PowerNetworkManager.REPLAY_MEMBER_TICKS_PER_LEVEL_TICK);
         }
         for (int i = 0; i < NO_BYPRODUCTS.size(); i++) {
             NO_BYPRODUCTS.get(i).teardown(level, weightsAtStart.get(i));

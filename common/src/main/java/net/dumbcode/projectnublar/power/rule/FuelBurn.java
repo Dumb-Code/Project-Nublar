@@ -32,8 +32,8 @@ public final class FuelBurn {
     }
 
     /**
-     * Returns the burn time left after {@code elapsedTicks} of game time passed, for the catch-up
-     * burn when a generator's chunk loads again. A negative elapsed time (a game clock that went
+     * Returns the burn time left after {@code elapsedTicks} of game time passed, for one tick or
+     * for a rest in the replay of a time away. A negative elapsed time (a game clock that went
      * back) burns nothing.
      *
      * @param burnTicksLeft the burn time left before, at least 0

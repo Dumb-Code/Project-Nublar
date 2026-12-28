@@ -867,7 +867,8 @@ public final class TurnedLabGameTests {
         checkRestoredSupply(helper, 300, State.TRIPPED);
     }
 
-    // Each case has its own batch because it steps the level's network manager twice.
+    // Each case has its own batch because it steps the level's network manager twice. The second
+    // step is the next tick: a line feeds once for each game time.
     private static void checkRestoredSupply(GameTestHelper helper, int draw, State expected) {
         var first = AdvancedGeneratorFixtures.place(helper);
         first.running(0);
@@ -905,13 +906,20 @@ public final class TurnedLabGameTests {
         helper.assertValueEqual(network.demandFePerTick(), overload ? 900 : 600, "line draw");
         helper.assertValueEqual(network.supplyFePerTick(), 0, "supply before handover");
 
-        AllowedTick.allow(engine, level);
-        engine.tick(level, engine.getBlockPos(), engine.getBlockState(), engine);
-        helper.assertValueEqual(engine.breakerState(), State.ON, "breaker before recount");
-        helper.assertValueEqual(GeneratorSounds.tripEvents(engine), 0, "early trip sound");
-        helper.assertValueEqual(engine.buffer().getEnergy(), 800, "first burn");
-        helper.assertValueEqual(engine.energyOnOfferFe(), 0, "lost the hold before recount");
-        manager.tick(level);
+        PowerFlowFixtures.runPowerTick(
+                level,
+                () -> {
+                    branch.tick(level, branch.getBlockPos(), branch.getBlockState(), branch);
+                    trip.tick(level, trip.getBlockPos(), trip.getBlockState(), trip);
+                    engine.tick(level, engine.getBlockPos(), engine.getBlockState(), engine);
+                    helper.assertValueEqual(
+                            engine.breakerState(), State.ON, "breaker before recount");
+                    helper.assertValueEqual(
+                            GeneratorSounds.tripEvents(engine), 0, "early trip sound");
+                    helper.assertValueEqual(engine.buffer().getEnergy(), 800, "first burn");
+                    helper.assertValueEqual(
+                            engine.energyOnOfferFe(), 0, "lost the hold before recount");
+                });
         network = PowerFlowFixtures.networkAt(helper, enginePos);
         helper.assertValueEqual(network.supplyFePerTick(), 800, "restored supply");
         helper.assertTrue(trip.staysTripped(), "neighbour lost its trip");
@@ -948,6 +956,8 @@ public final class TurnedLabGameTests {
         var original = placeGenerator(helper);
         original.buffer().setEnergy(428);
         original.leaveForOutside(7);
+        // A generator gives to the outside only in a tick that its line allowed.
+        AllowedTick.allow(original, helper.getLevel());
         helper.assertValueEqual(original.buffer().drain(7, false), 7, "original share");
         helper.assertValueEqual(original.buffer().getEnergy(), 421, "original charge");
 

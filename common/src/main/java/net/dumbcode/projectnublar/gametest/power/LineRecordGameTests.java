@@ -39,10 +39,9 @@ import net.minecraft.world.level.block.entity.TickingBlockEntity;
  * A power line remembers its generators, its lab machines and what its other users drew, and the
  * manager can say what the line may do in the tick that comes.
  *
- * <p>Nothing acts on the verdict yet, so a line here runs also while a part of it is away. A line
- * makes no new record while no generator of it ticks. So a test that wants the old record of a
- * changed line holds the generators, or lets their chunk go, before the change. In play such a line
- * waits, and its generators stand still in the same way.
+ * <p>A line whose members change gives up its record in the next tick and makes a new one. So a
+ * test that wants the old record of a changed line holds a member of it before the change: such a
+ * line gets no verdict.
  */
 public final class LineRecordGameTests {
     // Regions of the far west that no other test uses. GeneratorSocketGameTests has 18 and 19.
@@ -184,21 +183,29 @@ public final class LineRecordGameTests {
     }
 
     /**
-     * The chunk of the Processor and the consumer goes, and the line makes its record again: it
-     * still knows the Processor, and what the consumer drew.
+     * The chunk of the Processor and the consumer goes. A second consumer stands at the generator,
+     * so the line runs on without them after 20 seconds and makes its record again: it still knows
+     * the Processor, as one that it left behind, and what the far consumer drew.
      */
     public static void theRecordKeepsAMemberWhoseChunkIsNotLoaded(GameTestHelper helper) {
         Lab lab = AwayLineFixtures.away(helper, KEPT_REGION, 2);
+        BlockPos nearConsumer = lab.generator().north();
         LineRecord[] before = new LineRecord[1];
 
         helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, lab::assertTicks))
-                .thenWaitUntil(() -> assertMembers(helper, lab.generator(), 2))
-                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
-                .thenExecute(() -> {
-                    before[0] = lab.record();
-                    manager(helper).demandChanged(lab.generator());
+                .thenExecute(() ->
+                        helper.getLevel()
+                                .setBlockAndUpdate(
+                                        nearConsumer,
+                                        PowerTestInit.CONSUMER.get().defaultBlockState()))
+                .thenWaitUntil(() -> {
+                    assertMembers(helper, lab.generator(), 2);
+                    helper.assertValueEqual(
+                            lab.record().restLoads().size(), 2, "remembered loads at first");
                 })
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
+                .thenExecute(() -> before[0] = lab.record())
                 .thenWaitUntil(() ->
                         helper.assertTrue(lab.record() != before[0], "the record is the old one"))
                 .thenExecute(() -> {
@@ -206,21 +213,38 @@ public final class LineRecordGameTests {
                     LineRecord record = lab.record();
                     helper.assertValueEqual(
                             record.members(),
-                            List.of(generatorAt(lab.generator()), machineAt(lab.machine(0))),
+                            List.of(
+                                    generatorAt(lab.generator()),
+                                    new LineRecord.Member(lab.machine(0).asLong(), false, true)),
                             "members");
+                    helper.assertValueEqual(record.restLoads().size(), 2, "remembered loads");
+                    LineRecord.RestLoad load = loadAt(helper, record, lab.consumer());
                     helper.assertValueEqual(
-                            record.restLoads(), before[0].restLoads(), "remembered loads");
-                    helper.assertValueEqual(record.restLoads().size(), 1, "remembered loads");
-                    LineRecord.RestLoad load = record.restLoads().getFirst();
-                    helper.assertValueEqual(load.pos(), lab.consumer().asLong(), "its place");
+                            load,
+                            loadAt(helper, before[0], lab.consumer()),
+                            "the load of the far consumer");
                     helper.assertValueEqual(
                             load.drawFePerTick(),
                             TestConsumerBlockEntity.DRAW_FE_PER_TICK,
                             "its draw");
                 })
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
-                .thenExecute(lab::clear)
+                .thenExecute(() -> {
+                    helper.getLevel().removeBlock(nearConsumer, false);
+                    lab.clear();
+                })
                 .thenSucceed();
+    }
+
+    /** Returns what the record remembers of the user at the absolute place {@code user}. */
+    private static LineRecord.RestLoad loadAt(
+            GameTestHelper helper, LineRecord record, BlockPos user) {
+        for (LineRecord.RestLoad load : record.restLoads()) {
+            if (load.pos() == user.asLong()) {
+                return load;
+            }
+        }
+        throw helper.assertionException(Component.literal("no load at " + user + ": " + record));
     }
 
     /** A Test Machine between two generators that touch nothing else: one line of two networks. */
@@ -751,6 +775,7 @@ public final class LineRecordGameTests {
                 .thenExecute(() -> {
                     assertVerdict(
                             helper, machines[0].getBlockPos(), Verdict.WAIT, "before the change");
+                    machines[0].setHeldForTests(true);
                     machines[1] = run.placeMachine(secondPlace);
                 })
                 .thenExecuteAfter(

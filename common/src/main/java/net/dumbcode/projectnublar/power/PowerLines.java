@@ -486,11 +486,10 @@ final class PowerLines {
      * a change. The networks of a line that waits keep their state, as in grid memory. A line that
      * ran for this game time already does nothing.
      *
-     * @param withVerdicts false while no line gets a verdict: then each network runs
      * @return how many networks computed their sums
      */
-    int runNetworks(ServerLevel level, boolean withVerdicts) {
-        startTick(level, withVerdicts);
+    int runNetworks(ServerLevel level) {
+        startTick(level);
         List<PowerNetwork> networks = this.manager.networks();
         int sums = 0;
         for (int i = 0; i < networks.size(); i++) {
@@ -514,14 +513,12 @@ final class PowerLines {
         return sums;
     }
 
-    private void startTick(ServerLevel level, boolean withVerdicts) {
+    private void startTick(ServerLevel level) {
         long gameTime = level.getGameTime();
-        if (withVerdicts) {
-            for (int i = 0; i < this.records.size(); i++) {
-                LineRecord record = this.records.get(i);
-                if (record.isAllowed(gameTime) && !haveTicked(level, record, gameTime)) {
-                    record.takeBackLeave();
-                }
+        for (int i = 0; i < this.records.size(); i++) {
+            LineRecord record = this.records.get(i);
+            if (record.isAllowed(gameTime) && !haveTicked(level, record, gameTime)) {
+                record.takeBackLeave();
             }
         }
         for (int i = 0; i < this.lines.size(); i++) {
@@ -530,9 +527,7 @@ final class PowerLines {
             line.record = null;
             line.dropped = false;
             line.runsAlone = false;
-            if (withVerdicts) {
-                startTick(line, gameTime);
-            }
+            startTick(line, gameTime);
         }
     }
 
