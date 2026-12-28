@@ -167,3 +167,13 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - For P1 and the planning session: `tools/perf-gate/perf_gate.py` and `.agents/skills/run-package/SKILL.md` still name `HerdTravelCostClientGameTest`, which is gone. P1 writes its successor. Until then a performance record of a test build has no herd scene.
 - For the planning session: `docs/plan/engineering-backlog.md` still lists the seven config keys (about lines 6508 and 6509).
 - W4 is in work, on top of W3.
+
+### W4, W5, W6 done, W8 in its fix round, F1.15 parts 4 and 5 merged, 2026-12-28
+
+- The lead: no test run after each task. So W4, W5, W6, W8 and F1.15's dinosaur stage (41dedcace) got one joined run: 7,137 unit tests, 0 failed. Server GameTests on Fabric: 3,063; 10 failed: 7 vehicle tests of F1.15 (six of them fail with the same numbers on 41dedcace itself, reported to F1.15; `aCableThatIsTooLongLetsGo` not compared), 2 width tests of W8 (in its fix round), and one test that held the old number of the fright (corrected, passes on both loaders). On NeoForge only the new tests ran; the whole NeoForge run comes at the end of the package.
+- Too much ran at once in that round: the second half was killed for lack of memory and ran again. Four tests failed on NeoForge under that load; three of them pass alone, the fourth is one of the two of W8. From now on: at most two servers, and no unit tests beside them.
+- Reviews, each by a fresh Opus at xhigh: W4 no change of behaviour (dead code only, removed in W5); W5 one test finding, corrected; W6 no finding.
+- W6: the gaits go to the client once per species, not per skin set. The numbers of the three models of their own are guesses.
+- From F1.15: a vehicle that turns carries its animals round (`VehicleDeck`, `turnFromBody`): W10 gives the control one method for it. The record for paths over parked vehicles (its V20) is for W18: `docs/superpowers/handoffs/2026-12-28-f1.15-v20-record-for-f2.2.md`. Open: a hungry plant eater takes a plant outside its fence and stands at the fence.
+- The steady speeds before W10 stand in `docs/performance/f2.2-walk-before.json`.
+- W10 is in work.

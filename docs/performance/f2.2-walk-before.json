@@ -2,6 +2,15 @@
 "made_by": "WalkMeasureGameTests and WalkCostGameTests (F2.2 W2), Fabric server, 2026-12-28",
 "code": "the old walking, with herds, before F2.2 W3",
 "machine": "cloud container with 4 cores; compare the cost only with a run on the same kind of machine",
+"steady_speeds_blocks_per_second": {
+"made_by": "SpeciesSpeedGameTests.anAdultMovesAtItsStrollPace, the old move control after W1 to W9, Fabric server, 2026-12-28",
+"tyrannosaurus_rex": {"modifier_1": 2.195, "stroll": 3.823, "run": 6.500},
+"velociraptor": {"modifier_1": 2.199, "stroll": 2.936, "run": 7.497},
+"dilophosaurus": {"modifier_1": 2.296, "stroll": 3.511, "run": 6.297},
+"gallimimus": {"modifier_1": 2.797, "stroll": 3.141, "run": 8.593},
+"triceratops": {"modifier_1": 1.400, "stroll": 1.637, "run": 4.000},
+"brachiosaurus": {"modifier_1": 1.299, "stroll": 1.454, "run": 2.898}
+},
 "walks": [
 {"scene": "corner_2_wide_no_entry", "body": "brachiosaurus", "pace": "run", "end": "given_up", "path_reaches": false, "ticks": 230, "deadline": 326, "blocks_to_goal": 3.95, "walked": 28.52, "standing_turn_ticks": 31, "standing_body_turn_ticks": 31, "stop_ticks": 7, "passes": 0, "turned": 56.5, "turn_need": 90.0, "turn_beyond_need": -33.5, "side_changes": 2, "diameter": 18.54},
 {"scene": "corner_2_wide_no_entry", "body": "brachiosaurus", "pace": "walk", "end": "given_up", "path_reaches": false, "ticks": 464, "deadline": 505, "blocks_to_goal": 3.94, "walked": 28.5, "standing_turn_ticks": 32, "standing_body_turn_ticks": 35, "stop_ticks": 1, "passes": 0, "turned": 54.7, "turn_need": 90.0, "turn_beyond_need": -35.3, "side_changes": 1, "diameter": 18.55},
