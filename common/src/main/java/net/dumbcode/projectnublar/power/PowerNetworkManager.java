@@ -127,10 +127,10 @@ public final class PowerNetworkManager extends SavedData {
 
     /**
      * The member ticks that all lines of the level together may replay in one level tick, where one
-     * member that does one replayed tick is 1. A guess: 10 ms of a level tick at 5 microseconds for
-     * a member tick.
+     * member that does one replayed tick is 1. It is 10 ms of a level tick at the largest measured
+     * cost: 1,235 ns for a member tick of a generator and an Incubator with nine eggs.
      */
-    public static final int REPLAY_MEMBER_TICKS_PER_LEVEL_TICK = 2_000;
+    public static final int REPLAY_MEMBER_TICKS_PER_LEVEL_TICK = 8_000;
 
     /** The saved form: the records of the level's lines. */
     public static final Codec<PowerNetworkManager> CODEC =
@@ -954,6 +954,16 @@ public final class PowerNetworkManager extends SavedData {
      */
     public void setBackForTests(BlockPos member, long ticks) {
         this.lines.setBackForTests(ownLevel(), member, ticks);
+    }
+
+    /**
+     * GameTest seam: forgets the record of every line, so no line owes time. A line that feeds gets
+     * a new one. The labs of earlier tests stay in the level: one of them that loads again would
+     * take a part of the budget.
+     */
+    public void forgetLinesForTests() {
+        this.lines.forgetRecordsForTests();
+        setDirty();
     }
 
     /**

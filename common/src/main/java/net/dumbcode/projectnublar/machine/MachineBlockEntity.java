@@ -2284,9 +2284,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         applyPowerLine(line);
     }
 
+    /** Returns true after the power networks said that no cable reaches the machine. */
+    public final boolean hasNoCable() {
+        return this.powerLine == PowerLine.NONE;
+    }
+
     private void applyPowerLine(PowerLine line) {
         PowerLine previous = this.powerLine;
-        if (line == previous && line != PowerLine.LIT) {
+        boolean hasNothingToEnd = !this.outsideFed && this.unfedTicks == 0 && !isDark();
+        if (line == previous && (line != PowerLine.LIT || hasNothingToEnd)) {
             return;
         }
         if (previous != line) {
