@@ -405,7 +405,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     // ---- What the car does now, for everyone who sees it ----
 
-    /** Returns every state bit: the driver bits of {@code CarModel} and the server's own three. */
+    /** Returns every state bit: the driver bits of {@code CarModel} and the server's own five. */
     public int flags() {
         return entityData.get(FLAGS);
     }
@@ -413,8 +413,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /**
      * Returns whether a state bit is on.
      *
-     * @param bit one of the driver bits, {@link #LIGHTS}, {@link #WINCH_PULL}, {@link #RADIO_ON} or
-     *     {@link #WINCH_MOTOR}
+     * @param bit one of the driver bits, {@link #LIGHTS}, {@link #WINCH_PULL}, {@link #RADIO_ON},
+     *     {@link #WINCH_MOTOR} or {@link VehicleNoise#HORN}
      */
     public boolean flag(int bit) {
         return (flags() & bit) != 0;

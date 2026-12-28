@@ -73,17 +73,6 @@ public final class MoveGuard {
     }
 
     /**
-     * Returns the highest speed that the server takes from a car that its winch cable pulls. The
-     * cable needs no engine, so it can be faster than that.
-     *
-     * @param handling the handling values of the vehicle
-     * @return the speed of the rear point, in blocks per second
-     */
-    public static double guardSpeedOnTheCable(VehicleHandling handling) {
-        return SLACK * handling.extras().winchSpeed();
-    }
-
-    /**
      * Returns the highest speed that the server takes from a car that another vehicle can drag. It
      * comes from that one: a truck has no cable of its own.
      *
@@ -95,7 +84,8 @@ public final class MoveGuard {
     }
 
     /**
-     * Returns the highest speed that the server takes from a car that nothing but a cable moves.
+     * Returns the highest speed that the server takes from a car that a cable pulls. The cable
+     * needs no engine, so it can be faster than that.
      *
      * @param cableSpeed the speed of the cable in blocks per second: that of its own winch, or the
      *     tow speed of the vehicle that drags it

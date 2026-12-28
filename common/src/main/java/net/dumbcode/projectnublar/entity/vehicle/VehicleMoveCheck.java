@@ -741,7 +741,7 @@ public final class VehicleMoveCheck {
                 highest = Math.max(highest, MoveGuard.guardSpeedInDeepWater(handling));
             }
             if (vehicle.flag(VehicleEntity.WINCH_PULL)) {
-                highest = Math.max(highest, MoveGuard.guardSpeedOnTheCable(handling));
+                highest = Math.max(highest, MoveGuard.guardSpeedOfACable(winchSpeed(vehicle)));
             }
             VehicleEntity puller = VehicleWinch.puller(vehicle);
             if (puller != null) {
@@ -763,7 +763,7 @@ public final class VehicleMoveCheck {
                 highest = Math.max(highest, MoveGuard.guardSpeedOfACable(cableSpeed));
             }
             if (vehicle.winchBlock() != null) {
-                highest = Math.max(highest, MoveGuard.guardSpeedOnTheCable(handling));
+                highest = Math.max(highest, MoveGuard.guardSpeedOfACable(winchSpeed(vehicle)));
             }
             VehicleEntity puller = VehicleWinch.puller(vehicle);
             return puller == null

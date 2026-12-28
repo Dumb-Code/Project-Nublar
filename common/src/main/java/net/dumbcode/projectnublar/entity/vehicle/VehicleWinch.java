@@ -69,6 +69,9 @@ public final class VehicleWinch {
     /** A vehicle climbs a bank up to this height by itself, in blocks; the rest is rounding. */
     private static final double CLIMBS = VehicleSpec.STEP_HEIGHT + 1.0E-3;
 
+    /** Used for a vehicle in a client's level only, so on the client thread only. */
+    private static final VehicleAim CLIENT_AIM = new VehicleAim();
+
     /**
      * So deep a bank is at least along the way of the car, in blocks: a Jeep has all its wheels on
      * it.
@@ -517,8 +520,14 @@ public final class VehicleWinch {
         return true;
     }
 
-    /** Returns how far a clicked place is ahead of a vehicle's place, along the body as it lies. */
+    /**
+     * Returns how far an aimed place is ahead of a vehicle's place, along the body as it lies. The
+     * client asks in each frame, so it takes its last read of the ground. The server measures anew.
+     */
     private static double forwardInBody(VehicleEntity vehicle, Vec3 place) {
+        if (vehicle.level().isClientSide()) {
+            return CLIENT_AIM.forwardInBody(vehicle, place);
+        }
         double[] placeInBody = new double[DyeTarget.AXES];
         DyeTarget.intoBodyFrame(vehicle, place, Vec3.ZERO, placeInBody, new double[DyeTarget.AXES]);
         return placeInBody[0];

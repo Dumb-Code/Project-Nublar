@@ -36,12 +36,13 @@ class MoveGuardTest {
     void deepWaterAndTheCableHaveAGuardSpeedOfTheirOwn() {
         VehicleHandling jeep = VehicleHandling.JEEP_START;
         assertEquals(5.9125, MoveGuard.guardSpeedInDeepWater(jeep), TOLERANCE);
-        assertEquals(3.3, MoveGuard.guardSpeedOnTheCable(jeep), TOLERANCE);
+        assertEquals(3.3, MoveGuard.guardSpeedOfACable(jeep.extras().winchSpeed()), TOLERANCE);
 
         VehicleHandling slowOnTheRoad = jeep(5.0, 1.0, 20.0, 10.0);
         assertEquals(6.875, MoveGuard.guardSpeed(slowOnTheRoad), TOLERANCE);
         assertEquals(27.5, MoveGuard.guardSpeedInDeepWater(slowOnTheRoad), TOLERANCE);
-        assertEquals(11.0, MoveGuard.guardSpeedOnTheCable(slowOnTheRoad), TOLERANCE);
+        assertEquals(
+                11.0, MoveGuard.guardSpeedOfACable(slowOnTheRoad.extras().winchSpeed()), TOLERANCE);
     }
 
     /** The server's own car goes on with the speed that it had in the water or on the cable. */
@@ -49,7 +50,9 @@ class MoveGuardTest {
     @Test
     void aDraggedTruckMayBeAsFastAsTheTowSpeedOfItsJeep() {
         assertEquals(1.1 * 8.4, MoveGuard.guardSpeedOnTheTow(VehicleHandling.JEEP_START), 1.0E-9);
-        assertEquals(0.0, MoveGuard.guardSpeedOnTheCable(VehicleHandling.TRUCK_START));
+        assertEquals(
+                0.0,
+                MoveGuard.guardSpeedOfACable(VehicleHandling.TRUCK_START.extras().winchSpeed()));
     }
 
     @Test
@@ -152,7 +155,8 @@ class MoveGuardTest {
     /** The news of the cable is there before the first pull, so the limit waits for nothing. */
     @Test
     void theGuardSpeedOfAStalledCarRisesAtOnceToThatOfItsCable() {
-        double cable = MoveGuard.guardSpeedOnTheCable(VehicleHandling.JEEP_START);
+        double cable =
+                MoveGuard.guardSpeedOfACable(VehicleHandling.JEEP_START.extras().winchSpeed());
         assertEquals(cable, MoveGuard.nextGuardSpeedInAStall(0.0, cable), 0.0);
         assertEquals(37.5, MoveGuard.nextGuardSpeedInAStall(38.5, cable), TOLERANCE);
     }

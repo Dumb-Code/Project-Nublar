@@ -109,12 +109,29 @@ public final class VehicleAim {
 
     /** Returns whether a ray meets the drawn body of a vehicle; {@link #hit} takes the place. */
     private boolean meets(VehicleEntity vehicle, Vec3 eye, Vec3 way) {
+        turnIntoBody(vehicle, eye, way);
+        return AimShape.first(
+                vehicle.spec(), vehicle.variation(), vehicle.parts(), eyeInBody, wayInBody, hit);
+    }
+
+    /**
+     * Returns how far an aimed place is ahead of a vehicle's place, along the body as it lies. This
+     * is for a look in each frame: it reads the ground only when the vehicle has moved since.
+     *
+     * @param vehicle the vehicle
+     * @param place the aimed place in the level
+     */
+    double forwardInBody(VehicleEntity vehicle, Vec3 place) {
+        turnIntoBody(vehicle, place, Vec3.ZERO);
+        return eyeInBody[0];
+    }
+
+    /** Turns a ray into the frame of a vehicle's body, by the last read of the ground under it. */
+    private void turnIntoBody(VehicleEntity vehicle, Vec3 eye, Vec3 way) {
         GroundPose pose = vehicle.kind() == VehicleKind.TRUCK ? truckPose : jeepPose;
         pose.setLevel();
         VehicleTerrain.lastGroundPose(vehicle, pose);
         DyeTarget.intoBodyFrame(vehicle, pose, eye, way, eyeInBody, wayInBody);
-        return AimShape.first(
-                vehicle.spec(), vehicle.variation(), vehicle.parts(), eyeInBody, wayInBody, hit);
     }
 
     private static boolean isOnAVehicle(HitResult found) {
