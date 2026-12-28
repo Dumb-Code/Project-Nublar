@@ -48,6 +48,7 @@ public final class VehicleClientInit {
         VehicleClientHooks.localRides = VehicleClientInit::localRides;
         VehicleClientHooks.localHeld = VehicleKeys::held;
         VehicleClientHooks.body = RiderPose::bodyPoint;
+        VehicleClientHooks.isDrawnOn = DeckPlaces::isDrawnOn;
         VehicleClientHooks.endUsePress = VehicleClientInit::endUsePress;
         VehicleClientHooks.icon = AssembledVehicleItemRenderer::provider;
         VehicleCorrectionPayload.setHandler(VehicleClientInit::corrected);

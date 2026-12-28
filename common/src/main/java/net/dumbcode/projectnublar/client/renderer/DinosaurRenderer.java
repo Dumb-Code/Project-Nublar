@@ -290,8 +290,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      */
     @Override
     protected AABB getBoundingBoxForCulling(Dinosaur entity) {
-        return cullingBox(entity, entity,
-                CarriedAnimals.viewBox(entity, super.getBoundingBoxForCulling(entity)));
+        return cullingBox(entity, entity, super.getBoundingBoxForCulling(entity));
     }
 
     /**
@@ -301,14 +300,16 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      *
      * @param animal  the animal that is drawn
      * @param body    the entity in the world: the animal itself, or the carcass that draws it
-     * @param vanilla the box that vanilla uses for {@code body}
+     * @param vanilla the box that vanilla uses for {@code body}; the model stands in its middle, also while a vehicle
+     *                carries the animal and the box is where the animal is drawn
      */
     static AABB cullingBox(Dinosaur animal, Entity body, AABB vanilla) {
         EntityDimensions bounds = animal.modelBounds();
         float scale = animal.scaleFactor() * CULLING_MARGIN;
         double half = bounds.width() * scale / 2;
         double top = bounds.height() * scale;
-        AABB wanted = CullingMemory.around(vanilla, body.getX(), body.getY(), body.getZ(), half, top);
+        AABB wanted = CullingMemory.around(vanilla, (vanilla.minX + vanilla.maxX) / 2, vanilla.minY,
+                (vanilla.minZ + vanilla.maxZ) / 2, half, top);
         AABB box = animal.cullingMemory().choose(wanted, vanilla, body.tickCount);
         if (box != wanted) {
             // The path is a text that exists, so a repeated notice makes no garbage.

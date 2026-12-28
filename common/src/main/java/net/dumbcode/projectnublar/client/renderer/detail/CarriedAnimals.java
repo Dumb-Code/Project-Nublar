@@ -4,7 +4,6 @@ import java.util.Objects;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Where an animal is drawn that rides along on a vehicle, and how it moves its legs there. The game
@@ -26,11 +25,6 @@ public final class CarriedAnimals {
     public interface Carrier {
         /** See {@link CarriedAnimals#draw}. */
         default void draw(LivingEntity animal, LivingEntityRenderState state, float partialTick) {}
-
-        /** See {@link CarriedAnimals#viewBox}. */
-        default AABB viewBox(LivingEntity animal, AABB own) {
-            return own;
-        }
 
         /** See {@link CarriedAnimals#ownStep}. */
         default double ownStep(LivingEntity animal, Direction.Axis axis) {
@@ -58,17 +52,6 @@ public final class CarriedAnimals {
      */
     public static void draw(LivingEntity animal, LivingEntityRenderState state, float partialTick) {
         carrier.draw(animal, state, partialTick);
-    }
-
-    /**
-     * Returns the box by which the game decides whether it draws an animal: around its picture when
-     * it rides along, else its own one.
-     *
-     * @param animal the animal
-     * @param own the box around its real place
-     */
-    public static AABB viewBox(LivingEntity animal, AABB own) {
-        return carrier.viewBox(animal, own);
     }
 
     /**

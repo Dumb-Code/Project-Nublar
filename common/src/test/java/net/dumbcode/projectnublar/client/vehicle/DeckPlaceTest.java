@@ -191,6 +191,21 @@ class DeckPlaceTest {
         assertEquals(-0.05, place.stepLeft(), 0.001);
     }
 
+    /** Whoever has just got on takes no part in the turns before. */
+    @Test
+    void theTurnOfTheTruckCountsFromTheSecondTickOnIt() {
+        place.tell(7, true, -8.0, 0.0, DECK);
+        assertEquals(0.0F, place.turnWith(170.0F));
+        ride(1);
+        assertEquals(3.0F, place.turnWith(173.0F));
+        ride(1);
+        assertEquals(10.0F, place.turnWith(-177.0F));
+        ride(1);
+        assertEquals(0.0F, place.turnWith(-177.0F), "a truck that stands");
+        place.tell(8, true, -8.0, 0.0, DECK);
+        assertEquals(0.0F, place.turnWith(20.0F), "another truck");
+    }
+
     @Test
     void theLegsOfACalfSwingThreeTimesAsFar() {
         DeckPlace calf = new DeckPlace();

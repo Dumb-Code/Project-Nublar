@@ -136,7 +136,8 @@ public final class VehicleDeck {
             return false;
         }
         if (vehicle.level().isClientSide()) {
-            return heightBefore(entity, vehicle, STANDS_WITHIN_BLOCKS) <= STANDS_WITHIN_BLOCKS;
+            return VehicleClientHooks.isDrawnOn.test(entity, vehicle)
+                    || heightBefore(entity, vehicle, STANDS_WITHIN_BLOCKS) <= STANDS_WITHIN_BLOCKS;
         }
         return isUnder(entity, vehicle, STANDS_WITHIN_BLOCKS, STANDS_WITHIN_BLOCKS)
                 || ((entity.onGround() || ridesOnTop(vehicle, entity))
@@ -449,7 +450,8 @@ public final class VehicleDeck {
             return;
         }
         boolean wasOn = guest != null && guest.stoodLately(now);
-        if (!carry(animal, vehicle, way, wasOn)) {
+        if ((!wasOn && isHeldElsewhere(vehicle, animal, way))
+                || !carry(animal, vehicle, way, wasOn)) {
             return;
         }
         Guest rider = state.guestFor(animal.getId());
@@ -463,6 +465,42 @@ public final class VehicleDeck {
             animal.setOnGround(false);
             animal.needsSync = true;
         }
+    }
+
+    /**
+     * Returns whether something else holds an animal that stands on a vehicle and does not ride
+     * along on it yet. A block does, such as the edge of a dock, when only the edge of the animal
+     * is over the vehicle. And of two vehicles under one animal the first one keeps it.
+     */
+    private static boolean isHeldElsewhere(VehicleEntity vehicle, Animal animal, Way way) {
+        if (heightBefore(animal, vehicle, way, STANDS_WITHIN_BLOCKS) > STANDS_WITHIN_BLOCKS) {
+            // It does not stand on this one either.
+            return false;
+        }
+        DeckCarry.Pose from = way.from();
+        double underItsMiddle =
+                heightOverBody(
+                        vehicle,
+                        animal.getX() - from.x(),
+                        animal.getY() - way.fromY(),
+                        animal.getZ() - from.z(),
+                        0.0,
+                        (float) from.yawDegrees(),
+                        STANDS_WITHIN_BLOCKS);
+        if (underItsMiddle > STANDS_WITHIN_BLOCKS && animal.mainSupportingBlockPos.isPresent()) {
+            return true;
+        }
+        AABB feet = animal.getBoundingBox().expandTowards(0.0, -STANDS_WITHIN_BLOCKS, 0.0);
+        List<VehicleSectionEntity> under =
+                animal.level().getEntitiesOfClass(VehicleSectionEntity.class, feet);
+        for (int i = 0; i < under.size(); i++) {
+            VehicleEntity other = under.get(i).parent();
+            Guest guest = other == null ? null : other.deck.guest(animal.getId());
+            if (other != vehicle && guest != null && guest.isTold) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

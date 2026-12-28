@@ -4,6 +4,9 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.dumbcode.projectnublar.client.renderer.detail.CarriedAnimals;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
@@ -14,8 +17,10 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.animal.armadillo.Armadillo;
+import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -27,10 +32,9 @@ import org.joml.Vector3f;
  * roof, also while it tilts on a slope. {@link DeckPlace} has the way of one of them; {@link
  * DeckRide} moves the local player himself. Client thread only.
  *
- * <p>Only the picture changes, with its shadow and its name. The box of a player goes along, with
- * which the game decides whether he is in view and under the crosshair. An animal keeps its own box
- * for the crosshair, and only the look whether it is in view takes another one. The server has the
- * real place of everybody, and a hit counts there.
+ * <p>Only the picture changes, with its shadow and its name, and the box with which the game
+ * decides whether somebody is in view and under the crosshair. The server has the real place of
+ * everybody, and it looks there whether a click was near enough.
  */
 public final class DeckPlaces {
     /** Whom this client sees on top of a vehicle, by their entity ids. */
@@ -56,11 +60,6 @@ public final class DeckPlaces {
                     public void draw(
                             LivingEntity animal, LivingEntityRenderState state, float partialTick) {
                         DeckPlaces.drawOnBoard(animal, state, partialTick);
-                    }
-
-                    @Override
-                    public AABB viewBox(LivingEntity animal, AABB own) {
-                        return DeckPlaces.viewBox(animal, own);
                     }
 
                     @Override
@@ -109,10 +108,8 @@ public final class DeckPlaces {
                 // He is out of sight, or sits on a seat now.
                 places.remove();
             } else if (!move(level, rider, entry.getValue())) {
-                if (rider instanceof Player) {
-                    // Back to his own box.
-                    rider.setPos(rider.position());
-                }
+                // Back to his own box.
+                rider.setPos(rider.position());
                 places.remove();
             }
         }
@@ -128,6 +125,7 @@ public final class DeckPlaces {
                         rider.walkAnimation.speed(),
                         rider.isBaby() ? STRIDE_OF_YOUNG : 1.0F);
             }
+            turnWhoIsDown(rider, place.turnWith(vehicle.getYRot()));
             place.ride(before, vehicle, DeckPlaces::find);
         } else if (!place.leave(rider.position())) {
             return false;
@@ -136,15 +134,42 @@ public final class DeckPlaces {
         if (now != null) {
             // The game leaves out whoever has his box out of view: at full speed his real place is
             // behind the camera of the driver's outside view.
-            AABB box = boxAt(rider, before == null ? now : before).minmax(boxAt(rider, now));
-            if (rider instanceof Player) {
-                rider.setBoundingBox(box);
-            } else {
-                // The neck and the tail of a dinosaur reach out of its box.
-                place.setViewBox(box.inflate(rider.getBbWidth()));
+            rider.setBoundingBox(
+                    boxAt(rider, before == null ? now : before).minmax(boxAt(rider, now)));
+            if (rider instanceof Dinosaur animal) {
+                DinosaurPart.moveToPicture(animal, now);
             }
         }
         return true;
+    }
+
+    /**
+     * Turns the body of an animal that is down with its vehicle. A client never turns such a body
+     * by itself, and nobody tells it that the vehicle has turned the animal. The body of every
+     * other animal follows the yaw, which comes from the server.
+     *
+     * @param turned how far the vehicle has turned in this tick, in degrees
+     */
+    static void turnWhoIsDown(LivingEntity rider, float turned) {
+        boolean isDown =
+                switch (rider) {
+                    case Dinosaur animal -> DinoBodyRotationControl.isDown(animal);
+                    case Camel camel -> camel.refuseToMove();
+                    case Armadillo armadillo -> armadillo.isScared();
+                    default -> false;
+                };
+        if (isDown) {
+            rider.setYBodyRot(rider.yBodyRot + turned);
+        }
+    }
+
+    /**
+     * Returns whether this client draws somebody on a vehicle, or on his way down from it. His real
+     * place is some blocks behind it then.
+     */
+    static boolean isDrawnOn(Entity rider, VehicleEntity vehicle) {
+        DeckPlace place = PLACES.isEmpty() ? null : PLACES.get(rider.getId());
+        return place != null && place.vehicleId() == vehicle.getId();
     }
 
     private static AABB boxAt(LivingEntity rider, Vec3 place) {
@@ -215,13 +240,6 @@ public final class DeckPlaces {
             state.walkAnimationPos = place.legSwing(partialTick);
             state.walkAnimationSpeed = place.legSpeed(partialTick);
         }
-    }
-
-    /** Returns the box by which the game decides whether an animal is in view. */
-    private static AABB viewBox(LivingEntity animal, AABB own) {
-        DeckPlace place = placeOf(animal);
-        AABB drawn = place == null ? null : place.viewBox();
-        return drawn == null ? own : drawn;
     }
 
     /** Returns the way of an animal in this tick, without the way of the vehicle under it. */
