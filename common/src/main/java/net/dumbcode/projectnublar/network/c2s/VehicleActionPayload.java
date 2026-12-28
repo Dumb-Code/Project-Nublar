@@ -10,9 +10,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Client-to-server: one press of a vehicle key by a rider. The driving keys that a player holds
- * down never travel: his own client drives. Field order on the wire: the vehicle's entity id as a
- * var-int, then the action as a byte.
+ * Client-to-server: one press of a vehicle key by a rider, or the release of the horn key. The
+ * driving keys that a player holds down never travel: his own client drives. Field order on the
+ * wire: the vehicle's entity id as a var-int, then the action as a byte.
  *
  * <p>The server ignores an action that it does not know and one of a player who does not ride that
  * vehicle.
@@ -33,8 +33,11 @@ public record VehicleActionPayload(int vehicleId, byte action) implements Custom
     /** Takes the hook of the winch off what holds it. */
     public static final byte WINCH = 3;
 
-    /** Sounds the horn. */
+    /** Sounds the horn. It goes on until {@link #HORN_OFF}. */
     public static final byte HORN = 4;
+
+    /** Ends the horn: the driver has let its key go. */
+    public static final byte HORN_OFF = 5;
 
     /** The payload id, {@code projectnublar:vehicle_action}. */
     public static final Type<VehicleActionPayload> TYPE =

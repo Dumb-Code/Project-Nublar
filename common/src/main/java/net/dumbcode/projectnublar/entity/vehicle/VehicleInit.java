@@ -41,7 +41,7 @@ public final class VehicleInit {
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(Constants.MODID, Registries.ITEM);
 
-    /** The 27 sounds of the vehicles. */
+    /** The 33 sounds of the vehicles. */
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(Constants.MODID, Registries.SOUND_EVENT);
 
@@ -167,6 +167,12 @@ public final class VehicleInit {
     /** The truck's horn. */
     public static final RegistrySupplier<SoundEvent> TRUCK_HORN_PLAY = sound("truck_horn.play");
 
+    /** Loop: the Jeep's horn after the first one, while its key is held. */
+    public static final RegistrySupplier<SoundEvent> JEEP_HORN_LOOP = sound("jeep_horn.loop");
+
+    /** Loop: the truck's horn after the first one, while its key is held. */
+    public static final RegistrySupplier<SoundEvent> TRUCK_HORN_LOOP = sound("truck_horn.loop");
+
     /** A door of the Jeep opens. */
     public static final RegistrySupplier<SoundEvent> JEEP_DOOR_OPEN = sound("jeep_door.open");
 
@@ -189,9 +195,21 @@ public final class VehicleInit {
     public static final RegistrySupplier<SoundEvent> DRIFT_ON_ROAD_DRIFT =
             sound("drift_on_road.drift");
 
-    /** Loop: tyres on loose ground. */
+    /** Loop: tyres on dirt. */
     public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_DIRT_DIRT =
             sound("drift_and_drive_on_dirt.dirt");
+
+    /** Loop: tyres on grass. */
+    public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_GRASS_GRASS =
+            sound("drift_and_drive_on_grass.grass");
+
+    /** Loop: tyres on sand. */
+    public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_SAND_SAND =
+            sound("drift_and_drive_on_sand.sand");
+
+    /** Loop: tyres on mud. */
+    public static final RegistrySupplier<SoundEvent> DRIFT_AND_DRIVE_ON_MUD_MUD =
+            sound("drift_and_drive_on_mud.mud");
 
     /** A boost starts. */
     public static final RegistrySupplier<SoundEvent> BOOST_PLAY = sound("boost.play");
@@ -201,6 +219,9 @@ public final class VehicleInit {
 
     /** A vehicle lands after a jump. */
     public static final RegistrySupplier<SoundEvent> LANDING_PLAY = sound("landing.play");
+
+    /** A vehicle lands after a deep fall. */
+    public static final RegistrySupplier<SoundEvent> LANDING_HEAVY = sound("landing.heavy");
 
     /** A body, a cab, a deck or a door goes on. */
     public static final RegistrySupplier<SoundEvent> BUILDING_THE_CAR_BODY =

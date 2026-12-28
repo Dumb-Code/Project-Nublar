@@ -142,7 +142,9 @@ public final class VehicleHooks {
                     VehicleActionPayload.LIGHTS,
                     VehicleActionPayload.ROOF ->
                     vehicle.seatOf(sender) != SavedSeats.NONE;
-            case VehicleActionPayload.WINCH, VehicleActionPayload.HORN ->
+            case VehicleActionPayload.WINCH,
+                    VehicleActionPayload.HORN,
+                    VehicleActionPayload.HORN_OFF ->
                     vehicle.seatOf(sender) == 0;
             default -> false;
         };
@@ -165,6 +167,7 @@ public final class VehicleHooks {
             case VehicleActionPayload.SEAT -> VehicleSeats.next(vehicle, sender);
             case VehicleActionPayload.LIGHTS -> VehicleLights.toggle(vehicle);
             case VehicleActionPayload.HORN -> VehicleNoise.horn(vehicle);
+            case VehicleActionPayload.HORN_OFF -> VehicleNoise.hornOff(vehicle);
             default -> VehicleExtras.action(vehicle, sender, payload.action());
         }
     }

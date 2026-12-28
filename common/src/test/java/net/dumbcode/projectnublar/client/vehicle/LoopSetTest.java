@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleNoise;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
@@ -32,10 +33,18 @@ class LoopSetTest {
     private static final String START = "vehicle.jeep_starts_and_stops.start";
     private static final String STOP = "vehicle.jeep_starts_and_stops.stop";
     private static final String SKID = "vehicle.drift_on_road.drift";
+    private static final String GRASS = "vehicle.drift_and_drive_on_grass.grass";
     private static final String DIRT = "vehicle.drift_and_drive_on_dirt.dirt";
+    private static final String SAND = "vehicle.drift_and_drive_on_sand.sand";
+    private static final String MUD = "vehicle.drift_and_drive_on_mud.mud";
     private static final String WIND = "vehicle.slipstream.wind";
     private static final String BOOST = "vehicle.boost.play";
     private static final String LANDING = "vehicle.landing.play";
+    private static final String HEAVY_LANDING = "vehicle.landing.heavy";
+    private static final String HORN = "vehicle.jeep_horn.loop";
+
+    /** The horn of the server is 1.17 seconds long. */
+    private static final int FIRST_HORN_TICKS = 24;
 
     /** No volume may change by more than this in a tick: 0.25 by the gas and 0.125 by a fade. */
     private static final double LARGEST_STEP = 0.375;
@@ -434,12 +443,12 @@ class LoopSetTest {
             boolean loose = ground != GroundKind.ROAD && ground != GroundKind.ICE;
             car.speed = 1.1;
             run(15);
-            assertEquals(loose ? 1 : 0, engine.playing(DIRT).size(), ground.toString());
+            assertEquals(loose ? 1 : 0, loops.live(), ground.toString());
             car.speed = 0.9;
             run(15);
-            assertEquals(0, engine.playing(DIRT).size(), ground.toString());
+            assertEquals(0, loops.live(), ground.toString());
         }
-        car.ground = GroundKind.SAND;
+        car.ground = GroundKind.DIRT;
         car.speed = 14.0;
         run(15);
         assertEquals(1.0, engine.volume(DIRT), EXACT);
@@ -449,6 +458,27 @@ class LoopSetTest {
         car.bits = CarModel.AIR;
         run(8);
         assertEquals(List.of(), engine.playing(DIRT));
+    }
+
+    /** It rolls from one ground onto the next one: the one noise goes while the other one comes. */
+    @Test
+    void grassSandAndMudEachHaveTheirEventAndRoadHasNone() {
+        car.speed = 14.0;
+        assertGroundSounds(GroundKind.GRASS, GRASS);
+        assertGroundSounds(GroundKind.SAND, SAND);
+        assertGroundSounds(GroundKind.MUD, MUD);
+        assertGroundSounds(GroundKind.DIRT, DIRT);
+        car.ground = GroundKind.ROAD;
+        run(15);
+        assertEquals(List.of(), engine.playing);
+        assertTrue(engine.largestStep <= LARGEST_STEP, "a step of " + engine.largestStep);
+    }
+
+    private void assertGroundSounds(GroundKind ground, String event) {
+        car.ground = ground;
+        run(15);
+        assertEquals(1, engine.playing.size(), ground.toString());
+        assertEquals(1.0, engine.volume(event), EXACT);
     }
 
     /** A car at full speed hits a wall: the noise of the ground goes, but not in one step. */
@@ -507,6 +537,61 @@ class LoopSetTest {
         car.bits = 0;
         run(8);
         assertEquals(List.of(), engine.playing("vehicle.winch.winch"));
+    }
+
+    // ---- The horn ----
+
+    @Test
+    void whileTheHornBitIsOnTheHornPlaysAgainWhenTheFirstOneHasEndedAndStopsWithTheBit() {
+        car.bits = VehicleNoise.HORN;
+        run(FIRST_HORN_TICKS);
+        assertEquals(0, engine.count(HORN), "the horn of the server still sounds");
+        run(1);
+        assertEquals(1.0, engine.volume(HORN), EXACT);
+        // The game plays the clip again each time it ends.
+        assertTrue(engine.playing(HORN).getFirst().isLooping());
+        run(100);
+        assertEquals(1, engine.count(HORN));
+        car.bits = 0;
+        run(6);
+        assertEquals(List.of(), engine.playing);
+    }
+
+    /** The server plays the one horn of a tap. */
+    @Test
+    void aTapStartsNoClientHorn() {
+        for (int ticksHeld : new int[] {1, 5, FIRST_HORN_TICKS}) {
+            car.bits = VehicleNoise.HORN;
+            run(ticksHeld);
+            car.bits = 0;
+            run(40);
+        }
+        assertEquals(List.of(), engine.started);
+    }
+
+    /** The server has played no horn for the second press: only the end of the first one counts. */
+    @Test
+    void aShortHonkAndThenALongOneLeaveNoGap() {
+        car.bits = VehicleNoise.HORN;
+        run(3);
+        car.bits = 0;
+        run(3);
+        car.bits = VehicleNoise.HORN;
+        run(FIRST_HORN_TICKS - 6);
+        assertEquals(0, engine.count(HORN));
+        run(1);
+        assertEquals(1, engine.playing(HORN).size());
+    }
+
+    /** The game takes the reach of a sound from its volume at the start: 2 is 32 blocks. */
+    @Test
+    void theHornOfATruckGoesOnWithTheVolumeOfItsFirstOne() {
+        car.kind = VehicleKind.TRUCK;
+        car.bits = VehicleNoise.HORN;
+        run(22);
+        assertEquals(List.of(), engine.started);
+        loops.step(car);
+        assertEquals(2.0, engine.volume("vehicle.truck_horn.loop"), EXACT);
     }
 
     // ---- The short sounds ----
@@ -608,10 +693,24 @@ class LoopSetTest {
         run(10);
         car.landing = 0.9;
         run(1);
-        List<VehicleLoop> landings = engine.of(LANDING);
-        assertEquals(2, landings.size());
-        assertEquals(0.34, landings.get(0).volumeNow(), EXACT);
-        assertEquals(1.0, landings.get(1).volumeNow(), EXACT);
+        assertEquals(1, engine.count(LANDING));
+        assertEquals(0.34, engine.of(LANDING).getFirst().volumeNow(), EXACT);
+        assertEquals(1, engine.count(HEAVY_LANDING));
+        assertEquals(1.0, engine.of(HEAVY_LANDING).getFirst().volumeNow(), EXACT);
+    }
+
+    @Test
+    void aFallOfSevenTenthsPlaysTheHeavyLanding() {
+        car.landing = 0.69;
+        run(1);
+        assertEquals(1, engine.count(LANDING));
+        assertEquals(0, engine.count(HEAVY_LANDING));
+        car.landing = -1.0;
+        run(10);
+        car.landing = 0.7;
+        run(1);
+        assertEquals(1, engine.count(LANDING));
+        assertEquals(1, engine.count(HEAVY_LANDING));
     }
 
     /** A changed client can tell a landing in each tick. */

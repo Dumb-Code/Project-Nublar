@@ -39,7 +39,7 @@ public final class VehicleKeys {
     /** Locks the rear wheels; with steering the car drifts. */
     public static final KeyMapping HANDBRAKE = key("handbrake", InputConstants.KEY_SPACE);
 
-    /** Sounds the horn. */
+    /** Sounds the horn while it is held. */
     public static final KeyMapping HORN =
             new ActionKey("horn", InputConstants.KEY_H, VehicleActionPayload.HORN);
 
@@ -92,8 +92,8 @@ public final class VehicleKeys {
 
     /**
      * Sends the presses since the last tick to the server, which decides whether this rider may do
-     * that. A press on foot is forgotten, so it does nothing later in a car. Call it at the end of
-     * each client tick.
+     * that, and tells it when the horn key goes up. A press on foot is forgotten, so it does
+     * nothing later in a car. Call it at the end of each client tick.
      */
     public static void clientTick() {
         VehicleEntity vehicle = ridden();
@@ -102,11 +102,21 @@ public final class VehicleKeys {
                 continue;
             }
             int presses = key.takePresses();
-            for (int press = 0; vehicle != null && press < presses; press++) {
-                Services.NETWORK.sendToServer(
-                        new VehicleActionPayload(vehicle.getId(), key.action));
+            boolean released = key.takeRelease();
+            if (vehicle == null) {
+                continue;
+            }
+            for (int press = 0; press < presses; press++) {
+                send(vehicle, key.action);
+            }
+            if (released && key == HORN) {
+                send(vehicle, VehicleActionPayload.HORN_OFF);
             }
         }
+    }
+
+    private static void send(VehicleEntity vehicle, byte action) {
+        Services.NETWORK.sendToServer(new VehicleActionPayload(vehicle.getId(), action));
     }
 
     private static @Nullable VehicleEntity ridden() {
@@ -133,6 +143,9 @@ public final class VehicleKeys {
         private final byte action;
         private boolean wasDown;
         private int presses;
+
+        /** Whether the key has not come up again since the last press that was taken. */
+        private boolean held;
 
         private ActionKey(String name, int defaultKey, byte action) {
             super(translationKey(name), defaultKey, CATEGORY);
@@ -167,7 +180,18 @@ public final class VehicleKeys {
             }
             int taken = Math.min(presses, clicks);
             presses = 0;
+            held |= taken > 0;
             return taken;
+        }
+
+        /**
+         * Returns whether the key has come up after a press that {@link #takePresses} gave, also
+         * when a screen has opened. Each press gives it once at most.
+         */
+        boolean takeRelease() {
+            boolean released = held && !isDown();
+            held &= !released;
+            return released;
         }
     }
 }

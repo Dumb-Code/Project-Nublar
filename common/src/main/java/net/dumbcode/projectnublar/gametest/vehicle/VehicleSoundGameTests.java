@@ -7,6 +7,7 @@ import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleMoveCheck;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleNoise;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.minecraft.core.BlockPos;
@@ -113,6 +114,102 @@ public final class VehicleSoundGameTests {
                             helper.assertValueEqual(volume, 2.0F, "the horn of a truck");
                         })
                 .thenExecute(ear::leave)
+                .thenSucceed();
+    }
+
+    /** The horn of the press sounds in full; only the clients go on with one that is held. */
+    public static void aPressAndAReleaseInOneTickStillSoundTheHornOnce(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
+        Ear ear = new Ear(helper, BESIDE);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            pressHorn(driver, jeep);
+                            releaseHorn(driver, jeep);
+                            assertHorn(helper, jeep, false);
+                        })
+                .thenExecuteAfter(20, () -> assertNames(helper, ear, jeep, List.of(JEEP_HORN)))
+                .thenExecute(ear::leave)
+                .thenSucceed();
+    }
+
+    public static void aHeldHornSendsOneSoundPacketAndNoMoreInFortyTicks(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
+        Ear ear = new Ear(helper, BESIDE);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> pressHorn(driver, jeep))
+                .thenExecuteFor(40, () -> assertHorn(helper, jeep, true))
+                .thenExecute(() -> assertNames(helper, ear, jeep, List.of(JEEP_HORN)))
+                .thenExecute(ear::leave)
+                .thenSucceed();
+    }
+
+    public static void tenSecondsOfHornLeaveNoBitAfterRelease(GameTestHelper helper) {
+        VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, MIDDLE.east(6), EAST);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, truck).player();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            assertHorn(helper, truck, false);
+                            pressHorn(driver, truck);
+                        })
+                .thenExecuteFor(200, () -> assertHorn(helper, truck, true))
+                .thenExecute(() -> releaseHorn(driver, truck))
+                .thenExecuteFor(5, () -> assertHorn(helper, truck, false))
+                .thenSucceed();
+    }
+
+    public static void theHornEndsWhenTheDriverGetsOut(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> pressHorn(driver, jeep))
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertHorn(helper, jeep, true);
+                            driver.stopRiding();
+                        })
+                .thenExecuteAfter(2, () -> assertHorn(helper, jeep, false))
+                .thenSucceed();
+    }
+
+    public static void aDriverWhoLeavesTheGameWithTheHornHeldLeavesNoHorn(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
+        VehicleTestGuest driver = VehicleTestGuest.join(helper, jeep.position());
+        jeep.setRider(0, driver);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> pressHorn(driver, jeep))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            assertHorn(helper, jeep, true);
+                            VehicleTestGuest.leave(helper, driver);
+                        })
+                .thenExecuteAfter(2, () -> assertHorn(helper, jeep, false))
+                .thenSucceed();
+    }
+
+    /** Nor can he sound it. */
+    public static void aPassengersHornOffIsRefused(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
+        ServerPlayer passenger = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        jeep.setRider(1, passenger);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            pressHorn(passenger, jeep);
+                            assertHorn(helper, jeep, false);
+                            pressHorn(driver, jeep);
+                            releaseHorn(passenger, jeep);
+                        })
+                .thenExecuteAfter(2, () -> assertHorn(helper, jeep, true))
                 .thenSucceed();
     }
 
@@ -568,6 +665,14 @@ public final class VehicleSoundGameTests {
 
     private static void pressHorn(ServerPlayer driver, VehicleEntity vehicle) {
         new VehicleActionPayload(vehicle.getId(), VehicleActionPayload.HORN).handle(driver);
+    }
+
+    private static void releaseHorn(ServerPlayer driver, VehicleEntity vehicle) {
+        new VehicleActionPayload(vehicle.getId(), VehicleActionPayload.HORN_OFF).handle(driver);
+    }
+
+    private static void assertHorn(GameTestHelper helper, VehicleEntity vehicle, boolean isOn) {
+        helper.assertValueEqual(vehicle.flag(VehicleNoise.HORN), isOn, "the bit of the horn");
     }
 
     private static VehicleEntity jeepAt(GameTestHelper helper, double x, double z) {

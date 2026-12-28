@@ -631,7 +631,7 @@ public final class VehicleBaseGameTests {
         helper.assertTrue(spectator.player().getVehicle() == jeep, "the spectator does not ride");
 
         // Seat, lights and roof belong to each rider; the winch and the horn to the driver.
-        boolean[] ofAPassenger = {true, true, true, false, false};
+        boolean[] ofAPassenger = {true, true, true, false, false, false};
         for (byte action = 0; action < ofAPassenger.length; action++) {
             helper.assertValueEqual(
                     VehicleHooks.mayAct(passenger.player(), id, action),
@@ -645,7 +645,7 @@ public final class VehicleBaseGameTests {
                     "action " + action + " of the spectator");
         }
         helper.assertFalse(
-                VehicleHooks.mayAct(passenger.player(), id, 5), "an action that does not exist");
+                VehicleHooks.mayAct(passenger.player(), id, 6), "an action that does not exist");
         helper.assertFalse(
                 VehicleHooks.mayAct(passenger.player(), id + 1, VehicleActionPayload.SEAT),
                 "an action on another vehicle");

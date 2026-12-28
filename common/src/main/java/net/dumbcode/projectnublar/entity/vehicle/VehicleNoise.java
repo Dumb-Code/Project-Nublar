@@ -10,16 +10,24 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The sounds of a vehicle that the server plays for everyone near: the horn, the crashes and the
- * thud of a blow on a closed roof. They follow the vehicle. The server itself measures a crash and
- * counts the horn, so a changed client can neither fake the one nor fill the air with the other.
- * Server thread only.
+ * The sounds of a vehicle that the server plays for everyone near: the horn at the press of its
+ * key, the crashes and the thud of a blow on a closed roof. While the driver holds the horn key the
+ * bit {@link #HORN} is on, and each client goes on with the horn by itself. The sounds follow the
+ * vehicle. The server itself measures a crash and counts the horn, so a changed client can neither
+ * fake the one nor fill the air with the other. Server thread only.
  */
 public final class VehicleNoise {
+    /** The synced bit of a horn whose key the driver holds. The server writes it. */
+    public static final int HORN = 1 << 20;
+
     /**
-     * The horn sounds at most once in this many ticks. A client sends a press whenever it likes.
+     * The server plays the horn at most once in this many ticks. A client sends a press whenever it
+     * likes.
      */
-    private static final int HORN_TICKS = 10;
+    public static final int HORN_TICKS = 10;
+
+    /** Creatures and sculk sensors hear a horn that goes on once in this many ticks. */
+    private static final int HORN_EVENT_TICKS = 20;
 
     /**
      * Two crash sounds of one vehicle are never closer together than this many ticks. The thud on
@@ -92,18 +100,16 @@ public final class VehicleNoise {
     // ---- The horn ----
 
     /**
-     * Sounds the horn, unless it has just sounded. Creatures that listen, and a sculk sensor, hear
-     * it as they hear a goat horn.
+     * Sounds the horn, unless it has just sounded, and lets it go on until {@link #hornOff}.
+     * Creatures that listen, and a sculk sensor, hear it as they hear a goat horn.
      *
      * @param vehicle the vehicle, on the server
      */
     public static void horn(VehicleEntity vehicle) {
-        State state = vehicle.noise;
-        long now = vehicle.level().getGameTime();
-        if (now < state.nextHorn) {
+        vehicle.setFlag(HORN, true);
+        if (!vehicle.noise.takeHorn(vehicle.level().getGameTime())) {
             return;
         }
-        state.nextHorn = now + HORN_TICKS;
         SoundEvent horn =
                 switch (vehicle.kind()) {
                     case JEEP -> VehicleInit.JEEP_HORN_PLAY.get();
@@ -113,11 +119,32 @@ public final class VehicleNoise {
         vehicle.gameEvent(GameEvent.INSTRUMENT_PLAY);
     }
 
+    /**
+     * Ends the horn. The sound of the press itself plays to its end.
+     *
+     * @param vehicle the vehicle, on the server
+     */
+    static void hornOff(VehicleEntity vehicle) {
+        vehicle.setFlag(HORN, false);
+    }
+
+    /** Ends the horn when nobody drives, and tells creatures of one that goes on. */
+    private static void tickHorn(VehicleEntity vehicle) {
+        if (!vehicle.flag(HORN)) {
+            return;
+        }
+        if (vehicle.driver() == null) {
+            hornOff(vehicle);
+        } else if (vehicle.noise.takeHornEvent(vehicle.level().getGameTime())) {
+            vehicle.gameEvent(GameEvent.INSTRUMENT_PLAY);
+        }
+    }
+
     // ---- Crashes ----
 
     /**
-     * Listens for a crash: the vehicle has lost more speed than its brake takes, and something
-     * solid is right ahead of it. Server side, once per tick.
+     * Looks after the horn, and listens for a crash: the vehicle has lost more speed than its brake
+     * takes, and something solid is right ahead of it. Server side, once per tick.
      *
      * <p>In the tick of a hit a car still goes the way that is left up to the wall, and it stands
      * after the next one. So a crash is spread over two moves, in any two parts. The loss counts
@@ -127,6 +154,7 @@ public final class VehicleNoise {
      * @param vehicle the vehicle
      */
     public static void tick(VehicleEntity vehicle) {
+        tickHorn(vehicle);
         State state = vehicle.noise;
         boolean backward = state.speed < 0.0;
         boolean moved = state.measure(VehicleDrive.speedHere(vehicle), vehicle.position());
@@ -274,8 +302,12 @@ public final class VehicleNoise {
         return farHeard(kind, SOFTEST_CRASH + (LOUDEST_CRASH - SOFTEST_CRASH) * share);
     }
 
-    /** Returns the volume of the horn. */
-    static double hornVolume(VehicleKind kind) {
+    /**
+     * Returns the volume of the horn, on the server and on each client that goes on with it.
+     *
+     * @param kind the kind of vehicle
+     */
+    public static double hornVolume(VehicleKind kind) {
         return farHeard(kind, 1.0);
     }
 
@@ -304,6 +336,9 @@ public final class VehicleNoise {
 
         private long nextCrash;
 
+        /** The game time from which creatures can hear a horn that goes on. */
+        private long nextHornEvent;
+
         /** The speed after the last move, below 0 in reverse, and after the two before it. */
         private double speed;
 
@@ -325,6 +360,29 @@ public final class VehicleNoise {
 
         /** The speed that this bump has left. */
         private double leftByBump;
+
+        /**
+         * Asks for the horn of a press at a game time. Creatures hear that horn too.
+         *
+         * @return false when the last one is less than {@link #HORN_TICKS} ago
+         */
+        boolean takeHorn(long now) {
+            if (now < nextHorn) {
+                return false;
+            }
+            nextHorn = now + HORN_TICKS;
+            nextHornEvent = now + HORN_EVENT_TICKS;
+            return true;
+        }
+
+        /** Returns whether creatures hear a horn that goes on at this game time. */
+        boolean takeHornEvent(long now) {
+            if (now < nextHornEvent) {
+                return false;
+            }
+            nextHornEvent = now + HORN_EVENT_TICKS;
+            return true;
+        }
 
         /**
          * Asks for a crash sound at a game time.
