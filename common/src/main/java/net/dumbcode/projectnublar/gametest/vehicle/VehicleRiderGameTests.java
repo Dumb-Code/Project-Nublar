@@ -529,7 +529,7 @@ public final class VehicleRiderGameTests {
         double[] at = new double[2];
         helper.startSequence()
                 .thenIdle(2)
-                .thenExecuteFor(20, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecuteFor(40, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecute(() -> {
                     driver.player().kill(helper.getLevel());
                     helper.assertFalse(driver.player().isAlive(), "he lives");

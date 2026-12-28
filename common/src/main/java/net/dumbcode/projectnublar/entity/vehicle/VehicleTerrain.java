@@ -55,15 +55,17 @@ public final class VehicleTerrain {
     // ---- What the ground is made of ----
 
     /**
-     * Writes how the ground under the rear point and the water change the speed and the grip.
+     * Writes how the ground under the rear point and the water change the speed, the grip and the
+     * brake.
      *
      * @param vehicle the vehicle
-     * @param out takes the two factors
+     * @param out takes the three factors
      */
     public static void ground(VehicleEntity vehicle, GroundKind.Factors out) {
         VehicleHandling handling = vehicle.kind().handling();
         VehicleHandling.GroundTable table = handling.ground();
-        VehicleHandling.Surface surface = kind(vehicle).on(table);
+        GroundKind kind = kind(vehicle);
+        VehicleHandling.Surface surface = kind.on(table);
         double water = vehicle.getFluidHeight(FluidTags.WATER);
         double speed = surface.speed();
         if (water >= DEEP_WATER) {
@@ -71,7 +73,7 @@ public final class VehicleTerrain {
         } else if (water >= SHALLOW_WATER) {
             speed *= table.wadeSpeedShare();
         }
-        out.set(speed, surface.grip());
+        out.set(speed, surface.grip(), kind == GroundKind.ICE ? surface.grip() : 1.0);
     }
 
     /** Returns whether the water at a vehicle is so deep that it sinks slowly and crawls. */

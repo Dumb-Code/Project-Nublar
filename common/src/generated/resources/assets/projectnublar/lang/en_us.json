@@ -885,6 +885,7 @@
   "projectnublar.configuration.donor_tint_strength": "Donor tint strength",
   "projectnublar.configuration.down": "Down",
   "projectnublar.configuration.downhill_hold": "Downhill hold",
+  "projectnublar.configuration.drift": "Drift",
   "projectnublar.configuration.drift_boost": "Drift boost",
   "projectnublar.configuration.drift_boost_full_ticks": "Drift boost full ticks",
   "projectnublar.configuration.drift_boost_small_ticks": "Drift boost small ticks",

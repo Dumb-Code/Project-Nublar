@@ -36,7 +36,7 @@ class MoveGuardTest {
     void deepWaterAndTheCableHaveAGuardSpeedOfTheirOwn() {
         VehicleHandling jeep = VehicleHandling.JEEP_START;
         assertEquals(5.9125, MoveGuard.guardSpeedInDeepWater(jeep), TOLERANCE);
-        assertEquals(2.2, MoveGuard.guardSpeedOnTheCable(jeep), TOLERANCE);
+        assertEquals(3.3, MoveGuard.guardSpeedOnTheCable(jeep), TOLERANCE);
 
         VehicleHandling slowOnTheRoad = jeep(5.0, 1.0, 20.0, 10.0);
         assertEquals(6.875, MoveGuard.guardSpeed(slowOnTheRoad), TOLERANCE);
@@ -99,6 +99,48 @@ class MoveGuardTest {
         assertEquals(38.35, MoveGuard.nextGuardSpeed(38.5, 6.0, jeep, true), TOLERANCE);
         assertEquals(38.5, MoveGuard.nextGuardSpeed(38.5, 6.0, jeep, false), 0.0);
         assertEquals(6.0, MoveGuard.nextGuardSpeed(6.1, 6.0, jeep, true), 0.0);
+    }
+
+    /** The brake only takes speed away, so a weak one makes no car faster than its guard. */
+    @Test
+    void aCarThatBrakesOnIceStaysBelowTheGuardSpeed() {
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        CarState car = new CarState();
+        car.brakeGrip = 0.25;
+        car.speed = 35.0;
+        for (int tick = 0; tick < 100; tick++) {
+            double before = car.speed;
+            CarModel.step(car, CarInput.ofBits(CarInput.BRAKE), jeep, 3.37, 1.0, 0.25, false);
+            assertTrue(car.speed < before, "in tick " + tick);
+            assertTrue(CarModel.wantedForward(car) < MoveGuard.wayPerTick(jeep));
+        }
+    }
+
+    /** At full speed on ice: into the slide, over to the other side, and out of it. */
+    @Test
+    void theTurnAllowanceHoldsTheSlideOnIce() {
+        assertTurnOnIce(VehicleHandling.JEEP_START, JEEP_WHEELBASE);
+        assertTurnOnIce(VehicleHandling.TRUCK_START, TRUCK_WHEELBASE);
+    }
+
+    private static void assertTurnOnIce(VehicleHandling handling, double wheelbase) {
+        double most = MoveGuard.turnPerTick(handling, wheelbase);
+        for (double share : new double[] {0.3, 1.0}) {
+            CarState car = new CarState();
+            car.brakeGrip = 0.25;
+            car.speed = share * handling.engine().topSpeed();
+            int[] keys = {CarInput.LEFT, CarInput.RIGHT, 0};
+            double widest = 0.0;
+            for (int tick = 0; tick < 60; tick++) {
+                float before = car.yawDegrees();
+                CarInput input = CarInput.ofBits(CarInput.GAS | keys[tick / 20]);
+                CarModel.step(car, input, handling, wheelbase, 1.0, 0.25, false);
+                double turn = Math.abs(car.yawDegrees() - before);
+                assertTrue(turn < most, "it turns by " + turn + " in tick " + tick);
+                widest = Math.max(widest, turn);
+            }
+            assertTrue(widest > 2.9, "there was no slide: " + widest);
+        }
     }
 
     /** His game starts two or three ticks behind the place that the server has. */

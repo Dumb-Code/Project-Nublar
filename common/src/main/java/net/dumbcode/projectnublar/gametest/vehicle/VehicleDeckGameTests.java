@@ -205,7 +205,7 @@ public final class VehicleDeckGameTests {
                                         "he jumped only to " + walker.highest());
                             }
                             double way = jeep.position().distanceTo(startOfJeep);
-                            helper.assertTrue(way > 10.0, "the Jeep went only " + way);
+                            helper.assertTrue(way > 9.5, "the Jeep went only " + way);
                         })
                 .thenSucceed();
     }

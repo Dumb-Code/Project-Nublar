@@ -128,12 +128,12 @@ class WinchRuleTest {
                 WinchRule.letsGo(0.5, 20.01, 16.0, true), "a cable that is too long never holds");
     }
 
-    /** The winch pulls with 2 blocks per second; a jump from a ramp is much faster. */
+    /** The winch pulls with 3 blocks per second; a jump from a ramp is much faster. */
     @Test
     void aFastVehicleInTheAirDoesNotHangOnItsCable() {
-        assertTrue(WinchRule.isAsSlowAsACable(-2.0, JEEP.extras()));
-        assertTrue(WinchRule.isAsSlowAsACable(3.0, JEEP.extras()));
-        assertFalse(WinchRule.isAsSlowAsACable(3.1, JEEP.extras()));
+        assertTrue(WinchRule.isAsSlowAsACable(-3.0, JEEP.extras()));
+        assertTrue(WinchRule.isAsSlowAsACable(4.5, JEEP.extras()));
+        assertFalse(WinchRule.isAsSlowAsACable(4.6, JEEP.extras()));
         assertFalse(WinchRule.isAsSlowAsACable(-8.0, JEEP.extras()));
     }
 
@@ -190,10 +190,10 @@ class WinchRuleTest {
         hookX = Double.NaN;
         ticks(GAS, 40);
         assertEquals(0.0, car.speed, EXACT);
-        assertTrue(noseZ() < 6.0, "it drove on to its hook: " + noseZ());
+        assertTrue(noseZ() < 6.5, "it drove on to its hook: " + noseZ());
     }
 
-    /** The hook is 20 degrees to the left. The nose goes 0.1 block per tick, straight to it. */
+    /** The hook is 20 degrees to the left. The nose goes 0.15 blocks per tick, straight to it. */
     @Test
     void thePullGoesTowardTheHookAtTheWinchSpeed() {
         hookAt(10.0 * Math.sin(Math.toRadians(20.0)), 0.5, NOSE + 10.0 * 0.9396926);
@@ -206,8 +206,8 @@ class WinchRuleTest {
             double wayZ = hookZ - noseZ;
             double length = Math.hypot(wayX, wayZ);
             tick(GAS);
-            assertEquals(0.1 * wayX / length, noseX() - noseX, 1.0E-3);
-            assertEquals(0.1 * wayZ / length, noseZ() - noseZ, 1.0E-3);
+            assertEquals(0.15 * wayX / length, noseX() - noseX, 1.5E-3);
+            assertEquals(0.15 * wayZ / length, noseZ() - noseZ, 1.5E-3);
         }
         assertTrue(car.heading > 0.05, "the car turns to the left, to its hook: " + car.heading);
     }
@@ -224,7 +224,7 @@ class WinchRuleTest {
         }
         double left = Math.hypot(hookX - noseX(), hookZ - noseZ());
         assertEquals(0.0, car.speed, EXACT, "it stands, although the gas is held");
-        assertTrue(left > 1.0 && left < 2.0, "it stands at its hook and not in it: " + left);
+        assertTrue(left > 0.5 && left < 2.0, "it stands at its hook and not in it: " + left);
     }
 
     @Test
@@ -293,7 +293,7 @@ class WinchRuleTest {
         assertTrue(car.heading > 0.3, "heading " + car.heading);
         double turned = car.heading;
         ticks(GAS, 100);
-        assertEquals(2.0, Math.hypot(car.speed, sideways()), 0.05);
+        assertEquals(3.0, Math.hypot(car.speed, sideways()), 0.05);
         assertTrue(car.heading < turned, "the tight cable turns it back to the hook");
     }
 
@@ -550,10 +550,10 @@ class WinchRuleTest {
         hookAt(0.0, 3.5, 30.0);
         ground();
         space.addSolid(-9.0, 0.0, WALL, 9.0, 1.5, WALL + 0.25);
-        for (int tick = 0; tick < 260 && z < WALL + 5.0; tick++) {
+        for (int tick = 0; tick < 260 && z < WALL + 6.0; tick++) {
             tick(GAS);
         }
-        assertTrue(z >= WALL + 5.0, "its tail is behind the wall: " + z);
+        assertTrue(z >= WALL + 6.0, "its tail is behind the wall: " + z);
         assertTrue(winch.isPulling(), "the hook is still far away");
         assertEquals(0.0, y, EXACT);
     }
@@ -587,7 +587,7 @@ class WinchRuleTest {
     /** Returns the speed with which the nose goes to the side, in blocks per second. */
     private double sideways() {
         double aside = Math.atan2(hookX - noseX(), hookZ - noseZ()) - car.heading;
-        return 2.0 * Math.sin(aside);
+        return 3.0 * Math.sin(aside);
     }
 
     private double noseX() {

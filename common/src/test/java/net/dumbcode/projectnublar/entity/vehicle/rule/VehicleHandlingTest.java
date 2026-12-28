@@ -25,8 +25,25 @@ class VehicleHandlingTest {
         IllegalArgumentException refusal =
                 assertThrows(
                         IllegalArgumentException.class,
-                        () -> new VehicleHandling.Drift(38.0, 0.4, 0.045, 20, 0, 0.25, 20, 40, 20));
+                        () ->
+                                new VehicleHandling.Drift(
+                                        38.0, 0.4, 0.045, 20, 0, 0.25, 20, 40, 20, true));
         assertTrue(refusal.getMessage().contains("driftFullTicks"), refusal.getMessage());
+    }
+
+    /** Lead: 8 and 10 seconds, a cable of 24 blocks with 3 blocks per second, and the drift on. */
+    @Test
+    void theStartValuesOfTheEngineTheWinchAndTheDriftSwitch() {
+        assertStart(VehicleHandling.JEEP_START, 8.0, 24.0, 3.0);
+        assertStart(VehicleHandling.TRUCK_START, 10.0, 0.0, 0.0);
+    }
+
+    private static void assertStart(
+            VehicleHandling start, double seconds, double cable, double pull) {
+        assertEquals(seconds, start.engine().secondsToTopSpeed(), 0.0);
+        assertEquals(cable, start.extras().winchRange(), 0.0);
+        assertEquals(pull, start.extras().winchSpeed(), 0.0);
+        assertTrue(start.drift().enabled());
     }
 
     @Test

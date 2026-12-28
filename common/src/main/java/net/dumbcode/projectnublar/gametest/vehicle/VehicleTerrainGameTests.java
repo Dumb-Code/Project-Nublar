@@ -84,7 +84,10 @@ public final class VehicleTerrainGameTests {
                 .thenSucceed();
     }
 
-    /** Slow vehicles. Ice has a quarter of the grip, so the curve is four times as wide. */
+    /**
+     * Slow vehicles. Ice has a quarter of the grip, so the curve is four times as wide. The tail is
+     * out there: the nose points further into the turn by half of a drift's slide.
+     */
     public static void iceKeepsTheSpeedAndTurnsWide(GameTestHelper helper) {
         pave(helper);
         fill(helper, 1, 0, 1, 40, 0, 22, Blocks.PACKED_ICE);
@@ -97,10 +100,15 @@ public final class VehicleTerrainGameTests {
                         16,
                         () -> {
                             assertSpeed(helper, onIce, 12.0, EXACT);
-                            float wide = EAST - onIce.getYRot();
+                            double slide = Math.toDegrees(onIce.car().slip);
+                            helper.assertTrue(
+                                    Math.abs(slide - 19.0) < 1.0E-3, "on ice it slides " + slide);
+                            helper.assertValueEqual(onIce.car().drift, 0, "the drift on ice");
+                            helper.assertValueEqual(onStone.car().slip, 0.0, "the slide on stone");
+                            double wide = EAST - onIce.getYRot() - slide;
                             float sharp = EAST - onStone.getYRot();
                             helper.assertTrue(
-                                    wide > 12.0F && wide < 20.0F, "on ice it turned by " + wide);
+                                    wide > 12.0 && wide < 20.0, "on ice it turned by " + wide);
                             helper.assertTrue(
                                     sharp > 50.0F && sharp < 80.0F,
                                     "on stone it turned by " + sharp);
@@ -199,6 +207,12 @@ public final class VehicleTerrainGameTests {
         VehicleTerrain.ground(vehicle, factors);
         helper.assertValueEqual(factors.speed, 1.0, "the speed on the ice of " + who);
         helper.assertValueEqual(factors.grip, 0.25, "the grip on the ice of " + who);
+        helper.assertValueEqual(factors.brake, 0.25, "the brake on the ice of " + who);
+        for (BlockPos pos : BlockPos.betweenClosed(2, 1, 2, 21, 1, 21)) {
+            helper.setBlock(pos, Blocks.GRASS_BLOCK);
+        }
+        VehicleTerrain.ground(vehicle, factors);
+        helper.assertValueEqual(factors.brake, 1.0, "the brake on the grass of " + who);
         vehicle.discard();
     }
 

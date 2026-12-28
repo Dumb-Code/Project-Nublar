@@ -160,6 +160,10 @@ public final class VehicleConfig {
         return read(NublarConfig.SERVER_SPEC, setting);
     }
 
+    private static boolean serverValue(ModConfigSpec.BooleanValue setting) {
+        return NublarConfig.SERVER_SPEC.isLoaded() ? setting.getAsBoolean() : setting.getDefault();
+    }
+
     /** The loader's range correction leaves NaN in the file, so this read gives the default. */
     private static double read(ModConfigSpec file, ModConfigSpec.DoubleValue setting) {
         if (!file.isLoaded()) {
@@ -321,6 +325,7 @@ public final class VehicleConfig {
 
     /** The keys of {@link VehicleHandling.Drift}, with its boosts and the burnout start. */
     private static final class DriftKeys {
+        private final ModConfigSpec.BooleanValue enabled;
         private final ModConfigSpec.DoubleValue driftSlide;
         private final ModConfigSpec.DoubleValue driftMinSpeed;
         private final ModConfigSpec.DoubleValue driftSpeedLoss;
@@ -333,6 +338,11 @@ public final class VehicleConfig {
 
         @SuppressWarnings("checkstyle:methodlength")
         private DriftKeys(ModConfigSpec.Builder builder, VehicleHandling.Drift start) {
+            enabled =
+                    builder.comment(
+                                    "The vehicle drifts when the driver steers with the handbrake",
+                                    "held. When this is off, the handbrake only brakes.")
+                            .define("drift", start.enabled());
             driftSlide =
                     builder.comment(
                                     "How far the vehicle turns sideways in a drift, in degrees.",
@@ -400,7 +410,8 @@ public final class VehicleConfig {
                     serverValue(driftBoost),
                     serverValue(driftBoostSmallTicks),
                     serverValue(driftBoostFullTicks),
-                    serverValue(burnoutBoostTicks));
+                    serverValue(burnoutBoostTicks),
+                    serverValue(enabled));
         }
     }
 

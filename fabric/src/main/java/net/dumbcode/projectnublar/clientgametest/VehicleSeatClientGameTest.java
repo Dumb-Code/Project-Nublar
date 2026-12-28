@@ -876,7 +876,7 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
             run.ticks(3, now -> requireDisc(run, now, "0"));
             scene.hold(VehicleKeys.GAS);
             run.atMost(7);
-            run.ticks(12, now -> requireDisc(run, now, speedOf(now.car())));
+            run.ticks(20, now -> requireDisc(run, now, speedOf(now.car())));
             scene.ownView(CameraType.THIRD_PERSON_BACK);
             scene.turnView(EAST + 30, 14);
             run.ticks(6, now -> requireDisc(run, now, speedOf(now.car())));

@@ -45,8 +45,16 @@ public record ConfigMigration(int version, List<Step> steps) {
                             new TunedDefault("fossils.ore_rarity.skeleton_cluster", 0.395, 0.25675),
                             new TunedDefault("fossils.ore_rarity.amber", 0.525, 0.42)));
 
-    /** The server file's step to version 4. New vehicle defaults go in its last list. */
-    private static final Step VEHICLES_V4 = new Step(4, List.of(), List.of());
+    /** Version 4 has vehicles that pull away more slowly and a longer, faster winch cable. */
+    private static final Step VEHICLES_V4 =
+            new Step(
+                    4,
+                    List.of(),
+                    List.of(
+                            new TunedDefault("vehicles.jeep.seconds_to_top_speed", 4.0, 8.0),
+                            new TunedDefault("vehicles.truck.seconds_to_top_speed", 6.5, 10.0),
+                            new TunedDefault("vehicles.jeep.winch_range", 16.0, 24.0),
+                            new TunedDefault("vehicles.jeep.winch_speed", 2.0, 3.0)));
 
     private static final Step UNCHANGED_V4 = new Step(4, List.of(), List.of());
 

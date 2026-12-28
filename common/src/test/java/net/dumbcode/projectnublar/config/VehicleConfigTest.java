@@ -43,14 +43,17 @@ class VehicleConfigTest {
 
     private static final double TRUCK_BASE = 0.5;
 
+    /** The one key of a vehicle that is no number. */
+    private static final String DRIFT = "drift";
+
     /** The table "Handling values" of the F4.3 plan, one line per key, in its order. */
     private static final List<Key> HANDLING =
             List.of(
                     number("top_speed", 28, 20, 5, 44, h -> h.engine().topSpeed()),
                     number(
                             "seconds_to_top_speed",
-                            4.0,
-                            6.5,
+                            8.0,
+                            10.0,
                             0.5,
                             30,
                             h -> h.engine().secondsToTopSpeed()),
@@ -131,8 +134,8 @@ class VehicleConfigTest {
                     number("push_speed", 2, 1, 0, 10, h -> h.hits().pushSpeed()),
                     number("animal_push_speed", 1.0, 0.5, 0, 10, h -> h.hits().animalPushSpeed()),
                     number("animal_nudge_speed", 0.25, 0, 0, 10, h -> h.hits().animalNudgeSpeed()),
-                    number("winch_range", 16, 0, 0, 32, h -> h.extras().winchRange()),
-                    number("winch_speed", 2, 0, 0, 10, h -> h.extras().winchSpeed()),
+                    number("winch_range", 24, 0, 0, 32, h -> h.extras().winchRange()),
+                    number("winch_speed", 3, 0, 0, 10, h -> h.extras().winchSpeed()),
                     number("winch_lift_speed", 1, 0, 0, 10, h -> h.extras().winchLiftSpeed()),
                     number("camera_distance", 6.8, 13.4, 1, 32, h -> h.extras().cameraDistance()));
 
@@ -178,6 +181,7 @@ class VehicleConfigTest {
     void everyHandlingKeyExistsForBothVehicles() {
         Set<String> expected =
                 HANDLING.stream().map(Key::path).collect(Collectors.toCollection(TreeSet::new));
+        expected.add(DRIFT);
         for (String vehicle : VEHICLES) {
             String section = "vehicles." + vehicle + ".";
             Set<String> keys = new TreeSet<>();
@@ -223,6 +227,23 @@ class VehicleConfigTest {
                     key.field().applyAsDouble(handling("truck")),
                     TOLERANCE,
                     "truck." + key.path());
+        }
+    }
+
+    /** The server sends its whole file, so the key must be in it and reach the right vehicle. */
+    @Test
+    void theDriftKeyOfEachVehicleIsReadAndSent() {
+        for (String off : VEHICLES) {
+            CommentedConfig file = defaults(NublarConfig.SERVER_SPEC);
+            for (String vehicle : VEHICLES) {
+                assertEquals(true, file.get("vehicles." + vehicle + "." + DRIFT), vehicle);
+            }
+            file.set("vehicles." + off + "." + DRIFT, false);
+            loadServer(writtenAndRead(file));
+
+            for (String vehicle : VEHICLES) {
+                assertEquals(!vehicle.equals(off), handling(vehicle).drift().enabled(), vehicle);
+            }
         }
     }
 
@@ -320,6 +341,22 @@ class VehicleConfigTest {
 
         assertNull(cache.get(), "the reload drops the cached record");
         assertEquals(35.0, handling("jeep").engine().topSpeed(), TOLERANCE);
+    }
+
+    @Test
+    void aReloadWithTheDriftOffReachesTheHandling() {
+        loadServer(defaults(NublarConfig.SERVER_SPEC));
+        AtomicReference<VehicleHandling> cache = new AtomicReference<>(handling("truck"));
+        VehicleConfig.onHandlingChange(() -> cache.set(null));
+        assertTrue(cache.get().drift().enabled());
+
+        CommentedConfig changed = defaults(NublarConfig.SERVER_SPEC);
+        changed.set("vehicles.truck." + DRIFT, false);
+        loadServer(changed);
+        RuleReloads.changed();
+
+        assertNull(cache.get(), "the reload drops the cached record");
+        assertFalse(handling("truck").drift().enabled());
     }
 
     @Test

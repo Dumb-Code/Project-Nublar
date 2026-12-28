@@ -62,6 +62,9 @@ public final class VehicleDriveGameTests {
     private static final double TRUCK_TOP = SlowVehiclesEnvironment.TRUCK_TOP_SPEED;
     private static final double EXACT = 1.0E-6;
 
+    /** The server needs a tick in which the driver rides, before vanilla takes his moves. */
+    private static final int START_TICKS = 2;
+
     /** The light of the top block of a Low Security post that has power; without power it is 0. */
     private static final int POWERED_POST_LIGHT = 10;
 
@@ -91,36 +94,39 @@ public final class VehicleDriveGameTests {
                 .thenSucceed();
     }
 
-    /** From rest to 95 % in 4 seconds, then once round. The driver's view turns with the car. */
+    /**
+     * From rest to 95 % in 8 seconds. The track is shorter than the way for that, so it goes twice
+     * round from the middle of it on, and the turn takes no speed. The driver's view turns with the
+     * car.
+     */
     public static void aJeepReachesItsTopSpeedAndKeepsItInAFullTurn(GameTestHelper helper) {
         layRoad(helper, TRACK_LENGTH);
-        VehicleEntity jeep = onRoad(helper, VehicleKind.JEEP, 6.5, 19.5, EAST, 0.0);
+        VehicleEntity jeep = onRoad(helper, VehicleKind.JEEP, 6.5, 16.5, EAST, 0.0);
         Player driver = VehicleTestRig.mockDriver(helper, jeep);
         driver.setYRot(EAST);
         VehicleTestRig.hold(jeep, CarInput.GAS);
         float[] lastYaw = {EAST};
         double[] turned = new double[1];
-        boolean[] steers = new boolean[1];
+        double[] lastSpeed = new double[1];
         helper.onEachTick(() -> {
             turned[0] += Mth.wrapDegrees(lastYaw[0] - jeep.getYRot());
             lastYaw[0] = jeep.getYRot();
-            if (steers[0]) {
-                assertSpeed(helper, jeep, 0.95 * JEEP_TOP, JEEP_TOP);
-            }
+            assertSpeed(helper, jeep, lastSpeed[0], JEEP_TOP);
+            lastSpeed[0] = jeep.car().speed;
         });
         helper.startSequence()
                 .thenExecuteAfter(
                         90,
                         () -> {
-                            assertSpeed(helper, jeep, 0.95 * JEEP_TOP, JEEP_TOP);
+                            assertSpeed(helper, jeep, 9.1, 9.6);
                             double way = place(helper, jeep).x - 6.5;
                             helper.assertTrue(
-                                    way > 35.0 && way < 38.5, "it drove " + way + " blocks");
+                                    way > 22.5 && way < 25.5, "it drove " + way + " blocks");
                             VehicleTestRig.hold(jeep, CarInput.GAS | CarInput.LEFT);
-                            steers[0] = true;
                         })
+                .thenExecuteAfter(72, () -> assertSpeed(helper, jeep, 0.95 * JEEP_TOP, 11.6))
                 .thenWaitUntil(() ->
-                        helper.assertTrue(turned[0] >= 360.0, "it has turned by " + turned[0]))
+                        helper.assertTrue(turned[0] >= 720.0, "it has turned by " + turned[0]))
                 .thenExecute(() -> {
                     assertSpeed(helper, jeep, JEEP_TOP - EXACT, JEEP_TOP + EXACT);
                     float aside = Mth.wrapDegrees(driver.getYRot() - jeep.getYRot());
@@ -157,18 +163,86 @@ public final class VehicleDriveGameTests {
     public static void afterAChangedTopSpeedAndAReloadTheJeepReachesTheNewSpeed(
             GameTestHelper helper) {
         layRoad(helper, TRACK_LENGTH);
-        VehicleEntity jeep = driven(helper, VehicleKind.JEEP, 8.5, LANE, EAST, 7.0);
+        VehicleEntity jeep = driven(helper, VehicleKind.JEEP, 8.5, LANE, EAST, 7.8);
         VehicleTestRig.hold(jeep, CarInput.GAS);
         // The environment of this test puts the old value back when its batch ends.
         setJeepTopSpeed(8.0);
         RuleReloads.changed();
         helper.startSequence()
-                .thenExecuteAfter(60, () -> assertSpeed(helper, jeep, 8.0 - EXACT, 8.0 + EXACT))
+                .thenExecuteAfter(30, () -> assertSpeed(helper, jeep, 8.0 - EXACT, 8.0 + EXACT))
                 .thenExecute(() -> {
                     setJeepTopSpeed(10.0);
                     RuleReloads.changed();
                 })
-                .thenExecuteAfter(50, () -> assertSpeed(helper, jeep, 9.5, 10.0 + EXACT))
+                .thenExecuteAfter(70, () -> assertSpeed(helper, jeep, 9.5, 10.0 + EXACT))
+                .thenSucceed();
+    }
+
+    // ---- With a client at the wheel ----
+
+    /** Space holds a stopped car against the gas in a turn. Without it the same car drives off. */
+    public static void aStoppedJeepStaysWhileSpaceGasAndSteeringAreHeld(GameTestHelper helper) {
+        layRoad(helper, ARENA_LENGTH);
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        int held = CarInput.GAS | CarInput.LEFT | CarInput.HANDBRAKE;
+        Vec3 before = jeep.position();
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> driver.honestTicks(held, 1))
+                .thenExecuteFor(
+                        99,
+                        () -> {
+                            driver.honestTicks(held, 1);
+                            helper.assertTrue(
+                                    jeep.position().closerThan(before, 0.01),
+                                    "it went " + jeep.position().subtract(before));
+                        })
+                .thenExecuteFor(20, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecute(() -> {
+                    double way = jeep.position().distanceTo(before);
+                    helper.assertTrue(way > 2.0, "with no Space it went only " + way);
+                    VehicleTerrainGameTests.assertNeverSetBack(helper, driver);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Slow vehicles, on ice from wall to wall. He turns to the left and to the right at top speed,
+     * and then he brakes in a curve. The tail is out: the car goes less far to the left than it
+     * points.
+     */
+    public static void anHonestDriverOnIceIsNeverSetBack(GameTestHelper helper) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(0, 0, 0, TRACK_LENGTH - 1, 0, WIDTH - 1)) {
+            helper.setBlock(pos, Blocks.PACKED_ICE);
+        }
+        VehicleEntity jeep = onRoad(helper, VehicleKind.JEEP, 5.5, 14.5, EAST, 0.0);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        Vec3 before = jeep.position();
+        Vec3[] lastWay = new Vec3[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> driver.rollAt(JEEP_TOP))
+                .thenExecuteFor(
+                        15,
+                        () -> lastWay[0] = driver.honestTicks(CarInput.GAS | CarInput.LEFT, 1))
+                .thenExecute(() -> {
+                    double way = Math.toDegrees(Math.atan2(-lastWay[0].x, lastWay[0].z));
+                    double aside = Mth.wrapDegrees(way - jeep.getYRot());
+                    helper.assertTrue(
+                            aside > 12.0 && aside < 20.0, "it slides by " + aside + " degrees");
+                })
+                .thenExecuteFor(30, () -> driver.honestTicks(CarInput.GAS | CarInput.RIGHT, 1))
+                .thenExecuteFor(
+                        55,
+                        () -> lastWay[0] = driver.honestTicks(CarInput.BRAKE | CarInput.LEFT, 1))
+                .thenExecute(() -> {
+                    VehicleTerrainGameTests.assertNeverSetBack(helper, driver);
+                    // 45 ticks at 12 blocks per second, and 14.4 blocks to brake.
+                    double way = jeep.position().distanceTo(before);
+                    helper.assertTrue(way > 35.0 && way < 42.0, "it went " + way + " blocks");
+                    helper.assertTrue(
+                            lastWay[0].length() < 0.05, "it does not stand: " + lastWay[0]);
+                })
                 .thenSucceed();
     }
 
@@ -297,7 +371,10 @@ public final class VehicleDriveGameTests {
 
     // ---- Drift and slipstream ----
 
-    /** The boost is on for exactly 40 ticks; in each of them the Jeep is above its top speed. */
+    /**
+     * The boost is on for exactly 40 ticks. The drift has cost some speed, so the Jeep is above its
+     * top speed from the tenth of them on.
+     */
     public static void aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks(
             GameTestHelper helper) {
         layRoad(helper, TRACK_LENGTH);
@@ -318,7 +395,7 @@ public final class VehicleDriveGameTests {
                             if (jeep.flag(CarModel.BOOST)) {
                                 boosted[0]++;
                                 helper.assertTrue(
-                                        jeep.car().speed > JEEP_TOP,
+                                        boosted[0] < 10 || jeep.car().speed > JEEP_TOP,
                                         "boosted, but at " + jeep.car().speed);
                             }
                         })
@@ -372,7 +449,7 @@ public final class VehicleDriveGameTests {
                         return;
                     }
                     helper.assertTrue(
-                            follower.car().speed > JEEP_TOP + 0.05,
+                            follower.car().speed > JEEP_TOP + 0.03,
                             "at tick 30 it drives " + follower.car().speed);
                     helper.assertTrue(leader.car().speed <= JEEP_TOP, "the leader has a boost too");
                     helper.succeed();

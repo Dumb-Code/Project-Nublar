@@ -405,7 +405,7 @@ public final class VehiclePortalGameTests {
                 .thenExecute(() -> exit.assertAt(exit.arrived(jeep), Vec3.ZERO))
                 .thenExecuteFor(20, () -> way[0] = way[0].add(driver.honestTicks(CarInput.GAS, 1)))
                 .thenExecute(() -> {
-                    helper.assertTrue(way[0].z > 4.0, "the Jeep only drove " + way[0]);
+                    helper.assertTrue(way[0].z > 3.0, "the Jeep only drove " + way[0]);
                     helper.assertValueEqual(
                             driver.sentPayloads(VehicleCorrectionPayload.class).size(),
                             0,
@@ -426,7 +426,7 @@ public final class VehiclePortalGameTests {
                 .thenExecuteAfter(
                         10,
                         () -> {
-                            helper.assertTrue(jeep.car().speed > 3.0, "the Jeep does not drive");
+                            helper.assertTrue(jeep.car().speed > 2.0, "the Jeep does not drive");
                             VehicleTestRig.hold(jeep, 0);
                             jeep.setAsInsidePortal(
                                     new PortalExit.PortalTo(helper.getLevel(), to),

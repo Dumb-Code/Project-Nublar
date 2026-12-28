@@ -411,6 +411,7 @@ public final class VehicleDrive {
             VehicleTerrain.ground(vehicle, ground);
             car.deepWater = VehicleTerrain.isInDeepWater(vehicle);
         }
+        car.brakeGrip = ground.brake;
         Vec3 hook = hook(vehicle);
         Vec3 from = hook == null ? null : VehicleWinch.outlet(vehicle);
         if (from != null && VehicleWinch.hasPassed(vehicle, from, hook)) {

@@ -235,7 +235,13 @@
     "pigment.donor_chance.blue_parrot": 0.05,
     "pigment.donor_chance.horse": 0.05,
     "pigment.donor_chance.calico_cat": 0.05,
-    "look.yellow_tip_chance": 0.1
+    "look.yellow_tip_chance": 0.1,
+    "vehicles.jeep.seconds_to_top_speed": 8.0,
+    "vehicles.jeep.drift": true,
+    "vehicles.jeep.winch_range": 24.0,
+    "vehicles.jeep.winch_speed": 3.0,
+    "vehicles.truck.seconds_to_top_speed": 10.0,
+    "vehicles.truck.drift": true
   },
   "projectnublar-client.toml": {
     "config_version": 4,

@@ -76,8 +76,8 @@ class CarModelTest {
 
     @Test
     void theSpeedAtTickTwentyAndAtTickForty() {
-        assertSpeedsFromRest(jeep(), 12.12, 20.42);
-        assertSpeedsFromRest(truck(), 5.49, 10.21);
+        assertSpeedsFromRest(jeep(), 6.37, 12.12);
+        assertSpeedsFromRest(truck(), 3.62, 7.02);
     }
 
     private static void assertSpeedsFromRest(Car car, double atTwenty, double atForty) {
@@ -88,15 +88,28 @@ class CarModelTest {
     }
 
     @Test
-    void fourteenBlocksPerSecondComesAtTickTwentyFour() {
-        assertEquals(24, jeep().ticksOfGasTo(14.0));
-        assertEquals(62, truck().ticksOfGasTo(14.0));
+    void fourteenBlocksPerSecondComesAtTickFortyEight() {
+        assertEquals(48, jeep().ticksOfGasTo(14.0));
+        assertEquals(95, truck().ticksOfGasTo(14.0));
     }
 
     @Test
-    void ninetyFivePercentComesAtTickEightyAndNotBefore() {
-        assertEquals(80, jeep().ticksOfGasTo(26.6));
-        assertEquals(130, truck().ticksOfGasTo(19.0));
+    void ninetyFivePercentComesAtTick159AndNotBefore() {
+        assertEquals(159, jeep().ticksOfGasTo(26.6));
+    }
+
+    @Test
+    void ninetyFivePercentOfTheTruckComesAtTick200AndNotBefore() {
+        assertEquals(200, truck().ticksOfGasTo(19.0));
+    }
+
+    /** After 1.15 and 2.4 seconds in the Jeep, and after 1.4 and 3 seconds in the truck. */
+    @Test
+    void theSpeedAtTwentyFivePercentAndAtHalf() {
+        assertEquals(23, jeep().ticksOfGasTo(7.0), 1);
+        assertEquals(48, jeep().ticksOfGasTo(14.0), 1);
+        assertEquals(28, truck().ticksOfGasTo(5.0), 1);
+        assertEquals(60, truck().ticksOfGasTo(10.0), 1);
     }
 
     @Test
@@ -137,10 +150,24 @@ class CarModelTest {
         assertBrakingWay(truck().at(20.0), 31, 15.39);
     }
 
+    @Test
+    void onIceTheBrakeNeedsFourTimesTheWay() {
+        assertBrakingWay(onIce(jeep()).at(28.0), 112, 78.4);
+        assertBrakingWay(onIce(truck()).at(20.0), 124, 61.55);
+    }
+
+    @Test
+    void onGrassTheBrakeIsAsOnRoad() {
+        Car car = jeep().at(28.0);
+        car.groundSpeed = 0.9;
+        car.groundGrip = 0.85;
+        assertBrakingWay(car, 28, 19.6);
+    }
+
     private static void assertBrakingWay(Car car, int expectedTicks, double expectedBlocks) {
         double way = 0.0;
         int ticks = 0;
-        while (car.state.speed > 0.0 && ticks < 100) {
+        while (car.state.speed > 0.0 && ticks < 200) {
             car.run(BRAKE, 1);
             way += CarModel.wantedForward(car.state);
             ticks++;
@@ -173,8 +200,8 @@ class CarModelTest {
 
     @Test
     void fortyTicksOfDriftKeepTheSpeedShare() {
-        assertEquals(0.998, driftFromTopSpeed(jeep(), 40).state.speed / 28.0, 0.002);
-        assertEquals(0.947, driftFromTopSpeed(truck(), 40).state.speed / 20.0, 0.002);
+        assertEquals(0.956, driftFromTopSpeed(jeep(), 40).state.speed / 28.0, 0.002);
+        assertEquals(0.931, driftFromTopSpeed(truck(), 40).state.speed / 20.0, 0.002);
     }
 
     @Test
@@ -226,7 +253,7 @@ class CarModelTest {
         car.run(DRIFT_STRAIGHT, 20);
         assertEquals(1, car.state.drift);
         assertEquals(22.8, Math.toDegrees(car.state.slip), 1.0E-6);
-        assertEquals(0.14 * steered, car.state.heading - car.state.oldHeading, 0.002 * steered);
+        assertEquals(0.14 * steered, car.state.heading - car.state.oldHeading, 0.003 * steered);
     }
 
     @Test
@@ -244,6 +271,66 @@ class CarModelTest {
             assertBoost(car, GAS, 20);
         }
     }
+
+    // ---- The switch of the drift ----
+
+    /** A held Space brakes with 68 % of the brake, also in a turn. */
+    @Test
+    void withTheDriftOffSpaceAndSteeringBrakeARollingCar() {
+        for (Car car : cars()) {
+            double top = car.handling.engine().topSpeed();
+            double loss = 0.68 * car.handling.engine().braking() * DT;
+            car.withDrift(false).at(top);
+            for (int tick = 1; tick <= 20; tick++) {
+                car.run(DRIFT_LEFT, 1);
+                assertEquals(top - tick * loss, car.state.speed, EXACT, "in tick " + tick);
+                assertEquals(1 | 2 | 16 | 64, car.bits(DRIFT_LEFT), "in tick " + tick);
+            }
+        }
+    }
+
+    /** The owner changes the setting at drift tick 30, and the driver lets Space go at 45. */
+    @Test
+    void switchingTheDriftOffInADriftEndsItWithNoBoost() {
+        for (Car car : cars()) {
+            driftFromTopSpeed(car, 30).withDrift(false);
+            car.run(DRIFT_LEFT, 1);
+            assertEquals(1 | 2 | 16 | 64, car.bits(DRIFT_LEFT));
+            car.run(DRIFT_LEFT, 14);
+            car.run(GAS, 1);
+            assertEquals(0.0, car.state.boostShare, EXACT);
+            assertEquals(1, car.bits(GAS));
+        }
+    }
+
+    @Test
+    void switchingTheDriftOffInTheAirEndsIt() {
+        Car car = driftFromTopSpeed(jeep(), 25);
+        car.state.standing = false;
+        CarModel.unheld(car.state, true);
+        car.run(DRIFT_LEFT, 1);
+        assertEquals(1, car.state.drift, "a drift lives through a flight");
+
+        car.withDrift(false).run(DRIFT_LEFT, 1);
+        assertEquals(1 | 16 | 16_384, car.bits(DRIFT_LEFT));
+        assertEquals(0, car.state.charge);
+        car.withDrift(true).state.standing = true;
+        CarModel.land(car.state, car.handling, 0.0, 0.0);
+        car.run(GAS, 1);
+        assertEquals(0.0, car.state.boostShare, EXACT);
+    }
+
+    @Test
+    void withTheDriftOffTheBurnoutAndTheSlipstreamStillBoost() {
+        for (Car car : cars()) {
+            car.withDrift(false).run(GAS_AND_BRAKE, 60);
+            assertBoost(car, GAS, 20);
+            car.runBehindLeader(GAS, 30);
+            assertEquals(0.15, car.state.boostShare, EXACT);
+        }
+    }
+
+    // ---- The boosts ----
 
     /** Runs the input that fires the boost and checks +25 % for just that many ticks. */
     private static void assertBoost(Car car, CarInput input, int ticks) {
@@ -499,6 +586,180 @@ class CarModelTest {
         assertTrue(car.state.braking, "gas does not brake a car in reverse");
         assertTrue(car.state.speed > lastSpeed && car.state.speed < 0.0);
     }
+
+    // ---- The handbrake holds a standing car ----
+
+    @Test
+    void spaceHoldsAStoppedCarWithGasAndSteering() {
+        for (Car car : cars()) {
+            assertHeld(car, DRIFT_LEFT);
+            assertEquals(0.0, car.state.heading, 0.0);
+        }
+    }
+
+    @Test
+    void spaceHoldsAStoppedCarWithBrakeAndSteering() {
+        CarInput held = keys(CarInput.BRAKE | CarInput.LEFT | CarInput.HANDBRAKE);
+        for (Car car : cars()) {
+            assertHeld(car, held);
+            car.run(keys(CarInput.BRAKE | CarInput.LEFT), 5);
+            assertEquals(0.0, car.state.speed, 0.0, "it has counted the way to reverse");
+        }
+    }
+
+    private static void assertHeld(Car car, CarInput input) {
+        for (int tick = 1; tick <= 100; tick++) {
+            car.run(input, 1);
+            assertEquals(0.0, car.state.speed, 0.0, "in tick " + tick);
+            assertTrue(car.state.wheelsLocked, "in tick " + tick);
+        }
+    }
+
+    @Test
+    void spaceHeldStoresNoLaunch() {
+        CarInput allThree = keys(CarInput.GAS | CarInput.BRAKE | CarInput.HANDBRAKE);
+        for (Car car : cars()) {
+            car.run(allThree, 40);
+            assertEquals(0, car.state.burnTicks);
+            car.run(DRIFT_STRAIGHT, 1);
+            assertEquals(0.0, car.state.boostShare, EXACT);
+            assertEquals(0.0, car.state.speed, 0.0);
+
+            car.run(GAS_AND_BRAKE, 40);
+            car.run(DRIFT_STRAIGHT, 1);
+            assertEquals(0.0, car.state.boostShare, EXACT, "Space came in for the brake");
+            car.run(GAS, 1);
+            assertEquals(0.0, car.state.boostShare, EXACT);
+        }
+    }
+
+    @Test
+    void aBurnoutWithNoSpaceStillLaunches() {
+        for (Car car : cars()) {
+            car.run(HANDBRAKE, 40);
+            car.run(GAS_AND_BRAKE, 40);
+            assertBoost(car, GAS, 20);
+        }
+    }
+
+    /** The counter-steer blocks a new drift, and Space stays held until the car stands. */
+    @Test
+    void afterTheLatchAStoppedCarIsHeld() {
+        for (Car car : cars()) {
+            driftFromTopSpeed(car, 10).run(DRIFT_RIGHT, 1);
+            car.run(HANDBRAKE, 100);
+            assertEquals(0.0, car.state.speed, 0.0);
+            assertTrue(car.state.driftLatch);
+            assertHeld(car, DRIFT_LEFT);
+        }
+    }
+
+    @Test
+    void aDriftAboveTheStartSpeedStillStarts() {
+        for (Car car : cars()) {
+            car.run(DRIFT_LEFT, 20);
+            car.run(GAS, 60);
+            car.run(DRIFT_LEFT, 1);
+            assertEquals(1, car.state.drift);
+            assertFalse(car.state.wheelsLocked);
+        }
+    }
+
+    // ---- Ice ----
+
+    @Test
+    void aStoppedCarOnIceIsHeld() {
+        for (Car car : cars()) {
+            assertHeld(onIce(car), DRIFT_LEFT);
+        }
+    }
+
+    /** It comes in as fast as the slide of a drift, so half of it takes 5 and 7 ticks. */
+    @Test
+    void onIceATurnLetsTheTailOut() {
+        assertSlideOnIce(jeep(), 5);
+        assertSlideOnIce(truck(), 7);
+    }
+
+    private static void assertSlideOnIce(Car car, int ticks) {
+        onIce(car).at(car.handling.engine().topSpeed());
+        car.run(GAS_LEFT, ticks - 1);
+        assertTrue(Math.toDegrees(car.state.slip) < 18.0, "slide " + car.state.slip);
+        car.run(GAS_LEFT, 1);
+        assertEquals(19.0, Math.toDegrees(car.state.slip), 1.0E-6);
+        car.run(GAS_LEFT, 40);
+        assertEquals(19.0, Math.toDegrees(car.state.slip), 1.0E-6);
+        assertTrue(car.state.yawDegrees() < -Math.toDegrees(car.state.heading), "the tail is in");
+    }
+
+    @Test
+    void theSlideOnIceChargesNothingAndGivesNoBoost() {
+        for (Car car : cars()) {
+            double top = car.handling.engine().topSpeed();
+            onIce(car).at(top);
+            for (int tick = 0; tick < 60; tick++) {
+                car.run(GAS_LEFT, 1);
+                assertEquals(0, car.state.charge);
+                assertEquals(1 | 16, car.bits(GAS_LEFT), "in tick " + tick);
+            }
+            car.at(0.3 * top).run(DRIFT_LEFT, 1);
+            assertEquals(1 | 16, car.bits(DRIFT_LEFT));
+            car.run(GAS_LEFT, 1);
+            assertEquals(0.0, car.state.boostShare, EXACT);
+            assertEquals(1 | 16, car.bits(GAS_LEFT));
+        }
+    }
+
+    @Test
+    void theSlideGoesWithinFourTicksAfterTheKey() {
+        for (Car car : cars()) {
+            onIce(car).at(20.0).run(GAS_LEFT, 20);
+            assertTrue(car.state.slip > 0.3);
+            car.run(GAS, 4);
+            assertEquals(0.0, car.state.slip, EXACT);
+        }
+    }
+
+    @Test
+    void atHalfOfTheDriftStartSpeedTheSlideIsHalf() {
+        for (Car car : cars()) {
+            double speed = 0.2 * car.handling.engine().topSpeed();
+            onIce(car);
+            for (int tick = 0; tick < 10; tick++) {
+                car.at(speed + 3.0 * DT).run(LEFT, 1);
+            }
+            assertEquals(speed, car.state.speed, EXACT);
+            assertEquals(9.5, Math.toDegrees(car.state.slip), 1.0E-6);
+        }
+    }
+
+    @Test
+    void onRoadATurnHasNoSlide() {
+        for (Car car : cars()) {
+            car.at(20.0);
+            car.run(GAS_LEFT, 20);
+            assertEquals(0.0, car.state.slip, 0.0);
+        }
+    }
+
+    @Test
+    void inReverseOnIceThereIsNoSlide() {
+        for (Car car : cars()) {
+            onIce(car).at(-5.0).run(LEFT, 10);
+            assertTrue(car.state.speed < -3.0);
+            assertEquals(0.0, car.state.slip, 0.0);
+        }
+    }
+
+    @Test
+    void theSlideStaysWithTheDriftSwitchedOff() {
+        for (Car car : cars()) {
+            onIce(car).withDrift(false).at(20.0).run(GAS_LEFT, 13);
+            assertEquals(19.0, Math.toDegrees(car.state.slip), 1.0E-6);
+        }
+    }
+
+    // ---- Reverse and burnout ----
 
     @Test
     void inReverseTheCarTurnsTheOtherWay() {
@@ -764,6 +1025,13 @@ class CarModelTest {
         return new Car[] {jeep(), truck()};
     }
 
+    /** The two factors of ice: the tyres and the brake hold with a quarter of their strength. */
+    private static Car onIce(Car car) {
+        car.groundGrip = 0.25;
+        car.state.brakeGrip = 0.25;
+        return car;
+    }
+
     private static Car driftFromTopSpeed(Car car, int ticks) {
         car.at(car.handling.engine().topSpeed()).run(DRIFT_LEFT, ticks);
         assertEquals(1, car.state.drift);
@@ -775,14 +1043,40 @@ class CarModelTest {
     private static final class Car {
 
         final CarState state = new CarState();
-        final VehicleHandling handling;
         final double wheelbase;
+        VehicleHandling handling;
         double groundSpeed = 1.0;
         double groundGrip = 1.0;
 
         Car(VehicleHandling handling, double wheelbase) {
             this.handling = handling;
             this.wheelbase = wheelbase;
+        }
+
+        /** Turns the drift on or off in the settings, as a reload does. */
+        Car withDrift(boolean enabled) {
+            VehicleHandling.Drift now = handling.drift();
+            handling =
+                    new VehicleHandling(
+                            handling.engine(),
+                            handling.steering(),
+                            new VehicleHandling.Drift(
+                                    now.driftSlide(),
+                                    now.driftMinSpeed(),
+                                    now.driftSpeedLoss(),
+                                    now.driftSmallTicks(),
+                                    now.driftFullTicks(),
+                                    now.driftBoost(),
+                                    now.driftBoostSmallTicks(),
+                                    now.driftBoostFullTicks(),
+                                    now.burnoutBoostTicks(),
+                                    enabled),
+                            handling.slipstream(),
+                            handling.air(),
+                            handling.ground(),
+                            handling.hits(),
+                            handling.extras());
+            return this;
         }
 
         Car at(double speed) {

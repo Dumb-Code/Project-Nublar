@@ -252,7 +252,7 @@ public final class VehicleStateGameTests {
         double[] leftAt = new double[1];
         helper.startSequence()
                 .thenIdle(2)
-                .thenExecuteFor(20, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecuteFor(40, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecute(() -> {
                     leftAt[0] = VehicleDriveGameTests.place(helper, jeep).x;
                     helper.assertTrue(leftAt[0] > 14.0, "he drove only to x " + leftAt[0]);

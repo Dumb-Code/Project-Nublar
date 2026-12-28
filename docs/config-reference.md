@@ -269,7 +269,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `pigment.donor_chance.calico_cat` | `0.05` | double, 0..1 (chimera chance of calico cat DNA at a full donor share) | 11.6 | F2.4 |
 | `look.yellow_tip_chance` | `0.1` | double, 0..1 (chance that a cloned Triceratops has yellow horn tips) | 11.6 | F2.4 |
 | `vehicles.jeep.top_speed` | `28.0` | double, 5..44 (blocks per second on a road) | 11.12 | F4.3 |
-| `vehicles.jeep.seconds_to_top_speed` | `4.0` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.seconds_to_top_speed` | `8.0` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
 | `vehicles.jeep.engine_trim` | `1.012` | double, 1..1.1 (factor on the pull of the engine) | 11.12 | F4.3 |
 | `vehicles.jeep.reverse_share` | `0.3333333333333333` | double, 0..1 (part of the top speed in reverse) | 11.12 | F4.3 |
 | `vehicles.jeep.braking` | `20.0` | double, 1..60 (blocks per second, each second) | 11.12 | F4.3 |
@@ -278,6 +278,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `vehicles.jeep.steering_sharpness` | `1.0` | double, 0.5..1.8 (1 = the full wheel angle in 4 ticks) | 11.12 | F4.3 |
 | `vehicles.jeep.max_wheel_angle` | `34.0` | double, 10..45 (degrees) | 11.12 | F4.3 |
 | `vehicles.jeep.grip` | `20.0` | double, 2..40 (blocks per second, each second, to the side) | 11.12 | F4.3 |
+| `vehicles.jeep.drift` | `true` | boolean (the handbrake and a steering key start a drift) | 11.12 | F1.15 |
 | `vehicles.jeep.drift_slide` | `38.0` | double, 10..50 (degrees) | 11.12 | F4.3 |
 | `vehicles.jeep.drift_min_speed` | `0.4` | double, 0.1..1 (part of the top speed) | 11.12 | F4.3 |
 | `vehicles.jeep.drift_speed_loss` | `0.045` | double, 0..0.5 (part of the speed lost each second) | 11.12 | F4.3 |
@@ -323,12 +324,12 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `vehicles.jeep.push_speed` | `2.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
 | `vehicles.jeep.animal_push_speed` | `1.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
 | `vehicles.jeep.animal_nudge_speed` | `0.25` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
-| `vehicles.jeep.winch_range` | `16.0` | double, 0..32 (blocks; 0 = no winch) | 11.12 | F4.3 |
-| `vehicles.jeep.winch_speed` | `2.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.winch_range` | `24.0` | double, 0..32 (blocks; 0 = no winch) | 11.12 | F4.3 |
+| `vehicles.jeep.winch_speed` | `3.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
 | `vehicles.jeep.winch_lift_speed` | `1.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
 | `vehicles.jeep.camera_distance` | `6.8` | double, 1..32 (blocks) | 11.12 | F4.3 |
 | `vehicles.truck.top_speed` | `20.0` | double, 5..44 (blocks per second on a road) | 11.12 | F4.3 |
-| `vehicles.truck.seconds_to_top_speed` | `6.5` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.seconds_to_top_speed` | `10.0` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
 | `vehicles.truck.engine_trim` | `1.00001` | double, 1..1.1 (factor on the pull of the engine) | 11.12 | F4.3 |
 | `vehicles.truck.reverse_share` | `0.3333333333333333` | double, 0..1 (part of the top speed in reverse) | 11.12 | F4.3 |
 | `vehicles.truck.braking` | `13.0` | double, 1..60 (blocks per second, each second) | 11.12 | F4.3 |
@@ -337,6 +338,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `vehicles.truck.steering_sharpness` | `1.0` | double, 0.5..1.8 (1 = the full wheel angle in 4 ticks) | 11.12 | F4.3 |
 | `vehicles.truck.max_wheel_angle` | `34.0` | double, 10..45 (degrees) | 11.12 | F4.3 |
 | `vehicles.truck.grip` | `11.0` | double, 2..40 (blocks per second, each second, to the side) | 11.12 | F4.3 |
+| `vehicles.truck.drift` | `true` | boolean (the handbrake and a steering key start a drift) | 11.12 | F1.15 |
 | `vehicles.truck.drift_slide` | `38.0` | double, 10..50 (degrees) | 11.12 | F4.3 |
 | `vehicles.truck.drift_min_speed` | `0.4` | double, 0.1..1 (part of the top speed) | 11.12 | F4.3 |
 | `vehicles.truck.drift_speed_loss` | `0.055` | double, 0..0.5 (part of the speed lost each second) | 11.12 | F4.3 |
@@ -489,12 +491,12 @@ Notes:
 - The `vehicles.*` keys of the server file set how the Jeep and the truck drive (F4.3). `vehicles.jeep.<key>` is for the Jeep and `vehicles.truck.<key>` for the truck, with the same key names. The server sends these values to each player, and the client that drives uses them, not its own server file. The server loads the file again by itself when you save it, and a changed value then holds for every player, with no restart. The command `/reload` does not load this file. When `disableConfigWatcher` is on in the settings of NeoForge or of Forge Config API Port, a change needs a restart. All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
 - The largest speed of a vehicle with a boost is 44 blocks per second, whatever the keys say.
 - `top_speed` is the speed on a road (D1168). `seconds_to_top_speed` sets how long the vehicle takes from rest to 95 % of it, and `engine_trim` makes that time exact. `reverse_share` sets the top speed in reverse. `braking` and `coasting` are the speed that the vehicle loses each second with the brake and with no key held. A brake that starts above `hard_brake_share` of the top speed leaves tire marks under every wheel (D1172).
-- `steering_sharpness` sets how fast the front wheels turn. `max_wheel_angle` limits the turn of a slow vehicle and `grip` the turn of a fast one. A vehicle at rest does not turn (D1165).
-- A drift starts when the driver steers and holds the handbrake above `drift_min_speed`. `drift_slide` is how far the vehicle then turns sideways, and `drift_speed_loss` is what the drift costs. After `drift_small_ticks` of drift the handbrake gives the small boost when the driver lets it go, and after `drift_full_ticks` the full boost. Both add `drift_boost` to the speed, for `drift_boost_small_ticks` or `drift_boost_full_ticks`. A burnout start (gas and brake held at rest, then the brake let go) gives the same boost for `burnout_boost_ticks`.
+- `steering_sharpness` sets how fast the front wheels turn. `max_wheel_angle` limits the turn of a slow vehicle and `grip` the turn of a fast one. A vehicle at rest does not turn (D1165). The handbrake holds a stopped vehicle, whatever other key is held.
+- `drift` turns the drift on or off for one vehicle (D1207). When it is `false`, the handbrake only brakes, also in a turn. The burnout start and the slipstream stay. A drift starts when the driver steers and holds the handbrake above `drift_min_speed`. `drift_slide` is how far the vehicle then turns sideways, and `drift_speed_loss` is what the drift costs. After `drift_small_ticks` of drift the handbrake gives the small boost when the driver lets it go, and after `drift_full_ticks` the full boost. Both add `drift_boost` to the speed, for `drift_boost_small_ticks` or `drift_boost_full_ticks`. A burnout start (gas and brake held at rest, then the brake let go) gives the same boost for `burnout_boost_ticks`.
 - A vehicle is in a slipstream when the tail of another moving vehicle is at most `slipstream_range` ahead of its nose and less than `slipstream_half_width` to the side. After `slipstream_ticks` it gets `slipstream_boost`, and it keeps the boost for `slipstream_keep_ticks` after it leaves the slipstream. Boosts do not add up. `slipstream_boost` is the server's value and the same for every player: the switches `vehicles.slipstream_lines`, `vehicles.slipstream_sound` and `vehicles.slipstream_view` of the client file change only what one player sees and hears.
 - `air_launch_max` limits how high a ramp throws a vehicle. In the air, gas and brake tilt the nose up to `air_tilt_max` by `air_tilt_rate` per tick, and the nose drops by `air_nose_drop` per tick. A landing that is tilted more than `bad_landing_degrees` against the ground leaves `bad_landing_speed` of the speed and does no damage. `downhill_hold` is how far the ground can drop under the wheels before the vehicle leaves it.
 - Riders take no fall damage up to `fall_safe_blocks`. After a longer fall they take `fall_damage_share` of the vanilla damage (D1152).
-- `ground.<ground>.speed` and `ground.<ground>.grip` are factors on `top_speed` and `grip` for road (building blocks and paths), grass, dirt, sand, mud and ice. Which block is which ground is set by the block tags `projectnublar:ground_road`, `ground_grass`, `ground_dirt`, `ground_sand`, `ground_mud` and `ground_ice`; a data pack can add blocks to them. A block in none of these tags counts as grass. `wade_speed_share` slows a vehicle in water less than 1 block deep. In deeper water it crawls along the bottom at `deep_water_speed` (D1153).
+- `ground.<ground>.speed` and `ground.<ground>.grip` are factors on `top_speed` and `grip` for road (building blocks and paths), grass, dirt, sand, mud and ice. Which block is which ground is set by the block tags `projectnublar:ground_road`, `ground_grass`, `ground_dirt`, `ground_sand`, `ground_mud` and `ground_ice`; a data pack can add blocks to them. A block in none of these tags counts as grass. On ice, `ground.ice.grip` is also a factor on both brakes: at `0.25` a vehicle needs four times the way to stop. In a turn on ice the tail comes out, by up to half of `drift_slide`. That is no drift: it charges no boost, and `drift` does not turn it off. `wade_speed_share` slows a vehicle in water less than 1 block deep. In deeper water it crawls along the bottom at `deep_water_speed` (D1153).
 - A hit hurts from `hurt_speed` of the top speed on. The damage goes from `hurt_damage_min` at that speed to `hurt_damage_max` at top speed (D1163). Above `foliage_break_speed` the vehicle breaks leaves and vines, and each second of that takes `foliage_slowdown` off its speed, down to a little above `foliage_break_speed` (D1162). The block tag `projectnublar:vehicle_breakable` names the plants that it breaks beside leaves.
 - `push_speed` is how fast the vehicle moves when another vehicle pushes it. `animal_push_speed` and `animal_nudge_speed` are how fast a heavy animal and an animal of about the size of a cow move it while it is parked (D1161). At 0 it does not move. `vehicles.push.full_resistance` is the knockback resistance from which an animal counts as heavy. A heavy animal also stops a moving vehicle as a wall does. `vehicles.push.nudge_min_width` is the width from which a lighter animal can move a vehicle a little.
 - `winch_range` is the reach of the winch cable. At 0 the vehicle has no winch. `winch_speed` is the speed of the pull, and `winch_lift_speed` lifts the vehicle out of a hole (D1157). The hook holds on to another vehicle and to the blocks in the block tag `projectnublar:winch_anchor`. The truck has no winch: its three winch keys change nothing. `camera_distance` is the distance of the outside view.
@@ -623,6 +625,17 @@ Version 4 puts 20 % fewer amber veins and 35 % fewer fossil veins in new chunks.
 | `fossils.ore_rarity.small_cluster` | `0.791` | `0.51415` |
 | `fossils.ore_rarity.skeleton_cluster` | `0.395` | `0.25675` |
 | `fossils.ore_rarity.amber` | `0.525` | `0.42` |
+
+Version 4 also makes the vehicles pull away more slowly and gives the Jeep a longer and faster winch cable. In the server file, Nublar changes these defaults and keeps any other value:
+
+| Key | Old default | New default |
+| --- | --- | --- |
+| `vehicles.jeep.seconds_to_top_speed` | `4.0` | `8.0` |
+| `vehicles.truck.seconds_to_top_speed` | `6.5` | `10.0` |
+| `vehicles.jeep.winch_range` | `16.0` | `24.0` |
+| `vehicles.jeep.winch_speed` | `2.0` | `3.0` |
+
+The new switches `vehicles.jeep.drift` and `vehicles.truck.drift` come in as `true`. In the client file, only the version changes.
 
 Nublar cannot tell an old default from the same number that you typed yourself: both change. To keep the old number, set it again after the update.
 
