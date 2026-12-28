@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * The item of one machine part. Part 0 places the machine: a use on the top face of a block puts
  * the master and every part cell above it, if every cell is free. Any other part goes on when used
  * on any cell of its machine, once the parts that it needs are placed; else the use fails and
- * names the first missing part above the hotbar.
+ * names, above the hotbar, the part to place next on the way to this one.
  * <p>
  * Each part that goes on plays the block's place sound (D470). In creative mode the stack keeps its
  * count.
@@ -201,12 +201,11 @@ public class MachinePartItem extends Item {
             return InteractionResult.PASS;
         }
         int placed = masterState.getValue(MachineBlock.PARTS);
-        int requires = master.definition().parts().get(this.part).requiresMask();
-        if (!MachineAssembly.canPlace(placed, this.part, requires)) {
-            int missing = MachineAssembly.firstMissing(placed, requires);
+        int next = master.nextToward(placed, this.part);
+        if (next != this.part) {
             Player player = context.getPlayer();
-            if (missing >= 0 && player != null && !level.isClientSide()) {
-                master.sendPartFirst(player, missing);
+            if (next != MachineAssembly.NO_PART && player != null && !level.isClientSide()) {
+                player.sendOverlayMessage(master.partFirstMessage(placed, this.part));
             }
             return InteractionResult.FAIL;
         }

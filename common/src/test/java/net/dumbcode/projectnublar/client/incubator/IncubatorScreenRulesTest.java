@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sun.management.ThreadMXBean;
+import java.lang.management.ManagementFactory;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Answer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Chip;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Cue;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Held;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Look;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.Message;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreenRules.MessageQueue;
@@ -35,6 +39,9 @@ class IncubatorScreenRulesTest {
     private static final int MID_PX = 58;
 
     private static final int MID_PY = 60;
+
+    private static final int ROUNDS = 5;
+    private static final int CALLS = 1000;
 
     private static final Message EGG_READY = new Message(KEY + "message.egg_ready", Look.OK, 0);
     private static final Message EGG_DIED = new Message(KEY + "chip.egg_died", Look.FAULT, 0);
@@ -96,22 +103,26 @@ class IncubatorScreenRulesTest {
     private static void assertChip(IncubatorState state, String key, Look look) {
         // The number of eggs on the bed changes nothing while the cursor holds none.
         for (int placesTaken : new int[] {0, 9}) {
-            Chip chip = IncubatorScreenRules.chip(state, false, placesTaken);
+            Chip chip = elsewhere(state, Held.NOTHING, placesTaken).chip();
             assertEquals(key, chip.key());
             assertEquals(look, chip.look());
         }
     }
 
     @Test
-    void aHeldEggShowsPlaceEggOrBedFull() {
-        for (IncubatorState state : IncubatorState.values()) {
-            Chip room = IncubatorScreenRules.chip(state, true, 8);
-            assertEquals(KEY + "chip.place_egg", room.key());
-            assertEquals(Look.OK, room.look());
-            Chip full = IncubatorScreenRules.chip(state, true, 9);
-            assertEquals(KEY + "chip.bed_full", full.key());
-            assertEquals(Look.WARN, full.look());
-        }
+    void theNewChipsHaveTheirTextAndLook() {
+        assertEquals(KEY + "chip.place_egg", Chip.PLACE_EGG.key());
+        assertEquals(Look.OK, Chip.PLACE_EGG.look());
+        assertEquals(KEY + "chip.bed_full", Chip.BED_FULL.key());
+        assertEquals(Look.WARN, Chip.BED_FULL.look());
+        assertEquals(KEY + "chip.no_room", Chip.NO_ROOM.key());
+        assertEquals(Look.WARN, Chip.NO_ROOM.look());
+        assertEquals(KEY + "chip.already_incubated", Chip.ALREADY_INCUBATED.key());
+        assertEquals(Look.FAULT, Chip.ALREADY_INCUBATED.look());
+        assertEquals(KEY + "chip.dead_egg", Chip.DEAD_EGG.key());
+        assertEquals(Look.FAULT, Chip.DEAD_EGG.look());
+        assertEquals(KEY + "chip.unknown_egg", Chip.UNKNOWN_EGG.key());
+        assertEquals(Look.FAULT, Chip.UNKNOWN_EGG.look());
     }
 
     @Test
@@ -123,7 +134,7 @@ class IncubatorScreenRulesTest {
         // Two eggs end in one tick, and the power is out: the chip has only the fault.
         var facts = new IncubatorFacts(1, 1, 1, false, 50, 0);
         IncubatorState state = IncubatorRules.state(true, facts);
-        assertEquals(Chip.NO_POWER, IncubatorScreenRules.chip(state, false, 3));
+        assertEquals(Chip.NO_POWER, elsewhere(state, Held.NOTHING, 3).chip());
         look(messages, EggKind.READY, EggKind.DEAD, EggKind.INCUBATING);
         assertEquals(EGG_READY, messages.next(false));
         assertNull(messages.next(true), "the first message still shows");
@@ -216,11 +227,143 @@ class IncubatorScreenRulesTest {
     // The cue and the drag.
 
     @Test
-    void theCueIsGreenOnlyForAUsableSpotThatFits() {
-        assertEquals(Cue.OK, IncubatorScreenRules.cue(true, true, true, 0));
-        assertEquals(Cue.FULL, IncubatorScreenRules.cue(true, true, false, 0));
-        assertEquals(Cue.FULL, IncubatorScreenRules.cue(true, false, true, 0));
+    void withNoEggThereIsNoSquareAndTheChipOfTheState() {
+        for (IncubatorState state : IncubatorState.values()) {
+            Chip chip = elsewhere(state, Held.NOTHING, 3).chip();
+            assertAnswer(Cue.NONE, chip, state, Held.NOTHING, true, true, 3);
+            assertAnswer(Cue.NONE, chip, state, Held.NOTHING, true, false, 9);
+            assertAnswer(Cue.NONE, chip, state, Held.NOTHING, false, false, 3);
+        }
+    }
 
+    @Test
+    void aDraggedEggKeepsTheChipOfTheStateWhereItFits() {
+        for (IncubatorState state : IncubatorState.values()) {
+            Chip chip = elsewhere(state, Held.NOTHING, 3).chip();
+            assertEquals(new Answer(Cue.OK, chip), drag(state, true, true, true, 3));
+            assertEquals(new Answer(Cue.NONE, chip), drag(state, false, false, false, 3));
+        }
+    }
+
+    @Test
+    void aDraggedEggIsRedWithNoRoomHereWhereItDoesNotFit() {
+        var noRoom = new Answer(Cue.FULL, Chip.NO_ROOM);
+        assertEquals(noRoom, drag(IncubatorState.INCUBATING, true, true, false, 3));
+        assertEquals(noRoom, drag(IncubatorState.INCUBATING, true, false, false, 3));
+    }
+
+    @Test
+    void aDragOnAFullBedIsNotBedFull() {
+        var green = new Answer(Cue.OK, Chip.INCUBATING);
+        assertEquals(green, drag(IncubatorState.INCUBATING, true, true, true, 9));
+        var noRoom = new Answer(Cue.FULL, Chip.NO_ROOM);
+        assertEquals(noRoom, drag(IncubatorState.INCUBATING, true, true, false, 9));
+    }
+
+    @Test
+    void anEggForAFullBedSaysBedFullEverywhere() {
+        for (IncubatorState state : IncubatorState.values()) {
+            assertAnswer(Cue.FULL, Chip.BED_FULL, state, Held.CAN_INCUBATE, true, true, 9);
+            assertAnswer(Cue.FULL, Chip.BED_FULL, state, Held.CAN_INCUBATE, true, false, 9);
+            assertAnswer(Cue.NONE, Chip.BED_FULL, state, Held.CAN_INCUBATE, false, false, 9);
+        }
+    }
+
+    @Test
+    void aGreenSquareForAnEggOnTheCursorSaysPlaceEgg() {
+        for (IncubatorState state : IncubatorState.values()) {
+            assertAnswer(Cue.OK, Chip.PLACE_EGG, state, Held.CAN_INCUBATE, true, true, 0);
+            assertAnswer(Cue.OK, Chip.PLACE_EGG, state, Held.CAN_INCUBATE, true, true, 8);
+            assertAnswer(Cue.NONE, Chip.PLACE_EGG, state, Held.CAN_INCUBATE, false, false, 8);
+        }
+    }
+
+    @Test
+    void aRedSquareOnABedWithAFreePlaceSaysNoRoomHere() {
+        for (IncubatorState state : IncubatorState.values()) {
+            assertAnswer(Cue.FULL, Chip.NO_ROOM, state, Held.CAN_INCUBATE, true, false, 8);
+            var notUsable =
+                    IncubatorScreenRules.answer(
+                            state, Held.CAN_INCUBATE, false, true, false, true, 8);
+            assertEquals(new Answer(Cue.FULL, Chip.NO_ROOM), notUsable);
+        }
+    }
+
+    @Test
+    void anIncubatedEggIsRefusedWithItsReason() {
+        assertRefused(Held.ALREADY_INCUBATED, Chip.ALREADY_INCUBATED);
+    }
+
+    @Test
+    void aCrackedEggIsRefusedWithItsReason() {
+        assertRefused(Held.DEAD, Chip.DEAD_EGG);
+    }
+
+    @Test
+    void anUnknownEggIsRefusedWithItsReason() {
+        assertRefused(Held.UNKNOWN, Chip.UNKNOWN_EGG);
+    }
+
+    private static void assertRefused(Held held, Chip reason) {
+        for (IncubatorState state : IncubatorState.values()) {
+            for (int placesTaken : new int[] {0, 9}) {
+                assertAnswer(Cue.FULL, reason, state, held, true, true, placesTaken);
+                assertAnswer(Cue.FULL, reason, state, held, true, false, placesTaken);
+                assertAnswer(Cue.NONE, reason, state, held, false, false, placesTaken);
+            }
+        }
+    }
+
+    private static void assertAnswer(
+            Cue cue,
+            Chip chip,
+            IncubatorState state,
+            Held held,
+            boolean overPane,
+            boolean fits,
+            int placesTaken) {
+        assertEquals(
+                new Answer(cue, chip),
+                IncubatorScreenRules.answer(
+                        state, held, false, overPane, overPane, fits, placesTaken));
+    }
+
+    private static Answer elsewhere(IncubatorState state, Held held, int placesTaken) {
+        return IncubatorScreenRules.answer(state, held, false, false, false, false, placesTaken);
+    }
+
+    private static Answer drag(
+            IncubatorState state, boolean overPane, boolean usable, boolean fits, int placesTaken) {
+        return IncubatorScreenRules.answer(
+                state, Held.NOTHING, true, overPane, usable, fits, placesTaken);
+    }
+
+    @Test
+    void theAnswerMakesNoObject() {
+        var threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        long made = Long.MAX_VALUE;
+        // The JVM makes objects of its own in some rounds, as when it loads a class. What the
+        // code makes is there in each round.
+        for (int round = 0; round < ROUNDS; round++) {
+            long before = threads.getCurrentThreadAllocatedBytes();
+            for (int call = 0; call < CALLS; call++) {
+                Held held = (call & 1) == 0 ? Held.CAN_INCUBATE : Held.DEAD;
+                IncubatorScreenRules.answer(
+                        IncubatorState.INCUBATING,
+                        held,
+                        (call & 2) == 0,
+                        (call & 4) == 0,
+                        true,
+                        (call & 8) == 0,
+                        3);
+            }
+            made = Math.min(made, threads.getCurrentThreadAllocatedBytes() - before);
+        }
+        assertEquals(0, made, "bytes in " + CALLS + " answers");
+    }
+
+    @Test
+    void anEggFitsOnlyBesideTheOtherEggs() {
         var check = new SpotCheck(ArmClearance::spotFits);
         var bed = new EggSpot[9];
         assertTrue(check.fits(MID_PX, MID_PY, EggShapes.ROUND, bed, 0));
@@ -277,12 +420,6 @@ class IncubatorScreenRulesTest {
     }
 
     @Test
-    void theCueIsRedWithNinePlacesTaken() {
-        assertEquals(Cue.OK, IncubatorScreenRules.cue(true, true, true, 8));
-        assertEquals(Cue.FULL, IncubatorScreenRules.cue(true, true, true, 9));
-    }
-
-    @Test
     void theCueIsRedOverTheSlotsAndTheChip() {
         assertNoGreen("the chip", 15, 18, 145, 11);
         assertNoGreen("the plant matter slot", 7, 110, 16, 16);
@@ -306,7 +443,10 @@ class IncubatorScreenRulesTest {
 
     private static Cue cueWithRoom(int px, int py) {
         boolean usable = IncubatorRules.inPane(px, py);
-        return IncubatorScreenRules.cue(IncubatorScreenRules.overPane(px, py), usable, true, 0);
+        boolean overPane = IncubatorScreenRules.overPane(px, py);
+        return IncubatorScreenRules.answer(
+                        IncubatorState.ADD_EGG, Held.CAN_INCUBATE, false, overPane, usable, true, 0)
+                .cue();
     }
 
     @Test
@@ -341,7 +481,6 @@ class IncubatorScreenRulesTest {
 
     @Test
     void noCueShowsOutsideThePane() {
-        assertEquals(Cue.NONE, IncubatorScreenRules.cue(false, true, true, 0));
         assertEquals(Cue.NONE, cueWithRoom(-1, 60));
         assertEquals(Cue.NONE, cueWithRoom(158, 60));
         assertEquals(Cue.NONE, cueWithRoom(60, -1));

@@ -1,12 +1,18 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
@@ -22,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The GameTests of how far down the sections of a vehicle reach (F4.3): to the ground while a wheel
  * is missing, so that a player can look at the place of the wheel, and up to the open floor after
- * that.
+ * that. Also the name that a section and a body part of an animal show (F1.15).
  */
 public final class VehicleSectionGameTests {
     private static final BlockPos MIDDLE = new BlockPos(12, 1, 12);
@@ -163,6 +169,51 @@ public final class VehicleSectionGameTests {
         truck.completeParts();
         helper.assertValueEqual(touching(truck, chicken), 0, "sections in it with every wheel on");
         helper.succeed();
+    }
+
+    // ---- The name ----
+
+    /**
+     * What a look-at tool shows for the box in front of the player: the name of the vehicle or the
+     * animal, a name tag's text included. A part with no owner has the plain name of its type.
+     */
+    public static void aPartHasTheNameOfItsOwner(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(5, 1, 5), 0.0F);
+        VehicleSectionEntity section = jeep.section(0);
+        helper.assertValueEqual(section.getName(), jeep.getType().getDescription(), "plain Jeep");
+        Component jeepName = Component.literal("Unit 12");
+        jeep.setCustomName(jeepName);
+        helper.assertValueEqual(section.getName(), jeepName, "section of the named Jeep");
+
+        Dinosaur animal =
+                VehicleContactGameTests.adult(helper, EntityInit.BRACHIOSAURUS.get(), 16.5, 16.5);
+        Component animalName = Component.literal("Brachy");
+        animal.setCustomName(animalName);
+        for (Entity orphan :
+                List.of(
+                        new VehicleSectionEntity(VehicleInit.SECTION.get(), helper.getLevel()),
+                        new DinosaurPart(EntityInit.DINOSAUR_PART.get(), helper.getLevel()))) {
+            helper.assertValueEqual(
+                    orphan.getName(), orphan.getType().getDescription(), "part with no owner");
+        }
+        // The animal makes its parts at the end of its first tick.
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> assertNamedParts(helper, animal, animalName))
+                .thenSucceed();
+    }
+
+    private static void assertNamedParts(GameTestHelper helper, Dinosaur animal, Component name) {
+        List<DinosaurPart> parts =
+                helper.getLevel()
+                        .getEntitiesOfClass(
+                                DinosaurPart.class,
+                                animal.bodyBoxInWorld(),
+                                part -> part.getParent() == animal);
+        helper.assertFalse(parts.isEmpty(), "the Brachiosaurus has no part");
+        for (DinosaurPart part : parts) {
+            helper.assertValueEqual(part.getName(), name, "part of the named Brachiosaurus");
+        }
     }
 
     // ---- Helpers ----

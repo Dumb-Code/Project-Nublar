@@ -1319,8 +1319,8 @@ public final class HerdGameTests {
      * loads the animal through its entity type alone, from a tag that holds only its id, so no
      * need bar and no species profile is saved, and then runs vanilla's spawn set-up
      * ({@link #summon}). After its first server tick the test runs the new-day path once, which
-     * ticks hunger and thirst against the species' days without food and water: the animal must
-     * still live, with a diet from its species file and with hunger and thirst above 0.
+     * takes one hunger and one thirst step: the animal must still live, with a diet from its
+     * species file and with hunger and thirst above 0.
      *
      * <p>A second Velociraptor comes from {@code /summon} with data, {@code {hunger_bar: 50f}}
      * ({@link #loadDinosaur}): it keeps the hunger it was given and starts with a full thirst

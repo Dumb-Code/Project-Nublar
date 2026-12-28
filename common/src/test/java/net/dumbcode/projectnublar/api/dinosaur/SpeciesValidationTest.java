@@ -487,13 +487,18 @@ class SpeciesValidationTest {
                 SpeciesValidation.unknownKeys(json));
     }
 
-    /** {@code fossil.biomes} and {@code diet.prey_preferences} are maps: their keys are data. */
+    /**
+     * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are
+     * maps: their keys are data.
+     */
     @Test
     void theFreeFormMapsTakeAnyKey() {
         JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
         json.getAsJsonObject("fossil").getAsJsonObject("biomes").addProperty("swamp", 5);
         json.getAsJsonObject("diet").getAsJsonObject("prey_preferences")
                 .addProperty("sauropoda", 0.2);
+        json.getAsJsonObject("behaviour").getAsJsonObject("idle").getAsJsonObject("acts")
+                .addProperty("my_own_clip", 2);
 
         assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
     }
@@ -817,26 +822,19 @@ class SpeciesValidationTest {
                 with("carried_over", "drink_rate_per_day", 0.5)));
     }
 
-    /**
-     * The need ticks kill an animal once its days without food or water reach the maximum, so a
-     * maximum of 0 or below kills every animal of the species at its first need tick.
-     */
+    /** A step divides the bar by the days: 0 divides by zero, and a negative one fills the bar. */
     @Test
-    void aMaxDaysWithoutFoodOrWaterBelowOneFails() {
-        for (int days : new int[] {0, -1}) {
-            assertOneBreak(with("carried_over", "max_days_without_food", days),
-                    "carried_over.max_days_without_food", String.valueOf(days));
-            assertOneBreak(with("carried_over", "max_days_without_water", days),
-                    "carried_over.max_days_without_water", String.valueOf(days));
+    void drainDaysOfHungerAndThirstAreAQuarterTo30() {
+        for (String key : List.of("hunger_drain_days", "thirst_drain_days")) {
+            for (double days : new double[] {0.25, 30}) {
+                assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                        with("carried_over", key, days)), key + " " + days);
+            }
+            for (double days : new double[] {-1, 0, 0.24, 30.1}) {
+                assertOneBreak(with("carried_over", key, days),
+                        "carried_over." + key, String.valueOf(days));
+            }
         }
-    }
-
-    @Test
-    void aMaxDaysWithoutFoodOrWaterOfOnePasses() {
-        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
-                with("carried_over", "max_days_without_food", 1)));
-        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
-                with("carried_over", "max_days_without_water", 1)));
     }
 
     /**

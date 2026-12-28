@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
@@ -32,6 +33,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -91,6 +93,27 @@ public final class CarcassGameTests {
 
     /** No meat eater sleeps for the next 1,000 ticks: a sleeping one does not go to a carcass. */
     private static final int MORNING = 1_000;
+
+    /**
+     * The first round of a Velociraptor's eat clip in ticks: the blend of 10 and the 80 of the
+     * animation file.
+     */
+    private static final int VELOCIRAPTOR_ROUND_TICKS = 90;
+
+    /** An animal that still wanted food would take more than one share in this time. */
+    private static final int NO_MORE_BITES_TICKS = 40;
+
+    /** The clip runs, and the first bite is still to come. */
+    private static final int BEFORE_A_BITE_TICKS = 10;
+
+    /** A body that moves so far in each tick does not stand. */
+    private static final double SWAY_BLOCKS = 0.1;
+
+    /** The brain of the animal has seen a change of its food. */
+    private static final int NOTICE_TICKS = 2;
+
+    /** The least ticks between two meals: a client reads the clip only when the pose begins. */
+    private static final int LEAST_GAP_TICKS = 3;
 
     private static final float DEADLY = 100_000F;
     private static final String DEATH_TIME_KEY = "death_game_time";
@@ -496,7 +519,7 @@ public final class CarcassGameTests {
                 .thenSucceed();
     }
 
-    /** With its own AI: the raptor starts ten blocks away. */
+    /** With its own AI: the raptor starts ten blocks away, and it eats only when it stands. */
     public static void aHungryVelociraptorWalksToACarcassAndEats(GameTestHelper helper) {
         prepareMeatEaters(helper);
         CarcassEntity carcass =
@@ -507,6 +530,9 @@ public final class CarcassGameTests {
         float full = carcass.pool();
         makeHungry(raptor, 2);
         raptor.setNoAi(false);
+        helper.onEachTick(() ->
+                helper.assertFalse(
+                        raptor.isEating() && !raptor.stoodInLastTick(), "it glides as it eats"));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(carcass.pool() < full, "no bite"))
                 .thenExecute(() -> {
@@ -517,6 +543,233 @@ public final class CarcassGameTests {
                 })
                 .thenExecute(() -> clear(helper))
                 .thenSucceed();
+    }
+
+    /** One share fills it in the middle of its clip. The rest of the meat stays. */
+    public static void aFullAnimalFinishesItsRound(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        CarcassEntity carcass = carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1);
+        Biter biter = new Biter(helper, 0.5F);
+        helper.startSequence()
+                .thenWaitUntil(biter::assertMealIsOver)
+                .thenExecute(() -> {
+                    helper.assertFalse(DinoNeedsUtils.isHungry(biter.raptor), "it is not full");
+                    biter.assertAteOneRound();
+                })
+                .thenExecuteFor(NO_MORE_BITES_TICKS, () -> assertPool(helper, carcass, 60, 3))
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /** The carcass of a newborn is one bite. It is gone while the raptor still eats. */
+    public static void anEmptyCarcassDoesNotCutTheClip(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        CarcassEntity carcass = carcassOf(helper, EntityInit.VELOCIRAPTOR.get(), 0);
+        Biter biter = new Biter(helper, 0.5F);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(carcass.isRemoved(), "the carcass is not eaten up"))
+                .thenExecute(() -> helper.assertTrue(biter.raptor.isEating(), "the clip is cut"))
+                .thenWaitUntil(biter::assertMealIsOver)
+                .thenExecute(() -> {
+                    helper.assertTrue(DinoNeedsUtils.isHungry(biter.raptor), "one bite fills it");
+                    biter.assertAteOneRound();
+                })
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /**
+     * The carcass is pushed 8 blocks away, and the raptor goes after it. At its second meal the
+     * carcass goes with all its meat.
+     */
+    public static void aLostCarcassStopsTheMealAtOnce(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        CarcassEntity carcass = carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1);
+        Biter biter = new Biter(helper, 0.25F);
+        helper.startSequence()
+                .thenWaitUntil(() -> biter.assertEatsFor(BEFORE_A_BITE_TICKS))
+                .thenExecute(() -> pushAway(helper, carcass))
+                .thenExecuteAfter(
+                        NOTICE_TICKS,
+                        () -> helper.assertFalse(biter.raptor.isEating(), "it eats from afar"))
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(biter.meals, 2, "the meals");
+                    biter.assertEatsFor(BEFORE_A_BITE_TICKS);
+                })
+                .thenExecute(() -> {
+                    biter.assertClientSawTheGap();
+                    assertUntouched(helper, carcass);
+                    carcass.discard();
+                })
+                .thenExecuteAfter(
+                        NOTICE_TICKS,
+                        () -> helper.assertFalse(biter.raptor.isEating(), "it eats nothing"))
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /** Nothing cuts the last round of a full animal but the loss of its carcass. */
+    public static void aFullAnimalStopsWhenItsCarcassIsPushedAway(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        CarcassEntity carcass = carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1);
+        Biter biter = new Biter(helper, 0.5F);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertFalse(DinoNeedsUtils.isHungry(biter.raptor), "it is not full"))
+                .thenExecute(() -> {
+                    helper.assertTrue(biter.raptor.isEating(), "the clip is cut");
+                    pushAway(helper, carcass);
+                })
+                .thenExecuteAfter(
+                        NOTICE_TICKS,
+                        () -> helper.assertFalse(biter.raptor.isEating(), "it eats from afar"))
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /** The share that it took counts. After the flinch a new meal begins with a whole round. */
+    public static void aHitStopsACarcassMealAndItBeginsAnew(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        CarcassEntity carcass = carcassOf(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        float full = carcass.pool();
+        Biter biter = new Biter(helper, 0.1F);
+        float[] fed = new float[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(carcass.pool() < full, "no bite"))
+                .thenExecute(() -> {
+                    fed[0] = biter.raptor.needs().getHunger();
+                    biter.raptor.hurtServer(
+                            helper.getLevel(), biter.raptor.damageSources().generic(), 1);
+                })
+                .thenExecuteAfter(
+                        NOTICE_TICKS,
+                        () -> {
+                            helper.assertFalse(biter.raptor.isEating(), "it eats on");
+                            assertHunger(helper, biter.raptor, fed[0]);
+                            assertNear(helper, carcass.pool(), full / 2, "the pool");
+                        })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(biter.meals, 2, "the meals");
+                    biter.assertMealIsOver();
+                })
+                .thenExecute(() -> {
+                    biter.assertAteOneRound();
+                    helper.assertValueEqual(carcass.stagesLeft(), 0, "the stages");
+                })
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /**
+     * The test moves the raptor to and fro in its water, as a current can. It eats all the same,
+     * until it wants to get to a bank.
+     */
+    public static void aWaderEatsFromACarcassUntilItSeeksABank(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        WaterGameTests.Pond pond = WaterGameTests.Pond.pit(helper, 7, 17, 7, 17, 1);
+        BlockPos place = GrowthGameTests.MIDDLE.below();
+        carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), place, 1);
+        Biter biter = new Biter(helper, place, 0.25F);
+        Dinosaur raptor = biter.raptor;
+        Vec3 start = raptor.position();
+        helper.onEachTick(() -> {
+            double aside = raptor.tickCount % 2 == 0 ? 0 : SWAY_BLOCKS;
+            raptor.setPos(start.x + aside, raptor.getY(), start.z);
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> biter.assertEatsFor(1))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(raptor.waterMode(), Mode.WADE, "the water mode");
+                    helper.assertFalse(raptor.stoodInLastTick(), "the raptor stands still");
+                    raptor.setSeeksBank(true);
+                })
+                .thenExecuteAfter(
+                        NOTICE_TICKS, () -> helper.assertFalse(raptor.isEating(), "it eats on"))
+                .thenExecute(() -> clear(helper))
+                .thenExecute(pond::end)
+                .thenSucceed();
+    }
+
+    /** Out of the reach of an animal in the middle of the arena. */
+    private static void pushAway(GameTestHelper helper, CarcassEntity carcass) {
+        BlockPos place = GrowthGameTests.MIDDLE.west(8);
+        carcass.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(place)));
+    }
+
+    /** A client reads the clip in the packet in which the pose begins. */
+    public static void theVariantIsSetBeforeTheFlag(GameTestHelper helper) {
+        prepareMeatEaters(helper);
+        carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1);
+        Biter biter = new Biter(helper, 0.5F);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(biter.raptor.isEating(), "it does not eat"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(biter.eatTicks, 1, "the ticks it eats");
+                    byte variant = biter.raptor.getEntityData().get(Dinosaur.ACTION_VARIANT);
+                    helper.assertTrue(variant != 0, "the pose begins with no clip");
+                })
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /** A hungry Velociraptor with its own AI, and its meals so far. */
+    private static final class Biter {
+        private final GameTestHelper helper;
+        private final Dinosaur raptor;
+        private int meals;
+
+        /** The ticks of the last meal. */
+        private int eatTicks;
+
+        /** The ticks since the last meal, or between the last two. */
+        private int gapTicks;
+
+        private boolean wasEating;
+
+        Biter(GameTestHelper helper, float hungerShare) {
+            this(helper, GrowthGameTests.MIDDLE, hungerShare);
+        }
+
+        Biter(GameTestHelper helper, BlockPos pos, float hungerShare) {
+            this.helper = helper;
+            this.raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, 1);
+            makeHungry(this.raptor, hungerShare * DinoNeedsUtils.getMaxHunger(this.raptor));
+            this.raptor.setNoAi(false);
+            helper.onEachTick(this::watch);
+        }
+
+        private void watch() {
+            boolean isEating = this.raptor.isEating();
+            if (isEating && !this.wasEating) {
+                this.meals++;
+                this.eatTicks = 0;
+            } else if (!isEating && this.wasEating) {
+                this.gapTicks = 0;
+            }
+            this.eatTicks += isEating ? 1 : 0;
+            this.gapTicks += isEating ? 0 : 1;
+            this.wasEating = isEating;
+        }
+
+        void assertEatsFor(int ticks) {
+            this.helper.assertTrue(this.wasEating && this.eatTicks >= ticks, "it does not eat");
+        }
+
+        void assertMealIsOver() {
+            this.helper.assertTrue(this.meals > 0 && !this.wasEating, "its meal is not over");
+        }
+
+        void assertClientSawTheGap() {
+            this.helper.assertTrue(
+                    this.gapTicks >= LEAST_GAP_TICKS,
+                    "only " + this.gapTicks + " ticks between two meals");
+        }
+
+        void assertAteOneRound() {
+            GrowthGameTests.assertNear(
+                    this.helper, this.eatTicks, VELOCIRAPTOR_ROUND_TICKS, 1, "the ticks it eats");
+        }
     }
 
     /**

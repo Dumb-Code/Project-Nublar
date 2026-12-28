@@ -4,19 +4,24 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
@@ -670,6 +675,21 @@ public final class MachineFrameworkGameTests {
                 root.getStringOr("dye_color", ""), name + " body dye at the root");
     }
 
+    /** Only the Incubator hides rows of its floating panel. */
+    public static void everyTaskOfTheOtherMachinesHasABar(GameTestHelper helper) {
+        for (MachineRegistration<?> registration : List.of(BlockInit.PROCESSOR_MACHINE,
+                BlockInit.SEQUENCER, BlockInit.EGG_PRINTER)) {
+            MachineBlockEntity machine = registration.masterType().get().create(
+                    helper.absolutePos(PROCESSOR_POS),
+                    registration.block().get().defaultBlockState());
+            for (int task = 0; task < machine.tasks().size(); task++) {
+                helper.assertValueEqual(machine.taskRow(task), MachineBlockEntity.TaskRow.BAR,
+                        registration.definition().name() + " row of task " + task);
+            }
+        }
+        helper.succeed();
+    }
+
     /** A second resize keeps both pending stacks and the data of a newer build. */
     public static void anUnknownAddedKeySurvivesALoadAndASave(GameTestHelper helper) {
         for (MachineRegistration<?> registration : List.of(BlockInit.PROCESSOR_MACHINE,
@@ -831,6 +851,128 @@ public final class MachineFrameworkGameTests {
                 "base items left in the off hand");
         helper.assertValueEqual(partFirstMessages(withBase, topItem()), 1,
                 "\"Add the top first\" messages for the off-hand base");
+        helper.succeed();
+    }
+
+    /**
+     * M1: on each lab machine, from the base alone to the last missing part, a use that is refused
+     * shows the words of the hover box: with no part in a hand, and with each part that does not
+     * fit yet, in the main hand and then in the off hand.
+     */
+    public static void theRefusedClickAndTheHoverBoxNameTheSamePart(GameTestHelper helper) {
+        List<MachineRegistration<?>> lab =
+                List.of(
+                        BlockInit.PROCESSOR_MACHINE,
+                        BlockInit.SEQUENCER,
+                        BlockInit.EGG_PRINTER,
+                        BlockInit.INCUBATOR);
+        for (int i = 0; i < lab.size(); i++) {
+            List<? extends Supplier<? extends Item>> parts = lab.get(i).partItems();
+            int[] needs = lab.get(i).definition().requiresMasks();
+            BlockPos master = new BlockPos(3 + 6 * (i % 2), FLOOR_Y, 3 + 6 * (i / 2));
+            ServerPlayer player = makeMenuPlayer(helper, master);
+            usePart(helper, player, master.below(), parts.getFirst().get());
+            for (int placed = 1; placed < parts.size(); placed++) {
+                assertSameHint(helper, player, master, ItemStack.EMPTY);
+                for (int part = placed; part < parts.size(); part++) {
+                    if (!MachineAssembly.canPlace((1 << placed) - 1, part, needs[part])) {
+                        assertSameHint(
+                                helper, player, master, new ItemStack(parts.get(part).get()));
+                    }
+                }
+                usePart(helper, player, master, parts.get(placed).get());
+            }
+        }
+
+        BlockPos incubatorPos = new BlockPos(3, FLOOR_Y, 15);
+        ServerPlayer player = makeMenuPlayer(helper, incubatorPos);
+        var incubator = BlockInit.INCUBATOR.partItems();
+        usePart(helper, player, incubatorPos.below(), incubator.get(IncubatorMachine.BASE).get());
+        assertHint(
+                helper,
+                assertSameHint(
+                        helper,
+                        player,
+                        incubatorPos,
+                        new ItemStack(incubator.get(IncubatorMachine.ARM).get())),
+                "message.projectnublar.machine.part_first",
+                incubator.get(IncubatorMachine.NEST).get());
+        BlockPos printerPos = incubatorPos.east(6);
+        var printer = BlockInit.EGG_PRINTER.partItems();
+        usePart(helper, player, printerPos.below(), printer.getFirst().get());
+        assertHint(
+                helper,
+                assertSameHint(helper, player, printerPos, ItemStack.EMPTY),
+                "message.projectnublar.machine.three_parts",
+                printer.get(1).get(),
+                printer.get(2).get(),
+                printer.get(3).get());
+        helper.succeed();
+    }
+
+    /** Uses a part item from the main hand, with the off hand empty. */
+    private static void usePart(GameTestHelper helper, Player player, BlockPos pos, Item part) {
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(part));
+        helper.assertTrue(
+                use(helper, player, pos, Direction.UP).consumesAction(),
+                part + " did not go on at " + pos);
+    }
+
+    /**
+     * Uses the machine with the stack in the main hand and then in the off hand, and checks that
+     * each use shows the state line that the hover box has for the same hands.
+     *
+     * @return the message
+     */
+    private static Component assertSameHint(
+            GameTestHelper helper, ServerPlayer player, BlockPos master, ItemStack stack) {
+        Component message = null;
+        for (InteractionHand hand : InteractionHand.values()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            player.setItemInHand(hand, stack);
+            ((RecordingPacketListener) player.connection).sent().clear();
+            useWithBothHands(helper, player, master, Direction.UP);
+            message = lastOverlayMessage(player);
+
+            var machine = helper.getBlockEntity(master, MachineBlockEntity.class);
+            List<Component> lines = new ArrayList<>();
+            machine.addHoverLines(
+                    lines::add, helper.getLevel().getGameTime(), machine.heldPart(player));
+            String what = stack + " in the " + hand + " on " + machine.getDisplayName().getString();
+            helper.assertTrue(message != null, "no message for " + what);
+            helper.assertValueEqual(
+                    message.copy().withColor(HoverInfoProvider.FAULT_COLOUR),
+                    lines.get(1),
+                    "the message for " + what);
+        }
+        return message;
+    }
+
+    private static void assertHint(
+            GameTestHelper helper, Component hint, String key, Item... parts) {
+        Object[] names =
+                Arrays.stream(parts)
+                        .map(part -> Component.translatable(part.getDescriptionId() + ".short"))
+                        .toArray();
+        helper.assertValueEqual(hint, (Component) Component.translatable(key, names), "the hint");
+    }
+
+    /** M1: a part that fits, with an armor stand in its place, is refused with no message. */
+    public static void aBlockedPlacementNamesNoPart(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        helper.spawn(EntityTypes.ARMOR_STAND, master.above());
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
+
+        helper.assertTrue(
+                use(helper, player, master, Direction.NORTH) instanceof InteractionResult.Fail,
+                "the top went on around an armor stand");
+        assertParts(helper, master, 1);
+        Component message = lastOverlayMessage(player);
+        helper.assertTrue(message == null, "the refused top shows " + message);
         helper.succeed();
     }
 
@@ -2493,7 +2635,7 @@ public final class MachineFrameworkGameTests {
                 && text.getArgs().length == 1
                 && text.getArgs()[0] instanceof Component name
                 && name.getContents() instanceof TranslatableContents partName
-                && partName.getKey().equals(part.getDescriptionId());
+                && partName.getKey().equals(part.getDescriptionId() + ".short");
     }
 
     /** Places only the base of a test machine, with its master at {@code master}. */

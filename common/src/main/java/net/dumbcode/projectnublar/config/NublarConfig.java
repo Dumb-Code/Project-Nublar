@@ -59,7 +59,7 @@ import org.jetbrains.annotations.Nullable;
 public final class NublarConfig {
 
     /** The current version of each of the three settings files. */
-    public static final int CONFIG_VERSION = 3;
+    public static final int CONFIG_VERSION = 4;
 
     static final String VERSION_KEY = "config_version";
 
@@ -1059,10 +1059,10 @@ public final class NublarConfig {
                     definePeriodRarity(builder, "jurassic", 2.8),
                     definePeriodRarity(builder, "cretaceous", 2.95));
             ores = Map.ofEntries(
-                    defineOre(builder, "single_ore", 1.593, 1),
-                    defineOre(builder, "small_cluster", 0.791, 4),
-                    defineOre(builder, "skeleton_cluster", 0.395, 15),
-                    defineOre(builder, "amber", 0.525, 3));
+                    defineOre(builder, "single_ore", 1.03545, 1),
+                    defineOre(builder, "small_cluster", 0.51415, 4),
+                    defineOre(builder, "skeleton_cluster", 0.25675, 15),
+                    defineOre(builder, "amber", 0.42, 3));
             builder.pop();
 
             builder.push("power");

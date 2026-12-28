@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer.mask;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +22,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +43,34 @@ class EyeshineMaskTest {
     private static final int AMBER = 0xFFB93C;
 
     private static final double PUPIL = 0.55;
+
+    /**
+     * The skins of the hunters, each as the model, the species and the folder of the eyes, with the
+     * texels of one eye.
+     */
+    private static final Map<String, Integer> HUNTERS =
+            Map.of(
+                    "tyrannosaurus_rex tyrannosaurus_rex female", 25,
+                    "tyrannosaurus_rex_male tyrannosaurus_rex male", 25,
+                    "velociraptor velociraptor female", 21,
+                    "velociraptor velociraptor male", 21,
+                    "velociraptor_sorna velociraptor sorna/female", 21,
+                    "velociraptor_sorna velociraptor sorna/male", 21,
+                    "dilophosaurus dilophosaurus female", 25,
+                    "dilophosaurus dilophosaurus male", 21,
+                    "dilophosaurus dilophosaurus jptg/shared", 21);
+
+    /** The same of the plant eaters, which have no bone for an eye. */
+    private static final Map<String, Integer> PLANT_EATERS =
+            Map.of(
+                    "triceratops triceratops female", 26,
+                    "triceratops triceratops male", 26,
+                    "triceratops triceratops sorna/shared", 26,
+                    "gallimimus gallimimus shared", 16,
+                    "gallimimus gallimimus jw/shared", 16,
+                    "brachiosaurus brachiosaurus female", 21,
+                    "brachiosaurus brachiosaurus male", 21,
+                    "brachiosaurus_sorna brachiosaurus sorna/shared", 21);
 
     @Test
     void aNearBlackPupilOfTheVelociraptorTakesFiftyFivePercentOfTheColour() {
@@ -148,6 +178,81 @@ class EyeshineMaskTest {
         }
     }
 
+    /** A patch of a quarter of the iris can be an eye; with less it is a stray patch. */
+    @Test
+    void withNoEyeBoneAPatchWithLessThanAQuarterOfTheIrisDoesNotShine() {
+        assertEquals(Set.of("head", "jaw"), shineOfHeadAndJaw(3).bones());
+        assertEquals(4, shineOfHeadAndJaw(3).texels().size());
+
+        EyeshineMask stray = shineOfHeadAndJaw(4);
+        assertEquals(Set.of("head"), stray.bones());
+        assertEquals(4, stray.texels().size());
+        assertEquals(3, stray.texels().index(3), "the last texel of the head");
+    }
+
+    /** Iris texels in the first row of the head, and one on the jaw in the second row. */
+    private static EyeshineMask shineOfHeadAndJaw(int onHead) {
+        int size = 4;
+        int[] argb = new int[size * size];
+        Arrays.fill(argb, 0, onHead, 0xFFA4AF4F);
+        argb[size] = 0xFFA4AF4F;
+        ModelSurface surface =
+                ModelSurface.of(
+                        List.of(
+                                new ModelSurface.Face("head", new float[12], 0, 0, 4, 1),
+                                new ModelSurface.Face("jaw", new float[12], 0, 1, 4, 2)),
+                        Map.of(),
+                        size,
+                        1);
+        return EyeshineMask.eyeshine(SparseLayer.of(argb, size, size), surface, AMBER, PUPIL);
+    }
+
+    /** The artist's eyes picture has a patch of the iris on the jaw. */
+    @Test
+    void theJawOfTheSornaBrachiosaurusDoesNotGlow() throws IOException {
+        EyeshineMask mask = shipped("brachiosaurus_sorna", "brachiosaurus", "sorna/shared");
+        Occupancy jaw = Occupancy.ofBones(surface("brachiosaurus_sorna"), Set.of("jawUpper2"));
+
+        assertEquals(Set.of("head1"), mask.bones());
+        assertEquals(42, mask.texels().size());
+        for (int i = 0; i < mask.texels().size(); i++) {
+            assertFalse(jaw.contains(mask.texels().index(i)), "texel " + mask.texels().index(i));
+        }
+    }
+
+    /** Every skin of the nine models. */
+    @Test
+    void bothEyesGlow() throws IOException {
+        for (Map.Entry<String, Integer> skin : HUNTERS.entrySet()) {
+            assertBothEyes(skin.getKey(), skin.getValue());
+        }
+        for (Map.Entry<String, Integer> skin : PLANT_EATERS.entrySet()) {
+            int texels = assertBothEyes(skin.getKey(), skin.getValue()).texels().size();
+            assertEquals(2 * skin.getValue(), texels, skin.getKey() + ": only the eyes shine");
+        }
+    }
+
+    private static EyeshineMask assertBothEyes(String skin, int texels) throws IOException {
+        EyeshineMask mask = shipped(skin);
+        assertEquals(texels, mask.eyeTexels(true).count(), skin + ", left");
+        assertEquals(texels, mask.eyeTexels(false).count(), skin + ", right");
+        return mask;
+    }
+
+    /** Every texel that the artist painted for a hunter shines as before, also beside the eyes. */
+    @Test
+    void theMasksOfTheThreeHuntersAreUnchanged() throws IOException {
+        for (String skin : HUNTERS.keySet()) {
+            SparseLayer painted = eyes(skin);
+            SparseLayer shine = shipped(skin).texels();
+
+            assertEquals(painted.size(), shine.size(), skin);
+            for (int i = 0; i < painted.size(); i++) {
+                assertEquals(painted.index(i), shine.index(i), skin);
+            }
+        }
+    }
+
     /** The eyeshine of four painted texels, which one face of an eye bone holds. */
     private static EyeshineMask shineOf(int first, int second, int third, int fourth) {
         ModelSurface surface =
@@ -174,13 +279,22 @@ class EyeshineMaskTest {
 
     private static EyeshineMask shipped(String model, String species, String sex)
             throws IOException {
-        String path = ASSETS + "textures/entity/" + species + "/" + sex + "/eyes.png";
+        return shipped(model + " " + species + " " + sex);
+    }
+
+    /** The eyeshine of a skin: the model, the species and the folder of the eyes. */
+    private static EyeshineMask shipped(String skin) throws IOException {
+        return EyeshineMask.eyeshine(eyes(skin), surface(skin.split(" ")[0]), AMBER, PUPIL);
+    }
+
+    private static SparseLayer eyes(String skin) throws IOException {
+        String[] words = skin.split(" ");
+        String path = ASSETS + "textures/entity/" + words[1] + "/" + words[2] + "/eyes.png";
         try (InputStream stream = EyeshineMaskTest.class.getResourceAsStream(path)) {
             assertNotNull(stream, path);
             BufferedImage image = ImageIO.read(stream);
             int[] argb = image.getRGB(0, 0, SKIN, SKIN, null, 0, SKIN);
-            return EyeshineMask.eyeshine(
-                    SparseLayer.of(argb, SKIN, SKIN), surface(model), AMBER, PUPIL);
+            return SparseLayer.of(argb, SKIN, SKIN);
         }
     }
 

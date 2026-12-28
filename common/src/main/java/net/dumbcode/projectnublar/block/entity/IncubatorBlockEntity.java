@@ -196,6 +196,17 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return bed[place].kind;
     }
 
+    /** Returns a row only for a place with an egg. */
+    @Override
+    public TaskRow taskRow(int task) {
+        return switch (eggKind(task)) {
+            case NONE -> TaskRow.HIDDEN;
+            case INCUBATING -> TaskRow.BAR;
+            case READY -> TaskRow.DONE;
+            case DEAD -> TaskRow.FAILED;
+        };
+    }
+
     /** Returns where the egg of a place lies, or null for an empty place. */
     public @Nullable EggSpot eggSpot(int place) {
         return bed[place].spot;

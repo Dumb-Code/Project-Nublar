@@ -239,6 +239,19 @@ final class LightCells {
     }
 
     /**
+     * Returns the way that light has to go from one block to another through free air. It loses one
+     * level for each block of it.
+     *
+     * @param place a block
+     * @param other the other block, as {@link BlockPos#asLong} gives it
+     */
+    static int blocksBetween(BlockPos place, long other) {
+        return Math.abs(place.getX() - BlockPos.getX(other))
+                + Math.abs(place.getY() - BlockPos.getY(other))
+                + Math.abs(place.getZ() - BlockPos.getZ(other));
+    }
+
+    /**
      * Finds the lowest place of a cell, at the height of the lamps. The cell stands in the middle
      * of the light and moves in steps of two blocks: along the axis of the world to which the
      * vehicle points most it only takes every second block. So it stays where it is while the

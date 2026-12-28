@@ -7,16 +7,21 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
+import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -32,6 +37,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -78,9 +84,19 @@ import org.lwjgl.glfw.GLFW;
  * {@code f114_status_smoke_2}, {@code _6} and {@code _10}: the dark smoke right of the panel, and
  * the whole bar with nothing over it. From about 8 blocks on the smoke can begin under the right
  * end of the text.
+ *
+ * <p>F1.15 E10: the panel of an Incubator has the power dot and no row while the bed is empty.
+ * {@code f115_e10_incubator_panel}: from six blocks, three rows: "Egg 1 100 %" with a full bar,
+ * "Egg 2 died" in red with an empty bar, and "Egg 3" with its percent and a part of its bar.
  */
 public final class MachineStatusDisplayClientGameTest implements FabricClientGameTest {
     private static final BlockPos PROCESSOR_MASTER = ProcessorScene.MASTER.east(12);
+    /** Out of the panel's range from every place where the Processor's pictures are taken. */
+    private static final BlockPos INCUBATOR_MASTER = PROCESSOR_MASTER.east(20);
+    /** The pane x of three eggs that fit beside each other. */
+    private static final int[] EGG_PX = {IncubatorFixtures.MID_PX, 100, 16};
+    /** The share of its incubation that the third egg has behind it. */
+    private static final double THIRD_EGG_SHARE = 0.4;
     /** The default range of the panel, which the fade check needs. */
     private static final int FADE_RANGE_BLOCKS = 12;
     /** The height above the master at which the camera looks for the panel. */
@@ -136,6 +152,7 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             exercisePanel(fixture);
             // F8 saves to disk, and the file watcher reloads that value asynchronously.
             checkProcessorPanel(context, fixture.world);
+            checkIncubatorPanel(context, fixture.world);
             ProcessorScene scene = new ProcessorScene(context, fixture.world);
             try (ProcessorScene.Restore _ = scene.window(SMALL_WINDOW)) {
                 checkFade(context, fixture.world, range, enabled);
@@ -194,6 +211,73 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
                     "The Processor's status panel reads " + draws.lines);
         });
         scene.capture("f14b_p09_extracting_dna");
+    }
+
+    /** The rows of a bed with a ready egg, a dead egg and one that incubates (F1.15 E10). */
+    private static void checkIncubatorPanel(ClientGameTestContext context,
+            TestSingleplayerContext world) {
+        ProcessorScene scene = new ProcessorScene(context, world);
+        PlayerInput input = new PlayerInput(context, world);
+        BlockPos master = INCUBATOR_MASTER;
+        world.getServer().runOnServer(server ->
+                IncubatorFixtures.place(server.overworld(), master));
+        Fixture.waitForMachine(context, master, IncubatorFixtures.block());
+        scene.power(master);
+        stand(input, master, 6.0);
+        context.waitFor(client -> incubator(client.level, master).isPowered());
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            PanelProbe empty = PanelProbe.of(client, master);
+            require(empty.has(MachineSprites.POWER_ON_TEXTURE) && empty.lines.isEmpty()
+                            && empty.track.isEmpty(),
+                    "The panel of an empty Incubator reads " + empty.lines);
+        });
+
+        world.getServer().runOnServer(server -> {
+            var machine = incubator(server.overworld(), master);
+            machine.setItem(IncubatorMachine.SLOT_PLANT_MATTER,
+                    new ItemStack(Items.OAK_LEAVES, 16));
+            machine.queueRolls(new float[] {1, -1});
+            putEgg(input, machine, 0, 0);
+            putEgg(input, machine, 1, 0);
+        });
+        context.waitFor(client -> incubator(client.level, master).isActive());
+        world.getServer().runOnServer(server ->
+                require(incubator(server.overworld(), master).finishRunsNow() == 2,
+                        "Two eggs must incubate"));
+        context.waitFor(client -> incubator(client.level, master).eggKind(0) == EggKind.READY
+                && incubator(client.level, master).eggKind(1) == EggKind.DEAD);
+        world.getServer().runOnServer(server ->
+                putEgg(input, incubator(server.overworld(), master), 2, THIRD_EGG_SHARE));
+        context.waitFor(client ->
+                incubator(client.level, master).eggKind(2) == EggKind.INCUBATING);
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            List<String> lines = PanelProbe.of(client, master).lines;
+            require(lines.size() == 3 && lines.get(0).equals("Egg 1 100 %")
+                            && lines.get(1).equals("Egg 2 died")
+                            && lines.get(2).matches("Egg 3 (39|4[0-9]) %"),
+                    "The Incubator's panel reads " + lines);
+        });
+        scene.capture("f115_e10_incubator_panel");
+    }
+
+    private static IncubatorBlockEntity incubator(BlockGetter level, BlockPos master) {
+        require(level.getBlockEntity(master) instanceof IncubatorBlockEntity,
+                "No Incubator at " + master);
+        return (IncubatorBlockEntity) level.getBlockEntity(master);
+    }
+
+    /** Puts an egg on the bed from the player's cursor. Server thread only. */
+    private static void putEgg(PlayerInput input, IncubatorBlockEntity machine, int place,
+            double share) {
+        ItemStack egg = IncubatorMachine.unincubatedEgg(EntityInit.GALLIMIMUS.get());
+        DinoData genome = DinoData.fromStack(egg);
+        genome.setIncubationProgress(share);
+        genome.saveTo(egg);
+        input.player().containerMenu.setCarried(egg);
+        require(machine.placeEgg(input.player(), EGG_PX[place], IncubatorFixtures.MID_PY),
+                "No egg placed as egg " + (place + 1));
     }
 
     /** The panel's size and fade by distance, on the working Processor (F1.4c P11). */

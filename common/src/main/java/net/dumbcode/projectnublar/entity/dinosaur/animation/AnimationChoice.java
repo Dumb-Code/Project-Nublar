@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -35,9 +36,10 @@ public enum AnimationChoice {
     /** One-shot: a threat came close. */
     STARTLED(Loop.HOLD, "startled"),
     /**
-     * Standing idle. The first name is the main idle ({@link #MAIN_IDLE}), picked most ({@link #MAIN_IDLE_WEIGHT}) so
-     * the variants stay occasional; the model's always-on sway ({@code IdleSway}) shows the breathing motion in every
-     * idle (P12a). Picked with {@link #pickIdle}, not with {@link #pick}.
+     * Standing idle. The first name is the main idle ({@link #MAIN_IDLE}), in which the animal is
+     * calm; the others are acts, which it does now and then ({@link IdleRhythm}). The model's
+     * always-on sway ({@code IdleSway}) shows the breathing motion in every idle (P12a). An act is
+     * picked with {@link #pickIdle}, not with {@link #pick}.
      */
     IDLE(Loop.FILE, "misc.idle", "idle2", "sniffair", "sniffground", "lookleft", "lookright", "lookaround",
             "shakehead", "headshake", "head_shake", "shakebody", "scratch",
@@ -71,21 +73,12 @@ public enum AnimationChoice {
     private static final double TICK_ROUNDING = 1.0E-3;
     /** Flinch length when the file cannot be read: the Gallimimus flinch, 1.21 s. */
     public static final int FLINCH_FALLBACK_TICKS = 25;
-    /**
-     * Weight of the main idle ({@code misc.idle}) in the idle pick: the highest, so variants stay occasional (lead,
-     * playtest 5: sniffair and look left/right played too often at 1 against 2). For the Gallimimus a variant now
-     * starts about every 16 s and plays about a quarter of the idle time, against about every 5 s and 80 % before.
-     */
-    public static final int MAIN_IDLE_WEIGHT = 6;
     /** The candidate index of the main idle ({@code misc.idle}) of {@link #IDLE}. */
     public static final int MAIN_IDLE = 0;
-    /** Weight of every other idle in the idle pick. */
-    public static final int IDLE_VARIANT_WEIGHT = 1;
-    /** An idle pick changes after at most this many ticks plus up to {@link #IDLE_SPREAD_TICKS} (4-8 s). */
-    public static final int IDLE_MIN_TICKS_TO_CHANGE = 80;
-    public static final int IDLE_SPREAD_TICKS = 80;
-    /** A finished cycle repicks only this long after the pick: the finished flag may belong to the previous animation. */
-    public static final int IDLE_MIN_TICKS = 10;
+    /** In place of the index of an act of {@link #IDLE}: none. */
+    public static final int NO_ACT = -1;
+    /** The act that puts the head on the ground. */
+    private static final String GROUND_SNIFF = "sniffground";
 
     private final Loop loop;
     private final int entryTicks;
@@ -115,20 +108,45 @@ public enum AnimationChoice {
     }
 
     /**
+     * Returns the blend into one clip of this state, in ticks. It is the one of the state, but
+     * longer for an idle that puts the head on the ground: that pose is as far from a stand as the
+     * one of a drink.
+     */
+    public int entryTicks(int candidate) {
+        return this.names[candidate].equals(GROUND_SNIFF)
+                ? DinoAnimator.FAR_TRANSITION_TICKS
+                : this.entryTicks;
+    }
+
+    /**
      * Returns the blend from the clip of one state into the clip of another, in ticks: the longer
      * of their two entries ({@link #entryTicks}). So a head that takes 10 ticks down to the water
      * takes 10 ticks up again.
      * <p>
-     * A hit, a bite and a death have their own entry after every state. The first two must not lag,
-     * and the server counts that one blend for each death
-     * ({@code Dinosaur.DEATH_CLIP_LEAD_TICKS}).
+     * A hit, a bite, a fright and a death have their own entry after every state. The first two
+     * must not lag. The server gives the last two a time that knows nothing of the state before
+     * them, so a longer blend would cut the end of the clip.
      *
      * @param from the state whose clip played last, or null when none did
      * @param to   the state whose clip starts
      */
     public static int blendTicks(@Nullable AnimationChoice from, AnimationChoice to) {
-        boolean hasItsOwn = to == FLINCH || to == ATTACK || to == DEAD;
-        return from == null || hasItsOwn ? to.entryTicks : Math.max(from.entryTicks, to.entryTicks);
+        return blendTicks(from == null ? 0 : from.entryTicks, to, 0);
+    }
+
+    /**
+     * Returns the same for a clip that can cut a blend. The pose on screen is then on its way
+     * between two states before this one, so the new blend is no shorter than the one it cuts.
+     *
+     * @param fromTicks the entry of the clip that played last ({@link #entryTicks(int)}), or 0 when
+     *     none did
+     * @param cutTicks the length of the blend that the clip cuts, or 0 when none runs
+     */
+    static int blendTicks(int fromTicks, AnimationChoice to, int cutTicks) {
+        boolean hasItsOwn = to == FLINCH || to == ATTACK || to == STARTLED || to == DEAD;
+        return hasItsOwn
+                ? to.entryTicks
+                : Math.max(Math.max(fromTicks, to.entryTicks), cutTicks);
     }
 
     /** Number of candidate names. */
@@ -155,39 +173,14 @@ public enum AnimationChoice {
     }
 
     /**
-     * The weight of a candidate in {@link #pick}: for idles {@link #MAIN_IDLE_WEIGHT} (the main idle) or
-     * {@link #IDLE_VARIANT_WEIGHT}; 1 for the variants of the other states.
-     */
-    public int weight(int index) {
-        if (this != IDLE) {
-            return 1;
-        }
-        return index == MAIN_IDLE ? MAIN_IDLE_WEIGHT : IDLE_VARIANT_WEIGHT;
-    }
-
-    /**
-     * A weighted random pick from the available candidates.
+     * A random pick from the available candidates, each as often as the others.
      *
      * @param available candidate indices from {@link #availableIndices}
      * @param roll      a random number in [0, 1)
      * @return a candidate index from {@code available}, or -1 when it is empty
      */
     public int pick(int[] available, double roll) {
-        int total = 0;
-        for (int index : available) {
-            total += weight(index);
-        }
-        if (total == 0) {
-            return -1;
-        }
-        double target = roll * total;
-        for (int index : available) {
-            target -= weight(index);
-            if (target < 0D) {
-                return index;
-            }
-        }
-        return available[available.length - 1];
+        return available.length == 0 ? -1 : available[(int) (roll * available.length)];
     }
 
     /** Whether a file with these candidates of {@link #IDLE} has the main idle. */
@@ -196,21 +189,49 @@ public enum AnimationChoice {
     }
 
     /**
-     * A weighted random pick of the standing idle. The main idle always takes part, with its weight: when the file
-     * lacks it, the animal stands still for that pick, and the other idles come as often as with one.
+     * Returns the next act of a standing animal: a random idle that is not the main one, by the
+     * weights of its species. The two acts before it do not come again while a third one is free,
+     * and the last one does not while another one is. An act of the weight 0 never comes.
      *
      * @param availableIdles the candidate indices of {@link #IDLE} from {@link #availableIndices}
+     * @param habits         the weights of the species
+     * @param lastAct        the last act, or {@link #NO_ACT}
+     * @param actBeforeLast  the one before it, or {@link #NO_ACT}
      * @param roll           a random number in [0, 1)
-     * @return {@link #MAIN_IDLE}, also when the file does not have it ({@link #hasMainIdle}), or another index from
-     *         {@code availableIdles}
+     * @return an index from {@code availableIdles}, or {@link #NO_ACT} when no act can come
      */
-    public static int pickIdle(int[] availableIdles, double roll) {
-        if (hasMainIdle(availableIdles)) {
-            return IDLE.pick(availableIdles, roll);
+    public static int pickIdle(int[] availableIdles, IdleHabits habits, int lastAct,
+            int actBeforeLast, double roll) {
+        int act = pickAct(availableIdles, habits, lastAct, actBeforeLast, roll);
+        if (act == NO_ACT) {
+            act = pickAct(availableIdles, habits, lastAct, lastAct, roll);
         }
-        int variants = availableIdles.length * IDLE_VARIANT_WEIGHT;
-        double pastTheMainIdle = roll * (MAIN_IDLE_WEIGHT + variants) - MAIN_IDLE_WEIGHT;
-        return pastTheMainIdle < 0D ? MAIN_IDLE : IDLE.pick(availableIdles, pastTheMainIdle / variants);
+        return act == NO_ACT ? pickAct(availableIdles, habits, NO_ACT, NO_ACT, roll) : act;
+    }
+
+    /**
+     * A pick by weight without the main idle and without two acts, or {@link #NO_ACT} when none is
+     * left.
+     */
+    private static int pickAct(int[] availableIdles, IdleHabits habits, int leftOut,
+            int alsoLeftOut, double roll) {
+        int total = 0;
+        for (int act : availableIdles) {
+            total += actWeight(act, habits, leftOut, alsoLeftOut);
+        }
+        double target = roll * total;
+        for (int act : availableIdles) {
+            target -= actWeight(act, habits, leftOut, alsoLeftOut);
+            if (target < 0D) {
+                return act;
+            }
+        }
+        return NO_ACT;
+    }
+
+    private static int actWeight(int idle, IdleHabits habits, int leftOut, int alsoLeftOut) {
+        boolean isFree = idle != MAIN_IDLE && idle != leftOut && idle != alsoLeftOut;
+        return isFree ? habits.weightOf(IDLE.names[idle]) : 0;
     }
 
     /**
@@ -287,37 +308,6 @@ public enum AnimationChoice {
         return Math.max(known, 0);
     }
 
-    /** The idle timer: how long an idle pick lasts before a new pick, in ticks (4-8 s); see {@link #idleChangeAt}. */
-    public static long idleTicks(double roll) {
-        return IDLE_MIN_TICKS_TO_CHANGE + (long) (roll * (IDLE_SPREAD_TICKS + 1));
-    }
-
-    /**
-     * When the timer may change an idle pick (P12a): after the timer, but never before one full cycle of the pick
-     * (with the blend into it) has played, so a 7.88 s {@code sniffair} is not cut.
-     *
-     * @param timerTicks      {@link #idleTicks}
-     * @param cycleTicks      the pick's length ({@link #lengthTicks(Map, int)}); 0 or less when not known
-     * @param transitionTicks the controller's blend into a new animation, played before the cycle starts
-     */
-    public static long idleChangeAt(long now, long timerTicks, int cycleTicks, int transitionTicks) {
-        long cycle = cycleTicks > 0 ? cycleTicks + transitionTicks : 0L;
-        return now + Math.max(timerTicks, cycle);
-    }
-
-    /**
-     * Whether the idle timer starts from now: for a new pick, and (P12a fix round 1) for a kept pick that plays
-     * again from its first frame because the controller played another state, or nothing, since it last played (a
-     * walk, an eat or a one-shot interrupted it). The pick time and the change time then count from now
-     * ({@link #idleChangeAt}, with the pick's timer), so the timer cannot cut a restarted pick before one full cycle.
-     *
-     * @param picked      a new pick was made on this frame
-     * @param pickPlaying the controller last played the idle pick, so it plays on
-     */
-    public static boolean idleTimerStarts(boolean picked, boolean pickPlaying) {
-        return picked || !pickPlaying;
-    }
-
     /**
      * Whether an idle plays only the main idle ({@link #MAIN_IDLE}, {@code misc.idle}; a model without it stands
      * still) with the always-on sway, and no variants (P13b): while the animal's herd travels, the journey's pauses included
@@ -333,14 +323,5 @@ public enum AnimationChoice {
      */
     public static boolean mainIdleOnly(AnimationChoice state, boolean herdTravels, boolean floats) {
         return herdTravels || floats || state == GET_UP;
-    }
-
-    /**
-     * Whether the idle animation changes now: its cycle finished (not right after the pick), or its time is up.
-     *
-     * @param finished the controller reports the current idle animation finished
-     */
-    public static boolean shouldRepickIdle(boolean finished, long now, long pickedAt, long changeAt) {
-        return now >= changeAt || finished && now - pickedAt >= IDLE_MIN_TICKS;
     }
 }

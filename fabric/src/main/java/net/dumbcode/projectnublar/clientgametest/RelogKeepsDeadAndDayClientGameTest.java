@@ -22,10 +22,10 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
- * Saves and reopens a day-three world with two Velociraptors that have empty hunger bars. One is at
- * its last day without food and starves, and the log-out comes in the middle of its death: after the
- * log-in it does not live again, but goes on to die and becomes a carcass. The other one lives, with
- * the same needs as before.
+ * Saves and reopens a day-three world with two hungry Velociraptors. One has an empty hunger bar
+ * and one health point, so it starves, and the log-out comes in the middle of its death: after the
+ * log-in it does not live again, but goes on to die and becomes a carcass. The other one lives,
+ * with the same needs as before.
  *
  * <ul>
  * <li>{@code m0fix_relog_before_living.png} shows the hungry, thirsty raptor standing.</li>
@@ -40,10 +40,6 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     private static final long FUTURE_THIRST_TICK = 20_000L;
     private static final UUID STARVED_RAPTOR = new UUID(0, 1);
     private static final UUID LIVING_RAPTOR = new UUID(0, 2);
-    private static final int DAYS_WITHOUT_FOOD = 2;
-    /** The {@code max_days_without_food} of a Velociraptor: its next hunger tick kills it. */
-    private static final int LAST_DAY_WITHOUT_FOOD = 7;
-    private static final int DAYS_WITHOUT_WATER = 1;
     /** The death of a raptor, its clip of 35 ticks and 8 more: after it the raptor is a carcass. */
     private static final int DEATH_TICKS = 43;
     /** From the death to its picture: the raptor falls, and there is time left to save it as it dies. */
@@ -51,8 +47,8 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     /** Longer than the death clip, so the raptor that was saved as it died is a carcass. */
     private static final int POSE_SETTLE_TICKS = 45;
     private static final int CAMERA_SETTLE_TICKS = 5;
-    private static final List<String> SAVED_NEED_KEYS = List.of("day_count", "hunger_times",
-            "thirst_times", "days_without_food", "days_without_water");
+    private static final List<String> SAVED_NEED_KEYS =
+            List.of("day_count", "hunger_bar", "hunger_times", "thirst_times");
 
     /** Checks the same animals before saving and after reopening the single-player world. */
     @Override
@@ -104,35 +100,32 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
         world.getServer().runCommand("tp @p -3.5 -60 -4.5 0 12");
         world.getConnection().waitForChunksDownload();
         world.getServer().runCommand("time set " + CLOCK_TICKS);
-        // It has only future hunger times, so it does not starve.
+        // An empty bar would cost health, with a red flash in a picture. This one is not empty.
         world.getServer().runCommand("summon projectnublar:velociraptor 3.5 -60 0.5"
-                + " {UUID:[I;0,0,0,2],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
+                + " {UUID:[I;0,0,0,2],NoAI:1b,Rotation:[90.0f,0.0f],"
+                + "hunger_bar:10.0f,hunger_max:27.0f,"
                 + "day_count:" + DAY + ",hunger_times:[12000L,16000L],"
-                + "thirst_times:[" + FUTURE_THIRST_TICK + "L],"
-                + "days_without_food:" + DAYS_WITHOUT_FOOD
-                + ",days_without_water:" + DAYS_WITHOUT_WATER + "}");
+                + "thirst_times:[" + FUTURE_THIRST_TICK + "L]}");
         waitForPose(context, world);
 
-        // A real thirst tick establishes the flag independently of the reload code.
+        // Two real thirst steps establish the flag independently of the reload code.
         world.getServer().runOnServer(server -> {
             VelociraptorEntity raptor = requireRaptor(server.overworld(), LIVING_RAPTOR);
-            DinoNeedsUtils.tickThirst(raptor, DAYS_WITHOUT_WATER,
-                    raptor.getSpeciesData().carriedOver().maxDaysWithoutWater());
+            DinoNeedsUtils.tickThirst(raptor);
+            DinoNeedsUtils.tickThirst(raptor);
         });
     }
 
     /** Aims the camera first, so that the picture comes while the raptor falls. */
     private static void starveRaptor(ClientGameTestContext context, TestSingleplayerContext world) {
         aimAtTheDead(context, world);
-        // The due hunger tick starves this raptor at once.
+        // The next hit of the empty bar, within 80 ticks, starves this raptor.
         world.getServer().runCommand("summon projectnublar:velociraptor -3.5 -60 0.5"
-                + " {UUID:[I;0,0,0,1],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
-                + "day_count:" + DAY + ",hunger_times:[1000L],"
-                + "days_without_food:" + LAST_DAY_WITHOUT_FOOD + "}");
-        world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
+                + " {UUID:[I;0,0,0,1],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,Health:1.0f,"
+                + "day_count:" + DAY + "}");
+        context.waitFor(client -> client.level.getEntity(STARVED_RAPTOR)
+                instanceof VelociraptorEntity raptor && raptor.isDeadOrDying());
         context.waitTicks(DEATH_PICTURE_TICKS);
-        // The starvation broadcast is expected. Clear it once after the death packet arrives.
-        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
     }
 
     private static void waitForPose(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -207,7 +200,7 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
             float hunger = saved.getFloatOr("hunger_bar", Float.NaN);
             float thirst = saved.getFloatOr("thirst_bar", Float.NaN);
             float maxThirst = DinoNeedsUtils.getMaxThirst(living);
-            require(hunger == 0.0F, "Expected hunger_bar 0, got " + hunger);
+            require(hunger > 0.0F, "Expected hunger_bar above 0, got " + hunger);
             require(thirst > 0.0F && thirst < maxThirst,
                     "Expected thirst_bar between 0 and " + maxThirst + ", got " + thirst);
             ListTag thirstTimes = saved.getListOrEmpty("thirst_times");
@@ -228,10 +221,6 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     private static void checkFixture(CompoundTag saved) {
         require(saved.getIntOr("day_count", -1) == DAY,
                 "Expected day_count " + DAY + ", got " + saved.get("day_count"));
-        require(saved.getIntOr("days_without_food", -1) == DAYS_WITHOUT_FOOD,
-                "Unexpected days_without_food before relog: " + saved.get("days_without_food"));
-        require(saved.getIntOr("days_without_water", -1) == DAYS_WITHOUT_WATER,
-                "Unexpected days_without_water before relog: " + saved.get("days_without_water"));
         require(saved.getList("hunger_times").map(ListTag::size).orElse(-1) == 2,
                 "Expected two future hunger_times, got " + saved.get("hunger_times"));
     }

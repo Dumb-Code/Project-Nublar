@@ -1,19 +1,26 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import java.util.UUID;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 /**
- * The box and the pose of a placed egg that lies on its side, and the tip that takes it there.
- * Stateless. Each pose follows from synced values and the game time alone, so all players see the
- * same. The motion is that of the approved page {@code lying-egg}.
+ * The box and the pose of a placed egg that lies on its side, the tip that takes it there and the
+ * way in which it opens. {@link LyingEggOpening} has the motion of the opening. Stateless. Each
+ * pose follows from synced values and the game time alone, so all players see the same. The motion
+ * is that of the approved page {@code lying-egg}.
  */
 public final class LyingEgg {
     /** Duration of the tip in game ticks, with the short rock before the egg settles. */
     public static final int TIP_TICKS = 32;
 
-    private static final float LYING_DEGREES = 90F;
+    /** Duration of the opening in game ticks, from the hatch until the hatchling is free. */
+    public static final int OPEN_TICKS = EggOpening.OPEN_TICKS;
+
+    /** The angle of the long axis of an egg that lies. */
+    static final float LYING_DEGREES = 90F;
 
     /** At this turn about the long axis the front of the shell looks to the left of its top. */
     private static final float SIDE_DEGREES = 90F;
@@ -30,6 +37,42 @@ public final class LyingEgg {
 
     private LyingEgg() {
         throw new AssertionError("No LyingEgg instances");
+    }
+
+    /** The two ways in which a lying egg opens. The id goes to the clients: it is fixed. */
+    public enum Opening {
+        /** The top end comes off, and the hatchling crawls out along the ground. */
+        THROUGH_END(1),
+        /** The upper side breaks away, and the hatchling climbs over the rim of the lower one. */
+        OVER_RIM(2);
+
+        private static final Opening[] openings = values();
+
+        private final byte id;
+
+        Opening(int id) {
+            this.id = (byte) id;
+        }
+
+        /** Returns the synced form, which is never 0. */
+        public byte id() {
+            return id;
+        }
+
+        /** Returns the way with this id, or null for another id, as that of a standing egg. */
+        public static @Nullable Opening byId(byte id) {
+            for (Opening opening : openings) {
+                if (opening.id == id) {
+                    return opening;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** Returns the way in which the egg with this id opens: one bit of the id. */
+    public static Opening opening(UUID eggId) {
+        return (eggId.getLeastSignificantBits() & 1) == 0 ? Opening.THROUGH_END : Opening.OVER_RIM;
     }
 
     /**

@@ -89,12 +89,6 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     }
 
-    /** Returns whether the clip may start: a body that glides needs its legs, but not in water. */
-    private static boolean standsStill(Dinosaur dinosaur) {
-        Mode mode = dinosaur.waterMode();
-        return mode == Mode.WADE || mode == Mode.SWIM || dinosaur.stoodInLastTick();
-    }
-
     /**
      * Returns the water in which an animal wades or swims: it drinks where it is. Null for an
      * animal on land.
@@ -138,7 +132,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     protected void tick(E dinosaur) {
         long now = dinosaur.level().getGameTime();
         if (!dinosaur.isDrinking()) {
-            if (!standsStill(dinosaur)) {
+            if (!dinosaur.standsOrIsInWater()) {
                 this.clipTime = now + MealRounds.SETTLE_TICKS;
             } else if (now >= this.clipTime) {
                 ActionClips.Round round = ActionClips.startDrink(dinosaur, TICKS_WITHOUT_CLIP);
@@ -158,8 +152,6 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         float points = this.rounds.sip(now, maxThirst, secondsToFull);
         if (points > 0) {
             DinoNeedsUtils.sip(dinosaur, points);
-            // Until F1.15 D10b removes the count: an animal that drinks does not die by its days.
-            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(), 0);
         }
     }
 

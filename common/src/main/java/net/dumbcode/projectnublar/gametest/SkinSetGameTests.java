@@ -104,8 +104,8 @@ public final class SkinSetGameTests {
     private static final int CALL = 2;
     private static final int FRIGHT = 3;
 
-    /** The call of the big model: 2.71 seconds. */
-    private static final int CALL_TICKS = 55;
+    /** The call of the big model: the blend of 5 ticks and the clip of 2.71 seconds. */
+    private static final int CALL_TICKS = 5 + 55;
 
     /** The death clip of the big model, 0.9583 seconds, and the 8 ticks that a death is longer. */
     private static final int DEATH_TICKS = 28;
@@ -762,13 +762,13 @@ public final class SkinSetGameTests {
 
     /**
      * An animal gets up for as long as its model plays the clip for it: 7 seconds for the Sorna
-     * Brachiosaurus. The two Velociraptors have no such clip and take 69 ticks. The animals come
-     * one after the other, so that none of them hunts.
+     * Brachiosaurus, after a blend of 10 ticks. The two Velociraptors have no such clip and take 69
+     * ticks. The animals come one after the other, so that none of them hunts.
      */
     public static void anAnimalGetsUpForAsLongAsTheClipOfItsModel(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
-        thenOneGetsUp(helper, sequence, EntityInit.BRACHIOSAURUS.get(), "sorna", 140);
+        thenOneGetsUp(helper, sequence, EntityInit.BRACHIOSAURUS.get(), "sorna", 150);
         thenOneGetsUp(helper, sequence, EntityInit.VELOCIRAPTOR.get(), "sorna", 69);
         thenOneGetsUp(helper, sequence, EntityInit.VELOCIRAPTOR.get(), SkinSets.BASE, 69);
         sequence.thenSucceed();

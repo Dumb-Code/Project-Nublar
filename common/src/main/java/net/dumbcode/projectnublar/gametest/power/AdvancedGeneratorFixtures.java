@@ -21,6 +21,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -407,21 +408,34 @@ public record AdvancedGeneratorFixtures(
         return new BlockHitResult(Vec3.atCenterOf(pos).relative(face, 0.5), face, pos, false);
     }
 
+    /** The hint that names one part, or three that all fit. The keys stand here in full. */
+    static MutableComponent hint(List<Item> parts) {
+        Object[] names =
+                parts.stream()
+                        .map(part -> Component.translatable(part.getDescriptionId() + ".short"))
+                        .toArray();
+        return Component.translatable(
+                "message.projectnublar.machine."
+                        + (names.length == 1 ? "part_first" : "three_parts"),
+                names);
+    }
+
     void assertPartFirst(Item needed, Runnable click) {
+        assertHint(List.of(needed), click);
+    }
+
+    void assertHint(List<Item> parts, Runnable click) {
         var packets = ((RecordingPacketListener) player.connection).sent();
         int before = packets.size();
         click.run();
-        var expected =
-                Component.translatable(
-                        "message.projectnublar.machine.part_first",
-                        Component.translatable(needed.getDescriptionId()));
+        var expected = hint(parts);
         helper.assertTrue(
                 packets.subList(before, packets.size()).stream()
                         .anyMatch(packet ->
                                 packet instanceof ClientboundSystemChatPacket chat
                                         && chat.overlay()
                                         && expected.equals(chat.content())),
-                "missing part warning for " + needed);
+                "missing part warning for " + parts);
     }
 
     /** Places consumers whose actual drain equals their rated draw, in position order. */

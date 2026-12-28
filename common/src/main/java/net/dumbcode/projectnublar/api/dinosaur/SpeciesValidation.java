@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.minecraft.resources.Identifier;
@@ -48,6 +49,7 @@ public final class SpeciesValidation {
     private static final Set<String> KNOWN_KEY_PATHS = keyPaths();
     /** A list index in a key path, such as the {@code [1]} of {@code look.palettes[1].offset}. */
     private static final Pattern LIST_INDEX = Pattern.compile("\\[\\d+]");
+    private static final String IDLE_ACTS_FIELD = "behaviour.idle.acts";
     private static final String PALETTES_FIELD = "look.palettes";
     private static final String FAMILIES_FIELD = "look.colour_families";
     private static final String LINKS_FIELD = "look.colour_links";
@@ -89,10 +91,11 @@ public final class SpeciesValidation {
     private static final String RATE_RULE = "above 0 and at most " + MAX_RATE_PER_DAY
             + " (a safety ceiling for the daily need schedule, not a balance value)";
     /**
-     * The fewest days without food or water: the need ticks kill an animal when its days without
-     * reach the maximum, so a maximum of 0 kills it at its first need tick.
+     * The days in which hunger or thirst empties a full bar. Bounds for a typing error, not balance
+     * values.
      */
-    private static final int MIN_DAYS_WITHOUT_NEED = 1;
+    private static final double MIN_DRAIN_DAYS = 0.25;
+    private static final double MAX_DRAIN_DAYS = 30;
     /** The least walk and run speed, in blocks per second. */
     private static final double MIN_BODY_SPEED = 0.5;
     private static final double MAX_WALK_SPEED = 8;
@@ -158,8 +161,9 @@ public final class SpeciesValidation {
      * {@code behaviour.sleep_windows[1].nap}. A key that starts with {@code _} is a note and never
      * counts, at any level. Both root load-condition keys are allowed. Fabric reads only
      * {@code fabric:load_conditions}, and NeoForge reads only {@code neoforge:conditions}.
-     * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes} and
-     * {@code diet.prey_preferences} are data, not checked. The known keys come from the codecs
+     * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes},
+     * {@code diet.prey_preferences} and {@code behaviour.idle.acts} are data, not checked. The
+     * known keys come from the codecs
      * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
      * cannot drift from them.
      *
@@ -266,7 +270,7 @@ public final class SpeciesValidation {
      * both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
-     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
+     * most 100; {@code hunger_drain_days} and {@code thirst_drain_days} 0.25 to 30;
      * {@code body.adult_mass_kg} 0.1 to 200,000, {@code body.acceleration_ticks} 1 to 200,
      * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; the four reaches and
      * the half width of {@code body.spine} 0 to 32, and in each of its trunk boxes {@code ahead}
@@ -281,7 +285,8 @@ public final class SpeciesValidation {
      * {@code movement.adult_step_height_blocks} 0.5
      * to 4, {@code movement.path_node_cap} 50 to 2,000 and
      * {@code movement.leaves.break_from_growth} 0 to 1;
-     * {@code behaviour.tracking_range_chunks} 1 to 32;
+     * {@code behaviour.tracking_range_chunks} 1 to 32; {@code behaviour.idle.calm_ticks} 0 to 600,
+     * and {@code behaviour.idle.acts} at most 24 weights that are not 1, each 0 to 100;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
      * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
@@ -304,7 +309,8 @@ public final class SpeciesValidation {
      * <p>Each text that {@link SpeciesProjection} sends to the clients is at most as long as its
      * wire codec allows, in UTF-8 bytes: {@code entity_type} 64, {@code fossil.period} 32,
      * {@code look.egg_model} 64, and in each {@code look.palettes} entry the variant 32 and the
-     * layer 64. So a file that loads can always be sent.
+     * layer 64, and each name of {@code behaviour.idle.acts} 32. So a file that loads can always be
+     * sent.
      *
      * <p>The entries of {@code look.variants} have rules of their own ({@link #variantBreaks} and
      * {@link #overrideBreaks}), because a mistake in one does not stop the file.
@@ -655,6 +661,36 @@ public final class SpeciesValidation {
                     "within " + MIN_TRACKING_RANGE_CHUNKS + " to " + MAX_TRACKING_RANGE_CHUNKS
                             + ", in chunks, not in blocks");
         }
+        checkIdle(behaviour.idle(), breaks);
+    }
+
+    /**
+     * The messages of {@link #ruleBreaks} for the idle habits alone: a client checks what it gets.
+     */
+    static List<String> idleBreaks(IdleHabits idle) {
+        Breaks breaks = new Breaks();
+        checkIdle(idle, breaks);
+        return breaks.messages();
+    }
+
+    private static void checkIdle(IdleHabits idle, Breaks breaks) {
+        InclusiveRange<Integer> calm = idle.calmTicks();
+        if (calm.minInclusive() < 0 || calm.maxInclusive() > IdleHabits.MAX_CALM_TICKS) {
+            breaks.add("behaviour.idle.calm_ticks", calm,
+                    "within 0 to " + IdleHabits.MAX_CALM_TICKS);
+        }
+        Map<String, Integer> weights = idle.actWeights();
+        if (weights.size() > IdleHabits.MAX_ACTS) {
+            breaks.add(IDLE_ACTS_FIELD, weights.size() + " acts",
+                    "at most " + IdleHabits.MAX_ACTS + " with a weight that is not 1");
+        }
+        for (Map.Entry<String, Integer> act : weights.entrySet()) {
+            breaks.atMostBytes(IDLE_ACTS_FIELD, act.getKey(), IdleHabits.MAX_ACT_BYTES);
+            if (act.getValue() < 0 || act.getValue() > IdleHabits.MAX_WEIGHT) {
+                breaks.add(IDLE_ACTS_FIELD + "." + act.getKey(), act.getValue(),
+                        "within 0 to " + IdleHabits.MAX_WEIGHT);
+            }
+        }
     }
 
     private static void checkFossil(SpeciesData.Fossil fossil, Breaks breaks) {
@@ -682,20 +718,19 @@ public final class SpeciesValidation {
     }
 
     /**
-     * The rates bound a loop and divide the need ticks ({@code DinoNeedsUtils.tickHunger},
-     * {@code tickThirst}): 0 divides by zero and a huge rate fills memory. The same ticks kill an
-     * animal when its days without food or water reach the maximum days, so 0 kills every animal
-     * of the species at its first need tick.
+     * The rates and the drain days divide the bar of a need step
+     * ({@code DinoNeedsUtils.needStep}): 0 divides by zero. The rates also bound a loop, and a huge
+     * rate fills memory.
      */
     private static void checkCarriedOver(SpeciesData.CarriedOver carriedOver, Breaks breaks) {
         breaks.aboveZeroAtMost("carried_over.eat_rate_per_day", carriedOver.eatRatePerDay(),
                 MAX_RATE_PER_DAY, RATE_RULE);
         breaks.aboveZeroAtMost("carried_over.drink_rate_per_day", carriedOver.drinkRatePerDay(),
                 MAX_RATE_PER_DAY, RATE_RULE);
-        breaks.atLeast("carried_over.max_days_without_food", carriedOver.maxDaysWithoutFood(),
-                MIN_DAYS_WITHOUT_NEED);
-        breaks.atLeast("carried_over.max_days_without_water", carriedOver.maxDaysWithoutWater(),
-                MIN_DAYS_WITHOUT_NEED);
+        breaks.within("carried_over.hunger_drain_days", carriedOver.hungerDrainDays(),
+                MIN_DRAIN_DAYS, MAX_DRAIN_DAYS);
+        breaks.within("carried_over.thirst_drain_days", carriedOver.thirstDrainDays(),
+                MIN_DRAIN_DAYS, MAX_DRAIN_DAYS);
     }
 
     /**

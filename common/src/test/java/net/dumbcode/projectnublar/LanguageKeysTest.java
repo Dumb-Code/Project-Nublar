@@ -3,12 +3,14 @@ package net.dumbcode.projectnublar;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -38,6 +40,13 @@ final class LanguageKeysTest {
                     "//[^\\r\\n]*|/\\*.*?\\*/|\"\"\".*?\"\"\""
                             + "|'(?:\\\\.|[^'])'|\"((?:\\\\.|[^\"\\\\])*+)\"",
                     Pattern.DOTALL);
+
+    /** The name of a block or an entity, not a longer key under it. */
+    private static final Pattern LOOKED_AT =
+            Pattern.compile("(?:block|entity)\\.projectnublar\\.[a-z0-9_]+");
+
+    private static final Pattern INTERNAL_NAME =
+            Pattern.compile(".*\\b(?:Part|Part Entity|Section)");
 
     private static final Pattern KEY = Pattern.compile("[a-z0-9_]+(?:\\.[a-z0-9_]+){2,}");
 
@@ -108,6 +117,19 @@ final class LanguageKeysTest {
         assertEquals(
                 "Not enough cable. Need a total of %s cable. (You have %s)",
                 english.get(SPOOL_KEY).getAsString(), SPOOL_KEY);
+    }
+
+    /** A look-at tool such as Jade shows these names to the player. */
+    @Test
+    void noNameIsAnInternalName() throws IOException {
+        Set<String> internal = new TreeSet<>();
+        for (Map.Entry<String, JsonElement> line : englishLines().entrySet()) {
+            if (LOOKED_AT.matcher(line.getKey()).matches()
+                    && INTERNAL_NAME.matcher(line.getValue().getAsString()).matches()) {
+                internal.add(line.getKey());
+            }
+        }
+        assertEquals(Set.of(), internal, "names of a block or an entity that are internal");
     }
 
     private static JsonObject englishLines() throws IOException {

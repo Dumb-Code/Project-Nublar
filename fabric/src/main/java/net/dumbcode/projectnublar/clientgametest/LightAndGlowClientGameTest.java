@@ -14,6 +14,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.clientgametest.DrawnFrames.Frame;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The light on a dinosaur and the light that it gives: its eyes in the dark, its glow marks, its
@@ -49,6 +51,11 @@ import net.minecraft.world.phys.Vec3;
  *       The rest of the head is dark. {@code ..._beside}: the approved sheet at the left and this
  *       picture at the right; the eye has the colour, the pupil and the highlight of the approved
  *       tile (A, C and A).
+ *   <li>{@code f24_light_eyes_gallimimus}, {@code _triceratops} and {@code _brachiosaurus}: the
+ *       same of the plant eaters, in the colours of {@code docs/mockups/f1.15/eggs-and-eyes}: ice
+ *       blue, red-orange and pale green. No jaw and no brow glows.
+ *   <li>{@code f24_light_eyes_tyrannosaurus_female}, {@code _velociraptor_sorna} and {@code
+ *       _brachiosaurus_sorna}: the eyes of the three other models, in the colour of the species.
  *   <li>{@code f24_light_glow_marks}: a Tyrannosaurus that lies at midnight with its eyes closed.
  *       The end of its tail and one part of its neck are light green and bright. Nothing else of it
  *       is bright, and no eye shines.
@@ -82,13 +89,23 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
     /** Under one solid block, the open air on each side leaves one level less. */
     private static final int LIGHT_UNDER_ONE_BLOCK = 14;
 
-    /** Two eyes of one cube each, with 6 faces of 4 vertices. */
+    /** Two glow marks of one cube each, with 6 faces of 4 vertices. */
     private static final int TWO_CUBES = 48;
 
     /** The whole model of a Dilophosaurus: 105 cubes. */
     private static final int WHOLE_DILOPHOSAURUS = 2520;
 
-    private static final Set<String> VELOCIRAPTOR_EYES = Set.of("eye_Left", "eye_Right");
+    /** The bones that carry the eyes, the same in each model of a species. */
+    private static final Map<Body, Set<String>> EYE_BONES =
+            Map.of(
+                    Body.TYRANNOSAURUS, Set.of("newcube", "newcube0"),
+                    Body.VELOCIRAPTOR, Set.of("eye_Left", "eye_Right"),
+                    Body.DILOPHOSAURUS, Set.of("eye_Left", "eye_Right"),
+                    Body.GALLIMIMUS, Set.of("head"),
+                    Body.TRICERATOPS, Set.of("head"),
+                    Body.BRACHIOSAURUS, Set.of("head1"));
+
+    private static final String SORNA = "sorna";
 
     /** The bones of the Tyrannosaurus that the test's glow mask is painted on. */
     private static final Set<String> GLOWING_BONES = Set.of("tail4", "neck2");
@@ -141,7 +158,10 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                         Body.VELOCIRAPTOR, "2026-12-23-eyeshine-velociraptor-c-approved.png");
                 run.theEyesShineInTheDark(
                         Body.DILOPHOSAURUS, "2026-12-23-eyeshine-dilophosaurus-a-approved.png");
-                run.aTriceratopsHasNoShiningEyes();
+                run.theEyesShineInTheDark(Body.GALLIMIMUS, null);
+                run.theEyesShineInTheDark(Body.TRICERATOPS, null);
+                run.theEyesShineInTheDark(Body.BRACHIOSAURUS, null);
+                run.theEyesOfTheOtherModelsShine();
                 run.glowMarksShowOnTheirBonesOnly();
             }
             checkModels(scene, log);
@@ -419,18 +439,26 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
             this.scene.eggs.input.command("time add " + HALF_A_DAY);
         }
 
-        void theEyesShineInTheDark(Body body, String approvedFile) {
+        void theEyesShineInTheDark(Body body, @Nullable String approvedFile) {
             Vec3 spot = StillAnimalScene.SPOT;
             this.scene.look(body.sideView(spot, 1));
             // The approved sheets show males.
-            UUID id = spawnMale(body);
+            UUID id = spawn(body, Gender.MALE, SkinSets.BASE);
             BlockPos head = head(id);
 
             awaitLight(head, MIDNIGHT_LIGHT);
             awaitEyeshine(id, body);
             checkGlows(id, 1, body + " at midnight in the open");
             DrawnAnimal night = checkEyes(id, body);
-            photographHead(body, night, approvedFile);
+            String name = "f24_light_eyes_" + body.name().toLowerCase(Locale.ROOT);
+            Path picture = photographHead(body, night, name);
+            if (approvedFile != null) {
+                PictureSheet.beside(
+                        picture,
+                        name + "_beside",
+                        PictureSheet.mockUp(picture, approvedFile),
+                        Pictures.read(picture));
+            }
             this.scene.look(body.sideView(spot, 1));
 
             setLight(head, 6);
@@ -441,7 +469,8 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
             awaitLight(head, MIDNIGHT_LIGHT);
             checkGlows(id, 1, body + " in the dark again");
 
-            BlockPos lamp = BlockPos.containing(spot).offset(2, 0, 0);
+            // At the height of the head: from the ground no light gets up to a Brachiosaurus.
+            BlockPos lamp = head.offset(2, 0, 0);
             set(lamp, Blocks.SEA_LANTERN.defaultBlockState());
             awaitLightAbove(head, MIDNIGHT_LIGHT + 3);
             checkGlows(id, 0, body + " beside a lamp at midnight");
@@ -458,12 +487,42 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
             this.scene.discard(id);
         }
 
-        private UUID spawnMale(Body body) {
-            DinoData genome = HerdCostCases.genome(body, Gender.MALE, Map.of());
+        /** The models that no male of a base set has. */
+        void theEyesOfTheOtherModelsShine() {
+            theEyesShine(
+                    Body.TYRANNOSAURUS,
+                    Gender.FEMALE,
+                    SkinSets.BASE,
+                    "f24_light_eyes_tyrannosaurus_female");
+            theEyesShine(
+                    Body.VELOCIRAPTOR, Gender.MALE, SORNA, "f24_light_eyes_velociraptor_sorna");
+            theEyesShine(
+                    Body.BRACHIOSAURUS, Gender.MALE, SORNA, "f24_light_eyes_brachiosaurus_sorna");
+        }
+
+        private void theEyesShine(Body body, Gender sex, String set, String name) {
+            this.scene.look(body.sideView(StillAnimalScene.SPOT, 1));
+            UUID id = spawn(body, sex, set);
+            awaitLight(head(id), MIDNIGHT_LIGHT);
+            awaitEyeshine(id, body);
+            checkGlows(id, 1, name);
+            photographHead(body, checkEyes(id, body), name);
+            this.scene.discard(id);
+        }
+
+        private UUID spawn(Body body, Gender sex, String set) {
+            DinoData genome = HerdCostCases.genome(body, sex, Map.of());
+            if (!set.equals(SkinSets.BASE)) {
+                genome = TestSpecies.ofSet(genome, set);
+            }
             UUID id = this.scene.spawn(body, genome, 1, StillAnimalScene.SPOT);
             require(
-                    this.scene.onClient(id, (client, animal) -> animal.isMale()),
-                    "The " + body + " is no male");
+                    this.scene.onClient(
+                            id,
+                            (client, animal) ->
+                                    animal.isMale() == (sex == Gender.MALE)
+                                            && animal.skinSet().id().equals(set)),
+                    "The " + body + " is no " + sex + " of the set '" + set + "'");
             return id;
         }
 
@@ -495,16 +554,11 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                     who + ": " + found + " passes of light, not " + expected);
         }
 
-        /** The eyes are two cubes. The Velociraptor's lie on its two eye bones. */
+        /** Checks that the eyes are drawn on the bones that carry them, and on no other bone. */
         private DrawnAnimal checkEyes(UUID id, Body body) {
             DrawnAnimal drawn = GameDraws.ofAnimal(this.context, id, 1).getFirst();
             int pass = GameDraws.passes(drawn, GameDraws::isGlow).getFirst();
-            this.scene.check(
-                    drawn.vertices(pass) == TWO_CUBES,
-                    "The eyes of " + body + " have " + drawn.vertices(pass) + " vertices");
-            if (body == Body.VELOCIRAPTOR) {
-                checkBones(id, drawn, pass, VELOCIRAPTOR_EYES);
-            }
+            checkBones(id, drawn, pass, EYE_BONES.get(body));
             return drawn;
         }
 
@@ -531,8 +585,8 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                             + bones);
         }
 
-        /** A picture of the head, and the approved sheet beside it. */
-        private void photographHead(Body body, DrawnAnimal drawn, String approvedFile) {
+        /** Saves a picture of the head, with the bones of the eyes in the middle. */
+        private Path photographHead(Body body, DrawnAnimal drawn, String name) {
             int eyes = GameDraws.passes(drawn, GameDraws::isGlow).getFirst();
             AABB box = null;
             for (Vec3 corner : drawn.corners(eyes)) {
@@ -544,24 +598,7 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
             this.scene.look(
                     AABB.ofSize(
                             middle, width, width * WINDOW.height() / WINDOW.width(), width / 4));
-            String name = "f24_light_eyes_" + body.name().toLowerCase(Locale.ROOT);
-            Path picture = this.scene.picture(name);
-            PictureSheet.beside(
-                    picture,
-                    name + "_beside",
-                    PictureSheet.mockUp(picture, approvedFile),
-                    Pictures.read(picture));
-        }
-
-        void aTriceratopsHasNoShiningEyes() {
-            this.scene.look(Body.TRICERATOPS.sideView(StillAnimalScene.SPOT, 1));
-            UUID id = this.scene.spawn(Body.TRICERATOPS, 1, StillAnimalScene.SPOT);
-            awaitLight(head(id), MIDNIGHT_LIGHT);
-            // As long as the eyes of another species may take to come.
-            for (DrawnAnimal drawn : GameDraws.ofAnimal(this.context, id, 10 * WATCHED_FRAMES)) {
-                require(glows(drawn) == 0, "The eyes of a Triceratops shine");
-            }
-            this.scene.discard(id);
+            return this.scene.picture(name);
         }
 
         // The glow marks.

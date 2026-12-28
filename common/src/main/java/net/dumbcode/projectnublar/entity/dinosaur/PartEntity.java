@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import java.util.function.Predicate;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -214,6 +215,13 @@ public abstract class PartEntity extends Entity {
     public void setParent(Entity entity) {
         this.parent = entity;
         this.entityData.set(PARENT_ID, entity.getId());
+    }
+
+    /** Returns the parent's name, so that a look at any place of the animal names the animal. */
+    @Override
+    public Component getName() {
+        Entity owner = this.getParent();
+        return owner == null ? super.getName() : owner.getName();
     }
 
     @Override

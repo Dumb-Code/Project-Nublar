@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.effect.BlockBreakBurst;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
@@ -20,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -92,6 +94,22 @@ public class MachineBlock extends BaseEntityBlock {
     /** The message that names the part a player must place first; its argument is the part. */
     public static final String PART_FIRST_KEY = "message.projectnublar.machine.part_first";
 
+    /** The message for two parts that can both go on now; its arguments are the parts. */
+    public static final String TWO_PARTS_KEY = "message.projectnublar.machine.two_parts";
+
+    /** The message for three parts that can all go on now; its arguments are the parts. */
+    public static final String THREE_PARTS_KEY = "message.projectnublar.machine.three_parts";
+
+    /**
+     * Added to the language key of a part's item: its name without the machine's ("Nest"), for the
+     * messages above. They show at a machine, and three full names are wider than a small screen.
+     */
+    public static final String SHORT_NAME_SUFFIX = ".short";
+
+    /** The message for each count of parts. No build has four that can go on at once. */
+    private static final List<String> PART_KEYS =
+            List.of(PART_FIRST_KEY, TWO_PARTS_KEY, THREE_PARTS_KEY);
+
     /**
      * Gives the registered master block of a machine name, so the codec of this block type
      * writes only the name.
@@ -103,6 +121,10 @@ public class MachineBlock extends BaseEntityBlock {
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     private final MachineDefinition definition;
+
+    /** What each part needs, by part index. Never changed. */
+    private final int[] requiresMasks;
+
     private final MachineShapes shapes;
     private final Supplier<? extends MachineRegistration<?>> registration;
 
@@ -118,6 +140,7 @@ public class MachineBlock extends BaseEntityBlock {
             Supplier<? extends MachineRegistration<?>> registration) {
         super(properties);
         this.definition = Objects.requireNonNull(definition, "definition");
+        this.requiresMasks = definition.requiresMasks();
         this.shapes = Objects.requireNonNull(shapes, "shapes");
         this.registration = Objects.requireNonNull(registration, "registration");
         this.registerDefaultState(this.stateDefinition.any()
@@ -279,7 +302,8 @@ public class MachineBlock extends BaseEntityBlock {
      * machine's menu. The base part always passes, because its item places a new machine. On an
      * unfinished machine the main hand also passes when the off hand holds a part of this machine
      * that can go on now ({@link MachineAssembly#canPlace}), so the off hand gets its turn; any
-     * other use shows the first missing part above the hotbar and ends the use (D461). On a
+     * other use names above the hotbar what to place next ({@link #partFirstMessage(int, int)}),
+     * as the hover box does, and ends the use (D461). On a
      * finished machine an upgrade that an upgrade slot takes goes in, the slot's old upgrade goes
      * back to the player, and the use ends; else a stack that the machine's own hook takes
      * ({@code MachineBlockEntity.useHeldItem}) ends the use; any other stack asks for the
@@ -320,8 +344,8 @@ public class MachineBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
-            sendPartFirst(player, MachineAssembly.firstMissing(masterState.getValue(PARTS),
-                    this.definition.fullPartsMask()));
+            player.sendOverlayMessage(
+                    partFirstMessage(masterState.getValue(PARTS), heldPart(player)));
         }
         return InteractionResult.SUCCESS;
     }
@@ -368,9 +392,30 @@ public class MachineBlock extends BaseEntityBlock {
 
     /** Returns true when the stack is a part item of this machine that can go on now. */
     private boolean canPlaceNow(ItemStack stack, BlockState masterState) {
+        return stack.getItem() instanceof MachinePartItem item
+                && item.machine() == this
+                && MachineAssembly.canPlace(
+                        masterState.getValue(PARTS), item.part(), this.requiresMasks[item.part()]);
+    }
+
+    /**
+     * Returns the index of the part of this machine that a player holds in the main hand, else in
+     * the off hand, or {@link MachineAssembly#NO_PART}.
+     */
+    public int heldPart(Player player) {
+        int inMainHand = partOf(player.getMainHandItem());
+        return inMainHand == MachineAssembly.NO_PART ? partOf(player.getOffhandItem()) : inMainHand;
+    }
+
+    private int partOf(ItemStack stack) {
         return stack.getItem() instanceof MachinePartItem item && item.machine() == this
-                && MachineAssembly.canPlace(masterState.getValue(PARTS), item.part(),
-                        this.definition.parts().get(item.part()).requiresMask());
+                ? item.part()
+                : MachineAssembly.NO_PART;
+    }
+
+    /** As {@link MachineAssembly#nextToward}, with the needs of this machine's parts. */
+    public int nextToward(int placed, int heldPart) {
+        return MachineAssembly.nextToward(placed, heldPart, this.requiresMasks);
     }
 
     private boolean isAssembled(BlockState masterState) {
@@ -389,16 +434,6 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Shows "Add the &lt;part&gt; first" above the player's hotbar.
-     *
-     * @param player the player
-     * @param part   the index of the part to name
-     */
-    void sendPartFirst(Player player, int part) {
-        player.sendOverlayMessage(partFirstMessage(part));
-    }
-
-    /**
      * Clears the text above the hotbar of the player whose part finished the machine, so an "Add
      * the &lt;part&gt; first" message stays no longer than its reason. On the server only; a
      * player with no connection (a GameTest's mock player) or none at all gets nothing.
@@ -412,16 +447,51 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Returns "Add the &lt;part&gt; first" for a part: the action-bar message of a refused use
-     * and the state line of an unfinished machine's hover box.
+     * Names the part to place next on this machine: the action-bar message of a refused use and the
+     * state line of an unfinished machine's hover box ({@link #partFirstMessage(int, int, int[],
+     * IntFunction)}).
      *
-     * @param part the index of the part to name
+     * @param placed the machine's placed parts, with at least one missing
+     * @param heldPart the part that the player holds, or {@link MachineAssembly#NO_PART}
      * @return the message
      */
-    MutableComponent partFirstMessage(int part) {
-        MachinePartItem item = registration().partItems().get(part).get();
-        return Component.translatable(PART_FIRST_KEY,
-                Component.translatable(item.getDescriptionId()));
+    MutableComponent partFirstMessage(int placed, int heldPart) {
+        return partFirstMessage(
+                placed,
+                heldPart,
+                this.requiresMasks,
+                index -> registration().partItems().get(index).get());
+    }
+
+    /**
+     * Names the part to place next on an unfinished build, the same for a refused use and for the
+     * hover box. For a held part it is the next one on the way to it ({@link
+     * MachineAssembly#nextToward}), and for a held part that is placed already the first missing
+     * one: "Add the A first". With no part in a hand it is each part that can go on now: "Add the
+     * A, B or C".
+     *
+     * @param placed the placed parts, with at least one missing
+     * @param heldPart the part that the player holds, or {@link MachineAssembly#NO_PART}
+     * @param requiresMasks for each part of the build, the parts that it needs
+     * @param partItem gives the item of a part, whose short name the message shows
+     * @return the message
+     */
+    public static MutableComponent partFirstMessage(
+            int placed, int heldPart, int[] requiresMasks, IntFunction<? extends Item> partItem) {
+        int named = MachineAssembly.placeableMask(placed, requiresMasks);
+        if (heldPart != MachineAssembly.NO_PART) {
+            int next = MachineAssembly.nextToward(placed, heldPart, requiresMasks);
+            named = next == MachineAssembly.NO_PART ? Integer.lowestOneBit(named) : 1 << next;
+        }
+        List<Component> names = new ArrayList<>(PART_KEYS.size());
+        for (int part = 0; part < requiresMasks.length; part++) {
+            if ((named & (1 << part)) != 0) {
+                names.add(
+                        Component.translatable(
+                                partItem.apply(part).getDescriptionId() + SHORT_NAME_SUFFIX));
+            }
+        }
+        return Component.translatable(PART_KEYS.get(names.size() - 1), names.toArray());
     }
 
     /**

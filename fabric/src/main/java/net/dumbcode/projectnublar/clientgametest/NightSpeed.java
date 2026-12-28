@@ -28,7 +28,7 @@ final class NightSpeed {
     private static final int VIEWS = 20;
 
     /** The road has a kerb here: the light of the flat views ends before it. */
-    private static final int KERB_Z = 150;
+    static final int KERB_Z = 150;
 
     private final VehicleScene scene;
     private final VehicleKind kind;
@@ -143,7 +143,7 @@ final class NightSpeed {
     }
 
     /** Returns the pixel of a place on the screen, which goes from −1 to 1. */
-    private static int pixel(double place, int size) {
+    static int pixel(double place, int size) {
         return (int) ((Math.clamp(place, -1, 1) + 1) / 2 * size);
     }
 

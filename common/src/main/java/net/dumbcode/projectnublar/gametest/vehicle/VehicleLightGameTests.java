@@ -4,6 +4,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLights;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
@@ -31,6 +32,9 @@ public final class VehicleLightGameTests {
 
     /** The level takes the new sky one tick later, and a vehicle looks once in 20 ticks. */
     private static final int SETTLE_TICKS = 25;
+
+    /** For so many ticks another vehicle is watched while a driver uses his lights key. */
+    private static final int KEY_TEST_TICKS = 100;
 
     private VehicleLightGameTests() {
         throw new AssertionError("No instances");
@@ -133,6 +137,78 @@ public final class VehicleLightGameTests {
                         SETTLE_TICKS,
                         () -> assertLights(helper, jeep, false, "after the new driver's key"))
                 .thenSucceed();
+    }
+
+    /**
+     * The driver of a Jeep presses the lights key twice, 8 blocks behind another Jeep. Nothing that
+     * the server tells about the other one changes: not with nobody in it, and with a driver in it
+     * its lights follow the dark and his own hand only.
+     */
+    public static void theLightKeyOfOneVehicleChangesNoBitOfAnother(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE.north(4), 0.0F);
+        VehicleEntity other = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE.south(4), 0.0F);
+        setTime(helper, MIDNIGHT);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
+        VehicleActionPayload key =
+                new VehicleActionPayload(jeep.getId(), VehicleActionPayload.LIGHTS);
+        int[] before = new int[3];
+        int[] tick = {0};
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertLights(helper, jeep, true, "of the first Jeep at night");
+                            assertLights(helper, other, false, "of the empty Jeep");
+                            before[0] = other.flags();
+                            before[1] = other.parts();
+                            before[2] = other.paint();
+                        })
+                .thenExecuteFor(
+                        KEY_TEST_TICKS,
+                        () -> {
+                            pressTwice(helper, jeep, key, driver, tick[0]++);
+                            String when = " of the empty Jeep in tick " + tick[0];
+                            helper.assertValueEqual(other.flags(), before[0], "the bits" + when);
+                            helper.assertValueEqual(other.parts(), before[1], "the parts" + when);
+                            helper.assertValueEqual(other.paint(), before[2], "the paint" + when);
+                        })
+                .thenExecute(() -> {
+                    VehicleTestRig.mockDriver(helper, other);
+                    tick[0] = 0;
+                })
+                .thenExecuteAfter(
+                        2, () -> assertLights(helper, other, true, "of the Jeep with a new driver"))
+                .thenExecuteFor(
+                        KEY_TEST_TICKS,
+                        () -> {
+                            pressTwice(helper, jeep, key, driver, tick[0]++);
+                            assertLights(helper, other, true, "of the other Jeep, driven at night");
+                        })
+                .thenExecute(() -> {
+                    VehicleLights.toggle(other);
+                    tick[0] = 0;
+                })
+                .thenExecuteFor(
+                        KEY_TEST_TICKS,
+                        () -> {
+                            pressTwice(helper, jeep, key, driver, tick[0]++);
+                            assertLights(helper, other, false, "that the other driver put out");
+                        })
+                .thenSucceed();
+    }
+
+    /** Presses the lights key after a tenth and after a half of the time. */
+    private static void pressTwice(
+            GameTestHelper helper,
+            VehicleEntity jeep,
+            VehicleActionPayload key,
+            ServerPlayer driver,
+            int tick) {
+        if (tick == KEY_TEST_TICKS / 10 || tick == KEY_TEST_TICKS / 2) {
+            boolean before = jeep.flag(VehicleEntity.LIGHTS);
+            key.handle(driver);
+            assertLights(helper, jeep, !before, "of the first Jeep after its key");
+        }
     }
 
     public static void brakingSetsTheBrakeBit(GameTestHelper helper) {

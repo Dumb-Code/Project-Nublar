@@ -10,9 +10,7 @@ import java.util.function.Consumer;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
-import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.item.GeneratorPartItem;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
@@ -23,7 +21,6 @@ import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.BreakerRule;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -287,10 +284,10 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
     /** Tells the player which part to add before using or painting the generator. */
     public void sendPartFirst(Player player) {
         if (level instanceof ServerLevel) {
-            GeneratorPartItem.sendPartFirst(
-                    player,
-                    getBlockState().getValue(AdvancedGeneratorBlock.PARTS),
-                    AdvancedGeneratorParts.FULL_MASK);
+            player.sendOverlayMessage(
+                    GeneratorPartItem.partFirstMessage(
+                            getBlockState().getValue(AdvancedGeneratorBlock.PARTS),
+                            GeneratorPartItem.heldPart(player)));
         }
     }
 
@@ -575,22 +572,26 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        addHoverLines(lines, gameTime, MachineAssembly.NO_PART);
+    }
+
+    @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime, int heldPart) {
         var state = getBlockState();
         if (AdvancedGeneratorBlock.isComplete(state)) {
             super.addHoverLines(lines, gameTime);
             return;
         }
-        int missing =
-                MachineAssembly.firstMissing(
-                        state.getValue(AdvancedGeneratorBlock.PARTS),
-                        AdvancedGeneratorParts.FULL_MASK);
-        var needed = ItemInit.ADVANCED_GENERATOR_PARTS.get(missing).get();
         lines.accept(state.getBlock().getName());
         lines.accept(
-                Component.translatable(
-                                MachineBlock.PART_FIRST_KEY,
-                                Component.translatable(needed.getDescriptionId()))
+                GeneratorPartItem.partFirstMessage(
+                                state.getValue(AdvancedGeneratorBlock.PARTS), heldPart)
                         .withColor(FAULT_COLOUR));
+    }
+
+    @Override
+    public int heldPart(Player viewer) {
+        return GeneratorPartItem.heldPart(viewer);
     }
 
     @Override

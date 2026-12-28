@@ -2,6 +2,9 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -21,6 +24,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -54,6 +58,15 @@ public final class LivingSwimmerGameTests {
      * The next check for a watch comes 200 ticks and a quarter of 201 after one with a low roll.
      */
     private static final int WATCH_CHECK_TICKS = 251;
+
+    /** A current takes a swimmer this far in one tick, in blocks. */
+    private static final double DRIFT_BLOCKS = 0.05;
+
+    /** An animal that needs not stand still eats or drinks well before this. */
+    private static final int DRIFT_TICKS = 12;
+
+    /** After the first bite of a meal with no clip, and before the second one. */
+    private static final int AFTER_A_BITE_TICKS = 60;
 
     /** Under the chance of a watch, 0.3, and not 0, with which vanilla would roll for ever. */
     private static final RandomSource LOW_ROLLS =
@@ -184,6 +197,91 @@ public final class LivingSwimmerGameTests {
     private static void assertHunts(GameTestHelper helper, Dinosaur hunter) {
         helper.assertTrue(
                 BrainUtil.hasMemory(hunter, MemoryModuleTypeInit.HUNTING.get()), "it hunts not");
+    }
+
+    // Food and water on a swim.
+
+    /** The wheat floats beside it, and one piece takes 60 ticks. */
+    public static void aSwimmerThatGetsTiredInItsMealKeepsItAndGoesToTheBank(
+            GameTestHelper helper) {
+        leavesForTheBank(
+                helper,
+                swimmer -> {
+                    ItemEntity food =
+                            placeFood(helper, new Vec3(MIDDLE + 2, FLOOR_Y - 0.3, MIDDLE + 0.5));
+                    float full = DinoNeedsUtils.getMaxHunger(swimmer);
+                    DinoNeedsUtils.setCurrentHunger(swimmer, 0.3F * full);
+                    DinoNeedsUtils.updateHungryFlag(swimmer);
+                    BrainUtil.setMemory(
+                            swimmer, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+                },
+                Dinosaur::isEating,
+                DinoNeedsUtils::getCurrentHunger);
+    }
+
+    /** It drinks where it swims. Two rounds of its drink would fill the bar. */
+    public static void aSwimmerThatGetsTiredInItsDrinkKeepsItAndGoesToTheBank(
+            GameTestHelper helper) {
+        leavesForTheBank(
+                helper,
+                swimmer -> {
+                    TestSwimmer.makeThirsty(swimmer, swimmer.blockPosition());
+                    float full = DinoNeedsUtils.getMaxThirst(swimmer);
+                    DinoNeedsUtils.setCurrentThirst(swimmer, 0.05F * full);
+                },
+                Dinosaur::isDrinking,
+                DinoNeedsUtils::getCurrentThirst);
+    }
+
+    /**
+     * A current takes the animal along until its meal or its drink begins.
+     *
+     * @param makeNeedy makes it want what is beside it
+     * @param isAtIt whether it eats, or drinks
+     * @param bar what it has in that need
+     */
+    private static void leavesForTheBank(
+            GameTestHelper helper,
+            Consumer<Dinosaur> makeNeedy,
+            Predicate<Dinosaur> isAtIt,
+            ToDoubleFunction<Dinosaur> bar) {
+        LandPathGameTests.setMorning(helper);
+        SwimLake lake = SwimLake.pit(helper, 9, POND_LAST, 1, 22, DEEP);
+        Dinosaur swimmer = lake.dinosaur(EntityInit.GALLIMIMUS.get(), 1, MIDDLE, MIDDLE);
+        lake.removeOtherFood(swimmer);
+        double[] before = new double[1];
+        Runnable assertKeepsIt =
+                () -> helper.assertTrue(bar.applyAsDouble(swimmer) > before[0], "it got nothing");
+        helper.startSequence()
+                .thenWaitUntil(() -> lake.assertMode(swimmer, Mode.SWIM))
+                .thenExecute(() -> {
+                    makeNeedy.accept(swimmer);
+                    before[0] = bar.applyAsDouble(swimmer);
+                    helper.onEachTick(() ->
+                            helper.assertFalse(
+                                    swimmer.seeksBank() && isAtIt.test(swimmer),
+                                    "it eats or drinks on its way to the bank"));
+                })
+                .thenExecuteFor(
+                        DRIFT_TICKS,
+                        () -> swimmer.setPos(swimmer.position().add(DRIFT_BLOCKS, 0, 0)))
+                .thenExecute(
+                        () -> helper.assertTrue(isAtIt.test(swimmer), "the current holds it off"))
+                .thenExecuteAfter(
+                        AFTER_A_BITE_TICKS,
+                        () -> {
+                            helper.assertTrue(isAtIt.test(swimmer), "it ended too early");
+                            lake.setStamina(swimmer, TIRED_SHARE);
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(swimmer.seeksBank(), "it does not look"))
+                .thenExecute(assertKeepsIt)
+                .thenWaitUntil(() -> lake.assertOnBank(swimmer))
+                .thenExecute(() -> {
+                    assertKeepsIt.run();
+                    lake.removeOtherFood(swimmer);
+                    lake.end(swimmer);
+                })
+                .thenSucceed();
     }
 
     // The rest after a swim.

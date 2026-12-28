@@ -3,12 +3,17 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.Collections;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -22,12 +27,15 @@ import net.minecraft.world.phys.Vec3;
  * GameTests of fence power and of the light of a powered post. The power test strings a six-block
  * Low Security run between two posts with a creative player's Wire Spool and feeds the first post
  * from a Creative Generator. The light tests read every post state, and a Low Security post beside
- * a Creative Generator. The tests use the herd arena template and {@code minecraft:default}; {@code
- * GameTestInit} registers them, and {@code ModGameTestProvider} writes their test instances.
+ * a Creative Generator. These tests use the herd arena template and {@code minecraft:default}. The
+ * test with a starving animal needs a growth clock environment of its own, because the animal sees
+ * 35 blocks far. {@code GameTestInit} registers the tests, and {@code ModGameTestProvider} writes
+ * their test instances.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 100 for {@code
  * farpoststayspoweredwhenthebottomrowiscut} (20 + 40 ticks), 20 for {@code
- * onlythepoweredtopofapostgiveslight}, 60 for {@code apoweredpostlightstheairbesideitstop}.
+ * onlythepoweredtopofapostgiveslight}, 60 for {@code apoweredpostlightstheairbesideitstop}, 1,300
+ * for {@code astarvinganimaldoesnotbreakafence} (2 + 1,200 ticks).
  */
 public final class FenceGameTests {
     /** The arena floor is template y=0; blocks stand at y=1. */
@@ -47,6 +55,12 @@ public final class FenceGameTests {
 
     /** Longer than a full far post lasts on its own charge: 350 FE at 10 FE per tick. */
     private static final int AFTER_CUT_TICKS = 40;
+
+    /** How long a starving animal stands beside a fence. */
+    private static final int STARVING_TICKS = 1_200;
+
+    /** From the middle of a wire to an animal beside it: near enough to break the wire. */
+    private static final double BESIDE_WIRE = 1.1;
 
     /** The light of the top block of a powered Low Security post. */
     private static final int LOW_SECURITY_LIGHT = 10;
@@ -92,6 +106,43 @@ public final class FenceGameTests {
                 .thenExecuteFor(
                         AFTER_CUT_TICKS,
                         () -> assertPostPowered(helper, FAR_POST, "after the bottom-row cut"))
+                .thenSucceed();
+    }
+
+    /**
+     * A Velociraptor with an empty hunger bar stands at the wires of a fence with no power, and
+     * sees a cow behind them.
+     */
+    public static void aStarvingAnimalDoesNotBreakAFence(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        BlockPos wire = TargetGameTests.WIRE_POS;
+        TargetGameTests.placeElectricFence(helper);
+        CompoundTag whole = TargetGameTests.saveWire(helper);
+        helper.spawnWithNoFreeWill(EntityTypes.COW, wire.east(5)).setNoAi(true);
+        Dinosaur animal =
+                GrowthGameTests.spawn(
+                        helper, EntityInit.VELOCIRAPTOR.get(), TargetGameTests.HUNTER_POS, 1);
+        animal.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(wire)).add(-BESIDE_WIRE, 0, 0));
+        animal.setNoAi(false);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            TargetGameTests.stopWalking(animal);
+                            DinoNeedsUtils.setCurrentHunger(animal, 0);
+                        })
+                .thenExecuteFor(
+                        STARVING_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    animal.isAlive() && DinoNeedsUtils.starving(animal),
+                                    "the animal does not starve");
+                            TargetGameTests.assertNoWishToBreakAFence(helper, animal);
+                        })
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                TargetGameTests.saveWire(helper).equals(whole),
+                                "the fence is broken"))
                 .thenSucceed();
     }
 

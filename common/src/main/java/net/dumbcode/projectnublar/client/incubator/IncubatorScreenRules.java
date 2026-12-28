@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Queue;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
@@ -102,31 +104,54 @@ final class IncubatorScreenRules {
     }
 
     /**
-     * Returns what the square under a held or dragged egg shows.
+     * Returns the square under a held or dragged egg and the chip that says the same. It makes no
+     * object, because the screen asks in each frame.
      *
+     * @param held what the player has on the cursor
+     * @param dragging whether the player drags an egg of the bed; the cursor is empty then
      * @param overPane whether the pointer is over the bed pane
      * @param usable whether an egg's marker can have its centre at the pointer
      * @param fits whether the egg fits between the other eggs there
-     * @param placesTaken the egg places with a stack, without the one of a dragged egg
+     * @param placesTaken the egg places with a stack
      */
-    static Cue cue(boolean overPane, boolean usable, boolean fits, int placesTaken) {
-        if (!overPane) {
-            return Cue.NONE;
+    static Answer answer(
+            IncubatorState state,
+            Held held,
+            boolean dragging,
+            boolean overPane,
+            boolean usable,
+            boolean fits,
+            int placesTaken) {
+        boolean hasRoom = usable && fits;
+        if (dragging) {
+            // A dragged egg has its place already, so a full bed does not stop it.
+            return overPane && !hasRoom
+                    ? Answer.of(Cue.FULL, Chip.NO_ROOM)
+                    : Answer.of(overPane ? Cue.OK : Cue.NONE, chip(state));
         }
-        return usable && fits && placesTaken < EGG_PLACES ? Cue.OK : Cue.FULL;
+        return switch (held) {
+            case NOTHING -> Answer.of(Cue.NONE, chip(state));
+            case CAN_INCUBATE -> {
+                if (placesTaken >= EGG_PLACES) {
+                    yield refusal(overPane, Chip.BED_FULL);
+                }
+                yield overPane && !hasRoom
+                        ? Answer.of(Cue.FULL, Chip.NO_ROOM)
+                        : Answer.of(overPane ? Cue.OK : Cue.NONE, Chip.PLACE_EGG);
+            }
+            case ALREADY_INCUBATED -> refusal(overPane, Chip.ALREADY_INCUBATED);
+            case DEAD -> refusal(overPane, Chip.DEAD_EGG);
+            case UNKNOWN -> refusal(overPane, Chip.UNKNOWN_EGG);
+        };
+    }
+
+    private static Answer refusal(boolean overPane, Chip reason) {
+        return Answer.of(overPane ? Cue.FULL : Cue.NONE, reason);
     }
 
     // The chip and the messages.
 
-    /**
-     * Returns the chip of the state, or the answer to an unincubated egg on the cursor.
-     *
-     * @param placesTaken the egg places with a stack
-     */
-    static Chip chip(IncubatorState state, boolean holdsEgg, int placesTaken) {
-        if (holdsEgg) {
-            return placesTaken < EGG_PLACES ? Chip.PLACE_EGG : Chip.BED_FULL;
-        }
+    private static Chip chip(IncubatorState state) {
         return switch (state) {
             case EMPTY -> Chip.EMPTY;
             case ADD_EGG -> Chip.ADD_EGG;
@@ -213,7 +238,11 @@ final class IncubatorScreenRules {
         NO_POWER(MachineIssue.NO_POWER.translationKey(), Look.FAULT),
         EGG_DIED(KEY + "chip.egg_died", Look.FAULT),
         PLACE_EGG(KEY + "chip.place_egg", Look.OK),
-        BED_FULL(KEY + "chip.bed_full", Look.WARN);
+        BED_FULL(KEY + "chip.bed_full", Look.WARN),
+        NO_ROOM(KEY + "chip.no_room", Look.WARN),
+        ALREADY_INCUBATED(KEY + "chip.already_incubated", Look.FAULT),
+        DEAD_EGG(KEY + "chip.dead_egg", Look.FAULT),
+        UNKNOWN_EGG(KEY + "chip.unknown_egg", Look.FAULT);
 
         private final String key;
         private final Look look;
@@ -233,6 +262,20 @@ final class IncubatorScreenRules {
         }
     }
 
+    /** What the player has on the cursor. */
+    enum Held {
+        /** No egg. */
+        NOTHING,
+        /** An unincubated egg that the bed takes. */
+        CAN_INCUBATE,
+        /** An incubated egg. */
+        ALREADY_INCUBATED,
+        /** A Cracked Artificial Egg. */
+        DEAD,
+        /** An unincubated egg with no valid genome or of an unknown species. */
+        UNKNOWN
+    }
+
     /** The square under a held or dragged egg. */
     enum Cue {
         /** The egg can go here. */
@@ -241,6 +284,27 @@ final class IncubatorScreenRules {
         FULL,
         /** The pointer is not over the bed. */
         NONE
+    }
+
+    /** The square and the chip of one moment. There is one object for each pair. */
+    record Answer(Cue cue, Chip chip) {
+        private static final Map<Cue, Map<Chip, Answer>> ANSWERS = all();
+
+        private static Map<Cue, Map<Chip, Answer>> all() {
+            Map<Cue, Map<Chip, Answer>> answers = new EnumMap<>(Cue.class);
+            for (Cue cue : Cue.values()) {
+                Map<Chip, Answer> ofCue = new EnumMap<>(Chip.class);
+                for (Chip chip : Chip.values()) {
+                    ofCue.put(chip, new Answer(cue, chip));
+                }
+                answers.put(cue, ofCue);
+            }
+            return answers;
+        }
+
+        private static Answer of(Cue cue, Chip chip) {
+            return ANSWERS.get(cue).get(chip);
+        }
     }
 
     /**

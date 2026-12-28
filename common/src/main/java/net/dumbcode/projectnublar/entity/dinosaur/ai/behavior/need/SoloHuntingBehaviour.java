@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
+import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -36,9 +37,9 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
     protected MemoryModuleType<? extends LivingEntity> priorityTargetMemory = MemoryModuleType.NEAREST_ATTACKABLE;
 
     /**
-     * Makes a hunt with its rule for a target. The rule must refuse a target behind a fence unless the hunter
-     * starves, as {@code Dinosaur.isHuntTarget} does: this behaviour does not ask for the fence a
-     * second time, and it does not ask the rule again for the prey that it picked.
+     * Makes a hunt with its rule for a target. The rule must refuse a target behind a fence, as
+     * {@code Dinosaur.isHuntTarget} does: this behaviour does not ask for the fence, and it does not
+     * ask the rule again for the prey that it picked.
      *
      * @param canAttackPredicate whether a visible animal may become the prey
      */
@@ -113,23 +114,20 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
         return !level.getEntitiesOfClass(ItemEntity.class, range, hunter::canTargetFoodItem).isEmpty();
     }
 
-    /**
-     * Starts the hunt. Only here the hunter gets the wish to break a fence, or loses an old one: a
-     * hunt that does not start must leave none.
-     */
+    /** Starts the hunt, also for the pack. No hunt gives the wish to break a fence. */
     @Override
     protected void start(E entity) {
-        // The predicate allows prey behind a fence only to a starving hunter, so no other one walks
-        // the line again.
-        if (DinoNeedsUtils.starving(entity)
-                && !DinoNeedsUtils.isTargetInsideEnclosure(this.toTarget, entity)) {
-            BrainUtil.setMemory(entity, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
-        } else {
-            BrainUtil.clearMemory(entity, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
-        }
-        BrainUtil.setTargetOfEntity(entity, this.toTarget);
-        entity.setHuntTarget(this.toTarget);
+        LivingEntity prey = this.toTarget;
         this.toTarget = null;
-        BrainUtil.clearMemory(entity, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        hunt(entity, prey);
+        if (entity instanceof CarnivoreDinosaur hunter) {
+            hunter.packFor(prey).forEach(mate -> hunt(mate, prey));
+        }
+    }
+
+    private static void hunt(Dinosaur hunter, LivingEntity prey) {
+        BrainUtil.setTargetOfEntity(hunter, prey);
+        hunter.setHuntTarget(prey);
+        BrainUtil.clearMemory(hunter, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
     }
 }

@@ -114,11 +114,11 @@ import org.jetbrains.annotations.Nullable;
  * wall.</li>
  * </ul>
  *
- * <p>In the default world, 37 to 43 of the 100 chunks show a fossil or Amber Ore beside air. The
- * fossil count stays within 3% of F1.4c, and the amber count within 10% of 127. F1.14 (P18) doubled
- * the chance of an amber vein. The first run after it counted 127 here, where F1.4c had 52, and
- * 1.16 amber blocks per chunk over the six worlds that have ore. A hundred chunks hold only about
- * 50 veins, so this one world is not exactly twice the old one.
+ * <p>In the default world, 25 to 29 of the 100 chunks show a fossil or Amber Ore beside air. The
+ * fossil count stays within 3% of 392, and the amber count within 10% of 86. F1.15 (M5) took 35% of
+ * the fossil veins and 20% of the amber veins away; before it this world had 584 and 127. A hundred
+ * chunks hold only a few dozen amber veins, so this one world is not exactly four fifths of the old
+ * one.
  */
 public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
     // GUESS: the plan asks for "a fixed seed" and names none; any fixed number serves.
@@ -147,12 +147,12 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     /** One second for anything that would fall or flow back into the pocket to show itself. */
     private static final int POCKET_SETTLE_TICKS = 20;
     private static final int MAX_LISTED_VIOLATIONS = 20;
-    private static final int MIN_CHUNKS_SHOWING_ORE = 37;
-    private static final int MAX_CHUNKS_SHOWING_ORE = 43;
-    // F1.4c totals for the same 100 chunks of the default world.
-    private static final int FOSSIL_BLOCK_BASELINE = 584;
-    /** Measured on 2026-12-24, after F1.14 doubled the chance of a vein (P18). */
-    private static final int AMBER_BLOCK_BASELINE = 127;
+    private static final int MIN_CHUNKS_SHOWING_ORE = 25;
+    private static final int MAX_CHUNKS_SHOWING_ORE = 29;
+    /** Measured on 2026-12-28, with the vein chances of config version 4. */
+    private static final int FOSSIL_BLOCK_BASELINE = 392;
+    /** Measured in the same run. */
+    private static final int AMBER_BLOCK_BASELINE = 86;
     private static final int FOSSIL_TOLERANCE_PERCENT = 3;
     private static final int AMBER_TOLERANCE_PERCENT = 10;
     /** The most cave exposures of each ore kept as camera candidates. */

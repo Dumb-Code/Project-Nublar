@@ -2,12 +2,17 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -78,6 +83,9 @@ public final class CarcassChoiceGameTests {
 
     /** Forty animals over 20 ticks are two for each tick. The first tick has those of two. */
     private static final int MOST_SEARCHES_PER_TICK = 4;
+
+    /** From the graze spot of a pack follower to its carcass. */
+    private static final int BLOCKS_FROM_SPOT = 8;
 
     /** Under a third of its stamina a swimmer wants a bank. */
     private static final float TIRED_SHARE = 0.3F;
@@ -196,7 +204,114 @@ public final class CarcassChoiceGameTests {
                 .thenSucceed();
     }
 
+    // After a hit.
+
+    /** Without its meal it would hunt the pig, which it sees. */
+    public static void aHitHunterGoesBackToItsCarcassAndNotToAPig(GameTestHelper helper) {
+        CarcassGameTests.prepareMeatEaters(helper);
+        Pig pig = helper.spawn(EntityTypes.PIG, GrowthGameTests.MIDDLE.east(4));
+        pig.setNoAi(true);
+        eatsOnAfterAHit(
+                helper,
+                raptor -> {
+                    helper.assertTrue(sees(raptor, pig), "the raptor does not see the pig");
+                    helper.assertTrue(raptor.canTarget(pig), "a raptor never hunts a pig");
+                });
+    }
+
+    /** Without its meal it would lie down. */
+    public static void aHitTiredHunterGoesBackToItsCarcassBeforeItRests(GameTestHelper helper) {
+        CarcassGameTests.prepareMeatEaters(helper);
+        eatsOnAfterAHit(
+                helper,
+                raptor -> {
+                    DinoNeedsUtils.setCurrentStamina(raptor, TIRED_STAMINA);
+                    BrainUtil.setMemory(raptor, MemoryModuleTypeInit.IS_TIRED.get(), true);
+                });
+    }
+
+    /**
+     * A raptor beside a carcass of two shares is hit after the first one, when it is still hungry.
+     * It neither hunts nor lies down before it took the second one.
+     *
+     * @param beforeHit checks or sets what else the raptor could do
+     */
+    private static void eatsOnAfterAHit(GameTestHelper helper, Consumer<Dinosaur> beforeHit) {
+        CarcassEntity carcass = carcassAt(helper, GrowthGameTests.MIDDLE);
+        Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        CarcassGameTests.makeHungry(raptor, HUNGRY);
+        raptor.setNoAi(false);
+        helper.onEachTick(() -> {
+            if (carcass.pool() > 0) {
+                helper.assertTrue(
+                        BrainUtil.getTargetOfEntity(raptor) == null && raptor.huntTarget() == null,
+                        "the raptor hunts before it ate all");
+                helper.assertFalse(isDown(raptor), "the raptor lies down before it ate all");
+            }
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(carcass.pool() < FULL_POOL, "no bite"))
+                .thenExecute(() -> {
+                    beforeHit.accept(raptor);
+                    raptor.hurtServer(helper.getLevel(), raptor.damageSources().generic(), 1);
+                    helper.assertTrue(raptor.isInterrupted(), "the raptor does not flinch");
+                    helper.assertTrue(DinoNeedsUtils.isHungry(raptor), "one share is enough");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(carcass.pool() == 0, "it eats no more"))
+                .thenExecute(() -> CarcassGameTests.clear(helper))
+                .thenSucceed();
+    }
+
     // The way to the meat.
+
+    /**
+     * The follower of a pack of two holds a graze spot, and a carcass comes to lie 8 blocks from
+     * it. In the ticks in which the follower comes to a stand at the meat, the pack must not call
+     * it back to its spot.
+     */
+    public static void aPackFollowerEatsFarFromItsGrazeSpot(GameTestHelper helper) {
+        CarcassGameTests.prepareMeatEaters(helper);
+        List<Dinosaur> pack =
+                List.of(
+                        GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1),
+                        GrowthGameTests.spawn(
+                                helper,
+                                EntityInit.VELOCIRAPTOR.get(),
+                                GrowthGameTests.MIDDLE.south(3),
+                                1));
+        for (Dinosaur raptor : pack) {
+            new JoinGroup<Dinosaur>()
+                    .tryStart(helper.getLevel(), raptor, helper.getLevel().getGameTime());
+            raptor.setNoAi(false);
+        }
+        DinoGroup group = HerdGameTests.herdOf(pack);
+        helper.assertTrue(group != null, "the two are no pack");
+        group.pinGraze(true);
+        Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
+        Dinosaur follower = leader == pack.get(0) ? pack.get(1) : pack.get(0);
+        CarcassEntity[] carcass = new CarcassEntity[1];
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertFalse(
+                                Double.isNaN(group.spotX(follower.getUUID())), "it has no spot"))
+                .thenExecute(() -> {
+                    helper.assertTrue(GroupManager.groupOf(follower) == group, "it left its pack");
+                    carcass[0] = carcassAt(helper, awayFromSpot(helper, group, follower));
+                    CarcassGameTests.makeHungry(follower, HUNGRY);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(carcass[0].pool() < FULL_POOL, "no bite"))
+                .thenExecute(() -> CarcassGameTests.clear(helper))
+                .thenSucceed();
+    }
+
+    /** A place {@link #BLOCKS_FROM_SPOT} from the graze spot, on the side with more room. */
+    private static BlockPos awayFromSpot(
+            GameTestHelper helper, DinoGroup group, Dinosaur follower) {
+        UUID id = follower.getUUID();
+        Vec3 spot = helper.relativeVec(new Vec3(group.spotX(id), follower.getY(), group.spotZ(id)));
+        int side = spot.x < GrowthGameTests.MIDDLE.getX() ? BLOCKS_FROM_SPOT : -BLOCKS_FROM_SPOT;
+        return BlockPos.containing(spot.x + side, GrowthGameTests.MIDDLE.getY(), spot.z);
+    }
 
     /**
      * The barrier goes from one side wall of the arena to the other, so there is no way round it.

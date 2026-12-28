@@ -165,7 +165,7 @@ public final class HealingGameTests {
     }
 
     /** {@code record} with another {@code stats.health_regen_ticks_per_half_heart}. */
-    private static SpeciesData withRate(SpeciesData record, Optional<Integer> ticks) {
+    static SpeciesData withRate(SpeciesData record, Optional<Integer> ticks) {
         SpeciesData.Stats stats = record.stats();
         return new SpeciesData(
                 record.entityType(),

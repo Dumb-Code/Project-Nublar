@@ -64,13 +64,11 @@ public final class MovementGait {
     /** A body speeds up while it is faster than its average ({@link #SMOOTHING}) by this factor. */
     private static final double SPEEDING_UP_FACTOR = 1.1D;
     /**
-     * A gait plays at least this many ticks before it changes. It must stay longer than the movement controller's
-     * transition ticks ({@link DinoAnimator#MOVEMENT_TRANSITION_TICKS}, 5), for two reasons. A walk or run eases in
-     * over those ticks ({@link DinoAnimator#playGait}, Task 56), and during the ease-in GeckoLib blends a stop or a
-     * switch from the clip's first frame, not from the pose shown: a change inside the ease-in jumps. And a stop blends
-     * the legs to rest over the same ticks (Task 53); a walk that starts during that blend blends in from rest, not
-     * from the pose shown. A leg clip that follows a {@link LegClock} knows the pose shown, so a walk from a stand may
-     * ease in for longer than the hold ({@link Stance#blendTicks}).
+     * A gait plays at least this many ticks before it changes. It is longer than the movement
+     * controller's transition ticks ({@link DinoAnimator#MOVEMENT_TRANSITION_TICKS}, 5), so a
+     * change of gait is over before the next one begins. Only a walk from a stand eases in for
+     * longer ({@link Stance#blendTicks}). A change inside a blend goes on from the pose shown
+     * ({@link RestartableAnimationController}).
      */
     public static final int HOLD_TICKS = 8;
     /**

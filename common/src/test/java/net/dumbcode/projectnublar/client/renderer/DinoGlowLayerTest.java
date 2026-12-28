@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.renderer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
@@ -17,12 +16,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.GlowRig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
@@ -89,22 +90,26 @@ class DinoGlowLayerTest {
         assertEquals(5, lightAtHead(12, 9, 5, Blocks.OAK_LEAVES.defaultBlockState()));
     }
 
-    /** Its file has no eyeshine block, so its eyes stay dark in the deepest cave. */
     @Test
-    void aTriceratopsNeverHasEyeshine() throws IOException {
+    void everySpeciesHasEyeshine() throws IOException {
         GlowRig rig = new GlowRig();
-        assertTrue(DinoGlowLayer.eyesShine(1, false, false, 0));
+        for (String species :
+                List.of(
+                        "tyrannosaurus_rex",
+                        "velociraptor",
+                        "dilophosaurus",
+                        "gallimimus",
+                        "triceratops",
+                        "brachiosaurus")) {
+            for (Gender sex : Gender.values()) {
+                boolean isMaleRex = species.equals("tyrannosaurus_rex") && sex == Gender.MALE;
+                String model = isMaleRex ? "tyrannosaurus_rex_male" : species;
+                GlowMasks.Pass eyes =
+                        rig.shippedEyeshine(species, model, sex, shippedShine(species));
 
-        for (Gender sex : Gender.values()) {
-            assertNull(
-                    rig.shippedEyeshine(
-                            "triceratops", "triceratops", sex, shippedShine("triceratops")));
-            assertNotNull(
-                    rig.shippedEyeshine(
-                            "tyrannosaurus_rex",
-                            sex == Gender.MALE ? "tyrannosaurus_rex_male" : "tyrannosaurus_rex",
-                            sex,
-                            shippedShine("tyrannosaurus_rex")));
+                assertNotNull(eyes, species + ", " + sex);
+                assertFalse(eyes.bones().isBad(), species + ", " + sex);
+            }
         }
     }
 

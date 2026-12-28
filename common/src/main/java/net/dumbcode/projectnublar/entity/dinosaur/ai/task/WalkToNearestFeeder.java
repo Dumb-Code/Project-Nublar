@@ -39,9 +39,9 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
             .hasMemory(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
 
     /** An animal that is held back trembles by up to 0.1 blocks; one that walks leaves a spot of this radius. */
-    private static final double STILL_BLOCKS = 0.25;
+    static final double STILL_BLOCKS = 0.25;
     /** A walk is held back when the animal stays on one spot this long. */
-    private static final int STILL_TICKS = 20;
+    static final int STILL_TICKS = 20;
 
     protected BiPredicate<E, BlockPos> predicate = (entity, block) -> true;
     protected BiFunction<E, BlockPos, Float> speedMod = (owner, pos) -> 1f;

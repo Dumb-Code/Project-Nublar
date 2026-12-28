@@ -67,6 +67,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -267,6 +268,10 @@ public class ModLangProvider extends LanguageProvider {
         add("gui.projectnublar.incubator.chip.egg_died", "Egg died");
         add("gui.projectnublar.incubator.chip.place_egg", "Place egg");
         add("gui.projectnublar.incubator.chip.bed_full", "Bed full");
+        add("gui.projectnublar.incubator.chip.no_room", "No room here");
+        add("gui.projectnublar.incubator.chip.already_incubated", "Already incubated");
+        add("gui.projectnublar.incubator.chip.dead_egg", "Dead egg");
+        add("gui.projectnublar.incubator.chip.unknown_egg", "Unknown egg");
         add("gui.projectnublar.incubator.message.plant_matter", "+%s plant matter");
         add("gui.projectnublar.incubator.message.egg_ready", "Egg ready");
         add("gui.projectnublar.incubator.tooltip.bulb.empty",
@@ -414,6 +419,7 @@ public class ModLangProvider extends LanguageProvider {
         ).forEach(this::itemLang);
         addSpawnEggs();
         addMachineFramework();
+        addPartNames();
         addDebugTools();
         addCarriedPigment();
         addSequencer();
@@ -455,7 +461,7 @@ public class ModLangProvider extends LanguageProvider {
         add("itemGroup.projectnublar.vehicles", "Project Nublar: Vehicles");
         addEntityType(VehicleInit.JEEP, "Jeep");
         addEntityType(VehicleInit.TRUCK, "FMTV Truck");
-        addEntityType(VehicleInit.SECTION, "Vehicle Section");
+        addEntityType(VehicleInit.SECTION, "Vehicle");
         addItem(VehicleInit.WHEEL, "Vehicle Wheel");
         addItem(VehicleInit.SEATS, "Vehicle Seats");
         addItem(VehicleInit.JEEP_BODY, "Jeep Body");
@@ -678,6 +684,10 @@ public class ModLangProvider extends LanguageProvider {
             addBlock(entry, "Fossil Processor");
             return;
         }
+        if (entry.get() == BlockInit.SEQUENCER.partBlock().get()) {
+            addBlock(entry, "Sequencer");
+            return;
+        }
         if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
             addBlock(entry, "Amber Ore");
             return;
@@ -725,6 +735,10 @@ public class ModLangProvider extends LanguageProvider {
         }
         if (entry.getId().equals(EntityInit.EGG_SHELL.getId())) {
             addEntityType(entry, "Egg Shell");
+            return;
+        }
+        if (entry.getId().equals(EntityInit.DINOSAUR_PART.getId())) {
+            addEntityType(entry, "Dinosaur");
             return;
         }
         String fullName = FULL_SPECIES_NAMES.get(entry.getId().getPath());
@@ -981,19 +995,40 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerMachine.SYNTHESIS_TASK_KEY, "Synthesis");
     }
 
+    /** What to add next to an unfinished build, with the short name of each part: "Nest". */
+    private void addPartNames() {
+        add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
+        add(MachineBlock.TWO_PARTS_KEY, "Add the %s or %s");
+        add(MachineBlock.THREE_PARTS_KEY, "Add the %s, %s or %s");
+        for (MachineRegistration<?> machine : List.of(BlockInit.PROCESSOR_MACHINE,
+                BlockInit.SEQUENCER, BlockInit.EGG_PRINTER, BlockInit.INCUBATOR,
+                TestMachineInit.MACHINE)) {
+            String machineName = machine.definition().name() + "_";
+            machine.partItems().forEach(item -> addPartName(item.get(), machineName));
+        }
+        ItemInit.ADVANCED_GENERATOR_PARTS.forEach(
+                item -> addPartName(item.get(), "advanced_generator_"));
+    }
+
+    private void addPartName(Item item, String machineName) {
+        String key = item.getDescriptionId();
+        String part = key.substring(key.indexOf(machineName) + machineName.length());
+        add(key + MachineBlock.SHORT_NAME_SUFFIX, Arrays.stream(part.split("_"))
+                .map(StringUtils::capitalize).collect(Collectors.joining(" ")));
+    }
+
     /**
-     * The shared machine framework's texts: the "add the part first" message, the names of the
-     * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
+     * The shared machine framework's texts: the names of the GameTest-only test machine's blocks
+     * and part items, the netherite tank upgrade's name, the
      * seven machine issues, the machine screen texts (status bar, progress label), the hover box
      * texts, the status panel's task line with the test machine's task name, the status
      * display key with its category, the names of the test machine's creative pair and the
      * answers of the machine tester commands.
      */
     private void addMachineFramework() {
-        add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
         MachineRegistration<?> testMachine = TestMachineInit.MACHINE;
         addBlock(testMachine.block(), "Test Machine");
-        addBlock(testMachine.partBlock(), "Test Machine Part");
+        addBlock(testMachine.partBlock(), "Test Machine");
         addItem(testMachine.partItems().get(TestMachine.BASE), "Test Machine Base");
         addItem(testMachine.partItems().get(TestMachine.TOP), "Test Machine Top");
         itemLang(ItemInit.NETHERITE_TANK_UPGRADE);
@@ -1019,6 +1054,7 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");
+        add(StatusDisplay.TASK_FAILED_KEY, "%s died");
         add(TestMachineBlockEntity.TASK_NAME_KEY, "Make stone");
         add(MachineKeys.TOGGLE_STATUS_DISPLAY_NAME, "Toggle status display");
         add(MachineKeys.CATEGORY_NAME, "Project Nublar");

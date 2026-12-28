@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.cache.GeckoLibResources;
+import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 
 import java.util.Arrays;
@@ -20,6 +21,10 @@ import java.util.function.Function;
  * every frame, but not every file defines them. When GeckoLib cannot find a name it prints "Unable to find animation"
  * to stdout (no logger level silences it) and retries on the next frame, so the log grows by hundreds of thousands
  * of lines. The predicate now asks this class first and does not request a missing animation.
+ *
+ * <p>A clip that moves no bone counts as missing: three clips of the Triceratops file are empty. A
+ * clip with bones and no length is a real one, such as the idle of the Gallimimus, which is a
+ * formula.
  *
  * <p>Render path (fix P10): each action state has an {@link AnimationChoice} candidate list. {@link #available}
  * gives the candidate indices the model's file has, cached per model and state, and {@link #raw} one shared
@@ -98,13 +103,24 @@ public final class DinoAnimationAvailability {
         }
         int[] known = file.indices[choice.ordinal()];
         if (known == null) {
-            known = choice.availableIndices(name -> baked.getAnimation(name) != null);
+            known = inFile(baked, choice);
             file.indices[choice.ordinal()] = known;
             if (known.length == 0) {
                 RenderNotices.once(RenderNotices.Reason.MISSING_CLIP, choice + " in " + file.file);
             }
         }
         return known;
+    }
+
+    /**
+     * The candidate indices of {@code choice} with a clip in this file that moves a bone, in
+     * candidate order.
+     */
+    public static int[] inFile(BakedAnimations file, AnimationChoice choice) {
+        return choice.availableIndices(name -> {
+            Animation clip = file.getAnimation(name);
+            return clip != null && clip.boneAnimations().length > 0;
+        });
     }
 
     /**

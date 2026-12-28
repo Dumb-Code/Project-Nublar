@@ -5,10 +5,12 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEgg;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Egg;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Species;
@@ -16,10 +18,12 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
+import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -58,6 +62,13 @@ import org.joml.Matrix4f;
  *   <li>{@code f114_p45_horn_01} to {@code _60}: a Triceratops egg in each tick of its hatching.
  *       While the egg is closed, no horn and no other part of the baby comes through the shell.
  *       Then the baby grows out of the open shell with no jump (F1.14 P45).
+ *   <li>{@code f115_pt05_through_end_<tick>_side} and {@code _front}: a lying Velociraptor egg, as
+ *       in {@code lying-egg/shots/velociraptor-A.png} of the F1.15 pages. The ticks 017, 029, 039
+ *       and 060 are its frames "Push", "Break", "Exit" and "Standing": the whole cap rolls away to
+ *       the right, and the baby walks out along the floor.
+ *   <li>{@code f115_pt05_over_rim_<tick>_side} and {@code _front}: a lying Triceratops egg, as in
+ *       {@code triceratops-B.png}: the upper parts of the cap fall to both sides, and the baby
+ *       steps over the rim of the lower one.
  * </ul>
  */
 public final class PlacedEggOpeningClientGameTest implements FabricClientGameTest {
@@ -84,6 +95,16 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
     /** Less than the wall of the shell is thick. */
     private static final double SHELL_TOLERANCE = 0.01;
 
+    /** The frames "Push", "Break", "Exit" and "Standing" of the page {@code lying-egg}. */
+    private static final List<Integer> PAGE_TICKS = List.of(17, 29, 39, 60);
+
+    /** Where the pieces and the baby of a lying egg are, with its top to the north. */
+    private static final AABB LYING_ROOM =
+            new AABB(SPOT.add(-0.6, 0, -1.15), SPOT.add(0.6, 0.6, 0.45));
+
+    /** No shell is longer. */
+    private static final double MOST_HALF_LENGTH = 0.32;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -101,6 +122,8 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                         opening(scene, species);
                     }
                     everyTick(scene);
+                    lying(scene, Species.VELOCIRAPTOR, LyingEgg.Opening.THROUGH_END);
+                    lying(scene, Species.TRICERATOPS, LyingEgg.Opening.OVER_RIM);
                 }
             }
         }
@@ -141,14 +164,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
         scene.look(opening.shown(), opening.view());
         List<Matrix4f> closed = poses(scene, opening);
         for (int shown : SHOWN_TICKS) {
-            // A frozen frame draws the tick after the game time.
-            stepTo(scene, opening, Math.max(0, shown - 1));
-            scene.world.getServer().runOnServer(server -> opening.check(server.overworld(), shown));
-            scene.context.runOnClient(client -> {
-                opening.check(client.level, shown);
-                ClientTime.set(client.level, opening.start() + Math.max(0, shown - 1));
-                checkClimb(client, opening, shown);
-            });
+            showTick(scene, opening, shown);
             String name = "f19_p19_%s_%03d".formatted(species.id().getPath(), shown);
             ClientGameTestScreenshots.requireEntityInView(scene.context, opening.baby(), name);
             scene.picture(name);
@@ -174,6 +190,76 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                     opening.onlyBaby(server.overworld());
                 });
         scene.clear();
+    }
+
+    /** Goes on to the frozen frame that draws this tick of the opening. */
+    private static void showTick(EggScene scene, Opening opening, int shown) {
+        // A frozen frame draws the tick after the game time.
+        stepTo(scene, opening, Math.max(0, shown - 1));
+        scene.world.getServer().runOnServer(server -> opening.check(server.overworld(), shown));
+        scene.context.runOnClient(client -> {
+            opening.check(client.level, shown);
+            ClientTime.set(client.level, opening.start() + Math.max(0, shown - 1));
+            checkClimb(client, opening, shown);
+        });
+    }
+
+    /**
+     * PT5: one lying egg opens this way, with the two cameras of the page. At first the whole baby
+     * is in the shell, and at the end it stands on the floor ahead of the egg.
+     */
+    private static void lying(EggScene scene, Species species, LyingEgg.Opening way) {
+        Egg egg =
+                LyingEggScenes.lay(
+                        scene,
+                        species,
+                        SPOT,
+                        Direction.getYRot(Direction.NORTH),
+                        (level, stack) -> EggTestSupport.idWithOpening(level, stack, way));
+        scene.context.waitTicks(LyingEggScenes.SETTLE_TICKS);
+        scene.freeze();
+        scene.setStage(List.of(egg), 0, REST_TICKS);
+        AABB shell =
+                scene.faces(List.of(egg))
+                        .getFirst()
+                        .box(egg.sprite("shell"))
+                        .inflate(SHELL_TOLERANCE);
+        scene.hatch(egg);
+        Opening opening = scene.onServer(level -> Opening.start(level, egg));
+        BakedSkins.await(scene.context, opening.baby());
+        List<Matrix4f> closed = poses(scene, opening);
+        showTick(scene, opening, 1);
+        AABB first = drawnBaby(scene, opening);
+        require(
+                shell.minmax(first).equals(shell),
+                "The baby " + first + " starts outside its lying shell " + shell);
+
+        for (int shown : PAGE_TICKS) {
+            String name = "f115_pt05_%s_%03d".formatted(way.name().toLowerCase(Locale.ROOT), shown);
+            showTick(scene, opening, shown);
+            showLying(scene, opening, LyingEggScenes.SIDE, name + "_side");
+            showLying(scene, opening, LyingEggScenes.FRONT, name + "_front");
+        }
+        requireMoved(closed, poses(scene, opening));
+        AABB last = drawnBaby(scene, opening);
+        require(
+                last.maxZ < -MOST_HALF_LENGTH && Math.abs(last.minY) < SHELL_TOLERANCE,
+                "The baby does not stand on the floor ahead of its egg: " + last);
+        scene.clear();
+    }
+
+    private static void showLying(EggScene scene, Opening opening, Vec3 view, String name) {
+        scene.look(LYING_ROOM, view);
+        ClientGameTestScreenshots.requireEntityInView(scene.context, opening.baby(), name);
+        scene.picture(name);
+    }
+
+    /** Returns the box round the drawn baby, relative to the place of its egg. */
+    private static AABB drawnBaby(EggScene scene, Opening opening) {
+        return scene.context.computeOnClient(client -> {
+            Dinosaur baby = EggScene.dinosaur(client.level, opening.baby());
+            return DrawnAnimal.of(client, baby, 1).box(baby.position().subtract(SPOT));
+        });
     }
 
     /** P45: the horns of a baby Triceratops stay in the egg until its cap is off. */

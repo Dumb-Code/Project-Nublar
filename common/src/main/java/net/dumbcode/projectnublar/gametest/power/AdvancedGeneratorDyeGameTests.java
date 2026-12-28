@@ -219,8 +219,8 @@ public final class AdvancedGeneratorDyeGameTests {
                 () -> tool(machine, 15, Items.DYE.pick(DyeColor.RED), 2));
         assertColour(machine, DyeColor.LIME);
         machine.addPart(machine.core().getBlockPos(), ItemInit.ADVANCED_GENERATOR_HOUSING.get());
-        machine.assertPartFirst(
-                ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
+        machine.assertHint(
+                AdvancedGeneratorFixtures.parts(31).subList(2, 5),
                 () -> tool(machine, 15, Items.WET_SPONGE, 2));
         assertColour(machine, DyeColor.LIME);
         helper.succeed();

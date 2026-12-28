@@ -29,6 +29,9 @@ import org.junit.jupiter.api.io.TempDir;
 /** Version changes before the loader has a chance to discard an old setting. */
 class ConfigMigrationTest {
     private static final String AMBER = "fossils.ore_rarity.amber";
+    private static final String SINGLE_ORE = "fossils.ore_rarity.single_ore";
+    private static final String SMALL_CLUSTER = "fossils.ore_rarity.small_cluster";
+    private static final String SKELETON_CLUSTER = "fossils.ore_rarity.skeleton_cluster";
     private static final Step SECOND =
             new Step(
                     2,
@@ -39,11 +42,55 @@ class ConfigMigrationTest {
     @TempDir Path root;
 
     @Test
-    void theAmberDefaultMovesAnUntouchedFileToTwiceTheRate() {
+    void anUntouchedV1FileGoesThroughBothAmberSteps() {
         CommentedConfig file = versionOne();
         file.set(AMBER, 0.2625);
-        assertEquals(List.of(AMBER + " = 0.2625 -> 0.525"), ConfigMigration.COMMON.migrate(file));
-        assertEquals(0.525, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(
+                List.of(AMBER + " = 0.2625 -> 0.525", AMBER + " = 0.525 -> 0.42"),
+                ConfigMigration.COMMON.migrate(file));
+        assertEquals(0.42, (double) file.get(AMBER), 1.0E-9);
+    }
+
+    @Test
+    void anUntouchedV3FileGetsTheFourNewDefaults() {
+        CommentedConfig file = version(3);
+        setOldOreRates(file);
+        assertEquals(4, ConfigMigration.COMMON.migrate(file).size());
+        assertEquals(1.03545, (double) file.get(SINGLE_ORE), 1.0E-9);
+        assertEquals(0.51415, (double) file.get(SMALL_CLUSTER), 1.0E-9);
+        assertEquals(0.25675, (double) file.get(SKELETON_CLUSTER), 1.0E-9);
+        assertEquals(0.42, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(4, file.getInt("config_version"));
+    }
+
+    @Test
+    void anOwnersValueStays() {
+        CommentedConfig file = version(3);
+        setOldOreRates(file);
+        file.set(SMALL_CLUSTER, 0.8);
+        file.set(AMBER, 0.0);
+        assertEquals(2, ConfigMigration.COMMON.migrate(file).size());
+        assertEquals(0.8, (double) file.get(SMALL_CLUSTER), 1.0E-9);
+        assertEquals(0.0, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(1.03545, (double) file.get(SINGLE_ORE), 1.0E-9);
+    }
+
+    @Test
+    void aV2FileGoesThroughBothSteps() {
+        CommentedConfig file = version(2);
+        setOldOreRates(file);
+        setOldGeneratorSettings(file);
+        assertEquals(7, ConfigMigration.COMMON.migrate(file).size());
+        assertAdvancedGeneratorSettings(file);
+        assertEquals(0.42, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(4, file.getInt("config_version"));
+    }
+
+    private static void setOldOreRates(CommentedConfig file) {
+        file.set(SINGLE_ORE, 1.593);
+        file.set(SMALL_CLUSTER, 0.791);
+        file.set(SKELETON_CLUSTER, 0.395);
+        file.set(AMBER, 0.525);
     }
 
     @Test
@@ -52,18 +99,18 @@ class ConfigMigrationTest {
         file.set(AMBER, 0.26);
         assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
         assertEquals(0.26, (double) file.get(AMBER), 1.0E-9);
-        assertEquals(3, file.getInt("config_version"));
+        assertEquals(4, file.getInt("config_version"));
     }
 
     @Test
-    void aFileWithNoVersionAndAFileOfVersion1BothEndAtVersion3() {
+    void aFileWithNoVersionAndAFileOfVersion1BothEndAtVersion4() {
         for (var migration :
                 List.of(ConfigMigration.COMMON, ConfigMigration.SERVER, ConfigMigration.CLIENT)) {
             for (var file : List.of(CommentedConfig.inMemory(), versionOne())) {
                 file.set(AMBER, 0.2625);
                 migration.migrate(file);
-                assertEquals(3, file.getInt("config_version"));
-                double expected = migration == ConfigMigration.COMMON ? 0.525 : 0.2625;
+                assertEquals(4, file.getInt("config_version"));
+                double expected = migration == ConfigMigration.COMMON ? 0.42 : 0.2625;
                 assertEquals(expected, (double) file.get(AMBER), 1.0E-9);
             }
         }
@@ -79,18 +126,21 @@ class ConfigMigrationTest {
             setOldGeneratorSettings(file);
 
             assertEquals(3, ConfigMigration.COMMON.migrate(file).size());
-            assertEquals(3, file.getInt("config_version"));
+            assertEquals(4, file.getInt("config_version"));
             assertAdvancedGeneratorSettings(file);
         }
     }
 
     @Test
-    void aFileOfVersion3IsNotTouched() throws IOException {
+    void aV4FileIsNotTouched() throws IOException {
         Path file = root.resolve(NublarConfig.COMMON_FILE);
         String current =
                 """
                 # Owner settings
-                config_version = 3
+                config_version = 4
+                [fossils.ore_rarity]
+                single_ore = 1.593
+                amber = 0.525
                 [power]
                 advanced_output_multiplier = 5
                 advanced_fuel_multiplier = 3
@@ -126,15 +176,15 @@ class ConfigMigrationTest {
         CommentedConfig file = versionOne();
         file.set(AMBER, 0.2625);
         setOldGeneratorSettings(file);
-        assertEquals(4, ConfigMigration.COMMON.migrate(file).size());
+        assertEquals(5, ConfigMigration.COMMON.migrate(file).size());
         assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
         assertAdvancedGeneratorSettings(file);
-        assertEquals(0.525, (double) file.get(AMBER), 1.0E-9);
-        assertEquals(3, file.getInt("config_version"));
+        assertEquals(0.42, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(4, file.getInt("config_version"));
     }
 
     @Test
-    void aFileOfVersion2EndsAtVersion3WithTheSameSettings() {
+    void aFileOfVersion2EndsAtVersion4WithTheSameSettings() {
         for (var migration :
                 List.of(ConfigMigration.COMMON, ConfigMigration.SERVER, ConfigMigration.CLIENT)) {
             CommentedConfig file = CommentedConfig.inMemory();
@@ -142,7 +192,7 @@ class ConfigMigrationTest {
             // The old default of version 1 is an owner's own value in version 2.
             file.set(AMBER, 0.2625);
             assertTrue(migration.migrate(file).isEmpty());
-            assertEquals(3, file.getInt("config_version"));
+            assertEquals(4, file.getInt("config_version"));
             assertEquals(0.2625, (double) file.get(AMBER), 1.0E-9);
         }
     }
@@ -434,8 +484,12 @@ class ConfigMigrationTest {
     }
 
     private static CommentedConfig versionOne() {
+        return version(1);
+    }
+
+    private static CommentedConfig version(int version) {
         CommentedConfig file = CommentedConfig.inMemory();
-        file.set("config_version", 1);
+        file.set("config_version", version);
         return file;
     }
 

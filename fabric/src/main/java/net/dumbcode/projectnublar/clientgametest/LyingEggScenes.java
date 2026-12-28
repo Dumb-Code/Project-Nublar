@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LyingEgg;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Egg;
@@ -13,6 +14,7 @@ import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Spe
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -30,9 +32,9 @@ final class LyingEggScenes {
     private static final int TIP_FRAME_TICKS = 8;
 
     /** The page's two cameras: the turn from the way of the top, and the height, in degrees. */
-    private static final Vec3 SIDE = view(77, 12);
+    static final Vec3 SIDE = view(77, 12);
 
-    private static final Vec3 FRONT = view(10, 16);
+    static final Vec3 FRONT = view(10, 16);
 
     /** Where the egg is from its first frame until it lies, with its top to the north. */
     private static final AABB TIP_ROOM =
@@ -46,7 +48,7 @@ final class LyingEggScenes {
             new AABB(CENTRE.add(-0.6, 0, -0.25), CENTRE.add(0.7, 0.65, 0.25));
 
     /** Ticks for a new egg to come to rest. */
-    private static final int SETTLE_TICKS = LyingEgg.TIP_TICKS + 5;
+    static final int SETTLE_TICKS = LyingEgg.TIP_TICKS + 5;
 
     private LyingEggScenes() {
         throw new AssertionError("No LyingEggScenes instances");
@@ -105,19 +107,37 @@ final class LyingEggScenes {
 
     /** Places an egg that will not hatch as a normal click does, with its top to this yaw. */
     private static Egg lay(EggScene scene, Vec3 place, float yaw) {
-        ItemStack stack = SPECIES.stack(GenderChoice.MALE);
+        return lay(
+                scene,
+                SPECIES,
+                place,
+                yaw,
+                (level, stack) -> EggTestSupport.idWithOutcome(level, stack, false));
+    }
+
+    /**
+     * Places an egg as a normal click does.
+     *
+     * @param scene the scene
+     * @param species what the egg holds
+     * @param place the middle of the egg on the floor
+     * @param yaw where its top points to
+     * @param pickId gives the id of the egg, from which its hatch and its opening follow
+     */
+    static Egg lay(
+            EggScene scene,
+            Species species,
+            Vec3 place,
+            float yaw,
+            BiFunction<ServerLevel, ItemStack, UUID> pickId) {
+        ItemStack stack = species.stack(GenderChoice.MALE);
         UUID id =
                 scene.onServer(level ->
                         PlacedEggEntity.place(
-                                        level,
-                                        place,
-                                        stack,
-                                        EggTestSupport.idWithOutcome(level, stack, false),
-                                        yaw,
-                                        null)
+                                        level, place, stack, pickId.apply(level, stack), yaw, null)
                                 .orElseThrow()
                                 .getUUID());
-        return scene.await(id, SPECIES);
+        return scene.await(id, species);
     }
 
     /** Requires the drawn shell on the floor over its place, inside its hitbox. */

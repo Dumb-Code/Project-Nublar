@@ -447,19 +447,20 @@ class ShippedSpeciesFilesTest {
         }
     }
 
-    /** The lead's colours of 2026-12-23; the eyes of the plant eaters stay dark. */
+    /** The colours that the lead picked. */
     @Test
-    void threeSpeciesNameTheirEyeshineColour() throws IOException {
+    void everySpeciesNamesItsEyeshineColour() throws IOException {
         Map<String, Integer> colours = Map.of(
                 "tyrannosaurus_rex", 0xC8F03C,
                 "velociraptor", 0xFFB93C,
-                "dilophosaurus", 0xC8F03C);
+                "dilophosaurus", 0xC8F03C,
+                "gallimimus", 0x96D7FF,
+                "triceratops", 0xFF5A1E,
+                "brachiosaurus", 0x96FFAA);
         for (String name : SPECIES) {
-            Optional<SpeciesData.Eyeshine> eyeshine = species(name).eyeshine();
-            assertEquals(Optional.ofNullable(colours.get(name)),
-                    eyeshine.map(SpeciesData.Eyeshine::colour), name);
-            assertEquals(0.55, eyeshine.map(SpeciesData.Eyeshine::pupil).orElse(0.55), DELTA,
-                    name);
+            SpeciesData.Eyeshine eyeshine = species(name).eyeshine().orElseThrow();
+            assertEquals(colours.get(name), eyeshine.colour(), name);
+            assertEquals(0.55, eyeshine.pupil(), DELTA, name);
         }
     }
 

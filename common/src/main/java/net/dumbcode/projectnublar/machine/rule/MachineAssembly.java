@@ -8,6 +8,9 @@ import java.util.Objects;
  * part that it needs is placed, so parts with the same needs go on in any order.
  */
 public final class MachineAssembly {
+    /** The part index that stands for no part. */
+    public static final int NO_PART = -1;
+
     /** The bits of a parts mask; bit 31 is left out, so a mask of placed parts is never below 0. */
     private static final int MASK_BITS = Integer.SIZE - 1;
 
@@ -38,11 +41,55 @@ public final class MachineAssembly {
      * @param placedMask   the parts that are placed, one bit per part index
      * @param requiresMask the parts that are needed, one bit per part index
      * @return the index of the lowest bit that is set in {@code requiresMask} and clear in
-     *         {@code placedMask}, or -1 when no needed part is missing
+     *         {@code placedMask}, or {@link #NO_PART} when no needed part is missing
      */
     public static int firstMissing(int placedMask, int requiresMask) {
         int missing = requiresMask & ~placedMask;
-        return missing == 0 ? -1 : Integer.numberOfTrailingZeros(missing);
+        return missing == 0 ? NO_PART : Integer.numberOfTrailingZeros(missing);
+    }
+
+    /**
+     * Returns the parts that can go on now ({@link #canPlace}).
+     *
+     * @param placedMask the parts that are placed, one bit per part index
+     * @param requiresMasks for each part of the build, the parts that it needs
+     * @return one bit per part that can go on, 0 when every part is placed
+     */
+    public static int placeableMask(int placedMask, int[] requiresMasks) {
+        int placeable = 0;
+        for (int part = 0; part < requiresMasks.length; part++) {
+            if (canPlace(placedMask, part, requiresMasks[part])) {
+                placeable |= 1 << part;
+            }
+        }
+        return placeable;
+    }
+
+    /**
+     * Returns the part to place next so that a held part can go on: the held part itself when it
+     * fits now, else the lowest missing part on the way to it. That part can always go on now,
+     * because a part needs only parts with a lower index.
+     *
+     * @param placedMask the parts that are placed, one bit per part index
+     * @param heldPart the index of the part that the player holds
+     * @param requiresMasks for each part of the build, the parts that it needs
+     * @return the index of the part to place, or {@link #NO_PART} when the held part is placed
+     *     already
+     * @throws IndexOutOfBoundsException if the build has no part {@code heldPart}
+     */
+    public static int nextToward(int placedMask, int heldPart, int[] requiresMasks) {
+        Objects.checkIndex(heldPart, requiresMasks.length);
+        if ((placedMask & (1 << heldPart)) != 0) {
+            return NO_PART;
+        }
+        int missing = 1 << heldPart;
+        // From the held part down: the needs of a missing part all come later in this loop.
+        for (int part = heldPart; part >= 0; part--) {
+            if ((missing & (1 << part)) != 0) {
+                missing |= requiresMasks[part] & ~placedMask;
+            }
+        }
+        return Integer.numberOfTrailingZeros(missing);
     }
 
     /**

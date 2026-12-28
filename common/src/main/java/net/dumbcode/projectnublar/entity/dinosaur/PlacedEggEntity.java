@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.EggTimeline;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTraceSink;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LyingEgg;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -874,6 +876,10 @@ public final class PlacedEggEntity extends Entity {
         baby.setUUID(result.babyId());
         baby.snapTo(position(), getYRot(), 0);
         baby.prepareHatchling(result.rolled());
+        LyingEggOpening lying = isLying() ? opening() : null;
+        if (lying != null) {
+            baby.snapTo(exitPlace(baby, lying), getYRot(), 0);
+        }
         LabHatchling.onHatch(baby);
         RaisedToAdult.onHatch(baby, placerId);
         baby.setHiddenColours(
@@ -889,7 +895,7 @@ public final class PlacedEggEntity extends Entity {
         } catch (ArithmeticException overflow) {
             log.error("Cannot count hatched dinosaur {} on its drive", baby.getUUID(), overflow);
         }
-        EggShellEntity.open(level, this, baby);
+        EggShellEntity.open(level, this, baby, lying);
         HatchTrace.emit(
                 traceSink,
                 () ->
@@ -903,6 +909,21 @@ public final class PlacedEggEntity extends Entity {
         playEggSound(level, SoundEvents.SNIFFER_EGG_HATCH, EGG_VOLUME);
         sendShellBits(level, BURST_CHIPS);
         return HatchResult.HATCHED;
+    }
+
+    /** Returns how this egg opens where it lies. The way comes from its saved id alone. */
+    private LyingEggOpening opening() {
+        return new LyingEggOpening(LyingEgg.opening(getUUID()), entityData.get(ROLL));
+    }
+
+    /** Returns where the hatchling of a lying egg stands after its crawl: ahead of the top end. */
+    private Vec3 exitPlace(Dinosaur baby, LyingEggOpening lying) {
+        var look = eggAppearance(speciesType, false);
+        EntityDimensions bounds = EggOpening.hatchlingBounds(baby.drawnModel(), baby.modelBounds());
+        float way =
+                lying.exitBlocks(
+                        look.resolvedEggModel(), look.eggScale(), bounds, baby.scaleFactor());
+        return position().add(Vec3.directionFromRotation(0, getYRot()).scale(way));
     }
 
     private HatchResult retry(ServerLevel level) {

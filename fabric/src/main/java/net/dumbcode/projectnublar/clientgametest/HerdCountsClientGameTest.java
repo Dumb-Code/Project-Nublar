@@ -478,11 +478,17 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
                             + outlines
                             + " outlines");
             int lids = 0;
+            int allEyes = 0;
             for (Frame frame :
                     GameDraws.ofSpecies(this.context, one(Body.GALLIMIMUS), 1).getFirst()) {
-                lids += frame.drawn().types().size() - 1;
+                int eyes = GameDraws.passes(frame.drawn(), GameDraws::isGlow).size();
+                allEyes += eyes;
+                lids += frame.drawn().types().size() - 1 - eyes;
             }
             require(lids == RESTING, "The resting Gallimimus draw " + lids + " passes of eyelids");
+            require(
+                    allEyes == HerdCostCases.GALLIMIMUS - RESTING,
+                    "Not only the eyes of the standing Gallimimus shine: " + allEyes);
         }
 
         private RenderGarbage record(HerdLoad load) {

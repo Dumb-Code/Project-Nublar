@@ -225,6 +225,11 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         return (1 << this.parts.size()) - 1;
     }
 
+    /** Returns what each part needs, by part index, in a new array. */
+    public int[] requiresMasks() {
+        return this.parts.stream().mapToInt(MachinePart::requiresMask).toArray();
+    }
+
     /** Builds a {@link MachineDefinition}. A builder can build more than one definition. */
     public static final class Builder {
         private final String name;

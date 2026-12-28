@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -80,6 +81,13 @@ public class VehicleSectionEntity extends Entity {
     /** Returns the vehicle, or null while this side does not know it or when it is gone. */
     public @Nullable VehicleEntity parent() {
         return vehicle == null || vehicle.isRemoved() ? null : vehicle;
+    }
+
+    /** Returns the vehicle's name, so that a look at any place of it names the vehicle. */
+    @Override
+    public Component getName() {
+        VehicleEntity parent = parent();
+        return parent == null ? super.getName() : parent.getName();
     }
 
     /** Returns the index of this section in {@link VehicleSpec#sections}. */

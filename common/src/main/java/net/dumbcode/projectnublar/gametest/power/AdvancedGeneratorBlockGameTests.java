@@ -809,8 +809,9 @@ public final class AdvancedGeneratorBlockGameTests {
         placed.assertPartFirst(housing, () -> checkOffHand(placed, side, breaker, 1, false));
         checkOffHand(placed, CORE, housing, 3, true);
         placed.assertPartFirst(rack, () -> checkOffHand(placed, CORE, housing, 3, false));
-        placed.assertPartFirst(rack, () -> checkOffHand(placed, side, Items.STICK, 3, false));
-        // The breaker can go on before the rack, even though the hint names the rack.
+        placed.assertHint(
+                all.subList(2, 5), () -> checkOffHand(placed, side, Items.STICK, 3, false));
+        // The breaker can go on before the rack: the hint names all three.
         checkOffHand(placed, side, breaker, 11, true);
         helper.succeed();
     }
@@ -852,9 +853,9 @@ public final class AdvancedGeneratorBlockGameTests {
     public static void anUnfinishedGeneratorNamesItsNextPartAtEveryCell(GameTestHelper helper) {
         var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 1);
         var all = parts(31);
-        long chassis = checkMissingPart(placed, all.get(1));
+        long chassis = checkMissingParts(placed, all.subList(1, 2));
         placed.addPart(placed.core().getBlockPos(), all.get(1));
-        long housing = checkMissingPart(placed, all.get(2));
+        long housing = checkMissingParts(placed, all.subList(2, 5));
         helper.assertTrue(chassis != housing, "stale chassis hover key");
         for (Item item : all.subList(2, 5)) {
             placed.addPart(placed.core().getBlockPos(), item);
@@ -866,13 +867,9 @@ public final class AdvancedGeneratorBlockGameTests {
         helper.succeed();
     }
 
-    private static long checkMissingPart(AdvancedGeneratorFixtures placed, Item needed) {
+    private static long checkMissingParts(AdvancedGeneratorFixtures placed, List<Item> needed) {
         var helper = placed.helper();
-        var hint =
-                Component.translatable(
-                                "message.projectnublar.machine.part_first",
-                                Component.translatable(needed.getDescriptionId()))
-                        .withColor(HoverInfoProvider.FAULT_COLOUR);
+        var hint = AdvancedGeneratorFixtures.hint(needed).withColor(HoverInfoProvider.FAULT_COLOUR);
         var name = placed.core().getBlockState().getBlock().getName();
         long key = placed.core().hoverLinesKey(0);
         for (int i = 0; i < 16; i++) {
@@ -882,7 +879,7 @@ public final class AdvancedGeneratorBlockGameTests {
             provider.addHoverLines(lines::add, 0);
             helper.assertValueEqual(lines, List.of(name, hint), "hover at " + pos);
             helper.assertValueEqual(provider.hoverLinesKey(0), key, "hover key at " + pos);
-            placed.assertPartFirst(needed, () -> placed.useAt(pos, Direction.UP));
+            placed.assertHint(needed, () -> placed.useAt(pos, Direction.UP));
         }
         return key;
     }

@@ -25,7 +25,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
 import net.dumbcode.projectnublar.entity.dinosaur.NublarSaveContainer;
 import net.dumbcode.projectnublar.registry.EntityInit;
-import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -37,11 +36,9 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * The list of every key that {@link Dinosaur#saveOwnData} writes (F2.1, BD-34 row G134a), with
@@ -123,7 +120,7 @@ public final class RoundTripCases {
         return Stream.of(genomeAndNeeds(), bodyAndGrowth()).<Case<?>>flatMap(List::stream).toList();
     }
 
-    /** The genome with the hidden colours, the need values and the counts of the days. */
+    /** The genome with the hidden colours, the need values and the times of the needs. */
     private static List<Case<?>> genomeAndNeeds() {
         return List.of(
                 atRoot(
@@ -167,9 +164,7 @@ public final class RoundTripCases {
                 withNoAccessor("day_count", Codec.INT, 7, 0),
                 withNoAccessor(
                         "hunger_times", Codec.LONG.listOf(), List.of(6000L, 9000L), List.of()),
-                withNoAccessor("thirst_times", Codec.LONG.listOf(), List.of(7000L), List.of()),
-                daysWithout("days_without_food", 2, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED),
-                daysWithout("days_without_water", 1, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK));
+                withNoAccessor("thirst_times", Codec.LONG.listOf(), List.of(7000L), List.of()));
     }
 
     /** The size mode, the head and the ids at the root, and every key of the container. */
@@ -493,20 +488,6 @@ public final class RoundTripCases {
                                                 codec.encodeStart(NbtOps.INSTANCE, value)
                                                         .getOrThrow())),
                 animal -> written(animal, key, codec).orElseThrow());
-    }
-
-    /**
-     * A count of days, which is a memory of the brain. The first tick after a load sets the memory;
-     * until then only the save of the loaded animal shows the count.
-     */
-    private static Case<Optional<Integer>> daysWithout(
-            String key, int sample, Supplier<MemoryModuleType<Integer>> memory) {
-        return atRoot(
-                key,
-                List.of(Optional.of(sample)),
-                Optional.empty(),
-                (animal, value) -> BrainUtil.setMemory(animal, memory.get(), value.orElse(null)),
-                animal -> written(animal, key, Codec.INT));
     }
 
     // Saves.

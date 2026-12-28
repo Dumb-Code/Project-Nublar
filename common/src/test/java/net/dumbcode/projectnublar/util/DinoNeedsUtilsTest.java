@@ -1,22 +1,31 @@
 package net.dumbcode.projectnublar.util;
 
+import com.mojang.serialization.JsonOps;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The hunger lines, the size of the bars, the days-without-water count and the diet test. The
- * lead's lines (2026-10-27): an animal wants food below 75 % hunger and stops eating above 90 %,
- * here on a 100-point bar.
+ * The hunger lines, the size of the bars, their steps, the cost of an empty bar and the diet test.
+ * The lead's lines (2026-10-27): an animal wants food below 75 % hunger and stops eating above
+ * 90 %, here on a 100-point bar.
  */
 class DinoNeedsUtilsTest {
 
@@ -24,6 +33,9 @@ class DinoNeedsUtilsTest {
     /** The hunger and the thirst maximum of the six species, each once (lead, 2026-10-12). */
     private static final List<Float> SPECIES_MAXIMA =
             List.of(80F, 27F, 40F, 67F, 160F, 70F, 23F, 35F, 58F, 140F);
+    private static final List<String> SPECIES = List.of("tyrannosaurus_rex", "velociraptor",
+            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
+    private static final double STEP_TOLERANCE = 1.0E-6;
     private static final String BEEF = "item.minecraft.beef";
     private static final String WHEAT = "item.minecraft.wheat";
 
@@ -63,26 +75,6 @@ class DinoNeedsUtilsTest {
     }
 
     @Test
-    void aDrinkStartsTheDaysWithoutWaterAgain() {
-        assertEquals(0, DinoNeedsUtils.daysWithoutWater(2, true));
-        assertEquals(0, DinoNeedsUtils.daysWithoutWater(null, true));
-        assertEquals(1, DinoNeedsUtils.daysWithoutWater(0, false), "the rollover after a drink counts one day");
-        assertEquals(1, DinoNeedsUtils.daysWithoutWater(null, false), "the first rollover counts one day");
-        assertEquals(3, DinoNeedsUtils.daysWithoutWater(2, false));
-    }
-
-    @Test
-    void anAnimalThatDrinksEveryDayLivesPastItsThirdDay() {
-        int maxDaysWithoutWater = 3; // every species' max_days_without_water
-        Integer days = null;
-        for (int day = 1; day <= 10; day++) {
-            days = DinoNeedsUtils.daysWithoutWater(days, false);
-            assertTrue(days < maxDaysWithoutWater, "day " + day + ": below the limit at the rollover");
-            days = DinoNeedsUtils.daysWithoutWater(days, true);
-        }
-    }
-
-    @Test
     void aBarKeepsItsShareOfANewMaximum() {
         float first = DinoNeedsUtils.keepShare(50F, 100F, 27F);
         assertEquals(13.5F, first, "50 of 100 for a Velociraptor");
@@ -112,21 +104,73 @@ class DinoNeedsUtilsTest {
     }
 
     @Test
-    void theStepsOfAWholeBarEndAtExactlyZero() {
-        for (float maximum : SPECIES_MAXIMA) {
-            assertEquals(0F, afterSteps(maximum, 10), "ten steps of a tenth of " + maximum);
-            assertEquals(0F, afterSteps(maximum, 5), "five steps of a fifth of " + maximum);
+    void oneStepTakesATenthOfTheHungerBarAndAFifthOfTheThirstBar() throws IOException {
+        assertSteps("velociraptor", 2.7, 4.6);
+        assertSteps("tyrannosaurus_rex", 8, 14);
+        assertSteps("brachiosaurus", 16, 28);
+    }
+
+    private static void assertSteps(String name, double hunger, double thirst) throws IOException {
+        SpeciesData species = species(name);
+        assertEquals(hunger, hungerStep(species), STEP_TOLERANCE, "the hunger step of " + name);
+        assertEquals(thirst, thirstStep(species), STEP_TOLERANCE, "the thirst step of " + name);
+    }
+
+    /** 5 steps a day: food lasts 2 days, and water 1. */
+    @Test
+    void tenHungerStepsAndFiveThirstStepsEndAtExactlyZero() throws IOException {
+        for (String name : SPECIES) {
+            SpeciesData species = species(name);
+            assertEquals(0F, afterSteps((float) species.stats().hunger(), hungerStep(species), 10),
+                    "the hunger of " + name);
+            assertEquals(0F, afterSteps((float) species.stats().thirst(), thirstStep(species), 5),
+                    "the thirst of " + name);
         }
     }
 
-    /** What is left of a full bar after this many steps, each of an equal part of it. */
-    private static float afterSteps(float maximum, int steps) {
+    private static double hungerStep(SpeciesData species) {
+        SpeciesData.CarriedOver needs = species.carriedOver();
+        return DinoNeedsUtils.needStep(
+                (float) species.stats().hunger(), needs.hungerDrainDays(), needs.eatRatePerDay());
+    }
+
+    private static double thirstStep(SpeciesData species) {
+        SpeciesData.CarriedOver needs = species.carriedOver();
+        return DinoNeedsUtils.needStep(
+                (float) species.stats().thirst(), needs.thirstDrainDays(), needs.drinkRatePerDay());
+    }
+
+    /** What is left of a full bar after this many steps. */
+    private static float afterSteps(float maximum, double step, int steps) {
         float bar = maximum;
-        for (int step = 1; step <= steps; step++) {
-            assertTrue(bar > 0F, "empty before step " + step + " of " + steps);
-            bar = DinoNeedsUtils.changedBar(bar, -maximum / steps, maximum);
+        for (int i = 1; i <= steps; i++) {
+            assertTrue(bar > 0F, "empty before step " + i + " of " + steps);
+            bar = DinoNeedsUtils.changedBar(bar, -step, maximum);
         }
         return bar;
+    }
+
+    private static SpeciesData species(String name) throws IOException {
+        InputStream stream = DinoNeedsUtilsTest.class.getResourceAsStream(
+                "/data/projectnublar/species/" + name + ".json");
+        assertNotNull(stream, name + " species file is not on the test class path");
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            return SpeciesData.CODEC.parse(JsonOps.INSTANCE, GsonHelper.parse(reader)).getOrThrow();
+        }
+    }
+
+    /** Vanilla drops the second of two equal hits in one tick, so the two needs hurt in one hit. */
+    @Test
+    void theHungerHitComesTogetherWithEachSecondThirstHit() {
+        for (long clock = 0; clock < 240; clock++) {
+            int thirst = clock % 40 == 0 ? 1 : 0;
+            int hunger = clock % 80 == 0 ? 1 : 0;
+            assertEquals(thirst, DinoNeedsUtils.emptyBarDamage(clock, false, true), "at " + clock);
+            assertEquals(hunger, DinoNeedsUtils.emptyBarDamage(clock, true, false), "at " + clock);
+            assertEquals(thirst + hunger, DinoNeedsUtils.emptyBarDamage(clock, true, true),
+                    "both at " + clock);
+            assertEquals(0, DinoNeedsUtils.emptyBarDamage(clock, false, false), "fed at " + clock);
+        }
     }
 
     @Test

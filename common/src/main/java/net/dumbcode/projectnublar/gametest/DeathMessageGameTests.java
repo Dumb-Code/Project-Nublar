@@ -1,11 +1,9 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gametest.DebugToolGameTests.KeepingListener;
 import net.dumbcode.projectnublar.registry.EntityInit;
-import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -66,28 +64,6 @@ public final class DeathMessageGameTests {
                 scene -> {
                     scene.kill();
                     scene.assertOwnerGot(List.of());
-                });
-    }
-
-    /**
-     * An animal dies at its last day without food, and its last day without water comes in the same
-     * tick. No damage is recorded, so the message names no cause.
-     */
-    public static void aDeathOfHungerSendsOneMessageToTheOwner(GameTestHelper helper) {
-        check(
-                helper,
-                scene -> {
-                    Dinosaur animal = scene.animal;
-                    animal.setOwner(scene.owner);
-                    Component name = animal.getDisplayName();
-                    SpeciesData.CarriedOver needs = animal.getSpeciesData().carriedOver();
-                    int foodDays = needs.maxDaysWithoutFood();
-                    int waterDays = needs.maxDaysWithoutWater();
-                    DinoNeedsUtils.tickHunger(animal, foodDays, foodDays);
-                    DinoNeedsUtils.tickThirst(animal, waterDays, waterDays);
-                    helper.assertTrue(animal.isDeadOrDying(), "the hunger did not kill it");
-                    scene.assertOwnerGot(
-                            List.of(Component.translatable("death.attack.generic", name)));
                 });
     }
 

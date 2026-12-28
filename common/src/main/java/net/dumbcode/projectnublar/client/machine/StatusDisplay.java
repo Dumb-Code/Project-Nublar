@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity.TaskRow;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -31,13 +32,14 @@ import org.jetbrains.annotations.Nullable;
  * power dot at the left ({@code power_on} while the machine is powered, else {@code power_off};
  * G4), one line per task ("Processing 42 %") with a bar under it ({@code panel_bar_track} and
  * {@code panel_bar_fill}), and the top issue's words in the fault colour under the task lines
- * when one is set. The machine body shows no power symbol (G13, N1).
+ * when one is set. The machine body shows no power symbol (G13, N1). The machine says which tasks
+ * have a row and of which kind ({@link MachineBlockEntity#taskRow}).
  * <p>
  * {@link MachineRenderer} keeps one panel per machine. Each frame that the panel shows
  * ({@link #visible}), it calls {@link #update} while it reads the machine and then
  * {@link #submit}. The panel reads the machine's synced fields at most once per game tick, and
- * builds a line again and measures the panel only when the line's percent or the top issue
- * changes. It draws its sprites as quads from the PNG files
+ * builds a line again and measures the panel only when the line's percent, the kind of its row or
+ * the top issue changes. It draws its sprites as quads from the PNG files
  * ({@code MachineSprites.*_TEXTURE}), because the GUI sprite atlas is not bound in the world
  * (T14). Between two and ten blocks the text keeps its size on screen. The panel scales
  * about its bottom centre and fades over the last quarter of its range.
@@ -50,6 +52,8 @@ import org.jetbrains.annotations.Nullable;
 public final class StatusDisplay {
     /** The language key of a task line: the task's name, then its progress in percent. */
     public static final String TASK_KEY = "gui.projectnublar.status_display.task";
+    /** The language key of the line of a failed task; its argument is the task's name. */
+    public static final String TASK_FAILED_KEY = "gui.projectnublar.status_display.task_failed";
 
     private static final double READABLE_FROM = 2;
     private static final double READABLE_TO = 10;
@@ -116,7 +120,12 @@ public final class StatusDisplay {
     private final WorldNineSlice.QuadSink frameSink = this::frameQuad;
     /** Each task's name; made at the first update. */
     private final @Nullable Component[] taskNames;
-    /** Each task's line; null until the first update. */
+    /** What each task shows; null until the first update. */
+    private final @Nullable TaskRow[] taskRows;
+    /** The tasks that have a row, from the top row down; only the first {@link #rowCount} count. */
+    private final int[] rowTasks;
+    private int rowCount;
+    /** Each task's line; null until the first update and for a task with no row. */
     private final @Nullable FormattedCharSequence[] taskLines;
     /** The percent that each task's line shows. */
     private final int[] linePercents;
@@ -148,6 +157,8 @@ public final class StatusDisplay {
     StatusDisplay(Font font, int taskCount) {
         this.font = Objects.requireNonNull(font, "font");
         this.taskNames = new Component[taskCount];
+        this.taskRows = new TaskRow[taskCount];
+        this.rowTasks = new int[taskCount];
         this.taskLines = new FormattedCharSequence[taskCount];
         this.linePercents = new int[taskCount];
         this.fillPixels = new int[taskCount];
@@ -258,10 +269,10 @@ public final class StatusDisplay {
     }
 
     /**
-     * Takes the machine's synced fields: its power flag, each task's progress and its top issue.
-     * It builds a task's line again only when the line's percent changes, and the issue line only
-     * when the top issue changes; then it measures the panel again. Once per game tick; a later
-     * call in the same tick does nothing.
+     * Takes the machine's synced fields: its power flag, each task's row and progress and its top
+     * issue. It builds a task's line again only when the line's percent or its kind of row changes,
+     * and the issue line only when the top issue changes; then it measures the panel again. Once
+     * per game tick; a later call in the same tick does nothing.
      *
      * @param machine  the machine
      * @param gameTime the client level's game time
@@ -275,13 +286,18 @@ public final class StatusDisplay {
         this.powered = machine.isPowered();
         boolean linesChanged = false;
         for (int i = 0; i < this.taskLines.length; i++) {
-            float fraction = machine.progressFraction(i, gameTime, 0.0F);
+            TaskRow row = machine.taskRow(i);
+            float fraction = switch (row) {
+                case BAR -> machine.progressFraction(i, gameTime, 0.0F);
+                case DONE -> 1.0F;
+                case HIDDEN, FAILED -> 0.0F;
+            };
             this.fillPixels[i] = barPixels(fraction, BAR_WIDTH_PIXELS);
             int percent = (int) (fraction * FULL_PERCENT);
-            if (this.taskLines[i] == null || percent != this.linePercents[i]) {
+            if (row != this.taskRows[i] || percent != this.linePercents[i]) {
+                this.taskRows[i] = row;
                 this.linePercents[i] = percent;
-                this.taskLines[i] = Component.translatable(TASK_KEY, taskName(machine, i),
-                        percent).getVisualOrderText();
+                this.taskLines[i] = taskLine(machine, i, row, percent);
                 linesChanged = true;
             }
         }
@@ -296,10 +312,14 @@ public final class StatusDisplay {
             return false;
         }
         int widest = BAR_WIDTH_PIXELS;
-        for (FormattedCharSequence line : this.taskLines) {
-            widest = Math.max(widest, this.font.width(line));
+        this.rowCount = 0;
+        for (int i = 0; i < this.taskRows.length; i++) {
+            if (this.taskRows[i] != TaskRow.HIDDEN) {
+                this.rowTasks[this.rowCount++] = i;
+                widest = Math.max(widest, this.font.width(this.taskLines[i]));
+            }
         }
-        int contentHeight = this.taskLines.length * ROW_PIXELS;
+        int contentHeight = this.rowCount * ROW_PIXELS;
         if (this.issueLine != null) {
             widest = Math.max(widest, this.font.width(this.issueLine));
             contentHeight += this.font.lineHeight;
@@ -335,6 +355,17 @@ public final class StatusDisplay {
         float scale = scale(master, camera, Math.sqrt(distanceSqr));
         int index = Arrays.binarySearch(boxScales, scale);
         return this.boxes[index >= 0 ? index : Math.min(-index - 1, this.boxes.length - 1)];
+    }
+
+    private @Nullable FormattedCharSequence taskLine(MachineBlockEntity machine, int task,
+            TaskRow row, int percent) {
+        return switch (row) {
+            case HIDDEN -> null;
+            case BAR, DONE -> Component.translatable(TASK_KEY, taskName(machine, task), percent)
+                    .getVisualOrderText();
+            case FAILED -> Component.translatable(TASK_FAILED_KEY, taskName(machine, task))
+                    .getVisualOrderText();
+        };
     }
 
     /** Returns a task's name, which it makes at the first call. */
@@ -399,14 +430,15 @@ public final class StatusDisplay {
         collector.submitCustomGeometry(poseStack, this.fillType, this.fillDrawer);
         collector.submitCustomGeometry(poseStack, this.powered ? this.poweredType
                 : this.unpoweredType, this.dotDrawer);
-        for (int i = 0; i < this.taskLines.length; i++) {
-            submitLine(poseStack, collector, this.taskLines[i], INSET_PIXELS + i * ROW_PIXELS,
-                    this.panelColour);
+        int faultColour = ARGB.color(alpha, HoverInfoProvider.FAULT_COLOUR);
+        for (int row = 0; row < this.rowCount; row++) {
+            int task = this.rowTasks[row];
+            submitLine(poseStack, collector, this.taskLines[task], INSET_PIXELS + row * ROW_PIXELS,
+                    this.taskRows[task] == TaskRow.FAILED ? faultColour : this.panelColour);
         }
         if (this.issueLine != null) {
             submitLine(poseStack, collector, this.issueLine,
-                    INSET_PIXELS + this.taskLines.length * ROW_PIXELS,
-                    ARGB.color(alpha, HoverInfoProvider.FAULT_COLOUR));
+                    INSET_PIXELS + this.rowCount * ROW_PIXELS, faultColour);
         }
         poseStack.popPose();
     }
@@ -433,7 +465,7 @@ public final class StatusDisplay {
     }
 
     /**
-     * Draws each task's bar track, cut in three across its length so that its end columns keep
+     * Draws the bar track of each row, cut in three across its length so that its end columns keep
      * their width; the track is as tall as its source.
      */
     private void drawTracks(PoseStack.Pose pose, VertexConsumer consumer) {
@@ -441,8 +473,8 @@ public final class StatusDisplay {
                 / MachineSprites.PANEL_BAR_TRACK_SOURCE_WIDTH;
         int cap = MachineSprites.PANEL_BAR_TRACK_BORDER;
         float z = -2 * LAYER_STEP;
-        for (int i = 0; i < this.taskLines.length; i++) {
-            float top = barTop(i);
+        for (int row = 0; row < this.rowCount; row++) {
+            float top = barTop(row);
             float bottom = top + MachineSprites.PANEL_BAR_HEIGHT;
             float right = TEXT_X + BAR_WIDTH_PIXELS;
             quad(consumer, pose, TEXT_X, top, TEXT_X + cap, bottom, 0.0F, 0.0F, capU, 1.0F, z);
@@ -453,12 +485,13 @@ public final class StatusDisplay {
         }
     }
 
-    /** Draws each task's fill; the fill sprite is one colour, so a stretch looks like its tile. */
+    /** Draws each row's fill; the fill sprite is one colour, so a stretch looks like its tile. */
     private void drawFills(PoseStack.Pose pose, VertexConsumer consumer) {
-        for (int i = 0; i < this.taskLines.length; i++) {
-            if (this.fillPixels[i] > 0) {
-                float top = barTop(i);
-                quad(consumer, pose, TEXT_X, top, TEXT_X + this.fillPixels[i],
+        for (int row = 0; row < this.rowCount; row++) {
+            int fill = this.fillPixels[this.rowTasks[row]];
+            if (fill > 0) {
+                float top = barTop(row);
+                quad(consumer, pose, TEXT_X, top, TEXT_X + fill,
                         top + MachineSprites.PANEL_BAR_HEIGHT, 0.0F, 0.0F, 1.0F, 1.0F,
                         -LAYER_STEP);
             }
@@ -471,8 +504,8 @@ public final class StatusDisplay {
                 INSET_PIXELS + size, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F);
     }
 
-    private static float barTop(int task) {
-        return INSET_PIXELS + task * ROW_PIXELS + BAR_OFFSET_PIXELS;
+    private static float barTop(int row) {
+        return INSET_PIXELS + row * ROW_PIXELS + BAR_OFFSET_PIXELS;
     }
 
     /**

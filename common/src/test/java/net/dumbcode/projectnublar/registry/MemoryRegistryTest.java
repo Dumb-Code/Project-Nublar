@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test;
 class MemoryRegistryTest {
     /** The 45 types of the 1.20.1 code without the 15 that no code read. */
     @Test
-    void theRegistryHoldsThirtyTypes() {
+    void theRegistryHoldsTwentySixTypes() {
         List<Identifier> ids = registeredIds();
 
-        assertEquals(30, ids.size(), ids.toString());
+        assertEquals(26, ids.size(), ids.toString());
     }
 
     @Test

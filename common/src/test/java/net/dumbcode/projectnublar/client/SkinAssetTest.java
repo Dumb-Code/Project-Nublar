@@ -359,8 +359,8 @@ class SkinAssetTest {
             assertEquals(0, CoverageAudit.strayTexels(surface, mask), asset + " eyeshine");
             masks++;
         }
-        // Two sexes of the Tyrannosaurus, and of two sets each of the other two species.
-        assertEquals(10, masks);
+        // Two sexes of the Tyrannosaurus, and of two sets each of the other five species.
+        assertEquals(22, masks);
     }
 
     /**

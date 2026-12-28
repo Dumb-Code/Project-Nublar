@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.util.WholeNumber;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -161,8 +162,8 @@ public record SpeciesData(
      * an object, or each entry of a list. A record inside a nested record adds its own key to the
      * path, with no list index ({@code look.palettes.offset}). The one list of nested records:
      * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
-     * {@code fossil.biomes} and {@code diet.prey_preferences} are not records, so they are not in
-     * it. Its iteration order is unspecified.
+     * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are not
+     * records, so they are not in it. Its iteration order is unspecified.
      */
     static final Map<String, MapCodec<?>> NESTED_CODECS = Map.ofEntries(
             Map.entry(GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC),
@@ -173,6 +174,7 @@ public record SpeciesData(
             Map.entry(GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY + ".idle", IdleHabits.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants", Variant.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants.model", SkinModel.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants.overrides", SkinProfile.Overrides.MAP_CODEC),
@@ -197,11 +199,11 @@ public record SpeciesData(
      *
      * <p>Basis, the 1.20.1 common values: stats max health 200, attack damage 5, defense 2,
      * energy 200, hunger 100, thirst 100, speed 0.5; {@code carried_over} the values that all six
-     * 1.20.1 species configs share (eat and drink rate 5 per day, 7 days without food, 3 without
-     * water, stamina drain 2 per second, uncomfortable 0.6, rage 0.4, social need 50, taming
-     * trust 100, vision 100, aggression 80, intelligence 10, fertility 100, immunity 10), except
-     * {@code can_form_group} false. The keys of the drink and the meal were not in 1.20.1: a full
-     * thirst bar in 20 seconds, and a stay of 100 to 200 ticks after each.
+     * 1.20.1 species configs share (eat and drink rate 5 per day, stamina drain 2 per second, rage
+     * 0.4, social need 50, taming trust 100, vision 100, aggression 80, intelligence 10, fertility
+     * 100, immunity 10), except {@code can_form_group} false. The other values of the needs are not
+     * those of 1.20.1: hunger from full to empty in 2 days and thirst in 1, uncomfortable 0.75, a
+     * full thirst bar in 20 seconds, and a stay of 100 to 200 ticks after a drink and a meal.
      *
      * <p>Inert placeholders for the other required keys: nothing reads these keys yet, so the
      * values only have to pass the rules. Dominance weights age 0.5, size 0.3, aggression 0.2;
@@ -223,13 +225,13 @@ public record SpeciesData(
                     new YoungSizeRatios(0.08, 0.32), Optional.empty()),
             new Behaviour(ActivityWindow.DIURNAL, List.of(), List.of(), 3000, 50, FleeOrStand.FLEES,
                     5, 1, 1, Optional.empty(), 10, Optional.empty(), Optional.empty(),
-                    Optional.empty(), Senses.DEFAULT),
+                    Optional.empty(), Senses.DEFAULT, IdleHabits.DEFAULT),
             new Diet(Constants.modLoc("none"), Map.of(), List.of(), List.of()),
             new Fossil("cretaceous", Optional.empty(), Optional.empty(), Map.of(), Optional.empty(),
                     Optional.empty()),
             Movement.NONE,
             Look.NONE,
-            new CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, false, 50, 100, 100, 80, 10, 100, 10),
+            new CarriedOver(5.0, 5.0, 2, 1, 2.0, 0.75, 0.4, false, 50, 100, 100, 80, 10, 100, 10),
             Optional.empty(),
             Mouth.NONE,
             BodyProfile.FALLBACK);
@@ -688,6 +690,8 @@ public record SpeciesData(
      * @param viewConeDegrees       {@code view_cone_degrees}
      * @param attackReach           {@code attack_reach}: in blocks, for the hit tick
      * @param senses                the keys of {@link Senses}, flat in this block
+     * @param idle                  {@code idle}: how the animal spends its time while it stands;
+     *                              {@link IdleHabits#DEFAULT} when the key is absent
      */
     public record Behaviour(
             ActivityWindow activityWindow,
@@ -704,7 +708,8 @@ public record SpeciesData(
             Optional<Double> followRange,
             Optional<Double> viewConeDegrees,
             Optional<Double> attackReach,
-            Senses senses) {
+            Senses senses,
+            IdleHabits idle) {
         /** The keys of the {@code behaviour} block. */
         public static final MapCodec<Behaviour> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -737,7 +742,9 @@ public record SpeciesData(
                                 .forGetter(Behaviour::viewConeDegrees),
                         Codec.DOUBLE.optionalFieldOf("attack_reach")
                                 .forGetter(Behaviour::attackReach),
-                        Senses.MAP_CODEC.forGetter(Behaviour::senses)
+                        Senses.MAP_CODEC.forGetter(Behaviour::senses),
+                        IdleHabits.CODEC.optionalFieldOf("idle", IdleHabits.DEFAULT)
+                                .forGetter(Behaviour::idle)
                 ).apply(instance, Behaviour::new));
 
         /** The {@code behaviour} block as a JSON object. */
@@ -755,6 +762,7 @@ public record SpeciesData(
             Objects.requireNonNull(viewConeDegrees, "viewConeDegrees");
             Objects.requireNonNull(attackReach, "attackReach");
             Objects.requireNonNull(senses, "senses");
+            Objects.requireNonNull(idle, "idle");
         }
     }
 
@@ -1373,15 +1381,17 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code carried_over} block: values of the 1.20.1 species configs, under their old keys
-     * and unchanged, until later packages replace them.
+     * The {@code carried_over} block: values of the 1.20.1 species configs, under their old keys,
+     * until later packages replace them, and the pace of hunger and thirst.
      *
-     * @param eatRatePerDay         {@code eat_rate_per_day}
-     * @param drinkRatePerDay       {@code drink_rate_per_day}
-     * @param maxDaysWithoutFood    {@code max_days_without_food}
-     * @param maxDaysWithoutWater   {@code max_days_without_water}
+     * @param eatRatePerDay         {@code eat_rate_per_day}: the hunger steps of a day
+     * @param drinkRatePerDay       {@code drink_rate_per_day}: the thirst steps of a day
+     * @param hungerDrainDays       {@code hunger_drain_days}: the days in which the steps empty a
+     *                              full hunger bar
+     * @param thirstDrainDays       {@code thirst_drain_days}: the same for the thirst bar
      * @param staminaDrainPerSecond {@code stamina_drain_per_second}
-     * @param uncomfortableThreshold {@code uncomfortable_threshold}
+     * @param uncomfortableThreshold {@code uncomfortable_threshold}: below this share of its thirst
+     *                              bar an animal looks for water
      * @param rageThreshold         {@code rage_threshold}
      * @param canFormGroup          {@code can_form_group}
      * @param maxSocialNeed         {@code max_social_need}
@@ -1395,8 +1405,8 @@ public record SpeciesData(
     public record CarriedOver(
             double eatRatePerDay,
             double drinkRatePerDay,
-            int maxDaysWithoutFood,
-            int maxDaysWithoutWater,
+            double hungerDrainDays,
+            double thirstDrainDays,
             double staminaDrainPerSecond,
             double uncomfortableThreshold,
             double rageThreshold,
@@ -1415,10 +1425,10 @@ public record SpeciesData(
                                 .forGetter(CarriedOver::eatRatePerDay),
                         Codec.DOUBLE.fieldOf("drink_rate_per_day")
                                 .forGetter(CarriedOver::drinkRatePerDay),
-                        WholeNumber.CODEC.fieldOf("max_days_without_food")
-                                .forGetter(CarriedOver::maxDaysWithoutFood),
-                        WholeNumber.CODEC.fieldOf("max_days_without_water")
-                                .forGetter(CarriedOver::maxDaysWithoutWater),
+                        Codec.DOUBLE.fieldOf("hunger_drain_days")
+                                .forGetter(CarriedOver::hungerDrainDays),
+                        Codec.DOUBLE.fieldOf("thirst_drain_days")
+                                .forGetter(CarriedOver::thirstDrainDays),
                         Codec.DOUBLE.fieldOf("stamina_drain_per_second")
                                 .forGetter(CarriedOver::staminaDrainPerSecond),
                         Codec.DOUBLE.fieldOf("uncomfortable_threshold")

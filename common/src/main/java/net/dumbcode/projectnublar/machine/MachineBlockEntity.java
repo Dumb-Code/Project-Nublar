@@ -1076,26 +1076,50 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.clocks[task].fractionAt(gameTime, partialTick);
     }
 
+    /** What the floating panel shows for a task. */
+    public enum TaskRow {
+        /** No row. */
+        HIDDEN,
+        /** The task's name with its progress, and a bar. */
+        BAR,
+        /** The task's name with 100 %, and a full bar. */
+        DONE,
+        /** The words that the task's product died, and an empty bar. */
+        FAILED
+    }
+
+    /**
+     * Returns what the floating panel shows for a task: this method returns a bar for each task.
+     * The panel asks on the client once per game tick, so an override reads synced state only and
+     * allocates nothing.
+     *
+     * @param task the task's index in {@link #tasks()}
+     */
+    public TaskRow taskRow(int task) {
+        return TaskRow.BAR;
+    }
+
     /**
      * Gives the hover box lines from the synced fields: the machine's name; its state
-     * ({@link #stateKey}): "Add the &lt;part&gt; first" in the fault colour on an unfinished
-     * machine, the top issue's words in the fault colour, "Working NN %" for the first task whose
+     * ({@link #stateKey}): what to place next on an unfinished machine, in the fault colour
+     * ({@link MachineBlock#partFirstMessage(int, int)}), the top issue's words in the fault
+     * colour, "Working NN %" for the first task whose
      * synced clock runs, or "Idle"; then one line per upgrade slot that holds an upgrade,
      * "Chip: tier 2", in the detail colour.
      *
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the progress of the running task
+     * @param heldPart the part of this machine that the player holds, or {@link
+     *     MachineAssembly#NO_PART}
      */
     @Override
-    public void addHoverLines(Consumer<Component> lines, long gameTime) {
+    public void addHoverLines(Consumer<Component> lines, long gameTime, int heldPart) {
         lines.accept(getDisplayName());
         int task = firstRunningTask();
         String stateKey = stateKey(isAssembled(), this.issueMask, task >= 0);
         if (MachineBlock.PART_FIRST_KEY.equals(stateKey)
                 && getBlockState().getBlock() instanceof MachineBlock machine) {
-            int missing = MachineAssembly.firstMissing(partsMask(),
-                    this.definition.fullPartsMask());
-            lines.accept(machine.partFirstMessage(missing).withColor(FAULT_COLOUR));
+            lines.accept(machine.partFirstMessage(partsMask(), heldPart).withColor(FAULT_COLOUR));
         } else if (WORKING_KEY.equals(stateKey)) {
             lines.accept(Component.translatable(stateKey, runPercent(task, gameTime)));
         } else if (IDLE_KEY.equals(stateKey)) {
@@ -1112,6 +1136,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                         .withColor(DETAIL_COLOUR));
             }
         }
+    }
+
+    @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        addHoverLines(lines, gameTime, MachineAssembly.NO_PART);
+    }
+
+    @Override
+    public int heldPart(Player viewer) {
+        return getBlockState().getBlock() instanceof MachineBlock machine
+                ? machine.heldPart(viewer)
+                : MachineAssembly.NO_PART;
     }
 
     /**

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -29,7 +30,7 @@ import org.junit.jupiter.api.Test;
 /** Exercises the opening against the shipped model corners, including the raised overlays. */
 final class EggOpeningTest {
     /** The size of a hatchling against an adult of its species. */
-    private static final double HATCHLING_SIZE = 0.08;
+    static final double HATCHLING_SIZE = 0.08;
 
     private static final Path MODELS =
             RepositoryFiles.resolve(
@@ -271,11 +272,7 @@ final class EggOpeningTest {
                 rim = Math.min(rim, point.y);
             }
         }
-        Path shell = MODELS.resolve(EggModels.itemModel(egg).getPath() + ".json");
-        var layers =
-                JsonParser.parseString(Files.readString(shell))
-                        .getAsJsonObject()
-                        .getAsJsonArray("elements");
+        JsonArray layers = layers(egg);
         for (int tick = 0; tick <= CAP_LIFTED_TICK; tick++) {
             var pose = EggOpening.baby(tick, egg, size, body, hatchling);
             var baby =
@@ -291,15 +288,7 @@ final class EggOpeningTest {
                 if (local.y < rim) {
                     local.set(world).div(size);
                 }
-                boolean inside = false;
-                for (JsonElement layer : layers) {
-                    JsonObject box = layer.getAsJsonObject();
-                    if (inside(box, local)) {
-                        inside = true;
-                        break;
-                    }
-                }
-                if (!inside) {
+                if (!isInside(layers, local)) {
                     throw new AssertionError(
                             file
                                     + " tick "
@@ -315,6 +304,24 @@ final class EggOpeningTest {
         }
     }
 
+    /** Reads the boxes of a whole shell. */
+    static JsonArray layers(Identifier egg) throws IOException {
+        Path shell = MODELS.resolve(EggModels.itemModel(egg).getPath() + ".json");
+        return JsonParser.parseString(Files.readString(shell))
+                .getAsJsonObject()
+                .getAsJsonArray("elements");
+    }
+
+    /** Returns whether a point of the upright shell, in blocks, is in one of its boxes. */
+    static boolean isInside(JsonArray layers, Vector3f point) {
+        for (JsonElement layer : layers) {
+            if (inside(layer.getAsJsonObject(), point)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean inside(JsonObject box, Vector3f point) {
         for (int axis = 0; axis < 3; axis++) {
             float value = point.get(axis) + (axis == 1 ? 0 : 0.5F);
@@ -326,7 +333,8 @@ final class EggOpeningTest {
         return true;
     }
 
-    private static List<Vector3f> babyCorners(String file) throws IOException {
+    /** Reads the corners of a shipped animal in its rest pose, in pixels from its feet. */
+    static List<Vector3f> babyCorners(String file) throws IOException {
         Path path = MODELS.resolveSibling("geckolib/models/entity/" + file + ".geo.json");
         JsonObject geometry =
                 JsonParser.parseString(Files.readString(path))

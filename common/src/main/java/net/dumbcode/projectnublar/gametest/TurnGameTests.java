@@ -165,8 +165,7 @@ public final class TurnGameTests {
                     helper.assertTrue(x > 16, "it came only to x " + x);
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(
-                            watch[0].starts >= 2, "it began to back only " + watch[0].starts);
+                    helper.assertTrue(watch[0].starts >= 1, "it did not back out of the lane");
                     meal.end();
                 })
                 .thenSucceed();

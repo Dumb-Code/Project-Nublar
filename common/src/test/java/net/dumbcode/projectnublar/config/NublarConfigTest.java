@@ -140,10 +140,10 @@ class NublarConfigTest {
         assertFossilDouble("periods.cretaceous.rarity", 2.95, 100.0);
         assertFossilDouble("periods.jurassic.rarity", 2.8, 100.0);
         assertFossilDouble("periods.carboniferous.rarity", 0.5, 100.0);
-        assertFossilDouble("ore_rarity.single_ore", 1.593, 64.0);
-        assertFossilDouble("ore_rarity.small_cluster", 0.791, 64.0);
-        assertFossilDouble("ore_rarity.skeleton_cluster", 0.395, 64.0);
-        assertFossilDouble("ore_rarity.amber", 0.525, 64.0);
+        assertFossilDouble("ore_rarity.single_ore", 1.03545, 64.0);
+        assertFossilDouble("ore_rarity.small_cluster", 0.51415, 64.0);
+        assertFossilDouble("ore_rarity.skeleton_cluster", 0.25675, 64.0);
+        assertFossilDouble("ore_rarity.amber", 0.42, 64.0);
 
         for (var entry : Map.of("single_ore", 1, "small_cluster", 4,
                 "skeleton_cluster", 15, "amber", 3).entrySet()) {
@@ -243,9 +243,9 @@ class NublarConfigTest {
             assertEquals(2.95, NublarConfig.periodRarity("cretaceous"), TOLERANCE);
             assertEquals(0.0, NublarConfig.periodRarity("jurassic"), TOLERANCE);
             assertEquals(0.5, NublarConfig.periodRarity("carboniferous"), TOLERANCE);
-            assertEquals(1.593, NublarConfig.oreRarity("single_ore"), TOLERANCE);
-            assertEquals(0.791, NublarConfig.oreRarity("small_cluster"), TOLERANCE);
-            assertEquals(0.395, NublarConfig.oreRarity("skeleton_cluster"), TOLERANCE);
+            assertEquals(1.03545, NublarConfig.oreRarity("single_ore"), TOLERANCE);
+            assertEquals(0.51415, NublarConfig.oreRarity("small_cluster"), TOLERANCE);
+            assertEquals(0.25675, NublarConfig.oreRarity("skeleton_cluster"), TOLERANCE);
             assertEquals(0.0, NublarConfig.oreRarity("amber"), TOLERANCE);
             assertEquals(1, NublarConfig.veinSize("single_ore"));
             assertEquals(4, NublarConfig.veinSize("small_cluster"));

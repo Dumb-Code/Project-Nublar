@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `idle.acts` are names of clips; a name that no model has does nothing, and it does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -10,8 +10,8 @@ How to read the table:
 - "Whole number" rejects a fraction: `45.5` is an error, not 45.
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
-- A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look` and `body`, three have `eyeshine`, and none has `mouth` yet.
+- A `carried_over` key keeps a 1.20.1 value under its old name. Three do not: F1.15 added `hunger_drain_days` and `thirst_drain_days` and set `uncomfortable_threshold`. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
+- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look`, `body` and `eyeshine`, and none has `mouth` yet.
 
 ## Keys
 
@@ -68,6 +68,7 @@ How to read the table:
 | `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all six Beta files (D717) | planned: F2.21 |
 | `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the file of the Gallimimus; true in another species' file stops that file (D711) | planned: F2.21 |
 | `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all six Beta files (D788) | planned: F2.23 |
+| `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, and each act as often as the others. All six Beta files have it | `SpeciesProjection` (for `IdleRhythm`, on the clients) |
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.12 |
@@ -105,15 +106,15 @@ How to read the table:
 | `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
-| `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.24 measures it on the model | planned: F2.24 |
-| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
+| `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
+| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`, the Triceratops `#FF5A1E`, the Brachiosaurus `#96FFAA`, the Gallimimus `#96D7FF`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
 | `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | `SkinData`, `GlowMasks` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.5 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.5 |
-| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.5 |
-| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.5 |
+| `hunger_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the hunger steps empty a full bar. An empty hunger bar costs 1 health each 4 seconds. All six Beta files set 2 (D258) | `DinoNeedsUtils`; until F2.5 |
+| `thirst_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the thirst steps empty a full bar. An empty thirst bar costs 1 health each 2 seconds. All six Beta files set 1 (D259) | `DinoNeedsUtils`; until F2.5 |
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
-| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.5 |
+| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of the thirst maximum. Below it the animal looks for water, until its bar is full. All six Beta files set 0.75 | `DinoNeedsUtils`; until F2.5 |
 | `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.5 |
 | `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until M2 |
 | `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
@@ -125,6 +126,26 @@ How to read the table:
 | `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
 
 The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object gives the amber's group a positive percentage. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
+
+## Idle
+
+A standing animal is calm in its main idle for a time between the two `calm_ticks`. Then it does one act, such as a sniff or a look, from its start to its end, and it is calm again. After a walk, a meal, a hit or a rest it starts with a calm time. It does not repeat one of its last two acts while it has a third one. While its herd travels or it floats, it does no act.
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `calm_ticks` | list of 2 whole numbers | Required in the object. 0 to 600, in ticks |
+| `acts` | object: name of a clip to whole number | Optional. 0 to 100: how often the act comes against the others. An act that is not named has 1, and one with 0 never comes. At most 24 weights that are not 1; a name has at most 32 bytes in UTF-8 |
+
+The acts are the clips `idle2`, `sniffair`, `sniffair_2`, `sniffground`, `lookleft`, `lookright`, `lookaround`, `shakehead`, `headshake`, `head_shake`, `shakebody`, `scratch`, `scratch_2`, `sneeze`, `yawn` and `curious`. An act that the model of the animal lacks drops out.
+
+| Species | `calm_ticks` | `acts` |
+| --- | --- | --- |
+| Tyrannosaurus | 240 to 440 | `sniffair` 3, `sniffground` 3, `lookleft` 2, `lookright` 2 |
+| Velociraptor | 120 to 240 | `lookleft` 3, `lookright` 3, `lookaround` 3, `sniffair` 2, `sniffground` 2 |
+| Dilophosaurus | 320 to 560 | `curious` 3, `lookleft` 2, `lookright` 2 |
+| Triceratops | 240 to 440 | `sniffground` 3, `lookleft` 2, `lookright` 2 |
+| Brachiosaurus | 240 to 400 | `lookleft` 2, `lookright` 2, `sniffair` 2 |
+| Gallimimus | 100 to 200 | `lookleft` 3, `lookright` 3 |
 
 ## Body spine
 

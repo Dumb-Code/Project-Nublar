@@ -1173,6 +1173,14 @@ public final class PowerTestInit {
                 "asparepartopensthefinishedgenerator",
                 () -> GeneratorAssemblyGameTests::aSparePartOpensTheFinishedGenerator);
         TEST_FUNCTIONS.register(
+                "therefusedgeneratorclickandthehoverboxnamethesamepart",
+                () ->
+                        GeneratorAssemblyGameTests
+                                ::theRefusedGeneratorClickAndTheHoverBoxNameTheSamePart);
+        TEST_FUNCTIONS.register(
+                "ablockedgeneratorpartnamesnopart",
+                () -> GeneratorAssemblyGameTests::aBlockedGeneratorPartNamesNoPart);
+        TEST_FUNCTIONS.register(
                 "dyeandspongenamethemissinggeneratorpart",
                 () -> AdvancedGeneratorDyeGameTests::dyeAndSpongeNameTheMissingGeneratorPart);
         TEST_FUNCTIONS.register(

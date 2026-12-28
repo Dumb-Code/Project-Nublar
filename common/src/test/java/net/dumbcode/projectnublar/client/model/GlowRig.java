@@ -205,8 +205,6 @@ public final class GlowRig implements GlowMasks.Game {
             String species, String model, Gender sex, SpeciesData.@Nullable Eyeshine shine)
             throws IOException {
         shippedModel(model);
-        shippedLayer(species + "/" + sex.getSerializedName() + "/base");
-        shippedLayer(species + "/" + sex.getSerializedName() + "/eyes");
         List<SpeciesLayers.Layer> rows = SpeciesLayers.of(id(species), SkinSets.BASE, sex);
         SkinSet base = GlowMasksTest.set("", null);
         SkinFiles.Resolved files =
@@ -214,6 +212,12 @@ public final class GlowRig implements GlowMasks.Game {
                         .sets()
                         .get(SkinSets.BASE)
                         .get(sex);
+        for (String layer : List.of("base", "eyes")) {
+            // Some species have one eyes file for both sexes.
+            String path = Objects.requireNonNull(files.file(layer, null), layer).getPath();
+            shippedLayer(
+                    path.substring("textures/entity/".length(), path.length() - ".png".length()));
+        }
         return new GlowMasks.Skin(id(species), SkinSets.BASE, sex, files, id(model), shine);
     }
 

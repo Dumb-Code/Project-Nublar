@@ -559,6 +559,7 @@ public final class VehicleTestInit {
         test(
                 "aChickenHasRoomUnderAFinishedTruckAndNotWithAWheelMissing",
                 VehicleSectionGameTests::aChickenHasRoomUnderAFinishedTruckAndNotWithAWheelMissing);
+        test("aPartHasTheNameOfItsOwner", VehicleSectionGameTests::aPartHasTheNameOfItsOwner);
 
         // Getting out, leaving the game, closed roof, falls and the parked car's dot (Task 9).
         test(
@@ -1183,6 +1184,9 @@ public final class VehicleTestInit {
         test(
                 "aNewDriverInTheSameTickGetsLightsThatWorkByThemselves",
                 VehicleLightGameTests::aNewDriverInTheSameTickGetsLightsThatWorkByThemselves);
+        test(
+                "theLightKeyOfOneVehicleChangesNoBitOfAnother",
+                VehicleLightGameTests::theLightKeyOfOneVehicleChangesNoBitOfAnother);
 
         // Leaves, lily pads, water and cars with no wheel on the ground (Task 10, round 1).
         test(

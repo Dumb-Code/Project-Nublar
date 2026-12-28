@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.config.ConfigMigration;
 import net.dumbcode.projectnublar.config.ConfigMigration.Rename;
 import net.dumbcode.projectnublar.config.ConfigMigration.Step;
 import net.dumbcode.projectnublar.config.ConfigMigration.TunedDefault;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.config.ConfigTracker;
@@ -25,6 +26,7 @@ final class NeoForgeConfigMigrationGameTest {
                     2,
                     List.of(new Rename("old_rate", "rate")),
                     List.of(new TunedDefault("cost", 4, 6), new TunedDefault("limit", 4, 6)));
+    private static final int CURRENT = NublarConfig.CONFIG_VERSION;
     private static final ConfigMigration UPDATE = new ConfigMigration(2, List.of(STEP));
 
     private NeoForgeConfigMigrationGameTest() {
@@ -51,7 +53,7 @@ final class NeoForgeConfigMigrationGameTest {
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot test migration in " + directory, failure);
         }
-        for (int version = 0; version <= 3; version++) {
+        for (int version = 0; version <= CURRENT; version++) {
             checkAdvancedGeneratorSettings(helper, directory, version);
         }
         helper.succeed();
@@ -63,7 +65,7 @@ final class NeoForgeConfigMigrationGameTest {
             Path file = Files.createTempFile(directory, "nublar-migration-", ".toml");
             try {
                 String header = version == 0 ? "" : "config_version = " + version + "\n";
-                String prefix = version == 3 ? "advanced_" : "large_";
+                String prefix = version >= 3 ? "advanced_" : "large_";
                 Files.writeString(
                         file,
                         header
@@ -77,7 +79,7 @@ final class NeoForgeConfigMigrationGameTest {
 
                 helper.assertTrue(
                         loadAdvancedGeneratorSettings(helper, file).size()
-                                == (version == 3 ? 0 : 3),
+                                == (version >= 3 ? 0 : 3),
                         "Unexpected migration changes for input version " + version);
                 String first = Files.readString(file);
                 helper.assertTrue(
@@ -96,7 +98,7 @@ final class NeoForgeConfigMigrationGameTest {
 
     private static List<String> loadAdvancedGeneratorSettings(GameTestHelper helper, Path file) {
         var builder = new ModConfigSpec.Builder();
-        var version = builder.define("config_version", 3, Integer.valueOf(3)::equals);
+        var version = builder.define("config_version", CURRENT, Integer.valueOf(CURRENT)::equals);
         builder.push("power");
         var output = builder.defineInRange("advanced_output_multiplier", 4, 1, 64);
         var fuel = builder.defineInRange("advanced_fuel_multiplier", 2, 1, 64);
@@ -110,7 +112,7 @@ final class NeoForgeConfigMigrationGameTest {
                     builder.build(),
                     ModList.get().getModContainerById(Constants.MODID).orElseThrow(),
                     file.getFileName().toString());
-            helper.assertTrue(version.get() == 3, "The file did not reach version 3");
+            helper.assertTrue(version.get() == CURRENT, "The file is not at today's version");
             helper.assertTrue(output.getAsInt() == 5, "The owner's output multiplier changed");
             helper.assertTrue(fuel.getAsInt() == 3, "The owner's fuel multiplier changed");
             helper.assertTrue(buffer.getAsInt() == 95_000, "The owner's buffer changed");
@@ -124,6 +126,7 @@ final class NeoForgeConfigMigrationGameTest {
         Files.deleteIfExists(file);
         Files.deleteIfExists(file.resolveSibling(file.getFileName() + ".v1.bak"));
         Files.deleteIfExists(file.resolveSibling(file.getFileName() + ".v2.bak"));
+        Files.deleteIfExists(file.resolveSibling(file.getFileName() + ".v3.bak"));
         String name = file.getFileName().toString();
         String stem = name.substring(0, name.length() - ".toml".length());
         Files.deleteIfExists(file.resolveSibling(stem + "-1.toml.bak"));

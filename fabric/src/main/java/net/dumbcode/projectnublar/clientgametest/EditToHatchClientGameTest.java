@@ -184,6 +184,8 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
                                                     bounds,
                                                     Entity::isAlive);
                             require(placed.size() == 1, "Expected one placed egg");
+                            // A lying egg points anywhere, and its hatchling needs room there.
+                            placed.getFirst().setYRot(Direction.getYRot(Direction.NORTH));
                             var ready = EggTestSupport.sureEgg(placed.getFirst());
                             require(
                                     ready.completeHatchNow() == HatchResult.HATCHED,
