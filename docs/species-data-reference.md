@@ -11,7 +11,7 @@ How to read the table:
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
 - A `carried_over` key keeps a 1.20.1 value under its old name. Three do not: F1.15 added `hunger_drain_days` and `thirst_drain_days` and set `uncomfortable_threshold`. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look` and `body`, three have `eyeshine`, and none has `mouth` yet.
+- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look`, `body` and `eyeshine`, and none has `mouth` yet.
 
 ## Keys
 
@@ -106,7 +106,7 @@ How to read the table:
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
-| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
+| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`, the Triceratops `#FF5A1E`, the Brachiosaurus `#96FFAA`, the Gallimimus `#96D7FF`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
 | `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | `SkinData`, `GlowMasks` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |

@@ -344,5 +344,10 @@
         {"hue": [10, 25], "saturation": [33, 48], "lightness": [33, 35], "weight": 1}
       ]}
     ]
+  },
+  "eyeshine": {
+    "_basis": "colour: the lead's pick for F1.15 (answer 35). pupil: D812, 0.55 of the colour.",
+    "colour": "#96D7FF",
+    "pupil": 0.55
   }
 }

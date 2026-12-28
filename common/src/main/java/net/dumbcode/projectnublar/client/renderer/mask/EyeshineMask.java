@@ -3,17 +3,26 @@ package net.dumbcode.projectnublar.client.renderer.mask;
 import java.util.BitSet;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
 /**
  * The eyeshine of one model and sex: the eyes of the animal in the shine colour of its species,
  * with a darker pupil and a white highlight, and the bones that carry the eyes.
  *
  * <p>The eyeshine pass draws the eye bones only: other bones can have faces on the same texels (the
- * forehead of the Velociraptor). Immutable.
+ * forehead of the Velociraptor). Paint of the eyes layer that is no eye does not shine: texels on
+ * no face of the model, and a patch on a bone that has little of the iris. Immutable.
  */
 public final class EyeshineMask {
     /** An eye bone starts with this word, in a model that has bones of their own for the eyes. */
     private static final String EYE_BONE = "eye";
+
+    /**
+     * In a model with no such bone, a bone carries an eye when at least one part in this many of
+     * the iris texels lies on it (guess). Two eyes on two bones have a half each. The patch on the
+     * jaw of the Sorna Brachiosaurus has one part in 17.
+     */
+    private static final int IRIS_PARTS = 4;
 
     /**
      * A painted texel is pupil when its brightest channel is no higher than this, as in the pigment
@@ -72,7 +81,16 @@ public final class EyeshineMask {
         }
 
         Occupancy painted = Occupancy.of(shine, size, size);
-        Set<String> bones = eyeBones(surface, painted);
+        Set<String> bones = eyeBones(surface, eyes, painted);
+        // With eye bones only paint off the model goes: the pass draws no other bone anyway.
+        boolean hasEyeBones = bones.stream().anyMatch(EyeshineMask::isEyeBone);
+        IntPredicate shines =
+                hasEyeBones ? surface::covers : Occupancy.ofBones(surface, bones)::contains;
+        for (int i = 0; i < eyes.size(); i++) {
+            if (!shines.test(eyes.index(i))) {
+                shine[eyes.index(i)] = 0;
+            }
+        }
         return new EyeshineMask(
                 SparseLayer.of(shine, size, size),
                 bones,
@@ -102,7 +120,8 @@ public final class EyeshineMask {
 
     /**
      * Returns the bones that the eyeshine pass draws: those whose name starts with {@code eye} and
-     * that show an eye texel, or, in a model with none, every bone that shows one.
+     * that show an eye texel, or, in a model with none, every bone that shows at least a quarter of
+     * the iris.
      *
      * @return the names of the bones, unmodifiable; empty when no face shows an eye texel
      */
@@ -121,18 +140,40 @@ public final class EyeshineMask {
         return left ? leftEye : rightEye;
     }
 
-    private static Set<String> eyeBones(ModelSurface surface, Occupancy painted) {
+    private static Set<String> eyeBones(ModelSurface surface, SparseLayer eyes, Occupancy painted) {
         Set<String> all = new HashSet<>();
         Set<String> named = new HashSet<>();
         for (ModelSurface.Face face : surface.faces()) {
             if (painted.anyOn(face, surface.textureSize())) {
                 all.add(face.bone());
-                if (face.bone().startsWith(EYE_BONE)) {
+                if (isEyeBone(face.bone())) {
                     named.add(face.bone());
                 }
             }
         }
-        return Set.copyOf(named.isEmpty() ? all : named);
+        if (!named.isEmpty()) {
+            return Set.copyOf(named);
+        }
+        int iris = irisOn(eyes, surface::covers);
+        all.removeIf(bone ->
+                IRIS_PARTS * irisOn(eyes, Occupancy.ofBones(surface, Set.of(bone))::contains)
+                        < iris);
+        return Set.copyOf(all);
+    }
+
+    private static boolean isEyeBone(String bone) {
+        return bone.startsWith(EYE_BONE);
+    }
+
+    /** Counts the iris texels of an eyes layer that lie on some faces. */
+    private static int irisOn(SparseLayer eyes, IntPredicate faces) {
+        int count = 0;
+        for (int i = 0; i < eyes.size(); i++) {
+            if (isIris(eyes.argb(i)) && faces.test(eyes.index(i))) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** The painted texels whose place on a face of the eye bones is on one side of the animal. */
