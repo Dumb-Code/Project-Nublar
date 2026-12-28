@@ -1023,6 +1023,7 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");
+        add(StatusDisplay.TASK_FAILED_KEY, "%s died");
         add(TestMachineBlockEntity.TASK_NAME_KEY, "Make stone");
         add(MachineKeys.TOGGLE_STATUS_DISPLAY_NAME, "Toggle status display");
         add(MachineKeys.CATEGORY_NAME, "Project Nublar");

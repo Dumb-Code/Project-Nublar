@@ -46,6 +46,7 @@ class MachineLangKeysTest {
             GeneratorBlockEntity.BURNING_KEY,
             GeneratorBlockEntity.ENERGY_KEY,
             StatusDisplay.TASK_KEY,
+            StatusDisplay.TASK_FAILED_KEY,
             TestMachineBlockEntity.TASK_NAME_KEY,
             "block.projectnublar.basic_generator",
             "block.projectnublar.creative_generator",

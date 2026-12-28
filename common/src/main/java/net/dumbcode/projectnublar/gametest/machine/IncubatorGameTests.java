@@ -70,6 +70,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity.TaskRow;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.CreativeTabInit;
@@ -102,6 +103,9 @@ public final class IncubatorGameTests {
 
     /** A pane x whose egg would cut the one in the middle, 13.77 px in the model. */
     private static final int NEAR_PX = 60;
+
+    /** A pane x whose egg fits beside the one in the middle. */
+    private static final int LEFT_PX = 16;
 
     /** The count of an egg that dies in its next stalled tick, which is the 6,000th. */
     private static final int LAST_STALLED_TICK = 5999;
@@ -681,6 +685,38 @@ public final class IncubatorGameTests {
         helper.assertTrue(
                 incubator.getItem(SLOT_PLANT_MATTER).isEmpty(), "plant matter left in its slot");
         helper.succeed();
+    }
+
+    /**
+     * The floating panel has a row for each egg, on the client too, and none for an empty place.
+     */
+    public static void theIncubatorAnswersByWhatLiesInThePlace(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        assertRows(helper, incubator);
+        plantMatter(incubator, 2);
+        putEgg(helper, incubator, rexEgg(), MID_PX, MID_PY);
+        putEgg(helper, incubator, rexEgg(), RIGHT_PX, MID_PY);
+        assertRows(helper, incubator, TaskRow.BAR, TaskRow.BAR);
+
+        incubator.queueRolls(new float[] {1, FAILING_ROLL});
+        finish(helper, incubator, 2);
+        putEgg(helper, incubator, rexEgg(), LEFT_PX, MID_PY);
+        assertRows(helper, incubator, TaskRow.DONE, TaskRow.FAILED, TaskRow.BAR);
+
+        incubator.removeItem(0, 1);
+        assertRows(helper, incubator, TaskRow.HIDDEN, TaskRow.FAILED, TaskRow.BAR);
+        helper.succeed();
+    }
+
+    /** Checks the first rows of the machine and of its client copy; the others are hidden. */
+    private static void assertRows(
+            GameTestHelper helper, IncubatorBlockEntity incubator, TaskRow... rows) {
+        for (var side : List.of(incubator, client(helper, incubator))) {
+            for (int place = 0; place < IncubatorRules.EGG_PLACES; place++) {
+                TaskRow row = place < rows.length ? rows[place] : TaskRow.HIDDEN;
+                helper.assertValueEqual(side.taskRow(place), row, "the row of place " + place);
+            }
+        }
     }
 
     /**

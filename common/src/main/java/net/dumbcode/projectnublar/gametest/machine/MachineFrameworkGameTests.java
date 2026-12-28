@@ -670,6 +670,21 @@ public final class MachineFrameworkGameTests {
                 root.getStringOr("dye_color", ""), name + " body dye at the root");
     }
 
+    /** Only the Incubator hides rows of its floating panel. */
+    public static void everyTaskOfTheOtherMachinesHasABar(GameTestHelper helper) {
+        for (MachineRegistration<?> registration : List.of(BlockInit.PROCESSOR_MACHINE,
+                BlockInit.SEQUENCER, BlockInit.EGG_PRINTER)) {
+            MachineBlockEntity machine = registration.masterType().get().create(
+                    helper.absolutePos(PROCESSOR_POS),
+                    registration.block().get().defaultBlockState());
+            for (int task = 0; task < machine.tasks().size(); task++) {
+                helper.assertValueEqual(machine.taskRow(task), MachineBlockEntity.TaskRow.BAR,
+                        registration.definition().name() + " row of task " + task);
+            }
+        }
+        helper.succeed();
+    }
+
     /** A second resize keeps both pending stacks and the data of a newer build. */
     public static void anUnknownAddedKeySurvivesALoadAndASave(GameTestHelper helper) {
         for (MachineRegistration<?> registration : List.of(BlockInit.PROCESSOR_MACHINE,

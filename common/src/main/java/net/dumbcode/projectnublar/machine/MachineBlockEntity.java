@@ -1076,6 +1076,29 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.clocks[task].fractionAt(gameTime, partialTick);
     }
 
+    /** What the floating panel shows for a task. */
+    public enum TaskRow {
+        /** No row. */
+        HIDDEN,
+        /** The task's name with its progress, and a bar. */
+        BAR,
+        /** The task's name with 100 %, and a full bar. */
+        DONE,
+        /** The words that the task's product died, and an empty bar. */
+        FAILED
+    }
+
+    /**
+     * Returns what the floating panel shows for a task: this method returns a bar for each task.
+     * The panel asks on the client once per game tick, so an override reads synced state only and
+     * allocates nothing.
+     *
+     * @param task the task's index in {@link #tasks()}
+     */
+    public TaskRow taskRow(int task) {
+        return TaskRow.BAR;
+    }
+
     /**
      * Gives the hover box lines from the synced fields: the machine's name; its state
      * ({@link #stateKey}): "Add the &lt;part&gt; first" in the fault colour on an unfinished
