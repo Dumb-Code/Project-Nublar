@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Vehicle HUD</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f3c36a;--fg:#eeeae0;--muted:#b3bcb8;--line:#394246;--black:#101416;--pad:clamp(14px,2vw,36px)}
+body{margin:0;background:var(--black);color:var(--fg)}
+body:not(.live) main{visibility:hidden}
+main{max-width:1632px;margin:auto;display:grid;grid-template-columns:280px minmax(0,1fr);gap:var(--pad);padding:var(--pad)}
+h1,h2,figure,p{margin:0}
+canvas{display:block;image-rendering:pixelated;max-width:100%;height:auto}
+aside{position:sticky;top:16px;align-self:start;border:2px solid var(--line);background:#1c2225;padding:18px 16px 14px;max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:thin}
+h1{margin:2px 0 22px}
+section+section{margin-top:40px;border-top:2px solid var(--line);padding-top:24px}
+header,.row,.choice,button,figcaption{display:flex;align-items:center;gap:6px}
+header,.row{justify-content:space-between}
+header{margin-bottom:14px;min-height:32px}
+h2{color:var(--fg)}
+button{color:var(--muted);background:#262e31;cursor:pointer;border:2px solid #3e484b;justify-content:center;padding:8px 6px;min-height:34px}
+button:hover{border-color:var(--fg);color:white}
+button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:2px}
+.choice{gap:4px}
+.choice button{flex:1}
+.choice button[aria-pressed=true]{background:#473920;color:var(--gold);border-color:#b59150;box-shadow:inset 0 -3px var(--gold)}
+#scales button{min-width:34px}
+#scales>span{margin-right:6px}
+#settings{display:grid;gap:9px}
+#speed{margin:18px 0 12px;padding:14px 0;border-block:2px solid var(--line);color:var(--muted)}
+#value{color:var(--gold)}
+input{appearance:none;display:block;border:0;border-radius:0;background:transparent;height:40px;cursor:pointer;width:100%;margin:2px 0}
+input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#945345 25%,#596467 25%);height:8px;border-bottom:2px solid #0a0d0e}
+input::-webkit-slider-thumb{appearance:none;border-radius:0;background:var(--gold);border:2px solid #0b0f11;width:14px;height:26px;margin-top:-9px;box-shadow:inset 0 3px #ffe4a0,inset 0 -3px #a67a3e}
+input::-moz-range-track{height:8px;background:#596467}
+input::-moz-range-thumb{width:14px;height:24px;border-radius:0;background:var(--gold)}
+#switches button{border:0;background:transparent;justify-content:flex-start;width:100%;padding:6px 0;gap:10px;min-height:36px}
+#switches button:hover{background:#333c40}
+#switches button:after{content:"";margin-left:auto;width:28px;height:14px;background:#14191b;box-shadow:inset 11px 0 #889396;border:2px solid #495357}
+#switches button[aria-pressed=true]{color:var(--fg)}
+#switches button[aria-pressed=true]:after{box-shadow:inset -11px 0 var(--gold);border-color:var(--gold)}
+#switches canvas:first-child{width:22px}
+#examples{margin-top:12px;padding-top:14px;border-top:2px solid var(--line);color:var(--muted)}
+#views,section,figure{min-width:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
+#samples{margin-top:24px;align-items:end;grid-template-columns:minmax(0,1fr) minmax(0,.75fr)}
+figure>canvas{width:100%;outline:2px solid var(--line);cursor:zoom-in}
+figcaption{color:var(--muted);min-height:20px;margin-top:10px}
+#inside figure:last-child{grid-column:1/-1;width:calc(50% - 8px);justify-self:center}
+#keys figure>canvas{width:100%;max-width:360px}
+#keys figure{justify-self:center;width:100%;max-width:360px}
+dialog{max-width:100vw;max-height:100vh;border:2px solid var(--line);padding:0;background:#131819;cursor:zoom-out}
+dialog::backdrop{background:#070a0be8}
+dialog canvas{max-width:none}
+@media(max-width:1050px){main{grid-template-columns:264px minmax(0,1fr)}aside{padding:14px 10px}.grid,#samples{grid-template-columns:1fr}#inside figure:last-child{width:100%}}
+@media(max-width:780px){main{display:flex;flex-direction:column}aside{position:static;width:100%;max-height:none}h1{margin-bottom:14px}#settings,#switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:4px 10px}#speed{margin:10px 0 4px;padding:8px 0}#examples{padding-top:8px;margin-top:6px}#switches button{min-height:30px}#scales>span{display:none}}
+@media(max-width:470px){#switches{grid-template-columns:1fr 1fr}#switches button{gap:4px}#switches button:after{width:20px;flex-shrink:0}#switches canvas:first-child{display:none}}
+@media(max-width:360px){#switches{grid-template-columns:1fr}#switches canvas:first-child{display:block}}
+button[hidden],#switches button[hidden]{display:none}
+.group{margin-top:10px;border-top:2px solid var(--line);padding-top:12px}
+.group .choice{margin-top:7px}
+.group input::-webkit-slider-runnable-track{background:#596467}
+.group input{height:28px}
+output{color:var(--gold)}
+#switches button{min-height:30px}
+#samples{align-items:start}
+#range:disabled{cursor:default}
+#revs{color:var(--muted);margin-top:5px}
+#samples figure{width:100%}
+#samples figure:last-child{max-width:640px}
+@media(max-width:520px){header{flex-wrap:wrap}#switches button{padding:4px}#scales button{min-width:30px}}
+#states figure[hidden]{display:none}
+
+@media(max-width:1050px){#states figure:last-child{width:100%}}
+#range::-webkit-slider-runnable-track{background:#596467}
+#switches button[data-key=reduced]{border-top:2px solid var(--line);margin-top:6px;padding-top:10px}
+</style>
+</head>
+<body>
+<main>
+<aside>
+<h1>Vehicle HUD</h1>
+<div id="settings"></div>
+<div id="speed">
+<div class="row"><span id="speedTitle">Speed</span><output id="value" for="range"></output></div>
+<input id="range" type="range" aria-label="Speed in blocks per second" value="14" min="-9" max="28">
+<div class="row"><span id="reverse">Reverse</span><span id="limit"></span></div>
+</div>
+<div id="switches"></div>
+<div class="group" id="charge"><p class="legend">Drift charge</p></div>
+<div class="group" id="tow"><div class="row"><span class="legend">Winch</span><output id="distance"></output></div><div id="hook"></div><input id="length" type="range" min="1" max="24" value="7" aria-label="Winch length in blocks"></div>
+<p id="examples">7 / 24 b is an example.</p><p id="revs">Cab RPM is an example.</p>
+</aside>
+<div id="views">
+<section>
+<header><h2>On screen</h2><div id="scales" class="choice"><span>GUI scale</span></div></header>
+<figure><canvas id="hero"></canvas><figcaption></figcaption></figure>
+<div class="grid" id="samples"></div>
+</section>
+<section><header><h2>Driving states</h2></header><div id="states" class="grid"></div>
+</section>
+<section><header><h2>Day and night</h2></header><div id="comparison"></div></section>
+<section><header><h2>Inside the vehicle</h2></header><div class="grid" id="inside"></div></section>
+<section><header><h2>Keys when parked</h2></header><div class="grid" id="keys"></div></section>
+</div>
+</main>
+<dialog aria-label="Actual pixels. Click to close."><canvas></canvas></dialog>
+<script>
+"use strict";
+const data = /*ASSETS*/;
+/*DRAW*/
+</script>
+</body>
+</html>
+
+

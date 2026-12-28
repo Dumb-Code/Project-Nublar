@@ -1,0 +1,12 @@
+look,shell,shell_layer,markings,markings_layer
+Tyrannosaurus,#6F553C,tyrannosaurus_rex/female/back,#CEB896,tyrannosaurus_rex/female/belly
+Velociraptor Nublar,#B46B38,velociraptor/male/base_layer,#321B0F,velociraptor/male/stripes
+Velociraptor Sorna,#2E2F33,velociraptor/sorna/male/base,#CFD9E5,velociraptor/sorna/male/blue
+Dilophosaurus,#889122,dilophosaurus/female/base,#AE360A,dilophosaurus/female/red
+Dilophosaurus JPTG,#D9D5A7,dilophosaurus/jptg/shared/base,#4B261D,dilophosaurus/jptg/shared/pattern
+Triceratops Nublar,#7D7D70,triceratops/female/belly,#414647,triceratops/female/base
+Triceratops Sorna,#464D37,triceratops/sorna/male/base,#ACAEAB,triceratops/sorna/male/white
+Brachiosaurus Nublar,#AC9A8A,brachiosaurus/male/belly,#47A292,brachiosaurus/male/blue
+Brachiosaurus Sorna,#73784D,brachiosaurus/sorna/male/base,#662E25,brachiosaurus/sorna/male/red
+Gallimimus,#3F5D89,gallimimus/male/pattern,#DB4620,gallimimus/male/body-stripes
+Gallimimus JW,#CB995F,gallimimus/jw/female/base,#6D4D3B,gallimimus/jw/female/stripes
