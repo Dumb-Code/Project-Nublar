@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.awt.image.BufferedImage;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,7 +10,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
@@ -119,8 +117,7 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     private static final Vec3 FROM_RIGHT = new Vec3(-1, 0.8, -0.9);
 
     private static final WindowSize PARTS_WINDOW = new WindowSize(820, 660, 2);
-    private static final String APPROVED =
-            "build/concept/generator-parts/advanced-generator-five-parts.png";
+    private static final String APPROVED = "advanced-generator-five-parts.png";
     private static final int APPROVED_COLUMN = 410;
     private static final int APPROVED_HEIGHT = 330;
     private static final int APPROVED_LEFT_VIEW_TOP = 112;
@@ -276,24 +273,14 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     }
 
     private static void beside(Path picture, String name, int step, int top) {
-        for (Path folder = picture.toAbsolutePath().normalize().getParent();
-                folder != null;
-                folder = folder.getParent()) {
-            Path file = folder.resolve(APPROVED);
-            if (Files.isRegularFile(file)) {
-                BufferedImage approved =
-                        Pictures.read(file)
-                                .getSubimage(
-                                        (step - 1) * APPROVED_COLUMN,
-                                        top,
-                                        APPROVED_COLUMN,
-                                        APPROVED_HEIGHT);
-                PictureSheet.beside(picture, name, approved, Pictures.read(picture));
-                return;
-            }
-        }
-        // The build folder is not in the repository.
-        Constants.LOG.warn("No {} above {}: compare the picture by hand", APPROVED, picture);
+        BufferedImage approved =
+                PictureSheet.mockUp(picture, APPROVED)
+                        .getSubimage(
+                                (step - 1) * APPROVED_COLUMN,
+                                top,
+                                APPROVED_COLUMN,
+                                APPROVED_HEIGHT);
+        PictureSheet.beside(picture, name, approved, Pictures.read(picture));
     }
 
     // The outlines (P11 and P43).

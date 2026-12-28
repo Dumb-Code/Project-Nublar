@@ -15,9 +15,9 @@ import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Puts pictures of the game beside the approved mock-ups of {@code docs/mockups}, as real pixels,
- * so that a person compares both in one file. A sheet lies in the folder of its first picture,
- * under its own name with no number, and a new run writes it again.
+ * Puts pictures of the game beside the approved mock-ups in {@code templates/approved} of the
+ * Fabric resources, as real pixels, so that a person compares both in one file. A sheet lies in the
+ * folder of its first picture, under its own name with no number, and a new run writes it again.
  */
 final class PictureSheet {
     /** The places of a dye sheet, in the order of the approved sheets; null is no dye. */
@@ -53,7 +53,9 @@ final class PictureSheet {
     private static final int ROW_STEP = 338;
     private static final int GAP = 12;
     private static final int GAP_COLOUR = 0xFF_FF_FF;
-    private static final String MOCK_UPS = "docs/mockups";
+
+    /** The approved pictures, below the project folder. They are in git, but not in the jar. */
+    private static final String MOCK_UPS = "fabric/src/main/resources/templates/approved";
 
     private PictureSheet() {
         throw new AssertionError("No instances");
@@ -68,7 +70,7 @@ final class PictureSheet {
      * Reads an approved mock-up.
      *
      * @param picture a saved picture of this run; the project folder is above it
-     * @param file the mock-up's file name
+     * @param file the mock-up's path below the folder of the approved pictures
      */
     static BufferedImage mockUp(Path picture, String file) {
         for (Path folder = picture.toAbsolutePath().normalize().getParent();
