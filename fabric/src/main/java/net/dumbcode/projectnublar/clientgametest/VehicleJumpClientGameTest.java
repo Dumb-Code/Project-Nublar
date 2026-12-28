@@ -104,8 +104,10 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
     /** The brief asks for a flight of ten ticks; the Jeep has about 25 and the truck 18. */
     private static final int LEAST_FLIGHT = 10;
 
-    /** In this tick of a flight its picture with the nose down is taken. */
-    private static final int LATE_IN_FLIGHT = 14;
+    /** In this tick of a flight its picture with the nose down is taken. The truck falls sooner. */
+    private static final int JEEP_NOSE_DOWN = 20;
+
+    private static final int TRUCK_NOSE_DOWN = 14;
 
     /** In the first ticks of a flight the drawn body still turns to the slope of the ramp. */
     private static final int TURNS_IN = 3;
@@ -344,12 +346,13 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
         try (VehicleRun run = takeOff(scene, kind, start, "that jumps with the gas held")) {
             Landing landing = new Landing(run, null, false);
             Flight flight = new Flight(run, landing);
+            int noseDown = kind == VehicleKind.JEEP ? JEEP_NOSE_DOWN : TRUCK_NOSE_DOWN;
             run.until(
                     "it lands",
                     FLIGHT_LIMIT_TICKS,
                     now -> {
                         int ticks = now.car().car().airTicks;
-                        if (ticks == TURNS_IN || ticks == LATE_IN_FLIGHT) {
+                        if (ticks == TURNS_IN || ticks == noseDown) {
                             photograph(run, now, sheet.cell(ticks == TURNS_IN ? "air" : "nose"));
                         }
                         return flight.look(now, true);
