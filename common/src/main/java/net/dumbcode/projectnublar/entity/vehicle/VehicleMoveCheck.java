@@ -98,7 +98,10 @@ public final class VehicleMoveCheck {
 
         Vec3 place = packet.position();
         float yaw = Mth.wrapDegrees(packet.yRot());
-        if (!isFinite(place) || !state.pay(vehicle, place, yaw) || !isSane(vehicle, place)) {
+        if (!isFinite(place)
+                || !state.pay(vehicle, place, yaw)
+                || !isSane(vehicle, place)
+                || VehicleWinch.tearsTheCable(vehicle, place, yaw)) {
             return refuse(vehicle, driver);
         }
 
@@ -742,6 +745,10 @@ public final class VehicleMoveCheck {
             }
             if (vehicle.flag(VehicleEntity.WINCH_PULL)) {
                 highest = Math.max(highest, MoveGuard.guardSpeedOnTheCable(handling));
+            }
+            VehicleEntity puller = VehicleWinch.puller(vehicle);
+            if (puller != null) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOnTheTow(puller.kind().handling()));
             }
             return highest;
         }

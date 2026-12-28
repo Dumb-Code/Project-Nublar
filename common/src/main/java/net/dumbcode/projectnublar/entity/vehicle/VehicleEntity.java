@@ -127,6 +127,11 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Integer> WINCH_HOLDER =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+
+    /** The entity id of the vehicle whose hook is on this one; 0 = none. */
+    private static final EntityDataAccessor<Integer> TOWED_BY =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+
     private static final EntityDataAccessor<ItemStack> DISC =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Byte> RADIO_START =
@@ -229,6 +234,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         entityData.define(WINCH_ENTITY, 0);
         entityData.define(WINCH_OFFSET, new Vector3f());
         entityData.define(WINCH_HOLDER, 0);
+        entityData.define(TOWED_BY, 0);
         entityData.define(DISC, ItemStack.EMPTY);
         entityData.define(RADIO_START, (byte) 0);
     }
@@ -454,11 +460,19 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         entityData.set(WINCH_BLOCK, Optional.of(block.immutable()));
     }
 
-    /** Hooks the winch onto another vehicle, at a place in that vehicle's frame. */
+    /** Returns the entity id of the vehicle whose hook is on this one, or 0. */
+    public int towedById() {
+        return entityData.get(TOWED_BY);
+    }
+
+    /**
+     * Hooks the winch onto another vehicle, at a place in that vehicle's frame. Both know it then.
+     */
     void hookWinch(VehicleEntity anchor, Vector3fc offset) {
         unhookWinch();
         entityData.set(WINCH_OFFSET, new Vector3f(offset));
         entityData.set(WINCH_ENTITY, anchor.getId());
+        anchor.entityData.set(TOWED_BY, getId());
     }
 
     /** Gives the winch hook into the hand of a player. */
@@ -469,6 +483,10 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     /** Puts the winch hook back on the bumper. */
     void unhookWinch() {
+        VehicleEntity anchor = VehicleWinch.anchor(this);
+        if (anchor != null) {
+            anchor.entityData.set(TOWED_BY, 0);
+        }
         entityData.set(WINCH_BLOCK, Optional.empty());
         entityData.set(WINCH_ENTITY, 0);
         entityData.set(WINCH_HOLDER, 0);

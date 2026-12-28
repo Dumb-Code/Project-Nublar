@@ -171,20 +171,22 @@ public final class VehicleReelGameTests {
                 .thenSucceed();
     }
 
+    /** It drives on, and the other Jeep comes after it. */
     public static void aHookOnAVehicleDoesNotHoldTheJeepAt24Blocks(GameTestHelper helper) {
         VehicleEntity jeep =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(34, 1, 12), EAST);
         VehicleEntity other =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(43, 1, 12), EAST);
         VehicleHookGameTests.putOnVehicle(helper, jeep, other, other.spec().tail());
+        double hook = VehicleWinch.hook(jeep).x;
         VehicleTestRig.mockDriver(helper, jeep);
         VehicleTestRig.hold(jeep, CarInput.BRAKE);
         double range = VehicleKind.JEEP.handling().extras().winchRange();
         helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                VehicleWinch.cableLength(jeep) > range + 1.0,
-                                "the cable is " + VehicleWinch.cableLength(jeep) + " long"))
+                .thenWaitUntil(() -> {
+                    double way = hook - VehicleWinch.outlet(jeep).x;
+                    helper.assertTrue(way > range + 5.0, "it is " + way + " from the first place");
+                })
                 .thenExecute(
                         () -> helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off"))
                 .thenSucceed();

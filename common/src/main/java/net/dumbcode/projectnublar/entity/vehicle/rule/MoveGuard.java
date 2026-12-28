@@ -81,6 +81,17 @@ public final class MoveGuard {
     }
 
     /**
+     * Returns the highest speed that the server takes from a car that another vehicle can drag. It
+     * comes from that one: a truck has no cable of its own.
+     *
+     * @param puller the handling values of the vehicle that drags
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedOnTheTow(VehicleHandling puller) {
+        return SLACK * WinchRule.towSpeed(puller);
+    }
+
+    /**
      * Returns the highest speed that the server takes one tick later. A car that comes out of the
      * water, or whose top speed a server owner has just lowered, keeps its speed for a while: it
      * rolls out, or loses a little more with the gas held, and in the air it loses nothing. So the

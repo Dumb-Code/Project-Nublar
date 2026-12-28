@@ -45,6 +45,13 @@ class MoveGuardTest {
     }
 
     /** The server's own car goes on with the speed that it had in the water or on the cable. */
+    /** The limit comes from the Jeep that drags, not from the truck, which has no winch. */
+    @Test
+    void aDraggedTruckMayBeAsFastAsTheTowSpeedOfItsJeep() {
+        assertEquals(1.1 * 8.4, MoveGuard.guardSpeedOnTheTow(VehicleHandling.JEEP_START), 1.0E-9);
+        assertEquals(0.0, MoveGuard.guardSpeedOnTheCable(VehicleHandling.TRUCK_START));
+    }
+
     @Test
     void aTakenOverCarKeepsTheSpeedOfFastWaterAndOfAFastCable() {
         VehicleHandling inWater = jeep(5.0, 1.0, 20.0, 2.0);
