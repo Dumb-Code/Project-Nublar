@@ -34,16 +34,37 @@ public record ConfigMigration(int version, List<Step> steps) {
                             new Rename("power.large_buffer_fe", "power.advanced_buffer_fe")),
                     List.of());
 
+    /** Version 4 has 20 % fewer amber veins and 35 % fewer fossil veins in new chunks. */
+    private static final Step ORES_V4 =
+            new Step(
+                    4,
+                    List.of(),
+                    List.of(
+                            new TunedDefault("fossils.ore_rarity.single_ore", 1.593, 1.03545),
+                            new TunedDefault("fossils.ore_rarity.small_cluster", 0.791, 0.51415),
+                            new TunedDefault("fossils.ore_rarity.skeleton_cluster", 0.395, 0.25675),
+                            new TunedDefault("fossils.ore_rarity.amber", 0.525, 0.42)));
+
+    /** The server file's step to version 4. New vehicle defaults go in its last list. */
+    private static final Step VEHICLES_V4 = new Step(4, List.of(), List.of());
+
+    private static final Step UNCHANGED_V4 = new Step(4, List.of(), List.of());
+
     /** The steps for the common settings file, also used by the loader migration tests. */
     public static final ConfigMigration COMMON =
             new ConfigMigration(
                     NublarConfig.CONFIG_VERSION,
-                    List.of(new Step(2, List.of(), List.of(AMBER_V2)), ADVANCED_GENERATOR_V3));
+                    List.of(
+                            new Step(2, List.of(), List.of(AMBER_V2)),
+                            ADVANCED_GENERATOR_V3,
+                            ORES_V4));
 
     static final ConfigMigration SERVER =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3));
+            new ConfigMigration(
+                    NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3, VEHICLES_V4));
     static final ConfigMigration CLIENT =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3));
+            new ConfigMigration(
+                    NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3, UNCHANGED_V4));
 
     /** Orders the steps so that a later change can use an earlier name or default. */
     public ConfigMigration {
