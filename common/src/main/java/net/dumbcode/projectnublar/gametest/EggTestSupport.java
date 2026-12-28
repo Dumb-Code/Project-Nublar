@@ -87,8 +87,8 @@ public final class EggTestSupport {
 
     /**
      * Returns the placed egg, or, when it lost its roll, a winner of the same stack in its place.
-     * The new egg keeps the heading and the placer. The loser has counted on its drive by then, so
-     * a test of the counts takes {@link #placeWithOutcome}.
+     * The new egg keeps the heading, the placer and whether it stands. The loser has counted on its
+     * drive by then, so a test of the counts takes {@link #placeWithOutcome}.
      *
      * @throws IllegalStateException on an egg with no roll yet, a broken or invalid egg, or a
      *     refused placement
@@ -108,7 +108,13 @@ public final class EggTestSupport {
         UUID id = idWithOutcome(level, stack, true);
         placed.discard();
         return PlacedEggEntity.place(
-                        level, placed.position(), stack, id, placed.getYRot(), placed.getPlacerId())
+                        level,
+                        placed.position(),
+                        stack,
+                        id,
+                        placed.getYRot(),
+                        placed.getPlacerId(),
+                        !placed.isLying())
                 .orElseThrow(() -> new IllegalStateException("Could not replace egg " + id));
     }
 
@@ -118,6 +124,13 @@ public final class EggTestSupport {
      */
     static PlacedEggEntity useEgg(GameTestHelper helper, ItemStack stack) {
         return useEgg(helper, helper.makeMockPlayer(GameType.SURVIVAL), stack);
+    }
+
+    /** Does the same with a player who sneaks, so that the egg stands upright. */
+    static PlacedEggEntity standEgg(GameTestHelper helper, ItemStack stack) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setShiftKeyDown(true);
+        return useEgg(helper, player, stack);
     }
 
     /** Does the same with the given player, who is the placer when the server's list has him. */

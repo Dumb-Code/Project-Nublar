@@ -45,11 +45,9 @@ final class PlainEggScenes {
 
     private static final Vec3 CENTRE = new Vec3(8.5, EggScene.FLOOR_Y, -6.5);
     private static final double SPACING_BLOCKS = 0.42;
-    private static final double DROP_BLOCKS = 0.5;
-    private static final int FALL_TICKS = 30;
 
     /** Ticks into a stage at which no rock turns the egg. */
-    private static final int REST_TICKS = 15;
+    static final int REST_TICKS = 15;
 
     /** Far enough that no piece of one shell lies among those of the other. */
     private static final double SHELL_SPACING_BLOCKS = 1.2;
@@ -81,13 +79,12 @@ final class PlainEggScenes {
     }
 
     /** Places the printed egg at the right of the picture and the creative egg at its left. */
-    private static List<Egg> placePair(EggScene scene, double spacing, double drop) {
+    private static List<Egg> placePair(EggScene scene, double spacing) {
         Vec3 left = new Vec3(spacing / 2, 0, 0);
-        Vec3 centre = CENTRE.add(0, drop, 0);
         ItemStack creative = creative(SPECIES.stack(GenderChoice.MALE));
         return List.of(
-                scene.place(SPECIES, centre.subtract(left)),
-                scene.place(SPECIES, creative, centre.add(left)));
+                scene.place(SPECIES, CENTRE.subtract(left)),
+                scene.place(SPECIES, creative, CENTRE.add(left)));
     }
 
     /** Marks the egg as the Eggs tab does, and returns it. */
@@ -97,8 +94,7 @@ final class PlainEggScenes {
     }
 
     private static void onTheGround(EggScene scene) {
-        List<Egg> eggs = placePair(scene, SPACING_BLOCKS, DROP_BLOCKS);
-        scene.context.waitTicks(FALL_TICKS);
+        List<Egg> eggs = placePair(scene, SPACING_BLOCKS);
         scene.freeze();
         scene.setStage(eggs, 0, REST_TICKS);
         List<EggFaces> drawn = scene.faces(eggs);
@@ -116,7 +112,7 @@ final class PlainEggScenes {
 
     private static void asShellPieces(EggScene scene) {
         List<UUID> babies =
-                placePair(scene, SHELL_SPACING_BLOCKS, 0).stream().map(scene::hatch).toList();
+                placePair(scene, SHELL_SPACING_BLOCKS).stream().map(scene::hatch).toList();
         scene.context.waitTicks(OPENED_TICKS);
         scene.freeze();
         // They stand in the middle of the pieces.

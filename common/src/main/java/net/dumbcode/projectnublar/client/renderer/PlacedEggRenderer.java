@@ -14,10 +14,12 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 /**
- * A placed egg that rocks about the base of its printed item model. Render thread only.
+ * A placed egg that stands and rocks about the base of its printed item model, or lies and rolls
+ * back and forth. Render thread only.
  *
  * <p>The block entity renderers for F1.7, F1.8 and F2.5 will use the same calls to resolve and
  * submit the egg's item model.
@@ -45,6 +47,7 @@ public final class PlacedEggRenderer
         state.turnRadians = EggShellEntity.modelTurn(egg.getYRot());
         state.eggScale = egg.eggScale();
         state.rockDegrees = egg.rockDegrees(partialTick);
+        state.lyingPose = egg.lyingPose(partialTick);
     }
 
     @Override
@@ -57,11 +60,16 @@ public final class PlacedEggRenderer
         poses.pushPose();
         try {
             poses.mulPose(Axis.YP.rotation(state.turnRadians));
-            if (state.rockDegrees != 0) {
+            float scale = state.eggScale;
+            if (state.lyingPose != null) {
+                // It holds the rock and the scale too.
+                poses.mulPose(state.lyingPose);
+                scale = 1;
+            } else if (state.rockDegrees != 0) {
                 poses.mulPose(Axis.ZP.rotationDegrees(state.rockDegrees));
             }
             // Positive uniform scale commutes with both turns and leaves the normals alone.
-            placeShell(poses.last().pose(), state.item.getModelBoundingBox(), state.eggScale);
+            placeShell(poses.last().pose(), state.item.getModelBoundingBox(), scale);
             state.item.submit(
                     poses,
                     collector,
@@ -87,5 +95,6 @@ public final class PlacedEggRenderer
         private float turnRadians;
         private float eggScale;
         private float rockDegrees;
+        private @Nullable Matrix4f lyingPose;
     }
 }

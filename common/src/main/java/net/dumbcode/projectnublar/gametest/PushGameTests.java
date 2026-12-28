@@ -23,8 +23,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * GameTests of the push by weight (F2.1): a small body no longer moves a grown Triceratops, two
- * equal bodies part as in vanilla, and an egg and a boat keep vanilla's contact rules. Run a test
- * with {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
+ * equal bodies part as in vanilla, an egg pushes nobody back and a boat keeps vanilla's contact
+ * rules. Run a test with {@code /test run projectnublar:<name>}, where the name is the method name
+ * in lower case.
  *
  * <p>The animals have no AI, so nothing steers them. Vanilla then skips their {@code travel} too: a
  * test that measures a distance calls it once per tick for each body that may move.
@@ -224,15 +225,18 @@ public final class PushGameTests {
                 });
     }
 
-    /** An egg is no living body: it and the animal get vanilla's push, whatever they weigh. */
+    /**
+     * An egg is no living body: any animal pushes it, whatever it weighs, and gets nothing back. An
+     * animal that stands gives it vanilla's push.
+     */
     public static void aPlacedEggIsStillPushed(GameTestHelper helper) {
         PlacedEggEntity egg =
                 EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, velociraptorEgg()));
         Dinosaur triceratops = adult(helper, EntityInit.TRICERATOPS.get(), 0);
         triceratops.setPos(egg.position().add(-1, 0, 0));
-        triceratops.push(egg);
+        egg.push(triceratops);
         assertSpeed(helper, egg, VANILLA_PUSH, "the egg");
-        assertSpeed(helper, triceratops, -VANILLA_PUSH, "the Triceratops");
+        assertSpeed(helper, triceratops, 0, "the Triceratops");
 
         // Now the contact of the animal's own tick alone.
         egg.setDeltaMovement(Vec3.ZERO);

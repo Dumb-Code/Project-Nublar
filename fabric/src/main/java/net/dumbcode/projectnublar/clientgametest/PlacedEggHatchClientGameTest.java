@@ -61,11 +61,11 @@ import org.lwjgl.glfw.GLFW;
  * PlacedEggEffectsClientGameTest}. P14 needs the action bar line of Task 5.
  *
  * <ul>
- *   <li>{@code f19_p09_before}: 57 seconds after the right-click, one whole upright Triceratops egg
- *       with many cracks, alone on the floor.
+ *   <li>{@code f19_p09_before}: 57 seconds after the right-click, one whole Triceratops egg on its
+ *       side, with many cracks, alone on the floor.
  *   <li>{@code f19_p09_after}: one baby Triceratops on the same place, with no egg and no shell.
  *   <li>{@code f19_p10_push}: an adult Gallimimus from the side, its body against a small egg that
- *       stands on the floor.
+ *       lies on the floor.
  *   <li>{@code f19_p11_item_survival} and {@code f19_p11_item_creative}: the egg item lies on the
  *       floor where the egg stood, and no egg model stands there.
  *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg. The
@@ -153,12 +153,12 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
                     return placed.getStartGameTime();
                 });
         scene.input.gameMode(GameType.SPECTATOR);
-        scene.look(AABB.ofSize(SPOT.add(0, 0.4, 0), 0.5, 0.8, 0.5), EggScene.FRONT);
+        scene.look(AABB.ofSize(SPOT.add(0, 0.2, 0), 0.65, 0.4, 0.65), EggScene.FRONT);
         checkCracks(scene, egg, start + 19 * SECOND_TICKS, null);
         checkCracks(scene, egg, start + 21 * SECOND_TICKS, "crack_1");
         checkCracks(scene, egg, start + 39 * SECOND_TICKS, "crack_1");
         checkCracks(scene, egg, start + 41 * SECOND_TICKS, "crack_2");
-        // Between two rocks, so that the egg stands upright in the picture.
+        // Between two rocks, so that the egg lies still in the picture.
         checkCracks(scene, egg, start + 57 * SECOND_TICKS + 12, "crack_2");
         scene.requireLarge(List.of(egg), "f19_p09_before");
         scene.picture("f19_p09_before");
@@ -245,7 +245,8 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
      * with no jitter.
      */
     private static void push(EggScene scene) {
-        Egg egg = scene.place(Species.VELOCIRAPTOR, SPOT);
+        ItemStack stack = Species.VELOCIRAPTOR.stack(GenderChoice.MALE);
+        Egg egg = scene.sure(placeByHand(scene, GameType.CREATIVE, Species.VELOCIRAPTOR, stack));
         scene.input.gameMode(GameType.SPECTATOR);
         scene.look(new AABB(SPOT.add(-2.5, 0, -0.6), SPOT.add(1.5, 2.6, 0.6)), EggScene.FRONT);
         EggPushGameTests.Pass pass =

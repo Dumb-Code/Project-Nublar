@@ -171,6 +171,8 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
                                     level.getEntities(
                                             EntityInit.PLACED_EGG.get(), bounds, Entity::isAlive);
                             require(eggs.size() == 1, "Expected one placed egg");
+                            // A lying egg points anywhere. The camera waits in the north-east.
+                            eggs.getFirst().setYRot(Direction.getYRot(Direction.NORTH));
                             EggTestSupport.sureEgg(eggs.getFirst()).completeHatchNow();
                             var animals =
                                     level.getEntities(

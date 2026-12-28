@@ -291,7 +291,10 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
-    /** An east-facing player sees the opening and hatchling face west, even after a reload. */
+    /**
+     * An east-facing player who sneaks sees the opening and hatchling face west, even after a
+     * reload.
+     */
     public static void thePlacedEggTheShellAndTheBabyShareOneHeading(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var floor = GenomeGameTests.ANIMAL_POS.below();
@@ -299,6 +302,7 @@ public final class EggOpeningGameTests {
         Vec3 base = Vec3.atBottomCenterOf(block.above());
         player.snapTo(base.add(-PLAYER_DISTANCE, 0, 0), Direction.getYRot(Direction.EAST), 0);
         player.setItemInHand(InteractionHand.MAIN_HAND, egg());
+        player.setShiftKeyDown(true);
         helper.useBlock(floor, player, new BlockHitResult(base, Direction.UP, block, false));
 
         var eggs = helper.getEntities(EntityInit.PLACED_EGG.get());

@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.item.EggTooltip.EggKind;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -19,7 +20,10 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-/** An incubated lab egg that can stand on a block until its hatch time. */
+/**
+ * An incubated lab egg. A use on the top of a block places it there on its side, and a use while
+ * sneaking stands it upright.
+ */
 public class IncubatedEggItem extends DNADataItem {
     private static final float HALF_TURN = 180.0F;
 
@@ -38,11 +42,18 @@ public class IncubatedEggItem extends DNADataItem {
             return InteractionResult.SUCCESS;
         }
         ItemStack held = context.getItemInHand();
-        Vec3 position = Vec3.atBottomCenterOf(context.getClickedPos().above());
-        float yaw = Mth.wrapDegrees(context.getRotation()) + HALF_TURN;
+        boolean standing = context.isSecondaryUseActive();
+        BlockPos clicked = context.getClickedPos();
+        // An egg may drop onto a slab or a path. A standing one starts on it: a fall would tip it.
+        double top = standing ? Mth.clamp(level.getBlockFloorHeight(clicked), 0, 1) : 1;
+        Vec3 position = Vec3.atBottomCenterOf(clicked).add(0, top, 0);
+        float yaw =
+                standing
+                        ? Mth.wrapDegrees(context.getRotation()) + HALF_TURN
+                        : PlacedEggEntity.randomYaw(level);
+        UUID id = UUID.randomUUID();
         UUID placerId = placerId(level, context.getPlayer());
-        if (PlacedEggEntity.place(level, position, held, UUID.randomUUID(), yaw, placerId)
-                .isEmpty()) {
+        if (PlacedEggEntity.place(level, position, held, id, yaw, placerId, standing).isEmpty()) {
             return InteractionResult.FAIL;
         }
         held.shrink(1);

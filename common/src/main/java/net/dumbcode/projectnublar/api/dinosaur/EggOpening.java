@@ -95,16 +95,42 @@ public final class EggOpening {
      * @throws IllegalArgumentException if the model is unknown
      */
     static float width(Identifier eggModel, float scale) {
+        return (float) (2 * shell(eggModel).radius() * scale / UNITS);
+    }
+
+    private static Shell shell(Identifier eggModel) {
         Shell shell = Shapes.MODELS.get(eggModel);
         if (shell == null) {
             throw new IllegalArgumentException("Unknown egg model " + eggModel);
         }
-        return (float) (2 * shell.radius() * scale / UNITS);
+        return shell;
     }
 
     /** Returns the height of the shell in blocks without its crack layer. */
     static float height(Identifier eggModel, float scale) {
         return EggModels.heightPx(eggModel) * scale / UNITS;
+    }
+
+    /**
+     * Returns the height in unscaled blocks at which the middle of the whole shell rests in this
+     * rotation.
+     *
+     * @throws IllegalArgumentException if the model is unknown
+     */
+    static double restHeight(Identifier eggModel, Matrix4f rotation) {
+        return shell(eggModel).whole().restHeight(rotation) / UNITS;
+    }
+
+    /**
+     * Stands the whole shell on the ground in this rotation, in unscaled blocks from the bottom
+     * centre of the upright shell. Changes and returns the matrix.
+     *
+     * @param x where the middle of the shell is, in unscaled blocks
+     * @throws IllegalArgumentException if the model is unknown
+     */
+    static Matrix4f rest(Identifier eggModel, Matrix4f rotation, double x) {
+        Mesh whole = shell(eggModel).whole();
+        return whole.place(rotation, x * UNITS, whole.restHeight(rotation), 0);
     }
 
     /**
@@ -232,12 +258,16 @@ public final class EggOpening {
         return t * t * (3 - 2 * t);
     }
 
-    private static double pulse(double time, double start, double peak, double end) {
+    /** Returns a smooth rise from 0 to 1 at the peak and the way back to 0 at the end. */
+    static double pulse(double time, double start, double peak, double end) {
         return ramp(time, start, peak) * (1 - ramp(time, peak, end));
     }
 
-    // An accelerating fall followed by two progressively smaller reversals on the grass.
-    private static double settle(double time, double start, double duration) {
+    /**
+     * Returns the share of a fall at this time: it speeds up to 1 and then bounces back twice, the
+     * second time less.
+     */
+    static double settle(double time, double start, double duration) {
         double q = Math.max(0, (time - start) / duration);
         if (q < 1) {
             return q * q * (1.7 - 0.7 * q);
@@ -377,7 +407,8 @@ public final class EggOpening {
         }
     }
 
-    private record Shell(List<Mesh> pieces, Mesh cap, double radius, List<Point> contacts) {
+    private record Shell(
+            Mesh whole, List<Mesh> pieces, Mesh cap, double radius, List<Point> contacts) {
         static Shell read(Identifier model) {
             int count = pieceCount(model);
             List<Mesh> pieces = new ArrayList<>(count);
@@ -399,7 +430,9 @@ public final class EggOpening {
                 double gap = Math.max(0, center.y() - piece.restHeight(impact));
                 contacts.add(new Point(center.x(), gap, center.z()));
             }
-            return new Shell(List.copyOf(pieces), cap, radius, List.copyOf(contacts));
+            // Without its cracks the shell has few corners. The pose of a lying egg reads each one.
+            Mesh whole = Mesh.read(EggModels.itemModel(model));
+            return new Shell(whole, List.copyOf(pieces), cap, radius, List.copyOf(contacts));
         }
     }
 
