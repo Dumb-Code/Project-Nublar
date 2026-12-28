@@ -541,6 +541,30 @@ public final class VehicleSoundGameTests {
 
     // ---- Helpers ----
 
+    /** The loop of the winch follows this bit. The driver holds the gas the whole time. */
+    public static void theWinchBitIsOffAfterTheArrival(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 6), 0.0F);
+        BlockPos stone = new BlockPos(12, 1, 14);
+        helper.setBlock(stone, Blocks.STONE);
+        VehicleHookGameTests.putOn(helper, jeep, stone);
+        VehicleTestRig.mockDriver(helper, jeep);
+        VehicleTestRig.hold(jeep, CarInput.GAS);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        10,
+                        () ->
+                                helper.assertTrue(
+                                        jeep.flag(VehicleEntity.WINCH_PULL), "it does not pull"))
+                .thenExecuteAfter(
+                        90,
+                        () ->
+                                helper.assertFalse(
+                                        jeep.flag(VehicleEntity.WINCH_PULL),
+                                        "it pulls at its hook"))
+                .thenSucceed();
+    }
+
     /** Returns the way in one tick of a car that brakes from 20 blocks per second. */
     private static double brakingWay(int tick) {
         return (20.5 - tick) * 0.05;

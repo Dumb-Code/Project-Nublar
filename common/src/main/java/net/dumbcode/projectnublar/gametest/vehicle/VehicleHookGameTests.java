@@ -25,6 +25,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -349,6 +350,25 @@ public final class VehicleHookGameTests {
                 assertOnBumper(helper, other, "of the other vehicle");
             }
             other.discard();
+        }
+        helper.succeed();
+    }
+
+    /** The Wrench takes no part off the other Jeep then, and the part stays in the hand. */
+    public static void aCarriedHookComesBeforeAWrenchAndAPart(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(5, 1, 12));
+        VehicleEntity other = jeep(helper, new BlockPos(18, 1, 14));
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        for (Item held : new Item[] {VehicleInit.WRENCH.get(), VehicleInit.WHEEL.get()}) {
+            take(helper, jeep, player);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
+            click(helper, other, player, other.spec().tail(), 0.0);
+            assertHookedAt(helper, jeep, other, other.spec().tail());
+            helper.assertTrue(other.isComplete(), "a part is off after a click with " + held);
+            helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "what he holds");
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            click(helper, other, player, other.spec().tail(), 0.0);
+            assertOnBumper(helper, jeep, "after a click on the hooked end");
         }
         helper.succeed();
     }
@@ -933,7 +953,7 @@ public final class VehicleHookGameTests {
     }
 
     /** Returns how often a player has read a text above his hotbar. */
-    private static int texts(VehicleTestRig.Connected player, Component text) {
+    static int texts(VehicleTestRig.Connected player, Component text) {
         List<Packet<?>> sent = player.sent();
         int count = 0;
         for (Packet<?> packet : sent) {

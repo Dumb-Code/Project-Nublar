@@ -485,6 +485,7 @@ public class ModLangProvider extends LanguageProvider {
         add(winch + "stop_first", "Stop the Jeep first");
         add(winch + "held_by", "%s holds the hook");
         add(winch + "on_another_cable", "That vehicle is on another cable");
+        add(winch + "no_reel", "The winch does not reel a vehicle in. Drive off to drag it");
         add(winch + "too_far", "Too far: %s of %s blocks");
         add(winch + "block_gone", "That block is gone");
         add(winch + "cable_ended", "The cable ended. The hook is back on the Jeep");

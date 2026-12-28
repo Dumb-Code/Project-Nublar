@@ -168,7 +168,8 @@ public final class VehicleWinchGameTests {
 
     // ---- The pull ----
 
-    public static void theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas(GameTestHelper helper) {
+    /** With a cable on a block: the gas, the motor, and neither of them. */
+    public static void theWinchPullBitIsOnOnlyWhileTheCarReels(GameTestHelper helper) {
         VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
         helper.setBlock(LOG, Blocks.OAK_LOG);
         helper.startSequence()
@@ -194,7 +195,19 @@ public final class VehicleWinchGameTests {
                             assertPulls(helper, jeep, true, "with gas");
                             VehicleTestRig.hold(jeep, 0);
                         })
-                .thenExecuteAfter(3, () -> assertPulls(helper, jeep, false, "after the gas"))
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            assertPulls(helper, jeep, false, "after the gas");
+                            VehicleReelGameTests.clickBumper(helper, jeep);
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            assertPulls(helper, jeep, true, "with the motor");
+                            VehicleReelGameTests.clickBumper(helper, jeep);
+                        })
+                .thenExecuteAfter(3, () -> assertPulls(helper, jeep, false, "after the motor"))
                 .thenSucceed();
     }
 
@@ -225,7 +238,7 @@ public final class VehicleWinchGameTests {
                             helper.assertValueEqual(jeep.car().speed, 0.0, "the speed");
                             double left = helper.absoluteVec(Vec3.ZERO).z + 17.0 - nose(jeep);
                             helper.assertTrue(
-                                    left > -0.05 && left < 1.6, "the log is " + left + " ahead");
+                                    left > 0.3 && left < 1.6, "the log is " + left + " ahead");
                         })
                 .thenSucceed();
     }
@@ -281,15 +294,6 @@ public final class VehicleWinchGameTests {
         fill(helper, new BlockPos(12, 3, 14), new BlockPos(12, 7, 14), Blocks.OAK_LOG);
         VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
         comesOut(helper, jeep, () -> putOn(helper, jeep, new BlockPos(12, 4, 14)));
-    }
-
-    /** The hook is on the tail of another Jeep, which stands on the bank. */
-    public static void theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle(GameTestHelper helper) {
-        bank(helper, 2);
-        VehicleEntity above =
-                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 3, 18), SOUTH);
-        VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
-        comesOut(helper, jeep, () -> putOnTheTail(helper, jeep, above));
     }
 
     /** The hook is more than 3 blocks above the bank. The Jeep must not climb to it. */
@@ -357,8 +361,7 @@ public final class VehicleWinchGameTests {
                     helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
                     double left = hookAt[0] - nose(jeep);
                     helper.assertTrue(left <= WinchRule.SHORTEST, "it is " + left + " before it");
-                    // A box of a car may stand a quarter of a block deep in another vehicle.
-                    helper.assertTrue(left > -0.25, "it is " + -left + " past its hook");
+                    helper.assertTrue(left > 0.0, "it is " + -left + " past its hook");
                 })
                 .thenSucceed();
     }
@@ -396,11 +399,12 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** The other Jeep stands with its tail at the edge. The cable lifts over blocks only. */
+    /** Another Jeep stands with its tail at the edge, and the hook is on a post behind it. */
     public static void aJeepOnItsCableDoesNotRiseOverAVehicleAtTheEdge(GameTestHelper helper) {
         bank(helper, 2);
-        VehicleEntity above =
-                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 3, 15), SOUTH);
+        BlockPos post = new BlockPos(12, 4, 20);
+        fill(helper, new BlockPos(12, 3, 20), post, Blocks.OAK_FENCE);
+        VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 3, 15), SOUTH);
         VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
         double floor = jeep.getY();
         double[] highest = new double[1];
@@ -408,7 +412,7 @@ public final class VehicleWinchGameTests {
                 .thenExecuteAfter(
                         2,
                         () -> {
-                            putOnTheTail(helper, jeep, above);
+                            putOn(helper, jeep, post);
                             VehicleTestRig.hold(jeep, CarInput.GAS);
                         })
                 .thenExecuteFor(200, () -> highest[0] = Math.max(highest[0], jeep.getY() - floor))

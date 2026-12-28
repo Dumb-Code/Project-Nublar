@@ -74,6 +74,11 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /** The synced bit of a car radio that plays. The server writes it. */
     public static final int RADIO_ON = 131_072;
 
+    /**
+     * The synced bit of a winch motor that a click from outside has started. The server writes it.
+     */
+    public static final int WINCH_MOTOR = 1 << 19;
+
     /** The entity event of a rider who gets in or out on the left. */
     public static final byte EVENT_DOOR_LEFT = 64;
 
@@ -383,7 +388,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /**
      * Returns whether a state bit is on.
      *
-     * @param bit one of the driver bits, {@link #LIGHTS}, {@link #WINCH_PULL} or {@link #RADIO_ON}
+     * @param bit one of the driver bits, {@link #LIGHTS}, {@link #WINCH_PULL}, {@link #RADIO_ON} or
+     *     {@link #WINCH_MOTOR}
      */
     public boolean flag(int bit) {
         return (flags() & bit) != 0;

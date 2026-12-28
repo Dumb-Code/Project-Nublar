@@ -50,8 +50,17 @@ public final class WinchRule {
      */
     private static final double ALMOST_THERE = 0.5;
 
+    /** The front and the back of a body, where a hook on it is in reach: so deep, in blocks. */
+    private static final double END = 0.5;
+
     /** A hook that is this near on the flat, in blocks, is right above or below the winch. */
     private static final double ABOVE = 0.1;
+
+    /**
+     * A hook that is this near to straight behind, in radians to each side, is on neither side: the
+     * nose turns to the left.
+     */
+    private static final double STRAIGHT_BEHIND = Math.toRadians(1.0);
 
     /** A car beside its hook rolls ahead by this share of the pull, so that it can turn to it. */
     private static final double LEAST_AHEAD = 0.2;
@@ -97,6 +106,9 @@ public final class WinchRule {
         /** The speed of the cable, in blocks per second. */
         private double speed;
 
+        /** Whether the cable only turns the car in this tick, because its hook is behind it. */
+        private boolean turns;
+
         /** Whether something stopped the last pull. */
         private boolean blocked;
 
@@ -120,6 +132,16 @@ public final class WinchRule {
             return pulls;
         }
 
+        /** Returns whether the car has come to its hook, and what reels it in is still on. */
+        public boolean hasArrived() {
+            return arrived;
+        }
+
+        /** Returns whether the cable turns the car about its rear point, and it does not roll. */
+        public boolean isTurning() {
+            return turns;
+        }
+
         /** Returns whether the car hangs on its cable, with its rear wheels still low. */
         public boolean isLifted() {
             return lifted;
@@ -135,6 +157,7 @@ public final class WinchRule {
             arrived = other.arrived;
             flat = other.flat;
             speed = other.speed;
+            turns = other.turns;
             blocked = other.blocked;
             atBank = other.atBank;
             lifted = other.lifted;
@@ -209,22 +232,35 @@ public final class WinchRule {
     // ---- The pull ----
 
     /**
+     * Returns whether a clicked place is on that end of a body at which a hook is. The boxes that a
+     * player clicks do not tilt with the body, so on a slope the place can lie well beyond the end.
+     *
+     * @param forward how far the place is ahead of the vehicle's place, along the body, in blocks
+     * @param end the end with the hook, measured in the same way: above 0 the nose, below 0 the
+     *     tail
+     */
+    public static boolean isAtEnd(double forward, double end) {
+        return end > 0.0 ? forward >= end - END : forward <= end + END;
+    }
+
+    /**
      * Decides whether the cable pulls in this tick. A car that has come to its hook stands and does
      * not drive on into the tree: the gas does nothing until the driver lets it go.
      *
      * @param winch the winch; it is changed
-     * @param held the keys that the driver holds
-     * @param flat the way from the winch to the hook over the ground, in blocks; NaN = nothing
+     * @param reels whether the driver holds the gas or the motor of the winch is on
+     * @param flat the way from the winch to the hook over the ground, in blocks; NaN = no block
      *     holds the hook
      * @param isBelow whether the car stands below the bank on which its hook is
      */
-    public static boolean pulls(State winch, CarInput held, double flat, boolean isBelow) {
+    public static boolean pulls(State winch, boolean reels, double flat, boolean isBelow) {
         boolean lost = Double.isNaN(flat);
         boolean near = flat <= SHORTEST || (lost && winch.flat <= SHORTEST + ALMOST_THERE);
         boolean there = near && !winch.lifted && !isBelow;
         winch.flat = flat;
-        winch.arrived = held.gas() && (winch.arrived || there);
-        winch.pulls = held.gas() && !winch.arrived && !lost;
+        winch.arrived = reels && (winch.arrived || there);
+        winch.pulls = reels && !winch.arrived && !lost;
+        winch.turns = false;
         if (!winch.pulls) {
             winch.speed = 0.0;
             winch.rise = 0.0;
@@ -264,6 +300,10 @@ public final class WinchRule {
      * the rear point follows along the heading, as a trailer does. A car that is faster than the
      * cable only rolls out. The brakes hold a car against the pull.
      *
+     * <p>A car whose hook is behind it does not roll: its nose first turns toward the hook until
+     * that is beside it. Near its hook the cable gets slower, so that the car stands before the
+     * thing that holds it.
+     *
      * @param winch the winch; it is changed
      * @param car the car; it is changed
      * @param held the keys that the driver holds
@@ -282,7 +322,8 @@ public final class WinchRule {
         double wayZ = cable.wayZ();
         boolean holds = held.brake() || held.handbrake();
         double flat = Math.sqrt(wayX * wayX + wayZ * wayZ);
-        double most = holds || flat < ABOVE ? 0.0 : Math.min(values.winchSpeed(), flat / DT);
+        // In a second it never goes farther than the way that is left.
+        double most = holds || flat < ABOVE ? 0.0 : Math.min(values.winchSpeed(), flat);
         double before = car.speed;
         winch.speed = Math.min(most, Math.max(winch.speed, before) + PULL * DT);
 
@@ -291,13 +332,21 @@ public final class WinchRule {
             car.speed = holds ? before : Math.min(0.0, before + PULL * DT);
         } else {
             double aside = most == 0.0 ? 0.0 : wrap(Math.atan2(wayX, wayZ) - car.heading);
-            double ahead = winch.speed * Math.max(LEAST_AHEAD, Math.cos(aside));
+            boolean isBehind = Math.abs(aside) > Math.PI / 2.0;
+            double ahead = isBehind ? 0.0 : winch.speed * Math.max(LEAST_AHEAD, Math.cos(aside));
             if (before <= ahead) {
-                double turn = winch.speed * Math.sin(aside) / cable.lever() * DT;
+                double turn = winch.speed / cable.lever() * DT;
                 car.speed = ahead;
                 // The slide after a glancing hit would go on for as long as the cable pulls.
                 car.skid = 0.0;
-                car.heading += Math.clamp(turn, -Math.abs(aside), Math.abs(aside));
+                if (isBehind) {
+                    boolean isRight = aside < 0.0 && aside > STRAIGHT_BEHIND - Math.PI;
+                    car.heading += isRight ? -turn : turn;
+                    winch.turns = true;
+                } else {
+                    car.heading +=
+                            Math.clamp(turn * Math.sin(aside), -Math.abs(aside), Math.abs(aside));
+                }
             }
         }
         // The wheels have rolled by the speed that the car had before the pull.
@@ -329,6 +378,21 @@ public final class WinchRule {
         car.verticalSpeed = winch.rise;
     }
 
+    /**
+     * Returns how much of a step leads a car beyond the end of its cable, in blocks over the
+     * ground. The caller takes that much out of the step, straight toward the hook. A car that is
+     * beyond the end already gets no farther.
+     *
+     * @param before the way from the winch to the hook over the ground before the step, in blocks
+     * @param after the same way after the step
+     * @param up how much higher the hook is after the step than the winch, in blocks; any sign
+     * @param range the longest cable, in blocks
+     */
+    public static double beyondTheEnd(double before, double after, double up, double range) {
+        double longest = Math.sqrt(Math.max(0.0, range * range - up * up));
+        return Math.max(0.0, after - Math.max(before, longest));
+    }
+
     // ---- After the move ----
 
     /**
@@ -344,7 +408,8 @@ public final class WinchRule {
         if (car.standing && !winch.lifted) {
             winch.ground = height;
         }
-        winch.blocked = winch.pulls && wanted > 0.0 && real < STOPPED * wanted;
+        // A car that only turns wants no way: what is left of it is rounding.
+        winch.blocked = winch.pulls && !winch.turns && wanted > 0.0 && real < STOPPED * wanted;
         winch.atBank = false;
         if (winch.blocked) {
             // When the way is free it starts softly again.

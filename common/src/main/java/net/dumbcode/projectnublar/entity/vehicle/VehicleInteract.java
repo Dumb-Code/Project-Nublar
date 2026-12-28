@@ -64,6 +64,11 @@ public final class VehicleInteract {
             return InteractionResult.PASS;
         }
 
+        // First of all: who carries a hook puts it on, with a Wrench or a part in his hand too.
+        if (hand == InteractionHand.MAIN_HAND
+                && VehicleWinch.useOnVehicle(vehicle, player, place)) {
+            return InteractionResult.SUCCESS;
+        }
         ItemStack held = player.getItemInHand(hand);
         if (held.getItem() instanceof VehiclePartItem item) {
             Vec3 way = place.subtract(vehicle.position());
@@ -78,10 +83,6 @@ public final class VehicleInteract {
         }
         if (held.getItem() instanceof WrenchItem) {
             return useWrench(vehicle, player, held);
-        }
-        if (hand == InteractionHand.MAIN_HAND
-                && VehicleWinch.useOnVehicle(vehicle, player, place)) {
-            return InteractionResult.SUCCESS;
         }
         if (!vehicle.isComplete()) {
             return InteractionResult.PASS;
