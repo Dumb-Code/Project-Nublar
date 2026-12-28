@@ -73,3 +73,24 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - W9 (`WalkPlanner`, `OrderProgress`, plain logic on fakes) and A2 (`MixedGait`) create new files only. W9 runs before W8: it sees `SweptBody` only through an interface. Both are built side by side.
 - Still blocked by F1.15's dinosaur part: every other task, because it changes files that F1.15 changes now.
 - The lead, same day, on the app's prompt at each `git push`: no more asking. Commits stay local until the lead says to push.
+
+### A2 (tag xhigh)
+
+- Builder: Opus, xhigh (`nublar-builder`). Reviewer: a fresh Opus, xhigh (`nublar-reviewer`). No finding in the code, no fix round; one comment corrected.
+- The plan's "no bone turns more than 3 degrees" cannot hold for one bone: the right front foot of the Triceratops turns up to 4.85 degrees per 0.02 of share. The test allows 5 there and 3 for all others (their most: 2.71).
+- **Allocation, for the lead (PT58):** 177 to 8,320 bytes per animal and frame, by the JVM run, not 177 to 885 as the builder first said. All of it is GeckoLib's own: two records per sampled time, and one easing object per curve axis when the JIT does not remove it. Today's walk clip alone makes 136 to 4,456 bytes in the same way. No test holds the number, because it jumps between runs.
+- Time of one whole pose here: today's walk clip 4.5 to 28 microseconds, one clip through the mix 10 to 31, both clips 17 to 44. For P1.
+- For A3: the ease-in with `EASE_IN_OUT_SINE` must come from the controller, because the keys of the made clip are linear. The class knows a new frame by GeckoLib's new query map: nobody may reuse that map. One object holds 52 to 173 KB. The run clip of the Triceratops is named `"Sprint "`, with a space: take it through `AnimationChoice.RUN`. Constructor: `MixedGait(walk, run or null, Numbers, Phase)`; name: `MixedGait.CLIP`.
+- The gate at the hand-back of a subagent cannot run in this container (its hook sees Java 21), so the controller runs the gate.
+
+### W7, fix round 2: a curve that never ended
+
+- Found by the builder of W9, missed by the first review of W7: with an arrive speed of 0, `arrivalTicks` and `curveTo` could loop for ever (5 of 200,000 random curves of a Dilophosaurus). In the game that freezes the server.
+- Cause: for a place inside the circle that the body turns, the way left counted as 0, so the body braked to a creep 2.5 blocks short of it. Now the way left is never less than the straight distance, and each play has a limit of ticks from its longest way at the slowest pace.
+- Another fresh Opus reviewed the fix: 2.4 million plays, none without an end, no accepted curve changed. One low finding (two guards with no test): both tests added.
+- `Limits` now also wants a slowest pace above 0.
+
+### F1.15, first part
+
+- `m1/f1.15-build` at `7032e8fd2` is offered to build on (D4, D5, D6b, D10a, D15 and more are in). It has 16 failing GameTests of eating and drinking, whose fix is in work there. Next there: D6c, D10c with D13, D11; then D9, D7, D8, D12, D14.
+- Kept free of F2.2 until then: `entity/dinosaur/animation`, the need clock, `SoloHuntingBehaviour`.
