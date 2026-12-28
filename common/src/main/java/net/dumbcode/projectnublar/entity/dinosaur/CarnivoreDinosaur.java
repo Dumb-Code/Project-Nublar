@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import net.dumbcode.projectnublar.data.CladeResolution;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -76,10 +77,11 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
 
     /** Whether a target is a member of this animal's own group. */
     private boolean isGroupMate(LivingEntity target) {
+        if (!(target instanceof Dinosaur other)) {
+            return false;
+        }
         @Nullable DinoGroup group = GroupManager.groupOf(this);
-        return group != null
-                && target instanceof Dinosaur other
-                && GroupManager.groupOf(other) == group;
+        return group != null && GroupManager.groupOf(other) == group;
     }
 
     /**
@@ -106,6 +108,7 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
                 && mate.isAdult()
                 && !BrainUtil.hasMemory(mate, MemoryModuleType.ATTACK_TARGET)
                 && !mate.isHuntingBlocked()
+                && !HerdNeeds.isDown(mate)
                 && !mate.isInterrupted()
                 && mate.isHuntTarget(prey);
     }
