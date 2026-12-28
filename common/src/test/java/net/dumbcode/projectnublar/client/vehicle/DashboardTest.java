@@ -115,6 +115,15 @@ class DashboardTest {
         assertEquals(List.of(12, 24), List.of(narrow.getArgs()));
     }
 
+    @Test
+    void atTheEndOfTheCableTheNumberDoesNotFlicker() {
+        car.winch = Winch.HOOKED;
+        assertCable(23.999, "cable_long", 24);
+        assertCable(24.0, "cable_long", 24);
+        assertCable(24.001, "cable_long", 24);
+        assertCable(24.3, "cable_long", 25);
+    }
+
     private void assertCable(double length, String words, int blocks) {
         car.cable = length;
         var line =
