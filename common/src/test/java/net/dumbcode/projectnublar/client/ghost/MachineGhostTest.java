@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.ghost.MachineGhost.Shown;
+import net.dumbcode.projectnublar.item.PartToPlace;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells;
@@ -73,10 +74,9 @@ class MachineGhostTest {
 
     @Test
     void theOffHandCountsWhenTheMainHandHoldsNoPart() {
-        assertEquals(
-                InteractionHand.OFF_HAND, MachineGhost.handThatPlaces(MachineAssembly.NO_PART));
-        assertEquals(InteractionHand.MAIN_HAND, MachineGhost.handThatPlaces(0));
-        assertEquals(InteractionHand.MAIN_HAND, MachineGhost.handThatPlaces(IncubatorMachine.ARM));
+        assertEquals(InteractionHand.OFF_HAND, PartToPlace.handThatPlaces(MachineAssembly.NO_PART));
+        assertEquals(InteractionHand.MAIN_HAND, PartToPlace.handThatPlaces(0));
+        assertEquals(InteractionHand.MAIN_HAND, PartToPlace.handThatPlaces(IncubatorMachine.ARM));
     }
 
     @Test
@@ -84,12 +84,7 @@ class MachineGhostTest {
         for (int cells : footprints()) {
             assertEquals(
                     new Shown(MASTER, FACING, 0, false),
-                    MachineGhost.firstPiece(Direction.UP, MASTER, FACING, fits(cells, -1)));
-        }
-        for (Direction side : Direction.values()) {
-            if (side != Direction.UP) {
-                assertNull(MachineGhost.firstPiece(side, MASTER, FACING, true), side.getName());
-            }
+                    MachineGhost.firstPiece(MASTER, FACING, fits(cells, -1)));
         }
     }
 
@@ -99,7 +94,7 @@ class MachineGhostTest {
             for (int taken = 0; taken < cells; taken++) {
                 assertEquals(
                         new Shown(MASTER, FACING, 0, true),
-                        MachineGhost.firstPiece(Direction.UP, MASTER, FACING, fits(cells, taken)));
+                        MachineGhost.firstPiece(MASTER, FACING, fits(cells, taken)));
             }
         }
     }

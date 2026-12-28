@@ -365,7 +365,8 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
         input.sync();
         Set<BlockPos> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
         require(shown.equals(Set.of(stone)), name + " shows boxes at " + shown + ", not " + stone);
-        requireLines(site.still(name));
+        // F1 hides the ghost, so this picture keeps the HUD.
+        requireLines(site.scene.processor.capture(name));
         waitUntilGone(site, clicked);
         site.scene.processor.scene.place(stone, Blocks.AIR);
     }

@@ -377,6 +377,19 @@ public class MachineBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
+    /**
+     * Returns true when a click of a player who does not sneak leaves this machine alone and goes
+     * on to a held item that starts a new build ({@link #useOnMaster}). Else the machine opens its
+     * menu, or names the part that it needs next.
+     *
+     * @param player      the player, with an item that starts a build in the hand that clicks
+     * @param masterState the master's block state
+     */
+    public boolean passesFirstPiece(Player player, BlockState masterState) {
+        return isPartItem(player.getMainHandItem())
+                || !isAssembled(masterState) && canPlaceNow(player.getOffhandItem(), masterState);
+    }
+
     private boolean isPartItem(ItemStack stack) {
         return stack.getItem() instanceof MachinePartItem item && item.machine() == this;
     }

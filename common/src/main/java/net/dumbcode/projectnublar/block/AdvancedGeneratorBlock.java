@@ -245,6 +245,17 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
+    /**
+     * {@inheritDoc} A generator part in the main hand passes. An unfinished generator passes any
+     * other item there, and a finished one opens its menu.
+     */
+    @Override
+    public boolean passesFirstPiece(Player player, BlockState state) {
+        ItemStack inMainHand = player.getMainHandItem();
+        return ItemInit.isGeneratorPart(inMainHand.getItem())
+                || !isComplete(state) && !inMainHand.isEmpty();
+    }
+
     private static boolean canPlacePart(int placed, int part) {
         return MachineAssembly.canPlace(placed, part, AdvancedGeneratorParts.requiresMask(part));
     }

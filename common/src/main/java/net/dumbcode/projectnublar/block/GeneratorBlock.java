@@ -228,6 +228,18 @@ public class GeneratorBlock extends BaseEntityBlock {
         }
         return InteractionResult.CONSUME;
     }
+
+    /**
+     * Returns true when a click of a player who does not sneak leaves this generator alone and goes
+     * on to a held item that starts a new build. This generator opens its screen instead.
+     *
+     * @param player the player, with an item that starts a build in the hand that clicks
+     * @param state the state of the clicked cell
+     */
+    public boolean passesFirstPiece(Player player, BlockState state) {
+        return false;
+    }
+
     protected void openContainer(Level pLevel, BlockPos pPos, Player pPlayer) {
         BlockEntity blockentity = pLevel.getBlockEntity(pPos);
         if (blockentity instanceof BaseContainerBlockEntity) {

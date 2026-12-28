@@ -40,8 +40,9 @@ public final class MachineGhostLayer {
     }
 
     /**
-     * Submits the ghost that shows now, if there is one. Each loader calls this once per frame,
-     * when it collects the draws of the level.
+     * Submits the ghost that shows now, if there is one. F1 hides it, as it hides the outline of
+     * the aimed block. Each loader calls this once per frame, when it collects the draws of the
+     * level.
      *
      * @param poses the pose of the level, with the camera at its origin
      * @param tasks takes the draws of this frame
@@ -51,7 +52,7 @@ public final class MachineGhostLayer {
             PoseStack poses, SubmitNodeCollector tasks, CameraRenderState camera) {
         MachineGhost.Shown shown = MachineGhost.shown();
         BlockEntity build = MachineGhost.build();
-        if (shown == null || build == null) {
+        if (shown == null || build == null || Minecraft.getInstance().gui.hud.isHidden()) {
             return;
         }
         Ghost ghost = new Ghost(MachineGhost.standing(), tint(shown, build), SEE_THROUGH);
