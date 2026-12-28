@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.client.vehicle;
 
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleRadio;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
@@ -12,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.JukeboxSong;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -192,7 +190,10 @@ final class Dashboard {
         boolean driftAllowed;
         Winch winch = Winch.OFF;
 
-        /** The length of the cable in blocks; 0 while the hook is on the vehicle. */
+        /**
+         * The length of the cable in blocks. {@link #read} fills neither this nor the longest one:
+         * no instrument shows them yet, and to work them out in each frame makes new objects.
+         */
         double cable;
 
         double longestCable;
@@ -219,7 +220,7 @@ final class Dashboard {
             handbrake = state.wheelsLocked;
             drift = chargeOf(vehicle);
             driftAllowed = isDriftAllowed();
-            readWinch(vehicle);
+            winch = winchOf(vehicle);
             stalled = isStalled();
             readSong(vehicle);
         }
@@ -231,25 +232,11 @@ final class Dashboard {
             return vehicle.flag(CarModel.CHARGE_SMALL) ? Charge.SMALL : Charge.NONE;
         }
 
-        private void readWinch(VehicleEntity vehicle) {
-            VehicleSpec.Point outlet = vehicle.spec().winchPoint();
-            Vec3 hook = VehicleWinch.hook(vehicle);
-            if (outlet == null || hook == null) {
-                winch = Winch.OFF;
-                cable = 0.0;
-                return;
+        private static Winch winchOf(VehicleEntity vehicle) {
+            if (!VehicleWinch.isHooked(vehicle)) {
+                return Winch.OFF;
             }
-            winch = vehicle.flag(VehicleEntity.WINCH_PULL) ? Winch.PULLS : Winch.HOOKED;
-            float yaw = vehicle.getYRot();
-            double x = VehicleSpec.offsetX(outlet.forward(), outlet.left(), yaw);
-            double z = VehicleSpec.offsetZ(outlet.forward(), outlet.left(), yaw);
-            cable =
-                    Math.sqrt(
-                            hook.distanceToSqr(
-                                    vehicle.getX() + x,
-                                    vehicle.getY() + outlet.up(),
-                                    vehicle.getZ() + z));
-            longestCable = vehicle.kind().handling().extras().winchRange();
+            return vehicle.flag(VehicleEntity.WINCH_PULL) ? Winch.PULLS : Winch.HOOKED;
         }
 
         private void readSong(VehicleEntity vehicle) {

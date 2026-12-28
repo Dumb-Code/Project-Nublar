@@ -20,6 +20,10 @@ import org.junit.jupiter.api.Test;
  */
 class KeyListTest {
     private static final String KEY = "key.projectnublar.vehicle.";
+
+    /** "Get Out [Left Shift]", the widest line with the keys of the game. */
+    private static final int USUAL = 96;
+
     private static final String WORDS = "gui.projectnublar.vehicle.";
 
     /** Vanilla's own key for sneaking, as {@code Options.keyShift} is made. */
@@ -160,13 +164,22 @@ class KeyListTest {
     /** The limits are those of the gauges: the truck has the wider one. */
     @Test
     void inTheNarrowWindowTheListStandsOnTheLeft() {
-        assertEquals(8, KeyList.left(VehicleKind.JEEP, 320), "640 x 480 at GUI scale 2");
-        assertEquals(8, KeyList.left(VehicleKind.TRUCK, 320));
-        assertEquals(203 - 152, KeyList.left(VehicleKind.JEEP, 406));
-        assertEquals(407 - 114, KeyList.left(VehicleKind.JEEP, 407));
-        assertEquals(208 - 152, KeyList.left(VehicleKind.TRUCK, 416));
-        assertEquals(417 - 114, KeyList.left(VehicleKind.TRUCK, 417));
-        assertEquals(1280 - 114, KeyList.left(VehicleKind.JEEP, 1280));
+        assertEquals(8, KeyList.left(VehicleKind.JEEP, 320, USUAL), "640 x 480 at GUI scale 2");
+        assertEquals(8, KeyList.left(VehicleKind.TRUCK, 320, USUAL));
+        assertEquals(203 - 152, KeyList.left(VehicleKind.JEEP, 406, USUAL));
+        assertEquals(407 - 114, KeyList.left(VehicleKind.JEEP, 407, USUAL));
+        assertEquals(208 - 152, KeyList.left(VehicleKind.TRUCK, 416, USUAL));
+        assertEquals(417 - 114, KeyList.left(VehicleKind.TRUCK, 417, USUAL));
+        assertEquals(1280 - 114, KeyList.left(VehicleKind.JEEP, 1280, USUAL));
+    }
+
+    /** "Change Seat [Right Control]" is 139 pixels wide. */
+    @Test
+    void aLongKeyNameIsNotCutAtTheEdgeOfTheWindow() {
+        assertEquals(1280 - 114, KeyList.left(VehicleKind.JEEP, 1280, 110), "it just fits");
+        assertEquals(1280 - 115, KeyList.left(VehicleKind.JEEP, 1280, 111));
+        assertEquals(427 - 4 - 139, KeyList.left(VehicleKind.JEEP, 427, 139));
+        assertEquals(8, KeyList.left(VehicleKind.JEEP, 320, 139), "narrow: there is room");
     }
 
     @Test

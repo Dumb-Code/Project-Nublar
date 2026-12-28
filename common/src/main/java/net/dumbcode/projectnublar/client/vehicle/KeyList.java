@@ -26,7 +26,7 @@ final class KeyList {
     /** The top of the last line above the lower edge of the window: clear of the gauge. */
     private static final int LAST_LINE = 132;
 
-    /** The left edge of the lines from the right edge of the window. */
+    /** The usual left edge of the lines from the right edge of the window. */
     private static final int FROM_RIGHT = 114;
 
     /** The left edge of the lines from the middle of a narrow window. */
@@ -37,6 +37,9 @@ final class KeyList {
 
     private static final int TRUCK_GAUGE = 85;
     private static final int GAUGE_INSET = 4;
+
+    /** A line with a long key name ends this far from the right edge of the window. */
+    private static final int LINE_INSET = 4;
 
     /** The hotbar with all that vanilla draws beside it ends this far from the middle. */
     private static final int HALF_HOTBAR = 120;
@@ -97,16 +100,20 @@ final class KeyList {
 
     /**
      * Returns the left edge of the lines. Where the wide gauge of the vehicle would come too near
-     * to the hotbar, the window is narrow and the list stands in its left half.
+     * to the hotbar, the window is narrow and the list stands in its left half. In a wide window
+     * the list moves to the left when the name of a key is so long that its line would be cut.
      *
      * @param kind the vehicle
      * @param guiWidth the width of the window in GUI pixels
+     * @param widest the width of the widest line
      */
-    static int left(VehicleKind kind, int guiWidth) {
+    static int left(VehicleKind kind, int guiWidth, int widest) {
         int gauge = kind == VehicleKind.JEEP ? JEEP_GAUGE : TRUCK_GAUGE;
         int middle = guiWidth / 2;
         boolean isNarrow = guiWidth - GAUGE_INSET - gauge < middle + HALF_HOTBAR;
-        return isNarrow ? middle - LEFT_OF_MIDDLE : guiWidth - FROM_RIGHT;
+        return isNarrow
+                ? middle - LEFT_OF_MIDDLE
+                : guiWidth - Math.max(FROM_RIGHT, LINE_INSET + widest);
     }
 
     /**

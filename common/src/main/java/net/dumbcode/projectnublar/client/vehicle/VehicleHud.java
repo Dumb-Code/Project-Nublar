@@ -82,6 +82,9 @@ public final class VehicleHud {
 
     private static int listedAt;
 
+    /** The width of the widest of the lines. */
+    private static int listWidth;
+
     /** The number in the disc. */
     private static int shownSpeed;
 
@@ -195,13 +198,22 @@ public final class VehicleHud {
             listedVariation = vehicle.variation();
             listedHook = hookOnBlock;
             listedAt = vehicle.tickCount;
+            listWidth = widest(minecraft.font);
         }
 
-        int x = KeyList.left(vehicle.kind(), graphics.guiWidth());
+        int x = KeyList.left(vehicle.kind(), graphics.guiWidth(), listWidth);
         int y = KeyList.top(lines.size(), graphics.guiHeight());
         for (int i = 0; i < lines.size(); i++) {
             graphics.text(minecraft.font, lines.get(i), x, y + i * KeyList.LINE_STEP, WHITE, true);
         }
+    }
+
+    private static int widest(Font font) {
+        int widest = 0;
+        for (Component line : lines) {
+            widest = Math.max(widest, font.width(line));
+        }
+        return widest;
     }
 
     // ---- The speed ----

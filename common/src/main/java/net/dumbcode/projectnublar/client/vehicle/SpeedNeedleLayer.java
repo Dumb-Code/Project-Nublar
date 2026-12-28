@@ -51,16 +51,27 @@ final class SpeedNeedleLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
     private static final int BAR_WIDTH = 9;
 
     private final VehicleKind kind;
+    private final Font font;
 
     // Only the local driver sees instruments, and he has one car.
     private final Dashboard.Car car = new Dashboard.Car();
     private final Dashboard dashboard = new Dashboard();
     private final List<List<Face>> facesOfVariation = new ArrayList<>();
 
+    /**
+     * Makes the layer.
+     *
+     * @param renderer the renderer of the vehicle
+     * @param kind the kind of vehicle
+     * @param font the font of the game
+     */
     SpeedNeedleLayer(
-            GeoRenderer<VehicleEntity, Void, EntityRenderState> renderer, VehicleKind kind) {
+            GeoRenderer<VehicleEntity, Void, EntityRenderState> renderer,
+            VehicleKind kind,
+            Font font) {
         super(renderer);
         this.kind = kind;
+        this.font = font;
         for (int variation = 1; variation <= kind.spec().variationCount(); variation++) {
             facesOfVariation.add(DashFace.of(kind, variation).stream().map(Face::new).toList());
         }
@@ -120,7 +131,11 @@ final class SpeedNeedleLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
         List<Face> faces = facesOfVariation.get(variation - 1);
         for (int i = 0; i < faces.size(); i++) {
             Face face = faces.get(i);
-            pass.model().getBone(face.place.bone()).ifPresent(bone -> consumer.accept(bone, face));
+            // The model's own getBone makes an Optional.
+            GeoBone bone = pass.model().boneLookup().get().get(face.place.bone());
+            if (bone != null) {
+                consumer.accept(bone, face);
+            }
         }
     }
 
@@ -143,7 +158,7 @@ final class SpeedNeedleLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
             // The far end of a lying face is the top of its page.
             turn = Axis.XP.rotationDegrees(place.isLying() ? -90.0F : 0.0F);
             dials = place.gauges().stream().map(gauge -> new Dial(gauge, place.colours())).toList();
-            labels = place.texts().stream().map(Label::new).toList();
+            labels = place.texts().stream().map(text -> new Label(text, font)).toList();
         }
 
         /**
@@ -267,21 +282,18 @@ final class SpeedNeedleLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
         }
     }
 
-    /**
-     * One text. It is written anew only when its value changes. Each sign that a dashboard shows is
-     * 5 pixels wide in the font of the game, with a gap of 1.
-     */
+    /** One text. It is written and measured anew only when its value changes. */
     private static final class Label {
-        private static final int ADVANCE = 6;
-
         private final DashFace.Text text;
+        private final Font font;
         private int number = -1;
         private String content = "";
         private FormattedCharSequence written = FormattedCharSequence.EMPTY;
         private int left;
 
-        Label(DashFace.Text text) {
+        Label(DashFace.Text text, Font font) {
             this.text = text;
+            this.font = font;
         }
 
         void submit(Dashboard shown, PoseStack poses, SubmitNodeCollector tasks, int light) {
@@ -322,7 +334,8 @@ final class SpeedNeedleLayer extends GeoRenderLayer<VehicleEntity, Void, EntityR
             }
             content = value;
             written = FormattedCharSequence.forward(value, Style.EMPTY.withBold(text.isBold()));
-            int width = value.length() * (text.isBold() ? ADVANCE + 1 : ADVANCE) - 1;
+            // The width in the font ends with the gap after the last sign, one pixel wide.
+            int width = font.width(written) - 1;
             left = text.x() - width * text.size() / 2;
         }
     }

@@ -13,11 +13,13 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.vehicle.VehicleBonesTest.Drawing;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Intersectionf;
 import org.joml.Vector3f;
@@ -244,6 +246,17 @@ class SpeedDisplayTest {
                 List.of("14", "b/s", "D", "0", "28"), texts.stream().map(Written::text).toList());
     }
 
+    /** A resource pack can have wider signs: "b/s" is then 23 pixels wide and not 17. */
+    @Test
+    void aTextKeepsItsMiddleInAWiderFont() throws IOException {
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        EntityRenderState frame = frame(1, 14.0, 28.0, 0.0F);
+        Vector3f usual = instruments(jeep, frame, 6).texts().get(1).corners().getFirst();
+        Vector3f wide = instruments(jeep, frame, 8).texts().get(1).corners().getFirst();
+        assertEquals(3 * 0.0437 / 18, usual.distance(wide), 1.0E-4);
+        assertTrue(wide.x > usual.x, "it begins farther to the left");
+    }
+
     @Test
     void nobodyButTheDriverHasANeedle() throws IOException {
         assertTrue(SpeedNeedleLayer.seenByDriver(0, CameraType.FIRST_PERSON, true));
@@ -275,8 +288,13 @@ class SpeedDisplayTest {
 
     /** Draws the layer in the order of GeckoLib and returns what it draws. */
     private static Instruments instruments(Drawing drawing, EntityRenderState frame) {
+        return instruments(drawing, frame, 6);
+    }
+
+    private static Instruments instruments(Drawing drawing, EntityRenderState frame, int advance) {
         frame.addGeckolibData(DataTickets.PACKED_LIGHT, LIGHT);
-        SpeedNeedleLayer layer = new SpeedNeedleLayer(drawing.renderer, drawing.kind);
+        SpeedNeedleLayer layer =
+                new SpeedNeedleLayer(drawing.renderer, drawing.kind, font(advance));
         var pass = drawing.pass(frame);
         layer.addPerBoneRender(pass, pass::addPerBoneRender);
         pass.captureModelRenderPose();
@@ -295,6 +313,21 @@ class SpeedDisplayTest {
                     draw.customGeometryRenderer().render(draw.pose(), drawn);
                 }));
         return drawn;
+    }
+
+    /** Returns a font that knows no picture; each sign takes the same room, a bold one 1 more. */
+    private static Font font(int advance) {
+        return new Font(null) {
+            @Override
+            public int width(FormattedCharSequence text) {
+                int[] width = {0};
+                text.accept((_, style, _) -> {
+                    width[0] += style.isBold() ? advance + 1 : advance;
+                    return true;
+                });
+                return width[0];
+            }
+        };
     }
 
     /** One text of the font of the game, with the corners of its signs. */
