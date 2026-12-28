@@ -4,13 +4,13 @@ From Raxiores Of Raxiore 0.6 (catalogue 12, rows XC). Ledger: `28_ledger_ror_res
 
 | Design | Package | New behaviour is on or off at the start |
 |---|---|---|
-| H1 The raptor stops when you look at it | F2.19 | on; the lead decides |
-| H2 It counts its chances before it stands | F2.21 | off, with the same switch as CO2 |
-| H3 Each animal has a character that it inherits | F2.3, F1.5 | genes on; the birth draw off until the lead says yes |
-| H4 Four stages of anger that you can read | F2.21 | on; the lead decides one point |
-| H5 A horn breaks off and grows back | F2.16, F2.21 | on; the drop is off until the lead says yes |
-| H6 Two Triceratops lock horns over the lead | F2.18 | on |
-| H7 Horsetail at the water, fallen trunks in the forest | R01 | on |
+| H1 The raptor stops when you look at it | F2.19 | on (lead, 2026-12-28), Velociraptor only |
+| H2 It counts its chances before it stands | F2.21 | on (lead, 2026-12-28), one calculation with CO2 |
+| H3 Each animal has a character that it inherits | F2.3 | the genes part on; the birth draw is an idea |
+| H4 Four stages of anger that you can read | none: an idea | not built |
+| H5 A horn breaks off and grows back | none: an idea | not built |
+| H6 Two Triceratops lock horns over the lead | none: an idea | not built |
+| H7 Horsetail at the water, fallen trunks in the forest | R01 | on; the trunks are not in R01's scope yet |
 
 **How this was checked.** All Java blocks were compiled and their tests run in a scratch copy of the mod, with the small additions that each design names. Nothing ran in the game. Every number is a start value for the playtest unless a source stands beside it.
 
@@ -24,70 +24,311 @@ From Raxiores Of Raxiore 0.6 (catalogue 12, rows XC). Ledger: `28_ledger_ror_res
 
 ## H1. The raptor stops when you look at it
 
-**What the player sees.** You walk home through the trees. A Velociraptor stands 15 blocks away, quite still, and looks at you. You look away for a moment. It is nearer now, and stands still again. While you watch it, it does not move. You walk on, and it keeps up behind you, out of reach. Walk for 10 seconds without a look over your shoulder, or let it get within 8 blocks behind you, and it comes. Walk straight at it from afar and it backs off, and a single raptor gives up. But a pack does not: while you hold the eyes of one, the others that you do not see come closer from the side. Staring buys time, not safety: after 30 seconds of it the raptor is no longer impressed, and it grows bolder.
+**What the player sees.** You walk home through the trees. A Velociraptor stands 15 blocks away and looks at you. When you look at it, it stands quite still, or it slips behind a trunk that is near. You look away for a moment. It is nearer now, and stands still again. You walk on, and it keeps up behind you, out of reach. Walk for 10 seconds without a look over your shoulder, or let it get within 8 blocks behind you, and it attacks, with no roar before it. A stare holds it for 30 seconds. After that it grows bolder.
+
+Walk straight at a raptor that has no pack, and it leaves for good, backs off and comes back, or attacks. In a pack only the one that you look at stands still, and the others come closer.
 
 **Why it beats the plan.** The plan ends a stalk when the prey takes the hunter as a threat (D521). A player never does that in the game's sense, so a raptor walks at you at half pace whether you look at it or not. Here your own view is the control. No new clip: a raptor that stands still needs none, and it creeps with `move.walk` as the plan has it. On the Nublar model `stalk` (2.5 s, all 112 bones fit) can take over when F2.10 releases it. The Sorna model has no `stalk` and no main idle, so there it stands quite still, which suits this.
 
 **Package:** F2.19. **Rows:** XC77, XC80 to XC82, XC85 to XC87, XC89, LC129, LC155.
 
-**State.** `GazeStalk` in the behaviour: nerve, ticks watched, ticks in all. Server only, not saved: after a reload the hunt starts new. No synced value.
+**Who.** The Velociraptor, when its prey is a player. Every other hunter and every other prey keep the rules of F2.19.
 
-**Steps**, every 5 ticks of a stalk:
+**Under a stare: stand still or slip away** (`StalkAnswers.slipsIntoCover`). It decides once, when the stare begins, and holds to it until you look away. The score is the sum of three parts, and above 0 it slips away. One time in four it does the other thing. With no cover within 8 blocks it always stands still.
 
-1. What does the player see? Behind his back by more than 120° (D709): back turned. Within 60° of the middle of his view, in sight and at most 24 blocks away: watched. Else unseen. The look itself is vanilla's `LivingEntity.isLookingAtMe`, with the cone of the Creaking (0.5).
-2. The nerve moves, and the hunter takes one of five moves.
+| Part | Value |
+|---|---|
+| Cover | 1 beside it, 0 at 4 blocks, −1 at 8 |
+| Distance to you | 0 at 10 blocks, 1 at 20, −1 at 0 |
+| Character | −0.5 × courage |
+
+**When you walk straight at a lone raptor** (`StalkAnswers.toWalkUp`). It decides when you have walked at it for 10 ticks. From 0.75 on it attacks, at −1.25 or less it leaves, and between them it backs off. One time in four it does one of the two other things.
+
+| Part | Value |
+|---|---|
+| Courage and hunger | the mean of courage (−1 to 1) and hunger (−1 just hungry enough to hunt, 1 starving) |
+| Your weapon and armour | 1 − danger, held to −1 and 1. The danger is that of CO2 (`36_designs_combat.md`): 0.5 for bare hands, 1.15 for an iron sword, 2.35 for full diamond |
+| Distance | 1 at 4 blocks and less, 0 at 6, −1 at 8 and more |
+
+| A raptor of middling courage, half hungry | 12 blocks | 6 blocks | 3 blocks |
+|---|---|---|---|
+| Bare hands | backs off | backs off | attacks |
+| Iron sword | backs off | backs off | attacks |
+| Full diamond with sword | leaves | backs off | backs off |
+
+A bold and starving one attacks a player with bare hands from 6 blocks. A timid one leaves when it sees an iron sword from 12.
+
+- **Leaves:** the hunt ends, it walks away, and the hunt cooldown of F2.19 starts.
+- **Backs off:** it walks away for 100 ticks. When you stop, it stalks on. When you catch up with it (4 blocks), it decides once more.
+- **Attacks:** as at the end of a stalk. It needs a third of its stamina and at most 2 × the spring distance (the rush limits of D709); else it backs off.
+
+**The nerve** says when it stops waiting. `GazeStalk` asks for a step every 5 ticks. What do you see? Behind your back by more than 120° (D709): back turned. Within 60° of the middle of your view, in sight and at most 24 blocks away: watched. Else unseen. The look itself is vanilla's `LivingEntity.isLookingAtMe`, with the cone of the Creaking (0.5).
 
 | The player | Nerve per tick | The hunter |
 |---|---|---|
 | looks elsewhere | +0.001 | creeps at half its walk; runs after a player who walks off, up to 12 blocks behind him |
-| has his back turned | +0.003 | the same; strikes within 8 blocks |
+| has his back turned | +0.003 | the same; strikes within the spring distance (8 blocks) |
 | sprints away (0.25 blocks per tick or more) | +0.006 | runs after him, soon strikes |
-| stares | −0.002 down to 0.2; after 600 ticks of it +0.001 | stands still |
-| walks at it and looks at it | −0.01 | stands still, backs off within 12 blocks, gives up at 0 |
+| stares | −0.002 down to 0.2; after 600 ticks of it +0.001 | stands still or slips into cover |
 
-It strikes at nerve 1, but only within 2 × the spring distance and with a third of its stamina (the rush limits of D709); else it gives up and slips away. It also strikes within 4 blocks (5 ticks of the player's walk counted ahead), when it is hurt, and after 2,400 ticks. It gives up at 40 % health. Mates that stalk the same player share a loss, so four raptors lose a quarter each.
+It strikes at nerve 1, but only within the rush limits; else it gives up and slips away. It also strikes within 4 blocks (5 ticks of the player's walk counted ahead), when it is hurt, and after 2,400 ticks. It gives up below the health at which it would leave a fight: 20 to 40 % by courage (H2).
 
-**Start values.** Start nerve 0.4, own. 8 blocks: D709. 40 % and 2,400 ticks: the mod. 60° and 120°: vanilla's Creaking and D709. The rest is own.
+**When it cannot see you** it does not know where you are. It walks to the place where it saw you last, and it does not strike through a wall. After 100 ticks the stalk is over and the lost-prey search of D712 goes on. When it sees you again, it may stalk you again.
 
-**With three rules of the plan**
+**With the genes.** The spring distance is that of D709 (6 to 14). The start nerve is 0.4 + 0.2 × courage. A stare holds it for 600 × (1 + 0.3 × patience) ticks: a hasty animal loses its respect sooner (528 ticks at aggression +100 %, 708 at Composure +100 %).
 
-- **The warning.** The plan gives a player a threat display before the first hit (F2.21). H1 keeps that: the strike starts with the display, and the attack follows if the player stays. Whether the stare itself is warning enough is question H1-c.
-- **The hunt watchdog (D389)** ends a hunt after 200 ticks with no progress. It does not count while `isStalking()`, or a stare of 10 seconds would end the hunt.
-- **The pack's call (D709)** comes 30 to 120 ticks after the start. With a player as prey this clock runs only in ticks in which he watches no member. Else every pack attacks before a stare can mean anything.
+**Start values.** From the lead's answers: 4, 8 and 10 blocks, one time in four, 30 seconds. 8 blocks and the rush limits: D709. 2,400 ticks: the mod. 60° and 120°: vanilla's Creaking and D709. The sizes of the parts of both scores and the rest are own.
 
-**Keys** (`SpeciesCoreConfig`, new group `hunt.gaze`): `enabled` (true), `stare_patience_ticks` (600), `longest_ticks` (2,400), `quit_health` (0.4). Species data: `behaviour.hold_when_seen`, true for the Velociraptor and the Dilophosaurus. A Tyrannosaurus does not care who sees it.
+**What F2.19 still has to build**
 
-**With the genes.** `withSpring` takes the D709 distance (6 to 14). With H3 the start nerve is 0.4 + 0.2 × courage and the stare patience is 600 × (1 − 0.3 × patience): a hasty animal loses its respect sooner.
+1. **The way to cover.** This code decides, walks to a place that it gets, and goes on when it is hidden. It does not look for the place. F2.19 brings that search for the ambush already ("Hidden spot", BD-37 rows B58b and M115b): 4 points, a line from 1.6 blocks up that must not see the point, and one budgeted path per point. The stalk needs the same search with two other inputs: points 2 to 8 blocks from the raptor in place of 4 to 8 from the water, and the player's eyes in place of the stand point. Until it exists the function gives null, and the raptor always stands still.
+2. **No roar after a stalk.** The threat display of F2.21 comes before the first hit on a player. A hunt that comes out of a stalk skips it. F2.21 needs one flag beside the attack target for that, set at `STRIKE` and cleared with the target. An open attack with no stalk keeps its roar.
+3. **The hunt style (D709).** The behaviour runs in both stalk styles and not in the rush.
+4. **The hunt watchdog (D389)** ends a hunt after 200 ticks with no progress. Its clock stands still only in a step in which the raptor stands or hides under a stare (`FREEZE`, `SLIP_AWAY`).
+5. **The pack.** The pack hunt gives the places and the call. Three things belong to it: a member with a place creeps to that place and not straight at the player; the first strike of a member is the call; at the call the manager sets `setStalking(false)` on each member, which ends its stalk. The clock of the call (30 to 120 ticks, D709) runs only in ticks in which the player watches no member, for a Velociraptor pack that hunts a player. Else every pack attacks before a stare can mean anything.
+6. **The hunt cooldown** (`needs.hunt_cooldown_seconds`). Without it a raptor that left picks the same player again at once and hunts him the present way. So H1 must land with or after it.
 
-**With the pack plan (F2.19).** Each member keeps its own stalk, so only the watched one stands still. The first member that strikes makes the leader call the attack at once, and each other one calls `provoke()`. For prey that is no player, D521 stays as it is.
+**State.** `GazeStalk` in the behaviour, for one player: nerve, ticks watched, the two answers. Server only, not saved: after a reload the hunt starts new. No synced value.
 
-**Cost at 100 animals.** Only a hunter of a player pays. One look per 5 ticks is at most two lines through the blocks. Ten stalkers at once: 4 lines per tick on average.
+**Keys** (`SpeciesCoreConfig`, new group `hunt.gaze`): `enabled` (true), `stare_patience_ticks` (600), `longest_ticks` (2,400).
+
+**Cost at 100 animals.** Only a raptor that stalks a player pays: per 5 ticks at most three lines through the blocks and a few attribute reads, and one cover search per stare. The steps are spread by entity id. If all 100 stalked players at once, that would be at most 60 lines per tick (calculated).
 
 **Where it is called**
 
-- `Dinosaur.getFightingBehaviours` (3059): `new StalkPlayer()` goes in front of the walk to the target, and that walk gets a condition:
+- `Dinosaur.getFightingBehaviours` (3059): `StalkPlayer` goes in front of the walk to the target, and that walk gets a condition:
 
 ```text
-new StalkPlayer(),
+new StalkPlayer(
+        hunter -> new GazeStalk(
+                Rules.DEFAULTS,                     // with the keys of hunt.gaze
+                springBlocks(hunter),               // D709, F2.19
+                hunter.temperament(),               // H3, F2.3
+                StalkPlayer.hungerNeed(hunter),
+                hunter.getRandom()::nextDouble),
+        coverSearch::nearest)                       // F2.19; until then (hunter, player) -> null
+        .startCondition(hunter -> hunter instanceof VelociraptorEntity),
 new SetWalkTargetToAttackTarget<Dinosaur>()
         .speedModifier((attacker, target) -> attacker.runModifier())
         .startCondition(hunter -> !hunter.isStalking()),
 ```
 
-- `Dinosaur` gets a plain server field `stalking` with `isStalking()` and `setStalking(boolean)`.
-- After a stalk that it gave up the animal needs the hunt cooldown of F2.19 (`needs.hunt_cooldown_seconds`). Without it the hungry raptor picks the same player again after a minute (`AGAIN_TICKS`), and in that minute it hunts him the present way. So H1 must land with or after that cooldown.
+- `Dinosaur` gets a plain server field `stalking` with `isStalking()` and `setStalking(boolean)`. `DinosaurFieldsTest` gets a `notSaved` row for it: the behaviour sets it, and no behaviour runs through a load.
 
 ```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/need/GazeStalk.java
-package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
-
-import java.util.Objects;
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/StalkAnswers.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 /**
- * How one hunter stalks a player who can look back at it (F2.19). The hunter creeps while the
- * player looks elsewhere, stands still while the player looks at it, and strikes when the player
- * turns the back on it. Its nerve decides when it stops waiting: it grows while nobody watches and
- * while the player runs, and it falls while the player stares or walks at the hunter.
+ * What a stalking raptor answers to a player: to a stare, and to a walk straight at it. Each answer
+ * is a score of several things that count together, and about one time in four the raptor does
+ * something else. All numbers are start values.
+ *
+ * <p>Pure: no Minecraft type. {@link GazeStalk} asks it once per stare and once per approach.
+ */
+final class StalkAnswers {
+    /** What a lone raptor does when a player walks straight at it. */
+    enum WalkUp {
+        /** It ends the hunt and goes. */
+        LEAVE,
+        /** It walks away for some seconds, and then stalks on. */
+        BACK_OFF,
+        /** It stops waiting and attacks. */
+        ATTACK
+    }
+
+    /** One time in four the raptor does something else than its score says. */
+    static final double SURPRISE = 0.25;
+
+    /** At this way to the cover the cover itself speaks neither for it nor against it. */
+    private static final double NEAR_COVER_BLOCKS = 4;
+
+    /** A cover farther away than this is none. */
+    private static final double FARTHEST_COVER_BLOCKS = 8;
+
+    /** Farther from the player than this it would rather slip away, and nearer stand still. */
+    private static final double SLIP_BLOCKS = 10;
+
+    private static final double SLIP_RANGE_BLOCKS = 10;
+    private static final double COURAGE_IN_STARE = 0.5;
+
+    /** The middle between 4 blocks, where the distance speaks for an attack, and 8. */
+    private static final double WALK_UP_BLOCKS = 6;
+
+    private static final double WALK_UP_RANGE_BLOCKS = 2;
+    private static final double ATTACK_FROM = 0.75;
+    private static final double LEAVE_UP_TO = -1.25;
+
+    private StalkAnswers() {
+        throw new AssertionError("No StalkAnswers instances");
+    }
+
+    /**
+     * Returns whether the raptor slips into cover under a stare, and does not stand still.
+     *
+     * @param coverBlocks the way to the nearest cover; infinite with none
+     * @param distanceBlocks how far away the player is
+     * @param courage -1 (timid) to 1 (bold)
+     * @param roll a random number, 0 to 1
+     */
+    static boolean slipsIntoCover(
+            double coverBlocks, double distanceBlocks, double courage, double roll) {
+        if (coverBlocks > FARTHEST_COVER_BLOCKS) {
+            return false;
+        }
+        double score =
+                unit(1 - coverBlocks / NEAR_COVER_BLOCKS)
+                        + unit((distanceBlocks - SLIP_BLOCKS) / SLIP_RANGE_BLOCKS)
+                        - COURAGE_IN_STARE * unit(courage);
+        boolean slips = score > 0;
+        return roll < SURPRISE ? !slips : slips;
+    }
+
+    /**
+     * Returns the answer to a player who walks straight at a raptor with no pack.
+     *
+     * @param courage -1 (timid) to 1 (bold)
+     * @param hungerNeed 0 (just hungry enough to hunt) to 1 (starving)
+     * @param danger how strong it takes the player to be against itself, with his weapon and his
+     *     armour; 1 for an even fight
+     * @param distanceBlocks how far away the player is
+     * @param roll a random number, 0 to 1
+     */
+    static WalkUp toWalkUp(
+            double courage, double hungerNeed, double danger, double distanceBlocks, double roll) {
+        double score =
+                (unit(courage) + unit(2 * hungerNeed - 1)) / 2
+                        + unit(1 - danger)
+                        + unit((WALK_UP_BLOCKS - distanceBlocks) / WALK_UP_RANGE_BLOCKS);
+        WalkUp usual = WalkUp.BACK_OFF;
+        if (score >= ATTACK_FROM) {
+            usual = WalkUp.ATTACK;
+        } else if (score <= LEAVE_UP_TO) {
+            usual = WalkUp.LEAVE;
+        }
+        if (roll >= SURPRISE) {
+            return usual;
+        }
+        WalkUp surprise = roll < SURPRISE / 2 ? WalkUp.LEAVE : WalkUp.ATTACK;
+        return surprise == usual ? WalkUp.BACK_OFF : surprise;
+    }
+
+    private static double unit(double value) {
+        return Math.clamp(value, -1.0, 1.0);
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/StalkAnswersTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.EnumMap;
+import java.util.Map;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.StalkAnswers.WalkUp;
+import org.junit.jupiter.api.Test;
+
+class StalkAnswersTest {
+    private static final double AS_USUAL = 0.5;
+    private static final double MIDDLING = 0;
+    private static final double HALF_HUNGRY = 0.5;
+    private static final double NO_COVER = Double.POSITIVE_INFINITY;
+
+    // How strong a raptor takes a player to be (CO2).
+    private static final double BARE_HANDS = 0.5;
+    private static final double IRON_SWORD = 1.15;
+    private static final double FULL_DIAMOND = 2.35;
+
+    @Test
+    void farAwayItSlipsIntoANearCoverAndCloseByItStandsStill() {
+        assertTrue(slips(2, 15, MIDDLING));
+        assertFalse(slips(2, 5, MIDDLING));
+        assertFalse(slips(6, 10, MIDDLING), "the cover is too far away");
+    }
+
+    @Test
+    void aTimidOneSlipsAwayWhereABoldOneStands() {
+        assertTrue(slips(4, 10, -1));
+        assertFalse(slips(4, 10, 1));
+    }
+
+    @Test
+    void withNoCoverItAlwaysStandsStill() {
+        for (double roll = 0; roll < 1; roll += 0.05) {
+            assertFalse(StalkAnswers.slipsIntoCover(NO_COVER, 20, -1, roll));
+        }
+    }
+
+    @Test
+    void theDistanceMovesTheAnswerToAWalkUp() {
+        assertEquals(WalkUp.BACK_OFF, answer(MIDDLING, HALF_HUNGRY, BARE_HANDS, 12));
+        assertEquals(WalkUp.BACK_OFF, answer(MIDDLING, HALF_HUNGRY, BARE_HANDS, 6));
+        assertEquals(WalkUp.ATTACK, answer(MIDDLING, HALF_HUNGRY, BARE_HANDS, 3));
+    }
+
+    @Test
+    void weaponAndArmourMoveTheAnswerToAWalkUp() {
+        assertEquals(WalkUp.BACK_OFF, answer(MIDDLING, HALF_HUNGRY, IRON_SWORD, 12));
+        assertEquals(WalkUp.LEAVE, answer(MIDDLING, HALF_HUNGRY, FULL_DIAMOND, 12));
+        assertEquals(WalkUp.BACK_OFF, answer(MIDDLING, HALF_HUNGRY, FULL_DIAMOND, 3));
+    }
+
+    @Test
+    void courageAndHungerMoveTheAnswerToAWalkUp() {
+        assertEquals(WalkUp.LEAVE, answer(-0.5, HALF_HUNGRY, IRON_SWORD, 12));
+        assertEquals(WalkUp.BACK_OFF, answer(0.5, HALF_HUNGRY, IRON_SWORD, 12));
+        assertEquals(WalkUp.BACK_OFF, answer(MIDDLING, 0, BARE_HANDS, 6));
+        assertEquals(WalkUp.ATTACK, answer(MIDDLING, 1, BARE_HANDS, 6));
+    }
+
+    @Test
+    void oneTimeInFourItDoesSomethingElse() {
+        int stands = 0;
+        Map<WalkUp, Integer> walkUps = new EnumMap<>(WalkUp.class);
+        int rolls = 1_000;
+        for (int i = 0; i < rolls; i++) {
+            double roll = (i + 0.5) / rolls;
+            stands += StalkAnswers.slipsIntoCover(2, 15, MIDDLING, roll) ? 0 : 1;
+            walkUps.merge(
+                    StalkAnswers.toWalkUp(MIDDLING, HALF_HUNGRY, FULL_DIAMOND, 12, roll),
+                    1,
+                    Integer::sum);
+        }
+        assertEquals(250, stands);
+        assertEquals(
+                Map.of(WalkUp.LEAVE, 750, WalkUp.BACK_OFF, 125, WalkUp.ATTACK, 125), walkUps);
+    }
+
+    private static boolean slips(double cover, double distance, double courage) {
+        return StalkAnswers.slipsIntoCover(cover, distance, courage, AS_USUAL);
+    }
+
+    private static WalkUp answer(double courage, double hunger, double danger, double distance) {
+        return StalkAnswers.toWalkUp(courage, hunger, danger, distance, AS_USUAL);
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/GazeStalk.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import java.util.Objects;
+import java.util.function.DoubleSupplier;
+import net.dumbcode.projectnublar.api.dinosaur.StandOrRun;
+import net.dumbcode.projectnublar.api.dinosaur.Temperament;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.StalkAnswers.WalkUp;
+
+/**
+ * How one raptor stalks a player who can look back at it (F2.19). It creeps while the player looks
+ * elsewhere, stands still or slips into cover while the player looks at it, and strikes when the
+ * player turns the back on it. Its nerve decides when it stops waiting: it grows while nobody
+ * watches and while the player runs, and it falls while the player stares. When a player walks
+ * straight at a raptor with no pack, {@link StalkAnswers} says if it leaves, backs off or attacks.
  *
  * <p>Pure: no Minecraft type. One object per stalk, on the server thread. A reload ends the stalk.
  */
@@ -110,12 +351,18 @@ public final class GazeStalk {
         CREEP,
         /** Runs after a player who walks off, to stay some blocks behind. */
         FOLLOW,
+        /** Walks to the place where it saw the player last. */
+        SEARCH,
         /** Stands still and looks at the player. */
         FREEZE,
+        /** Walks to the cover. */
+        SLIP_AWAY,
         /** Walks away from a player who comes at it. */
-        GIVE_GROUND,
+        BACK_OFF,
         /** Ends the stalk and attacks. */
         STRIKE,
+        /** Ends the stalk; the hunt goes on with the search for lost prey (D712). */
+        LOST,
         /** Ends the hunt. */
         GIVE_UP
     }
@@ -125,37 +372,41 @@ public final class GazeStalk {
      *
      * @param springBlocks from this near the hunter strikes at a turned back
      * @param cornerBlocks from this near it bites, whatever the player looks at
-     * @param quitHealthShare at or below this share of its health it gives up
      * @param unseenGain gain while the player looks elsewhere
      * @param backGain gain while the player's back is turned
      * @param fleeGain gain while the player runs away from it
      * @param stareLoss loss while the player stares; it never takes the last {@code stareFloor}
      * @param stareFloor the nerve that a stare alone leaves
-     * @param approachLoss loss while the player walks at it and looks at it
      * @param starePatienceTicks after so many watched ticks a stare no longer impresses it
      * @param longestTicks after so many ticks it strikes or gives up
      */
     public record Rules(
             double springBlocks,
             double cornerBlocks,
-            double quitHealthShare,
             double unseenGain,
             double backGain,
             double fleeGain,
             double stareLoss,
             double stareFloor,
-            double approachLoss,
             int starePatienceTicks,
             int longestTicks) {
         /** The start values, for an animal with no gene edit. Tuned in game. */
         public static final Rules DEFAULTS =
-                new Rules(8, 4, 0.4, 0.001, 0.003, 0.006, 0.002, 0.2, 0.01, 600, 2_400);
+                new Rules(8, 4, 0.001, 0.003, 0.006, 0.002, 0.2, 600, 2_400);
 
-        /** Returns these numbers with another spring distance (D709: 6 to 14 blocks). */
-        public Rules withSpring(double blocks) {
-            return new Rules(blocks, this.cornerBlocks, this.quitHealthShare, this.unseenGain,
-                    this.backGain, this.fleeGain, this.stareLoss, this.stareFloor,
-                    this.approachLoss, this.starePatienceTicks, this.longestTicks);
+        /** The most hasty and the most patient animal lose their respect so much sooner or later. */
+        private static final double PATIENCE_SPREAD = 0.3;
+
+        /**
+         * Returns these numbers for one animal.
+         *
+         * @param spring its spring distance (D709: 6 to 14 blocks by its genes)
+         * @param patience -1 (hasty) to 1 (patient); a hasty one is impressed for a shorter time
+         */
+        public Rules forAnimal(double spring, double patience) {
+            int stare = (int) Math.round(this.starePatienceTicks * (1 + PATIENCE_SPREAD * patience));
+            return new Rules(spring, this.cornerBlocks, this.unseenGain, this.backGain,
+                    this.fleeGain, this.stareLoss, this.stareFloor, stare, this.longestTicks);
         }
     }
 
@@ -163,19 +414,25 @@ public final class GazeStalk {
      * What the hunter knows at one step.
      *
      * @param sight what the player sees of it
+     * @param seesPlayer whether nothing stands between it and the player
      * @param distanceBlocks how far away the player is
      * @param closingBlocksPerTick how fast the player comes nearer by its own walk; below 0 it goes
      * @param healthShare the health of the hunter, 0 to 1
      * @param canRush whether it has the stamina for a rush
-     * @param packMates how many others stalk the same player
+     * @param isAlone whether it has no pack
+     * @param danger how strong it takes the player to be against itself; 1 for an even fight
+     * @param coverBlocks the way to the nearest cover; infinite with none
      */
     public record View(
             Sight sight,
+            boolean seesPlayer,
             double distanceBlocks,
             double closingBlocksPerTick,
             double healthShare,
             boolean canRush,
-            int packMates) {
+            boolean isAlone,
+            double danger,
+            double coverBlocks) {
         /**
          * Checks the sight.
          *
@@ -198,25 +455,57 @@ public final class GazeStalk {
     /** The hunter reckons with so many ticks of the player's walk when it judges the distance. */
     private static final double LOOK_AHEAD_TICKS = 5;
 
-    /** So much farther than the spring distance a player who walks at it makes it back off. */
-    private static final double GROUND_MARGIN_BLOCKS = 4;
+    /** It runs after a player who walks off only when he is so much beyond the spring distance. */
+    private static final double FOLLOW_MARGIN_BLOCKS = 4;
+
+    /** A player who walked straight at it for so long means it. */
+    private static final int WALK_UP_TICKS = 10;
+
+    /** It backs off for so long, or until the player has caught up, and then looks again. */
+    private static final int BACK_OFF_TICKS = 100;
+
+    /** After so many ticks with no sight of the player the stalk is over (D712). */
+    private static final int LONGEST_BLIND_TICKS = 100;
+
+    private static final double MIDDLING_NERVE = 0.4;
+    private static final double COURAGE_IN_NERVE = 0.2;
 
     private final Rules rules;
+    private final double courage;
+    private final double hungerNeed;
+    private final DoubleSupplier random;
     private double nerve;
     private int watchedTicks;
     private int ticks;
+    private int blindTicks;
+    private int walkUpTicks;
+    private int backOffTicks;
+    private boolean backsOffFromFar;
+    private boolean isStaredAt;
+    private boolean slipsAway;
     private boolean struck;
 
     /**
      * Starts a stalk.
      *
-     * @param rules the numbers of this hunter
-     * @param startNerve its nerve at the start, 0 to 1; 0.4 for an animal of middling courage
-     * @throws NullPointerException if {@code rules} is null
+     * @param rules the numbers for this kind of hunter ({@link Rules#DEFAULTS})
+     * @param spring the spring distance of this hunter, in blocks (D709)
+     * @param nature its character
+     * @param hungerNeed 0 (just hungry enough to hunt) to 1 (starving)
+     * @param random gives numbers from 0 to 1
+     * @throws NullPointerException if {@code rules}, {@code nature} or {@code random} is null
      */
-    public GazeStalk(Rules rules, double startNerve) {
-        this.rules = Objects.requireNonNull(rules, "rules");
-        this.nerve = Math.clamp(startNerve, 0.0, FULL_NERVE);
+    public GazeStalk(
+            Rules rules,
+            double spring,
+            Temperament nature,
+            double hungerNeed,
+            DoubleSupplier random) {
+        this.rules = rules.forAnimal(spring, nature.patience());
+        this.courage = nature.courage();
+        this.hungerNeed = hungerNeed;
+        this.random = Objects.requireNonNull(random, "random");
+        this.nerve = MIDDLING_NERVE + COURAGE_IN_NERVE * this.courage;
     }
 
     /** Returns the nerve now, 0 to 1, for the debug page. */
@@ -224,7 +513,7 @@ public final class GazeStalk {
         return this.nerve;
     }
 
-    /** Ends the waiting at once: the hunter was hurt, or its pack attacks. */
+    /** Ends the waiting at once: the hunter was hurt. */
     public void provoke() {
         this.struck = true;
     }
@@ -239,68 +528,121 @@ public final class GazeStalk {
      */
     public Move step(View view, int elapsedTicks) {
         this.ticks += elapsedTicks;
-        if (view.healthShare() <= this.rules.quitHealthShare()) {
+        if (view.healthShare() < StandOrRun.breakOffHealth(this.courage, false)) {
             return Move.GIVE_UP;
         }
         if (this.struck) {
             return Move.STRIKE;
         }
-        boolean watched = view.sight() == Sight.WATCHED;
-        boolean approached = watched && view.closingBlocksPerTick() > MOVES_BLOCKS_PER_TICK;
-        if (watched) {
-            this.watchedTicks += elapsedTicks;
+        if (!view.seesPlayer()) {
+            this.isStaredAt = false;
+            this.blindTicks += elapsedTicks;
+            return this.blindTicks >= LONGEST_BLIND_TICKS ? Move.LOST : Move.SEARCH;
         }
-        this.nerve = Math.clamp(
-                this.nerve + this.change(view, approached) * elapsedTicks, 0.0, FULL_NERVE);
+        this.blindTicks = 0;
+
+        boolean isWatched = view.sight() == Sight.WATCHED;
+        boolean isWalkUp = isWatched && view.closingBlocksPerTick() > MOVES_BLOCKS_PER_TICK;
+        this.watchedTicks += isWatched ? elapsedTicks : 0;
+        this.walkUpTicks = isWalkUp ? this.walkUpTicks + elapsedTicks : 0;
+        this.nerve =
+                Math.clamp(this.nerve + this.change(view) * elapsedTicks, 0.0, FULL_NERVE);
+        if (this.backOffTicks > 0 && !(this.backsOffFromFar && this.isInReach(view))) {
+            this.backOffTicks -= elapsedTicks;
+            return Move.BACK_OFF;
+        }
+        if (isWalkUp && view.isAlone()) {
+            return this.answerWalkUp(view);
+        }
         if (this.seesItsChance(view)) {
-            this.struck = true;
-            return Move.STRIKE;
+            return this.strike();
         }
         if (this.nerve >= FULL_NERVE || this.ticks >= this.rules.longestTicks()) {
-            boolean isTooFar =
-                    view.distanceBlocks() > this.rules.springBlocks() * RUSH_DISTANCES;
-            this.struck = !isTooFar && view.canRush();
-            return this.struck ? Move.STRIKE : Move.GIVE_UP;
+            return this.mayRush(view) ? this.strike() : Move.GIVE_UP;
         }
-        if (approached && this.nerve <= 0) {
-            return Move.GIVE_UP;
-        }
-        boolean isNear =
-                view.distanceBlocks() < this.rules.springBlocks() + GROUND_MARGIN_BLOCKS;
-        if (!watched) {
-            boolean goesOff = view.closingBlocksPerTick() < -MOVES_BLOCKS_PER_TICK;
-            return goesOff && !isNear ? Move.FOLLOW : Move.CREEP;
-        }
-        return approached && isNear ? Move.GIVE_GROUND : Move.FREEZE;
+        return isWatched ? this.answerStare(view) : this.approach(view);
     }
 
-    /** The change of the nerve per tick. Mates share a loss, so a pack is harder to stare down. */
-    private double change(View view, boolean approached) {
-        int hunters = 1 + Math.max(0, view.packMates());
-        if (approached) {
-            return -this.rules.approachLoss() / hunters;
+    private Move strike() {
+        this.struck = true;
+        return Move.STRIKE;
+    }
+
+    private Move answerWalkUp(View view) {
+        if (this.walkUpTicks < WALK_UP_TICKS) {
+            return Move.FREEZE;
         }
+        WalkUp answer =
+                StalkAnswers.toWalkUp(
+                        this.courage,
+                        this.hungerNeed,
+                        view.danger(),
+                        view.distanceBlocks(),
+                        this.random.getAsDouble());
+        if (answer == WalkUp.LEAVE) {
+            return Move.GIVE_UP;
+        }
+        if (answer == WalkUp.ATTACK && this.mayRush(view)) {
+            return this.strike();
+        }
+        this.backOffTicks = BACK_OFF_TICKS;
+        this.backsOffFromFar = !this.isInReach(view);
+        return Move.BACK_OFF;
+    }
+
+    /** It decides at the start of a stare and holds to it until the player looks away. */
+    private Move answerStare(View view) {
+        if (!this.isStaredAt) {
+            this.isStaredAt = true;
+            this.slipsAway =
+                    StalkAnswers.slipsIntoCover(
+                            view.coverBlocks(),
+                            view.distanceBlocks(),
+                            this.courage,
+                            this.random.getAsDouble());
+        }
+        return this.slipsAway ? Move.SLIP_AWAY : Move.FREEZE;
+    }
+
+    private Move approach(View view) {
+        this.isStaredAt = false;
+        boolean goesOff = view.closingBlocksPerTick() < -MOVES_BLOCKS_PER_TICK;
+        boolean isFar = view.distanceBlocks() >= this.rules.springBlocks() + FOLLOW_MARGIN_BLOCKS;
+        return goesOff && isFar ? Move.FOLLOW : Move.CREEP;
+    }
+
+    /** The change of the nerve per tick. */
+    private double change(View view) {
         if (view.closingBlocksPerTick() < -FLEES_BLOCKS_PER_TICK) {
             return this.rules.fleeGain();
         }
         return switch (view.sight()) {
             case BACK_TURNED -> this.rules.backGain();
             case UNSEEN -> this.rules.unseenGain();
-            case WATCHED -> this.stareChange(hunters);
+            case WATCHED -> this.stareChange();
         };
     }
 
-    private double stareChange(int hunters) {
+    private double stareChange() {
         if (this.watchedTicks > this.rules.starePatienceTicks()) {
             return this.rules.unseenGain();
         }
-        return this.nerve > this.rules.stareFloor() ? -this.rules.stareLoss() / hunters : 0;
+        return this.nerve > this.rules.stareFloor() ? -this.rules.stareLoss() : 0;
+    }
+
+    private boolean mayRush(View view) {
+        return view.canRush()
+                && view.distanceBlocks() <= this.rules.springBlocks() * RUSH_DISTANCES;
+    }
+
+    private boolean isInReach(View view) {
+        double soon = view.distanceBlocks() - LOOK_AHEAD_TICKS * view.closingBlocksPerTick();
+        return soon <= this.rules.cornerBlocks();
     }
 
     /** Whether the player is in reach, or has his back turned within the spring distance. */
     private boolean seesItsChance(View view) {
-        double soon = view.distanceBlocks() - LOOK_AHEAD_TICKS * view.closingBlocksPerTick();
-        return soon <= this.rules.cornerBlocks()
+        return this.isInReach(view)
                 || view.sight() == Sight.BACK_TURNED
                         && view.distanceBlocks() <= this.rules.springBlocks();
     }
@@ -308,100 +650,230 @@ public final class GazeStalk {
 ```
 
 ```java
-// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/need/GazeStalkTest.java
-package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/GazeStalkTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.Move;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.Rules;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.Sight;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.View;
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.Temperament;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.Move;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.Rules;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.Sight;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.View;
 import org.junit.jupiter.api.Test;
 
+/** A raptor and a player on one line. In the played tests both move, tick for tick. */
 class GazeStalkTest {
     private static final int STEP_TICKS = 5;
-    private static final double START_NERVE = 0.4;
-    private static final double WALK = 0.216;
+    private static final double SPRING = 8;
+    private static final double AS_USUAL = 0.5;
+    private static final double HALF_HUNGRY = 0.5;
+    private static final double NO_COVER = Double.POSITIVE_INFINITY;
+    private static final Temperament MIDDLING = new Temperament(0, 0, 0.7);
 
-    private final GazeStalk stalk = new GazeStalk(Rules.DEFAULTS, START_NERVE);
+    // Blocks per tick: the player walks; the raptor walks 2.2 and runs 7.5 blocks per second.
+    private static final double PLAYER_WALK = 0.216;
+    private static final double PLAYER_SPRINT = 0.28;
+    private static final double RAPTOR_WALK = 0.11;
+    private static final double RAPTOR_RUN = 0.375;
 
-    private static View view(Sight sight, double distance, double closing) {
-        return new View(sight, distance, closing, 1, true, 0);
-    }
+    // How strong the raptor takes the player to be (CO2).
+    private static final double BARE_HANDS = 0.5;
+    private static final double FULL_DIAMOND = 2.35;
 
     @Test
     void aStareHoldsTheHunterAndALookAwayLetsItCreep() {
+        GazeStalk stalk = stalk(MIDDLING);
         assertEquals(Move.FREEZE, stalk.step(view(Sight.WATCHED, 16, 0), STEP_TICKS));
         assertEquals(Move.CREEP, stalk.step(view(Sight.UNSEEN, 16, 0), STEP_TICKS));
         assertEquals(Move.FREEZE, stalk.step(view(Sight.WATCHED, 15, 0), STEP_TICKS));
     }
 
     @Test
+    void withACoverNearItSlipsAwayAndHoldsToThat() {
+        GazeStalk stalk = stalk(MIDDLING);
+        assertEquals(Move.SLIP_AWAY, stalk.step(stare(15, 2), STEP_TICKS));
+        assertEquals(Move.SLIP_AWAY, stalk.step(stare(9, 5), STEP_TICKS), "the same stare");
+        stalk.step(view(Sight.UNSEEN, 9, 0), STEP_TICKS);
+        assertEquals(Move.FREEZE, stalk.step(stare(9, 5), STEP_TICKS), "a new stare");
+    }
+
+    @Test
     void aTurnedBackInReachIsAStrikeAndStaysOne() {
+        GazeStalk stalk = stalk(MIDDLING);
         assertEquals(Move.CREEP, stalk.step(view(Sight.BACK_TURNED, 8.1, 0), STEP_TICKS));
         assertEquals(Move.STRIKE, stalk.step(view(Sight.BACK_TURNED, 7.9, 0), STEP_TICKS));
         assertEquals(Move.STRIKE, stalk.step(view(Sight.WATCHED, 9, 0), STEP_TICKS));
     }
 
     @Test
-    void aStareDoesNotWorkForEver() {
-        int ticks = ticksUntil(Move.STRIKE, view(Sight.WATCHED, 12, 0));
-        // 600 watched ticks, then from the floor of 0.2 to full nerve at 0.001 per tick.
-        assertEquals(1_400, ticks, 2 * STEP_TICKS);
+    void aStareHoldsForThirtySecondsAndThenItGrowsBolder() {
+        GazeStalk stalk = stalk(MIDDLING);
+        View stare = view(Sight.WATCHED, 12, 0);
+        for (int ticks = 0; ticks < 600; ticks += STEP_TICKS) {
+            assertEquals(Move.FREEZE, stalk.step(stare, STEP_TICKS));
+        }
+        assertEquals(0.2, stalk.nerve(), 0.01);
+        // From the floor of 0.2 to full nerve at 0.001 per tick.
+        assertEquals(800, ticksUntil(stalk, Move.STRIKE, stare), 2 * STEP_TICKS);
     }
 
     @Test
-    void aPlayerWhoWalksAtALoneHunterDrivesItOffFromAfar() {
-        assertEquals(Move.GIVE_GROUND, stalk.step(view(Sight.WATCHED, 11, WALK), STEP_TICKS));
-        assertEquals(40, STEP_TICKS + ticksUntil(Move.GIVE_UP, view(Sight.WATCHED, 11, WALK)),
-                2 * STEP_TICKS);
+    void aHastyHunterLosesItsRespectSoonerThanAPatientOne() {
+        // Aggression +100 % and Composure +100 %.
+        Temperament hasty = Temperament.of(1, 0, 7, Temperament.Quirk.NONE);
+        Temperament patient = Temperament.of(0, 1, 7, Temperament.Quirk.NONE);
+        assertEquals(528, Rules.DEFAULTS.forAnimal(SPRING, hasty.patience()).starePatienceTicks());
+        assertEquals(
+                708, Rules.DEFAULTS.forAnimal(SPRING, patient.patience()).starePatienceTicks());
+
+        View stare = view(Sight.WATCHED, 12, 0);
+        int soon = ticksUntil(stalk(hasty), Move.STRIKE, stare);
+        int late = ticksUntil(stalk(patient), Move.STRIKE, stare);
+        assertTrue(soon < late, soon + " against " + late);
     }
 
     @Test
-    void aPackIsHarderToDriveOff() {
-        View pack = new View(Sight.WATCHED, 20, WALK, 1, true, 3);
-        assertEquals(160, ticksUntil(Move.GIVE_UP, pack), 2 * STEP_TICKS);
+    void aLoneHunterBacksOffFromAPlayerWhoWalksAtItAndAttacksWhenHeGoesOn() {
+        List<Move> moves = play(stalk(MIDDLING), BARE_HANDS, 12, 200);
+        assertEquals(List.of(Move.FREEZE, Move.BACK_OFF, Move.STRIKE), moves);
     }
 
     @Test
-    void aPlayerWhoComesTooNearIsBitten() {
-        // 5 blocks away and walking: in 5 ticks less than 4 blocks.
-        assertEquals(Move.STRIKE, stalk.step(view(Sight.WATCHED, 5, WALK), STEP_TICKS));
+    void aLoneHunterComesBackWhenThePlayerStops() {
+        List<Move> moves = play(stalk(MIDDLING), BARE_HANDS, 12, 40);
+        assertEquals(List.of(Move.FREEZE, Move.BACK_OFF, Move.CREEP), moves);
+    }
+
+    @Test
+    void aWellArmedPlayerDrivesALoneHunterOffForGood() {
+        List<Move> moves = play(stalk(MIDDLING), FULL_DIAMOND, 12, 200);
+        assertEquals(List.of(Move.FREEZE, Move.GIVE_UP), moves);
+    }
+
+    @Test
+    void aWalkUpDoesNotDriveAPackOff() {
+        GazeStalk stalk = stalk(MIDDLING);
+        View pack = new View(
+                Sight.WATCHED, true, 12, PLAYER_WALK, 1, true, false, FULL_DIAMOND, NO_COVER);
+        for (int ticks = 0; ticks < 100; ticks += STEP_TICKS) {
+            assertEquals(Move.FREEZE, stalk.step(pack, STEP_TICKS));
+        }
+    }
+
+    @Test
+    void aTiredHunterDoesNotAnswerAWalkUpWithARush() {
+        GazeStalk stalk = stalk(new Temperament(1, 0, 0.7));
+        View tired = new View(
+                Sight.WATCHED, true, 5, PLAYER_WALK, 1, false, true, BARE_HANDS, NO_COVER);
+        assertEquals(Move.FREEZE, stalk.step(tired, STEP_TICKS));
+        assertEquals(Move.BACK_OFF, stalk.step(tired, STEP_TICKS));
     }
 
     @Test
     void aPlayerWhoRunsIsAttackedSooner() {
-        int still = new GazeStalkTest().ticksUntil(Move.STRIKE, view(Sight.UNSEEN, 15, 0));
-        int runs = ticksUntil(Move.STRIKE, view(Sight.UNSEEN, 15, -0.28));
+        int still = ticksUntil(stalk(MIDDLING), Move.STRIKE, view(Sight.UNSEEN, 15, 0));
+        int runs =
+                ticksUntil(stalk(MIDDLING), Move.STRIKE, view(Sight.UNSEEN, 15, -PLAYER_SPRINT));
         assertTrue(runs * 5 < still, runs + " against " + still);
     }
 
     @Test
     void itKeepsUpWithAPlayerWhoWalksHomeAndComesAfterTenSeconds() {
-        assertEquals(Move.FOLLOW, stalk.step(view(Sight.BACK_TURNED, 15, -WALK), STEP_TICKS));
-        assertEquals(Move.CREEP, stalk.step(view(Sight.BACK_TURNED, 11, -WALK), STEP_TICKS));
-        assertEquals(200, ticksUntil(Move.STRIKE, view(Sight.BACK_TURNED, 11, -WALK)),
-                3 * STEP_TICKS);
+        GazeStalk stalk = stalk(MIDDLING);
+        double distance = 15;
+        int ticks = 0;
+        Move move = Move.FREEZE;
+        while (move != Move.STRIKE) {
+            move = stalk.step(view(Sight.BACK_TURNED, distance, -PLAYER_WALK), STEP_TICKS);
+            distance += (PLAYER_WALK + speedAway(move)) * STEP_TICKS;
+            ticks += STEP_TICKS;
+            assertTrue(distance > SPRING && distance < 16, distance + " blocks behind him");
+            assertTrue(ticks <= 1_000, "it never strikes");
+        }
+        assertEquals(200, ticks, 2 * STEP_TICKS);
+    }
+
+    @Test
+    void withNoSightOfThePlayerItSearchesAndThenTheStalkIsOver() {
+        GazeStalk stalk = stalk(MIDDLING);
+        View hidden = new View(
+                Sight.BACK_TURNED, false, 5, 0, 1, true, true, BARE_HANDS, NO_COVER);
+        assertEquals(Move.SEARCH, stalk.step(hidden, STEP_TICKS), "no strike through a wall");
+        assertEquals(95, ticksUntil(stalk, Move.LOST, hidden));
     }
 
     @Test
     void aBoldHunterTooFarAwayOrTiredSlipsAway() {
-        ticksUntil(Move.GIVE_UP, view(Sight.UNSEEN, 17, 0));
-        View tired = new View(Sight.UNSEEN, 12, 0, 1, false, 0);
-        new GazeStalkTest().ticksUntil(Move.GIVE_UP, tired);
+        ticksUntil(stalk(MIDDLING), Move.GIVE_UP, view(Sight.UNSEEN, 17, 0));
+        View tired = new View(Sight.UNSEEN, true, 12, 0, 1, false, true, BARE_HANDS, NO_COVER);
+        ticksUntil(stalk(MIDDLING), Move.GIVE_UP, tired);
     }
 
     @Test
-    void aHurtHunterGivesUpEvenInItsStrike() {
-        stalk.provoke();
-        assertEquals(Move.STRIKE, stalk.step(view(Sight.WATCHED, 9, 0), STEP_TICKS));
-        View hurt = new View(Sight.UNSEEN, 9, 0, 0.4, true, 0);
-        assertEquals(Move.GIVE_UP, stalk.step(hurt, STEP_TICKS));
+    void aHurtHunterGivesUpEvenInItsStrikeAndABoldOneLater() {
+        assertEquals(Move.GIVE_UP, answerAtAQuarterOfItsHealth(MIDDLING));
+        assertEquals(Move.STRIKE, answerAtAQuarterOfItsHealth(new Temperament(1, 0, 0.7)));
     }
 
-    private int ticksUntil(Move wanted, View view) {
+    private static Move answerAtAQuarterOfItsHealth(Temperament nature) {
+        GazeStalk stalk = stalk(nature);
+        stalk.provoke();
+        assertEquals(Move.STRIKE, stalk.step(view(Sight.WATCHED, 9, 0), STEP_TICKS));
+        View hurt = new View(Sight.UNSEEN, true, 9, 0, 0.25, true, true, BARE_HANDS, NO_COVER);
+        return stalk.step(hurt, STEP_TICKS);
+    }
+
+    /**
+     * Plays a player who walks straight at the hunter and looks at it. After some ticks he turns
+     * away and stands. Returns the moves in their order, each run of the same one once.
+     */
+    private static List<Move> play(
+            GazeStalk stalk, double danger, double startDistance, int walkTicks) {
+        List<Move> moves = new ArrayList<>();
+        double distance = startDistance;
+        for (int ticks = 0; ticks < 200; ticks += STEP_TICKS) {
+            boolean walks = ticks < walkTicks;
+            double closing = walks ? PLAYER_WALK : 0;
+            Move move =
+                    stalk.step(
+                            new View(
+                                    walks ? Sight.WATCHED : Sight.UNSEEN,
+                                    true,
+                                    distance,
+                                    closing,
+                                    1,
+                                    true,
+                                    true,
+                                    danger,
+                                    NO_COVER),
+                            STEP_TICKS);
+            if (moves.isEmpty() || moves.getLast() != move) {
+                moves.add(move);
+            }
+            if (move == Move.STRIKE || move == Move.GIVE_UP) {
+                return moves;
+            }
+            distance += (speedAway(move) - closing) * STEP_TICKS;
+            assertFalse(distance < 0, "the player walked through it");
+        }
+        return moves;
+    }
+
+    private static double speedAway(Move move) {
+        return switch (move) {
+            case BACK_OFF -> RAPTOR_WALK;
+            case CREEP -> -RAPTOR_WALK / 2;
+            case FOLLOW -> -RAPTOR_RUN;
+            case SEARCH, FREEZE, SLIP_AWAY, STRIKE, LOST, GIVE_UP -> 0;
+        };
+    }
+
+    private static int ticksUntil(GazeStalk stalk, Move wanted, View view) {
         for (int ticks = STEP_TICKS; ticks <= 5_000; ticks += STEP_TICKS) {
             if (stalk.step(view, STEP_TICKS) == wanted) {
                 return ticks;
@@ -409,20 +881,36 @@ class GazeStalkTest {
         }
         throw new AssertionError("never " + wanted);
     }
+
+    private static GazeStalk stalk(Temperament nature) {
+        return new GazeStalk(Rules.DEFAULTS, SPRING, nature, HALF_HUNGRY, () -> AS_USUAL);
+    }
+
+    private static View view(Sight sight, double distance, double closing) {
+        return new View(sight, true, distance, closing, 1, true, true, BARE_HANDS, NO_COVER);
+    }
+
+    private static View stare(double distance, double cover) {
+        return new View(Sight.WATCHED, true, distance, 0, 1, true, true, BARE_HANDS, cover);
+    }
 }
 ```
 
 ```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/need/StalkPlayer.java
-package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/StalkPlayer.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.Move;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.Sight;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.GazeStalk.View;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.Move;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.Sight;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GazeStalk.View;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.dumbcode.projectnublar.util.Fighters;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
@@ -435,24 +923,24 @@ import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The stalk of a hunter after a player ({@link GazeStalk}): it creeps, stands still while the
- * player looks at it, and gives way to the chase and the bite when it strikes. It runs only in a
- * hunt of a player. While it runs, {@link Dinosaur#isStalking()} is true, which stops the walk to
- * the attack target of the same activity.
+ * The stalk of a raptor after a player ({@link GazeStalk}): it moves the animal as that says, and
+ * gives way to the chase and the bite when it strikes. It runs only in a hunt of a player that it
+ * sees, and one stalk belongs to one player. While it runs, {@link Dinosaur#isStalking()} is true,
+ * which stops the walk to the attack target of the same activity. Who sets that to false from
+ * outside, such as a pack that attacks, ends the stalk.
  *
- * <p>Cost: one look at the player per {@value #STEP_TICKS} ticks and stalking hunter, which is at
- * most two lines through the blocks.
+ * <p>Cost per {@value #STEP_TICKS} ticks and stalking hunter: at most three lines through the
+ * blocks. The hunters of a pack take their steps in different ticks.
  */
 public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
     private static final MemoryTest MEMORY_REQUIREMENTS =
-            MemoryTest.builder(4)
+            MemoryTest.builder(3)
                     .hasMemory(MemoryModuleType.ATTACK_TARGET)
                     .usesMemory(MemoryModuleType.WALK_TARGET)
-                    .usesMemory(MemoryModuleType.LOOK_TARGET)
-                    .usesMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES);
+                    .usesMemory(MemoryModuleType.LOOK_TARGET);
 
     private static final int STEP_TICKS = 5;
 
@@ -473,20 +961,51 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
 
     private static final float WALK_PACE = 1;
 
-    /** A new stalk of a player starts at the earliest so long after the last one ended. */
+    /** A new stalk of the same player starts at the earliest so long after the last one ended. */
     private static final int AGAIN_TICKS = 1_200;
 
-    private static final int GIVE_GROUND_BLOCKS = 8;
-    private static final int GIVE_GROUND_BLOCKS_UP = 4;
-    private static final double MIDDLING_NERVE = 0.4;
+    private static final int BACK_OFF_BLOCKS = 8;
+    private static final int BACK_OFF_BLOCKS_UP = 4;
+
+    /** A place that takes it less far from the player than this is no way back (D523). */
+    private static final double LEAST_GAIN_BLOCKS = 4;
+
+    private final Function<Dinosaur, GazeStalk> stalkOf;
+    private final BiFunction<Dinosaur, Player, @Nullable Vec3> coverFor;
 
     private @Nullable GazeStalk stalk;
+    private @Nullable UUID stalked;
     private @Nullable Vec3 playerWas;
+    private @Nullable Vec3 lastSeen;
+    private @Nullable Vec3 cover;
+    private boolean wasWatched;
+
+    /** The walk to a place that this behaviour gave the animal last. */
+    private @Nullable WalkTarget ownWalk;
+
     private long readyAt;
 
-    /** Makes the behaviour with no limit of time: {@link GazeStalk} has its own. */
-    public StalkPlayer() {
+    /**
+     * Makes the behaviour with no limit of time: {@link GazeStalk} has its own.
+     *
+     * @param stalkOf makes a new stalk with the numbers and the character of a hunter
+     * @param coverFor finds the nearest place that the hunter can reach and the player cannot see,
+     *     or null; it is asked once at the start of each stare
+     */
+    public StalkPlayer(
+            Function<Dinosaur, GazeStalk> stalkOf,
+            BiFunction<Dinosaur, Player, @Nullable Vec3> coverFor) {
+        this.stalkOf = Objects.requireNonNull(stalkOf, "stalkOf");
+        this.coverFor = Objects.requireNonNull(coverFor, "coverFor");
         noTimeout();
+    }
+
+    /** Returns 0 for a hunter that is just hungry enough to hunt, to 1 for a starving one. */
+    public static double hungerNeed(Dinosaur hunter) {
+        double wants = DinoNeedsUtils.getMaxHunger(hunter) * DinoNeedsUtils.WANTS_FOOD_BELOW;
+        return wants <= 0
+                ? 0
+                : Math.clamp(1 - DinoNeedsUtils.getCurrentHunger(hunter) / wants, 0.0, 1.0);
     }
 
     @Override
@@ -496,18 +1015,30 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, Dinosaur hunter) {
-        return prey(hunter) != null && level.getGameTime() >= this.readyAt;
+        Player player = prey(hunter);
+        return player != null
+                && (level.getGameTime() >= this.readyAt || !player.getUUID().equals(this.stalked))
+                && BrainUtil.canSee(hunter, player);
     }
 
     @Override
     protected boolean shouldKeepRunning(Dinosaur hunter) {
-        return this.stalk != null && prey(hunter) != null;
+        Player player = prey(hunter);
+        return this.stalk != null
+                && hunter.isStalking()
+                && player != null
+                && player.getUUID().equals(this.stalked);
     }
 
     @Override
     protected void start(Dinosaur hunter) {
-        this.stalk = new GazeStalk(GazeStalk.Rules.DEFAULTS, MIDDLING_NERVE);
+        this.stalk = this.stalkOf.apply(hunter);
+        this.stalked = prey(hunter).getUUID();
         this.playerWas = null;
+        this.lastSeen = null;
+        this.cover = null;
+        this.wasWatched = false;
+        this.ownWalk = null;
         hunter.setStalking(true);
         BrainUtil.clearMemory(hunter, MemoryModuleType.WALK_TARGET);
     }
@@ -515,28 +1046,22 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
     @Override
     protected void tick(Dinosaur hunter) {
         Player player = prey(hunter);
-        if (this.stalk == null || player == null || hunter.tickCount % STEP_TICKS != 0) {
+        if (this.stalk == null
+                || player == null
+                || (hunter.tickCount + hunter.getId()) % STEP_TICKS != 0) {
             return;
         }
         if (hunter.hurtTime > 0) {
             this.stalk.provoke();
         }
-        Move move = this.stalk.step(this.look(hunter, player), STEP_TICKS);
-        this.playerWas = player.position();
-        switch (move) {
-            case CREEP -> walkTo(hunter, new WalkTarget(player, CREEP_PACE, 1));
-            case FOLLOW -> walkTo(hunter, new WalkTarget(player, hunter.runModifier(), 1));
-            case FREEZE -> BrainUtil.clearMemory(hunter, MemoryModuleType.WALK_TARGET);
-            case GIVE_GROUND -> giveGround(hunter, player);
-            case STRIKE -> this.stalk = null;
-            case GIVE_UP -> {
-                this.stalk = null;
-                // The hunt ends with its target; the animal forgets its prey in its next AI step.
-                BrainUtil.clearMemory(hunter, MemoryModuleType.ATTACK_TARGET);
-            }
+        View view = this.look(hunter, player);
+        if (view.seesPlayer()) {
+            this.lastSeen = player.position();
+            BrainUtil.setMemory(
+                    hunter, MemoryModuleType.LOOK_TARGET, new EntityTracker(player, true));
         }
-        BrainUtil.setMemory(
-                hunter, MemoryModuleType.LOOK_TARGET, new EntityTracker(player, true));
+        this.move(hunter, player, this.stalk.step(view, STEP_TICKS));
+        this.playerWas = player.position();
     }
 
     @Override
@@ -544,6 +1069,29 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
         this.stalk = null;
         this.readyAt = hunter.level().getGameTime() + AGAIN_TICKS;
         hunter.setStalking(false);
+    }
+
+    private void move(Dinosaur hunter, Player player, Move move) {
+        switch (move) {
+            case CREEP -> walkTo(hunter, new WalkTarget(player, CREEP_PACE, 1));
+            case FOLLOW -> walkTo(hunter, new WalkTarget(player, hunter.runModifier(), 1));
+            case SEARCH -> this.goTo(hunter, this.lastSeen, CREEP_PACE);
+            case FREEZE -> BrainUtil.clearMemory(hunter, MemoryModuleType.WALK_TARGET);
+            case SLIP_AWAY -> this.goTo(hunter, this.cover, WALK_PACE);
+            case BACK_OFF -> this.goAwayFrom(hunter, player);
+            case STRIKE -> this.stalk = null;
+            case LOST -> {
+                // The same player may be stalked again as soon as the hunter sees him.
+                this.stalk = null;
+                this.stalked = null;
+            }
+            case GIVE_UP -> {
+                this.stalk = null;
+                // The hunt ends with its target; the animal forgets its prey in its next AI step.
+                BrainUtil.clearMemory(hunter, MemoryModuleType.ATTACK_TARGET);
+                this.goAwayFrom(hunter, player);
+            }
+        }
     }
 
     /** The player that the animal hunts, or null when it hunts none. */
@@ -560,14 +1108,30 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
                         ? 0
                         : player.position().subtract(this.playerWas).dot(toHunter)
                                 / (distance * STEP_TICKS);
+        Sight sight = sight(hunter, player, toHunter, distance);
+        boolean isWatched = sight == Sight.WATCHED;
+        if (isWatched && !this.wasWatched) {
+            this.cover = this.coverFor.apply(hunter, player);
+        }
+        this.wasWatched = isWatched;
         return new View(
-                sight(hunter, player, toHunter, distance),
+                sight,
+                BrainUtil.canSee(hunter, player),
                 distance,
                 closing,
                 hunter.getHealth() / hunter.getMaxHealth(),
                 DinoNeedsUtils.getCurrentStamina(hunter)
                         >= DinoNeedsUtils.getMaxStamina(hunter) * RUSH_STAMINA,
-                mates(hunter, player));
+                isAlone(hunter),
+                Fighters.believedStrength(player, hunter) / Fighters.strengthOf(hunter, player),
+                this.cover == null
+                        ? Double.POSITIVE_INFINITY
+                        : hunter.position().distanceTo(this.cover));
+    }
+
+    private static boolean isAlone(Dinosaur hunter) {
+        DinoGroup pack = GroupManager.groupOf(hunter);
+        return pack == null || pack.size() <= 1;
     }
 
     private static Sight sight(Dinosaur hunter, Player player, Vec3 toHunter, double distance) {
@@ -582,33 +1146,32 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
         return isWatched ? Sight.WATCHED : Sight.UNSEEN;
     }
 
-    /** How many others near the hunter stalk the same player. */
-    private static int mates(Dinosaur hunter, Player player) {
-        List<LivingEntity> near =
-                BrainUtil.getMemory(hunter, MemoryModuleType.NEAREST_LIVING_ENTITIES);
-        if (near == null) {
-            return 0;
-        }
-        int mates = 0;
-        for (LivingEntity other : near) {
-            if (other instanceof Dinosaur mate && mate.isStalking()
-                    && mate.huntTarget() == player) {
-                mates++;
-            }
-        }
-        return mates;
+    /** Whether the animal still walks to the place that this behaviour gave it last. */
+    private boolean isOnOwnWalk(Dinosaur hunter) {
+        return this.ownWalk != null
+                && BrainUtil.getMemory(hunter, MemoryModuleType.WALK_TARGET) == this.ownWalk;
     }
 
-    private static void giveGround(Dinosaur hunter, Player player) {
-        if (BrainUtil.hasMemory(hunter, MemoryModuleType.WALK_TARGET)) {
+    /** Walks to a place, in place of the chase of the player. With no place it stands. */
+    private void goTo(Dinosaur hunter, @Nullable Vec3 place, float pace) {
+        if (place == null || hunter.position().closerThan(place, 1)) {
+            BrainUtil.clearMemory(hunter, MemoryModuleType.WALK_TARGET);
+        } else if (!this.isOnOwnWalk(hunter)) {
+            this.ownWalk = new WalkTarget(place, pace, 0);
+            walkTo(hunter, this.ownWalk);
+        }
+    }
+
+    private void goAwayFrom(Dinosaur hunter, Player player) {
+        if (this.isOnOwnWalk(hunter)) {
             return;
         }
         Vec3 away =
                 DefaultRandomPos.getPosAway(
-                        hunter, GIVE_GROUND_BLOCKS, GIVE_GROUND_BLOCKS_UP, player.position());
-        if (away != null) {
-            walkTo(hunter, new WalkTarget(away, WALK_PACE, 1));
-        }
+                        hunter, BACK_OFF_BLOCKS, BACK_OFF_BLOCKS_UP, player.position());
+        double least = hunter.position().distanceTo(player.position()) + LEAST_GAIN_BLOCKS;
+        boolean isWayBack = away != null && !away.closerThan(player.position(), least);
+        this.goTo(hunter, isWayBack ? away : null, WALK_PACE);
     }
 
     private static void walkTo(Dinosaur hunter, WalkTarget walk) {
@@ -617,40 +1180,42 @@ public final class StalkPlayer extends ExtendedBehaviour<Dinosaur> {
 }
 ```
 
-**Tests in the game.** A test player looks at a hungry raptor 15 blocks away for 100 ticks: it moves less than 0.5 blocks. He walks off for 100 ticks with his back to it: it stays 8 to 14 blocks behind him. Two raptors at 90° to each other, he looks at one: that one stands, the other comes nearer. A stone wall between them hides it from his look, and it creeps on.
+**Tests in the game.** (1) A test player looks at a hungry raptor 15 blocks away for 100 ticks, with no cover: it moves less than 0.5 blocks. (2) He walks off for 100 ticks with his back to it: it stays 8 to 14 blocks behind him. (3) He walks at a lone raptor from 12 blocks, with a fixed random number and bare hands: the gap to a mark behind the raptor gets smaller, so it really walks back and does not go on with its chase. He stops, and it comes nearer again. In full diamond he ends the hunt, and it walks away. (4) Two raptors with no pack: each answers for itself. The same two in one pack: he walks at one, and it stands. (5) A stone wall comes between them: the raptor walks to the place where it saw him last, also when he walks on behind the wall. (6) A second player becomes its target: the stalk starts new. (7) A Dilophosaurus and a Tyrannosaurus never stand still under a look. (8) No roar comes between the end of a stalk and the first bite.
 
 ---
 
 ## H2. It counts its chances before it stands
 
-**What the player sees.** One raptor runs from a Triceratops, two hold their ground, six make a timid Triceratops go. A clever animal knows when it is beaten; a dull one stands too long before a T. rex. An animal that ran does not turn round at once and run again: once gone, it needs clearly better odds to come back.
+**What the player sees.** One raptor runs from a Triceratops, two hold their ground. A pack drives off a timid Triceratops only when that has lost half its health. A bold animal fights on until a fifth of its health is left, a timid one goes at two fifths, and one that has its young near stays longer. A dull animal is at times wrong about its foe. An animal that ran does not turn round at once and run again: once gone, it needs clearly better odds to come back.
 
-**Why it beats the plan.** F2.21 has the right frame: ratio 2, moved by Composure from 1.5 to 2.5 (D722), looked at every 20 ticks (D523). But the threat that it compares adds health, armour and damage as if they were one thing (`DinoNeedsUtils.java:77`). CO2 in `36_designs_combat.md` gives the right measure: the root of health times damage, with vanilla's armour rule. That is the mod's "hits that I can take against hits that he can take", made fit to add up a pack. H2 takes that strength as it is and adds what CO2 leaves open: when to change one's mind, courage, and an animal that misjudges.
+**Why it beats the plan.** F2.21 has the right frame: ratio 2, moved by Composure from 1.5 to 2.5 (D722), looked at every 20 ticks (D523). But the threat that it compares adds health, armour and damage as if they were one thing (`DinoNeedsUtils.java:77`). CO2 in `36_designs_combat.md` gives the right measure, and with it the misjudgement and the two group rules. The hunt asks the same calculation. H2 takes that strength as it is and adds what CO2 leaves open: when to change one's mind, and courage.
 
 **Package:** F2.21. **Rows:** XC64, with XC33.
 
-**Formula.** danger = strength of the foe's side ÷ strength of the own side. Felt danger = danger ^ (0.7 + 0.3 × judgement). It stands while the felt danger is at most the D722 limit, and turns to stand again only at 0.8 of it. It breaks off below 30 % health ∓ 10 % by courage, unless the foe is as badly hurt. D523 has 30 % for every animal, so the ∓ 10 % is question H2-a; until it is answered `breakOffSpread` is 0.
+**Formula.** danger = strength that it takes the foe's side to have ÷ strength of its own side. It stands while the danger is at most the D722 limit, and turns to stand again only at 0.8 of it. It breaks off below 30 % health − 10 % × courage (20 to 40 %), and 10 points lower with its own young near (lead, 2026-12-28). It does not break off when the foe is below 30 % itself (D523).
 
 | Fight (CO2 strengths of healthy adults) | Danger | At limit 2 | Today's score |
 |---|---|---|---|
 | Raptor against Triceratops (12.0 against 38.9) | 3.2 | runs | 3.4 |
 | Two raptors against Triceratops | 1.6 | stand | 1.7 |
-| Triceratops against six raptors | 1.85 | stands; with Composure −100 % (limit 1.5) it runs | 1.75 |
-| Triceratops against T. rex | 1.1 | stands | 1.1 |
-| Raptor against a player with an iron sword (13.9) | 1.2 | stands | 0.6 with no armour, 0.9 in full iron |
-| Raptor against a player in full diamond (28.3) | 2.4 | runs | 1.1 |
+| Triceratops against six raptors (they count as four) | 1.2 | stands | 1.2 |
+| The same, with half its health | 1.7 | stands; with Composure −100 % (limit 1.5) it runs | 1.9 |
+| Triceratops against T. rex | 1.2 | stands | 1.1 |
+| Raptor against a player with an iron sword | 1.15 | stands | 0.6 with no armour, 0.9 in full iron |
+| Raptor against a player in full diamond | 2.35 | runs | 1.1 |
 
 The last two rows are where it counts: today a raptor thinks that diamond armour is worth about as much as itself. Both sides read their health of now, so a bitten T. rex loses its nerve step by step.
 
 **State.** One flag `standsNow` in the fight behaviour. Not saved, not synced.
 **Keys.** None new: `genes.retreat_threat_ratio` and `genes.stress_tolerance.retreat_ratio_spread` exist in the plan (backlog 8194).
-**Cost at 100 animals.** One division and one power per fighter and second.
+**Cost at 100 animals.** One strength per fighter of both sides, and one division, per second of a fight.
 
 **Where it is called**
 
-- The D523 step of F2.21, every 20 ticks of a fight. The caller leaves out the cases that never retreat (Brachiosaurus, a guarding parent, no way out).
-- The own side: the animal and each grown mate of its group in the list `NEAREST_LIVING_ENTITIES`, added up. That also closes the open "Multiply threat by group size" in `DinoNeedsUtils.java:96`.
-- `CarnivoreDinosaur.isStrongEnoughFor` (85) keeps its own line for the start of a hunt (D1086), with the strength of CO2 in it.
+- The D523 step of F2.21, every 20 ticks of a fight. The caller leaves out the cases that never retreat (Brachiosaurus, a parent that guards its young or eggs, no way out). The 10 points are for a parent that does not guard at that moment and has its own young near.
+- A side is not every mate in sight. The two rules are the plan's, and CO2 has them: a pack or a pair of hunters counts its grown members inside the leader's follow range, at most 4 times the leader; a species that stands counts each grown mate within 8 blocks. That also closes the open "Multiply threat by group size" in `DinoNeedsUtils.java:96`.
+- The own side reads `Fighters.strengthOf(member, foe)`, the foe's side `Fighters.believedStrength(foe, animal)`.
+- `CarnivoreDinosaur.isStrongEnoughFor` (83) keeps its own line for the start and the run of a hunt (D1086), with the same two calls.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/api/dinosaur/StandOrRun.java
@@ -660,8 +1225,8 @@ import java.util.Objects;
 
 /**
  * Whether an animal stands its ground in a fight or runs (F2.21, D523). It compares the strength of
- * the foe with its own side's, sees that through its own judgement, and holds it against the most
- * that its nerves bear. A badly hurt animal goes whatever the strengths are.
+ * the foe with its own side's ({@link FightStrength}) and holds that against the most that its
+ * nerves bear. A badly hurt animal goes whatever the strengths are.
  *
  * <p>Pure: no Minecraft type. The server asks it once per 20 ticks of a fight.
  */
@@ -669,11 +1234,14 @@ public final class StandOrRun {
     /** An animal that runs turns to stand again only at this share of its limit. */
     private static final double STAND_AGAIN_SHARE = 0.8;
 
-    /** An animal with no judgement feels only this power of the danger. */
-    private static final double DULLEST_EXPONENT = 0.7;
+    /** The limp line (D523): an animal of middling courage breaks off below it. */
+    private static final double LIMP_HEALTH = 0.3;
 
-    /** Below this share of its health a middling animal breaks off (D523). */
-    private static final double BREAK_OFF_HEALTH = 0.3;
+    /** So much sooner or later the most timid and the boldest animal break off. */
+    private static final double COURAGE_SPREAD = 0.1;
+
+    /** So much later an animal breaks off that has its own young near. */
+    private static final double YOUNG_NEAR_SPREAD = 0.1;
 
     /** A side with no strength at all counts as this, so no ratio is endless. */
     private static final double LEAST_STRENGTH = 0.1;
@@ -685,8 +1253,10 @@ public final class StandOrRun {
     /**
      * What an animal knows of a fight.
      *
-     * @param ownStrength the strength of the animal and of the mates that fight with it, added up
-     * @param foeStrength the strength of the foe and its side, added up
+     * @param ownStrength the strength of the animal with that of its pack or of the herd mates that
+     *     stand with it
+     * @param foeStrength the strength that it takes the foe's side to have ({@link
+     *     FightStrength#believed})
      * @param ownHealth the health of the animal, as a share of the full health
      * @param foeHealth the health of the foe, as a share of the full health
      */
@@ -703,44 +1273,35 @@ public final class StandOrRun {
     }
 
     /**
-     * Returns the danger as the animal feels it. A dull animal takes each fight for more even than
-     * it is: it stands before a giant for too long.
+     * Returns the share of its health below which an animal breaks off a fight or a hunt: 0.2 for
+     * the boldest to 0.4 for the most timid, and 0.1 less with its own young near.
      *
-     * @param danger the true danger
-     * @param judgement how well the animal judges, 0 to 1 ({@link Temperament#judgement()})
+     * @param courage -1 (timid) to 1 (bold)
+     * @param isYoungNear whether its own young is near
      */
-    public static double feltDanger(double danger, double judgement) {
-        double known = Math.clamp(judgement, 0.0, 1.0);
-        return Math.pow(danger, DULLEST_EXPONENT + (1 - DULLEST_EXPONENT) * known);
+    public static double breakOffHealth(double courage, boolean isYoungNear) {
+        double byCourage = LIMP_HEALTH - COURAGE_SPREAD * Math.clamp(courage, -1.0, 1.0);
+        return isYoungNear ? byCourage - YOUNG_NEAR_SPREAD : byCourage;
     }
 
     /**
-     * Decides for an animal that may run. The caller leaves out those that never do: a
-     * Brachiosaurus, a parent with young and an animal with no way out.
+     * Decides for an animal that may run. The caller leaves out those that never do (D523): a
+     * Brachiosaurus, a parent that guards young or eggs, and an animal with no way out.
      *
      * @param fight what it knows
      * @param limit the most danger that it stands against, 1.5 to 2.5 by its Composure (D722)
-     * @param nature its character
-     * @param breakOffSpread how far courage moves the health at which it breaks off: 0 as D523 has
-     *     it, 0.1 for 20 to 40 %
+     * @param breakOffHealth the answer of {@link #breakOffHealth}
      * @param standsNow whether it stands now
      * @return whether it stands from now on
-     * @throws NullPointerException if {@code fight} or {@code nature} is null
+     * @throws NullPointerException if {@code fight} is null
      */
     public static boolean stands(
-            Fight fight,
-            double limit,
-            Temperament nature,
-            double breakOffSpread,
-            boolean standsNow) {
+            Fight fight, double limit, double breakOffHealth, boolean standsNow) {
         Objects.requireNonNull(fight, "fight");
-        Objects.requireNonNull(nature, "nature");
-        double breakOff = BREAK_OFF_HEALTH - breakOffSpread * nature.courage();
-        if (fight.ownHealth() < breakOff && fight.foeHealth() >= breakOff) {
+        if (fight.ownHealth() < breakOffHealth && fight.foeHealth() >= LIMP_HEALTH) {
             return false;
         }
-        double felt = feltDanger(danger(fight), nature.judgement());
-        return felt <= (standsNow ? limit : limit * STAND_AGAIN_SHARE);
+        return danger(fight) <= (standsNow ? limit : limit * STAND_AGAIN_SHARE);
     }
 }
 ```
@@ -757,91 +1318,100 @@ import net.dumbcode.projectnublar.api.dinosaur.StandOrRun.Fight;
 import org.junit.jupiter.api.Test;
 
 class StandOrRunTest {
-    private static final double SPREAD = 0.1;
-    private static final double TOLERANCE = 0.01;
+    private static final double TOLERANCE = 1.0E-9;
     private static final double LIMIT = 2;
+    private static final double TIMID_LIMIT = 1.5;
+    private static final double MIDDLING = StandOrRun.breakOffHealth(0, false);
 
-    // The strengths of the adults of the species files.
+    // The strengths of CO2, each against the other.
     private static final double RAPTOR = 12;
-    private static final double REX = 42.7;
     private static final double TRICERATOPS = 38.9;
-
-    private static final Temperament CLEVER = new Temperament(0, 0, 1);
-
-    private static Fight healthy(double own, double foe) {
-        return new Fight(own, foe, 1, 1);
-    }
 
     @Test
     void oneRaptorRunsFromATriceratopsAndTwoStand() {
-        assertFalse(StandOrRun.stands(healthy(RAPTOR, TRICERATOPS), LIMIT, CLEVER, SPREAD, true));
-        assertTrue(StandOrRun.stands(healthy(2 * RAPTOR, TRICERATOPS), LIMIT, CLEVER, SPREAD, true));
+        assertFalse(StandOrRun.stands(healthy(RAPTOR, TRICERATOPS), LIMIT, MIDDLING, true));
+        assertTrue(StandOrRun.stands(healthy(2 * RAPTOR, TRICERATOPS), LIMIT, MIDDLING, true));
     }
 
     @Test
-    void sixRaptorsDriveOffOnlyATimidTriceratops() {
-        Fight pack = healthy(TRICERATOPS, 6 * RAPTOR);
-        assertEquals(1.85, StandOrRun.danger(pack), TOLERANCE);
-        assertFalse(StandOrRun.stands(pack, 1.5, CLEVER, SPREAD, true));
-        assertTrue(StandOrRun.stands(pack, LIMIT, CLEVER, SPREAD, true));
-    }
-
-    @Test
-    void aDullAnimalStandsTooLong() {
-        Fight fight = healthy(RAPTOR, 2.4 * RAPTOR);
-        assertFalse(StandOrRun.stands(fight, LIMIT, CLEVER, SPREAD, true));
-        assertTrue(StandOrRun.stands(fight, LIMIT, new Temperament(0, 0, 0), SPREAD, true));
+    void aPackDrivesOffOnlyATimidTriceratopsThatIsHurt() {
+        double pack = FightStrength.ofPack(6 * RAPTOR, RAPTOR);
+        assertTrue(StandOrRun.stands(healthy(TRICERATOPS, pack), TIMID_LIMIT, MIDDLING, true));
+        // At half its health its strength is the root of a half of the full one.
+        Fight hurt = new Fight(TRICERATOPS * Math.sqrt(0.5), pack, 0.5, 1);
+        assertFalse(StandOrRun.stands(hurt, TIMID_LIMIT, MIDDLING, true));
+        assertTrue(StandOrRun.stands(hurt, LIMIT, MIDDLING, true));
     }
 
     @Test
     void anAnimalThatRanDoesNotTurnBackAtOnce() {
         Fight fight = healthy(10, 18);
-        assertTrue(StandOrRun.stands(fight, LIMIT, CLEVER, SPREAD, true));
-        assertFalse(StandOrRun.stands(fight, LIMIT, CLEVER, SPREAD, false));
-        assertTrue(StandOrRun.stands(healthy(10, 15), LIMIT, CLEVER, SPREAD, false));
+        assertTrue(StandOrRun.stands(fight, LIMIT, MIDDLING, true));
+        assertFalse(StandOrRun.stands(fight, LIMIT, MIDDLING, false));
+        assertTrue(StandOrRun.stands(healthy(10, 15), LIMIT, MIDDLING, false));
     }
 
     @Test
-    void aBoldAnimalFightsOnForLonger() {
-        Fight hurt = new Fight(REX, TRICERATOPS, 0.25, 1);
-        assertFalse(StandOrRun.stands(hurt, LIMIT, CLEVER, SPREAD, true));
-        assertTrue(StandOrRun.stands(hurt, LIMIT, new Temperament(1, 0, 1), SPREAD, true));
+    void courageMovesTheBreakOffFrom20To40PercentAndYoungNearMoveItDown() {
+        assertEquals(0.4, StandOrRun.breakOffHealth(-1, false), TOLERANCE);
+        assertEquals(0.3, StandOrRun.breakOffHealth(0, false), TOLERANCE);
+        assertEquals(0.2, StandOrRun.breakOffHealth(1, false), TOLERANCE);
+        assertEquals(0.2, StandOrRun.breakOffHealth(0, true), TOLERANCE);
     }
 
     @Test
-    void twoHurtFightersGoOn() {
-        Fight both = new Fight(REX, TRICERATOPS, 0.2, 0.2);
-        assertTrue(StandOrRun.stands(both, LIMIT, CLEVER, SPREAD, true));
+    void aBoldAnimalAndOneWithItsYoungFightOnForLonger() {
+        Fight hurt = new Fight(TRICERATOPS, RAPTOR, 0.25, 1);
+        assertFalse(StandOrRun.stands(hurt, LIMIT, MIDDLING, true));
+        assertTrue(StandOrRun.stands(hurt, LIMIT, StandOrRun.breakOffHealth(1, false), true));
+        assertTrue(StandOrRun.stands(hurt, LIMIT, StandOrRun.breakOffHealth(0, true), true));
+    }
+
+    @Test
+    void aFoeBelowTheLimpLineIsNoReasonToBreakOff() {
+        double bold = StandOrRun.breakOffHealth(1, false);
+        assertTrue(StandOrRun.stands(new Fight(10, 10, 0.15, 0.25), LIMIT, bold, true));
+        assertFalse(StandOrRun.stands(new Fight(10, 10, 0.15, 0.35), LIMIT, bold, true));
     }
 
     @Test
     void aFoeWithNoStrengthIsNoDanger() {
-        assertTrue(StandOrRun.stands(healthy(0, 0), LIMIT, CLEVER, SPREAD, true));
+        assertTrue(StandOrRun.stands(healthy(0, 0), LIMIT, MIDDLING, true));
+    }
+
+    private static Fight healthy(double own, double foe) {
+        return new Fight(own, foe, 1, 1);
     }
 }
 ```
 
-**Tests in the game.** One raptor that a Triceratops charges runs; three do not. A T. rex below 30 % health leaves a healthy Triceratops.
+**Tests in the game.** One raptor that a Triceratops charges runs; three do not. A T. rex of middling courage below 30 % health leaves a healthy Triceratops, and one of courage 1 goes on to 20 %. A hunter that picked a prey does not run from it while nobody has lost health.
 
 ---
 
 ## H3. Each animal has a character that it inherits
 
-**What the player sees.** Your boldest raptor strikes first, your patient one waits. Breed the bold ones and the young are bold. Edit Aggression up in the Sequencer and the animal is braver and has less patience; edit Composure up and it is brave and calm. The keeper learns to know his animals: the scan card can say "bold, hasty".
+**What the player sees.** Your boldest raptor strikes first, your patient one respects your look for longer. Breed the bold ones and the young are bold. Edit Aggression up in the Sequencer and the animal is braver and has less patience; edit Composure up and it is brave and calm. The keeper learns to know his animals: the scan card can say "bold, hasty".
 
 **Why it beats the plan.** The mod rolls seven numbers at each spawn, which cannot be bred or edited. Nublar has the genes, and the plan gives each one its own effect in one place (D722, D724, D709). What it lacks is one picture of the animal that every behaviour reads. `Temperament` is that picture: three traits, worked out from genes that exist. The young inherits them with the genes, and nothing new is saved.
 
-**The conflict.** The lead has decided that two unedited clones are nearly alike and that intelligence has no roll (D725, D726). The genes part keeps that. The small birth draw (`Quirk`) does not follow from it, so it ships off (`editing.quirk_spread` 0) until the lead says yes.
+**The conflict.** The lead has decided that two unedited clones are nearly alike and that intelligence has no roll (D725, D726). The genes part keeps that. The small birth draw (`Quirk`) does not follow from it, so it is an idea and ships off (`editing.quirk_spread` 0). The lead decided that courage moves a fight and that a judgement can be wrong; the shares of the genes below are start values.
 
-**Package:** F2.3 (`BehaviourGenes`, planned), F1.5 (the draw). **Rows:** XC33, XC42, XC48.
+**Open faults of the birth draw (Codex, confirmed):**
+
+- `CloneRoll.bredYoung` ends in `roll` (229-246). With the two calls below a young would draw twice, and the second draw would replace what it inherited. The draw belongs in `roll` alone, by the origin of the egg.
+- With a spread of 0 `ofParents` still takes three random numbers and hands on the quirks of the parents. The caller must skip it.
+- An optional key only covers the reading of old saves. `CloneVariation` is also built by hand in many places, among them `VitiligoRoll` and `CarcassEntity`, which copy an animal. Each copy must hand the quirk on, or the animal loses it.
+
+**Package:** F2.3 (`BehaviourGenes`, planned). The draw would go to F1.5. **Rows:** XC33, XC42, XC48.
 
 **Traits.** u = gene percent ÷ 100, without the clone variation (D725).
 
 | Trait | From | An unedited animal | Used for |
 |---|---|---|---|
-| Courage −1 to 1 | 0.6 × aggression + 0.4 × Composure | 0 | H1 start nerve; H2 health at which it breaks off |
-| Patience −1 to 1 | 0.6 × Composure − 0.4 × aggression | 0 | H1 stare patience; H4 irritability; place in the 20 to 60 ticks between strikes (F2.21) |
-| Judgement 0 to 1 | intelligence rating ÷ 10 (D726) | Triceratops 0.15 (rating 1 to 2) | H2 felt danger |
+| Courage −1 to 1 | 0.6 × aggression + 0.4 × Composure | 0 | H1 start nerve and both answers; H2 health at which it breaks off |
+| Patience −1 to 1 | 0.6 × Composure − 0.4 × aggression | 0 | H1: how long a stare holds it; H4 irritability |
+| Judgement 0 to 1 | intelligence rating ÷ 10 (D726) | Triceratops 0.15 (rating 1 to 2) | CO2: how far off it can be about a foe |
 
 No effect that the plan has already moves twice: the retreat limit, the bluff chance and the spring distance keep their own gene rules, and a trait only reaches the four uses in the table.
 
@@ -1028,17 +1598,27 @@ class TemperamentTest {
 }
 ```
 
-**Tests in the game.** A raptor with Aggression +100 % has courage 0.6 and strikes at a watched player sooner than an unedited one. A save and a load keep the quirk.
+**Tests in the game.** A raptor with Aggression +100 % has courage 0.6 and patience −0.4, and strikes at a player who stares at it sooner than an unedited one.
 
 ---
 
 ## H4. Four stages of anger that you can read
 
+**An idea: in no package.**
+
+**Open faults (Codex, confirmed):**
+
+- `TemperWatch` keeps its `Temper` private and hands on neither `ignored()` nor `soothe()`, and its `hurt` always says that no mate was hit. So the ignored warning, the all-clear and the blow at a mate do nothing yet.
+- It looks at the nearest player and one radius. D702 gives each player a distance of his own by fear and familiarity, so a stranger behind a known visitor goes unseen. The stage must belong to the player with the least margin.
+- The herd opens again when the anger is gone, about 800 ticks after a warning. D859 says 200 ticks after the last sign of danger. That clock must stay on its own.
+- The look at the culprit lasts 60 ticks, but `shakehead` and `call` of the Brachiosaurus last 80 or 81 by model. The look must take the length of the action.
+- The test of the seven light arrows counts them with no time between. With 20 ticks between them the seventh reaches 78 of 80, so it takes eight.
+
 **What the player sees.** You come near a Triceratops that grazes. It lifts its head, looks at you and shakes it (**uneasy**). You stay, it does it again. You step closer, into its space: it turns to you and roars (**warning**). You go: it calms down over the next minute and grazes. You stay: it lowers its horns and comes (**attack**). A Brachiosaurus bears more. One punch does not turn a gentle giant into a killer. In punching range you stand in its space, so it already warns: the third light blow brings the attack (a Triceratops: the second). Light arrows from farther away must be seven (four), and you see each stage on the way. A real wound turns it at once.
 
 **Why it beats the plan.** F2.21 has two states, calm and roar, and the first scratch starts the attack with no sign before it ("After damage, the display is skipped"). H4 adds the step before the roar and lets light blows add up. All decided distances stay: the warning comes at the reaction distance at once (D702), and the attack follows when the clip ends.
 
-**Package:** F2.21. **Rows:** XC70, XC140 to XC142, XC152.
+**It would need** F2.21. **Rows:** XC70, XC140 to XC142, XC152.
 
 **Clips that exist and fit**
 
@@ -1455,13 +2035,24 @@ public final class TemperWatch {
 
 ## H5. A horn breaks off and grows back
 
+**An idea: in no package.**
+
+**Open faults (Codex, confirmed):**
+
+- The blow is given to a horn by its direction only. A bite into the front leg from ahead would strain a horn. It must read the struck body section (F2.6).
+- `BrowHorns` does not ask if the animal is adult, though the rules say that a young one has nothing.
+- The horns grow by the game time. Growth has its own clock (`GrowthClock`), which counts skipped nights and stops with `growth.enabled`.
+- A blow on a horn whose growth is overdue strains the old stage. `hit` must grow it first.
+- A horn that has healed keeps its last time, so it is not equal to `WHOLE` and stays in the save.
+- `CarcassEntity` has its own save (619-654). The byte needs a line in it, or a reload gives the carcass whole horns.
+
 **What the player sees.** After a long fight with a T. rex your Triceratops comes home with one horn: the tip is gone, or only a stump is left. It hits less hard now, and it may lose a rank contest that it would have won. Two days later the tip is back, or the stump is longer; in four days it is whole. From afar you know the old fighter in the herd by its broken horn.
 
 **Why it beats the plan.** F2.16 has a head wound that lasts two minutes and that you see as a decal. Nothing in the plan changes the outline of an animal, and nothing lasts longer than an afternoon.
 
 **No new art.** The horns are chains of bones: `hornLeftBottom1..4`, `hornLeftMiddle1..4`, `hornLeftTop1..4`, and the same on the right. A texture paints one of the four sets. Hidden `Top` bones give a chipped horn, hidden `Middle` bones with their children a stump. The renderer already hides the crest of the Brachiosaurus this way. The end face that comes free is painted: every pixel of it is solid in the brown, grey and black horn files of all four sets (male, female and Sorna skins; there is one model). The yellow tips lie over the middle and the top only, so they go with them.
 
-**Package:** F2.16 (wear), F2.21 (weaker ram), F2.6 (which hits). **Rows:** XC46, XC66 to XC68, XC130 to XC132.
+**It would need** F2.16 (wear), F2.21 (weaker ram), F2.6 (which hits). **Rows:** XC46, XC66 to XC68, XC130 to XC132.
 
 **State**
 
@@ -1864,11 +2455,21 @@ public final class BrowHorns {
 
 ## H6. Two Triceratops lock horns over the lead
 
+**An idea: in no package.**
+
+**Open faults (Codex, confirmed):**
+
+- `ChallengeGroupLeader.start` changes the leader (`group.challenge`) before the scene. The old leader's herd turns to the new one while the two still shove. The change must come after the scene.
+- A6 (`31_designs_ai.md`) and this timeline both own two animals in a scene, with two ways to approach and to stop. Only one may stay.
+- `ReverseMove` can refuse the walk backward. Then the winner goes on into the loser. Both must stop together.
+- Each client picks `attack1` or `attack2` by chance, so two players see different shoves. It needs the synced clip of F2.5.
+- The game test passes with no shove at all, because the leader has changed before. It must also ask for the touch, the 60 ticks and the way back.
+
 **What the player sees.** Two bulls face each other and roar. They walk together until the horns meet and shake their heads against each other for three seconds. Then one gives way, walks backward with the other after it, turns and leaves. No one is hurt, and the winner leads the herd.
 
 **Why it beats the plan.** F2.18 settles a rank contest by two animals that look at each other from up to 8 blocks and roar. It is the same for each species. The Triceratops has the clips for more: `attack1` (1 s, loops) moves only the neck and the head, so two animals that stand horn to horn seem to shove (to check by eye), and the reverse walk is built (D753).
 
-**Package:** F2.18. **Rows:** XC37, XC40, XC43, XC57 to XC60.
+**It would need** F2.18. **Rows:** XC37, XC40, XC43, XC57 to XC60.
 
 **Timeline**
 
@@ -2033,13 +2634,13 @@ class HornLockTest {
 
 ## H7. Horsetail at the water, fallen trunks in the forest
 
-**What the player sees.** Horsetail stands in a green belt along rivers and ponds, never on a dry hill. Whoever looks for it for the plant eaters looks for water. In the woods with the trees of the four new wood sets, some trunks lie on the ground beside their stump, with mushrooms on them.
+**What the player sees.** Horsetail stands in a green belt along rivers and ponds, never on a dry hill, and only in its own biomes. Whoever looks for it for the plant eaters looks for water. In the woods with the trees of the four new wood sets, some trunks lie on the ground beside their stump, with mushrooms on them.
 
-**Why it beats the plan.** R01 says "worldgen in listed biomes" and gives no rule for the place. Vanilla 26.2 has everything for it. Sugar cane grows near water by the same test (`VegetationFeatures.nearWaterPredicate`, line 662), and `minecraft:fallen_tree` lays trunks (`Feature.java:63`). So this is data and no code. The mod places its horsetail by data too, but its trunks are saved structures with their own placing code.
+**Why it beats the plan.** R01 says "worldgen in listed biomes" and gives no rule for the place. Vanilla 26.2 has everything for it. Sugar cane grows near water by the same test (`VegetationFeatures.nearWaterPredicate`, line 662), and `minecraft:fallen_tree` lays trunks (`Feature.java:63`). So this is data and no code. The mod places its horsetail by data too, but its trunks are saved structures with their own placing code. The trunks are more than R01 lists (five plants, four wood sets and the petrified tree), so they need a yes when R01 is planned.
 
 **Package:** R01. **Rows:** XC206, XC208, XC235 to XC237.
 
-**Files.** The names of the blocks are guesses until R01 names them. The data generator of the mod should write the files, and the biomes come from tags. The horsetail block itself decides where it can stand (`canSurvive`); `would_survive` asks it.
+**Files.** The names of the blocks are guesses until R01 names them. The data generator of the mod should write the files, and the biomes come from tags. The horsetail block itself decides where it can stand (`canSurvive`), and `simple_block` asks it before it places one.
 
 ```json
 {
@@ -2061,14 +2662,14 @@ class HornLockTest {
   "placement": [
     { "type": "minecraft:rarity_filter", "chance": 4 },
     { "type": "minecraft:in_square" },
-    { "type": "minecraft:heightmap", "heightmap": "MOTION_BLOCKING" },
-    { "type": "minecraft:biome" },
     { "type": "minecraft:count", "count": 48 },
     {
       "type": "minecraft:random_offset",
       "xz_spread": { "type": "minecraft:trapezoid", "min": -6, "max": 6, "plateau": 0 },
       "y_spread": 0
     },
+    { "type": "minecraft:heightmap", "heightmap": "MOTION_BLOCKING" },
+    { "type": "minecraft:biome" },
     {
       "type": "minecraft:block_predicate_filter",
       "predicate": {
@@ -2076,12 +2677,28 @@ class HornLockTest {
         "predicates": [
           { "type": "minecraft:matching_block_tag", "tag": "minecraft:air" },
           {
-            "type": "minecraft:would_survive",
-            "state": { "Name": "projectnublar:horsetail" }
-          },
-          {
             "type": "minecraft:any_of",
             "predicates": [
+              {
+                "type": "minecraft:matching_fluids",
+                "offset": [1, -1, 0],
+                "fluids": ["minecraft:water", "minecraft:flowing_water"]
+              },
+              {
+                "type": "minecraft:matching_fluids",
+                "offset": [-1, -1, 0],
+                "fluids": ["minecraft:water", "minecraft:flowing_water"]
+              },
+              {
+                "type": "minecraft:matching_fluids",
+                "offset": [0, -1, 1],
+                "fluids": ["minecraft:water", "minecraft:flowing_water"]
+              },
+              {
+                "type": "minecraft:matching_fluids",
+                "offset": [0, -1, -1],
+                "fluids": ["minecraft:water", "minecraft:flowing_water"]
+              },
               {
                 "type": "minecraft:matching_fluids",
                 "offset": [2, -1, 0],
@@ -2111,7 +2728,7 @@ class HornLockTest {
 }
 ```
 
-Sugar cane looks 1 block for water; here it is 2, so the belt is two blocks wide and the player can walk between it and the water. If the horsetail is a two-block plant, `simple_block` sets both halves of a vanilla double plant.
+Sugar cane looks 1 block for water; here it is 1 or 2, so the belt is two blocks wide, also beside a stream of one block. The height and the biome are read after the offset, for the place where the plant would stand. Vanilla's sugar cane reads them before it, so a try beside a slope is lost and a plant can stand up to its offset inside the next biome. If the horsetail is a two-block plant, `simple_block` sets both halves of a vanilla double plant.
 
 The trunk, one file per wood set, `worldgen/configured_feature/fallen_<wood>.json`:
 
@@ -2142,11 +2759,11 @@ The trunk, one file per wood set, `worldgen/configured_feature/fallen_<wood>.jso
 
 Vanilla puts the fallen oak into the random choice of the trees (`VegetationFeatures.java:153`). The feature that places the living trees of R01 does the same.
 
-**State, keys, cost.** None in the running game. In generation, 48 tries in one chunk of 4, each at most 7 block reads. A switch as for the fossils (`projectnublar:config_switch`, as in `amber_ore_placed.json`) can turn it off.
+**State, keys, cost.** None in the running game. In generation, 48 tries in one chunk of 4, each one height, one biome and at most 9 block reads, and what `canSurvive` reads. A switch as for the fossils (`projectnublar:config_switch`, as in `amber_ore_placed.json`) can turn it off.
 
 **Where it is called.** Fabric adds the placed feature with `BiomeModifications` as it adds the fossils (`ProjectNublarFabric.java:161`), step `VEGETAL_DECORATION`; NeoForge with one biome modifier file. One place per loader, so nothing generates twice.
 
-**Tests.** GameTest: a pool of 3 × 3 water in a field of grass, 200 tries of the placed feature: horsetail stands, and none is more than 2 blocks from the water. In a field with no water none stands. A flat floor: `fallen_<wood>` lays a trunk of 3 to 7 blocks and a stump. The JSON was checked by reading against the codecs of 26.2 and was not loaded.
+**Tests.** GameTest with a fixed seed and the placed feature without its rarity and biome lines, so that no try is lost by chance: a pool of 3 × 3 water in a field of grass, 200 tries. Horsetail stands, some of it 1 and some 2 blocks from the water, and none farther. The same seed and tries in a field with no water: none stands. A ditch of 1 block gives horsetail on both sides. `fallen_<wood>` on a flat floor: the test counts the lying logs (3 to 7) and does not take the answer of the feature, which says yes for a stump alone. The JSON was checked by reading against the codecs of 26.2 and was not loaded.
 
 ---
 
@@ -2154,21 +2771,21 @@ Vanilla puts the fallen oak into the random choice of the trees (`VegetationFeat
 
 | # | Question | Recommendation |
 |---|---|---|
-| H1-a | Does a raptor that stalks a player stand still while he looks at it? | Answered 2026-12-28: it stands still, or it slips into cover. Cover near, distance, character and some chance decide together. The code here has the stand only; F2.19 needs the score and the way to cover |
-| H1-b | Can a player drive off a lone raptor by walking at it? | Answered 2026-12-28: it leaves for good, backs off and returns, or attacks. Courage and hunger, your weapon and armour, distance and some chance decide together. The code here has the leaving only |
+| H1-a | Does a raptor that stalks a player stand still while he looks at it? | Answered 2026-12-28: it stands still, or it slips into cover. Cover near, distance, character and some chance decide together. Built here, but for the search of the cover, which is F2.19's |
+| H1-b | Can a player drive off a lone raptor by walking at it? | Answered 2026-12-28: it leaves for good, backs off and returns, or attacks. Courage and hunger, your weapon and armour, distance and some chance decide together. Built here |
 | H1-c | Must a raptor that stalked you roar before it strikes, as every animal does before its first hit on a player? | Answered 2026-12-28: no roar after a stalk |
-| H2-a | Does courage move the health at which a fighter breaks off, from 30 % for all to 20 to 40 %? | Answered 2026-12-28: yes, 20 to 40 % by courage, and about 10 points lower with its own young near |
-| H3-a | Is an animal born with a small character of its own beside its genes (±0.15, inherited)? D725 and D726 say no for genes and intelligence | Yes at ±0.15, shown on the scan card. It ships at 0 until you decide |
-| H4-a | Does a light blow (below 5 % of the health) make a large plant eater angry step by step and not attack at once? Today's rule is "after damage, no display" | Yes. A heavy blow is still answered at once |
-| H5-a | Do broken horns grow back? Those of the real animal do not | Yes, in two steps of two days each. The key 0 makes a break last for ever |
-| H5-b | Does a horn that breaks off drop the horn item? Then a player can harvest horns from a living herd | No in the Beta. The carcass gives it, as decided. The key is there |
-| H6-a | May the loser of a horn contest walk backward? D753 lists other cases only | Yes, at most 60 ticks |
+| H2-a | Does courage move the health at which a fighter breaks off, from 30 % for all to 20 to 40 %? | Answered 2026-12-28: yes, and about 10 points lower with its own young near |
+| H3-a (idea) | Is an animal born with a small character of its own beside its genes (±0.15, inherited)? D725 and D726 say no for genes and intelligence | Yes at ±0.15, shown on the scan card. It ships at 0 until you decide |
+| H4-a (idea) | Does a light blow (below 5 % of the health) make a large plant eater angry step by step and not attack at once? Today's rule is "after damage, no display" | Yes. A heavy blow is still answered at once |
+| H5-a (idea) | Do broken horns grow back? Those of the real animal do not | Yes, in two steps of two days each. The key 0 makes a break last for ever |
+| H5-b (idea) | Does a horn that breaks off drop the horn item? Then a player can harvest horns from a living herd | No in the Beta. The carcass gives it, as decided. The key is there |
+| H6-a (idea) | May the loser of a horn contest walk backward? D753 lists other cases only | Yes, at most 60 ticks |
 
 ## Changes that the plan would need (proposals only; no plan file was changed)
 
-- F2.19: a line for the stalk of a player (H1) beside D521, and the keys `hunt.gaze.*`. It needs the hunt cooldown first.
-- F2.21: the strength of CO2 and `StandOrRun` in the D523 step; the stages of H4 in "Threat display"; "after damage, the display is skipped" only for a blow of 5 % or more; draw among attacks that reach the target.
-- F2.3: `BehaviourGenes` also gives a `Temperament`. F1.5: `quirk` in the clone variation, if H3-a is yes.
-- F2.16: horn wear (H5). Art list: no new row; the row "Triceratops horn: fresh drop" stays Missing.
-- F2.18: the horn contest for the Triceratops (H6), each species' own roar in a rank contest, and the whole length of the clip.
+- F2.19: a line for the stalk of a player by a Velociraptor (H1) beside D521, with the keys `hunt.gaze.*`; the clocks of D389 and D709 under a stare; the cover search also for a stalk. It needs the hunt cooldown first.
+- F2.21: no display after a stalk; the strength of CO2 and `StandOrRun` in the D523 step, with 20 to 40 % in place of 30 %; draw among attacks that reach the target.
+- F2.3: `BehaviourGenes` also gives a `Temperament`.
+- F2.18: each species' own roar in a rank contest, and the whole length of the clip (a fault of today).
+- H4, H5, H6 and the birth draw of H3 are ideas and change nothing now.
 - R01: the two place rules of H7; doors and trapdoors with wooden sounds; logs in `minecraft:logs_that_burn`, so that they give charcoal.

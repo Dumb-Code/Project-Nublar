@@ -26,7 +26,7 @@ Rows XA1 to XA164 come from `10_ror_entities_client.md`, rows CB1 to CB262 from 
 | XA16 | SAME | Turn build-up is not saved, which is right | Dinosaur.turnRate (not saved) | none (MV1 the same) |
 | XA17 | IMPROVE | Held poses mixed in by the amount of the turn. Nublar has turn_left and turn_right poses for two species and plans code motion | DinoAnimator TURN_LEFT_POSE; F2.11 | the turn pose design of the other agent |
 | XA18 | IMPROVE | Useful weights for each part of the body | F2.11 tail chain D403 | the turn pose design of the other agent |
-| XA19 | IMPROVE | The neck follows the head in two lags, 5 and 10 ticks. F2.11 splits the look over the neck joints but gives no lag between them | F2.11 head look (BL 5978) | the turn pose design of the other agent |
+| XA19 | IMPROVE | The neck follows the head: its two joints make up a fifth and a tenth of the gap per tick. F2.11 splits the look over the neck joints but gives no lag between them | F2.11 head look (BL 5978) | the turn pose design of the other agent |
 | XA20 | FAULT | A clamp with twice the same limit holds the Triceratops neck at full bend. No such clamp found in Nublar's turn code | TurnEasing, MassRules.maxTurn (limits tested in MassRulesTest) | none |
 | XA21 | SAME | A resting animal looks at what moves near it | F2.11 head look; newcomer look D732 (BL 4602) | none |
 | XA22 | FAULT | They sort all entities in range each tick while one looks. Nublar uses shared sensors | SmartBrainLib sensors, BL 111 | none |
@@ -170,7 +170,7 @@ Rows XA1 to XA164 come from `10_ror_entities_client.md`, rows CB1 to CB262 from 
 | XA160 | SAME | A structure from a file with an offset | F4.1 jigsaw digsites (BL 10117) | none |
 | XA161 | FAULT | About 500 static methods and client classes in shared code. Nublar uses hooks | VehicleClientHooks.java | none |
 | XA162 | FAULT | Empty classes | BH.1 clean-up | none |
-| XA163 | FAULT | Ground is read per frame for poses that never play | F2.9 samples 5 points per foot (D381) | MV7 |
+| XA163 | FAULT | Ground is read per frame for poses that never play | F2.9 samples 5 points per foot (D381) | none; a shared table was tried and dropped (MV7) |
 | XA164 | SAME | A point beside an animal in its own directions | F2.6 parts, F2.13 reach | none |
 | CB1 | POOR FIT | Splits a cave biome into regions. Nublar makes no biomes; the idea of a region from the seed goes to fossils | VeinBiomes.java | MV6 (idea only) |
 | CB2 | POOR FIT | Wavy borders from noise. A nearest-centre border is enough for fossils | none | MV6 (simpler) |
@@ -341,10 +341,10 @@ Rows XA1 to XA164 come from `10_ror_entities_client.md`, rows CB1 to CB262 from 
 | CB167 | POOR FIT | Fields that nothing uses | none | none |
 | CB168 | SAME | Seat and food point follow a bone | R05 locator, F2.14 points | none |
 | CB169 | SAME | Order of the layers | DinoAnimator class comment | none |
-| CB170 | IMPROVE | Drops the body by 0.8 of the largest leg height and lifts each leg by the rest. Too rough near by, right for far animals | F2.9 has full leg joints to 48 or 64 blocks (BL 5608) | MV7 |
+| CB170 | IMPROVE | Drops the body by 0.8 of the largest leg height and lifts each leg by the rest. Too rough near by, right for far animals | F2.9 has full leg joints to 48 or 64 blocks (BL 5608) | none; a shared table was tried and dropped (MV7) |
 | CB171 | SAME | The look is split over neck and head | F2.11 head look | none |
 | CB172 | SAME | The tail lag is split over two parts | D403 | none |
-| CB173 | IMPROVE | The same for four legs, with one answer kept per foot | F2.9, D381: 5 points per foot, no shared memory | MV7 |
+| CB173 | IMPROVE | The same for four legs, with one answer kept per foot | F2.9, D381: 5 points per foot, no shared memory | none; a shared table was tried and dropped (MV7) |
 | CB174 | SAME | An action fades in and out | MAIN_TRANSITION_TICKS in DinoAnimator | none |
 | CB175 | POOR FIT | The walk clip as digging. It would show a walk on the spot | no digging | none |
 | CB176 | SAME | Biped with a seat | R05 | none |

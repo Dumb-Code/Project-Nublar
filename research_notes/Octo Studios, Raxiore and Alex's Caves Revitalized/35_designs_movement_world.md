@@ -1,6 +1,6 @@
 # Designs: movement, eyes, water and world generation (MV1 to MV8)
 
-Sources: `10_ror_entities_client.md` (XA) and `09_acr_client_world_data.md` (CB). All code here is written from the mechanism and the numbers, not from the mods' text. Vanilla calls were checked in the unpacked 26.2 sources. All Java blocks were compiled and their tests run in a scratch copy of the mod. The turn numbers of MV1 were checked with a Python model. Nothing ran in the game.
+Sources: `10_ror_entities_client.md` (XA) and `09_acr_client_world_data.md` (CB). All code here is written from the mechanism and the numbers, not from the mods' text. Vanilla calls were checked in the unpacked 26.2 sources. All Java blocks were compiled against the mod and their tests ran. Nothing ran in the game.
 
 Not designed here, because another agent has them: the tail wave while walking, and the turn poses with lean and tail roll.
 
@@ -8,300 +8,159 @@ Not designed here, because another agent has them: the tail wave while walking, 
 
 | Design | Title | Package | Switch |
 |---|---|---|---|
-| MV1 | A giant's turn gathers and dies away like its walk | F2.2 | `movement.turn_build_up_by_weight`, off until the lead decides (D965) |
-| MV2 | Feet step as far as the turn carries them | F2.2 / F2.11 | none |
-| MV3 | The water trembles before the T. rex arrives | F2.14 | `client.water_tremor`, on |
-| MV4 | It follows you with its eyes before it turns its head | F2.11 | `client.eye_glance`, off until the lead decides (D745) |
+| MV1 | A giant ends its old turn before it begins the new one | F2.2 | none; the slower build-up is an idea (D965) |
+| MV2 | Feet step as far as the turn carries them | F2.11 | none |
+| MV3 | The water trembles before the T. rex arrives | F2.14 | the water budget of F2.14, 0 = off |
+| MV4 | It follows you with its eyes before it turns its head | idea | `client.eye_glance`, off (D745) |
 | MV5 | Chunks generate faster: fossils look for a cave wall from near to far | F1.1 / BH.1 | none, same fossils |
-| MV6 | Fossil formations: some land is rich in one animal | F1.1 | `fossils.formation_strength` 1 = off until the lead decides (D542) |
-| MV7 | A herd on one hill reads the ground once | F2.9 | none |
-| MV8 | No stop at a small bend in a lane | F2.2 | none |
+| MV6 | Fossil formations: some land is rich in one animal | idea | `fossils.formation_strength` 1 = off (D542) |
+| MV7 | One ground table for a herd | not worth building | - |
+| MV8 | No stop at a small bend in a lane | F2.2, waits for the lead | not built until he answers |
 
 ---
 
-## MV1. A giant's turn gathers and dies away like its walk
+## MV1. A giant ends its old turn before it begins the new one
 
-**What the player sees.** A Brachiosaurus or Tyrannosaurus that starts to turn swings round slowly at first, reaches its full turn after half a second or more, and comes to rest softly. When it changes its mind it first stops the old turn, then begins the other one. A Velociraptor stays as quick as now.
+**What the player sees.** A Brachiosaurus that turns left and changes its mind first stops the left turn and then swings right. Today 20 tonnes flip from left to right between two ticks.
 
-**Why it beats the plan.** F2.2 has the turning circle and the slow turn on the spot. It has no rule for how fast the turn itself builds up. Today every species reaches its top turn in 5 ticks (`MassRules.turnSpeedUp`, a fifth of the top turn per tick), but a Brachiosaurus needs 30 ticks to reach its walk. A change of side drops the old rate to 0 in one tick (`TurnEasing.yawStep`: "a previous rate the other way counts as 0"), so 20 tonnes flip from left to right between two ticks.
+**Why it beats the plan.** F2.2 has the turning circle, the slow turn on the spot and the build-up of a turn (D965). A change of side has no rule: `TurnEasing.yawStep` counts the old rate as 0 in one tick.
 
-**Lead decision:** D965 gives every species the same build-up, in proportion to its top turn. Until he answers, `rampTicks` is 5 for all. Rules 3 and 4 do not touch D965.
+**Package:** F2.2. **Rows:** XA1, XA4, XA16.
 
-**Package:** F2.2. **Rows:** XA1, XA2, XA3, XA4, XA16.
+**State.** None new: `turnRate` and `turnRateIn` exist in `Dinosaur`. Server only. Clients keep the eased yaw that they get.
 
-**State.** Server only, not saved, not synced: `turnRate` and `turnRateIn` exist in `Dinosaur`. Clients keep the eased yaw that they get.
+**Rule.** A rate the other way is first braked, twice as fast as it built up (start value), and is never above the turn that the animal may make in this tick. So a runner whose circle gets wider in the same tick stays on that circle (D1100, D1111). The time of the build-up and the top turn stay those of D965.
 
-**Rule.**
-1. Ramp `R` = half the animal's own acceleration ticks, held in 5 to 15. From the weight classes: light and medium 5 (as today), heavy 10, titanic 15. A hunting or running animal keeps 5, so no chase gets slower.
-2. Speed-up per tick = allowed turn / R. The brake uses the same number: `sqrt(2 * speedUp * degreesLeft)`, as today.
-3. A rate the other way is first braked, twice as fast as it built up. An adult Brachiosaurus swings on by at most about 9 degrees at today's rate, and about 4 at the lead's slower one.
-4. The time limit of a turn (`TurnGate.HALF_TURN_TICKS` = 85) becomes 1.1 times the animal's own slowest half turn. A Brachiosaurus that turns while it walks its smallest curve (radius 3.1 blocks) makes 1.2 degrees per tick, so half a turn takes 150 ticks; on the spot at the lowest Agility it takes about 113. After 85 ticks the turn counts as one with no end, although it goes on as it must. Three classes read the number: `TurnGate`, `ProgressMonitor.java:55` and `CrowdRelief.java:106`.
+At today's turns the body swings on by about 2 degrees for a Brachiosaurus and 8 for a running Velociraptor, and the new turn begins 2 ticks later. So a player who jumps to the other side of a raptor gains those 2 ticks.
 
-**Half turn times.** A half turn at rate `w` takes `180 / w + R` ticks (model: within 2 ticks). So a wished time `T` gives `w = 180 / (T - R)`. The lead's calm half turns are in an uncommitted draft (known from project memory, not from the plan): T. rex 4 s, Triceratops 6 s, Brachiosaurus 9 to 10 s, Gallimimus 2.5 s, Velociraptor 1.4 s, Dilophosaurus 2.7 s. They give 2.57, 1.64, 1.03, 4.0, 7.8 and 3.67 degrees per tick. `rateForHalfTurn` does this sum when that draft is in the plan.
+**Cost.** One comparison per yaw change.
 
-**Cost at 100 animals.** Some sums per yaw change. No measurable cost.
+**Called from.** `Dinosaur.setYRot`, as today, so nothing else changes:
 
-**Config.** None new. The ramp follows `body.acceleration_ticks` of the species data.
-
-**Called from.** `Dinosaur.setYRot` (replaces the call of the three-argument `TurnEasing.yawStep`, which stays for its tests) and `TurnGate.isTurning`:
-
-```text
-// Dinosaur.setYRot, in place of the present assignment of turnRate
-double allowed = this.allowedTurnDegrees();
-boolean isHurried = this.getTarget() != null || this.turnCircle().isRunning();
-int ramp = TurnInertia.rampTicks(BodyMass.accelerationTicks(this), isHurried);
-this.turnRate = TurnInertia.yawStep(
-        Mth.wrapDegrees(yRot - this.turnYawIn), this.turnRateIn, allowed, ramp);
-
-// TurnGate: the field turnLimitTicks is set in pass() when turnTicks is 0
-this.turnLimitTicks = TurnInertia.turnLimitTicks(
-        circle.slowRate(), degreesPerTick(circle.walkSpeed() / circle.leastRadius()),
-        TurnInertia.rampTicks(BodyMass.accelerationTicks(this.dinosaur), false));
-// isTurning(): turnTicks > 0 && turnTicks <= turnLimitTicks
-// ProgressMonitor and CrowdRelief ask the TurnGate of their animal in place of the constant
+```diff
+ // common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/TurnEasing.java
++    /** A turn to the wrong side ends so many times faster than a turn builds up (start value). */
++    private static final float WRONG_WAY_BRAKE = 2F;
+ // yawStep
+-        float base = Math.signum(previousRate) == sign ? Math.abs(previousRate) : 0F;
+         float speedUp = MassRules.turnSpeedUp(maxTurn);
++        float base = Math.abs(previousRate);
++        if (previousRate * sign < 0F) {
++            float left = base - WRONG_WAY_BRAKE * speedUp;
++            if (left > 0F) {
++                return -sign * Math.min(left, (float) maxTurn);
++            }
++            base = 0F;
++        }
+ // TurnEasingTest.aTurnTheOtherWayStartsFromRest becomes aTurnTheOtherWayFirstBrakes
+-        assertEquals(ADULT_RAMP, TurnEasing.yawStep(30F, -10F, ADULT), EPSILON);
++        assertEquals(2F * ADULT_RAMP - 10F, TurnEasing.yawStep(30F, -10F, ADULT), EPSILON);
 ```
 
-A swimmer keeps the present step: its allowed turn is its top rate and `isHurried` can be set for it (start value).
+The other tests of `TurnEasing`, `TurnCircle`, `BendBrake`, `TurnWalkTest` and the body control pass with it.
 
-**Honest limits.** The turn intent and the leg steps start at 0.5 degrees per tick (`TURN_STEP_DEGREES`). A Brachiosaurus at 1.03 degrees per tick is below that for its first 7 ticks and turns about 2 degrees on still feet. Lower both constants to 0.25 with this change.
-
-```java
-// file: common/src/main/java/net/dumbcode/projectnublar/api/dinosaur/TurnInertia.java
-package net.dumbcode.projectnublar.api.dinosaur;
-
-/**
- * How the turn of an animal builds up and dies away by its weight. A heavy animal needs longer to
- * reach its full turn, and it ends the old turn before it begins one to the other side. Pure
- * arithmetic, no state.
- */
-public final class TurnInertia {
-    /** The shortest build-up of a turn, in ticks: that of every species before. */
-    public static final int LEAST_RAMP_TICKS = 5;
-
-    /** The longest build-up of a turn, in ticks (start value). */
-    public static final int MOST_RAMP_TICKS = 15;
-
-    /** A turn builds up in this part of the time in which the animal reaches its speed. */
-    private static final int RAMP_DIVISOR = 2;
-
-    /** A turn to the wrong side ends so many times faster than it built up (start value). */
-    private static final double WRONG_WAY_BRAKE = 2;
-
-    private static final double HALF_TURN_DEGREES = 180;
-
-    /** A turn may last so much longer than the sum says before it counts as one with no end. */
-    private static final double LIMIT_MARGIN = 1.1;
-
-    private TurnInertia() {
-        throw new AssertionError("No instances");
-    }
-
-    /**
-     * Returns how long a turn takes to reach its full rate.
-     *
-     * @param accelerationTicks the ticks in which the animal reaches its speed
-     * @param isHurried whether it hunts or runs: then it turns as quickly as it can
-     * @return the build-up in ticks, 5 to 15
-     */
-    public static int rampTicks(int accelerationTicks, boolean isHurried) {
-        return isHurried
-                ? LEAST_RAMP_TICKS
-                : Math.clamp(accelerationTicks / RAMP_DIVISOR, LEAST_RAMP_TICKS, MOST_RAMP_TICKS);
-    }
-
-    /**
-     * Returns the signed yaw change of this tick. It speeds up and brakes evenly, never passes the
-     * wanted yaw, and brings a turn to the wrong side to 0 before it turns back.
-     *
-     * @param delta the rest of the turn in degrees, wrapped to -180 to 180
-     * @param previousRate the signed change of the last tick, 0 from rest
-     * @param allowed the most that the animal turns in this tick, in degrees, above 0
-     * @param rampTicks the ticks from rest to {@code allowed}, 1 or more
-     * @return the change in degrees
-     */
-    public static float yawStep(float delta, float previousRate, double allowed, int rampTicks) {
-        if (delta == 0F) {
-            return 0F;
-        }
-        double speedUp = allowed / rampTicks;
-        double before = Math.abs(previousRate);
-        boolean isOtherWay = previousRate != 0F && previousRate > 0F != delta > 0F;
-        double brake = WRONG_WAY_BRAKE * speedUp;
-        if (isOtherWay && before > brake) {
-            return (float) Math.copySign(before - brake, previousRate);
-        }
-        double left = Math.abs(delta);
-        double from = isOtherWay ? 0 : before;
-        double braked = Math.sqrt(2 * speedUp * left);
-        double rate = Math.min(Math.min(allowed, braked), from + speedUp);
-        return (float) Math.copySign(Math.min(rate, left), delta);
-    }
-
-    /**
-     * Returns the full turn rate that gives a half turn from rest to rest in a wished time.
-     *
-     * @param halfTurnTicks the wished time in ticks, more than {@code rampTicks}
-     * @param rampTicks the build-up of the turn in ticks
-     * @return the rate in degrees per tick
-     * @throws IllegalArgumentException if the time is no longer than the build-up
-     */
-    public static double rateForHalfTurn(int halfTurnTicks, int rampTicks) {
-        if (halfTurnTicks <= rampTicks) {
-            throw new IllegalArgumentException(
-                    "No half turn in %d ticks with a build-up of %d"
-                            .formatted(halfTurnTicks, rampTicks));
-        }
-        return HALF_TURN_DEGREES / (halfTurnTicks - rampTicks);
-    }
-
-    /**
-     * Returns how long an animal may turn before its turn counts as one with no end.
-     *
-     * @param spotRate its turn on the spot, in degrees per tick, above 0
-     * @param curveRate its turn while it walks its smallest curve, in degrees per tick, above 0
-     * @param rampTicks the build-up of the turn in ticks
-     * @return a tenth more than the ticks of its slowest half turn
-     */
-    public static int turnLimitTicks(double spotRate, double curveRate, int rampTicks) {
-        double rate = Math.min(spotRate, curveRate);
-        return (int) Math.ceil(LIMIT_MARGIN * (HALF_TURN_DEGREES / rate + rampTicks));
-    }
-}
-```
+**The charge of a Triceratops (G1) does not go through this rule.** Its body, its way and its horns need one heading, so the charge sets that heading and the yaw follows it. A charge that moves along one line while the body eases to it would hit beside its horns.
 
 ```java
-// file: common/src/test/java/net/dumbcode/projectnublar/api/dinosaur/TurnInertiaTest.java
-package net.dumbcode.projectnublar.api.dinosaur;
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/TurnReversalTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-class TurnInertiaTest {
-    private static final double BRACHIOSAURUS = 2.37;
+/** An animal that changes its mind ends the old turn before it begins the new one. */
+class TurnReversalTest {
+    private static final float DELTA = 0.001F;
 
     @Test
-    void aHeavyAnimalBuildsItsTurnUpLongerAndAHuntDoesNot() {
-        assertEquals(5, TurnInertia.rampTicks(6, false));
-        assertEquals(5, TurnInertia.rampTicks(8, false));
-        assertEquals(10, TurnInertia.rampTicks(20, false));
-        assertEquals(15, TurnInertia.rampTicks(30, false));
-        assertEquals(15, TurnInertia.rampTicks(400, false));
-        assertEquals(5, TurnInertia.rampTicks(30, true));
-    }
-
-    @Test
-    void theShortBuildUpGivesTheTurnOfBefore() {
-        float[] expected = {2F, 4F, 6F, 8F, 6.325F, 3.675F};
-        float left = 30F;
-        float rate = 0F;
-        for (float step : expected) {
-            rate = TurnInertia.yawStep(left, rate, 10, 5);
-            assertEquals(step, rate, 0.001F);
-            left -= rate;
-        }
-        assertEquals(0F, left, 0.001F);
-    }
-
-    @Test
-    void aTurnNeverPassesTheWantedYawAndNeverJumps() {
-        float left = 90F;
-        float rate = 0F;
-        double most = BRACHIOSAURUS / 15 + 0.001;
-        while (left > 0.0001F) {
-            float next = TurnInertia.yawStep(left, rate, BRACHIOSAURUS, 15);
-            assertTrue(next > 0 && next <= left, "a step of " + next + " with " + left + " left");
-            assertTrue(next - rate <= most, "it jumps from " + rate + " to " + next);
-            rate = next;
-            left -= next;
+    void theOldTurnRunsDownBeforeTheNewOneBegins() {
+        float rate = 10F;
+        for (float expected : new float[] {6F, 2F, -2F, -4F}) {
+            rate = TurnEasing.yawStep(-90F, rate, 10);
+            assertEquals(expected, rate, DELTA);
         }
     }
 
+    /** The circle of a runner gets wider in one tick, while it still turns the other way. */
     @Test
-    void aTurnToTheOtherSideFirstEndsTheOldOne() {
+    void theOldTurnIsNeverFasterThanTheAnimalMayTurnNow() {
+        float rate = 10F;
+        for (int tick = 0; tick < 10; tick++) {
+            rate = TurnEasing.yawStep(-90F, rate, 2);
+            assertTrue(Math.abs(rate) <= 2 + DELTA, "tick " + tick + ": " + rate);
+        }
+        assertTrue(rate < 0, "it turns back, not " + rate);
+    }
+
+    @Test
+    void theNewTurnEndsAtItsYaw() {
+        float left = -30F;
         float rate = 2.4F;
-        for (int tick = 0; tick < 5; tick++) {
-            float next = TurnInertia.yawStep(-90F, rate, 2.4, 12);
-            assertEquals(rate - 0.4F, next, 0.001F);
-            rate = next;
+        for (int tick = 0; tick < 60 && left != 0F; tick++) {
+            rate = TurnEasing.yawStep(left, rate, 2.4);
+            left -= rate;
+            assertTrue(left <= DELTA, "it passes its yaw by " + left);
         }
-        for (int tick = 0; tick < 2; tick++) {
-            rate = TurnInertia.yawStep(-90F, rate, 2.4, 12);
-        }
-        assertTrue(rate < 0, "it turns back now, not " + rate);
-    }
-
-    @Test
-    void theHalfTurnTakesTheWishedTime() {
-        assertHalfTurn(80, 10);
-        assertHalfTurn(120, 10);
-        assertHalfTurn(190, 15);
-        assertHalfTurn(28, 5);
-        assertThrows(IllegalArgumentException.class, () -> TurnInertia.rateForHalfTurn(5, 5));
-    }
-
-    @Test
-    void theLimitIsLongerThanTheHalfTurnOfTheSlowestAnimal() {
-        int onTheSpot = TurnInertia.turnLimitTicks(1.66, 5, 15);
-        assertTrue(onTheSpot > ticksOfHalfTurn(1.66, 15), "limit " + onTheSpot);
-        assertTrue(onTheSpot < 150, "limit " + onTheSpot);
-        int inACurve = TurnInertia.turnLimitTicks(BRACHIOSAURUS, 1.2, 15);
-        assertTrue(inACurve > ticksOfHalfTurn(1.2, 15), "limit " + inACurve);
-    }
-
-    private static void assertHalfTurn(int wished, int ramp) {
-        int ticks = ticksOfHalfTurn(TurnInertia.rateForHalfTurn(wished, ramp), ramp);
-        assertEquals(wished, ticks, 3, "ticks of the half turn");
-    }
-
-    private static int ticksOfHalfTurn(double rate, int ramp) {
-        float left = 180F;
-        float step = 0F;
-        int ticks = 0;
-        while (left > 0.0001F && ticks < 1000) {
-            step = TurnInertia.yawStep(left, step, rate, ramp);
-            left -= step;
-            ticks++;
-        }
-        return ticks;
+        assertEquals(0F, left, DELTA);
     }
 }
 ```
 
-**GameTest.** An adult Brachiosaurus turns 180 degrees: the yaw changes by no more than a fifteenth of its rate from tick to tick, and `isTurning` holds to the end, also at Agility -100.
+**GameTest.** An adult Brachiosaurus in a left turn gets a goal on its right: the yaw rate goes through 0 and never changes by more than two fifths of its top turn in a tick.
+
+### Idea: the turn of a heavy animal builds up more slowly
+
+**What the player would see.** A Brachiosaurus reaches its full turn after about 15 ticks in place of 5, and comes to rest as softly. A Velociraptor stays as quick as now.
+
+**Lead decision:** D965 gives every species the same build-up, in proportion to its top turn, so this is off.
+
+**Rule.** `MassRules.turnSpeedUp` divides the top turn by 5. In its place: half of the animal's own acceleration ticks, held in 5 to 15 (light and medium 5, heavy 10, titanic 15). An animal with a target, or for which `Dinosaur.isRunning()` holds, keeps 5, so no chase gets slower.
+
+**Open faults (Codex, confirmed):**
+- D965 keeps the build-up of 5 ticks for all. So 5 stays the default in the code until the lead changes it.
+- The turn stays below 0.5 degrees per tick for some ticks, where the feet stand still. Lowering that line would make the legs step for the rounding of the yaw on the client (0.47 degrees per tick, `DinoBodyRotationControl.followsYaw`) and break the pinned feet of F2.11. It needs a sign of a real turn, not a lower line.
+
+A half turn on the spot would also take 5 to 10 ticks longer. That causes no false "stuck": the stuck check waits longer than that (read in the code).
 
 ---
 
 ## MV2. Feet step as far as the turn carries them
 
-**What the player sees.** An animal that turns on the spot takes small steps while the turn starts, normal steps in the middle and small steps at the end. Its planted feet no longer skate round while the body swings over them.
+**What the player sees.** An animal that turns on the spot takes small steps while the turn starts, normal steps in the middle and small steps at the end. Its planted feet skate less while the body swings over them.
 
-**Why it beats the plan.** Today `DinoAnimator.stepRate()` plays the walk clip at three quarters of the walk for each turn, however fast the body turns. An adult Tyrannosaurus turns about 137 degrees in one cycle of its legs (2.41 per tick, 57 ticks), a Brachiosaurus about 200. So each planted foot is dragged round by 70 to 100 degrees. At the start and the end of a turn the legs march at full pace while the body hardly moves. F2.9 will plant the feet by leg placement near the camera; this rule also serves the far animals and gives F2.9 the right number of steps.
+**Why it beats the plan.** Today `DinoAnimator.stepRate()` plays the walk clip at three quarters of the walk for each turn, however fast the body turns. An adult Tyrannosaurus turns about 137 degrees in one cycle of its legs, a Brachiosaurus about 200. So each planted foot is dragged round by 70 to 100 degrees. At the start and the end of a turn the legs march at full pace while the body hardly moves. F2.9 will plant the feet by leg placement near the camera; this rule also serves the far animals and gives F2.9 the right number of steps.
 
-**Package:** F2.2 (pace), then F2.11. **Rows:** XA34, XA42, XA43, CB149, CB150.
+**Package:** F2.11, beside the standing turn (D346). **Rows:** XA34, XA42, XA43, CB149, CB150.
 
 **State.** Client only: one smoothed number per animal on its `DinoAnimator`.
 
-**Rule.** `rate = degrees of the body per tick * ticks of the clip / 90`, held in 0.25 to 2. The degrees are smoothed: each tick 30 % of the new value. One leg cycle carries the body 90 degrees, 45 for each foot of a biped (start value). At the lead's half turn times (from memory, see MV1) the rate is near 1: T. rex 0.95, Triceratops 1.09, Brachiosaurus 0.92, Dilophosaurus 1.09, Gallimimus 1.67, Velociraptor 2 (the limit).
+**Rule.** `rate = degrees of the body per tick * ticks of the clip / 90`, inside the leg rate limits of the animal. The degrees are smoothed: each tick 30 % of the new value. One leg cycle carries the body 90 degrees, 45 for each foot of a biped (start value).
 
-At today's turn rates the Tyrannosaurus and the Brachiosaurus step faster than now. If that looks hurried, slow the turn (MV1), not the legs.
+The limits are those that the walk has. Today that is `MovementGait.MIN_ANIMATION_SPEED` to `MAX_ANIMATION_SPEED` (0.01 to 2). With F2.10 it is `gait.min_rate` (0.2) to `gait.max_rate` (2, and up to 3.5 for a hatchling).
+
+| Adult | Turn on the spot | Walk clip | Rate today | New rate |
+|---|---|---|---|---|
+| Tyrannosaurus | 2.41 degrees per tick | 33.4 ticks | 0.59 | 0.89 |
+| Brachiosaurus | 2.37 | 80.8 | 0.96 | 2 (it asks for 2.13) |
+
+So the Brachiosaurus reaches its limit and turns 96 degrees per cycle. If its legs look hurried, slow the turn, not the legs.
 
 **Cost at 100 animals.** Three multiplications per tick.
 
-**Called from.** `DinoAnimator.followTurn()`: replace `this.stepRate = stepRate()` by the block below, and delete `STEP_TURN_PACE` and `stepRate()`. `legRate(...)` and its test stay.
+**Called from.** `DinoAnimator.followTurn()`, and delete `STEP_TURN_PACE` and `stepRate()`. `legRate(...)` stays: below 0.5 degrees per tick the feet stand.
 
 ```text
-float bodyTurn = Mth.degreesDifferenceAbs(this.dinosaur.yBodyRotO, this.dinosaur.yBodyRot);
 if (this.turn != TurnIntent.NONE) {
     this.stepping = true;
-    this.turnPace.follow(bodyTurn);
-    this.stepRate = this.turnPace.rate(this.clips.walkClip().cycleTicks());
-} else {
-    this.turnPace.rest();
-    // then the present test that ends the stepping
+    this.turnPace.follow(Mth.degreesDifferenceAbs(this.dinosaur.yBodyRotO, this.dinosaur.yBodyRot));
+    this.stepRate = this.turnPace.rate(this.clips.walkClip().cycleTicks(),
+            MovementGait.MIN_ANIMATION_SPEED, MovementGait.MAX_ANIMATION_SPEED);
+    return;
 }
+this.turnPace.rest();
+// then the present test that ends the stepping
 ```
 
 **Honest limits.** The walk clip swings the feet fore and aft, not round the body. The number of steps is right, but each foot still slides a little until F2.9 plants it. A real side step needs a clip that only the artist makes; this design does not need it.
@@ -317,11 +176,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 final class TurnPace {
     /** One cycle of the legs carries the body so far round, in degrees (start value). */
     static final double DEGREES_PER_CYCLE = 90;
-
-    /** The slowest and the fastest pace of the steps, as a rate of the clip (start values). */
-    static final double SLOWEST = 0.25;
-
-    static final double FASTEST = 2;
 
     /** Each tick the pace takes over this share of the new turn (start value). */
     private static final double FOLLOW = 0.3;
@@ -349,17 +203,19 @@ final class TurnPace {
     }
 
     /**
-     * Returns the rate at which the walk clip steps through the turn.
+     * Returns the rate at which the walk clip steps through the turn. Past a limit the legs do not
+     * keep up with the body, and the feet slide for the rest.
      *
      * @param cycleTicks the length of the clip in ticks; 0 or less when it is not known
-     * @return the rate, 0.25 to 2; 1 for a clip with no known length
+     * @param slowest the lowest leg rate of the animal
+     * @param fastest its highest leg rate, which is more for a young one
+     * @return the rate; 1 for a clip with no known length
      */
-    double rate(int cycleTicks) {
+    double rate(int cycleTicks, double slowest, double fastest) {
         if (cycleTicks <= 0) {
             return 1;
         }
-        return Math.clamp(
-                this.degreesPerTick * cycleTicks / DEGREES_PER_CYCLE, SLOWEST, FASTEST);
+        return Math.clamp(this.degreesPerTick * cycleTicks / DEGREES_PER_CYCLE, slowest, fastest);
     }
 }
 ```
@@ -371,52 +227,69 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
 import org.junit.jupiter.api.Test;
 
+/** The legs of an animal that turns where it stands go as far as its body turns. */
 class TurnPaceTest {
+    /** The walk clip of the Tyrannosaurus, and its turn on the spot. */
+    private static final int CYCLE_TICKS = 33;
+
+    private static final double TOP_TURN = 2.41;
+    private static final double SLOWEST = 0.01;
+    private static final double FASTEST = 2;
+
+    /** With its slow start and its slow end, as the server turns the animal. */
     @Test
-    void oneCycleOfTheLegsCarriesTheBodyNinetyDegrees() {
+    void aWholeTurnTakesOneCycleForEachNinetyDegrees() {
         TurnPace pace = new TurnPace();
-        double turned = 0;
+        float left = 180F;
+        float step = 0F;
         double cycles = 0;
-        for (int tick = 0; tick < 40; tick++) {
-            pace.follow(3);
-            turned += 3;
-            cycles += pace.rate(30) / 30;
+        while (left > 0.01F) {
+            step = TurnEasing.yawStep(left, step, TOP_TURN);
+            left -= step;
+            pace.follow(step);
+            cycles += pace.rate(CYCLE_TICKS, SLOWEST, FASTEST) / CYCLE_TICKS;
         }
-        assertEquals(TurnPace.DEGREES_PER_CYCLE, turned / cycles, 0.01);
+        assertEquals(2, cycles, 0.1);
     }
 
     @Test
     void theStepsGetSlowerWithTheTurnAndDoNotJump() {
         TurnPace pace = new TurnPace();
         pace.follow(3);
-        double before = pace.rate(30);
+        double before = pace.rate(30, SLOWEST, FASTEST);
         for (int tick = 0; tick < 20; tick++) {
             pace.follow(0.5);
-            double now = pace.rate(30);
+            double now = pace.rate(30, SLOWEST, FASTEST);
             assertTrue(now <= before, "faster in a slower turn");
             assertTrue(before - now <= 0.31, "it jumps from " + before + " to " + now);
             before = now;
         }
-        assertEquals(TurnPace.SLOWEST, before, 0.0001);
+        assertEquals(1 / 6.0, before, 0.01);
     }
 
+    /** A Brachiosaurus asks for more than an adult may step. A hatchling may step faster. */
     @Test
-    void theRateHasLimits() {
+    void theLegsKeepTheLimitsOfTheAnimal() {
         TurnPace pace = new TurnPace();
-        pace.follow(30);
-        assertEquals(TurnPace.FASTEST, pace.rate(40));
-        assertEquals(1, pace.rate(0), "a clip with no known length");
+        pace.follow(12);
+        assertEquals(FASTEST, pace.rate(80, SLOWEST, FASTEST));
+        assertEquals(3.5, pace.rate(80, 0.2, 3.5));
+        pace.rest();
+        pace.follow(0);
+        assertEquals(0.2, pace.rate(80, 0.2, 3.5));
+        assertEquals(1, pace.rate(0, SLOWEST, FASTEST), "a clip with no known length");
     }
 
     @Test
-    void anewTurnForgetsTheLastOne() {
+    void aNewTurnForgetsTheLastOne() {
         TurnPace pace = new TurnPace();
         pace.follow(6);
         pace.rest();
         pace.follow(1.5);
-        assertEquals(0.5, pace.rate(30), 0.0001);
+        assertEquals(0.5, pace.rate(30, SLOWEST, FASTEST), 0.0001);
     }
 }
 ```
@@ -429,118 +302,53 @@ class TurnPaceTest {
 
 **Why it beats the plan.** The feature spec ("Water ripples near large animals": yes for T. rex, Triceratops, Brachiosaurus) and the art list ("Ripples when a large dinosaur is near water", F2.14) promise it, but F2.14 only has rules for a body part that crosses the water (D339). No rule exists for footfalls beside water. The first weak rings show at about 27 blocks and the step sound at 20, so they are a real warning.
 
+**Lead decision (2026-12-28):** the steps reach 32 blocks, and the first weak rings show at about 27.
+
 **Package:** F2.14. **Rows:** CB152, CB205, XA68, XA144 (its fault avoided: nothing is spawned per frame).
+
+**What the plan has already, and this design only uses:**
+- **The footfall.** The gait clock of F2.10 starts each footstep key once, for the walk and the run, in view or not, forward and backward, and the key names the foot (D409, D993). Dust, prints, the step sound (F2.15) and the shake (B4) hang on that one event. The rings do too. This design has no clock of its own.
+- **The water budget.** `effects.water_spray_budget` (16 per tick, nearest first, the rest dropped, 0 = none) holds for all water sprites together. F2.14 has the rule and no code yet; `WaterBudget` below is that code, and splashes, wakes and foam ask it too.
+- **The ring sprite.** It lies flat and takes the water colour of the biome (audits 96 and 117).
 
 **State.** Client only, nothing saved, no packet.
 
 **Rule.**
-1. **Footfall.** Each client tick the leg clock says how far the walk clip goes. A foot lands when the clip passes its landing phase, which `WalkLegs.Step.lands` already has for all six species. So no clip needs a footstep key, and dust and step sounds (D340, D358) can use the same moment in place of a random one.
-2. **Wave.** A footfall of an adult of the three species within 32 blocks of the camera starts one ring. It runs out at 1.6 blocks per tick (guess: it reads as "just after the step").
-3. **Strength** at distance `d`: `(1 - d / 32)^2`. Below 0.02, which is beyond about 27 blocks, nothing shows.
-4. **Water near the camera.** Still water with air above and water cauldrons within 8 blocks sideways, 3 below and 2 above. The list is read again every 20 ticks and only when a ring needs it: about 1,700 block reads per second at most, and none with no giant near.
-5. **Sprites.** They come out of the shared F2.14 water budget of 16 per tick, nearest first, together with splashes and wakes. A cauldron always answers within about 13 blocks, and at 24 blocks to about one step in five.
-6. Until the ripple sprite of the art list exists, vanilla's fishing wake is used.
+1. **Wave.** A footfall of a living, grown animal of the three species that stands on the ground starts one ring at the foot. A swimmer starts none. The ring runs out at 1.6 blocks per tick (guess: it reads as "just after the step").
+2. **Strength** at distance `d`: `(1 - d / 32)^2`. Below 0.02, which is beyond about 27 blocks, nothing shows.
+3. **At most 8 rings run at once.** In a herd those stay whose feet landed nearest to the camera.
+4. **Water near the camera.** Still water with air above, and water cauldrons, within 8 blocks sideways, 3 below and 2 above. Water under a lily pad, a block or the top half of a slab does not count. The blocks are read only while a ring runs, and at most once every 20 ticks, also when there is no water.
+5. **Sprites.** A cell answers by chance: half of the strength for open water, three times the strength for a cauldron. So a cauldron always answers within about 13 blocks, and at 24 blocks to about one step in five. Just before the sprite the cell is read again, so no ring shows where the water was taken away or covered.
+6. **Another level.** The rings and the water are forgotten when the client gets another level.
 
 **A line of the plan that must change.** F2.14 says that a ring starts "only when" a part of the body crosses the surface. It needs the second case: the step of a giant beside the water.
 
-**Config.** `client.water_tremor` (on). Range and speed are constants.
+**Config.** None new. The budget at 0 switches it off, and so does the effect switch of a species (D436).
 
-**Cost at 100 animals.** One phase test per walking animal and tick (4 subtractions). A ring costs one pass over the cell list (at most 320 cells are kept) per tick for at most 21 ticks, and at most 8 rings live.
+**Cost at 100 animals.** While a giant steps near the player: at most about 2,000 block reads per second (17 x 17 x 6 cells and the block above each water), dry or wet. For each of at most 320 cells and 8 rings per tick one squared distance and two comparisons; only a cell that the ring crosses takes a square root. With no giant near: nothing.
 
-**Called from.** `DinoAnimator.clientTick()` after `this.legClock.tick(legRate())`, and in `movement(...)` after `followLegs` to line the phase up with the drawn clip. Client start: `FootfallHook.listener = WaterTremor::landed` beside `VehicleClientInit.init()`; `WaterTremor.clientTick(minecraft)` at the end of the client tick beside `WorkLoops.clientTick` on both loaders. `landingPhases` is made once per model in `followModel()` from `WalkLegs.of(...)`, in the order of `Leg.values()`.
+**Called from.**
 
 ```text
-// DinoAnimator.clientTick
-int cycle = clips.walkClip().cycleTicks();
-if (legsMove() && cycle > 0) {
-    int feet = this.footfalls.landed(this.legClock.at(0), this.legClock.at(1), cycle, this.landingPhases);
-    if (feet != 0) {
-        FootfallHook.listener.landed(this.dinosaur, feet);
-    }
+// the footfall event of F2.10 and F2.15, where the step sound starts
+WaterTremor.client().footfall(animal, footPlace, cameraPlace);
+
+// at the end of each client tick, beside WorkLoops.clientTick on both loaders
+if (minecraft.level != null && !minecraft.isPaused()) {
+    Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+    WaterTremor.client().clientTick(minecraft.level, camera, WaterBudget.client());
+    // last of all water effects of the tick:
+    WaterBudget.client().drawAll((particle, x, y, z) ->
+            minecraft.level.addParticle(particle, x, y, z, 0, 0, 0));
 }
-// DinoAnimator.movement, when a frame draws the walk; phase = clipTime / clip length, as Stance does
-this.footfalls.align(phase, this.legClock.at(state.renderState().getPartialTick()), cycle);
+
+// where SkinReload.levelLeft() is called: AFTER_CLIENT_LEVEL_CHANGE on Fabric,
+// LevelEvent.Unload of a client level on NeoForge
+WaterTremor.client().clear();
+WaterBudget.client().clear();
 ```
 
-**Honest limits.** The phases are measured for the walk clips. In a run the number of footfalls is right, but the moment can be off by a part of a step until the run clips are measured with the tool of `StandingFeetTest`. An animal that no frame draws keeps its own count, so its rings come at the right pace.
-
-```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/animation/Footfalls.java
-package net.dumbcode.projectnublar.entity.dinosaur.animation;
-
-/**
- * Tells in which tick a foot of a walking animal lands. It counts with the clock of the legs, so it
- * also works for an animal that no frame draws, and it needs no key in a clip. Client thread only.
- */
-final class Footfalls {
-    /** How far the drawn clip is ahead of the clock, as a part of the clip. */
-    private double offset;
-
-    /**
-     * Lines the count up with the clip that a frame shows. Call it on each frame of the walk.
-     *
-     * @param shownPhase the place in the clip, 0 to 1
-     * @param clockTicks the clock of the legs on that frame, in ticks of the clip
-     * @param cycleTicks the length of the clip in ticks, above 0
-     */
-    void align(double shownPhase, double clockTicks, int cycleTicks) {
-        this.offset = shownPhase - clockTicks / cycleTicks;
-    }
-
-    /**
-     * Returns the feet that land between two times of the clock.
-     *
-     * @param fromTicks the clock at the start of the tick, in ticks of the clip
-     * @param toTicks the clock at the end of the tick, not below {@code fromTicks}
-     * @param cycleTicks the length of the clip in ticks, above 0
-     * @param lands the phase in which each foot lands, 0 to 1, at most 32 feet
-     * @return one bit for each foot that lands, by its place in {@code lands}
-     */
-    int landed(double fromTicks, double toTicks, int cycleTicks, double[] lands) {
-        double from = this.offset + fromTicks / cycleTicks;
-        double to = this.offset + toTicks / cycleTicks;
-        int feet = 0;
-        for (int foot = 0; foot < lands.length; foot++) {
-            if (Math.floor(to - lands[foot]) > Math.floor(from - lands[foot])) {
-                feet |= 1 << foot;
-            }
-        }
-        return feet;
-    }
-}
-```
-
-```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/animation/FootfallHook.java
-package net.dumbcode.projectnublar.entity.dinosaur.animation;
-
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-
-/**
- * Who hears the footfalls of the dinosaurs on the client. The client sets the listener when it
- * starts, so this package names no client class. On a dedicated server nothing calls it.
- */
-public final class FootfallHook {
-    /** What happens when feet land. Set once at the start, then used on the client thread. */
-    public static Listener listener = (animal, feet) -> {};
-
-    private FootfallHook() {
-        throw new AssertionError("No instances");
-    }
-
-    /** Takes the footfalls of one tick. */
-    @FunctionalInterface
-    public interface Listener {
-        /**
-         * One or more feet of an animal land in this tick.
-         *
-         * @param animal the animal, on the client
-         * @param feet one bit for each foot
-         */
-        void landed(Dinosaur animal, int feet);
-    }
-}
-```
+**Honest limits.** `RING` is vanilla's fishing wake. It faces the camera and has no biome colour, so it is a stand-in for tests and not for a release. The ring particle of F2.14 takes its place. Until F2.10 has the footstep keys of a clip, no ring shows for it.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/client/particle/TremorWave.java
@@ -549,33 +357,34 @@ package net.dumbcode.projectnublar.client.particle;
 /**
  * One ring that a heavy footfall sends out over the ground. Water that it reaches trembles.
  *
- * @param x the place of the footfall along x
+ * @param x the place of the foot along x
  * @param y its height
  * @param z its place along z
  * @param startTick the client tick in which the foot landed
  */
 record TremorWave(double x, double y, double z, long startTick) {
-    /** Water further than this from the foot stays still, in blocks (start value). */
+    /** Water further than this from the foot stays still, in blocks (lead, 2026-12-28). */
     static final double RANGE_BLOCKS = 32;
 
     /** How fast the ring runs out, in blocks per tick (guess). */
     static final double BLOCKS_PER_TICK = 1.6;
 
-    /** A weaker tremble is not worth a sprite. */
+    /** A weaker tremble is not worth a sprite. The first weak rings show at about 27 blocks. */
     static final double WEAKEST = 0.02;
 
-    /** Returns the distance of a place from the footfall, in blocks. */
-    double distanceTo(double toX, double toY, double toZ) {
+    /** Returns the square of the distance of a place from the foot, in blocks. */
+    double distanceToSqr(double toX, double toY, double toZ) {
         double dx = toX - this.x;
         double dy = toY - this.y;
         double dz = toZ - this.z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return dx * dx + dy * dy + dz * dz;
     }
 
-    /** Returns whether the ring crosses a distance in this tick. */
-    boolean reaches(double distance, long tick) {
-        double outer = (tick - this.startTick + 1) * BLOCKS_PER_TICK;
-        return distance <= outer && distance > outer - BLOCKS_PER_TICK;
+    /** Returns whether the ring crosses a place in this tick, by the square of its distance. */
+    boolean reaches(double distanceSqr, long tick) {
+        double inner = (tick - this.startTick) * BLOCKS_PER_TICK;
+        double outer = inner + BLOCKS_PER_TICK;
+        return distanceSqr > inner * inner && distanceSqr <= outer * outer;
     }
 
     /** Returns whether the ring has left its range. */
@@ -583,7 +392,7 @@ record TremorWave(double x, double y, double z, long startTick) {
         return (tick - this.startTick) * BLOCKS_PER_TICK > RANGE_BLOCKS;
     }
 
-    /** Returns how much water trembles at a distance: 1 at the foot, 0 from the range on. */
+    /** Returns how much water trembles at a distance: 1 at the foot, 0 where nothing shows. */
     static double strength(double distance) {
         double near = Math.max(0, 1 - distance / RANGE_BLOCKS);
         double strength = near * near;
@@ -593,24 +402,236 @@ record TremorWave(double x, double y, double z, long startTick) {
 ```
 
 ```java
-// file: common/src/main/java/net/dumbcode/projectnublar/client/particle/WaterTremor.java
+// file: common/src/main/java/net/dumbcode/projectnublar/client/particle/WaterCells.java
 package net.dumbcode.projectnublar.client.particle;
 
-import java.util.ArrayDeque;
-import java.util.Arrays;
-import java.util.Iterator;
-import java.util.Set;
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+
+/**
+ * The open water near the camera: still water and water cauldrons with air above. It reads the
+ * blocks once a second at most, also when it finds no water. Client thread only.
+ */
+final class WaterCells {
+    /** What {@link #surfaceOf} gives for a block with no open water. */
+    static final double NO_WATER = Double.NaN;
+
+    /** The blocks are read again after this time, in ticks. */
+    static final int LIFE_TICKS = 20;
+
+    private static final int RADIUS = 8;
+    private static final int BELOW = 3;
+    private static final int ABOVE = 2;
+
+    /** Room for one full layer of water, 17 by 17 cells. */
+    private static final int MOST_CELLS = 320;
+
+    private static final long NEVER = Long.MIN_VALUE;
+
+    private final long[] places = new long[MOST_CELLS];
+    private final double[] surfaces = new double[MOST_CELLS];
+    private int count;
+    private long readTick = NEVER;
+
+    /** Forgets the water, for another level. */
+    void clear() {
+        this.count = 0;
+        this.readTick = NEVER;
+    }
+
+    /** Reads the water round the camera when the last reading is too old, whatever it found. */
+    void refresh(BlockGetter level, BlockPos camera, long tick) {
+        if (this.readTick != NEVER && tick - this.readTick < LIFE_TICKS) {
+            return;
+        }
+        this.readTick = tick;
+        this.count = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dy = ABOVE; dy >= -BELOW; dy--) {
+            for (int dx = -RADIUS; dx <= RADIUS; dx++) {
+                for (int dz = -RADIUS; dz <= RADIUS; dz++) {
+                    pos.setWithOffset(camera, dx, dy, dz);
+                    double surface = surfaceOf(level, pos);
+                    if (!Double.isNaN(surface) && this.count < MOST_CELLS) {
+                        this.places[this.count] = pos.asLong();
+                        this.surfaces[this.count] = surface;
+                        this.count++;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Returns how many cells with open water there are. */
+    int count() {
+        return this.count;
+    }
+
+    /** Returns the packed position of a cell. */
+    long place(int cell) {
+        return this.places[cell];
+    }
+
+    /** Returns the height of the water in a cell, in the world. */
+    double surface(int cell) {
+        return this.surfaces[cell];
+    }
+
+    /**
+     * Returns the height of the open water in a block, in the world, or {@link #NO_WATER}. Water
+     * under a block, and water in a block whose own shape covers it, is not open.
+     *
+     * @param pos the block
+     */
+    static double surfaceOf(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        double height = waterHeight(state);
+        if (height == 0
+                || !level.getBlockState(pos.above()).isAir()
+                || !isCauldron(state)
+                        && state.getCollisionShape(level, pos).max(Direction.Axis.Y) >= height) {
+            return NO_WATER;
+        }
+        return pos.getY() + height;
+    }
+
+    /** Returns whether a block is a cauldron with water. */
+    static boolean isCauldron(BlockState state) {
+        return state.is(Blocks.WATER_CAULDRON);
+    }
+
+    /** The height of the still water in a block above its floor, 0 for none. */
+    private static double waterHeight(BlockState state) {
+        if (isCauldron(state)) {
+            // Vanilla fills a cauldron to 6 pixels and 3 more for each level.
+            return (6 + 3 * state.getValue(LayeredCauldronBlock.LEVEL)) / 16.0;
+        }
+        FluidState fluid = state.getFluidState();
+        return fluid.isSourceOfType(Fluids.WATER) ? fluid.getOwnHeight() : 0;
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/client/particle/WaterBudget.java
+package net.dumbcode.projectnublar.client.particle;
+
+import net.minecraft.core.particles.ParticleOptions;
+
+/**
+ * The one budget of all water sprites of a client tick (F2.14): rings, splashes, wakes, foam and
+ * bubbles ask here. At the end of the tick the ones nearest to the camera are drawn, and the rest
+ * is dropped and never queued. Client thread only.
+ */
+public final class WaterBudget {
+    /** The default of {@code effects.water_spray_budget}. */
+    static final int DEFAULT_SPRITES = 16;
+
+    private static final WaterBudget CLIENT = new WaterBudget(DEFAULT_SPRITES);
+
+    /** The nearest sprites of this tick, nearest first; the places past {@link #count} are free. */
+    private final Sprite[] sprites;
+
+    private int count;
+
+    /**
+     * Creates an empty budget.
+     *
+     * @param mostSprites how many sprites a tick draws at most; 0 draws no water sprite
+     */
+    WaterBudget(int mostSprites) {
+        this.sprites = new Sprite[mostSprites];
+        for (int i = 0; i < mostSprites; i++) {
+            this.sprites[i] = new Sprite();
+        }
+    }
+
+    /** Returns the budget of this client. */
+    public static WaterBudget client() {
+        return CLIENT;
+    }
+
+    /** One wish for a sprite. Its object is used again. */
+    private static final class Sprite {
+        private ParticleOptions particle;
+        private double x;
+        private double y;
+        private double z;
+        private double distanceSqr;
+    }
+
+    /** Draws one sprite. */
+    @FunctionalInterface
+    public interface Sink {
+        /** Draws a particle at a place in the world. */
+        void draw(ParticleOptions particle, double x, double y, double z);
+    }
+
+    /**
+     * Asks for a sprite in this tick.
+     *
+     * @param particle what to draw
+     * @param x the place in the world
+     * @param y the same, up
+     * @param z the same
+     * @param distanceSqr the square of its distance to the camera, in blocks
+     */
+    public void ask(ParticleOptions particle, double x, double y, double z, double distanceSqr) {
+        int place = this.count;
+        while (place > 0 && this.sprites[place - 1].distanceSqr > distanceSqr) {
+            place--;
+        }
+        if (place == this.sprites.length) {
+            return;
+        }
+        int last = Math.min(this.count, this.sprites.length - 1);
+        Sprite sprite = this.sprites[last];
+        System.arraycopy(this.sprites, place, this.sprites, place + 1, last - place);
+        this.sprites[place] = sprite;
+        this.count = last + 1;
+        sprite.particle = particle;
+        sprite.x = x;
+        sprite.y = y;
+        sprite.z = z;
+        sprite.distanceSqr = distanceSqr;
+    }
+
+    /** Draws the sprites of this tick, nearest first, and begins the next tick with none. */
+    public void drawAll(Sink sink) {
+        for (int i = 0; i < this.count; i++) {
+            Sprite sprite = this.sprites[i];
+            sink.draw(sprite.particle, sprite.x, sprite.y, sprite.z);
+        }
+        clear();
+    }
+
+    /** Drops every wish. */
+    public void clear() {
+        this.count = 0;
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/client/particle/WaterTremor.java
+package net.dumbcode.projectnublar.client.particle;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -618,20 +639,15 @@ import net.minecraft.world.phys.Vec3;
  * only. With no giant near it reads no block.
  */
 public final class WaterTremor {
+    /** At most so many rings run at once: those whose feet landed nearest to the camera. */
+    static final int MOST_WAVES = 8;
+
     /** The species whose footfalls the water shows (feature spec, "Water ripples"). */
     private static final Set<String> GIANTS =
             Set.of("tyrannosaurus_rex", "triceratops", "brachiosaurus");
 
-    private static final int CELL_RADIUS = 8;
-    private static final int CELLS_BELOW = 3;
-    private static final int CELLS_ABOVE = 2;
-    /** Room for one full layer of water, 17 by 17 cells. */
-    private static final int MOST_CELLS = 320;
-    private static final int MOST_WAVES = 8;
-    private static final int CELL_LIFE_TICKS = 20;
-
-    /** The water sprites of one tick over all animals (F2.14). */
-    private static final int MOST_SPRITES = 16;
+    /** A foot further than this from the camera reaches no water that is looked at, in blocks. */
+    private static final double FARTHEST_FOOT_BLOCKS = 40;
 
     /** A cell of open water answers with this share of the strength as its chance. */
     private static final double OPEN_WATER_CHANCE = 0.5;
@@ -644,203 +660,116 @@ public final class WaterTremor {
 
     private static final double LIFT = 0.02;
 
-    private static final ArrayDeque<TremorWave> WAVES = new ArrayDeque<>(MOST_WAVES);
-    private static final long[] CELLS = new long[MOST_CELLS];
-    private static final double[] SURFACES = new double[MOST_CELLS];
-    private static final boolean[] CAULDRONS = new boolean[MOST_CELLS];
+    /** A stand-in for tests, which faces the camera. The ring particle of F2.14 takes its place. */
+    private static final ParticleOptions RING = ParticleTypes.FISHING;
 
-    private static int cellCount;
-    private static long cellsTick;
-    private static long tick;
+    private static final WaterTremor CLIENT = new WaterTremor();
 
-    private WaterTremor() {
-        throw new AssertionError("No instances");
+    private final List<TremorWave> waves = new ArrayList<>(MOST_WAVES);
+    private final WaterCells cells = new WaterCells();
+    private long tick;
+
+    private WaterTremor() {}
+
+    /** Returns the rings of this client. */
+    public static WaterTremor client() {
+        return CLIENT;
     }
 
     /**
-     * Starts a ring for the footfall of a giant near the camera. {@code FootfallHook} calls it.
+     * Starts a ring for the footfall of a giant near the camera.
      *
-     * @param animal the animal whose feet land
-     * @param feet one bit for each foot; two feet in one tick make one ring
+     * @param animal the animal whose foot lands
+     * @param foot where the foot lands
+     * @param camera where the camera is
      */
-    public static void landed(Dinosaur animal, int feet) {
-        if (feet == 0
+    public void footfall(Dinosaur animal, Vec3 foot, Vec3 camera) {
+        if (!animal.isAlive()
+                || !animal.onGround()
                 || !animal.isAdult()
+                || foot.distanceToSqr(camera) > FARTHEST_FOOT_BLOCKS * FARTHEST_FOOT_BLOCKS
                 || !GIANTS.contains(EntityType.getKey(animal.getType()).getPath())) {
             return;
         }
-        Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
-        double reach = TremorWave.RANGE_BLOCKS + CELL_RADIUS;
-        if (animal.distanceToSqr(camera) > reach * reach) {
+        keepNearest(this.waves, new TremorWave(foot.x, foot.y, foot.z, this.tick), camera);
+    }
+
+    /** Adds a wave. With no place free it takes that of the farthest one, or is dropped. */
+    static void keepNearest(List<TremorWave> waves, TremorWave wave, Vec3 camera) {
+        if (waves.size() < MOST_WAVES) {
+            waves.add(wave);
             return;
         }
-        if (WAVES.size() == MOST_WAVES) {
-            WAVES.removeFirst();
+        int farthest = 0;
+        for (int i = 1; i < waves.size(); i++) {
+            if (toCameraSqr(waves.get(i), camera) > toCameraSqr(waves.get(farthest), camera)) {
+                farthest = i;
+            }
         }
-        WAVES.addLast(new TremorWave(animal.getX(), animal.getY(), animal.getZ(), tick));
+        if (toCameraSqr(wave, camera) < toCameraSqr(waves.get(farthest), camera)) {
+            waves.set(farthest, wave);
+        }
+    }
+
+    private static double toCameraSqr(TremorWave wave, Vec3 camera) {
+        return wave.distanceToSqr(camera.x, camera.y, camera.z);
     }
 
     /**
-     * Runs at the end of each client tick.
+     * Runs once in each client tick in which the game is not paused, after the animals moved.
      *
-     * @param minecraft the game
+     * @param level the level of the player
+     * @param camera where the camera is
+     * @param budget takes the sprites
      */
-    public static void clientTick(Minecraft minecraft) {
-        ClientLevel level = minecraft.level;
-        if (level == null) {
-            WAVES.clear();
-            cellCount = 0;
-            return;
-        }
-        if (minecraft.isPaused()) {
-            return;
-        }
-        if (!WAVES.isEmpty()) {
-            if (cellCount == 0 || tick - cellsTick >= CELL_LIFE_TICKS) {
-                findCells(level, minecraft.gameRenderer.mainCamera().position());
-            }
-            runWaves(level);
-        }
-        tick++;
-    }
-
-    private static void runWaves(ClientLevel level) {
-        int sprites = MOST_SPRITES;
-        for (Iterator<TremorWave> waves = WAVES.iterator(); waves.hasNext(); ) {
-            TremorWave wave = waves.next();
-            if (wave.isOver(tick)) {
-                waves.remove();
-                continue;
-            }
-            for (int cell = 0; cell < cellCount && sprites > 0; cell++) {
-                if (tremble(level, wave, cell)) {
-                    sprites--;
+    public void clientTick(ClientLevel level, Vec3 camera, WaterBudget budget) {
+        long now = this.tick;
+        this.waves.removeIf(wave -> wave.isOver(now));
+        if (!this.waves.isEmpty()) {
+            this.cells.refresh(level, BlockPos.containing(camera), now);
+            for (int cell = 0; cell < this.cells.count(); cell++) {
+                for (int i = 0; i < this.waves.size(); i++) {
+                    tremble(level, camera, budget, this.waves.get(i), cell);
                 }
             }
         }
+        this.tick++;
     }
 
-    /** Draws a small ring on one cell when the wave crosses it now, and returns whether it did. */
-    private static boolean tremble(ClientLevel level, TremorWave wave, int cell) {
-        double x = BlockPos.getX(CELLS[cell]) + 0.5;
-        double z = BlockPos.getZ(CELLS[cell]) + 0.5;
-        double distance = wave.distanceTo(x, SURFACES[cell], z);
-        if (!wave.reaches(distance, tick)) {
-            return false;
+    /** Forgets the rings and the water, for another level. */
+    public void clear() {
+        this.waves.clear();
+        this.cells.clear();
+    }
+
+    /** Asks for a small ring on one cell when the wave crosses it now. */
+    private void tremble(
+            ClientLevel level, Vec3 camera, WaterBudget budget, TremorWave wave, int cell) {
+        long place = this.cells.place(cell);
+        double x = BlockPos.getX(place) + 0.5;
+        double y = this.cells.surface(cell);
+        double z = BlockPos.getZ(place) + 0.5;
+        double distanceSqr = wave.distanceToSqr(x, y, z);
+        if (!wave.reaches(distanceSqr, this.tick)) {
+            return;
         }
-        boolean isCauldron = CAULDRONS[cell];
-        double chance =
-                TremorWave.strength(distance) * (isCauldron ? CAULDRON_CHANCE : OPEN_WATER_CHANCE);
-        if (level.getRandom().nextDouble() >= chance) {
-            return false;
+        double strength = TremorWave.strength(Math.sqrt(distanceSqr));
+        RandomSource random = level.getRandom();
+        double roll = random.nextDouble();
+        if (roll >= strength * CAULDRON_CHANCE) {
+            return;
+        }
+        // The water can be gone or covered since the cells were read.
+        BlockPos pos = BlockPos.of(place);
+        boolean isCauldron = WaterCells.isCauldron(level.getBlockState(pos));
+        if (!isCauldron && roll >= strength * OPEN_WATER_CHANCE
+                || WaterCells.surfaceOf(level, pos) != y) {
+            return;
         }
         double spread = isCauldron ? CAULDRON_SPREAD : 1;
-        double toX = x + (level.getRandom().nextDouble() - 0.5) * spread;
-        double toZ = z + (level.getRandom().nextDouble() - 0.5) * spread;
-        level.addParticle(ParticleTypes.FISHING, toX, SURFACES[cell] + LIFT, toZ, 0, 0, 0);
-        return true;
-    }
-
-    private static void findCells(ClientLevel level, Vec3 camera) {
-        cellCount = 0;
-        cellsTick = tick;
-        Arrays.fill(CAULDRONS, false);
-        BlockPos centre = BlockPos.containing(camera);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int dy = CELLS_ABOVE; dy >= -CELLS_BELOW; dy--) {
-            for (int dx = -CELL_RADIUS; dx <= CELL_RADIUS; dx++) {
-                for (int dz = -CELL_RADIUS; dz <= CELL_RADIUS; dz++) {
-                    if (cellCount == MOST_CELLS) {
-                        return;
-                    }
-                    pos.setWithOffset(centre, dx, dy, dz);
-                    addCell(level, pos);
-                }
-            }
-        }
-    }
-
-    private static void addCell(ClientLevel level, BlockPos.MutableBlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.is(Blocks.WATER_CAULDRON)) {
-            // Vanilla fills a cauldron to 6 pixels and 3 more for each level.
-            double height = (6 + 3 * state.getValue(LayeredCauldronBlock.LEVEL)) / 16.0;
-            keep(pos, height, true);
-            return;
-        }
-        FluidState fluid = state.getFluidState();
-        if (fluid.is(FluidTags.WATER) && fluid.isSource()) {
-            double height = fluid.getOwnHeight();
-            pos.setY(pos.getY() + 1);
-            boolean isOpen = level.getBlockState(pos).isAir();
-            pos.setY(pos.getY() - 1);
-            if (isOpen) {
-                keep(pos, height, false);
-            }
-        }
-    }
-
-    private static void keep(BlockPos pos, double height, boolean isCauldron) {
-        CELLS[cellCount] = pos.asLong();
-        SURFACES[cellCount] = pos.getY() + height;
-        CAULDRONS[cellCount] = isCauldron;
-        cellCount++;
-    }
-}
-```
-
-```java
-// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/animation/FootfallsTest.java
-package net.dumbcode.projectnublar.entity.dinosaur.animation;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import org.junit.jupiter.api.Test;
-
-class FootfallsTest {
-    /** The landing phases of the left and the right foot of the Tyrannosaurus walk. */
-    private static final double[] TYRANNOSAURUS = {0.948, 0.453};
-
-    @Test
-    void eachFootLandsOnceInEachCycle() {
-        for (double rate : new double[] {0.3, 1, 1.7}) {
-            Footfalls footfalls = new Footfalls();
-            int left = 0;
-            int right = 0;
-            int ticks = (int) Math.round(10 * 40 / rate);
-            for (int tick = 0; tick < ticks; tick++) {
-                int feet = footfalls.landed(tick * rate, (tick + 1) * rate, 40, TYRANNOSAURUS);
-                left += feet & 1;
-                right += feet >> 1 & 1;
-            }
-            assertEquals(10, left, "left at rate " + rate);
-            assertEquals(10, right, "right at rate " + rate);
-        }
-    }
-
-    @Test
-    void aStandingAnimalHasNoFootfall() {
-        assertEquals(0, new Footfalls().landed(38, 38, 40, TYRANNOSAURUS));
-    }
-
-    @Test
-    void theDrawnClipMovesTheMomentOfTheLanding() {
-        Footfalls footfalls = new Footfalls();
-        // The clock is at 0 while the frame shows the clip just before the left foot lands.
-        footfalls.align(0.93, 0, 40);
-        assertEquals(1, footfalls.landed(0, 1, 40, TYRANNOSAURUS));
-        assertEquals(0, footfalls.landed(1, 2, 40, TYRANNOSAURUS));
-    }
-
-    @Test
-    void aFrameInTheMiddleOfATickMakesNoSecondFootfall() {
-        Footfalls footfalls = new Footfalls();
-        int count = 0;
-        for (int tick = 0; tick < 40; tick++) {
-            count += footfalls.landed(tick, tick + 1, 40, TYRANNOSAURUS) & 1;
-            footfalls.align((tick + 0.5) / 40, tick + 0.5, 40);
-        }
-        assertEquals(1, count);
+        double toX = x + (random.nextDouble() - 0.5) * spread;
+        double toZ = z + (random.nextDouble() - 0.5) * spread;
+        budget.ask(RING, toX, y + LIFT, toZ, camera.distanceToSqr(toX, y, toZ));
     }
 }
 ```
@@ -853,6 +782,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class TremorWaveTest {
@@ -861,18 +793,19 @@ class TremorWaveTest {
     @Test
     void theRingCrossesEachPlaceOnceAndTheNearOneFirst() {
         assertEquals(1, crossings(5));
-        assertEquals(1, crossings(31.5));
+        assertEquals(1, crossings(27));
         assertTrue(WAVE.reaches(1, 100));
-        assertFalse(WAVE.reaches(20, 100));
-        assertTrue(WAVE.reaches(20, 112));
+        assertFalse(WAVE.reaches(20 * 20, 100));
+        assertTrue(WAVE.reaches(20 * 20, 112));
     }
 
+    /** The lead's choice: the first weak rings show at about 27 blocks, before the step sounds. */
     @Test
-    void theTrembleGetsWeakerWithTheDistance() {
+    void theFirstWeakRingsShowAtTwentySevenBlocks() {
         assertEquals(1, TremorWave.strength(0));
         assertEquals(0.25, TremorWave.strength(16), 0.0001);
-        assertEquals(0, TremorWave.strength(30));
-        assertEquals(0, TremorWave.strength(100));
+        assertTrue(TremorWave.strength(27) > 0);
+        assertEquals(0, TremorWave.strength(28));
     }
 
     @Test
@@ -881,21 +814,219 @@ class TremorWaveTest {
         assertTrue(WAVE.isOver(121));
     }
 
+    /** Eight far animals of a herd step first, then the one beside the player, then a far one. */
+    @Test
+    void aHerdKeepsTheNearestSteps() {
+        List<TremorWave> waves = new ArrayList<>();
+        for (int i = 0; i < WaterTremor.MOST_WAVES; i++) {
+            WaterTremor.keepNearest(waves, new TremorWave(20 + i, 64, 0, i), Vec3.ZERO);
+        }
+        TremorWave near = new TremorWave(3, 64, 0, 9);
+        WaterTremor.keepNearest(waves, near, Vec3.ZERO);
+        WaterTremor.keepNearest(waves, new TremorWave(31, 64, 0, 10), Vec3.ZERO);
+        assertEquals(WaterTremor.MOST_WAVES, waves.size());
+        assertTrue(waves.contains(near));
+        assertTrue(waves.stream().allMatch(wave -> wave.x() < 27), "the farthest one goes");
+    }
+
     private static int crossings(double distance) {
         int count = 0;
         for (long tick = WAVE.startTick(); !WAVE.isOver(tick); tick++) {
-            count += WAVE.reaches(distance, tick) ? 1 : 0;
+            count += WAVE.reaches(distance * distance, tick) ? 1 : 0;
         }
         return count;
     }
 }
 ```
 
-**Client GameTest.** A water cauldron, an adult T. rex that walks past at 12 blocks: at least one wake sprite over the cauldron in 200 ticks. A Gallimimus on the same way: none.
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/client/particle/WaterCellsTest.java
+package net.dumbcode.projectnublar.client.particle;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.material.FluidState;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** Which water near the player can show a ring, and how often the blocks are read for it. */
+class WaterCellsTest {
+    private static final BlockPos CAMERA = new BlockPos(0, 65, 0);
+    private static final BlockPos POND = new BlockPos(3, 63, 0);
+
+    private final Land land = new Land();
+    private final WaterCells cells = new WaterCells();
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    /** 17 by 17 columns and 6 layers, once a second and not in each tick. */
+    @Test
+    void dryLandIsReadOnceASecondToo() {
+        for (int tick = 0; tick < 100; tick++) {
+            this.cells.refresh(this.land, CAMERA, tick);
+        }
+        assertEquals(0, this.cells.count());
+        assertEquals(5 * 17 * 17 * 6, this.land.reads);
+    }
+
+    @Test
+    void aPondAndACauldronAreFound() {
+        this.land.blocks.put(POND, Blocks.WATER.defaultBlockState());
+        BlockPos cauldron = new BlockPos(-2, 64, 1);
+        this.land.blocks.put(
+                cauldron,
+                Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+        this.cells.refresh(this.land, CAMERA, 0);
+        assertEquals(2, this.cells.count());
+        assertEquals(64 + 15 / 16.0, WaterCells.surfaceOf(this.land, cauldron), 1.0E-6);
+        assertEquals(63 + 8 / 9.0, WaterCells.surfaceOf(this.land, POND), 1.0E-6);
+    }
+
+    @Test
+    void coveredWaterIsNotOpen() {
+        this.land.blocks.put(POND, Blocks.WATER.defaultBlockState());
+        this.land.blocks.put(POND.above(), Blocks.LILY_PAD.defaultBlockState());
+        assertTrue(Double.isNaN(WaterCells.surfaceOf(this.land, POND)), "under a lily pad");
+
+        this.land.blocks.remove(POND.above());
+        this.land.blocks.put(POND, slab(SlabType.TOP));
+        assertTrue(Double.isNaN(WaterCells.surfaceOf(this.land, POND)), "under a slab top");
+        this.land.blocks.put(POND, slab(SlabType.BOTTOM));
+        assertEquals(63 + 8 / 9.0, WaterCells.surfaceOf(this.land, POND), 1.0E-6);
+    }
+
+    @Test
+    void anotherLevelIsReadAtOnce() {
+        this.land.blocks.put(POND, Blocks.WATER.defaultBlockState());
+        this.cells.refresh(this.land, CAMERA, 0);
+        this.cells.clear();
+        this.cells.refresh(new Land(), CAMERA, 1);
+        assertEquals(0, this.cells.count());
+    }
+
+    private static BlockState slab(SlabType half) {
+        return Blocks.STONE_SLAB
+                .defaultBlockState()
+                .setValue(SlabBlock.TYPE, half)
+                .setValue(SlabBlock.WATERLOGGED, true);
+    }
+
+    /** Air, but for the blocks that a test puts there. It counts its reads. */
+    private static final class Land implements BlockGetter {
+        private final Map<BlockPos, BlockState> blocks = new HashMap<>();
+        private int reads;
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            this.reads++;
+            return this.blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public int getHeight() {
+            return 384;
+        }
+
+        @Override
+        public int getMinY() {
+            return -64;
+        }
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/client/particle/WaterBudgetTest.java
+package net.dumbcode.projectnublar.client.particle;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.minecraft.core.particles.ParticleTypes;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** All water effects of a tick share one number of sprites, and the nearest ones win. */
+class WaterBudgetTest {
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    @Test
+    void theNearestSpritesAreDrawnWhateverAskedFirst() {
+        WaterBudget budget = new WaterBudget(3);
+        for (double distance : new double[] {9, 4, 7, 1, 8, 2}) {
+            ask(budget, distance);
+        }
+        assertEquals(List.of(1.0, 2.0, 4.0), draw(budget));
+        assertEquals(List.of(), draw(budget), "nothing waits for the next tick");
+    }
+
+    @Test
+    void aBudgetOfNoneDrawsNothing() {
+        WaterBudget budget = new WaterBudget(0);
+        ask(budget, 1);
+        assertEquals(List.of(), draw(budget));
+    }
+
+    private static void ask(WaterBudget budget, double distance) {
+        budget.ask(ParticleTypes.SPLASH, distance, 0, 0, distance * distance);
+    }
+
+    private static List<Double> draw(WaterBudget budget) {
+        List<Double> drawn = new ArrayList<>();
+        budget.drawAll((_, x, _, _) -> drawn.add(x));
+        return drawn;
+    }
+}
+```
+
+**Client GameTests.** Both loaders:
+- A water cauldron and an adult T. rex that walks past at 12 blocks: at least one ring in 200 ticks, inside the cauldron and at its water. A running T. rex: one ring per footfall at most. A Gallimimus on the same way, and a T. rex that swims: none.
+- The cauldron is emptied while the T. rex walks: no ring after that tick. A slab over a pond: none.
+- A wading Triceratops and the walking T. rex together: never more than 16 water sprites in a tick, and those of the nearer one first.
+- The player goes to the Nether during a ring: no ring there.
 
 ---
 
 ## MV4. It follows you with its eyes before it turns its head
+
+**Idea, in no package.**
+
+**Open faults (Codex, confirmed):**
+- "A resting animal" is wrong: rule 5 excludes rest. It is a standing or slow animal that is awake.
+- It must follow the look target of the brain (`DinosaurLookAtTarget`, and CO8 in `36_designs_combat.md`), not the nearest player. Else the eyes and the head look at two things.
+- The night shine keeps the pupils where the artist painted them (`EyeshineMask`, `DinoGlowLayer`). A moved pupil under it shows twice. Both need the same moved picture, or no glance while the eyes shine.
+- With 100 animals in reach it is up to 100 more drawing passes. Not measured.
 
 **What the player sees.** A resting or slow animal within 16 blocks moves its pupils toward a player who walks past. The head look of F2.11 waits until the player leaves the side of its view: until then only the eyes move.
 
@@ -903,7 +1034,7 @@ class TremorWaveTest {
 
 **Lead decision:** D745 says that moving pupils wait. Until he answers, `client.eye_glance` stays off.
 
-**Package:** F2.11. **Rows:** CB193, CB155.
+**Would belong to:** F2.11. **Rows:** CB193, CB155.
 
 **State.** Client only: one glance value per animal. Per skin: one extra texture part for "toward the nose" and one for "toward the tail", made once like the eyelids (one mask per frame at most).
 
@@ -1110,8 +1241,7 @@ class PupilShiftTest {
             P, P, P, P, P, P, P,
             P, I, I, P, I, I, P,
         };
-        assertArrayEquals(
-                new int[] {0, 0, I, P, 0}, PupilShift.shift(layer, 7, 1, 1, 5, 1, 1));
+        assertArrayEquals(new int[] {0, 0, I, P, 0}, PupilShift.shift(layer, 7, 1, 1, 5, 1, 1));
     }
 
     private static int[] move(int step, int... row) {
@@ -1160,43 +1290,61 @@ class EyeGlanceTest {
 
 **What the player sees.** New land with fossils appears a little sooner and with fewer hitches while he drives or flies. The fossils lie in exactly the same places as before for the same seed.
 
-**Why it beats the plan.** `AirSeek.find` reads the whole chunk and depth band for each vein that seeks a cave wall: 18 x 18 x (band + 2) positions, 12,000 to 17,000 for the Tyrannosaurus and Dilophosaurus bands. 47 % of the veins seek. Each read goes through the structure guard and the world generation region. The mod's own `NearestBlock` (used by the animals) already skips sections by their palette and stops when nothing nearer can come. This is the same idea for world generation.
+**Why it beats the plan.** `AirSeek.find` reads the whole chunk and depth band for each vein that seeks a cave wall: 18 x 18 x (band + 2) positions, 12,000 to 17,000 for the Tyrannosaurus and Dilophosaurus bands. 47 % of the veins seek. Each read goes through the structure guard and the world generation region. In solid rock it reads all of that and finds nothing.
 
 **Package:** F1.1, measured in BH.1. **Rows:** CB28, CB31, CB77.
 
 **State.** None. Same result, bit for bit: ties still go to the first air in the old scan order, then to the first direction.
 
 **Steps.**
-1. Cut the search shell into its chunk sections. Skip a section whose palette holds no air (`LevelChunkSection.maybeHas`). Most stone sections end here with no block read.
+1. Cut the search shell into its chunk sections. Skip a section that holds no air. Vanilla keeps the count of the blocks that are not air (`LevelChunkSection.nonEmptyBlockCount`), so this is one comparison.
 2. Sort the parts by the nearest distance that a site of the part can have. Stop at the first part that is further than the best site.
 3. Inside a part, skip a position whose six neighbours are all further than the best site: the nearest neighbour has the squared distance `d2 - 2 * max(|dx|, |dy|, |dz|) + 1`.
 
-**Measured in Java** (both versions of the class, 200 made-up worlds for each of 12 settings, the same site in all 2,400 searches). Time for one search, today against new:
+**The palette does not work here.** `NearestBlock` skips sections by their palette (`maybeHas`), and that is right for loaded chunks. A chunk that is being made is another case: each section begins as air, and its palette keeps the air entry after stone has replaced every block. Checked with the real class: with up to 15 kinds of blocks a full section still answers "may hold air". So it skips nothing, and the count is needed.
 
-| Band | Air 6.6 % | Middle | Most air |
-|---|---|---|---|
-| 10 layers | 31.0 to 9.7 µs | - | 25.4 to 1.0 µs |
-| 53 layers | 134 to 19.1 µs | 120.6 to 9.7 µs | 115.8 to 3.5 µs |
+**Measured in Java** with real chunk sections and the real structure guard, in made-up rock with round caves; 40 worlds for each row, best of 30 runs, the same site from both versions. Time and block reads for one search. The lookup of the chunk for each section (`heldChunk`) is not in these times:
 
-With air in the band the new search is 3 to 33 times faster. The test reads a plain array. In the game each read costs more (structure guard, chunk region), and the search is one part of making a chunk. So the gain for a whole chunk is not known: profile it with a fixed seed in BH.1 before a number goes in a changelog.
+| Band | Caves in the 9 chunks | Today | With the palette | New |
+|---|---|---|---|---|
+| 23 layers | none | 120 µs, 8,100 reads | 76 µs, 8,100 | 0.4 µs, 0 |
+| 23 layers | 8 | 118 µs, 8,100 | 84 µs, 6,354 | 23 µs, 1,658 |
+| 53 layers | none | 261 µs, 17,820 | 229 µs, 17,820 | 0.2 µs, 0 |
+| 53 layers | 8 | 263 µs, 17,820 | 131 µs, 9,454 | 36 µs, 2,393 |
+| 53 layers | 30 | 272 µs, 17,820 | 74 µs, 4,783 | 47 µs, 2,833 |
 
-**Called from.** `AirSeek.find` keeps its signature. `AmberOreFeature.LevelGround` gets one method, and `StructureGuard.heldChunk` becomes package-private:
+So one search is about 3 to 7 times faster beside many caves (the smallest gain: 23 layers with 30 caves, 123 to 36 µs), and almost free in solid rock. The search is one part of making a chunk. The gain for a whole chunk is not known: profile it with a fixed seed in BH.1 before a number goes in a changelog.
 
-```text
-// AmberOreFeature.LevelGround
-@Override
-public boolean mayHoldAir(int sectionX, int sectionY, int sectionZ) {
-    var chunk = StructureGuard.heldChunk(level, sectionX, sectionZ, ChunkStatus.EMPTY);
-    if (chunk == null) {
-        return false; // The guard blocks every read there, so no air is found in it.
-    }
-    int index = chunk.getSectionIndexFromSectionY(sectionY);
-    return index >= 0 && index < chunk.getSectionsCount()
-            && chunk.getSection(index).maybeHas(BlockState::isAir);
-}
+**Called from.** `AirSeek.find` keeps its signature. Both ore features search through `AmberOreFeature.LevelGround`, which gets one method. `StructureGuard.heldChunk` becomes package-private. The count is private in vanilla, so both access files get a line:
+
+```diff
+ // common/src/main/java/net/dumbcode/projectnublar/worldgen/AmberOreFeature.java
++import net.minecraft.world.level.chunk.status.ChunkStatus;
+ // record LevelGround, after isSite
++        @Override
++        public boolean mayHoldAir(int sectionX, int sectionY, int sectionZ) {
++            var chunk = StructureGuard.heldChunk(level, sectionX, sectionZ, ChunkStatus.EMPTY);
++            if (chunk == null) {
++                // The guard counts such a chunk as a structure, so it has no cave air.
++                return false;
++            }
++            int section = chunk.getSectionIndexFromSectionY(sectionY);
++            return section >= 0 && section < chunk.getSectionsCount()
++                    && AirSeek.holdsAir(chunk.getSection(section));
++        }
+ // common/src/main/java/net/dumbcode/projectnublar/worldgen/StructureGuard.java
+-    private static @Nullable ChunkAccess heldChunk(
++    static @Nullable ChunkAccess heldChunk(
+ // common/src/main/resources/projectnublar.accesswidener
++accessible field net/minecraft/world/level/chunk/LevelChunkSection nonEmptyBlockCount S
+ // common/src/main/resources/META-INF/accesstransformer.cfg
++public net.minecraft.world.level.chunk.LevelChunkSection nonEmptyBlockCount
+ // AirSeekTest.theSearchReadsEachPositionOnce: the reads stay single and inside the shell
+-        assertEquals(18 * 18 * (area.getYSpan() + 2), read.size());
++        assertTrue(read.size() <= 18 * 18 * (area.getYSpan() + 2));
 ```
 
-In `AirSeekTest.theSearchReadsEachPositionOnce` the last line becomes `assertTrue(read.size() <= 18 * 18 * (area.getYSpan() + 2))`. All other tests stay.
+All other tests stay. The GameTests `aVeinThatSeeksAirTouchesAirAndKeepsItsSize` and `aVeinSeeksAirOnlyInItsOwnBiomeGroup` run through this method on real chunks: the first one fails when it wrongly skips a section with a cave. For BH.1 add one count: the fossils and amber of a fixed seed are the same before and after (`FossilWorldCountClientGameTest` counts them already).
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/worldgen/AirSeek.java
@@ -1208,6 +1356,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
@@ -1253,11 +1402,20 @@ public final class AirSeek {
 
         /**
          * Whether a chunk section can hold cave air. False skips it with no read of its blocks. The
-         * three numbers are section coordinates.
+         * three numbers are section coordinates. A wrong true costs time and changes no result.
          */
         default boolean mayHoldAir(int sectionX, int sectionY, int sectionZ) {
             return true;
         }
+    }
+
+    /**
+     * Whether a section holds any air, by the count of its blocks that vanilla keeps. Its palette
+     * cannot tell: a section begins as air, and the palette keeps that entry when stone has
+     * replaced every block.
+     */
+    static boolean holdsAir(LevelChunkSection section) {
+        return section.nonEmptyBlockCount < SectionPos.SECTION_BLOCK_COUNT;
     }
 
     /**
@@ -1380,8 +1538,7 @@ public final class AirSeek {
             long dy = (long) neighbor.getY() - origin.getY();
             long dz = (long) neighbor.getZ() - origin.getZ();
             long distance = dx * dx + dy * dy + dz * dz;
-            boolean isBetter =
-                    distance < nearest || distance == nearest && airIndex < bestAir;
+            boolean isBetter = distance < nearest || distance == nearest && airIndex < bestAir;
             if (isBetter && area.isInside(neighbor) && ground.isSite(neighbor)) {
                 best.set(neighbor);
                 nearest = distance;
@@ -1406,14 +1563,23 @@ public final class AirSeek {
 package net.dumbcode.projectnublar.worldgen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -1434,21 +1600,59 @@ class AirSeekOrderTest {
                             minY + random.nextInt(layers),
                             random.nextInt(16));
             var area = AirSeek.area(origin, minY, minY + layers - 1);
-            var caves = new Caves(caves(random, area));
-            assertEquals(
-                    fullScan(caves, area, origin),
-                    AirSeek.find(caves, area, origin),
-                    "round " + round);
+            var air = caves(random, area);
+            var caves = new Caves(air, true);
+            var site = fullScan(caves, area, origin);
+            assertEquals(site, AirSeek.find(caves, area, origin), "round " + round);
+            // A ground that cannot tell which sections are solid gives the same site.
+            assertEquals(site, AirSeek.find(new Caves(air, false), area, origin), "round " + round);
         }
     }
 
     @Test
-    void aSectionWithNoAirIsNotRead() {
+    void onlyTheSectionsWithAirAreRead() {
         var origin = new BlockPos(8, 8, 8);
         var area = AirSeek.area(origin, 0, 47);
-        var caves = new Caves(Set.of(new BlockPos(8, 40, 8)));
-        assertEquals(new BlockPos(8, 39, 8), AirSeek.find(caves, area, origin));
-        assertTrue(caves.reads <= 16 * 16 * 16, "it read " + caves.reads + " positions");
+        var air = new BlockPos(8, 40, 8);
+        var caves = new Caves(Set.of(air), true);
+        assertEquals(air.below(), AirSeek.find(caves, area, origin));
+        assertEquals(Set.of(SectionPos.of(air)), caves.readSections);
+
+        var solid = new Caves(Set.of(), true);
+        assertNull(AirSeek.find(solid, area, origin));
+        assertEquals(0, solid.reads, "solid rock costs no read");
+    }
+
+    /** Also when no section can be skipped: a cave beside the vein ends the search at once. */
+    @Test
+    void aNearCaveEndsTheSearch() {
+        var origin = new BlockPos(8, 24, 8);
+        var area = AirSeek.area(origin, 0, 47);
+        var air = origin.above(2);
+        var caves = new Caves(Set.of(air), false);
+        assertEquals(origin.above(), AirSeek.find(caves, area, origin));
+        assertTrue(
+                caves.reads < SectionPos.SECTION_BLOCK_COUNT,
+                "it read " + caves.reads + " positions");
+    }
+
+    @Test
+    void theCountOfASectionTellsSolidRockAndThePaletteDoesNot() {
+        TestBootstrap.ensure();
+        var blocks =
+                new PalettedContainer<>(
+                        Blocks.AIR.defaultBlockState(),
+                        Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
+        var section = new LevelChunkSection(blocks, null);
+        assertTrue(AirSeek.holdsAir(section));
+        for (int i = 0; i < SectionPos.SECTION_BLOCK_COUNT; i++) {
+            section.setBlockState(
+                    i & 15, i >> 8, i >> 4 & 15, Blocks.STONE.defaultBlockState(), false);
+        }
+        assertFalse(AirSeek.holdsAir(section));
+        assertTrue(section.maybeHas(BlockState::isAir), "the palette can tell now: use it");
+        section.setBlockState(3, 4, 5, Blocks.AIR.defaultBlockState(), false);
+        assertTrue(AirSeek.holdsAir(section));
     }
 
     private static Set<BlockPos> caves(Random random, BoundingBox area) {
@@ -1500,11 +1704,17 @@ class AirSeekOrderTest {
 
     private static final class Caves implements AirSeek.Ground {
         private final Set<BlockPos> air;
+        private final boolean knowsSolidRock;
         private final Set<SectionPos> sections = new HashSet<>();
+        private final Set<SectionPos> readSections = new HashSet<>();
         private int reads;
 
-        Caves(Set<BlockPos> air) {
+        /**
+         * @param knowsSolidRock whether it can tell that a section holds no air
+         */
+        Caves(Set<BlockPos> air, boolean knowsSolidRock) {
             this.air = air;
+            this.knowsSolidRock = knowsSolidRock;
             for (var pos : air) {
                 sections.add(SectionPos.of(pos));
             }
@@ -1513,6 +1723,7 @@ class AirSeekOrderTest {
         @Override
         public boolean isCaveAir(BlockPos pos) {
             reads++;
+            readSections.add(SectionPos.of(pos));
             return air.contains(pos);
         }
 
@@ -1524,7 +1735,8 @@ class AirSeekOrderTest {
 
         @Override
         public boolean mayHoldAir(int sectionX, int sectionY, int sectionZ) {
-            return sections.contains(SectionPos.of(sectionX, sectionY, sectionZ));
+            return !knowsSolidRock
+                    || sections.contains(SectionPos.of(sectionX, sectionY, sectionZ));
         }
     }
 }
@@ -1534,13 +1746,22 @@ class AirSeekOrderTest {
 
 ## MV6. Fossil formations: some land is rich in one animal
 
+**Idea, in no package.**
+
+**Open faults (Codex, confirmed):**
+- Nine cells are not always enough. Near a corner of a cell the centre of a cell two steps away can be the nearest one, so a small wedge of land gets the wrong formation. 25 cells are right, or 9 cells with centres kept away from the cell edges.
+- The number of the period is missing in the call: `pick` must get `FossilFormation.numberFor(formation, period)`. Without it the favoured species of two periods hang together.
+- With the strength at 1, `FossilFormation.at` still runs. Ask the strength first, and skip all of it.
+- `VeinPick.roll` has callers and tests with the present parameters. Keep that method and add a second one.
+- The test walks one line. Compare a field of places near cell corners with a search of 25 cells.
+
 **What the player sees.** One valley gives mostly Triceratops fossils, the next hills mostly Tyrannosaurus. A player who needs one species looks for its land, marks it on his map and comes back. Two players on a server find different animals and have a reason to trade.
 
 **Why it beats the plan.** Today each vein picks a species of its period with equal chance (D542), so all land of one biome group is the same and more digging in any place gives the same mix. Digsites (F4.1) are single places; this makes the ordinary ores a reason to travel.
 
 **Lead decision:** D542 says equal chance. Until he answers, the strength is 1 and nothing changes: with 1 the pick draws the same random number as today, so seeds keep their fossils.
 
-**Package:** F1.1. **Rows:** XA102, CB53, CB70, CB82.
+**Would belong to:** F1.1. **Rows:** XA102, CB53, CB70, CB82.
 
 **State.** None: the formation of a place comes from the world seed and the position. Nothing is saved, and a changed species list only changes land that is not generated yet.
 
@@ -1721,171 +1942,19 @@ class FossilFormationTest {
 
 ---
 
-## MV7. A herd on one hill reads the ground once
+## MV7. One ground table for a herd: not worth building
 
-**What the player sees.** A herd on a slope keeps its feet on the ground at the same frame rate as on flat land.
-
-**Why it beats the plan.** F2.9 reads 5 points of ground per foot (D381) for each animal near the camera. 20 Triceratops that graze together read the same block columns again and again. Alex's Caves Revitalized keeps the last answer per foot; one shared table does the same for all animals, needs no object per foot and also knows flat ground.
-
-**Package:** F2.9. **Rows:** CB170, CB173, XA163.
-
-**State.** Client only: one table of 4,096 places, about 64 KB, for the level of the client. Cleared when the level changes.
-
-**Rule.** The table keeps the collision shapes of a column, not one height. So each of the 5 points of a foot (D381) still gets its own exact height, also on the two halves of a stair. The key is the column and a height band of 4 blocks, so a bridge and the ground under it have two answers. An answer holds for 10 ticks (start value): a broken block under a foot is seen after half a second at most. Two columns that share a place in the table only cost one more read.
-
-**Cost at 100 animals.** 20 near animals with 4 feet and 5 points: 400 look-ups per solve. The table turns most of the block reads into one array read. The real share must be measured in BH.1 with a herd of 20 on a slope.
-
-**Called from.** The ground sampler of F2.9 (`sample(level, x, z, nearY)`), in place of its direct block reads; `clear()` from the client's level change.
-
-```java
-// file: common/src/main/java/net/dumbcode/projectnublar/client/renderer/detail/GroundTable.java
-package net.dumbcode.projectnublar.client.renderer.detail;
-
-import java.util.Arrays;
-
-/**
- * The ground that the feet of all near animals asked for in the last ticks. Animals on the same
- * ground share one read of its blocks. Client thread only.
- *
- * @param <T> what a column holds: the collision shapes near one height, from which each point of a
- *     foot takes its own exact height
- */
-public final class GroundTable<T> {
-    /** How long an answer holds, in ticks (start value). */
-    static final int LIFE_TICKS = 10;
-
-    private static final int PLACES = 4096;
-    private static final int BAND_SHIFT = 2;
-    private static final long NO_KEY = Long.MIN_VALUE;
-
-    private final long[] keys = new long[PLACES];
-    private final long[] ticks = new long[PLACES];
-    private final Object[] grounds = new Object[PLACES];
-
-    /** Creates an empty table. */
-    public GroundTable() {
-        clear();
-    }
-
-    /**
-     * Reads the ground from the blocks of the level.
-     *
-     * @param <T> what a column holds
-     */
-    @FunctionalInterface
-    public interface Reader<T> {
-        /**
-         * Returns the ground in one column.
-         *
-         * @param x the block column along x
-         * @param z the block column along z
-         * @param nearY the height near which the foot is, in whole blocks
-         */
-        T read(int x, int z, int nearY);
-    }
-
-    /**
-     * Returns the ground in a column, from the table when it is there.
-     *
-     * @param x the block column along x
-     * @param z the block column along z
-     * @param nearY the height near which the foot is, in whole blocks
-     * @param tick the client tick
-     * @param reader reads the blocks when the table has no answer
-     */
-    @SuppressWarnings("unchecked") // Only this method writes the array, and it writes a T.
-    public T ground(int x, int z, int nearY, long tick, Reader<T> reader) {
-        long key = key(x, z, nearY >> BAND_SHIFT);
-        int place = place(key);
-        if (this.keys[place] != key || tick - this.ticks[place] >= LIFE_TICKS) {
-            this.grounds[place] = reader.read(x, z, nearY);
-            this.keys[place] = key;
-            this.ticks[place] = tick;
-        }
-        return (T) this.grounds[place];
-    }
-
-    /** Forgets every answer. Call it when the client gets another level. */
-    public void clear() {
-        Arrays.fill(this.keys, NO_KEY);
-        Arrays.fill(this.grounds, null);
-    }
-
-    /** 26 bits for each column and 12 for the height band: no two columns of a world are equal. */
-    private static long key(int x, int z, int band) {
-        return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | band & 0xFFFL;
-    }
-
-    private static int place(long key) {
-        long mixed = key * 0x9E3779B97F4A7C15L;
-        return (int) (mixed >>> 52);
-    }
-}
-```
-
-```java
-// file: common/src/test/java/net/dumbcode/projectnublar/client/renderer/detail/GroundTableTest.java
-package net.dumbcode.projectnublar.client.renderer.detail;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import org.junit.jupiter.api.Test;
-
-class GroundTableTest {
-    private int reads;
-
-    private Double slope(int x, int z, int nearY) {
-        this.reads++;
-        return 64 + x * 0.5 + z * 0.25;
-    }
-
-    @Test
-    void aHerdOnTheSameGroundReadsItOnce() {
-        GroundTable<Double> table = new GroundTable<>();
-        for (int animal = 0; animal < 20; animal++) {
-            assertEquals(69, table.ground(8, 4, 64, 100, this::slope));
-        }
-        assertEquals(1, this.reads);
-    }
-
-    @Test
-    void anAnswerIsReadAgainAfterItsTime() {
-        GroundTable<Double> table = new GroundTable<>();
-        table.ground(8, 4, 64, 100, this::slope);
-        table.ground(8, 4, 64, 109, this::slope);
-        assertEquals(1, this.reads);
-        table.ground(8, 4, 64, 110, this::slope);
-        assertEquals(2, this.reads);
-    }
-
-    @Test
-    void everyColumnGetsItsOwnAnswer() {
-        GroundTable<Double> table = new GroundTable<>();
-        for (int x = -60; x < 60; x++) {
-            for (int z = -60; z < 60; z++) {
-                assertEquals(
-                        64 + x * 0.5 + z * 0.25, table.ground(x, z, 64, 100, this::slope));
-            }
-        }
-    }
-
-    @Test
-    void aBridgeAndTheGroundUnderItHaveTwoAnswers() {
-        GroundTable<Double> table = new GroundTable<>();
-        assertEquals(80, table.ground(0, 0, 80, 100, (x, z, y) -> (double) y));
-        assertEquals(64, table.ground(0, 0, 64, 100, (x, z, y) -> (double) y));
-    }
-}
-```
+Alex's Caves Revitalized keeps the last ground answer per foot (CB170, CB173, XA163). One table for all animals looks like the next step: 20 Triceratops with four feet and five points (D381) ask 400 times per solve. It does not earn its place now, for three reasons. F2.9 already keeps the samples of each animal for 10 ticks and solves a still animal no more than that, so the table saves only the reads that two animals share, and animals that keep their spacing stand on different columns. A shared answer has to hold for every height, every species (leaves and powder snow carry one animal and not another) and moving blocks, so the simple table gives wrong floors. And it needs about 80 KB with no measured gain. When BH.1 shows the ground reads of F2.9 high in the profile of a herd on a slope, measure first how often two animals ask for one column in the same 10 ticks.
 
 ---
 
 ## MV8. No stop at a small bend in a lane
 
-**What the player sees.** A large dinosaur in a forest or a fenced lane goes on at nearly its full walk through a gentle bend. It stops and steps round only for a real corner. Today it stops at each bend above 15 degrees when the ground is tight and it has room to turn.
+**Lead decision:** the plan says "In tight ground a dinosaur stops, turns, then walks" (F2.2), and `TurnGateTest` holds that line at 15 degrees. This changes it, so it is not built until he answers.
 
-**Why it beats the plan.** `TurnGate.decide` uses one number, 15 degrees, for "stop" and for "go on". So a path with a 20 degree bend every few blocks makes it stop, turn and start again, and a heavy animal needs up to 30 ticks for each start. Two numbers end that.
+**What the player would see.** A large dinosaur in a forest or a fenced lane goes on at nearly its full walk through a gentle bend. It stops and steps round only for a real corner. Today it stops at each bend above 15 degrees when the ground is tight and it has room to turn.
+
+**Why it could beat the plan.** `TurnGate.decide` uses one number, 15 degrees, for "stop" and for "go on". So a path with a 20 degree bend every few blocks makes it stop, turn and start again, and a heavy animal needs up to 30 ticks for each start. Two numbers end that. The gain is small where a path follows the block grid: its corners are 45 degrees, and there the animal still stops.
 
 **Package:** F2.2. **Rows:** XA10, XA34.
 
@@ -1895,7 +1964,7 @@ class GroundTableTest {
 
 **Cost.** None.
 
-**Called from.** `TurnGate.decide`, in place of `if (hasRoom) return STEP_TURN`; `pass` gives `this.verdict == Verdict.STEP_TURN` as the new last argument. `BendBrake.isTurnOnTheSpot` must use the same `TurnPause.STOPS_FOR` in tight ground, else the animal brakes for a stop that does not come.
+**Called from.** `TurnGate.decide`, in place of `if (hasRoom) return STEP_TURN`; `pass` gives `this.verdict == Verdict.STEP_TURN` as the new last argument. `BendBrake.isTurnOnTheSpot` (it reads `HerdMoveControl.TURN_DEGREES`) must use the same `TurnPause.STOPS_FOR`, else the animal brakes for a stop that does not come. `TurnGateTest.inTightGroundWithRoomItStepsThroughTheTurn` moves from 15.1 to 35.1 degrees, with one new case each for a danger ahead and for an animal that already steps. An animal beside an edge keeps the present brake.
 
 ```text
 if (hasRoom) {
@@ -1973,7 +2042,7 @@ class TurnPauseTest {
 
 | Question | Recommended | Keep until answered |
 |---|---|---|
-| Does the turn of a heavy animal build up over 10 to 15 ticks in place of 5 (D965 has one rule for all)? | Yes. Hunting and running animals keep the quick turn | off |
-| How far away does a giant's step move water? | Answered 2026-12-28: 32 blocks. The first weak rings show at about 27, before the step sound (20 blocks) | 32 |
+| Does a large animal walk on through a bend of up to 35 degrees in a narrow lane, in place of a stop (F2.2)? | Yes. A real corner still stops it | it stops |
+| Does the turn of a heavy animal build up over 10 to 15 ticks in place of 5 (D965 has one rule for all)? | Later, with the feet of F2.9 | off |
 | May the pupils move now, by one texel, with no new art (D745 says they wait)? | Yes, within 16 blocks | off |
 | Shall land have a favoured fossil species (D542 says equal chance)? | Yes, 3 times as often, in pieces of about 256 blocks | off (strength 1) |

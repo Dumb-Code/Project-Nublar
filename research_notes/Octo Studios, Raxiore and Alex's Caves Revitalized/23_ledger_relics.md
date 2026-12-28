@@ -521,7 +521,7 @@ One line for each row of `05_relics_core.md` (LA1 to LA235) and `07_relics_items
 | LC274 | FAULT | Made an animal each second to heal it. Not in Nublar | The Edit preview keeps one animal: `PreviewSubject` | none |
 | LC275 | FAULT | Searched the bag in each frame. Not found | No bag scan in client code | none |
 | LC276 | FAULT | An item changed each tick. Not in Nublar | as LC271 | none |
-| LC277 | FAULT | Each hit searched all players' bags. Not in Nublar | `BodyHits.java` works on the animal only | none |
+| LC277 | FAULT | Each hit searched all players' bags. No bag search in Nublar, but each animal looks at each player of its dimension every tick, for a spectator, a fishing hook or a spin attack | `BodyHits.java:143` | Cheap checks; measure at 100 animals and many players before a change |
 | LC278 | FAULT | Movement state on an item. Not in Nublar | Entity data | none |
 | LC279 | FAULT | Read 130,000 blocks at one hit. Not found; large leaf work waits in a queue | 8 units per tick (BL 4656) | none |
 | LC280 | FAULT | Healed on both sides. Not in Nublar | Needs and regen run on the server: `DinoNeedsUtils.java` | none |

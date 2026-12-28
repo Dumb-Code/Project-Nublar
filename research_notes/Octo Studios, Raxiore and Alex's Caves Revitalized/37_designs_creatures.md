@@ -6,81 +6,127 @@ Source: `08_acr_creatures_ai.md` (Alex's Caves Revitalized). Ledger: `27_ledger_
 - **Checked:** all Java blocks were compiled and their tests run in a scratch copy of the mod. Nothing was run in the game. All start values need a playtest.
 - **Not here:** turning feel, tail motion and bite timing (other agents).
 - No design needs a new clip, a new texture or a new library.
+- **Ideas in no package:** G3, G4, G5 and G8. Their open faults stand under each heading.
 
 | | What the player gets | Package |
 | --- | --- | --- |
 | G1 | A Triceratops charge that you can beat with a step aside or a wall | F2.21, F2.7 |
 | G2 | A raptor leap that lands when its clip lands | F2.19 |
-| G3 | Egg raiders | F2.13, F2.22 |
-| G4 | Morning sun and noon shade | F2.12, F2.3 |
-| G5 | "Today it fancies chicken" | F2.23, R03 |
-| G6 | Animals find shade, an ambush or a nest place also in a crowded pen | F2.12, F2.19, F2.22 |
-| G7 | Far hunters cost a third of the path searches | F2.19 |
-| G8 | Dinosaurs listen to music | F2.18, F2.21, F4.3 |
+| G3 | Egg raiders | Idea (near F2.13, F2.22) |
+| G4 | Morning sun and noon shade | Idea (near F2.12, F2.3) |
+| G5 | "Today it fancies chicken" | Idea (near F2.23, R03) |
+| G6 | Animals find a nest place or an ambush also in a crowded pen | F2.22, F2.19 |
+| G7 | Far hunters ask for less than half of the path searches | F2.19 |
+| G8 | Dinosaurs listen to music | Idea (near F2.18, F2.21, F4.3) |
 
 ---
 
 ## G1. The Triceratops charge
 
-**What the player sees.** It turns to you, roars, lowers its head (`ramwindup`, 2 s) and runs. For most of the wind-up it still follows you. In the last 0.4 s its heading locks. Now a step aside works, as late as 4 blocks before the horns, at a walk. It thunders past, runs on for some blocks, brakes and turns. If you stand in front of a wall and step aside, it hits the wall and stands dazed for 2 s.
+**What the player sees.** It roars, turns to you, lowers its head (`ramwindup`, 2 s) and runs. For most of the wind-up it still follows you. In the last 0.4 s its heading locks. Now a step aside works, as late as 4 blocks before the horns, at a walk. It hurts you when its horns touch you, and only then: beside its frill or behind a wall you are safe. If it misses, it thunders past, runs on for at most 10 blocks, brakes and turns. If you stand in front of a wall and step aside, it hits the wall and stands dazed for 2 s.
 
-**Why it beats the plan.** The plan (F2.21, backlog line 8045) has the 6-block start, the 2 degrees per tick, the overshoot and the daze. This design changes three things:
+Sometimes it only bluffs (D528): it runs at you, stops short and roars again. A bluff hurts nobody and breaks nothing.
 
-1. **No path search in the run.** The plan refreshes the path every 4 to 8 ticks for 7 to 9 s, up to 45 searches per charge. With 2 degrees per tick the animal cannot follow most of those paths. Here the run follows its heading: 0 searches.
+**What the plan has, and what is new.** The plan (F2.21, backlog lines 8045 and 8046) has the 6-block start, the 2 degrees per tick, the hit at the touch of the horns (D992), the overshoot, the bluff and the daze. New here:
+
+1. **No path search in the run.** The plan refreshes the path every 4 to 8 ticks for 7 to 9 s. That is 17 to 45 searches in a full run, and fewer in a short one. With 2 degrees per tick the animal cannot follow most of those paths. Here the run follows its heading: 0 searches.
 2. **A clear wall test.** Two moves in a row that touch a block and get less than 20 % of the wanted way ahead. A shoulder that brushes a tree does not daze it.
 3. **The charge is a move operation**, like the reverse and the jump that are built. So herd steering, path walking and the stuck ladder stay out of the way with no new flags.
 
-**A fault in the numbers of the plan.** The Triceratops runs 4.0 blocks per second (`species/triceratops.json:83`). A player walks 4.3 and sprints 5.6 (both numbers are in D969). A charge at the plain run never reaches a player who just walks away. D969 changed the hunters for this reason, not the Triceratops. See decision G1-a.
+**The speed (lead, 2026-12-28): 6.4 blocks per second.** The Triceratops runs 4.0 (`species/triceratops.json:83`). A player walks 4.3 and sprints 5.6 (D969). A charge at the plain run never reaches a player who just walks away.
 
 **Rows:** CA95, CA98 to CA104, CA112, CA118, CA302.
+
+**The horns.** The plan lets the bake make a contact box round the horns for the ram (backlog line 5289). `HornBox` is that box, and it turns with the animal. Measured on the in-game model in the clip `ram`, over all ticks, for an adult, in blocks from the middle of its feet:
+
+| | Horns | For comparison |
+| --- | --- | --- |
+| Ahead | 2.04 to 3.85 | the movement box ends at 0.73, `nose_reach` in the rest pose is 3.46 |
+| To each side | 0.57 | the frill reaches 1.26 |
+| Height | 0.55 to 2.32 | the frill reaches 3.51 |
+
+Until the bake exists these five numbers are the start values. Each tick of the run tests the way of this box since the last tick. The movement box stops at a wall, but the horns are drawn up to 3 blocks through it. So a line from the chest to the touched body must be free of solid blocks, or there is no hit.
 
 **State**
 
 | Value | Kind |
 | --- | --- |
-| Phase, heading, speed, struck bodies | Server only, not saved. A reload ends the charge |
+| The run: phase, heading, speed, way, start, the last seen place of the target, the struck bodies by UUID (`ChargeMove.Saved`) | Server only. Saved while it runs, brakes or stands dazed, so no body is hit twice after a reload (D992) |
+| An animal that aims or winds up | Not saved. It has struck nobody and starts anew |
 | Charge cooldown (game time of its end) | Saved with the attack cooldowns of F2.7 |
-| Clip | Synced as the one-shot of F2.5: WARN = `ramwindup`, RUN = `ram`, STUN = `headshake` |
+| Clip | The synced pose state of F2.5: clip, start tick and loop flag, set at each change of the phase |
 
-D992 asks to save which bodies were hit. With a charge that ends on a reload this is not needed.
+| Phase | Clip |
+| --- | --- |
+| WARN | `ramwindup`, 40 ticks |
+| RUN | `ram` as a loop: it lasts 0.958 s and the run up to 8 s. A bluff loops the run clip |
+| STUN | `headshake`. It lasts 60 ticks and the daze 40, so it blends out at tick 40 |
 
-**Steps per tick:** `ChargeMove.motion` asks if the ground at the braking distance is safe, then `ChargeRun.tick` gives phase, heading and speed. `Dinosaur.travel` moves the body. `ChargeMove.afterMove` hits what the front touches and gives the real move to `ChargeRun.afterMove`.
+After a reload the run goes on, but with no target: it runs straight to the place where it saw the target last, and past it.
+
+**Steps per tick:** `ChargeMove.motion` notes where the target is while the animal sees it, and asks if the ground ahead is safe. `ChargeRun.tick` gives phase, wanted heading and speed. The body turns by its own eased turn (`Dinosaur.setYRot`), and the run and the horns take the heading that the body has then. So the drawn animal, its move and its hit all point the same way. `Dinosaur.travel` moves the body. `ChargeMove.afterMove` hits what the horns touched and gives the real move to `ChargeRun.afterMove`.
+
+**Safe ground** (`ChargeWay`): three lines, before each front foot and the middle, as far as one more tick and the braking go (2.4 blocks at full speed). Fire, lava, powder snow, a fence with power and a drop deeper than the animal's own limit (`getMaxFallDistance`, 3 to 6 blocks) make it brake. A drop of 2 blocks, a dead fence and a wall do not. Unloaded land ahead makes it brake too.
 
 | Config key (`ai.charge.*`) | Start | Source |
 | --- | --- | --- |
-| `speed_factor` | 1.6 (6.4 blocks per second) | guess, decision G1-a |
-| `steer_deg_per_tick` | 2 | plan, audit 143. The mod has 2.5 |
+| `speed_factor` | 1.6 (6.4 blocks per second) | lead, 2026-12-28. A bluff uses it too (start value) |
+| `steer_deg_per_tick` | 2 | plan, audit 143 |
 | cone | 45 degrees | CA99 |
-| no steer inside | 3 blocks from the tips of the horns | the plan has 2 (audit 143). At 6.4 blocks per second a player who walks aside at 4 blocks is then still hit; with 3 he is missed by 0.4 blocks, which is the plan's own test. The horns reach 3.46 blocks ahead of the middle of an adult (`nose_reach`, `species/triceratops.json`), so a distance from the middle would come too late |
+| no steer inside | 3 blocks before the tips of the horns | lead, 2026-12-28. A player who walks aside when the horns are 4 blocks away is missed by about 1 block (calculated) |
 | aim | 15 degrees or 15 ticks | plan |
 | heading lock | 8 ticks before the run | guess |
 | `longest_run_ticks` | 160 | plan (7 to 9 s) |
-| `overshoot_blocks` | 10 | plan, audit 234 |
+| `overshoot_blocks` | 10, and the braking after it | plan, audit 234. A run that has passed its target never turns to it again |
 | wall | 2 moves below 20 % | CA102 |
 | `stun_ticks` | 40 | plan, audit 767 |
 | cooldown | 400 ticks | CA103 |
+| bluff | the horns stop `attack_reach` + 2 blocks before the target | plan, D528 |
 
-**Cost at 100 animals.** Only a charging animal costs anything: one look at the ground under its footprint and one entity search per tick. Ten charges at once are below the cost of one long path search per tick (estimate, not measured).
+**Cost at 100 animals.** Only a charging animal costs anything: per tick one look ahead (90 block reads on flat ground, counted in a test), one line of sight, one entity search in the box of the horns, and one block line per body in it. The gain against the path searches is not measured.
 
 **Where it is called**
 
 - `MoveOperation`: add `CHARGE`. `BodyOperations.isOpen`: `case REVERSE, CHARGE, POUNCE -> true`.
-- `Dinosaur.setCharging` becomes public, and `ChargeFlag` goes (its own comment says so). `BodyBreaks` then breaks logs, and `BodyFit` and `BlockFilter` read `isCharging()` as they do now.
-- The Triceratops attack behaviour of F2.21 calls `ChargeMove.tryStart(...)` when the target is 6 blocks or more away and in sight. It keeps running while `phase()` is not `DONE` (own `shouldKeepRunning`, `noTimeout`). Its `stop` calls `cancel()`.
-- `noseBlocks` is `nose_reach` of the species data × the size ratio, so the hit comes when the horns touch (D992) and not 2 blocks later.
-- CO6 (`36_designs_combat.md`) needs the place where the run began: `ChargeMove` keeps it when the phase turns to RUN.
-- `Strike` is the attack of F2.7 with the ram's damage and push. It spares the herd and the young (audit 198).
+- `Dinosaur.setCharging` becomes public, and `ChargeFlag` goes (its own comment says so). The six calls `ChargeFlag.setForTest(x, true)` in `LeafBreakGameTests` become `x.setCharging(true)`, and its import goes. `BodyBreaks` then breaks logs, and `BodyFit` and `BlockFilter` read `isCharging()` as they do now. A bluff never sets it.
+- Stamina: a move operation gives no forward input, so today it would cost none. `HerdMoveControl.isSelfPropelled` gets this at its top, for the charge and for the leap of G2:
+
+```diff
+     public boolean isSelfPropelled() {
++        MoveOperation owner = moveOperation();
++        if (owner == MoveOperation.CHARGE || owner == MoveOperation.POUNCE) {
++            Vec3 moved = this.mob.getDeltaMovement();
++            return GroundSpeed.moving(moved.x, moved.z);
++        }
+         boolean intends = this.mob.getNavigation().isInProgress() || hasWanted() || isSteering()
+```
+
+- The Triceratops attack behaviour of F2.21 calls `ChargeMove.tryStart(animal, target, spec)` when the target is 6 blocks or more away and in sight. It keeps running while `phase()` is not `DONE` (own `shouldKeepRunning`, `noTimeout`). Its `stop` calls `cancel()`. With a null answer, as under a strong slowness effect, it picks another attack.
+- `Spec.bluffStopBlocks` is 0 for the ram and `attack_reach` + 2 for a bluff. A bluff has no wind-up: the warning display ran before it.
+- `Strike` is the attack of F2.7 with the ram's damage and push. It spares the herd and the young (audit 198). A shield that stops the hit counts as a hit: the body is noted first.
+- The run-up for CO6 (`36_designs_combat.md`): `Strike.hit` gets the charge. `runStart()` is where the run began, `blocksRun()` the way really run, `speed()` and `topSpeed()` the speed at the touch and the full speed of this charge.
+- Save (F2.21), with the running charge in one field of the animal. On the first server tick after the load it calls `ChargeMove.resume`:
+
+```text
+save:  output.storeNullable("charge", ChargeMove.Saved.CODEC, charge == null ? null : charge.saved());
+load:  this.savedCharge = input.read("charge", ChargeMove.Saved.CODEC).orElse(null);
+```
+
+- What takes the body away ends the charge with `stop(animal)`: the tranquilizer sleep (C2, `33_designs_systems.md`) and death. A sleeper runs no control tick, so the charge would go on when it wakes.
 - R05: the second press of the attack key calls `cancel()`.
-- A bluff (D528) uses the same class with a limit: `cancel()` at `attack_reach` + 2 blocks.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/ChargeRun.java
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.util.StringRepresentable;
+
 /**
- * The course of one charge, from the first look at the target to the end of the run. It knows no
- * level and no entity: the caller gives it the way to the target and what the last move did, and
- * reads the heading and the speed of the next move. One object is one charge.
+ * The course of one charge or bluff, from the first look at the target to the end of the run. It
+ * knows no level and no entity: the caller gives it the way to the target and what the last move
+ * did, and reads the heading and the speed of the next move. One object is one charge.
  *
  * <p>The run searches no path. It follows its heading, which it bends a little toward a target that
  * is still in front of it. So a step aside in the last moment beats the charge. Angles are in
@@ -88,19 +134,30 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  */
 public final class ChargeRun {
     /** What the animal does now. */
-    public enum Phase {
+    public enum Phase implements StringRepresentable {
         /** It stands and turns to the target. */
-        AIM,
-        /** It stands and warns. It still follows the target, until its heading locks. */
-        WARN,
+        AIM("aim"),
+        /** It stands and lowers its head. It still follows the target, until its heading locks. */
+        WARN("warn"),
         /** It runs. */
-        RUN,
-        /** It slows down: it missed, the way is not safe, or it was called off. */
-        BRAKE,
+        RUN("run"),
+        /** It slows down: it missed, it bluffed, the way is not safe, or it was called off. */
+        BRAKE("brake"),
         /** It ran into a wall and stands dazed. */
-        STUN,
+        STUN("stun"),
         /** The charge is over. */
-        DONE
+        DONE("done");
+
+        private final String id;
+
+        Phase(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return this.id;
+        }
     }
 
     /**
@@ -111,9 +168,10 @@ public final class ChargeRun {
      * @param brakeTicks the ticks from that speed to standing, 1 or more
      * @param longestRunTicks the ticks after which a run ends
      * @param steerDegrees the most that a run bends in one tick
-     * @param overshootBlocks how far it runs on after the target is beside or behind it
+     * @param overshootBlocks how far it runs on after it has passed the target
      * @param stunTicks how long a run into a wall dazes it
      * @param noseBlocks how far the tips of the horns are in front of its middle
+     * @param bluffStopBlocks 0 for a charge; for a bluff, how far before the target its horns stop
      */
     public record Rules(
             double topSpeed,
@@ -123,13 +181,72 @@ public final class ChargeRun {
             double steerDegrees,
             double overshootBlocks,
             int stunTicks,
-            double noseBlocks) {
-        /** Checks the values. */
+            double noseBlocks,
+            double bluffStopBlocks) {
+        /**
+         * Checks the values.
+         *
+         * @throws IllegalArgumentException if the speed is not above 0 or a time is below 1 tick
+         */
         public Rules {
             if (!(topSpeed > 0) || rampTicks < 1 || brakeTicks < 1) {
-                throw new IllegalArgumentException("a charge needs a speed and ticks to reach it");
+                throw new IllegalArgumentException(
+                        "no charge: " + topSpeed + ", " + rampTicks + ", " + brakeTicks);
             }
         }
+
+        /** Returns whether the animal only bluffs: it gives no warning and stops short. */
+        public boolean isBluff() {
+            return this.bluffStopBlocks > 0;
+        }
+    }
+
+    /**
+     * How far a charge has come, for the save.
+     *
+     * @param phase what the animal does
+     * @param phaseTicks since when, in ticks
+     * @param heading where the body points, in degrees
+     * @param speed its speed, in blocks per tick
+     * @param blocksRun how far it has run, with no braking
+     * @param isMissed whether it has passed the target
+     * @param blocksPast how far it has run since then
+     */
+    public record State(
+            Phase phase,
+            int phaseTicks,
+            double heading,
+            double speed,
+            double blocksRun,
+            boolean isMissed,
+            double blocksPast) {
+        /** The form in a save. */
+        public static final Codec<State> CODEC =
+                RecordCodecBuilder.create(
+                        instance ->
+                                instance.group(
+                                                StringRepresentable.fromEnum(Phase::values)
+                                                        .fieldOf("phase")
+                                                        .forGetter(State::phase),
+                                                Codec.INT
+                                                        .fieldOf("phase_ticks")
+                                                        .forGetter(State::phaseTicks),
+                                                Codec.DOUBLE
+                                                        .fieldOf("heading")
+                                                        .forGetter(State::heading),
+                                                Codec.DOUBLE
+                                                        .fieldOf("speed")
+                                                        .forGetter(State::speed),
+                                                Codec.DOUBLE
+                                                        .fieldOf("blocks_run")
+                                                        .forGetter(State::blocksRun),
+                                                Codec.BOOL
+                                                        .fieldOf("missed")
+                                                        .forGetter(State::isMissed),
+                                                Codec.DOUBLE
+                                                        .fieldOf("blocks_past")
+                                                        .forGetter(State::blocksPast))
+                                        .apply(instance, State::new));
     }
 
     /** The aim ends when the target is this near to straight ahead, in degrees. */
@@ -156,9 +273,6 @@ public final class ChargeRun {
     /** So many stopped moves in a row are a wall. One is a shoulder that brushes a tree. */
     static final int WALL_MOVES = 2;
 
-    /** Slower than this share of its top speed, a wall only ends the run. */
-    static final double STUN_SHARE = 0.5;
-
     private static final double FULL_TURN = 360;
     private static final double HALF_TURN = 180;
 
@@ -166,8 +280,11 @@ public final class ChargeRun {
     private Phase phase = Phase.AIM;
     private int phaseTicks;
     private double heading;
+    private double wantedHeading;
     private double speed;
-    private double blocksPastTarget;
+    private double blocksRun;
+    private boolean isMissed;
+    private double blocksPast;
     private int stoppedMoves;
 
     /**
@@ -179,22 +296,52 @@ public final class ChargeRun {
     public ChargeRun(Rules rules, double bodyDegrees) {
         this.rules = rules;
         this.heading = bodyDegrees;
+        this.wantedHeading = bodyDegrees;
     }
 
     /**
-     * Goes on by one tick. Call it before the move of the tick.
+     * Goes on with a charge from a save.
+     *
+     * @param rules the values
+     * @param state how far it had come
+     */
+    public ChargeRun(Rules rules, State state) {
+        this(rules, state.heading());
+        this.phase = state.phase();
+        this.phaseTicks = state.phaseTicks();
+        this.speed = state.speed();
+        this.blocksRun = state.blocksRun();
+        this.isMissed = state.isMissed();
+        this.blocksPast = state.blocksPast();
+    }
+
+    /** Returns how far the charge has come, for the save. */
+    public State state() {
+        return new State(
+                this.phase,
+                this.phaseTicks,
+                this.heading,
+                this.speed,
+                this.blocksRun,
+                this.isMissed,
+                this.blocksPast);
+    }
+
+    /**
+     * Goes on by one tick. Call it before the move of the tick, then turn the body toward {@link
+     * #wantedDegrees} and tell {@link #turnedTo} where it points.
      *
      * @param toTargetX the way from the animal to the target along x
      * @param toTargetZ the way from the animal to the target along z
-     * @param turnDegrees the most that this animal turns on the spot in one tick
      * @param isWaySafe whether the ground ahead holds the animal and has no danger
      * @return the phase of this tick
      */
-    public Phase tick(double toTargetX, double toTargetZ, double turnDegrees, boolean isWaySafe) {
+    public Phase tick(double toTargetX, double toTargetZ, boolean isWaySafe) {
         this.phaseTicks++;
+        this.wantedHeading = this.heading;
         switch (this.phase) {
-            case AIM -> this.aim(degreesTo(toTargetX, toTargetZ), turnDegrees);
-            case WARN -> this.warn(degreesTo(toTargetX, toTargetZ), turnDegrees);
+            case AIM -> this.aim(degreesTo(toTargetX, toTargetZ));
+            case WARN -> this.warn(degreesTo(toTargetX, toTargetZ));
             case RUN -> this.run(toTargetX, toTargetZ, isWaySafe);
             case BRAKE -> this.brake();
             case STUN -> {
@@ -205,6 +352,19 @@ public final class ChargeRun {
             case DONE -> { }
         }
         return this.phase;
+    }
+
+    /** Returns where the body has to turn in this tick, in degrees. */
+    public double wantedDegrees() {
+        return this.wantedHeading;
+    }
+
+    /**
+     * Takes the direction in which the body really points after its turn of this tick. The move and
+     * the horns follow this one, so what a player sees is what hits.
+     */
+    public void turnedTo(double degrees) {
+        this.heading = degrees;
     }
 
     /**
@@ -219,14 +379,13 @@ public final class ChargeRun {
             return;
         }
         double ahead = movedX * this.directionX() + movedZ * this.directionZ();
+        this.blocksRun += Math.max(0, ahead);
         boolean isStopped = touchedBlock && ahead < this.speed * STOPPED_SHARE;
         this.stoppedMoves = isStopped ? this.stoppedMoves + 1 : 0;
-        if (this.stoppedMoves < WALL_MOVES) {
-            return;
+        if (this.stoppedMoves >= WALL_MOVES) {
+            this.speed = 0;
+            this.enter(this.rules.isBluff() ? Phase.DONE : Phase.STUN);
         }
-        boolean isHard = this.speed >= this.rules.topSpeed() * STUN_SHARE;
-        this.speed = 0;
-        this.enter(isHard && this.rules.stunTicks() > 0 ? Phase.STUN : Phase.DONE);
     }
 
     /** Calls the charge off: a run brakes, and an animal that still stands does nothing more. */
@@ -236,6 +395,12 @@ public final class ChargeRun {
         } else if (this.phase == Phase.AIM || this.phase == Phase.WARN) {
             this.enter(Phase.DONE);
         }
+    }
+
+    /** Ends the charge now, with no braking. */
+    public void end() {
+        this.speed = 0;
+        this.enter(Phase.DONE);
     }
 
     /** Returns what the animal does now. */
@@ -253,6 +418,16 @@ public final class ChargeRun {
         return this.speed;
     }
 
+    /** Returns the full speed of this charge, in blocks per tick. */
+    public double topSpeed() {
+        return this.rules.topSpeed();
+    }
+
+    /** Returns how far the animal has really run in this charge, in blocks, with no braking. */
+    public double blocksRun() {
+        return this.blocksRun;
+    }
+
     /** Returns the part of a step of one block along the heading that goes along x. */
     public double directionX() {
         return -Math.sin(Math.toRadians(this.heading));
@@ -263,23 +438,29 @@ public final class ChargeRun {
         return Math.cos(Math.toRadians(this.heading));
     }
 
-    /** Returns the blocks that the animal needs to stand again from its speed now. */
-    public double brakingBlocks() {
-        double perTick = this.rules.topSpeed() / this.rules.brakeTicks();
-        return this.speed * this.speed / (2 * perTick);
+    /** Returns how far the animal still goes when it runs one more tick and then brakes. */
+    public double stoppingBlocks() {
+        double next = this.nextSpeed();
+        double lostPerTick = this.rules.topSpeed() / this.rules.brakeTicks();
+        return next + next * next / (2 * lostPerTick);
     }
 
-    private void aim(double wanted, double turnDegrees) {
-        this.heading += limit(offset(this.heading, wanted), turnDegrees);
-        boolean isAimed = Math.abs(offset(this.heading, wanted)) <= AIMED_DEGREES;
-        if (isAimed || this.phaseTicks >= LONGEST_AIM_TICKS) {
-            this.enter(Phase.WARN);
+    private double nextSpeed() {
+        double gain = this.rules.topSpeed() / this.rules.rampTicks();
+        return Math.min(this.rules.topSpeed(), this.speed + gain);
+    }
+
+    private void aim(double target) {
+        boolean isAimed = Math.abs(offset(this.heading, target)) <= AIMED_DEGREES;
+        if (isAimed || this.phaseTicks > LONGEST_AIM_TICKS) {
+            this.enter(this.rules.isBluff() ? Phase.RUN : Phase.WARN);
         }
+        this.wantedHeading = target;
     }
 
-    private void warn(double wanted, double turnDegrees) {
+    private void warn(double target) {
         if (this.phaseTicks <= WARN_TICKS - LOCK_TICKS) {
-            this.heading += limit(offset(this.heading, wanted), turnDegrees);
+            this.wantedHeading = target;
         }
         if (this.phaseTicks >= WARN_TICKS) {
             this.enter(Phase.RUN);
@@ -288,29 +469,34 @@ public final class ChargeRun {
 
     private void run(double toTargetX, double toTargetZ, boolean isWaySafe) {
         double ahead = toTargetX * this.directionX() + toTargetZ * this.directionZ();
-        // Counted from the last tick in which the target was in front.
-        this.blocksPastTarget = ahead > 0 ? 0 : this.blocksPastTarget + this.speed;
+        // A run that has passed its target never turns to it again.
+        this.isMissed |= ahead <= 0;
+        if (this.isMissed) {
+            this.blocksPast += this.speed;
+        }
+        double hornsToTarget = ahead - this.rules.noseBlocks();
+        boolean isBluffOver =
+                this.rules.isBluff()
+                        && hornsToTarget - this.rules.bluffStopBlocks() < this.stoppingBlocks();
         if (!isWaySafe
+                || isBluffOver
                 || this.phaseTicks > this.rules.longestRunTicks()
-                || this.blocksPastTarget > this.rules.overshootBlocks()) {
+                || this.blocksPast > this.rules.overshootBlocks()) {
             this.enter(Phase.BRAKE);
             this.brake();
             return;
         }
-        double fromHorns = Math.hypot(toTargetX, toTargetZ) - this.rules.noseBlocks();
         double side = offset(this.heading, degreesTo(toTargetX, toTargetZ));
-        if (fromHorns > STRAIGHT_BLOCKS && Math.abs(side) <= CONE_DEGREES) {
-            this.heading += limit(side, this.rules.steerDegrees());
+        if (!this.isMissed && hornsToTarget > STRAIGHT_BLOCKS && Math.abs(side) <= CONE_DEGREES) {
+            this.wantedHeading = this.heading + limit(side, this.rules.steerDegrees());
         }
-        double gain = this.rules.topSpeed() / this.rules.rampTicks();
-        this.speed = Math.min(this.rules.topSpeed(), this.speed + gain);
+        this.speed = this.nextSpeed();
     }
 
     private void brake() {
         this.speed -= this.rules.topSpeed() / this.rules.brakeTicks();
         if (this.speed <= 0) {
-            this.speed = 0;
-            this.enter(Phase.DONE);
+            this.end();
         }
     }
 
@@ -344,10 +530,15 @@ public final class ChargeRun {
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.JsonOps;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ChargeRun.Phase;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ChargeRun.Rules;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ChargeRun.State;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 /** One charge along south (z), with a target that the test moves. */
@@ -356,39 +547,95 @@ class ChargeRunTest {
     private static final double STEER = 2;
     private static final double TURN = 10;
     private static final double EXACT = 1.0E-9;
-    private static final double NOSE = 3.46;
-    private static final double HALF_WIDTHS = 1.45 + 0.3;
-    private static final Rules RULES = new Rules(TOP_SPEED, 20, 13, 160, STEER, 10, 40, NOSE);
+    private static final HornBox HORNS = new HornBox(2.04, 3.85, 0.57, 0.55, 2.32);
+    private static final double NOSE = HORNS.front();
+    private static final double BLUFF_STOP = 5;
+    private static final double WALK_STEP = 0.216;
+    private static final Rules RULES = rules(0);
+    private static final Rules BLUFF = rules(BLUFF_STOP);
+
+    private static Rules rules(double bluffStop) {
+        return new Rules(TOP_SPEED, 20, 13, 160, STEER, 10, 40, NOSE, bluffStop);
+    }
+
+    /** One tick of an animal that turns by at most {@link #TURN} degrees. */
+    private static Phase step(ChargeRun charge, double x, double z, boolean isWaySafe) {
+        Phase phase = charge.tick(x, z, isWaySafe);
+        double turn = charge.wantedDegrees() - charge.headingDegrees();
+        charge.turnedTo(charge.headingDegrees() + Math.clamp(turn, -TURN, TURN));
+        return phase;
+    }
 
     /** Aims and warns at a target straight ahead, and stops at the first tick of the run. */
-    private static ChargeRun running() {
-        ChargeRun charge = new ChargeRun(RULES, 0);
+    private static ChargeRun running(Rules rules) {
+        ChargeRun charge = new ChargeRun(rules, 0);
         for (int tick = 0; charge.phase() != Phase.RUN; tick++) {
             assertTrue(tick < 100, "the run starts");
-            charge.tick(0, 12, TURN, true);
+            step(charge, 0, 12, true);
         }
         return charge;
     }
 
+    /** An animal on open ground: where it is, and how its horns meet a player. */
+    private static final class Runner {
+        private final ChargeRun charge;
+        private Vec3 place = Vec3.ZERO;
+        private boolean isHit;
+
+        Runner(ChargeRun charge) {
+            this.charge = charge;
+        }
+
+        void goAt(Vec3 player) {
+            Vec3 way = player.subtract(this.place);
+            Phase phase = step(this.charge, way.x, way.z, true);
+            Vec3 direction =
+                    new Vec3(this.charge.directionX(), 0, this.charge.directionZ());
+            Vec3 before = this.place;
+            this.place = before.add(direction.scale(this.charge.speed()));
+            AABB body = new AABB(player, player).inflate(0.3, 0, 0.3).expandTowards(0, 1.8, 0);
+            this.isHit |=
+                    phase == Phase.RUN && HORNS.touches(body, before, this.place, direction);
+            Vec3 moved = this.place.subtract(before);
+            this.charge.afterMove(moved.x, moved.z, false);
+        }
+    }
+
     @Test
-    void theWarningLastsAsLongAsItsClip() {
+    void theWarningLastsAsLongAsItsClipAndABluffHasNone() {
         ChargeRun charge = new ChargeRun(RULES, 0);
         int ticks = 0;
         while (charge.phase() != Phase.RUN) {
-            charge.tick(0, 12, TURN, true);
+            step(charge, 0, 12, true);
             ticks++;
         }
         assertEquals(1 + ChargeRun.WARN_TICKS, ticks);
+        assertEquals(Phase.RUN, step(new ChargeRun(BLUFF, 0), 0, 12, true));
+    }
+
+    @Test
+    void itTurnsToATargetBehindItForFifteenTicksAtMost() {
+        ChargeRun charge = new ChargeRun(RULES, 0);
+        for (int tick = 0; tick < 6; tick++) {
+            assertEquals(Phase.AIM, step(charge, -12, 0, true));
+        }
+        assertEquals(60, charge.headingDegrees(), EXACT);
+        ChargeRun stuck = new ChargeRun(RULES, 0);
+        for (int tick = 0; tick < ChargeRun.LONGEST_AIM_TICKS; tick++) {
+            // Something holds the body: it never turns.
+            assertEquals(Phase.AIM, stuck.tick(-12, 0, true));
+        }
+        assertEquals(Phase.WARN, stuck.tick(-12, 0, true));
     }
 
     @Test
     void aTargetThatMovesAfterTheLockIsNotFollowed() {
         ChargeRun charge = new ChargeRun(RULES, 0);
         for (int tick = 0; tick < 1 + ChargeRun.WARN_TICKS - ChargeRun.LOCK_TICKS; tick++) {
-            charge.tick(0, 12, TURN, true);
+            step(charge, 0, 12, true);
         }
         for (int tick = 0; tick < ChargeRun.LOCK_TICKS; tick++) {
-            charge.tick(12, 0, TURN, true);
+            step(charge, 12, 0, true);
         }
         assertEquals(Phase.RUN, charge.phase());
         assertEquals(0, charge.headingDegrees(), EXACT);
@@ -396,72 +643,62 @@ class ChargeRunTest {
 
     @Test
     void aRunBendsByItsLimitAndNotTowardATargetAtItsSide() {
-        ChargeRun charge = running();
-        charge.tick(-5, 10, TURN, true);
+        ChargeRun charge = running(RULES);
+        step(charge, -5, 10, true);
         assertEquals(STEER, charge.headingDegrees(), EXACT);
-        charge.tick(-10, 1, TURN, true);
+        step(charge, -10, 1, true);
         assertEquals(STEER, charge.headingDegrees(), EXACT);
     }
 
     @Test
     void withTheHornsNearTheTargetTheRunIsStraight() {
-        ChargeRun charge = running();
-        charge.tick(-1, NOSE + 2.7, TURN, true);
+        ChargeRun charge = running(RULES);
+        step(charge, -1, NOSE + 2.9, true);
         assertEquals(0, charge.headingDegrees(), EXACT);
+        step(charge, -1, NOSE + 3.1, true);
+        assertTrue(charge.headingDegrees() > 0);
     }
 
     @Test
-    void aPlayerWhoWalksAsideFourBlocksBeforeTheHornsIsMissed() {
-        ChargeRun charge = running();
-        double x = 0;
-        double z = 0;
-        double targetX = 0;
-        double targetZ = 25;
-        double nearest = Double.POSITIVE_INFINITY;
+    void aPlayerWhoWalksAsideFourBlocksBeforeTheHornsIsMissedAndOneWhoStandsIsHit() {
+        Runner atWalker = new Runner(running(RULES));
+        Runner atStander = new Runner(running(RULES));
+        Vec3 stander = new Vec3(0, 0, 25);
+        Vec3 walker = stander;
         for (int tick = 0; tick < 160; tick++) {
-            if (targetZ - z - NOSE < 4) {
-                targetX = Math.max(-3, targetX - 0.216);
+            if (walker.z - atWalker.place.z - NOSE < 4) {
+                walker = new Vec3(Math.max(-3, walker.x - WALK_STEP), 0, walker.z);
             }
-            charge.tick(targetX - x, targetZ - z, TURN, true);
-            x += charge.speed() * charge.directionX();
-            z += charge.speed() * charge.directionZ();
-            double ahead = (targetX - x) * charge.directionX()
-                    + (targetZ - z) * charge.directionZ();
-            if (Math.abs(ahead) <= NOSE) {
-                double side = Math.abs((targetX - x) * charge.directionZ()
-                        - (targetZ - z) * charge.directionX());
-                nearest = Math.min(nearest, side);
-            }
+            atWalker.goAt(walker);
+            atStander.goAt(stander);
         }
-        assertTrue(nearest > HALF_WIDTHS, "it passes at " + nearest + " blocks");
+        assertTrue(atWalker.place.z > walker.z, "it runs past the player");
+        assertFalse(atWalker.isHit);
+        assertTrue(atStander.isHit);
     }
 
     @Test
-    void aMissedRunBrakesAfterTheOvershoot() {
-        ChargeRun charge = running();
-        double x = 0;
-        double z = 0;
-        double targetZ = 12;
-        while (charge.phase() == Phase.RUN || charge.phase() == Phase.BRAKE) {
-            // The target steps aside when the animal is 2 blocks away.
-            double targetX = targetZ - z > 2 ? 0 : 3;
-            charge.tick(targetX - x, targetZ - z, TURN, true);
-            double stepX = charge.speed() * charge.directionX();
-            double stepZ = charge.speed() * charge.directionZ();
-            x += stepX;
-            z += stepZ;
-            charge.afterMove(stepX, stepZ, false);
+    void aMissedRunEndsTenBlocksPastThePlaceAndItsBraking() {
+        Runner runner = new Runner(running(RULES));
+        double missedAt = 12;
+        while (runner.charge.phase() != Phase.DONE) {
+            // The player steps aside before the animal, and is before it again after the miss. That
+            // starts no second try.
+            boolean isPast = runner.place.z > missedAt + 1;
+            double aside = runner.place.z < missedAt - 2 ? 0 : 3;
+            runner.goAt(new Vec3(aside, 0, isPast ? runner.place.z + 8 : missedAt));
         }
-        double past = z - targetZ;
-        assertEquals(Phase.DONE, charge.phase());
-        assertTrue(past > 10 && past < 13, past + " blocks past the target");
+        double past = runner.place.z - missedAt;
+        assertTrue(past > 10 && past < 13, past + " blocks past the player");
+        double braking = runner.place.z - runner.charge.blocksRun();
+        assertTrue(braking > 1 && braking < 3, "all but the braking counts as run: " + braking);
     }
 
     @Test
     void aWallDazesAndABrushedTreeDoesNot() {
-        ChargeRun charge = running();
+        ChargeRun charge = running(RULES);
         for (int tick = 0; tick < 20; tick++) {
-            charge.tick(0, 12, TURN, true);
+            step(charge, 0, 12, true);
             charge.afterMove(0, charge.speed(), false);
         }
         charge.afterMove(0, 0, true);
@@ -470,21 +707,536 @@ class ChargeRunTest {
         assertEquals(Phase.RUN, charge.phase());
         charge.afterMove(0, 0, true);
         assertEquals(Phase.STUN, charge.phase());
-        for (int tick = 0; tick < 40; tick++) {
-            charge.tick(0, 12, TURN, true);
+        for (int tick = 0; tick < 39; tick++) {
+            assertEquals(Phase.STUN, step(charge, 0, 12, true));
         }
-        assertEquals(Phase.DONE, charge.phase());
+        assertEquals(Phase.DONE, step(charge, 0, 12, true));
     }
 
     @Test
-    void anUnsafeWayBrakesAtOnce() {
-        ChargeRun charge = running();
-        for (int tick = 0; tick < 20; tick++) {
-            charge.tick(0, 12, TURN, true);
+    void aBluffStopsShortOfThePlayer() {
+        Runner runner = new Runner(running(BLUFF));
+        Vec3 player = new Vec3(0, 0, 20);
+        while (runner.charge.phase() != Phase.DONE) {
+            runner.goAt(player);
         }
-        double before = charge.speed();
-        assertEquals(Phase.BRAKE, charge.tick(0, 12, TURN, false));
-        assertTrue(charge.speed() < before);
+        double gap = player.z - runner.place.z - NOSE;
+        assertTrue(gap >= BLUFF_STOP && gap < BLUFF_STOP + 1, "it stops " + gap + " before");
+        assertFalse(runner.isHit);
+    }
+
+    @Test
+    void anUnsafeWayBrakesAtOnceAndStopsWithinWhatItLookedAt() {
+        ChargeRun charge = running(RULES);
+        for (int tick = 0; tick < 40; tick++) {
+            step(charge, 0, 60, true);
+        }
+        double looked = charge.stoppingBlocks();
+        // It was still safe in this tick, so it runs one more.
+        step(charge, 0, 60, true);
+        double gone = charge.speed();
+        assertEquals(Phase.BRAKE, step(charge, 0, 60, false));
+        while (charge.phase() == Phase.BRAKE) {
+            gone += charge.speed();
+            step(charge, 0, 60, true);
+        }
+        assertTrue(gone <= looked, gone + " of " + looked);
+        assertTrue(looked < 3, "it looks no farther than it needs: " + looked);
+    }
+
+    @Test
+    void aRunFromASaveGoesOnAsBefore() {
+        ChargeRun charge = running(RULES);
+        for (int tick = 0; tick < 30; tick++) {
+            step(charge, -1, 12, true);
+            charge.afterMove(0, charge.speed(), false);
+        }
+        State saved =
+                State.CODEC
+                        .encodeStart(JsonOps.INSTANCE, charge.state())
+                        .flatMap(json -> State.CODEC.parse(JsonOps.INSTANCE, json))
+                        .getOrThrow();
+        ChargeRun loaded = new ChargeRun(RULES, saved);
+        for (int tick = 0; tick < 200; tick++) {
+            assertEquals(step(charge, 0, -tick, true), step(loaded, 0, -tick, true));
+            assertEquals(charge.state(), loaded.state());
+        }
+        assertEquals(Phase.DONE, loaded.phase());
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/HornBox.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The space that the horns fill while an animal rams (D992): a box that turns with the animal. All
+ * values are in blocks from the middle of its feet.
+ *
+ * @param back where the horns begin, ahead of the middle
+ * @param front where their tips are, ahead of the middle
+ * @param halfWidth how far they reach to each side
+ * @param bottom the height of their lowest point
+ * @param top the height of their highest point
+ */
+public record HornBox(double back, double front, double halfWidth, double bottom, double top) {
+    /** Returns the box for an animal of a size ratio, from that of an adult. */
+    public HornBox scaled(double ratio) {
+        return new HornBox(
+                this.back * ratio,
+                this.front * ratio,
+                this.halfWidth * ratio,
+                this.bottom * ratio,
+                this.top * ratio);
+    }
+
+    /**
+     * Returns the straight box round the way of the horns in one move, for the search of bodies.
+     *
+     * @param before the feet of the animal before the move
+     * @param after its feet after the move
+     * @param direction where it points, level, of length 1
+     */
+    public AABB bounds(Vec3 before, Vec3 after, Vec3 direction) {
+        double half = this.halfLength(before, after, direction);
+        Vec3 middle = this.middle(half, after, direction);
+        double alongX = Math.abs(direction.x);
+        double alongZ = Math.abs(direction.z);
+        double reachX = half * alongX + this.halfWidth * alongZ;
+        double reachZ = half * alongZ + this.halfWidth * alongX;
+        return new AABB(
+                middle.x - reachX,
+                Math.min(before.y, after.y) + this.bottom,
+                middle.z - reachZ,
+                middle.x + reachX,
+                Math.max(before.y, after.y) + this.top,
+                middle.z + reachZ);
+    }
+
+    /**
+     * Returns whether the horns touched a body on their way in one move. The parameters are those
+     * of {@link #bounds}.
+     *
+     * @param body the box of the body
+     */
+    public boolean touches(AABB body, Vec3 before, Vec3 after, Vec3 direction) {
+        if (!body.intersects(this.bounds(before, after, direction))) {
+            return false;
+        }
+        // The straight box has corners that the turned one has not. So ask the turned sides too.
+        double half = this.halfLength(before, after, direction);
+        Vec3 way = body.getCenter().subtract(this.middle(half, after, direction));
+        double alongX = Math.abs(direction.x);
+        double alongZ = Math.abs(direction.z);
+        double bodyX = body.getXsize() / 2;
+        double bodyZ = body.getZsize() / 2;
+        double ahead = Math.abs(way.x * direction.x + way.z * direction.z);
+        double aside = Math.abs(way.x * direction.z - way.z * direction.x);
+        return ahead < half + bodyX * alongX + bodyZ * alongZ
+                && aside < this.halfWidth + bodyX * alongZ + bodyZ * alongX;
+    }
+
+    /** Half the length of the way of the horns: their own length and what the animal moved. */
+    private double halfLength(Vec3 before, Vec3 after, Vec3 direction) {
+        Vec3 moved = after.subtract(before);
+        double ahead = moved.x * direction.x + moved.z * direction.z;
+        return (this.front - this.back + Math.max(0, ahead)) / 2;
+    }
+
+    private Vec3 middle(double halfLength, Vec3 after, Vec3 direction) {
+        return after.add(direction.scale(this.front - halfLength));
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/HornBoxTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+
+/** The horns of an adult Triceratops in the clip {@code ram}, against a player. */
+class HornBoxTest {
+    private static final HornBox HORNS = new HornBox(2.04, 3.85, 0.57, 0.55, 2.32);
+    private static final Vec3 START = new Vec3(100, 64, -200);
+
+    /** The box of a player, so far ahead of the animal and beside its line. */
+    private static AABB player(Vec3 direction, double ahead, double aside, double up) {
+        Vec3 side = new Vec3(direction.z, 0, -direction.x);
+        Vec3 feet = START.add(direction.scale(ahead)).add(side.scale(aside)).add(0, up, 0);
+        return new AABB(
+                feet.x - 0.3, feet.y, feet.z - 0.3, feet.x + 0.3, feet.y + 1.8, feet.z + 0.3);
+    }
+
+    private static Vec3 direction(double degrees) {
+        double angle = Math.toRadians(degrees);
+        return new Vec3(-Math.sin(angle), 0, Math.cos(angle));
+    }
+
+    @Test
+    void theHornsTouchWhatIsBeforeThemAndNotWhatStandsBesideTheFrill() {
+        for (double degrees : new double[] {0, 90, 180, -90}) {
+            Vec3 ahead = direction(degrees);
+            assertTrue(HORNS.touches(player(ahead, 4.1, 0, 0), START, START, ahead), "tips");
+            assertFalse(HORNS.touches(player(ahead, 4.2, 0, 0), START, START, ahead), "before");
+            assertTrue(HORNS.touches(player(ahead, 3, 0.85, 0), START, START, ahead), "side");
+            // The frill reaches 1.26 blocks to the side, the horns 0.57.
+            assertFalse(HORNS.touches(player(ahead, 3, 0.9, 0), START, START, ahead), "frill");
+            assertFalse(HORNS.touches(player(ahead, 1, 0, 0), START, START, ahead), "chest");
+        }
+    }
+
+    @Test
+    void onASlantTheCornersOfTheStraightBoxDoNotHit() {
+        Vec3 ahead = direction(45);
+        AABB beside = player(ahead, 3, 1.1, 0);
+        assertTrue(HORNS.bounds(START, START, ahead).intersects(beside));
+        assertFalse(HORNS.touches(beside, START, START, ahead));
+        assertTrue(HORNS.touches(player(ahead, 3, 0.9, 0), START, START, ahead));
+    }
+
+    @Test
+    void aBodyOverTheHornsIsNotTouched() {
+        Vec3 ahead = direction(0);
+        assertTrue(HORNS.touches(player(ahead, 3, 0, 2.2), START, START, ahead));
+        assertFalse(HORNS.touches(player(ahead, 3, 0, 2.4), START, START, ahead));
+    }
+
+    @Test
+    void aFastMoveTouchesWhatLayBetweenItsTwoEnds() {
+        Vec3 ahead = direction(0);
+        Vec3 after = START.add(0, 0, 4);
+        AABB passed = player(ahead, 5, 0, 0);
+        assertFalse(HORNS.touches(passed, START, START, ahead));
+        assertFalse(HORNS.touches(passed, after, after, ahead));
+        assertTrue(HORNS.touches(passed, START, after, ahead));
+    }
+
+    @Test
+    void aYoungAnimalHasSmallHorns() {
+        assertEquals(1.925, HORNS.scaled(0.5).front(), 1.0E-9);
+        Vec3 ahead = direction(0);
+        assertFalse(HORNS.scaled(0.5).touches(player(ahead, 3, 0, 0), START, START, ahead));
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/ChargeWay.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+/**
+ * What a charge asks about the blocks: is the ground ahead of the front feet safe, and is a solid
+ * block between the animal and a body that its horns touch. All blocks that it reads must lie in
+ * loaded chunks.
+ */
+final class ChargeWay {
+    /** The feet look at the ground in steps of this length, in blocks. */
+    private static final double STEP_BLOCKS = 0.5;
+
+    /** Two heights this close are equal. In blocks. */
+    private static final double SAME_HEIGHT = 1.0E-4;
+
+    /** A column that no foot may come into: a danger, or a drop that is too deep. */
+    private static final double DANGER = Double.NEGATIVE_INFINITY;
+
+    /** A column that stops the body. It runs into it, so what lies behind does not matter. */
+    private static final double WALL = Double.POSITIVE_INFINITY;
+
+    private ChargeWay() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * The body that runs.
+     *
+     * @param halfWidth half the width of its movement box, in blocks
+     * @param height the height of that box, in blocks
+     * @param step the rise that it steps up, in blocks
+     * @param mostDrop the deepest drop that it goes down, in blocks
+     * @param filter what blocks are for it
+     */
+    record Runner(
+            double halfWidth, double height, double step, double mostDrop, BlockFilter filter) {
+        static Runner of(Dinosaur animal) {
+            return new Runner(
+                    animal.getBbWidth() / 2,
+                    animal.getBbHeight(),
+                    animal.maxUpStep(),
+                    animal.getMaxFallDistance(),
+                    animal.blockFilter());
+        }
+    }
+
+    /** Returns whether an area lies in loaded chunks. It loads none. */
+    static boolean isLoaded(Level level, AABB area) {
+        return level.hasChunksAt(
+                BlockPos.containing(area.minX, area.minY, area.minZ),
+                BlockPos.containing(area.maxX, area.maxY, area.maxZ));
+    }
+
+    /**
+     * Returns whether the front of a body stays on safe ground on a straight way. It looks along
+     * three lines: before each front foot and before the middle. Fire, lava, powder snow, a fence
+     * with power and a drop deeper than the limit are dangers. A wall is none.
+     *
+     * @param level the blocks
+     * @param runner the body
+     * @param feet the middle of its feet
+     * @param direction where it runs, level, of length 1
+     * @param blocks how far it looks ahead of its front
+     */
+    static boolean isSafe(
+            BlockGetter level, Runner runner, Vec3 feet, Vec3 direction, double blocks) {
+        Vec3 front = feet.add(direction.scale(runner.halfWidth()));
+        Vec3 aside = new Vec3(direction.z, 0, -direction.x).scale(runner.halfWidth());
+        return isLineSafe(level, runner, front.add(aside), direction, blocks)
+                && isLineSafe(level, runner, front, direction, blocks)
+                && isLineSafe(level, runner, front.subtract(aside), direction, blocks);
+    }
+
+    private static boolean isLineSafe(
+            BlockGetter level, Runner runner, Vec3 foot, Vec3 direction, double blocks) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        int steps = Mth.ceil(blocks / STEP_BLOCKS);
+        double feetY = foot.y;
+        for (int step = 0; step <= steps; step++) {
+            double way = Math.min(blocks, step * STEP_BLOCKS);
+            Vec3 place = foot.add(direction.scale(way));
+            cell.set(Mth.floor(place.x), 0, Mth.floor(place.z));
+            double ground = groundIn(level, runner, cell, feetY);
+            if (ground == DANGER) {
+                return false;
+            }
+            if (ground == WALL) {
+                return true;
+            }
+            feetY = ground;
+        }
+        return true;
+    }
+
+    /** The height of the ground in the column of a cell, or {@link #DANGER} or {@link #WALL}. */
+    private static double groundIn(
+            BlockGetter level, Runner runner, BlockPos.MutableBlockPos cell, double feetY) {
+        int lowest = Mth.floor(feetY - runner.mostDrop() - SAME_HEIGHT);
+        for (int y = Mth.floor(feetY + runner.height() - SAME_HEIGHT); y >= lowest; y--) {
+            BlockState state = level.getBlockState(cell.setY(y));
+            if (state.isAir()) {
+                continue;
+            }
+            if (NodeEvaluator.isBurningBlock(state)
+                    || state.is(Blocks.POWDER_SNOW)
+                    || JumpRules.isPoweredFence(level, cell)) {
+                return DANGER;
+            }
+            double top =
+                    BlockReads.groundTop(
+                            level, cell, state, runner.filter(), CollisionContext.empty());
+            if (Double.isNaN(top)) {
+                continue;
+            }
+            if (top > feetY + runner.step() + SAME_HEIGHT) {
+                return WALL;
+            }
+            return top >= feetY - runner.mostDrop() - SAME_HEIGHT ? top : DANGER;
+        }
+        return DANGER;
+    }
+
+    /**
+     * Returns whether no solid block lies on a line. A block that the body goes through does not
+     * count.
+     *
+     * @param level the blocks
+     * @param from the start of the line, inside the body
+     * @param to its end
+     * @param filter what blocks are for the body
+     */
+    static boolean isLineFree(BlockGetter level, Vec3 from, Vec3 to, BlockFilter filter) {
+        return BlockGetter.<Boolean, BlockGetter>traverseBlocks(
+                from,
+                to,
+                level,
+                (blocks, pos) -> {
+                    BlockState state = blocks.getBlockState(pos);
+                    boolean isHit =
+                            BlockReads.shape(blocks, pos, state, filter).clip(from, to, pos)
+                                    != null;
+                    return isHit ? Boolean.FALSE : null;
+                },
+                _ -> Boolean.TRUE);
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/ChargeWayTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** The ground before an adult Triceratops that runs south over a stone floor. */
+class ChargeWayTest {
+    private static final ChargeWay.Runner RUNNER =
+            new ChargeWay.Runner(0.725, 2.81, 1, 3, BlockFilter.VANILLA);
+    private static final Vec3 FEET = new Vec3(0.5, 1, 0.5);
+    private static final Vec3 SOUTH = new Vec3(0, 0, 1);
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    /** A floor from z -2 to 12, with its top at y 1. From a row on it lies deeper. */
+    private static World floor(int dropFromZ, int dropBlocks) {
+        World world = new World();
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -2; z <= 12; z++) {
+                world.set(x, z < dropFromZ ? 0 : -dropBlocks, z, Blocks.STONE);
+            }
+        }
+        return world;
+    }
+
+    private static boolean isSafe(World world, double blocks) {
+        return ChargeWay.isSafe(world, RUNNER, FEET, SOUTH, blocks);
+    }
+
+    @Test
+    void itRunsDownADropOfItsLimitAndNotADeeperOne() {
+        assertTrue(isSafe(floor(3, 2), 3));
+        assertTrue(isSafe(floor(3, 3), 3));
+        assertFalse(isSafe(floor(3, 4), 3));
+        assertTrue(isSafe(floor(6, 4), 3), "the edge is farther than it looks");
+    }
+
+    @Test
+    void aHoleOrLavaBeforeOneFootIsEnoughAlsoWhenTheGroundBehindItIsSafe() {
+        World hole = floor(20, 0);
+        hole.set(1, 0, 2, Blocks.AIR);
+        assertFalse(isSafe(hole, 3));
+        World lava = floor(20, 0);
+        lava.set(-1, 0, 2, Blocks.LAVA);
+        assertFalse(isSafe(lava, 3));
+        World beside = floor(20, 0);
+        beside.set(2, 0, 2, Blocks.LAVA);
+        assertTrue(isSafe(beside, 3), "no foot comes there");
+    }
+
+    @Test
+    void aWallAFenceAndAStepAreNoDanger() {
+        for (Block block : new Block[] {Blocks.STONE, Blocks.OAK_FENCE}) {
+            // Behind it the ground ends, but the animal never comes there.
+            World world = floor(4, 9);
+            for (int x = -3; x <= 3; x++) {
+                world.set(x, 1, 3, block);
+                world.set(x, 2, 3, block);
+            }
+            assertTrue(isSafe(world, 5), block.toString());
+        }
+        World step = floor(20, 0);
+        for (int x = -3; x <= 3; x++) {
+            step.set(x, 1, 2, Blocks.STONE);
+        }
+        assertTrue(isSafe(step, 3));
+        assertFalse(isSafe(floor(4, 9), 5), "with no wall the same edge is a danger");
+    }
+
+    @Test
+    void aBlockOnTheLineGuardsWhatIsBehindIt() {
+        World world = floor(20, 0);
+        Vec3 chest = FEET.add(0, 1.4, 0);
+        Vec3 victim = new Vec3(0.5, 2.4, 3.8);
+        assertTrue(ChargeWay.isLineFree(world, chest, victim, BlockFilter.VANILLA));
+        world.set(0, 2, 2, Blocks.GLASS_PANE);
+        assertFalse(ChargeWay.isLineFree(world, chest, victim, BlockFilter.VANILLA));
+        world.set(0, 2, 2, Blocks.SHORT_GRASS);
+        assertTrue(ChargeWay.isLineFree(world, chest, victim, BlockFilter.VANILLA));
+    }
+
+    @Test
+    void aLookAheadReadsFewBlocks() {
+        World world = floor(20, 0);
+        assertTrue(isSafe(world, 2.4));
+        assertTrue(world.blockReads <= 100, world.blockReads + " reads");
+    }
+
+    /** A small world; every other place is air. */
+    private static final class World implements BlockGetter {
+        private final Map<BlockPos, BlockState> states = new HashMap<>();
+        private int blockReads;
+
+        void set(int x, int y, int z, Block block) {
+            this.states.put(new BlockPos(x, y, z), block.defaultBlockState());
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            this.blockReads++;
+            return this.states.getOrDefault(pos.immutable(), Blocks.AIR.defaultBlockState());
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return this.getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public int getHeight() {
+            return 384;
+        }
+
+        @Override
+        public int getMinY() {
+            return -64;
+        }
     }
 }
 ```
@@ -493,143 +1245,312 @@ class ChargeRunTest {
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/ChargeMove.java
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
-import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.PartEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ChargeRun.Phase;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A charge as a move of the body (F2.21). {@link ChargeRun} says where and how fast, and this class
- * asks the level: is there ground ahead, did a wall stop the body, and whom do the horns touch.
+ * A charge or a bluff as a move of the body (F2.21). {@link ChargeRun} says where and how fast, and
+ * this class asks the level: is the ground ahead safe, did a wall stop the body, and whom do the
+ * horns touch. A bluff hurts nobody and breaks no log.
  *
- * <p>Cost: in each tick of the run one look at the ground ahead and one search for entities in the
- * box of the front. No path search. Server thread only.
+ * <p>Cost: in each tick of the run one look at the ground ahead, one line of sight and one search
+ * for entities in the box of the horns. No path search. Server thread only.
  */
 public final class ChargeMove implements BodyMove {
     /** What a charge does to a body that the horns touch. Each body comes once per charge. */
     @FunctionalInterface
     public interface Strike {
-        /** Hits a victim: damage, push and sound. */
-        void hit(Dinosaur animal, LivingEntity victim);
-    }
-
-    /** Two boxes that only touch do not overlap. In blocks. */
-    private static final double TOUCH = 1.0E-7;
-
-    private final ChargeRun run;
-    private final LivingEntity target;
-    private final double turnDegrees;
-    private final double noseBlocks;
-    private final Strike strike;
-    private final IntSet struck = new IntOpenHashSet();
-    private Vec3 before;
-    private double fallSpeed;
-
-    private ChargeMove(
-            Dinosaur animal,
-            LivingEntity target,
-            ChargeRun.Rules rules,
-            double turnDegrees,
-            double noseBlocks,
-            Strike strike) {
-        this.run = new ChargeRun(rules, animal.yBodyRot);
-        this.target = target;
-        this.turnDegrees = turnDegrees;
-        this.noseBlocks = noseBlocks;
-        this.strike = strike;
-        this.before = animal.position();
-    }
-
-    /**
-     * Starts a charge if the body is free for it.
-     *
-     * @param animal the animal, on the server
-     * @param target whom it charges
-     * @param speedFactor the speed of the charge as a share of the animal's own run
-     * @param limits the time of the run, its bend, its overshoot and the daze, from the config
-     * @param turnDegrees the most that the animal turns on the spot in one tick
-     * @param noseBlocks how far its horns reach in front of its middle at its size now
-     * @param strike what a touch of the horns does
-     * @return the charge, or null when another move has the body
-     */
-    public static @Nullable ChargeMove tryStart(
-            Dinosaur animal,
-            LivingEntity target,
-            double speedFactor,
-            Limits limits,
-            double turnDegrees,
-            double noseBlocks,
-            Strike strike) {
-        if (!(animal.getMoveControl() instanceof HerdMoveControl control)
-                || control.moveOperation() != MoveOperation.NONE
-                || !animal.onGround()) {
-            return null;
-        }
-        ChargeRun.Rules rules =
-                new ChargeRun.Rules(
-                        animal.runBlocksPerTick() * speedFactor,
-                        BodyMass.accelerationTicks(animal),
-                        BodyMass.brakingTicks(animal),
-                        limits.longestRunTicks(),
-                        limits.steerDegrees(),
-                        limits.overshootBlocks(),
-                        limits.stunTicks(),
-                        noseBlocks);
-        ChargeMove move = new ChargeMove(animal, target, rules, turnDegrees, noseBlocks, strike);
-        animal.getNavigation().stop();
-        return control.request(MoveOperation.CHARGE, move) ? move : null;
+        /**
+         * Hits a victim: damage, push and sound.
+         *
+         * @param animal the animal that charges
+         * @param victim whom the horns touch
+         * @param charge the charge, with its run-up and its speed at the touch
+         */
+        void hit(Dinosaur animal, LivingEntity victim, ChargeMove charge);
     }
 
     /**
      * The config values of a charge.
      *
+     * @param speedFactor the speed of the run as a share of the animal's own run
      * @param longestRunTicks the ticks after which a run ends
      * @param steerDegrees the most that a run bends in one tick
      * @param overshootBlocks how far it runs on past the target
      * @param stunTicks how long a wall dazes the animal
      */
     public record Limits(
-            int longestRunTicks, double steerDegrees, double overshootBlocks, int stunTicks) {}
+            double speedFactor,
+            int longestRunTicks,
+            double steerDegrees,
+            double overshootBlocks,
+            int stunTicks) {}
+
+    /**
+     * What one charge is.
+     *
+     * @param limits the config values
+     * @param adultHorns the space of the horns of an adult in the clip of the run
+     * @param bluffStopBlocks 0 for a charge; for a bluff, how far before the target its horns stop
+     * @param strike what a touch of the horns does; a bluff never asks it
+     */
+    public record Spec(
+            Limits limits, HornBox adultHorns, double bluffStopBlocks, Strike strike) {}
+
+    /**
+     * A run in a save. The bodies that it has struck stay struck after a reload (D992).
+     *
+     * @param run how far it has come
+     * @param isBluff whether it only bluffs
+     * @param runStart where the run began
+     * @param aim where the target was seen last
+     * @param struck the bodies that it has struck
+     */
+    public record Saved(
+            ChargeRun.State run, boolean isBluff, Vec3 runStart, Vec3 aim, List<UUID> struck) {
+        /** The form in a save. */
+        public static final Codec<Saved> CODEC =
+                RecordCodecBuilder.create(
+                        instance ->
+                                instance.group(
+                                                ChargeRun.State.CODEC
+                                                        .fieldOf("run")
+                                                        .forGetter(Saved::run),
+                                                Codec.BOOL
+                                                        .fieldOf("bluff")
+                                                        .forGetter(Saved::isBluff),
+                                                Vec3.CODEC
+                                                        .fieldOf("run_start")
+                                                        .forGetter(Saved::runStart),
+                                                Vec3.CODEC.fieldOf("aim").forGetter(Saved::aim),
+                                                UUIDUtil.CODEC
+                                                        .listOf()
+                                                        .fieldOf("struck")
+                                                        .forGetter(Saved::struck))
+                                        .apply(instance, Saved::new));
+
+        /** Keeps its own copy of the list. */
+        public Saved {
+            struck = List.copyOf(struck);
+        }
+    }
+
+    /** A shorter move is none, in blocks. */
+    private static final double STILL = 1.0E-5;
+
+    private final Spec spec;
+    private final HornBox horns;
+    private final ChargeRun run;
+    private final Set<UUID> struck = new HashSet<>();
+
+    /** Whom it charges; null when it has lost the target, and after a reload. */
+    private @Nullable LivingEntity target;
+
+    /** Where the target was seen last. */
+    private Vec3 aim;
+
+    private Vec3 runStart;
+    private Vec3 before;
+    private double fallSpeed;
+
+    private ChargeMove(Dinosaur animal, Spec spec, HornBox horns, ChargeRun run, Vec3 aim) {
+        this.spec = spec;
+        this.horns = horns;
+        this.run = run;
+        this.aim = aim;
+        this.before = animal.position();
+        this.runStart = this.before;
+    }
+
+    // The start and the end.
+
+    /**
+     * Starts a charge if the body is free for it.
+     *
+     * @param animal the animal, on the server
+     * @param target whom it charges
+     * @param spec what the charge is
+     * @return the charge, or null when another move has the body, or the animal cannot walk now, as
+     *     with a strong slowness effect
+     */
+    public static @Nullable ChargeMove tryStart(Dinosaur animal, LivingEntity target, Spec spec) {
+        HornBox horns = hornsOf(animal, spec);
+        if (horns == null || !animal.onGround()) {
+            return null;
+        }
+        animal.turnFromBody();
+        ChargeRun run = new ChargeRun(rulesFor(animal, spec, horns), animal.getYRot());
+        ChargeMove move = new ChargeMove(animal, spec, horns, run, target.position());
+        move.target = target;
+        return move.takeBody(animal) ? move : null;
+    }
+
+    /**
+     * Goes on with a run from a save. It has no target any more: it runs on to the place where it
+     * saw the target last, and past it.
+     *
+     * @param animal the animal, on the server
+     * @param saved the run
+     * @param spec what the charge is
+     * @return the charge, or null as for {@link #tryStart}
+     */
+    public static @Nullable ChargeMove resume(Dinosaur animal, Saved saved, Spec spec) {
+        HornBox horns = hornsOf(animal, spec);
+        if (horns == null) {
+            return null;
+        }
+        ChargeRun run = new ChargeRun(rulesFor(animal, spec, horns), saved.run());
+        ChargeMove move = new ChargeMove(animal, spec, horns, run, saved.aim());
+        move.runStart = saved.runStart();
+        move.struck.addAll(saved.struck());
+        return move.takeBody(animal) ? move : null;
+    }
+
+    /** The horns at the size of an animal; null when it has no size yet or cannot walk. */
+    private static @Nullable HornBox hornsOf(Dinosaur animal, Spec spec) {
+        double ratio = BodyMass.sizeRatio(animal);
+        boolean canRun =
+                topSpeed(animal, spec) >= GroundSpeed.MIN_WALK_BLOCKS_PER_TICK && ratio > 0;
+        return canRun ? spec.adultHorns().scaled(ratio) : null;
+    }
+
+    private static double topSpeed(Dinosaur animal, Spec spec) {
+        return animal.runBlocksPerTick() * spec.limits().speedFactor();
+    }
+
+    private static ChargeRun.Rules rulesFor(Dinosaur animal, Spec spec, HornBox horns) {
+        Limits limits = spec.limits();
+        return new ChargeRun.Rules(
+                topSpeed(animal, spec),
+                BodyMass.accelerationTicks(animal),
+                BodyMass.brakingTicks(animal),
+                limits.longestRunTicks(),
+                limits.steerDegrees(),
+                limits.overshootBlocks(),
+                limits.stunTicks(),
+                horns.front(),
+                spec.bluffStopBlocks());
+    }
+
+    private boolean takeBody(Dinosaur animal) {
+        if (!(animal.getMoveControl() instanceof HerdMoveControl control)
+                || control.moveOperation() != MoveOperation.NONE
+                || !control.request(MoveOperation.CHARGE, this)) {
+            return false;
+        }
+        animal.getNavigation().stop();
+        return true;
+    }
+
+    /** Calls the charge off: a run brakes. */
+    public void cancel() {
+        this.run.cancel();
+    }
+
+    /** Ends the charge at once, when something takes the body: sleep or death. */
+    public void stop(Dinosaur animal) {
+        this.run.end();
+        animal.setCharging(false);
+        if (animal.getMoveControl() instanceof HerdMoveControl control) {
+            control.end(MoveOperation.CHARGE);
+        }
+        stand(animal);
+    }
+
+    /** With no pull down a body loses the ground for a tick, and in it no path can be planned. */
+    private static void stand(Dinosaur animal) {
+        animal.setDeltaMovement(0, ReverseMove.nextFallSpeed(animal, 0), 0);
+    }
+
+    // What others read.
 
     /** Returns what the charge does now, for the clip and the sound. */
     public Phase phase() {
         return this.run.phase();
     }
 
-    /** Calls the charge off. */
-    public void cancel() {
-        this.run.cancel();
+    /** Returns where the run began; the place of the animal before that. */
+    public Vec3 runStart() {
+        return this.runStart;
     }
+
+    /** Returns how far the animal has really run in this charge, in blocks. */
+    public double blocksRun() {
+        return this.run.blocksRun();
+    }
+
+    /** Returns the speed of the run now, in blocks per tick. */
+    public double speed() {
+        return this.run.speed();
+    }
+
+    /** Returns the full speed of this charge, in blocks per tick. */
+    public double topSpeed() {
+        return this.run.topSpeed();
+    }
+
+    /**
+     * Returns the run for the save, or null when there is none: an animal that has only aimed has
+     * struck nobody, and it starts anew after the reload.
+     */
+    public @Nullable Saved saved() {
+        return switch (this.run.phase()) {
+            case AIM, WARN, DONE -> null;
+            case RUN, BRAKE, STUN ->
+                    new Saved(
+                            this.run.state(),
+                            this.isBluff(),
+                            this.runStart,
+                            this.aim,
+                            List.copyOf(this.struck));
+        };
+    }
+
+    private boolean isBluff() {
+        return this.spec.bluffStopBlocks() > 0;
+    }
+
+    // The charge, tick by tick.
 
     @Override
     public @Nullable Vec3 motion(Dinosaur animal) {
         this.before = animal.position();
-        if (!this.target.isAlive() || this.target.level() != animal.level()) {
-            this.run.cancel();
+        this.lookAtTarget(animal);
+        boolean wasRunning = this.run.phase() == Phase.RUN;
+        Vec3 way = this.aim.subtract(this.before);
+        Phase phase = this.run.tick(way.x, way.z, !wasRunning || this.isWaySafe(animal));
+        boolean isRunning = phase == Phase.RUN;
+        if (isRunning && !wasRunning) {
+            this.runStart = this.before;
         }
-        Vec3 way = this.target.position().subtract(animal.position());
-        boolean isWaySafe = this.run.phase() != Phase.RUN || this.isWaySafe(animal);
-        Phase phase = this.run.tick(way.x, way.z, this.turnDegrees, isWaySafe);
-        animal.setCharging(phase == Phase.RUN);
+        animal.setCharging(isRunning && !this.isBluff());
         if (phase == Phase.DONE) {
-            animal.setDeltaMovement(0, ReverseMove.nextFallSpeed(animal, 0), 0);
+            stand(animal);
             return null;
         }
-        float heading = (float) this.run.headingDegrees();
-        animal.setYRot(heading);
-        animal.setYBodyRot(heading);
+
+        // The body turns no faster than it can. The run and the horns go where it points then.
+        animal.setYRot((float) this.run.wantedDegrees());
+        this.run.turnedTo(animal.getYRot());
+        animal.setYBodyRot(animal.getYRot());
         this.fallSpeed = ReverseMove.nextFallSpeed(animal, this.fallSpeed);
-        double speed = this.run.speed();
-        return new Vec3(
-                this.run.directionX() * speed, this.fallSpeed, this.run.directionZ() * speed);
+        return this.direction().scale(this.run.speed()).add(0, this.fallSpeed, 0);
     }
 
     @Override
@@ -639,60 +1560,109 @@ public final class ChargeMove implements BodyMove {
         }
         if (this.run.phase() == Phase.RUN) {
             Vec3 moved = animal.position().subtract(this.before);
-            this.strikeFront(animal, moved);
+            if (!this.isBluff() && moved.dot(this.direction()) > STILL) {
+                this.strikeWithHorns(animal);
+            }
             this.run.afterMove(moved.x, moved.z, animal.horizontalCollision);
         }
         return true;
     }
 
-    /**
-     * Whether the body stands on safe ground where it would stop if it braked now. A rise ahead is
-     * no danger: the body steps up or runs into it.
-     */
-    private boolean isWaySafe(Dinosaur animal) {
-        double reach = this.run.brakingBlocks() + this.run.speed();
-        AABB ahead =
-                animal.getBoundingBox()
-                        .move(this.run.directionX() * reach, 0, this.run.directionZ() * reach);
-        BlockFilter filter = animal.blockFilter();
-        if (BlockReads.touchesHazard(animal.level(), ahead, filter)) {
-            return false;
-        }
-        return BlockReads.fullSupport(animal.level(), ahead, filter)
-                || !BlockReads.isFreeFor(
-                        animal.level(),
-                        animal,
-                        ahead.deflate(TOUCH),
-                        ThinCover.readAsAir(animal),
-                        filter);
+    private Vec3 direction() {
+        return new Vec3(this.run.directionX(), 0, this.run.directionZ());
     }
 
-    /** Hits each new body that the front, up to the tips of the horns, met on the last move. */
-    private void strikeFront(Dinosaur animal, Vec3 moved) {
-        AABB body = animal.bodyBoxInWorld();
-        double half = (body.maxX - body.minX) / 2;
-        double ahead = Math.max(half, this.noseBlocks - half);
-        AABB front =
-                body.move(this.run.directionX() * ahead, 0, this.run.directionZ() * ahead)
-                        .expandTowards(moved.reverse());
-        for (Entity other : animal.level().getEntities(animal, front, ChargeMove::canBeStruck)) {
-            if (this.struck.add(other.getId())) {
-                this.strike.hit(animal, (LivingEntity) other);
+    /**
+     * Notes where the target is while the animal sees it. The charge is off when the target is
+     * dead, gone or out of its follow range.
+     */
+    private void lookAtTarget(Dinosaur animal) {
+        if (this.target == null) {
+            return;
+        }
+        double range = animal.getAttributeValue(Attributes.FOLLOW_RANGE);
+        if (!this.target.isAlive()
+                || this.target.level() != animal.level()
+                || animal.distanceToSqr(this.target) > range * range) {
+            this.target = null;
+            this.cancel();
+        } else if (animal.getSensing().hasLineOfSight(this.target)) {
+            this.aim = this.target.position();
+        }
+    }
+
+    /** Whether the animal can run one more tick and still stops on safe, loaded ground. */
+    private boolean isWaySafe(Dinosaur animal) {
+        double ahead = this.run.stoppingBlocks();
+        Vec3 reach = this.direction().scale(this.horns.front() + ahead);
+        return ChargeWay.isLoaded(
+                        animal.level(), animal.getBoundingBox().expandTowards(reach))
+                && ChargeWay.isSafe(
+                        animal.level(),
+                        ChargeWay.Runner.of(animal),
+                        animal.position(),
+                        this.direction(),
+                        ahead);
+    }
+
+    /** Hits each new body that the horns met on the last move, unless a solid block guards it. */
+    private void strikeWithHorns(Dinosaur animal) {
+        Vec3 feet = animal.position();
+        Vec3 direction = this.direction();
+        // The body ends at a wall, but the horns are drawn through it. So the line to the body that
+        // they touch begins in the chest.
+        Vec3 chest = feet.add(0, (this.horns.bottom() + this.horns.top()) / 2, 0);
+        AABB bounds = this.horns.bounds(this.before, feet, direction);
+        for (Entity touched : animal.level().getEntities(animal, bounds)) {
+            LivingEntity victim = bodyOf(touched);
+            if (victim != null
+                    && victim != animal
+                    && !this.struck.contains(victim.getUUID())
+                    && this.horns.touches(
+                            touched.getBoundingBox(), this.before, feet, direction)
+                    && ChargeWay.isLineFree(
+                            animal.level(),
+                            chest,
+                            nearestPoint(touched.getBoundingBox(), chest),
+                            animal.blockFilter())) {
+                this.struck.add(victim.getUUID());
+                this.spec.strike().hit(animal, victim, this);
             }
         }
     }
 
-    private static boolean canBeStruck(Entity entity) {
-        return entity instanceof LivingEntity && entity.isAlive() && !entity.isSpectator();
+    /** The living body that an entity is or is a part of; null for none that can be struck. */
+    private static @Nullable LivingEntity bodyOf(Entity touched) {
+        Entity body = touched instanceof PartEntity part ? part.getParent() : touched;
+        return body instanceof LivingEntity living && living.isAlive() && !living.isSpectator()
+                ? living
+                : null;
+    }
+
+    private static Vec3 nearestPoint(AABB box, Vec3 to) {
+        return new Vec3(
+                Mth.clamp(to.x, box.minX, box.maxX),
+                Mth.clamp(to.y, box.minY, box.maxY),
+                Mth.clamp(to.z, box.minZ, box.maxZ));
     }
 }
 ```
 
-**GameTests:** a pig that stands is hit once, also when the run goes through it for several ticks. A pig that walks 3 blocks aside when the horns are 4 blocks away is not hit. A stone wall 2 high dazes for 40 ticks. One log beside the shoulder does not. A cliff 4 deep stops it before the edge.
+**GameTests**
+
+- Three pigs: two stand at different places in the lane, and one beside the frill, 1 block from the line. The first two lose health once each, in the tick in which the horns touch them. The third loses none.
+- A pig behind a wall 2 high and one block thick, 1 block behind it: no damage, and 40 ticks of daze. One log beside the shoulder gives no daze.
+- A pig that walks 3 blocks aside when the horns are 4 blocks away is not hurt. A pig that stands in the same scene is.
+- A reload after the first hit: the run goes on, and the pig that was hit is not hit again.
+- In each tick of the run `getYRot`, `yBodyRot` and the way of the body differ by less than 0.1 degrees.
+- A bluff at a pig: it stops `attack_reach` + 2 blocks or more before it, hurts nobody and breaks no log. A charge on the same way breaks the log.
+- A drop 10 deep under one front foot, lava and a live fence stop it before the edge. It runs down a drop of 2 blocks. A dead fence dazes it as a wall does.
+- Slowness that brings its speed to 0: no charge starts and nothing is thrown.
+- 100 ticks of charges cost stamina as 100 ticks of running do.
 
 **Decisions**
 
-- **G1-a. How fast is the charge?** Recommended: 1.6 × its run, so 6.4 blocks per second. That beats a sprint (5.6) by a little, and stepping aside stays the answer. At 1.0 nobody is ever hit who walks.
+- **G1-a. How fast is the charge?** Answered (lead, 2026-12-28): 6.4 blocks per second, 1.6 × its run.
 - A horn that breaks in a crash is part of H5 (`38_designs_herbivores.md`).
 
 ---
@@ -703,7 +1673,7 @@ public final class ChargeMove implements BodyMove {
 
 **Why it beats the plan.** The plan (audit 99) takes the arc from vanilla `LongJumpUtil.calculateJumpVectorForAngle`.
 
-1. **It would fall short.** That helper leaves air drag out. Vanilla's own callers switch the drag off for the flight (`setDiscardFriction(true)` in `LongJumpToRandomPos`, `LongJumpMidJump` and the breeze's `LongJump`). The plan does not name this. By a tick-by-tick calculation, an 8-block leap at 45 degrees lands after 4.2 blocks with drag, and after 7.8 without it.
+1. **It falls short unless the drag is off.** That helper leaves air drag out. Vanilla's own callers switch the drag off for the flight (`setDiscardFriction(true)` in `LongJumpToRandomPos`, `LongJumpMidJump` and the breeze's `LongJump`). The plan does not name this. By a tick-by-tick calculation, an 8-block leap at 45 degrees lands after 4.2 blocks with drag, and after 7.8 without it.
 2. **It would not fit the clip.** The helper picks an angle, and the angle sets the flight time: 11 to 21 ticks for 8 blocks. The clip is in the air for 9 ticks: the feet leave the ground at tick 16 and are down again at tick 24 to 25 (measured from the clip and the model). Here the time comes from the clip, and the arc follows.
 3. **Nublar already flies plans.** `JumpFlight` takes a body along a list of boxes, and `JumpEdge.isWayFree` tests such a list against blocks and powered fences. The leap uses both.
 
@@ -718,24 +1688,29 @@ public final class ChargeMove implements BodyMove {
 | Height of the clip's own `root` bone | not above 0 while the clip plays | the clip lifts the whole body by 27 pixels (about 1 block at the raptor's size). The arc gives the height, so without this rule the raptor flies twice as high and slides at the landing |
 | Lead | 80 % of the prey's way, at most 2 blocks | guess |
 | Level limit | 0.8 blocks per tick | CA237 |
-| Range | 3 to min(8, spring distance) | plan, F2.19 |
+| Range | 3 to min(8, spring distance), tested at the plan and at the take-off | plan, F2.19 |
+| Landing | at most 3 blocks lower (`BodyFit.MAX_DROP`, as a path jump), ground under the whole body, no water, fire or fence there | the rules of the path jump |
 
-**State.** The arc lives in the behaviour, server only, not saved. The clip is a one-shot with its speed.
+**State.** The arc lives in the behaviour, server only, not saved. The clip is a one-shot with its speed, synced once at its start. So the flight time never changes after that: at the take-off only the direction and the length of the leap are worked out again.
 
-**Cost at 100 animals.** Per leap at most 4 arcs, each with one block loop over the boxes. No path search. A raptor asks once before the clip and once at the take-off tick.
+**Cost at 100 animals.** Per leap at most 4 arcs before the clip and 1 at the take-off, each with one block loop over the boxes. No path search. An arc that is too fast, too high or too deep reads no block.
 
 **Where it is called**
 
 - `MoveOperation`: add `POUNCE` (with G1).
-- The pounce behaviour of F2.19, `start`: `PounceStart.plan(...)`. With no arc it does not start, and the raptor runs in and bites. Clip speed = `arc.clipSpeed()`.
-- At tick 16 ÷ clip speed: `plan(...)` again, because the prey has moved, then `fly(...)`. With no arc now, the behaviour stops and the raptor runs on.
+- The pounce behaviour of F2.19 starts only on a model whose `pounce` clip is Done. `start`: `PounceStart.plan(...)` with the longest leap min(8, spring distance). With no arc it does not start, and the raptor runs in and bites. Clip speed = `arc.clipSpeed()`.
+- The take-off is at start + the GeckoLib blend + 16 ÷ clip speed, as for each event of F2.5. Then `planTakeOff(...)` with the same flight time, because the prey has moved, and `fly(...)`. With no arc now, the behaviour stops and the raptor runs on.
+- The classes lie in `ai.util`, beside `JumpEdge`, whose flight test they use. `ArchitectureTest` allows no new dependency from `ai.behavior.action` to there, so the behaviour asks through two short methods of `Dinosaur`, as `rollsOffLand()` does.
+- Falling asleep in the leap (C2) ends it: `control.end(MoveOperation.POUNCE)`. Vanilla's physics finish the fall.
+- Stamina: with the change of `isSelfPropelled` in G1 the leap costs as a run does.
 - Client: a code bone layer (F2.11) sets the height of `root` to min(height, 0) while `pounce` plays. The clip file stays as the artist made it.
-- After the flight: the bite of the plan, if the prey is in reach. A miss gives the recover ticks of F2.7 (audit 360).
+- After the flight: the bite of the plan, by the hit test of F2.7, if the prey is in reach. The arc ends against the prey, or at most 2 blocks ahead of one that runs. A miss gives the recover ticks of F2.7 (audit 360).
 
 ```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/action/PounceArc.java
-package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/util/PounceArc.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -797,16 +1772,31 @@ public record PounceArc(double stepX, double firstRise, double stepZ, int ticks)
      * @param way the test of the way
      */
     public static @Nullable PounceArc find(Target target, double highestRise, WayTest way) {
-        if (target.y() > highestRise) {
-            return null;
-        }
         for (int ticks : FLIGHT_TICKS) {
-            PounceArc arc = to(target, ticks);
-            if (arc.levelSpeed() <= FASTEST_STEP && way.isFree(arc)) {
+            PounceArc arc = findWithTicks(target, highestRise, ticks, way);
+            if (arc != null) {
                 return arc;
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the arc with one flight time, or null when its way is not free or it is too fast, too
+     * high or too deep. It goes down no farther than the landing of a path jump.
+     *
+     * @param target the target
+     * @param highestRise how far up this animal can land, in blocks
+     * @param ticks the flight time
+     * @param way the test of the way
+     */
+    public static @Nullable PounceArc findWithTicks(
+            Target target, double highestRise, int ticks, WayTest way) {
+        if (target.y() > highestRise || target.y() < -BodyFit.MAX_DROP) {
+            return null;
+        }
+        PounceArc arc = to(target, ticks);
+        return arc.levelSpeed() <= FASTEST_STEP && way.isFree(arc) ? arc : null;
     }
 
     /** Returns the arc that ends at a target, with its lead, after a flight of some ticks. */
@@ -853,21 +1843,24 @@ public record PounceArc(double stepX, double firstRise, double stepZ, int ticks)
 ```
 
 ```java
-// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/action/PounceArcTest.java
-package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/ai/util/PounceArcTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.PounceArc.Target;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.PounceArc.Target;
 import org.junit.jupiter.api.Test;
 
 /** The arc of a pounce, with no level. */
 class PounceArcTest {
     private static final double EXACT = 1.0E-9;
     private static final double RISE = 2;
+    private static final double RAPTOR_HALF_WIDTH = 0.67 / 2;
+    private static final double FENCE_HALF_WIDTH = 0.125;
+    private static final double FENCE_HEIGHT = 1.5;
 
     @Test
     void theArcEndsAtTheFeetOfAStandingTarget() {
@@ -892,14 +1885,38 @@ class PounceArcTest {
         assertEquals(9F / 11, eight.clipSpeed());
     }
 
-    @Test
-    void theThirteenTickArcClearsAFence() {
-        PounceArc arc = PounceArc.to(new Target(6, 0, 0, 0, 0), 13);
-        double top = 0;
-        for (int tick = 0; tick <= arc.ticks(); tick++) {
-            top = Math.max(top, arc.y(tick));
+    /** The feet of the body over a fence, from the tick before its front comes there. */
+    private static double lowestOverFence(PounceArc arc, double fenceX) {
+        double reach = RAPTOR_HALF_WIDTH + FENCE_HALF_WIDTH;
+        double lowest = Double.POSITIVE_INFINITY;
+        for (int tick = 1; tick <= arc.ticks(); tick++) {
+            boolean isOver =
+                    arc.x(tick) > fenceX - reach && arc.x(tick - 1) < fenceX + reach;
+            if (isOver) {
+                lowest = Math.min(lowest, Math.min(arc.y(tick - 1), arc.y(tick)));
+            }
         }
-        assertTrue(top > 1.5 && top < 1.9, "a leap over a fence, not a flight: " + top);
+        return lowest;
+    }
+
+    @Test
+    void theThirteenTickArcTakesTheWholeBodyOverAFenceAndTheClipsOwnDoesNot() {
+        Target target = new Target(6, 0, 0, 0, 0);
+        assertTrue(lowestOverFence(PounceArc.to(target, 13), 3) > FENCE_HEIGHT);
+        assertTrue(lowestOverFence(PounceArc.to(target, 9), 3) < FENCE_HEIGHT);
+    }
+
+    @Test
+    void theArcAtTheTakeOffKeepsTheFlightTimeOfTheClip() {
+        PounceArc planned = PounceArc.find(new Target(8, 0, 0, 0, 0), RISE, _ -> true);
+        assertNotNull(planned);
+        // The prey has come nearer. Nine ticks would do now, but the clip plays for eleven.
+        PounceArc takeOff =
+                PounceArc.findWithTicks(
+                        new Target(5, 0, 0, 0, 0), RISE, planned.ticks(), _ -> true);
+        assertNotNull(takeOff);
+        assertEquals(planned.clipSpeed(), takeOff.clipSpeed());
+        assertEquals(5, takeOff.x(planned.ticks()), EXACT);
     }
 
     @Test
@@ -919,8 +1936,9 @@ class PounceArcTest {
     }
 
     @Test
-    void aTargetTooHighTooFarOrBehindAWallGetsNoPounce() {
+    void aTargetTooHighTooDeepTooFarOrBehindAWallGetsNoPounce() {
         assertNull(PounceArc.find(new Target(3, 2.5, 0, 0, 0), RISE, _ -> true));
+        assertNull(PounceArc.find(new Target(3, -3.5, 0, 0, 0), RISE, _ -> true));
         assertNull(PounceArc.find(new Target(14, 0, 0, 0, 0), RISE, _ -> true));
         assertNull(PounceArc.find(new Target(5, 0, 0, 0, 0), RISE, _ -> false));
     }
@@ -928,46 +1946,17 @@ class PounceArcTest {
 ```
 
 ```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/util/LeapWay.java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/util/PounceStart.java
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
-
-import java.util.List;
-import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.phys.AABB;
-
-/** Opens the flight test of a path jump ({@link JumpEdge}) to other leaps, such as a pounce. */
-public final class LeapWay {
-    private LeapWay() {
-        throw new AssertionError("no instances");
-    }
-
-    /**
-     * Returns whether a body can fly a plan: no block and no fence is in its way, and it passes no
-     * powered fence within a block.
-     *
-     * @param level the blocks to read, all in loaded chunks
-     * @param plan the box of the body at the launch and after each tick
-     * @param filter what blocks are for the body
-     */
-    public static boolean isFree(BlockGetter level, List<AABB> plan, BlockFilter filter) {
-        return JumpEdge.isWayFree(level, FenceJump.IN_WORLD, plan, filter);
-    }
-}
-```
-
-```java
-// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/action/PounceStart.java
-package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LeapWay;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -975,32 +1964,45 @@ import org.jspecify.annotations.Nullable;
 
 /** Starts the leap of a pounce (F2.19): the arc, the test of its way, and the flight. */
 public final class PounceStart {
+    /** A leap at a nearer target is a bite, in blocks. */
+    private static final double SHORTEST_BLOCKS = 3;
+
     private PounceStart() {
         throw new AssertionError("no instances");
     }
 
     /**
-     * Returns the arc to a target when the whole way of the body and its landing are free now, else
-     * null. Call it before the clip starts, and once more at its take-off tick.
+     * Returns the arc to a target when the target is in range and the whole way of the body and its
+     * landing are free now, else null. Call it before the clip starts.
      *
      * @param animal the animal, on the server
      * @param target whom it leaps at
+     * @param longestBlocks the longest leap: 8 blocks, or the spring distance when that is less
      * @param highestRise how far up this animal can land, in blocks
      */
     public static @Nullable PounceArc plan(
-            Dinosaur animal, LivingEntity target, double highestRise) {
-        Vec3 way = target.position().subtract(animal.position());
-        double level = way.horizontalDistance();
-        double gap = (target.getBbWidth() + animal.getBbWidth()) / 2;
-        if (level <= gap) {
-            return null;
-        }
-        // It lands against the target, not in it.
-        double share = (level - gap) / level;
-        Vec3 step = target.getKnownSpeed();
-        PounceArc.Target aim =
-                new PounceArc.Target(way.x * share, way.y, way.z * share, step.x, step.z);
-        return PounceArc.find(aim, highestRise, arc -> isWayFree(animal, arc));
+            Dinosaur animal, LivingEntity target, double longestBlocks, double highestRise) {
+        PounceArc.Target aim = aimAt(animal, target, longestBlocks);
+        return aim == null ? null : PounceArc.find(aim, highestRise, arc -> isFree(animal, arc));
+    }
+
+    /**
+     * Returns the arc at the take-off tick, when the target has moved on: with the same flight time
+     * as before, because the clip already plays at the speed for it. Null as for {@link #plan}.
+     *
+     * @param planned the arc of {@link #plan}
+     */
+    public static @Nullable PounceArc planTakeOff(
+            Dinosaur animal,
+            LivingEntity target,
+            double longestBlocks,
+            double highestRise,
+            PounceArc planned) {
+        PounceArc.Target aim = aimAt(animal, target, longestBlocks);
+        return aim == null
+                ? null
+                : PounceArc.findWithTicks(
+                        aim, highestRise, planned.ticks(), arc -> isFree(animal, arc));
     }
 
     /**
@@ -1014,10 +2016,32 @@ public final class PounceStart {
                 && control.request(MoveOperation.POUNCE, new JumpFlight(boxes(animal, arc)));
     }
 
-    private static boolean isWayFree(Dinosaur animal, PounceArc arc) {
+    /** Where the body lands: against the target, not in it. Null for a target out of range. */
+    private static PounceArc.@Nullable Target aimAt(
+            Dinosaur animal, LivingEntity target, double longestBlocks) {
+        Vec3 way = target.position().subtract(animal.position());
+        double level = way.horizontalDistance();
+        double gap = (target.getBbWidth() + animal.getBbWidth()) / 2;
+        if (level < Math.max(SHORTEST_BLOCKS, gap) || level > longestBlocks) {
+            return null;
+        }
+        double share = (level - gap) / level;
+        Vec3 step = target.getKnownSpeed();
+        return new PounceArc.Target(way.x * share, way.y, way.z * share, step.x, step.z);
+    }
+
+    private static boolean isFree(Dinosaur animal, PounceArc arc) {
         List<AABB> boxes = boxes(animal, arc);
-        return LeapWay.isFree(animal.level(), boxes, animal.blockFilter())
-                && BlockReads.fullSupport(animal.level(), boxes.getLast(), animal.blockFilter());
+        AABB landing = boxes.getLast();
+        // The flight test looks one block round the way for a powered fence.
+        AABB area = boxes.getFirst().minmax(landing).inflate(1);
+        if (!PathFollow.isLoaded(animal.level(), area.minX, area.minZ, area.maxX, area.maxZ)) {
+            return false;
+        }
+        BlockFilter filter = animal.blockFilter();
+        return JumpEdge.isWayFree(animal.level(), FenceJump.IN_WORLD, boxes, filter)
+                && BlockReads.fullSupport(animal.level(), landing, filter)
+                && !BlockReads.touchesHazard(animal.level(), landing, filter);
     }
 
     private static List<AABB> boxes(Dinosaur animal, PounceArc arc) {
@@ -1031,13 +2055,22 @@ public final class PounceStart {
 }
 ```
 
-**GameTests:** a standing cow 7 blocks away is bitten once. A cow behind a vanilla fence is reached. A cow behind a powered fence or under a roof 2 high gives no leap. The feet of the raptor are at each tick within 0.01 blocks of the arc.
+**GameTests:** a standing cow 7 blocks away is bitten once. A cow behind a vanilla fence is reached. A cow behind a powered fence, under a roof 2 high, behind a wall, 2 or 9 blocks away, at the edge of a hole or on a ledge 4 lower gives no leap. The feet of the raptor are at each tick within 0.01 blocks of the arc. A cow that walks during the crouch: the raptor lands in the tick in which its clip lands.
 
 **Decisions:** none.
 
 ---
 
 ## G3. Egg raiders
+
+**Open faults (Codex, confirmed):**
+
+- Only the stack and the ticks left are kept. The hatch also reads the entity id of the egg (its rolls), the player who placed it and its origin, so another animal can come out. The raider must carry the whole saved egg.
+- An egg from a nest has its own clock (3 days of the growth clock, F2.22) and the ids of its parents. A dropped nest egg must go on with both, not as a lab egg.
+- `PlacedEggEntity.place` can refuse, as in a wall. Then the egg is lost. The raider must keep it until the placing worked, and it must not take a broken shell.
+- `DefaultRandomPos.getPosAway` only limits each axis. A leg can be much shorter than 4 blocks.
+- `SensorSpread` leaves the first scan on the first tick, so 100 raiders that load together all search in that tick.
+- The GameTest asks for the egg in the mouth at 60 blocks, but there the raider eats it. Test 59 blocks with the egg and 60 without.
 
 **What the player sees.** A nest or an egg with nobody near it is not safe. A Gallimimus comes, looks around, takes the egg in its mouth and runs. The parents scream and chase it. With an egg in its mouth it runs 4.5 blocks per second: a sprint (5.6) catches it. Hit it once, and the egg falls down whole. If it gets 60 blocks away, or runs for a minute, it eats the egg.
 
@@ -1249,6 +2282,11 @@ class EggRaidTest {
 
 ## G4. Morning sun and noon shade
 
+**Open faults (Codex, confirmed):**
+
+- `level.isRaining()` is true for the whole level. In a desert, where no rain falls, animals would find no sun or shade either. Ask the precipitation of the biome.
+- The Triceratops clip `restidle` is empty (0 keys), so it has nothing to play while it lies. Hold the end of `rest`.
+
 **What the player sees.** After sunrise calm animals walk out from under the trees and lie down in the light, not all on one spot. In a jungle, a savanna or a desert they look for shade at noon. After a while they get up and go on. In rain they do not bother.
 
 **Why it beats the plan.** The plan picks a bed for the night (D738), and nothing gives the day a shape. It also gives the player a reason to build a roof or plant trees in a hot pen.
@@ -1425,6 +2463,13 @@ class DayComfortTest {
 
 ## G5. Today it fancies something
 
+**Open faults (Codex, confirmed):**
+
+- The doubled value is one more balance rule on top of D805.
+- A diet file may hold a food with the value 0 or less (`DietReloadListener` only asks for a finite number), and one that no player can get. Take them out before the pick.
+- With 8 foods and a step of 2, 4 or 6 an animal wishes for only 2 or 4 of them, for ever. The step must share no divisor with the number of foods.
+- The first test compares the method with itself, so a constant answer passes it.
+
 **What the player sees.** Look at an animal and the box may say "Today it fancies chicken". Feed it that and it takes it at once, and the feeding counts double. Tomorrow it is something else, or nothing. The raptor beside it wants something different.
 
 **Why it beats the plan.** The plan gives each species one favourite for ever (D708: chicken for the Velociraptor). After the first day a player carries one stack of one food. A wish makes a visit to the pens worthwhile and gives the kitchen, the farm and the herd a use. The mod asks for foods one by one, but only after a fight with the player; here it is care.
@@ -1574,37 +2619,41 @@ class DailyWishTest {
 
 ## G6. The search that goes on where it stopped
 
-**What the player sees.** In a crowded or walled pen an animal finds its shade or its nest place after a few tries, also when the nearest 8 spots are bad.
+**What the player sees.** In a crowded or walled pen an animal finds its nest place after a few tries, also when the nearest 8 spots are bad. The same search serves the ambush, and the shade if the lead picks G4.
 
-**Why it beats the plan.** The nest search (audit 813) looks at 8 spots, then waits 1,200 ticks and starts from nothing. If the 8 are bad, the next 8 may be the same. This cursor sorts the candidates once, tries a few, and the next try goes on behind them. Work per try has a fixed limit, and no spot is asked twice. The bed keeps its own rule: it looks once per sleep window (D738).
+**Why it beats the plan.** The nest search (audit 813) looks at 8 spots, then waits 1,200 ticks and starts from nothing. If the 8 are bad, the next 8 may be the same. This cursor sorts the candidates once, tries a few, and the next try goes on behind them. Work per try has a fixed limit, and no spot is asked twice. A path that the budget refuses is no answer: the cursor stays on that spot and asks again in the next tick. The bed keeps its own rule: it looks once per sleep window (D738).
 
 **Rows:** CA89, CA172, CA187.
 
-| User | Candidates | Looks | Paths | Short wait | Long wait | Kept |
-| --- | --- | --- | --- | --- | --- | --- |
-| Shade and sun (G4) | 16 within 16 blocks | 4 | 1 | 40 | 1,200 | 200 |
-| Nest (F2.22) | 32 within 24 blocks | 8 | 1 | 1,200 (audit 813: at most 9 spots in 1,200 ticks) | 1,200 | 6,000 |
-| Ambush place (F2.19) | 16 in front of the prey | 4 | 1 | 20 | 200 | 60 |
+| User | Candidates | Looks | Paths | Short wait | Long wait |
+| --- | --- | --- | --- | --- | --- |
+| Nest (F2.22) | the pair's own nest first, then 32 within 24 blocks | 8 | 2 | 1,200 (audit 813: at most 8 spots nearby in 1,200 ticks) | 1,200 |
+| Ambush place (F2.19) | the plan's 4 points, 4 to 8 blocks from the water or the feeder (BD-37) | 4 | 1 | 20 | none: the animal takes the cover of the plan |
+| Shade and sun (idea G4) | 16 within 16 blocks | 4 | 1 | 40 | 1,200 |
 
-Start values: 160 to 200 ticks and "30 to 50 between tries" are CA187's; the rest are guesses. The caller also calls `clear()` when the animal is more than 4 blocks from where it collected (CA187).
+The ambush keeps its one deadline of 600 to 1,200 ticks for the search and the walk. 2 paths per try and "30 to 50 between tries" are CA187's; the other waits are guesses.
+
+The places have no age. `isGood` tests each one again right before it is used, so a list never goes stale by itself, and a slow search comes to its last place. The caller calls `clear()` when the animal is more than 4 blocks from where it collected (CA187), and for an ambush when the stand point has moved more than 3.
 
 **State.** One object per animal and kind of place, server only, not saved.
 
-**Cost at 100 animals.** With all 100 searching for shade at noon: 100 × 1 path per 40 ticks = 2.5 per tick, inside the budget of 4 (`ai.path_budget_per_tick`). A path that the budget refuses is no answer: the caller must then return without `next`, so it asks `SearchControl` first.
+**Cost at 100 animals.** With 100 females at a bad place: 200 paths in 1,200 ticks, 0.17 per tick, inside the budget of 4 (`ai.path_budget_per_tick`). When many ask in one tick, the budget refuses the rest and they ask again one tick later.
 
-**Called from:** `checkExtraStartConditions` of each of these behaviours: `isDue`, then `needsPlaces` and `fill`, then `next`.
+**Called from:** `checkExtraStartConditions` of each of these behaviours: `isDue`, then `needsPlaces` and `fill`, then `next`. `pathTo` asks the navigation and then `SearchControl`: `REFUSED` when the search was refused, `PATH` when the path reaches the place, else `FAILED`.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/SpotCursor.java
 package net.dumbcode.projectnublar.entity.dinosaur.ai;
 
+import java.util.function.LongFunction;
 import java.util.function.LongPredicate;
 
 /**
  * A search for a place that goes on where it stopped. The caller collects the possible places once,
  * the best first. Each try then looks at a few of them and asks for even fewer paths, and the next
  * try goes on behind the last one. So a hard search costs the same per try as an easy one, and no
- * place is tried twice.
+ * place is tried twice. A path that the budget refuses is no answer: the next try, one tick later,
+ * asks for the same place again.
  *
  * <p>A place is a packed block position ({@code BlockPos.asLong}). One object belongs to one animal
  * and one kind of place. The server thread only.
@@ -1622,7 +2671,6 @@ public final class SpotCursor {
     private int count;
     private int index;
     private long nextTryTime = Long.MIN_VALUE;
-    private long staleTime = Long.MIN_VALUE;
 
     /**
      * Makes a search with no places yet.
@@ -1648,8 +2696,8 @@ public final class SpotCursor {
     }
 
     /** Returns whether the caller has to collect the places again before the next try. */
-    public boolean needsPlaces(long gameTime) {
-        return this.index >= this.count || gameTime >= this.staleTime;
+    public boolean needsPlaces() {
+        return this.index >= this.count;
     }
 
     /**
@@ -1657,45 +2705,50 @@ public final class SpotCursor {
      *
      * @param sorted the places, the best first; the cursor keeps this array
      * @param amount how many of them count
-     * @param gameTime the time now
-     * @param keepTicks after so many ticks the places are too old
      */
-    public void fill(long[] sorted, int amount, long gameTime, int keepTicks) {
+    public void fill(long[] sorted, int amount) {
         this.places = sorted;
         this.count = amount;
         this.index = 0;
-        this.staleTime = gameTime + keepTicks;
     }
 
     /**
      * Makes one try and sets the time of the next one.
      *
      * @param gameTime the time now
-     * @param isGood the cheap test of a place: free, dry, not taken
-     * @param hasPath the expensive test: a path that reaches the place
+     * @param isGood the cheap test of a place now: free, dry, not taken
+     * @param pathTo asks for a path to the place: {@link SearchResult#PATH} when it reaches it,
+     *     {@link SearchResult#FAILED} when it does not
      * @return the place, or {@link #NOT_FOUND}
      */
-    public long next(long gameTime, LongPredicate isGood, LongPredicate hasPath) {
+    public long next(
+            long gameTime, LongPredicate isGood, LongFunction<SearchResult> pathTo) {
         int looksLeft = this.looksPerTry;
         int pathsLeft = this.pathsPerTry;
         while (this.index < this.count && looksLeft > 0 && pathsLeft > 0) {
-            long place = this.places[this.index++];
+            long place = this.places[this.index];
+            if (isGood.test(place)) {
+                SearchResult answer = pathTo.apply(place);
+                if (answer == SearchResult.REFUSED) {
+                    this.nextTryTime = gameTime + 1;
+                    return NOT_FOUND;
+                }
+                pathsLeft--;
+                if (answer == SearchResult.PATH) {
+                    this.index++;
+                    this.nextTryTime = gameTime + this.shortWaitTicks;
+                    return place;
+                }
+            }
+            this.index++;
             looksLeft--;
-            if (!isGood.test(place)) {
-                continue;
-            }
-            pathsLeft--;
-            if (hasPath.test(place)) {
-                this.nextTryTime = gameTime + this.shortWaitTicks;
-                return place;
-            }
         }
         boolean isAtTheEnd = this.index >= this.count;
         this.nextTryTime = gameTime + (isAtTheEnd ? this.longWaitTicks : this.shortWaitTicks);
         return NOT_FOUND;
     }
 
-    /** Forgets the places, for example when the animal has moved away from where it looked. */
+    /** Forgets the places, when the animal has moved away from where it collected them. */
     public void clear() {
         this.count = 0;
         this.index = 0;
@@ -1722,7 +2775,7 @@ class SpotCursorTest {
 
     private static SpotCursor filled() {
         SpotCursor cursor = new SpotCursor(8, 2, 20, 600);
-        cursor.fill(LongStream.range(0, PLACES).toArray(), PLACES, 0, 200);
+        cursor.fill(LongStream.range(0, PLACES).toArray(), PLACES);
         return cursor;
     }
 
@@ -1738,7 +2791,7 @@ class SpotCursorTest {
                                 looked.add(place);
                                 return false;
                             },
-                            _ -> true);
+                            _ -> SearchResult.PATH);
             assertEquals(SpotCursor.NOT_FOUND, found);
         }
         assertEquals(LongStream.range(0, PLACES).boxed().toList(), looked);
@@ -1753,32 +2806,52 @@ class SpotCursorTest {
                 _ -> true,
                 place -> {
                     paths.add(place);
-                    return false;
+                    return SearchResult.FAILED;
                 });
         assertEquals(List.of(0L, 1L), paths);
-        assertEquals(2, cursor.next(20, _ -> true, _ -> true));
+        assertEquals(2, cursor.next(20, _ -> true, _ -> SearchResult.PATH));
     }
 
     @Test
     void theWaitIsShortWhilePlacesAreLeftAndLongAtTheEnd() {
         SpotCursor cursor = filled();
         for (int tryNumber = 0; tryNumber < 4; tryNumber++) {
-            cursor.next(tryNumber * 20L, _ -> false, _ -> false);
+            cursor.next(tryNumber * 20L, _ -> false, _ -> SearchResult.PATH);
             assertTrue(cursor.isDue(tryNumber * 20L + 20));
         }
-        cursor.next(80, _ -> false, _ -> false);
+        cursor.next(80, _ -> false, _ -> SearchResult.PATH);
         assertFalse(cursor.isDue(679));
         assertTrue(cursor.isDue(680));
-        assertTrue(cursor.needsPlaces(680));
+        assertTrue(cursor.needsPlaces());
     }
 
     @Test
-    void oldPlacesAreCollectedAgain() {
+    void clearedPlacesAreCollectedAgain() {
         SpotCursor cursor = filled();
-        assertFalse(cursor.needsPlaces(199));
-        assertTrue(cursor.needsPlaces(200));
+        assertFalse(cursor.needsPlaces());
         cursor.clear();
-        assertTrue(cursor.needsPlaces(0));
+        assertTrue(cursor.needsPlaces());
+    }
+
+    @Test
+    void aPlaceWhosePathTheBudgetRefusesIsAskedAgainInTheNextTick() {
+        SpotCursor cursor = filled();
+        assertEquals(
+                SpotCursor.NOT_FOUND, cursor.next(0, _ -> true, _ -> SearchResult.REFUSED));
+        assertTrue(cursor.isDue(1));
+        assertEquals(0, cursor.next(1, _ -> true, _ -> SearchResult.PATH));
+    }
+
+    @Test
+    void aSlowSearchComesToItsLastPlace() {
+        SpotCursor cursor = new SpotCursor(4, 1, 40, 1_200);
+        cursor.fill(LongStream.range(0, 16).toArray(), 16);
+        long time = 0;
+        for (int tryNumber = 0; tryNumber < 15; tryNumber++) {
+            cursor.next(time, _ -> true, _ -> SearchResult.FAILED);
+            time += 40;
+        }
+        assertEquals(15, cursor.next(time, _ -> true, _ -> SearchResult.PATH));
     }
 }
 ```
@@ -1791,50 +2864,106 @@ class SpotCursorTest {
 
 **What the player sees.** Nothing changes in a chase. A big hunt no longer makes the rest of the park stand still while it waits for paths.
 
-**Why it beats what we have.** `ChaseWalk` uses the library's rule: a new path when the prey is more than 2 blocks from the place of the last plan, at any distance. A Gallimimus at 8.6 blocks per second does that 4 times per second. So one far raptor asks for 4 searches per second, and 20 hunters ask for the whole budget (4 per tick = 80 per second). At 24 blocks a path end that is 6 blocks off changes the first steps by 14 degrees at most.
+**Why it beats what we have.** `ChaseWalk` uses the library's rule: a new path when the block of the prey is more than 2 blocks from that of the last plan, at any distance. A Gallimimus at 8.6 blocks per second does that 3 times per second. So one far raptor asks for 3 searches per second, and 28 hunters ask for the whole budget (4 per tick = 80 per second). At 24 blocks a path end that is 6 blocks off changes the first steps by 14 degrees at most.
+
+There is a second waste. When the way to the prey ends early, as at the foot of a pillar, the hunter comes to its end, the library's walk stops with no wait (`MoveToWalkTarget.stop`, read in the bytecode), and the next brain tick searches again for the same place.
 
 **Rows:** CA165, CA172, CA258.
 
-**Numbers** (test `aFarHunterPlansAThirdAsOftenAsANearOne`): at 4 blocks 40 plans in 10 s as today, at 24 blocks 14 or fewer. The allowed drift is a quarter of the distance, at least 2 and at most 6 blocks. After a plan it waits 5 ticks, or 20 after one that does not reach the prey.
+**Numbers** (calculated from the rule, with a prey that runs in a line; test `aFarHunterPlansLessThanHalfAsOftenAsANearOne`): at 4 blocks 28 plans in 10 s as today, at 24 blocks 12. The allowed drift is a quarter of the distance, at least 2 and at most 6 blocks. After a plan it waits 5 ticks, or 20 after one that does not reach the prey. A prey that has moved more than 6 blocks, or a new prey, ends each wait. Detours, refusals and the last 2 blocks of a path are not in these numbers: the GameTest below counts the real searches.
 
-**State.** One object in `ChaseWalk`, not saved.
+**State.** One object in `ChaseWalk`, not saved. It needs no reset: a new prey is far from the last goal.
 
-**Called from:** `D/ai/behavior/action/ChaseWalk.java`. The library's `tick` keeps the old path when `attemptNewPath` returns false (checked in its bytecode), as it does today for a refused search. Three changes:
+**Fairness.** A refused search waits in the line of its animal, as today (`SearchControl`). G7 adds no second queue.
 
-1. A field `private final ChasePace pace = new ChasePace();`, and `this.pace.reset();` in `start`.
-2. At the top of `attemptNewPath`:
+**Called from:** `D/ai/behavior/action/ChaseWalk.java`. The library's `tick` keeps the old path when `attemptNewPath` returns false, as it does today for a refused search. The speed is set again also when the path stays, so a stalker starts to run at once.
 
-   ```java
-   BlockPos goal = walk.getTarget().currentBlockPosition();
-   boolean mayWait =
-           !hasReached
-                   && !this.plansOn
-                   && this.path != null
-                   && !this.path.isDone()
-                   && this.lastTargetPos != null
-                   && follows(animal, animal.getTarget());
-   if (mayWait
-           && this.pace.keepsPath(
-                   animal.level().getGameTime(),
-                   goal.distSqr(animal.blockPosition()),
-                   goal.distSqr(this.lastTargetPos))) {
-       return false;
-   }
-   ```
-
-   After the refused test: `this.pace.notePlan(animal.level().getGameTime(), found != null && found.canReach());`
-3. `planOn` (the last 2 blocks of the path) sets the field `plansOn` to true around its call, so the end of a chase stays as sharp as it is now.
+```diff
+@@ -50,6 +50,12 @@
+ 
+     private int turnTicks;
+ 
++    /** When a hunter plans its way again. */
++    private final ChasePace pace = new ChasePace();
++
++    /** A hunter plans the next path before it comes to the end of this one ({@link #planOn}). */
++    private boolean isPlanningOn;
++
+     /**
+      * The other place whose search was refused, or null for none. The next try takes the same one,
+      * because a new place would lose the turn of the old one.
+@@ -117,10 +123,15 @@
+     @Override
+     protected boolean attemptNewPath(Dinosaur animal, WalkTarget walk, boolean hasReached) {
+         BlockPos goal = walk.getTarget().currentBlockPosition();
++        if (!hasReached && this.waitsWithPlan(animal, walk, goal)) {
++            return false;
++        }
+         Path found = animal.getNavigation().createPath(goal, 0);
+         if (SearchControl.isRefused(animal)) {
+             return false;
+         }
++        this.pace.notePlan(
++                animal.level().getGameTime(), goal, found != null && found.canReach());
+         this.speedModifier = walk.getSpeedModifier();
+         if (hasReached || (found != null && found.canReach())) {
+             BrainUtil.clearMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+@@ -137,6 +148,27 @@
+         return this.findDetour(animal, walk, goal);
+     }
+ 
++    /**
++     * Whether a hunter needs no new path yet: the one that it walks on still leads near enough to
++     * its prey, or there was no way to this place a moment ago ({@link ChasePace}).
++     */
++    private boolean waitsWithPlan(Dinosaur animal, WalkTarget walk, BlockPos goal) {
++        if (this.isPlanningOn || !follows(animal, animal.getTarget())) {
++            return false;
++        }
++        long now = animal.level().getGameTime();
++        if (this.path == null || this.path.isDone()) {
++            return this.pace.hasJustFailed(now, goal);
++        }
++        if (!this.pace.keepsPath(now, goal.distSqr(animal.blockPosition()), goal)) {
++            return false;
++        }
++        // The library sets the speed only with a new path. A stalker starts to run on the old one.
++        this.speedModifier = walk.getSpeedModifier();
++        animal.getNavigation().setSpeedModifier(this.speedModifier);
++        return true;
++    }
++
+     /** With no path at all, the library walks to some place on the way to the target. */
+     private boolean findDetour(Dinosaur animal, WalkTarget walk, BlockPos goal) {
+         Vec3 place = this.detourWalk == walk ? this.detour : null;
+@@ -176,7 +208,10 @@
+         if (place.equals(this.lastTargetPos) || this.hasReachedTarget(animal, walk)) {
+             return;
+         }
+-        if (this.attemptNewPath(animal, walk, false)) {
++        this.isPlanningOn = true;
++        boolean hasPath = this.attemptNewPath(animal, walk, false);
++        this.isPlanningOn = false;
++        if (hasPath) {
+             this.lastTargetPos = place;
+             this.startOnNewPath(animal, this.path);
+         }
+```
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/action/ChasePace.java
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
 
+import net.minecraft.core.BlockPos;
+import org.jspecify.annotations.Nullable;
+
 /**
  * How often a hunter plans its way again while its prey runs. Far away a small change of the end of
- * the path does not matter yet, so the hunter waits longer. Near its prey it plans as before. Pure:
- * one object belongs to one walk.
+ * the path does not matter yet, so the hunter waits longer. Near its prey it plans as before. And
+ * when no way leads to the prey, it does not ask for the same place again at once. One object
+ * belongs to one walk. The server thread only.
  */
-public final class ChasePace {
+final class ChasePace {
     /** At this distance and nearer the library's own rule is right: more than 2 blocks of drift. */
     private static final double LEAST_DRIFT_BLOCKS = 2;
 
@@ -1850,36 +2979,52 @@ public final class ChasePace {
     /** The same after a plan that does not reach it. */
     private static final int FAILED_WAIT_TICKS = 20;
 
+    /** The goal of the last plan, null before the first one. */
+    private @Nullable BlockPos planned;
+
+    private boolean isReached;
     private long nextPlanTime = Long.MIN_VALUE;
 
     /**
-     * Notes a plan.
+     * Notes a plan. A search that was refused is none.
      *
      * @param gameTime the time now
-     * @param reaches whether the path reaches the prey
+     * @param goal the goal of the plan
+     * @param reaches whether the path reaches it
      */
-    public void notePlan(long gameTime, boolean reaches) {
+    void notePlan(long gameTime, BlockPos goal, boolean reaches) {
+        this.planned = goal.immutable();
+        this.isReached = reaches;
         this.nextPlanTime = gameTime + (reaches ? WAIT_TICKS : FAILED_WAIT_TICKS);
     }
 
-    /** Forgets the last plan, at the start of a walk. */
-    public void reset() {
-        this.nextPlanTime = Long.MIN_VALUE;
-    }
-
     /**
-     * Returns whether the path that the hunter has is still good enough.
+     * Returns whether the path that the hunter walks on is still good enough.
      *
      * @param gameTime the time now
      * @param toPreySqr the square of its distance to the prey now
-     * @param driftSqr the square of the way of the prey since the last plan
+     * @param goal where the prey is now
      */
-    public boolean keepsPath(long gameTime, double toPreySqr, double driftSqr) {
-        if (gameTime < this.nextPlanTime) {
-            return true;
-        }
-        double drift = allowedDrift(Math.sqrt(toPreySqr));
-        return driftSqr <= drift * drift;
+    boolean keepsPath(long gameTime, double toPreySqr, BlockPos goal) {
+        double drift =
+                gameTime < this.nextPlanTime
+                        ? MOST_DRIFT_BLOCKS
+                        : allowedDrift(Math.sqrt(toPreySqr));
+        return this.isNearPlanned(goal, drift);
+    }
+
+    /**
+     * Returns whether the last plan to about this place did not reach it, a moment ago. A hunter
+     * with no path left then waits with its next search.
+     */
+    boolean hasJustFailed(long gameTime, BlockPos goal) {
+        return !this.isReached
+                && gameTime < this.nextPlanTime
+                && this.isNearPlanned(goal, LEAST_DRIFT_BLOCKS);
+    }
+
+    private boolean isNearPlanned(BlockPos goal, double blocks) {
+        return this.planned != null && goal.distSqr(this.planned) <= blocks * blocks;
     }
 
     /** Returns how far the prey may move before the hunter plans again, in blocks. */
@@ -1897,9 +3042,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
-/** How often a hunter plans while a Gallimimus runs at 8.6 blocks per second. */
+/** How often a hunter plans while a Gallimimus runs in a line at 8.6 blocks per second. */
 class ChasePaceTest {
     private static final double PREY_STEP = 0.43;
     private static final int TEN_SECONDS = 200;
@@ -1907,23 +3053,22 @@ class ChasePaceTest {
     /** Counts the plans in ten seconds, with the prey always at the same distance. */
     private static int plansAt(double distance) {
         ChasePace pace = new ChasePace();
+        pace.notePlan(0, BlockPos.ZERO, true);
         int plans = 0;
-        double drift = 0;
-        for (int tick = 0; tick < TEN_SECONDS; tick++) {
-            drift += PREY_STEP;
-            if (!pace.keepsPath(tick, distance * distance, drift * drift)) {
-                pace.notePlan(tick, true);
+        for (int tick = 1; tick <= TEN_SECONDS; tick++) {
+            BlockPos prey = BlockPos.containing(tick * PREY_STEP, 0, 0);
+            if (!pace.keepsPath(tick, distance * distance, prey)) {
+                pace.notePlan(tick, prey, true);
                 plans++;
-                drift = 0;
             }
         }
         return plans;
     }
 
     @Test
-    void aFarHunterPlansAThirdAsOftenAsANearOne() {
-        assertEquals(40, plansAt(4));
-        assertTrue(plansAt(24) <= 14, plansAt(24) + " plans at 24 blocks");
+    void aFarHunterPlansLessThanHalfAsOftenAsANearOne() {
+        assertEquals(28, plansAt(4));
+        assertEquals(12, plansAt(24));
     }
 
     @Test
@@ -1934,24 +3079,44 @@ class ChasePaceTest {
     }
 
     @Test
-    void aFailedPlanWaitsLonger() {
+    void aNewPreyFarFromTheOldOneIsPlannedAtOnce() {
         ChasePace pace = new ChasePace();
-        pace.notePlan(100, false);
-        assertTrue(pace.keepsPath(119, 9, 400));
-        assertFalse(pace.keepsPath(120, 9, 400));
-        pace.reset();
-        assertFalse(pace.keepsPath(0, 9, 400));
+        assertFalse(pace.keepsPath(0, 100, BlockPos.ZERO), "the first plan");
+        pace.notePlan(0, BlockPos.ZERO, true);
+        assertTrue(pace.keepsPath(1, 100, new BlockPos(5, 0, 0)));
+        assertFalse(pace.keepsPath(1, 100, new BlockPos(9, 0, 0)));
+    }
+
+    @Test
+    void aPlaceWithNoWayIsNotAskedAgainForASecond() {
+        ChasePace pace = new ChasePace();
+        pace.notePlan(100, BlockPos.ZERO, false);
+        assertTrue(pace.hasJustFailed(119, new BlockPos(1, 0, 0)));
+        assertFalse(pace.hasJustFailed(119, new BlockPos(3, 0, 0)), "the prey has moved");
+        assertFalse(pace.hasJustFailed(120, BlockPos.ZERO));
+        pace.notePlan(120, BlockPos.ZERO, true);
+        assertFalse(pace.hasJustFailed(121, BlockPos.ZERO), "there is a way now");
     }
 }
 ```
 
-**GameTest:** the hunts that exist must pass unchanged. A new one counts the searches (`SearchCount`) of a raptor that starts 24 blocks behind a running sheep: fewer than with the pace off, and the same catch.
+**GameTests:** the hunts that exist must pass unchanged. New:
+
+- A raptor that starts 24 blocks behind a running sheep, once with the pace and once without. `SearchCount` gives at least 1 search and fewer than without the pace. The raptor catches the sheep in both, and not more than 20 ticks later.
+- A stalking raptor whose walk target gets the sprint speed while its path stays: it runs in the next tick.
+- A sheep on a pillar 4 high: at most 1 search per 20 ticks after the first path that does not reach it. The hunt ends at the same time as today.
 
 **Decisions:** none.
 
 ---
 
 ## G8. Dinosaurs listen to music
+
+**Open faults (Codex, confirmed):**
+
+- `stop()` knows no source. With two jukeboxes, the end of one silences the other one for up to a second, and the act starts again.
+- All animals that hear the same start call back in the same tick. The gap needs a part from the entity id.
+- The test for the calls looks at one gap only, and none looks at two sources.
 
 **What the player sees.** Put a record in a jukebox beside the pen. Heads turn. Some animals walk up to the fence, stand and listen, and now and then one calls back. After a minute they have heard enough. Later the car radio does the same (F4.3).
 
@@ -2154,10 +3319,12 @@ class MusicMoodTest {
 
 ## Two notes for texts that are already in the plan
 
-**The roar needs one search, not 48 (F2.21, audit 115; rows CA32, CA54, CA404).** The plan searches a box of 60 × 20 × 60 every 5 ticks. The T. rex clip `roar` lasts 12.06 s = 241 ticks, `roar_2` 3.92 s.
-- One search when the sound starts. Each mob found gets "afraid of this roar until": end of the loud part + 30 ticks. It flees on its own from then on.
-- One second search at half of the clip, only for `roar`, for mobs that walked in.
-- The player sees the same.
+**The roar needs 4 searches, not 16 (F2.21, audit 115; rows CA32, CA54, CA404).** The plan searches a box of 60 × 20 × 60 every 5 ticks. The Tyrannosaurus warns with `roar_2` (3.92 s, 79 ticks), so that is about 16 searches per warning.
+
+- One search when the sound starts, then one every 20 ticks while it lasts: 4 for `roar_2`. A mob that walks in later is found within a second.
+- Each mob that is found gets "afraid of this roar until": end of the roar + 30 ticks. It flees on its own from then on. The next search skips it, so no flight path is made twice.
+- The long `roar` (12.06 s, 242 ticks) is for fights over rank and rare moments (audit 882). There it is 13 searches instead of about 49.
+- The player sees the same, but for a mob that walks in: it runs up to a second later.
 
 **Crumbs of the real food (F2.14; rows CA38, CA152).** The plan has "plant bits" and blood drips. Vanilla's item particle (`ItemParticleOption` with `ParticleTypes.ITEM`) shows bits of the item that is eaten: beef, wheat or an apple.
 - On the bite marker of the eat clip: 6 for a small and 12 for a large animal, from the mouth point (D339), spread 0.18 × 0.14 × 0.18 blocks × size.
@@ -2166,9 +3333,10 @@ class MusicMoodTest {
 
 ## All decisions for the lead
 
+G1-a is answered: the charge runs 6.4 blocks per second (lead, 2026-12-28). The questions below come up only if the lead picks the idea.
+
 | | Question | Recommended |
 | --- | --- | --- |
-| G1-a | How fast is the Triceratops charge? Its run (4.0) is slower than a walking player (4.3) | 1.6 × its run = 6.4 blocks per second |
 | G3-a | May raiders take eggs that players placed? | Yes, outside an Incubator |
 | G3-b | Which species raid eggs? | Gallimimus, Velociraptor, Dilophosaurus |
 | G4-a | Does missing shade cost anything? | No in Beta, only a look |

@@ -1,38 +1,41 @@
 # Designs: client, animation and effects (B1 to B6)
 
-Six designs from the ledger `22_ledger_client_effects_clips.md`, strongest first. All code here is Nublar's own; the other mods gave only the idea and the measured numbers. The Java blocks were compiled and tested in a scratch copy of the mod; nothing ran in the game. The vanilla names were read in the 26.2 sources, the GeckoLib calls in Nublar's own classes.
+Six designs from the ledger `22_ledger_client_effects_clips.md`, strongest first. All code here is Nublar's own; the other mods gave only the idea and the measured numbers. The Java blocks were compiled against the mod and their unit tests ran; nothing ran in the game. The vanilla names were read in the 26.2 sources, the GeckoLib calls in Nublar's own classes.
 
 | Design | What the player sees | Package |
 |---|---|---|
 | B1 | The tail of a walking T. rex, Velociraptor and Triceratops swings as a wave, in time with the legs | F2.11 |
-| B2 | A walking animal bends its body into a turn, and its tail rolls; a small lean is ready | F2.11 (lean: D337) |
+| B2 | A walking animal bends its body into a turn, and its tail rolls | F2.11 (the lean is an idea, D337) |
 | B3 | A T. rex bows its whole body to look down at the player | F2.11 |
-| B4 | A roar shakes the screen as long as it is loud, and the shake tells where the giant stands | F2.14 |
-| B5 | Any food fits the jaw that carries it | F2.13 (D760) |
+| B4 | The shake of the screen tells where the giant stands | F2.14 (a longer shake is an idea, D324) |
+| B5 | Any food fits the jaw that carries it | not worth building |
 | B6 | A fast swipe leaves a round arc, not a polygon | F2.14 |
+
+B1, B2 and B3 are proposals for F2.11, which has no code yet. They are new motion made by code, so the lead sees them in a playtest before they stay.
 
 Rules for all of them:
 
-- They follow the layer rules of F2.11 (backlog 6035 and 6036): state steps on the client tick, a frame only reads it, and a layer starts at rest when the animal comes into view, after a move of more than 16 blocks in a tick and after a pause of more than 10 ticks.
+- They are layers of the runner of F2.11 and have no rules of their own for that. The state steps on the client tick and a frame only reads it. The runner starts a layer at rest when the animal comes into view, after a move of more than 16 blocks in a tick and after a pause of more than 10 ticks (D397). It then calls the `reset()` of B1 and B2.
+- A frame takes its part of the tick from the render state (`state.getPartialTick()`), not from the age of the animal. When the game is frozen the age has no fraction.
 - They end at 32 blocks with the other layers (backlog 6090), and at death (audit 90).
 - No design needs a new clip, a shader, a library or a synced value.
 - Angles are in degrees of the clip files: `+x` looks down, `+y` turns the front to the animal's right and a tail tip to its left, `+z` leans to the left. GeckoLib negates x and y on load, so `ThroatBones` negates them too.
 - The hips of the T. rex, Velociraptor, Dilophosaurus, Gallimimus and Triceratops do not carry the legs: in the model files the thighs hang on the root. So a small turn of the hips moves no foot. Only the front legs of the Brachiosaurus hang on its hips. B2 and B3 leave its hips alone.
-- Parts of the body bend no more than the bend budget of F2.9 (backlog 5689). That table does not exist yet. Until then the limit is what the artist's own poses use: 10 degrees per tail joint and 5 degrees of lean.
+- All layers of a frame are summed first. Then the runner holds each joint once inside its bend budget and keeps the body out of the ground (F2.9, backlog 5689). A layer never limits itself, or two of them pass the budget together. That table does not exist yet; the numbers here stay inside what the artist's own poses use (10 degrees per tail joint).
 
 ## B1. The tail of a walking giant swings with its legs
 
-**What the player sees.** The tail of a walking T. rex runs as a slow wave: the root moves first, the tip last and widest. It swings to the side of the leg that pushes back. When the animal stops, the wave dies out in half a second.
+**What the player sees.** The tail of a walking T. rex runs as a slow wave: the root moves first, the tip last and widest. It swings to the side of the leg that goes back. When the animal stops, the wave dies out in half a second.
 
 **Why it is better than the plan.** F2.11 has a tail that lags behind turns. On a straight walk that tail is still. Measured on the clip files, the whole tail of Nublar's T. rex swings 5.3 degrees sideways per step, that of the Velociraptor 4.7 and that of the Triceratops 0. The Raxiores T. rex swings 82. The Dilophosaurus (16), Gallimimus (45) and Brachiosaurus (83) already swing in their clips, so they get nothing from this design.
 
-**Package and rows.** F2.11, a new line beside "Tail lag". AN1, AN2, AN3, AN15.
+**Package and rows.** Proposal for F2.11, a new line beside "Tail lag". AN1, AN2, AN3, AN15.
 
 **How it works**
 
 - State: one `WalkTail` per animal, client only, a field of `DinoAnimator`. Nothing is saved or sent.
-- Client tick: the animator gives it the place of the walk clip and the pace of the legs. The wave follows the legs and never jumps: when the clip changes from walk to run, it catches up over some ticks.
-- Frame: joint `i` of `n` turns by `tip × share(i) × cos(leg angle + 50° − i × lag)`. Leg angle 0 is the moment when the left thigh is farthest back.
+- Client tick: the animator gives it the gait phase and the pace of the legs. From F2.10 on this is the one shared phase of its gait clock, which the footfalls use too. Until then it is the place of the walk clip. The wave follows the legs and never jumps: when the clip changes from walk to run, it catches up over some ticks.
+- Frame: joint `i` of `n` turns by `tip × share(i) × cos(leg angle + 50° − i × lag)`. Leg angle 0 is where the swing of the left thigh, taken as one smooth wave, is farthest back.
 - The wave stops when the animal stands, turns on the spot, swims, dies or plays an action (bite, eat, drink).
 - The breathing sway keeps its up and down. Its sideways part (2 degrees per joint) fades out as the wave fades in, so the tail has one beat.
 
@@ -42,16 +45,20 @@ Rules for all of them:
 |---|---|---|---|---|
 | Swing of the last joint, walk | ±10° | ±8° | ±8° | T. rex: the artist's turn pose uses 10° per joint. Raxiores: a range of 52° at the last joint. The other two are guesses |
 | Swing of the last joint, run | ±7° | ±6° | ±6° | guess: the tail is stiffer in a run |
-| Left thigh farthest back, walk | 176° of the clip | 181° | 295° | measured on Nublar's clips (T. rex female 179, male 173) |
-| Left thigh farthest back, run | 358° | 180° | 320° | measured |
+| Swing of the left thigh farthest back, walk | 176° of the clip | 181° | 295° | the base wave of the thigh keys in Nublar's clips (T. rex female 179, male 173) |
+| The same, run | 358° | 180° | 320° | the same |
 | Delay per joint | 45° | 30° | 45° | Alioramus walk of Raxiores: 45° each. Velociraptor: guess, its tail is stiff |
 | Share per joint | 0.25, 0.37, 0.63, 1 | same | same | Raxiores T. rex: 13, 19, 33, 52 |
 
-Species data: `look.tail_wave` with `walk_degrees`, `run_degrees` and `lag_degrees`, optional, no wave without it. The thigh phases stay in code beside those of `WalkLegs`, because a test checks them against the files.
+The farthest key of the thigh itself lies up to 44° beside the base wave (Velociraptor walk 224°, T. rex walk 206°), because a leg goes forward faster than back. The wave of the tail is smooth, so it follows the base wave.
 
-**Cost at 100 animals.** At most 400 cosines per frame, only within 32 blocks. Not measured; the breathing sway takes 12 per animal today. No objects per frame.
+With these numbers the tail tip of the model moves to each side by 0.72 blocks (T. rex), 0.67 (Velociraptor) and 0.26 (Triceratops), worked out from the joints of the model files.
 
-**Tests.** The unit tests below, and one client GameTest: a T. rex that walks straight for 100 ticks moves its tail tip at least 0.3 blocks to each side, and its feet do not slide more than before.
+The numbers of a species stay in code, beside those of `WalkLegs`. A test checks the thigh phases against the clip files, so a new clip that moves them fails the build.
+
+**Cost at 100 animals.** At most 400 cosines per frame, only for walking animals within 32 blocks. A still tail and the species without a wave return before the first one. Not measured; the breathing sway takes 12 per animal today. No objects per frame.
+
+**Tests.** The unit tests below, and one client GameTest: a T. rex that walks straight for 100 ticks moves its tail tip at least 0.3 blocks to each side of its middle, and its feet do not slide more than before. A Triceratops moves it at least 0.1.
 
 **Calls from existing classes**
 
@@ -94,6 +101,9 @@ Species data: `look.tail_wave` with `walk_degrees`, `run_degrees` and `lag_degre
 ```diff
 +    /** Adds the swing of a walk to the tail. No allocation of its own. */
 +    void wave(BoneSnapshots snapshots, WalkTail walk, float partialTick, float strength) {
++        if (strength <= 0 || walk.strength(partialTick) <= 0) {
++            return;
++        }
 +        for (int i = 0; i < this.tail.size(); i++) {
 +            double yaw = walk.yawDegrees(i, this.tail.size(), partialTick) * strength;
 +            add(snapshots.get(this.tail.get(i)), 0, (float) -Math.toRadians(yaw));
@@ -106,7 +116,7 @@ Species data: `look.tail_wave` with `walk_degrees`, `run_degrees` and `lag_degre
 ```diff
 -        bones.throats().sway(snapshots, seconds, strength);
 +        WalkTail walk = renderPassInfo.getGeckolibData(WALK_TAIL);
-+        float partialTick = state.ageInTicks - (float) Math.floor(state.ageInTicks);
++        float partialTick = state.getPartialTick();
 +        float still = 1 - (float) walk.strength(partialTick);
 +        bones.throats().sway(snapshots, seconds, strength, still);
 +        bones.throats().wave(snapshots, walk, partialTick, strength);
@@ -126,11 +136,13 @@ import org.jetbrains.annotations.Nullable;
  * once for each stride. In game the tail goes to the side of the hind leg that pushes back.
  *
  * <p>Pure: angles only, in degrees of the clip files. A positive turn takes the tip to the left of
- * the animal. A leg angle is the way through one stride, 0 when the left thigh is farthest back.
+ * the animal. A leg angle is the way through one stride. It is 0 where the swing of the left thigh,
+ * taken as one smooth wave, is farthest back. The farthest key of a walk clip lies up to 44 degrees
+ * beside that, because a leg goes forward faster than back.
  *
  * @param walkDegrees how far the last joint swings to each side in a walk
  * @param runDegrees the same in a run
- * @param walkBack where the left thigh is farthest back in the walk clip, 0 to 360
+ * @param walkBack where the swing of the left thigh is farthest back in the walk clip, 0 to 360
  * @param runBack the same in the run clip
  * @param lagDegrees how much later each joint swings than the one before it
  */
@@ -138,7 +150,7 @@ public record TailWave(
         double walkDegrees, double runDegrees, double walkBack, double runBack, double lagDegrees) {
     private static final double FULL_TURN = 360;
 
-    /** The first joint swings this much before the leg is farthest back. */
+    /** The first joint swings this much before the leg angle is 0. */
     private static final double LEAD_DEGREES = 50;
 
     /** By registry id. The clips of the other species swing the tail themselves. */
@@ -355,7 +367,7 @@ class TailWaveTest {
     private static final double PHASE_DELTA = 12;
 
     @Test
-    void theThighIsFarthestBackWhereTheNumbersSay() throws IOException {
+    void theSwingOfTheThighIsWhereTheNumbersSay() throws IOException {
         assertBack("tyrannosaurus_rex", "tyrannosaurus_rex", "run");
         assertBack("tyrannosaurus_rex_male", "tyrannosaurus_rex", "run");
         assertBack("velociraptor", "velociraptor", "run");
@@ -363,12 +375,18 @@ class TailWaveTest {
         assertBack("triceratops", "triceratops", "Sprint ");
     }
 
+    /** The whole tail, with the joints of the model in their places, and not the angles alone. */
     @Test
-    void theTailGoesToTheSideOfTheLegThatPushesBack() {
+    void theTipGoesToTheSideOfTheLegThatPushesBack() throws IOException {
         TailWave wave = waveOf("tyrannosaurus_rex");
-        assertTrue(sum(wave, 0) > 0, "left leg back: tip to the left");
-        assertTrue(sum(wave, 180) < 0, "right leg back: tip to the right");
-        assertEquals(-sum(wave, 30), sum(wave, 210), DELTA);
+        double[] lengths = tailLengths("tyrannosaurus_rex");
+        double most = 0;
+        for (int angle = 0; angle < 360; angle++) {
+            most = Math.max(most, tipToTheLeft(wave, lengths, angle));
+        }
+        assertTrue(most > 0.6 && most < 0.85, "the tip swings " + most + " blocks");
+        assertTrue(tipToTheLeft(wave, lengths, 0) > 0.9 * most, "left leg back: tip to the left");
+        assertTrue(tipToTheLeft(wave, lengths, 180) < -0.9 * most, "right leg back");
     }
 
     @Test
@@ -406,12 +424,44 @@ class TailWaveTest {
         return wave;
     }
 
-    private static double sum(TailWave wave, double legAngle) {
-        double sum = 0;
-        for (int joint = 0; joint < 4; joint++) {
-            sum += wave.yawDegrees(joint, 4, legAngle, 10);
+    /** Returns how far the tip is to the left of the animal, in blocks at model size. */
+    private static double tipToTheLeft(TailWave wave, double[] lengths, double legAngle) {
+        double turned = 0;
+        double left = 0;
+        for (int joint = 0; joint < lengths.length; joint++) {
+            turned += wave.yawDegrees(joint, lengths.length, legAngle, wave.tipDegrees(false));
+            left += lengths[joint] * Math.sin(Math.toRadians(turned));
         }
-        return sum;
+        return left / 16;
+    }
+
+    /** Returns the way from each tail joint to the next one, and to the end of the last cube. */
+    private static double[] tailLengths(String file) throws IOException {
+        JsonObject model =
+                read("/assets/projectnublar/geckolib/models/entity/" + file + ".geo.json");
+        double[] places = new double[5];
+        JsonObject shape = model.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+        for (JsonElement element : shape.getAsJsonArray("bones")) {
+            JsonObject bone = element.getAsJsonObject();
+            String name = bone.get("name").getAsString();
+            if (!name.matches("tail[1-4]")) {
+                continue;
+            }
+            places[name.charAt(4) - '1'] = bone.getAsJsonArray("pivot").get(2).getAsDouble();
+            for (JsonElement cube : bone.getAsJsonArray("cubes")) {
+                JsonObject box = cube.getAsJsonObject();
+                double end =
+                        box.getAsJsonArray("origin").get(2).getAsDouble()
+                                + box.getAsJsonArray("size").get(2).getAsDouble();
+                places[4] = Math.max(places[4], end);
+            }
+        }
+        double[] lengths = new double[4];
+        for (int joint = 0; joint < 4; joint++) {
+            lengths[joint] = places[joint + 1] - places[joint];
+            assertTrue(lengths[joint] > 0, "tail" + (joint + 1));
+        }
+        return lengths;
     }
 
     private static void assertBack(String file, String species, String runClip) throws IOException {
@@ -427,13 +477,15 @@ class TailWaveTest {
     }
 
     private static JsonObject clipsOf(String file) throws IOException {
-        String path =
-                "/assets/projectnublar/geckolib/animations/entity/" + file + ".animation.json";
+        return read("/assets/projectnublar/geckolib/animations/entity/" + file + ".animation.json")
+                .getAsJsonObject("animations");
+    }
+
+    private static JsonObject read(String path) throws IOException {
         try (InputStream stream = TailWaveTest.class.getResourceAsStream(path)) {
             assertNotNull(stream, path);
             return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
-                    .getAsJsonObject()
-                    .getAsJsonObject("animations");
+                    .getAsJsonObject();
         }
     }
 
@@ -569,35 +621,34 @@ class WalkTailTest {
 
 ## B2. A walking animal bends into its turn, and its tail rolls
 
-**What the player sees.** A T. rex that walks a curve turns its chest and neck into it first. Its tail follows on the outside, and rolls a little as it swings, so it droops like a heavy tail and not like a door. In a fast run the body can lean into the curve by a few degrees (lead decision).
+**What the player sees.** A T. rex that walks a curve turns its chest and neck into it first. Its tail follows on the outside, and rolls a little as it swings, so it droops like a heavy tail and not like a door.
 
 **Why it is better than the plan.** The turn poses `turn_left` and `turn_right` show only in a turn on the spot, and only the T. rex and the Velociraptor have them. In a walking turn the body stays straight. F2.11 moves the head and the tail, but nothing moves the chest between them, and the tail only yaws.
 
-**Package and rows.** F2.11, between "Head look" and "Tail lag". AN4, AN5, RC35. The lean is D337.
+**Package and rows.** Proposal for F2.11, between "Head look" and "Tail lag". AN4, AN5, RC35.
 
 **How it works**
 
-- State: one `TurnBend` per animal, client only. Two damped springs, for the bend and for the lean. Nothing is saved or sent.
+- State: one `TurnBend` per animal, client only. One damped spring. Nothing is saved or sent.
 - Client tick: `bend goal = body turn in this tick ÷ full turn`, from -1 (left) to 1 (right), 0 while the animal turns on the spot, because the artist's turn pose shows there.
-- `lean goal = atan(speed × turn ÷ gravity)`, the angle at which a runner does not tip over, with vanilla's gravity of 0.08 blocks per tick², times a share, up to a limit.
-- Frame: the chest bone turns by `trunk × bend`, the hips roll by the lean, the head rolls back by 0.8 of it, and each tail joint rolls by a share of the sideways turn that B1 and the tail lag gave it.
+- Frame: the chest bone turns by `trunk × bend`, and each tail joint rolls by a share of the sideways turn that B1 and the tail lag gave it.
 
 **Start values and their source**
 
-| Species | Chest bones (first one that the model has) | Trunk | Full turn per tick | Tail roll share | Lean limit |
-|---|---|---|---|---|---|
-| T. rex | `shoulders` | 8° | 3° | 0.25 | 5° |
-| Velociraptor | `shoulders` | 10° | 8° | 0.25 | 5° |
-| Dilophosaurus | `shoulders` | 8° | 6° | 0.25 | 5° |
-| Gallimimus | `chest` | 6° | 8° | 0.25 | 5° |
-| Triceratops | `shoulder` | 4° | 4° | 0.4 | 3° |
-| Brachiosaurus | `shoulder1`, `shoulder` | 3° | 2° | 0.25 | 0° |
+| Species | Chest bones (first one that the model has) | Trunk | Full turn per tick | Tail roll share |
+|---|---|---|---|---|
+| T. rex | `shoulders` | 8° | 3° | 0.25 |
+| Velociraptor | `shoulders` | 10° | 8° | 0.25 |
+| Dilophosaurus | `shoulders` | 8° | 6° | 0.25 |
+| Gallimimus | `chest` | 6° | 8° | 0.25 |
+| Triceratops | `shoulder` | 4° | 4° | 0.4 |
+| Brachiosaurus | `shoulder1`, `shoulder` | 3° | 2° | 0.25 |
 
-Source: the artist's turn pose has 10° at the shoulders, 5° of lean and a tail roll of 2.5° for 10° of turn (0.25). Raxiores rolls the Triceratops tail by 67° for 175° in sum (0.38). The rest are guesses. The first run of the values is a playtest. Species data block `look.turn_bend`, same names.
+Source: the artist's turn pose has 10° at the shoulders and a tail roll of 2.5° for 10° of turn (0.25). Raxiores rolls the Triceratops tail by 67° for 175° in sum (0.38). The rest are guesses for the playtest. The numbers stay in code, as those of B1.
 
 The tail lag and the turn pose must not fight: the artist's pose curls the tail into the turn (fault N1). When the tail lag of F2.11 comes in, take `tail` out of `TurnPoseController.BODY_BONES` (`DinoAnimator.java:817`).
 
-**Cost at 100 animals.** Two exponentials and one arc tangent per animal and client tick, no objects. Not measured.
+**Cost at 100 animals.** One exponential per animal and client tick, no objects. Not measured.
 
 **Tests.** The unit tests below. Client GameTest: a T. rex that walks a circle has its chest turned to the inside, and the drawn feet stay within 1 pixel of the same walk without this layer.
 
@@ -609,7 +660,7 @@ The tail lag and the turn pose must not fight: the artist's pose curls the tail 
 +        float turn = Mth.wrapDegrees(this.dinosaur.yBodyRot - this.dinosaur.yBodyRotO);
 +        boolean isShown = this.gait.moving() && this.turn == TurnIntent.NONE && !floats()
 +                && !this.clips.isPlaying() && !this.dinosaur.isDeadOrDying();
-+        this.turnBend.tick(isShown ? turn : 0, isShown ? groundSpeed : 0);
++        this.turnBend.tick(isShown ? turn : 0);
 ```
 
 - `ThroatBones`: a method `bend(snapshots, turnBend, partialTick, strength)` that adds the chest yaw with `turn(...)`, so the throat follows the neck. The roll goes on with `pose.setRotZ(pose.getRotZ() + ...)`. Roll keeps its sign from file to model.
@@ -623,18 +674,12 @@ import java.util.Objects;
 
 /**
  * How the body of one animal bends while it walks or runs a curve: the chest turns into the curve,
- * and the body leans to the inside. The client tick moves it on, and a frame only reads it.
+ * and the tail rolls as it swings. The client tick moves it on, and a frame only reads it.
  *
  * <p>Angles are in degrees of the clip files: a positive yaw turns the chest to the right of the
- * animal, and a positive roll leans the body to its left. Client only. Nothing is saved or sent.
+ * animal. Client only. Nothing is saved or sent.
  */
 public final class TurnBend {
-    /** Vanilla's gravity, in blocks per tick and tick. */
-    private static final double GRAVITY = 0.08;
-
-    /** The head gives back this part of the lean, so the eyes stay level (start value). */
-    private static final double HEAD_LEVEL = 0.8;
-
     /** No tail joint rolls more than this by code, in degrees (start value). */
     private static final double MOST_TAIL_ROLL = 12;
 
@@ -642,9 +687,6 @@ public final class TurnBend {
     private double bend;
     private double bendBefore;
     private double bendSpeed;
-    private double lean;
-    private double leanBefore;
-    private double leanSpeed;
 
     /**
      * Creates the straight body of an animal.
@@ -660,18 +702,11 @@ public final class TurnBend {
      *
      * @param trunkDegrees how far the chest turns in a full turn
      * @param fullTurnDegrees the turn of the body in one tick that counts as a full turn, above 0
-     * @param leanShare the part of the natural lean that shows, 0 for none
-     * @param mostLeanDegrees the farthest lean
      * @param tailRollShare how much a tail joint rolls for each degree of its sideways turn
      * @param followTicks how long the body needs for most of the way into a turn, above 0
      */
     public record Shape(
-            double trunkDegrees,
-            double fullTurnDegrees,
-            double leanShare,
-            double mostLeanDegrees,
-            double tailRollShare,
-            double followTicks) {
+            double trunkDegrees, double fullTurnDegrees, double tailRollShare, double followTicks) {
         /** Checks the two numbers that the bend divides by. */
         public Shape {
             if (!(fullTurnDegrees > 0) || !(followTicks > 0)) {
@@ -688,15 +723,9 @@ public final class TurnBend {
      * Moves the bend on by one client tick.
      *
      * @param turnDegrees how far the body turned in this tick, more than 0 to the right
-     * @param speed the ground speed of the animal, in blocks per tick
      */
-    public void tick(double turnDegrees, double speed) {
+    public void tick(double turnDegrees) {
         double goal = Math.clamp(turnDegrees / this.shape.fullTurnDegrees, -1.0, 1.0);
-        double natural =
-                Math.toDegrees(Math.atan(speed * Math.toRadians(turnDegrees) / GRAVITY))
-                        * this.shape.leanShare;
-        double most = this.shape.mostLeanDegrees;
-        double leanGoal = Math.clamp(natural, -most, most);
 
         // A spring with no overshoot, solved exactly for one tick.
         double pace = 2 / this.shape.followTicks;
@@ -706,12 +735,6 @@ public final class TurnBend {
         this.bendBefore = this.bend;
         this.bend = goal + (away + push) * fade;
         this.bendSpeed = (this.bendSpeed - pace * push) * fade;
-
-        double leanAway = this.lean - leanGoal;
-        double leanPush = this.leanSpeed + pace * leanAway;
-        this.leanBefore = this.lean;
-        this.lean = leanGoal + (leanAway + leanPush) * fade;
-        this.leanSpeed = (this.leanSpeed - pace * leanPush) * fade;
     }
 
     /** Straightens the body at once, for an animal that comes into view or was moved far. */
@@ -719,9 +742,6 @@ public final class TurnBend {
         this.bend = 0;
         this.bendBefore = 0;
         this.bendSpeed = 0;
-        this.lean = 0;
-        this.leanBefore = 0;
-        this.leanSpeed = 0;
     }
 
     /**
@@ -732,16 +752,6 @@ public final class TurnBend {
     public double trunkYaw(float partialTick) {
         double shown = this.bendBefore + (this.bend - this.bendBefore) * partialTick;
         return this.shape.trunkDegrees * shown;
-    }
-
-    /** Returns the roll of the hips, in degrees: below 0 in a turn to the right. */
-    public double hipsRoll(float partialTick) {
-        return -(this.leanBefore + (this.lean - this.leanBefore) * partialTick);
-    }
-
-    /** Returns the roll that keeps the head nearly level while the hips roll, in degrees. */
-    public double headRoll(float partialTick) {
-        return -HEAD_LEVEL * hipsRoll(partialTick);
     }
 
     /**
@@ -767,31 +777,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The body bends into a curve with no overshoot, leans inside, and straightens after it. */
+/** The body bends into a curve with no overshoot, and straightens after it. */
 class TurnBendTest {
     private static final double DELTA = 1.0E-3;
 
-    private static final TurnBend.Shape REX = new TurnBend.Shape(8, 3, 0.5, 5, 0.25, 6);
+    private static final TurnBend.Shape REX = new TurnBend.Shape(8, 3, 0.25, 6);
 
     private final TurnBend bend = new TurnBend(REX);
 
     @Test
-    void aRightTurnTakesTheChestRightAndLeansTheBodyRight() {
-        turn(60, 3, 0.4);
+    void theChestTurnsToTheInsideOfTheCurve() {
+        turn(60, 3);
         assertEquals(8, this.bend.trunkYaw(1), DELTA);
-        assertEquals(-5, this.bend.hipsRoll(1), DELTA);
-        assertEquals(4, this.bend.headRoll(1), DELTA);
 
-        turn(120, -3, 0.4);
+        turn(120, -3);
         assertEquals(-8, this.bend.trunkYaw(1), DELTA);
-        assertEquals(5, this.bend.hipsRoll(1), DELTA);
     }
 
     @Test
     void theBodyNeverBendsPastItsGoal() {
         double before = 0;
         for (int tick = 0; tick < 60; tick++) {
-            this.bend.tick(9, 0.4);
+            this.bend.tick(9);
             double now = this.bend.trunkYaw(1);
             assertTrue(now >= before && now <= 8 + DELTA, "tick " + tick);
             before = now;
@@ -799,28 +806,23 @@ class TurnBendTest {
     }
 
     @Test
-    void aSlowWalkerLeansLessThanARunner() {
-        turn(60, 1, 0.1);
-        double walker = Math.abs(this.bend.hipsRoll(1));
-        this.bend.reset();
-        turn(60, 1, 0.4);
-        double runner = Math.abs(this.bend.hipsRoll(1));
-        assertTrue(walker > 0 && walker < runner, walker + " and " + runner);
+    void aWideCurveBendsTheBodyLess() {
+        turn(60, 1);
+        assertEquals(8 / 3.0, this.bend.trunkYaw(1), DELTA);
     }
 
     @Test
     void theBodyIsStraightAgainAfterTheTurn() {
-        turn(40, 3, 0.4);
-        turn(60, 0, 0.4);
+        turn(40, 3);
+        turn(60, 0);
         assertEquals(0, this.bend.trunkYaw(0.5F), DELTA);
-        assertEquals(0, this.bend.hipsRoll(0.5F), DELTA);
     }
 
     @Test
     void aTickEndsWhereTheNextOneBegins() {
-        turn(3, 3, 0.4);
+        turn(3, 3);
         double end = this.bend.trunkYaw(1);
-        this.bend.tick(3, 0.4);
+        this.bend.tick(3);
         assertEquals(end, this.bend.trunkYaw(0), 1.0E-12);
     }
 
@@ -832,39 +834,48 @@ class TurnBendTest {
     }
 
     @Test
-    void aSpeciesWithNoLeanStaysUpright() {
-        TurnBend upright = new TurnBend(new TurnBend.Shape(3, 2, 0, 0, 0.25, 12));
-        for (int tick = 0; tick < 40; tick++) {
-            upright.tick(2, 0.3);
-        }
-        assertEquals(0, upright.hipsRoll(1), DELTA);
-        assertThrows(
-                IllegalArgumentException.class, () -> new TurnBend.Shape(3, 0, 0, 0, 0.25, 12));
+    void anAnimalThatComesIntoViewIsStraight() {
+        turn(40, 3);
+        this.bend.reset();
+        assertEquals(0, this.bend.trunkYaw(0), DELTA);
+        assertEquals(0, this.bend.trunkYaw(1), DELTA);
+        assertThrows(IllegalArgumentException.class, () -> new TurnBend.Shape(3, 0, 0.25, 12));
     }
 
-    private void turn(int ticks, double degrees, double speed) {
+    private void turn(int ticks, double degrees) {
         for (int tick = 0; tick < ticks; tick++) {
-            this.bend.tick(degrees, speed);
+            this.bend.tick(degrees);
         }
     }
 }
 ```
 
-**Lead decision.** D337 keeps the lean out of the Beta until the leg IK works. In these models the hips do not carry the legs, so a lean of up to 5° slides no foot. Recommendation: allow the lean in the Beta with the limits of the table (0° for the Brachiosaurus). With `leanShare` 0 everything else of this design works without it.
+**Lead decision.** None. The width of the bend is set in the playtest.
+
+### Idea: the body leans into the curve
+
+**What the player would see.** A running animal leans to the inside of its curve by up to 5 degrees (Triceratops 3, Brachiosaurus 0), and its head stays level.
+
+**Rule.** Lean = `atan(speed × turn ÷ gravity)` (turn in radians, gravity 0.08 blocks per tick²), times a share of 0.5, up to the limit, through the same spring. The hips roll by it, and the head rolls back by 0.8 of it.
+
+**Open faults (Codex, confirmed):**
+- D337 puts a lean after the Beta, and after the legs are placed by code (F2.9).
+
+**Not checked:** whether a gap opens at the thigh when the hips roll and the legs do not, and how far the drawn body moves away from its hit parts.
 
 ## B3. A T. rex bows its whole body to look down at you
 
-**What the player sees.** The player stands at the feet of a T. rex. It lowers its chest, its tail stays level behind it as a counterweight, and the head comes down to the player. When something stands high, it rears its chest up. Today and in the plan, only the neck would bend.
+**What the player sees.** The player stands near the feet of a T. rex. It lowers its chest, its tail stays level behind it as a counterweight, and the head comes down toward the player. When something stands high, it rears its chest up. Today and in the plan, only the neck would bend.
 
-**Why it is better than the plan.** F2.11 gives the T. rex about 21 degrees of pitch over its whole neck. A player who stands near it needs more than that, so the animal would look over the player's head.
+**Why it is better than the plan.** F2.11 gives the T. rex about 21 degrees of pitch over its whole neck. A player who stands near it needs more than that, so the animal would look over the player's head. The bow adds 7.5 degrees and lowers the head by 0.41 blocks more (worked out from the joints of the model). It does not reach a player right under the jaw.
 
-**Package and rows.** F2.11 "Head look". AN6, RC29.
+**Package and rows.** Proposal for F2.11 "Head look". AN6, RC29.
 
 **How it works**
 
-- Pure function, no own state: the head look already eases the wanted pitch with its spring. The function shares this pitch between head, neck and trunk.
+- Pure function, no own state. The head look first holds the wanted pitch between the farthest reach down and up of the species (`limits.reach(true)`, `limits.reach(false)`) and then eases it with its spring. So the spring never runs against a wall. The function shares the eased pitch between head, neck and trunk.
 - The trunk starts to help when the wanted pitch is past half of what head and neck can do, and it takes over smoothly.
-- The tail root turns back by the same angle as the hips, so the tail stays where it was and does not hit the ground or go up like a lever.
+- The tail root turns back by the same angle as the hips, so the tail stays level. Its root sits behind the hips, so the whole tail goes up by 0.11 blocks in a full bow of the T. rex. Without the turn back its end would go up by 0.81.
 - It counts only while the animal stands or walks. In a run, in a clip with its own head and while it lies, the trunk share is 0 (weight of the head look layer).
 
 **Start values and their source.** Raxiores tilts the T. rex by 7.5° both ways, with the tail back by 10° when it looks down.
@@ -875,11 +886,13 @@ class TurnBendTest {
 | Velociraptor, Dilophosaurus, Gallimimus | 8° (guess) | 6° (guess) |
 | Triceratops, Brachiosaurus | 0° | 0° |
 
-The Triceratops stands on four legs that hang on the root, so a tilt of its body would leave the front legs behind. Species data: `look.trunk_down_degrees`, `look.trunk_up_degrees`.
+The Triceratops stands on four legs that hang on the root, so a tilt of its body would leave the front legs behind. The numbers stay in code, as those of B1.
 
 **Cost at 100 animals.** A few multiplications per animal and client tick. One small record, which the JIT can drop.
 
-**Call.** In the head look layer of F2.11, where the pitch from the spring goes to the weight curve of the neck: `LookShare share = LookShare.of(pitch, limits)`; `share.trunk()` goes to `hips`, `share.tail()` to `tail1`, `share.neck()` into the weight curve and `share.head()` to `head`. The vanilla head pitch limit (`getMaxHeadXRot`) becomes `limits.reach(true)`.
+**Call.** In the head look layer of F2.11, where the pitch from the spring goes to the weight curve of the neck: `LookShare share = LookShare.of(pitch, limits)`; `share.trunk()` goes to `hips`, `share.tail()` to `tail1`, `share.neck()` into the weight curve and `share.head()` to `head`. Leave `getMaxHeadXRot` alone: vanilla's `LookControl` uses it as the speed of the head on the server, not only as a limit.
+
+The hit parts of the head follow the server's pose, which has no bow. The bow alone draws the head up to 0.41 blocks lower than its hit part. The plan has a limit for the tail only: 1 block between a part and the drawn tail (audit 885). Hold the head to the same 1 block, for the neck and the bow together.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/animation/LookShare.java
@@ -894,7 +907,8 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
  * @param head the turn of the head
  * @param neck the turn of the whole neck, all joints together
  * @param trunk the turn of the hips, which carry the chest, the neck and the tail
- * @param tail the turn of the first tail joint, which keeps the tail level
+ * @param tail the turn of the first tail joint, which keeps the tail level; its root still moves
+ *     with the hips
  */
 public record LookShare(double head, double neck, double trunk, double tail) {
     /** The trunk starts to help at this part of what the head and the neck can do. */
@@ -962,6 +976,13 @@ import org.junit.jupiter.api.Test;
 class LookShareTest {
     private static final double DELTA = 1.0E-9;
 
+    /** The joints of the Tyrannosaurus model from the side: height and place along the body. */
+    private static final double[] HIPS = {43.7, -1.46};
+
+    private static final double[] TAIL_ROOT = {50.59, 12.48};
+    private static final double[] TAIL_END = {50.6, 98.6};
+    private static final double[] HEAD = {53.35, -51.45};
+
     private static final LookShare.Limits REX = new LookShare.Limits(20, 21, 7.5, 5);
 
     @Test
@@ -979,6 +1000,19 @@ class LookShareTest {
         assertEquals(-7.5, share.tail(), DELTA);
         assertEquals(20, share.head(), DELTA);
         assertEquals(21, share.neck(), DELTA);
+    }
+
+    /** The hips and the tail root have different places, so equal angles are not enough. */
+    @Test
+    void aBowLowersTheHeadAndLeavesTheTailWhereItWas() {
+        LookShare share = LookShare.of(REX.reach(true), REX);
+        double[] head = turned(HEAD, HIPS, share.trunk());
+        assertEquals(-0.41, (head[0] - HEAD[0]) / 16, 0.02, "the trunk alone, in blocks");
+
+        double[] root = turned(TAIL_ROOT, HIPS, share.trunk());
+        double[] end = turned(TAIL_END, HIPS, share.trunk());
+        end = turned(end, root, share.tail());
+        assertEquals(0.11, (end[0] - TAIL_END[0]) / 16, 0.02, "the whole tail goes up a little");
     }
 
     @Test
@@ -1010,29 +1044,39 @@ class LookShareTest {
         assertEquals(40, share.head() + share.neck(), DELTA);
         assertEquals(0, LookShare.of(0, limits).neck(), DELTA);
     }
+
+    /** Turns a place of the side view round a joint; a turn above 0 takes the front down. */
+    private static double[] turned(double[] place, double[] joint, double degrees) {
+        double angle = Math.toRadians(degrees);
+        double up = place[0] - joint[0];
+        double back = place[1] - joint[1];
+        return new double[] {
+            joint[0] + up * Math.cos(angle) + back * Math.sin(angle),
+            joint[1] - up * Math.sin(angle) + back * Math.cos(angle)
+        };
+    }
 }
 ```
 
 **Lead decision.** None.
 
-## B4. The shake lasts as long as the roar and tells where the giant stands
+## B4. The shake of the screen tells where the giant stands
 
-**What the player sees.** A Brachiosaurus walks past on the right, out of sight. Each step dips the view a little to the right. A T. rex roars behind a hill: the shake swells, holds while the roar is loud, and fades. If the T. rex stands beside the player the view rolls, and if it stands in front the view nods.
+**What the player sees.** A Brachiosaurus walks past on the right, out of sight. Each step dips the view a little to the right. A T. rex roars: if it stands beside the player the view rolls, and if it stands in front or behind the view nods.
 
-**Why it is better than the plan.** The rules of the plan stay (D324, D395, D396, D489, D490, D995, audits 37, 210, 351). Two things are missing there:
-
-- The level "falls to 0 in about 1 second", but the `roar` clip of the T. rex lasts 12.06 s and `roar_2` 3.92 s. The screen would be still for most of the roar.
-- The shake has no direction.
+**Why it is better than the plan.** The rules of the plan stay (D324, D395, D396, D489, D490, D995, audits 37, 210, 351). One thing is missing there: the shake has no direction. The plan also has no rule for a herd whose steps and roars come together; here the strongest ones count.
 
 **Package and rows.** F2.14 "Screen shake rule". OL55 to OL65, OL71, OL74, OL75.
 
 **How it works**
 
-- State: one `ScreenShake` per client. It keeps the 8 newest roars and the 8 newest steps, one place for each animal: a new step of the same animal replaces its old one. Nothing is saved or sent.
-- A roar gives `amount × (1 − d ÷ range)²`, times a swell of 6 ticks, a hold for its loud ticks and a fade of 20 ticks. The level is `tanh(sum)`, so it never passes 1. The view turns by level² × smooth noise.
+- State: one `ScreenShake` per client. It keeps 8 roars and 8 steps, one place for each animal: a new step of the same animal replaces its old one. When all places are taken, a new one replaces the one with the least left, and is dropped if it is weaker than all. So a far herd never takes the place of a near giant. Nothing is saved or sent.
+- A roar gives `amount × (1 − d ÷ range)²`, times a swell of 6 ticks and a fade of 20 ticks. That is the "about 1 second" of D324. The level is `tanh(sum)`, so it never passes 1. The view turns by level² × smooth noise.
 - The noise is a sum of two sine waves of the running time. Its pace never changes, so it never jumps when the strength changes.
-- A step gives one dip with a straight-line fall-off, at its deepest after 1.6 ticks and settled after 8. Part of the dip is a roll toward the animal.
+- A step gives one dip with a straight-line fall-off, at its deepest after 1.6 ticks and settled after 8. Part of the dip is a roll toward the animal. This roll is a proposal on top of D490, which has the dip only.
 - The sum of all goes through a soft limit: 4° of roll and 2.5° of tilt.
+- A roar that breaks off fades at once from the strength that it has, also in its swell.
+- The noise of a roar swings to both sides. So a roar tells whether the animal is beside the player or in line with the view, but not on which side. The sound and the steps tell that.
 - The direction is kept as a direction in the world. The view may turn during a shake and the shake still points to the animal.
 
 **Start values and their source**
@@ -1041,8 +1085,7 @@ class LookShareTest {
 |---|---|---|
 | Limits | 4° roll, 2.5° tilt | D395 |
 | Roar amount | T. rex 1.5, Brachiosaurus 1.5, Triceratops 1.0 | guess; at the feet of a T. rex the level is 0.9 |
-| Swell, fade | 6 and 20 ticks | Perception swells a warden roar in 10 ticks; fade from D324 |
-| Loud ticks | from the `roar` marks of the clip, else 60 | guess for the 60 (Perception: 60) |
+| Swell, fade | 6 and 20 ticks | D324; the swell is a guess (Perception: 10 ticks for a warden roar) |
 | Noise | 5.3 and 8.2 turns per second | Perception uses 5 to 15 |
 | Step dip | Triceratops 1°, T. rex 1.3°, Brachiosaurus 2° | D490 (about 1° for a mid-size animal); the others are guesses |
 | Ranges | steps 20 blocks; roars 96, 96, 64 | audit 210 |
@@ -1050,19 +1093,21 @@ class LookShareTest {
 
 Config: `client.screen_shake` (F2.14) and vanilla's Distortion Effects (`Options.screenEffectScale()`, read in the 26.2 sources, line 1419).
 
-**Cost at 100 animals.** At most 16 short sums per frame. No objects.
+**Cost at 100 animals.** Two passes per frame (roll and tilt) over at most 16 sources, with at most 16 exponentials for the dips. No objects. Not measured. With nothing that shakes: one check.
 
 **Tests.** The unit tests below. The client test of audit 351 stays as planned.
 
 **Calls from existing classes**
 
-- The footstep and roar events of F2.14 call `ShakeView.step(...)` and `ShakeView.roar(...)` on the client. When the animal dies or its roar breaks off (audit 818), they call `ShakeView.endRoar(animal)`.
-- The client tick of both loaders calls `ShakeView.tick()` while the game is not paused.
-- `CameraMixin.projectnublar$moveWithVehicle` of both loaders (`fabric/` and `neoforge/`, at the TAIL of `alignWithEntity`), after `VehicleView.tilt(...)`:
+- The footfall event of F2.10 and F2.15 calls `ShakeView.step(animal, footPlace, degrees, range)`. So do a stomp, a ram, a landing and the fall of a body (D404).
+- The roar calls `ShakeView.roar(animal, place, amount, range, ScreenShake.SWELL_TICKS)` when its sound starts for this player, with the delay of audit 818. It takes the id and the place of the sound, because a roar reaches 96 blocks and the client may not have that animal. When the sound breaks off, `ShakeView.endRoar(animal)`.
+- The client tick of both loaders calls `ShakeView.tick()` while the game is not paused, beside `WorkLoops.clientTick`.
+- Where `SkinReload.levelLeft()` is called, on both loaders: `ShakeView.clear()`. Entity ids begin again in another level.
+- `CameraMixin.projectnublar$moveWithVehicle` of both loaders (`fabric/` and `neoforge/`, at the TAIL of `alignWithEntity`), after `VehicleView.tilt(...)`. `isShakeOn` is `client.screen_shake`:
 
 ```diff
          VehicleView.tilt(entity, rotation, forwards, up, left);
-+        ShakeView.turn(rotation, forwards, up, left, yRot, partialTicks);
++        ShakeView.turn(rotation, forwards, up, left, yRot, partialTicks, isShakeOn);
 ```
 
 This is before the game works out what is in view (`Camera.update` calls `alignWithEntity` and then `prepareCullFrustum`), so nothing vanishes at the edge (audit 351). The hand draws in the space of the screen, so it stays still (D995).
@@ -1071,12 +1116,15 @@ This is before the game works out what is in view (`Camera.update` calls `alignW
 // file: common/src/main/java/net/dumbcode/projectnublar/client/effect/ScreenShake.java
 package net.dumbcode.projectnublar.client.effect;
 
+import org.jetbrains.annotations.Nullable;
+
 /**
- * The shake of the screen by large animals: short dips from their steps and a longer shake from
- * their roars. The view moves toward the animal, so the player feels where it stands.
+ * The shake of the screen by large animals: short dips from their steps and a shake from their
+ * roars. A step rolls the view toward the animal. A roar beside the player rolls the view, and one
+ * in front or behind nods it.
  *
  * <p>Pure: numbers only, in degrees and ticks. One object per client, on the client thread. It
- * keeps the newest sources, one for each animal, and makes no object after its creation.
+ * keeps the strongest sources, one for each animal, and makes no object after its creation.
  */
 public final class ScreenShake {
     /** The view never rolls more than this, in degrees (start value). */
@@ -1088,7 +1136,12 @@ public final class ScreenShake {
     /** How many roars, and how many steps, count at one time. */
     private static final int PLACES = 8;
 
-    private static final double SWELL_TICKS = 6;
+    /**
+     * A roar swells for this time and then falls to 0 in {@link #FADE_TICKS}. Give it as the loud
+     * time of a roar that shakes for about a second, as D324 has it.
+     */
+    public static final int SWELL_TICKS = 6;
+
     private static final double FADE_TICKS = 20;
 
     /** A dip is deepest after this time, and it is over after {@link #DIP_OVER_TICKS}. */
@@ -1120,6 +1173,14 @@ public final class ScreenShake {
         private double directionZ;
         private long start;
         private double loudTicks;
+
+        /** The time after which nothing of it is left. */
+        private double overTicks;
+
+        /** What is left of its strength, in a straight line: the weakest one goes first. */
+        private double left(long now) {
+            return this.isUsed ? this.strength * (1 - (now - this.start) / this.overTicks) : 0;
+        }
     }
 
     private static Source[] newPlaces() {
@@ -1139,7 +1200,7 @@ public final class ScreenShake {
      * @param offsetZ the same in blocks to the south
      * @param distance how far away it is, in blocks
      * @param range past this distance the roar shakes nothing, in blocks
-     * @param loudTicks how long the roar is loud, with its swell
+     * @param loudTicks how long the roar is loud, with its swell; {@link #SWELL_TICKS} or more
      */
     public void roar(
             int animal,
@@ -1150,7 +1211,13 @@ public final class ScreenShake {
             double range,
             double loudTicks) {
         double near = near(distance, range);
-        add(this.roars, animal, amount * near * near, offsetX, offsetZ, loudTicks);
+        double strength = amount * near * near;
+        Source roar = placeFor(this.roars, animal, strength);
+        if (roar != null) {
+            fill(roar, animal, strength, offsetX, offsetZ);
+            roar.loudTicks = loudTicks;
+            roar.overTicks = loudTicks + FADE_TICKS;
+        }
     }
 
     /**
@@ -1170,19 +1237,19 @@ public final class ScreenShake {
             double offsetZ,
             double distance,
             double range) {
-        add(this.steps, animal, degrees * near(distance, range), offsetX, offsetZ, 0);
+        double strength = degrees * near(distance, range);
+        Source step = placeFor(this.steps, animal, strength);
+        if (step != null) {
+            fill(step, animal, strength, offsetX, offsetZ);
+            step.overTicks = DIP_OVER_TICKS;
+        }
     }
 
     private static double near(double distance, double range) {
         return range > 0 ? Math.clamp(1 - distance / range, 0.0, 1.0) : 0;
     }
 
-    private void add(
-            Source[] places, int animal, double strength, double x, double z, double loudTicks) {
-        if (!(strength > 0)) {
-            return;
-        }
-        Source place = placeFor(places, animal);
+    private void fill(Source place, int animal, double strength, double x, double z) {
         double length = Math.sqrt(x * x + z * z);
         place.animal = animal;
         place.isUsed = true;
@@ -1190,33 +1257,42 @@ public final class ScreenShake {
         place.directionX = length > 0 ? x / length : 0;
         place.directionZ = length > 0 ? z / length : 0;
         place.start = this.now;
-        place.loudTicks = loudTicks;
     }
 
-    /** The place of the animal, else a free one, else the oldest. */
-    private static Source placeFor(Source[] places, int animal) {
-        Source best = places[0];
+    /**
+     * The place of the animal, else that with the least left, which is a free one first. Null when
+     * the new one is weaker than all, so a far herd never takes the place of a near giant.
+     */
+    private @Nullable Source placeFor(Source[] places, int animal, double strength) {
+        if (!(strength > 0)) {
+            return null;
+        }
+        Source weakest = places[0];
         for (Source place : places) {
             if (place.isUsed && place.animal == animal) {
                 return place;
             }
-            if (best.isUsed && (!place.isUsed || place.start < best.start)) {
-                best = place;
+            if (place.left(this.now) < weakest.left(this.now)) {
+                weakest = place;
             }
         }
-        return best;
+        return weakest.left(this.now) < strength ? weakest : null;
     }
 
     /**
-     * Ends the roar of an animal early: it died, or a blow stopped it. The shake fades as at the
-     * end of a whole roar.
+     * Ends the roar of an animal early: it died, or a blow stopped it. The shake fades from the
+     * strength that it has now, also when it still swells.
      *
      * @param animal the id of the animal
      */
     public void endRoar(int animal) {
         for (Source roar : this.roars) {
-            if (roar.isUsed && roar.animal == animal) {
-                roar.loudTicks = Math.min(roar.loudTicks, this.now - roar.start);
+            if (roar.isUsed && roar.animal == animal && this.now - roar.start < roar.loudTicks) {
+                // From here on it is a roar at the end of its swell, as loud as this one is now.
+                roar.strength *= loudness(roar, 0);
+                roar.start = this.now - SWELL_TICKS;
+                roar.loudTicks = SWELL_TICKS;
+                roar.overTicks = SWELL_TICKS + FADE_TICKS;
             }
         }
     }
@@ -1226,9 +1302,9 @@ public final class ScreenShake {
         this.now++;
         for (int i = 0; i < PLACES; i++) {
             Source roar = this.roars[i];
-            roar.isUsed &= this.now - roar.start < roar.loudTicks + FADE_TICKS;
+            roar.isUsed &= this.now - roar.start < roar.overTicks;
             Source step = this.steps[i];
-            step.isUsed &= this.now - step.start < DIP_OVER_TICKS;
+            step.isUsed &= this.now - step.start < step.overTicks;
         }
     }
 
@@ -1297,27 +1373,42 @@ public final class ScreenShake {
     }
 
     /**
-     * The noise of all roars on one axis of the view, -1 to 1.
+     * Returns how much the roars shake the screen now, 0 to 1, before direction and noise.
+     *
+     * @param partialTick the part of the tick that is over, 0 to 1
+     */
+    double level(double partialTick) {
+        double sum = 0;
+        for (Source roar : this.roars) {
+            if (roar.isUsed) {
+                sum += roar.strength * loudness(roar, partialTick);
+            }
+        }
+        return Math.tanh(sum);
+    }
+
+    /**
+     * The noise of all roars on one axis of the view, -1 to 1. It swings to both sides, so a roar
+     * from the left and one from the right count alike.
      *
      * @param axisX the direction of the axis to the east: a roar from there moves it most
      * @param axisZ the same to the south
      * @param shift another number for each axis, so that they do not move together
      */
     private double roarShake(double axisX, double axisZ, double partialTick, double shift) {
+        double level = level(partialTick);
+        if (level <= 0) {
+            return 0;
+        }
         double sum = 0;
         double along = 0;
         for (Source roar : this.roars) {
             if (roar.isUsed) {
                 double strength = roar.strength * loudness(roar, partialTick);
                 sum += strength;
-                along +=
-                        strength * Math.abs(roar.directionX * axisX + roar.directionZ * axisZ);
+                along += strength * Math.abs(roar.directionX * axisX + roar.directionZ * axisZ);
             }
         }
-        if (sum <= 0) {
-            return 0;
-        }
-        double level = Math.tanh(sum);
         double share = 1 - DIRECTION_SHARE + DIRECTION_SHARE * along / sum;
         return level * level * share * noise(this.now + partialTick, shift);
     }
@@ -1348,8 +1439,8 @@ public final class ScreenShake {
 package net.dumbcode.projectnublar.client.effect;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -1366,59 +1457,63 @@ public final class ShakeView {
         throw new AssertionError("No ShakeView instances");
     }
 
-    /** Moves the shake on by one client tick. A client with no world has a still screen. */
+    /** Moves the shake on by one client tick. */
     public static void tick() {
-        if (Minecraft.getInstance().level == null) {
-            SHAKE.clear();
-            return;
-        }
         SHAKE.tick();
     }
 
+    /** Makes the screen still, when the client gets another level or none. */
+    public static void clear() {
+        SHAKE.clear();
+    }
+
     /**
-     * A foot or a body of an animal hits the ground. Only a player on the ground feels it, or one
-     * whose mount or vehicle stands on it.
+     * A foot or a body of an animal hits the ground: a step, a stomp, a ram, a landing or a fall.
+     * Only a player on the ground feels it, or one whose mount or vehicle stands on it.
      *
-     * @param animal the animal
+     * @param animal the entity id of the animal
+     * @param place where it hits the ground
      * @param degrees how far the view dips right beside it
      * @param range past this distance nobody feels it, in blocks
      */
-    public static void step(Entity animal, double degrees, double range) {
+    public static void step(int animal, Vec3 place, double degrees, double range) {
         Player player = Minecraft.getInstance().player;
         if (player == null || !player.getRootVehicle().onGround()) {
             return;
         }
-        double x = animal.getX() - player.getX();
-        double z = animal.getZ() - player.getZ();
-        SHAKE.step(animal.getId(), degrees, x, z, player.distanceTo(animal), range);
+        double x = place.x - player.getX();
+        double z = place.z - player.getZ();
+        double distance = Math.sqrt(player.distanceToSqr(place));
+        SHAKE.step(animal, degrees, x, z, distance, range);
     }
 
     /**
-     * An animal roars.
+     * The sound of a roar begins for this player. The client need not have the animal.
      *
-     * @param animal the animal
+     * @param animal the entity id of the animal, from the sound
+     * @param place where the sound is
      * @param amount the strength at the animal
      * @param range past this distance nobody feels it, in blocks
-     * @param loudTicks how long the roar is loud
+     * @param loudTicks how long the roar is loud ({@link ScreenShake#SWELL_TICKS} for D324)
      */
-    public static void roar(Entity animal, double amount, double range, double loudTicks) {
+    public static void roar(int animal, Vec3 place, double amount, double range, double loudTicks) {
         Player player = Minecraft.getInstance().player;
         if (player == null) {
             return;
         }
-        double x = animal.getX() - player.getX();
-        double z = animal.getZ() - player.getZ();
-        double distance = player.distanceTo(animal);
-        SHAKE.roar(animal.getId(), amount, x, z, distance, range, loudTicks);
+        double x = place.x - player.getX();
+        double z = place.z - player.getZ();
+        double distance = Math.sqrt(player.distanceToSqr(place));
+        SHAKE.roar(animal, amount, x, z, distance, range, loudTicks);
     }
 
     /**
-     * The roar of an animal broke off.
+     * The sound of a roar breaks off for this player.
      *
-     * @param animal the animal
+     * @param animal the entity id of the animal, from the sound
      */
-    public static void endRoar(Entity animal) {
-        SHAKE.endRoar(animal.getId());
+    public static void endRoar(int animal) {
+        SHAKE.endRoar(animal);
     }
 
     /**
@@ -1430,6 +1525,7 @@ public final class ShakeView {
      * @param left its direction to the left
      * @param viewYaw its yaw, in degrees
      * @param partialTick the part of the tick that is over, 0 to 1
+     * @param isShakeOn the player's setting {@code client.screen_shake}
      */
     public static void turn(
             Quaternionf rotation,
@@ -1437,8 +1533,9 @@ public final class ShakeView {
             Vector3f up,
             Vector3f left,
             float viewYaw,
-            float partialTick) {
-        if (SHAKE.isStill()) {
+            float partialTick,
+            boolean isShakeOn) {
+        if (!isShakeOn || SHAKE.isStill()) {
             return;
         }
         double scale = Minecraft.getInstance().options.screenEffectScale().get();
@@ -1474,18 +1571,57 @@ class ScreenShakeTest {
 
     private final ScreenShake shake = new ScreenShake();
 
+    /** Tick 2 is in the middle of the swell, where the roar is not at its loudest yet. */
     @Test
     void aRoarThatBreaksOffFadesAtOnce() {
-        shake.roar(1, 1.5, 0, 5, 5, 64, 60);
-        for (int tick = 0; tick < 10; tick++) {
-            shake.tick();
+        for (int brokenAt : new int[] {2, 10, 65}) {
+            this.shake.roar(1, 1.5, 0, 5, 5, 64, 60);
+            tick(brokenAt);
+            double before = this.shake.level(0);
+            this.shake.endRoar(1);
+            assertEquals(before, this.shake.level(0), DELTA, "it jumps at " + brokenAt);
+            for (int tick = 0; tick < 20 && !this.shake.isStill(); tick++) {
+                assertTrue(this.shake.level(0.5) < before, "it grows after " + brokenAt);
+                before = this.shake.level(0.5);
+                this.shake.tick();
+            }
+            assertTrue(this.shake.isStill());
         }
-        shake.endRoar(1);
-        for (int tick = 0; tick < 20; tick++) {
-            assertFalse(shake.isStill());
-            shake.tick();
+    }
+
+    /** With a sound that is no longer than its swell, the shake is over in about a second. */
+    @Test
+    void theRoarOfTheRuleOfTodayLastsAboutASecond() {
+        this.shake.roar(1, 1.5, 0, 3, 3, 96, ScreenShake.SWELL_TICKS);
+        assertTrue(mostTilt(10) > 1);
+        tick(16);
+        assertTrue(this.shake.isStill());
+    }
+
+    @Test
+    void aRoarBesideThePlayerRollsTheViewAndOneInFrontNodsIt() {
+        this.shake.roar(1, 1.5, -10, 0, 10, 96, 60);
+        double roll = 0;
+        double tilt = 0;
+        for (int tick = 0; tick < 60; tick++) {
+            roll = Math.max(roll, Math.abs(this.shake.roll(SOUTH, 0)) / ScreenShake.MOST_ROLL);
+            tilt = Math.max(tilt, Math.abs(this.shake.tilt(SOUTH, 0)) / ScreenShake.MOST_TILT);
+            this.shake.tick();
         }
-        assertTrue(shake.isStill());
+        assertTrue(roll > 1.5 * tilt, "roll " + roll + ", tilt " + tilt);
+    }
+
+    /** A giant beside the player steps, then a far herd of thirty, then a second giant. */
+    @Test
+    void aFarHerdDoesNotDrownTheStepsOfNearGiants() {
+        this.shake.step(98, 1, 0, 1, 0, 20);
+        this.shake.tick();
+        for (int animal = 0; animal < 30; animal++) {
+            this.shake.step(animal, 0.1, 0, 19, 19, 20);
+        }
+        this.shake.step(99, 1, 0, 1, 0, 20);
+        this.shake.tick();
+        assertTrue(this.shake.tilt(SOUTH, 0.6) > 1.5, "one giant alone gives less than 1");
     }
 
     @Test
@@ -1602,127 +1738,51 @@ class ScreenShakeTest {
 }
 ```
 
-**Lead decision.** May the shake of a roar last as long as the roar is loud, in place of about 1 second (D324)? Recommendation: yes, with full strength for at most 60 ticks. A longer roar then fades while it goes on.
+**Lead decision.** Does the view also roll toward a step, on top of the dip of D490? Recommendation: yes.
 
-## B5. Any food fits the jaw that carries it
+### Idea: the shake lasts as long as the roar is loud
 
-**What the player sees.** A T. rex carries a piece of meat that is as wide as its mouth. A Velociraptor carries the same item much smaller. A food from another mod fits as well.
+**What the player would see.** The shake swells, holds while the roar is loud and then fades. The `roar` clip of the T. rex lasts 12.06 s and `roar_2` 3.92 s, so with D324 the screen is still for most of the roar.
 
-**Why it is better than the plan.** D760 draws every carried piece at the fixed scale 0.5 (`food_carry.item_scale`). For a jaw of 0.65 blocks that is a crumb. For a jaw of a young Dilophosaurus it is wider than the head.
+**Rule.** `ShakeView.roar` gets the loud time in place of `SWELL_TICKS`, at most 60 ticks (guess; Perception has 60). The class can do it already.
 
-**Package and rows.** F2.13 (D760). RC43.
+**Open faults (Codex, confirmed):**
+- D324 decides about 1 second. The longer time is a new decision, so the calls above keep the short one.
 
-**How it works.** Vanilla 26.2 gives the box round the drawn item: `ItemStackRenderState.getModelBoundingBox()` (read in the sources, line 118). The scale is `mouth width × share ÷ longest side of that box`. The mouth width comes from the bake with the opening point (D500), times the size of the animal. Client only, no state, nothing saved.
+**Not known:** how long each roar is loud. The 60 ticks are not measured on a sound file, and no clip has a mark for it.
 
-**Start values and their source.** Share 1.2, so both ends of the piece stick out of the mouth a little (guess). Limits 0.15 and 2.5 (guess). Width of the head cubes, measured in the model files, in blocks at scale 1: T. rex 0.65, Velociraptor 0.40, Dilophosaurus 0.33, Triceratops 0.50, Brachiosaurus 0.33, Gallimimus 0.18. The config key becomes `food_carry.mouth_share` (1.2) in place of `food_carry.item_scale`.
+## B5. Any food fits the jaw that carries it: not worth building
 
-**Cost.** One division per carrying animal and frame.
-
-**Call.** In the food layer of F2.13, after `ItemModelResolver` filled the item state and before the item is submitted: `float scale = FoodFit.scale(box.getXsize(), box.getYsize(), box.getZsize(), mouthWidth, share);`
-
-```java
-// file: common/src/main/java/net/dumbcode/projectnublar/client/renderer/FoodFit.java
-package net.dumbcode.projectnublar.client.renderer;
-
-/**
- * The size at which an animal carries a piece of food: as wide as its mouth, whatever the item is.
- *
- * <p>Pure: lengths in blocks.
- */
-public final class FoodFit {
-    /** An item is never drawn smaller or larger than this (start values). */
-    private static final double LEAST_SCALE = 0.15;
-
-    private static final double MOST_SCALE = 2.5;
-
-    private FoodFit() {
-        throw new AssertionError("No FoodFit instances");
-    }
-
-    /**
-     * Returns the scale of a carried item, or 0 for an item with nothing to draw.
-     *
-     * @param sizeX the size of the drawn item from side to side
-     * @param sizeY its height
-     * @param sizeZ its depth
-     * @param mouthWidth the width of the mouth of this animal at its present size
-     * @param mouthShare how long the longest side of the food is against the mouth; 1 for as wide
-     */
-    public static float scale(
-            double sizeX, double sizeY, double sizeZ, double mouthWidth, double mouthShare) {
-        double longest = Math.max(sizeX, Math.max(sizeY, sizeZ));
-        if (!(longest > 0) || !(mouthWidth > 0)) {
-            return 0;
-        }
-        double wanted = mouthWidth * mouthShare / longest;
-        return (float) Math.clamp(wanted, LEAST_SCALE, MOST_SCALE);
-    }
-}
-```
-
-```java
-// file: common/src/test/java/net/dumbcode/projectnublar/client/renderer/FoodFitTest.java
-package net.dumbcode.projectnublar.client.renderer;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import org.junit.jupiter.api.Test;
-
-/** Food of any size is as wide as the mouth that carries it. */
-class FoodFitTest {
-    private static final double DELTA = 1.0E-6;
-    private static final double FLAT = 1 / 16.0;
-
-    @Test
-    void aFlatItemIsAsWideAsTheMouth() {
-        assertEquals(0.65F, FoodFit.scale(1, 1, FLAT, 0.65, 1), DELTA);
-        assertEquals(0.78F, FoodFit.scale(1, 1, FLAT, 0.65, 1.2), DELTA);
-    }
-
-    @Test
-    void aLongItemOfAnotherModFitsToo() {
-        double scale = FoodFit.scale(0.2, 3, 0.2, 0.6, 1);
-        assertEquals(0.6, 3 * scale, DELTA);
-    }
-
-    @Test
-    void theLimitsHold() {
-        assertEquals(2.5F, FoodFit.scale(0.01, 0.01, 0.01, 0.65, 1), DELTA);
-        assertEquals(0.15F, FoodFit.scale(1, 1, 1, 0.05, 1), DELTA);
-    }
-
-    @Test
-    void anItemWithNoModelIsNotDrawn() {
-        assertEquals(0, FoodFit.scale(0, 0, 0, 0.65, 1), DELTA);
-        assertEquals(0, FoodFit.scale(1, 1, 1, 0, 1), DELTA);
-        assertEquals(0, FoodFit.scale(Double.NaN, 1, 1, 0.65, 1), DELTA);
-    }
-}
-```
-
-**Lead decision.** None.
+The plan draws each carried piece at half size (`food_carry.item_scale` 0.5, D760). The idea was to divide the width of the mouth by the box of the drawn item, so that meat fits a T. rex and a Velociraptor alike (RC43). It does not earn its place. Vanilla's `ItemStackRenderState.getModelBoundingBox()` walks through all corners of the item and makes new objects, for each carrying animal in each frame, and a long thin item (a bone, a fish) comes out wrong, because its longest side is not the side in the mouth. Keep the one number of the plan. If the piece looks like a crumb in the jaw of a T. rex in the playtest, multiply that number by the size of the animal and the width of its mouth from the bake (D500). That needs no item box and no new class. Widths of the head cubes, measured in the model files at scale 1: T. rex 0.65 blocks, Triceratops 0.50, Velociraptor 0.40, Dilophosaurus 0.33, Brachiosaurus 0.33, Gallimimus 0.18.
 
 ## B6. A swipe leaves one round arc
 
 **What the player sees.** The tail of a Brachiosaurus or the claw of a Velociraptor cuts a pale arc in the air that is round, narrows to its end and fades. A slow and a fast computer show the same arc.
 
-**Why it is better than the plan.** The plan has 6 points per trail and says that the arc is curved (audit 44), but not how. A tail tip that turns 90 degrees in 3 ticks gives 3 or 4 corners at 20 points a second. This design fills in the curve between the points.
+**Why it is better than the plan.** The plan has 6 points per trail and says that the arc is curved (audit 44), but not how. A tail tip that turns 90 degrees in 3 ticks gives 3 or 4 corners at 20 points a second. This design fills in the curve between the points and keeps the 6 points.
 
 **Package and rows.** F2.14 "Air trails" (audit 44, D335). OL40, OL42 to OL48, OL118, OL119, OL121. The same class can serve the dart of F4.5 (OL111) and the wing tips of the Pteranodon in R08 (OL115).
 
 **How it works**
 
-- State: one `ArcTrail` per running strike, client only. It exists from `air_trail_start` until its last point is too old, so the arc fades after the strike has ended. A new strike starts a new arc.
-- Each drawn frame gives it the place of the tip in the world. It takes at most 3 places per tick, only when the tip moved far enough, and drops the oldest.
-- A place counts for 6 ticks. Length is time, not a number of frames.
-- The strip starts at the tip of this frame, not at the last place, so it never hangs behind a fast tail (audit 44). A move of more than 16 blocks since the last frame, or a frame after a pause, clears it.
-- Drawing: a curve through the places (Catmull-Rom, one more point between each two), as one strip that faces the camera. Width and opacity fall with the age.
+- State: one `ArcTrail` per running strike, client only. A new strike starts a new arc.
+- Start and end are those of the plan (backlog 6924): the clip events `air_trail_start` and `air_trail_end`, else 4 ticks before the hit to 2 ticks after. Only strikes that the plan gives a trail have one, and the Brachiosaurus only its tail swing to the right and behind.
+- While the strike runs, each drawn frame gives it the place of the tip in the world. It keeps 6 places, spread evenly over 6 ticks, so a slow and a fast computer keep the same length.
+- The arc ends at the tip of this frame, not at the last kept place, so it never hangs behind a fast tail (audit 44).
+- When the strike is over nobody adds a place. The arc stays in the air where it is and fades. It does not follow the limb back.
+- A tip that moves more than 16 blocks between two frames starts a new arc (D397). Places older than 6 ticks are gone, so a pause leaves no streak.
+- Drawing: a smooth curve through the places, with 4 straight pieces between each two, as one strip that faces the camera. It passes each place at the speed that the tip had there, so uneven frames make no loop. Width and opacity fall with the age.
 
-**Start values and their source.** 12 places, 3 per tick and 6 ticks: OctoLib takes 3 per tick at 5 ticks. Least way 0.15 × width: OctoLib. Width 0.25 blocks × size ratio: plan and OL121. `effects.air_trail_points` (6) becomes `effects.air_trail_ticks` (6).
+**Start values and their source.** 6 places: `effects.air_trail_points`, as in the plan. 6 ticks: guess (OctoLib: 5). Least way 0.15 × width: OctoLib. Width 0.25 blocks × size ratio: plan and OL121.
 
-**Cost.** At most 24 points and 23 quads per strike, no objects. Not drawn past 32 blocks.
+**Cost.** At most 25 points and 24 quads per strike, no objects per frame. Not drawn past 32 blocks.
 
-**Call.** `DinosaurRenderer.submit`, in the trail layer of F2.14: `trail.add(...)` with the tip of the pose of this frame, then `int count = trail.curve(x, y, z, now, points)` with the same tip and one strip with a vanilla translucent render type. The array `points` belongs to the layer: `new double[ArcTrail.MOST_VALUES]`.
+**Call.** In the trail layer of F2.14, in the function that draws, and not at the submit: other threads pose the body between the two (`PosedBody`), and GeckoLib's own listeners for the place of a bone do not hear of it.
+
+1. `PosedBody` gets a package method that waits for the pose of its animal (`finish()`) and gives the place of a point of a bone, seen from the camera. Add the place of the camera of this frame to it.
+2. While the strike runs: `trail.add(x, y, z, now)`.
+3. `int count = trail.curve(now, points)`, then one strip with a vanilla translucent render type. All draws run on the render thread, so one array serves all strikes: `new double[ArcTrail.mostValues(places)]`.
+4. `trail.isOver(now)` after the strike: drop it.
 
 **No trail is drawn until the Air trails art is Done.** The class can be built and tested before.
 
@@ -1732,50 +1792,73 @@ package net.dumbcode.projectnublar.client.effect;
 
 /**
  * The way of a tail tip or a claw through the air in the last few ticks, as a smooth curve. In game
- * it is the pale arc behind a swipe.
+ * it is the pale arc behind a swipe. It ends at the tip while the strike runs. When the strike is
+ * over nobody calls {@link #add} any more, and the arc fades where it is.
  *
  * <p>Pure: places in the world and ticks. One object per strike, on the render thread. It makes no
  * object after its creation.
  */
 public final class ArcTrail {
-    /** How many places it keeps. */
-    static final int PLACES = 12;
-
     /** The numbers of one point of {@link #curve}: x, y, z and the part of its life left. */
     public static final int VALUES_PER_POINT = 4;
 
-    /** The length of an array that holds every curve. */
-    public static final int MOST_VALUES = 2 * PLACES * VALUES_PER_POINT;
+    /** The way between two places is drawn in so many straight pieces. */
+    static final int PIECES = 4;
 
-    /** At most 3 places in a tick, so a fast computer does not fill the trail with one tick. */
-    private static final double LEAST_TICKS = 1 / 3.0;
+    /** A tip that moves further than this between two frames was teleported (D397), in blocks. */
+    private static final double TELEPORT_BLOCKS = 16;
 
-    private final double[] placeX = new double[PLACES];
-    private final double[] placeY = new double[PLACES];
-    private final double[] placeZ = new double[PLACES];
-    private final double[] time = new double[PLACES];
+    private final int places;
     private final double lifeTicks;
+    private final double ticksBetween;
     private final double leastWay;
+
+    // The kept places in a ring, and behind it, in the slot tip, the tip of the last frame.
+    private final double[] placeX;
+    private final double[] placeY;
+    private final double[] placeZ;
+    private final double[] time;
+    private final int tip;
     private int oldest;
     private int count;
 
     /**
      * Creates the empty trail of a strike.
      *
-     * @param lifeTicks how long a place counts, in ticks, above 0
+     * @param places how many places it keeps ({@code effects.air_trail_points}), 2 or more
+     * @param lifeTicks how long a place counts, in ticks, above 0. The places are spread over this
+     *     time, so a fast computer shows the same length as a slow one
      * @param leastWay a new place is at least this far from the last one, in blocks
      */
-    public ArcTrail(double lifeTicks, double leastWay) {
-        if (!(lifeTicks > 0)) {
-            throw new IllegalArgumentException("A trail needs a life above 0: " + lifeTicks);
+    public ArcTrail(int places, double lifeTicks, double leastWay) {
+        if (places < 2 || !(lifeTicks > 0)) {
+            throw new IllegalArgumentException(
+                    "A trail needs 2 places and a life above 0: " + places + ", " + lifeTicks);
         }
+        this.places = places;
+        this.tip = places;
         this.lifeTicks = lifeTicks;
+        // A little less than its share, so that a frame just before its time is not left out.
+        this.ticksBetween = lifeTicks / (places + 0.5);
         this.leastWay = leastWay;
+        this.placeX = new double[places + 1];
+        this.placeY = new double[places + 1];
+        this.placeZ = new double[places + 1];
+        this.time = new double[places + 1];
     }
 
     /**
-     * Notes where the tip is now. A tip that rests, or a frame right after the last one, adds
-     * nothing.
+     * Returns the length of an array that holds every curve.
+     *
+     * @param places how many places the trail keeps
+     */
+    public static int mostValues(int places) {
+        return (places * PIECES + 1) * VALUES_PER_POINT;
+    }
+
+    /**
+     * Notes where the tip is in this frame. Call it on each frame of the strike. A tip that was
+     * teleported starts a new trail.
      *
      * @param x the place of the tip in the world
      * @param y the same, up
@@ -1784,30 +1867,36 @@ public final class ArcTrail {
      */
     public void add(double x, double y, double z, double now) {
         forget(now);
+        if (this.count > 0 && wayFrom(this.tip, x, y, z) > TELEPORT_BLOCKS) {
+            this.count = 0;
+        }
+        put(this.tip, x, y, z, now);
         if (this.count > 0) {
-            int last = index(this.count - 1);
-            double wayX = x - this.placeX[last];
-            double wayY = y - this.placeY[last];
-            double wayZ = z - this.placeZ[last];
-            double way = wayX * wayX + wayY * wayY + wayZ * wayZ;
-            if (now - this.time[last] < LEAST_TICKS || way < this.leastWay * this.leastWay) {
+            int last = slotOf(this.count - 1);
+            if (now - this.time[last] < this.ticksBetween
+                    || wayFrom(last, x, y, z) < this.leastWay) {
                 return;
             }
         }
-        if (this.count == PLACES) {
+        if (this.count == this.places) {
             dropOldest();
         }
-        int free = index(this.count);
-        this.placeX[free] = x;
-        this.placeY[free] = y;
-        this.placeZ[free] = z;
-        this.time[free] = now;
+        put((this.oldest + this.count) % this.places, x, y, z, now);
         this.count++;
     }
 
-    /** Forgets every place: the animal teleported, or was not drawn for a while. */
-    public void clear() {
-        this.count = 0;
+    private void put(int slot, double x, double y, double z, double now) {
+        this.placeX[slot] = x;
+        this.placeY[slot] = y;
+        this.placeZ[slot] = z;
+        this.time[slot] = now;
+    }
+
+    private double wayFrom(int slot, double x, double y, double z) {
+        double wayX = x - this.placeX[slot];
+        double wayY = y - this.placeY[slot];
+        double wayZ = z - this.placeZ[slot];
+        return Math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ);
     }
 
     /** Drops the places that are too old. */
@@ -1818,12 +1907,13 @@ public final class ArcTrail {
     }
 
     private void dropOldest() {
-        this.oldest = (this.oldest + 1) % PLACES;
+        this.oldest = (this.oldest + 1) % this.places;
         this.count--;
     }
 
-    private int index(int place) {
-        return (this.oldest + place) % PLACES;
+    /** The slot of a knot of the curve: a kept place, or behind them the tip. */
+    private int slotOf(int knot) {
+        return knot < this.count ? (this.oldest + knot) % this.places : this.tip;
     }
 
     /** Returns whether nothing is left to draw. A trail that never got a place is over too. */
@@ -1833,66 +1923,65 @@ public final class ArcTrail {
     }
 
     /**
-     * Writes the curve from its oldest point to the tip of this frame. Between two places lies one more
-     * point of a smooth curve through all of them.
+     * Writes the curve from its oldest place to the tip of the last frame of the strike.
      *
-     * @param tipX where the tip is in this frame
-     * @param tipY the same, up
-     * @param tipZ the same
      * @param now the time in ticks, with the part of this tick
      * @param out gets {@link #VALUES_PER_POINT} numbers per point: x, y, z, and 1 for a new point
-     *     down to 0 for one that fades out; at least {@link #MOST_VALUES} long
-     * @return the number of points, 0 when there are fewer than 2 places
+     *     down to 0 for one that fades out; at least {@link #mostValues} long
+     * @return the number of points, 0 when there is nothing to draw
      */
-    public int curve(double tipX, double tipY, double tipZ, double now, double[] out) {
+    public int curve(double now, double[] out) {
         forget(now);
-        if (this.count < 2) {
+        if (this.count == 0) {
+            return 0;
+        }
+        // The tip is newer than the last place, but for the frame that added it.
+        boolean hasTip = this.time[this.tip] > this.time[slotOf(this.count - 1)];
+        int knots = hasTip ? this.count + 1 : this.count;
+        if (knots < 2) {
             return 0;
         }
         int points = 0;
-        for (int place = 0; place < this.count; place++) {
-            int at = index(place);
-            double left = left(now, this.time[at]);
-            write(out, points++, this.placeX[at], this.placeY[at], this.placeZ[at], left);
-            if (place + 1 < this.count) {
-                int next = index(place + 1);
-                write(
-                        out,
-                        points++,
-                        middle(this.placeX, place),
-                        middle(this.placeY, place),
-                        middle(this.placeZ, place),
-                        (left + left(now, this.time[next])) / 2);
+        for (int knot = 0; knot + 1 < knots; knot++) {
+            for (int piece = 0; piece < PIECES; piece++) {
+                write(out, points++, knot, (double) piece / PIECES, knots, now);
             }
         }
-        // The tip of this frame is newer than the last place, but for the frame that added it.
-        if (now > this.time[index(this.count - 1)]) {
-            write(out, points++, tipX, tipY, tipZ, 1);
-        }
+        write(out, points++, knots - 2, 1, knots, now);
         return points;
     }
 
-    private double left(double now, double born) {
-        return Math.clamp(1 - (now - born) / this.lifeTicks, 0.0, 1.0);
-    }
-
-    /** The middle of the Catmull-Rom curve between a place and the next one. */
-    private double middle(double[] values, int place) {
-        double from = values[index(place)];
-        double to = values[index(place + 1)];
-        // Past an end the curve goes on straight.
-        double before = place > 0 ? values[index(place - 1)] : 2 * from - to;
-        double after = place + 2 < this.count ? values[index(place + 2)] : 2 * to - from;
-        return (9 * (from + to) - before - after) / 16;
-    }
-
-    private static void write(
-            double[] out, int point, double x, double y, double z, double left) {
+    private void write(double[] out, int point, int knot, double part, int knots, double now) {
+        double from = this.time[slotOf(knot)];
+        double born = from + part * (this.time[slotOf(knot + 1)] - from);
         int start = point * VALUES_PER_POINT;
-        out[start] = x;
-        out[start + 1] = y;
-        out[start + 2] = z;
-        out[start + 3] = left;
+        out[start] = at(this.placeX, knot, part, knots);
+        out[start + 1] = at(this.placeY, knot, part, knots);
+        out[start + 2] = at(this.placeZ, knot, part, knots);
+        out[start + 3] = Math.clamp(1 - (now - born) / this.lifeTicks, 0.0, 1.0);
+    }
+
+    /**
+     * A place on the smooth curve between a knot and the next one. The curve goes through each knot
+     * at the speed that the tip had there, so a short way at the end makes no loop.
+     */
+    private double at(double[] values, int knot, double part, int knots) {
+        int from = slotOf(knot);
+        int to = slotOf(knot + 1);
+        double ticks = this.time[to] - this.time[from];
+        double square = part * part;
+        double cube = square * part;
+        double fromShare = 2 * cube - 3 * square + 1;
+        return fromShare * values[from]
+                + (1 - fromShare) * values[to]
+                + (cube - 2 * square + part) * ticks * speedAt(values, knot, knots)
+                + (cube - square) * ticks * speedAt(values, knot + 1, knots);
+    }
+
+    private double speedAt(double[] values, int knot, int knots) {
+        int before = slotOf(Math.max(knot - 1, 0));
+        int after = slotOf(Math.min(knot + 1, knots - 1));
+        return (values[after] - values[before]) / (this.time[after] - this.time[before]);
     }
 }
 ```
@@ -1908,119 +1997,118 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The trail of a swipe is round, ends with the swipe and does not depend on the frame rate. */
+/**
+ * The trail of a swipe is round, stays where the strike ended, and looks alike on each computer.
+ */
 class ArcTrailTest {
     private static final double DELTA = 1.0E-9;
+    private static final int PLACES = 6;
     private static final double LIFE = 6;
 
-    private final double[] out = new double[ArcTrail.MOST_VALUES];
+    /** A Brachiosaurus tail: a quarter turn in 3 ticks. */
+    private static final double DEGREES_PER_TICK = 30;
+
+    private final double[] out = new double[ArcTrail.mostValues(PLACES)];
+    private final ArcTrail trail = new ArcTrail(PLACES, LIFE, 0.01);
 
     @Test
-    void aSwipeOfFourPlacesIsRound() {
-        ArcTrail trail = new ArcTrail(LIFE, 0.01);
-        for (int tick = 0; tick < 4; tick++) {
-            addOnCircle(trail, tick * 30, tick);
+    void aFastSwipeHasNoCorner() {
+        int points = swipe(this.trail, 20, 8);
+        for (int point = 0; point < points; point++) {
+            assertEquals(1, radius(point), 0.02, "point " + point);
         }
-        assertEquals(7, curve(trail, 3));
-
-        // A straight line between two places 30 degrees apart would cut the circle by 0.034.
-        for (int point = 0; point < 7; point++) {
-            assertEquals(1, radius(point), point == 3 ? 0.002 : 0.02, "point " + point);
+        for (int point = 1; point + 1 < points; point++) {
+            double corner = heading(point) - heading(point - 1);
+            assertTrue(Math.abs(Math.IEEEremainder(corner, 360)) < 12, "a corner of " + corner);
         }
     }
 
+    /** Longer than the life of the trail, so that old places go. */
     @Test
     void theFrameRateDoesNotChangeTheLength() {
-        ArcTrail slow = new ArcTrail(LIFE, 0.01);
-        ArcTrail fast = new ArcTrail(LIFE, 0.01);
-        for (int frame = 0; frame <= 9; frame++) {
-            addOnCircle(slow, frame * 10, frame / 3.0 + 0.001 * frame);
+        for (int framesPerSecond : new int[] {20, 57, 60, 144, 300}) {
+            ArcTrail own = new ArcTrail(PLACES, LIFE, 0.01);
+            int points = swipe(own, framesPerSecond, 12);
+            assertTrue(points <= PLACES * ArcTrail.PIECES + 1, "points " + points);
+            double shown = (1 - this.out[3]) * LIFE;
+            assertTrue(shown > 4.5 && shown < 6, framesPerSecond + " fps show " + shown);
+            assertEquals(1, this.out[points * ArcTrail.VALUES_PER_POINT - 1], DELTA);
         }
-        for (int frame = 0; frame <= 900; frame++) {
-            addOnCircle(fast, frame * 0.1, frame / 300.0);
+    }
+
+    /** The limb goes back after the strike, and the caller adds nothing more. */
+    @Test
+    void theArcStaysAndFadesWhereTheStrikeEnded() {
+        int points = swipe(this.trail, 60, 6);
+        double endX = this.out[(points - 1) * ArcTrail.VALUES_PER_POINT];
+        double fresh = this.out[points * ArcTrail.VALUES_PER_POINT - 1];
+
+        points = this.trail.curve(9, this.out);
+        assertEquals(endX, this.out[(points - 1) * ArcTrail.VALUES_PER_POINT], DELTA);
+        assertEquals(fresh - 0.5, this.out[points * ArcTrail.VALUES_PER_POINT - 1], 0.01);
+        assertFalse(this.trail.isOver(9));
+        assertTrue(this.trail.isOver(12));
+        assertEquals(0, this.trail.curve(12, this.out));
+    }
+
+    @Test
+    void aRestingTipAddsNoPlace() {
+        ArcTrail slow = new ArcTrail(PLACES, LIFE, 0.05);
+        for (int tick = 0; tick < 5; tick++) {
+            slow.add(1, 2 + tick * 0.001, 3, tick);
         }
-        assertEquals(19, curve(slow, 3.1));
-        int points = curve(fast, 3.1);
-        assertTrue(points >= 15 && points <= 19, "points " + points);
+        assertEquals(ArcTrail.PIECES + 1, slow.curve(4, this.out), "one place and the tip");
     }
 
+    /** Nobody clears the trail: it sees the jump itself. */
     @Test
-    void aRestingTipAddsNothing() {
-        ArcTrail trail = new ArcTrail(LIFE, 0.05);
-        trail.add(1, 2, 3, 0);
-        trail.add(1, 2.01, 3, 1);
-        assertEquals(0, curve(trail, 1));
-        trail.add(1, 2.1, 3, 2);
-        assertEquals(3, curve(trail, 2));
-    }
-
-    @Test
-    void theTrailFadesOutAfterTheSwipe() {
-        ArcTrail trail = new ArcTrail(LIFE, 0.01);
-        trail.add(0, 0, 0, 0);
-        trail.add(1, 0, 0, 1);
-        assertEquals(3, curve(trail, 3));
-        assertEquals(0.5, this.out[3], DELTA);
-        assertEquals(0.5, this.out[4], DELTA);
-        assertFalse(trail.isOver(6.5));
-        assertTrue(trail.isOver(7));
-    }
-
-    @Test
-    void aLongSwipeDropsItsOldestPlaces() {
-        ArcTrail trail = new ArcTrail(100, 0.01);
-        for (int tick = 0; tick < 50; tick++) {
-            trail.add(tick, 0, 0, tick);
+    void aTeleportInMidSwingLeavesNoPointAtTheOldPlace() {
+        swipe(this.trail, 60, 3);
+        this.trail.add(50, 5, 0, 3.1);
+        this.trail.add(51, 5, 0, 4.1);
+        int points = this.trail.curve(4.1, this.out);
+        assertTrue(points > 0);
+        for (int point = 0; point < points; point++) {
+            assertTrue(this.out[point * ArcTrail.VALUES_PER_POINT] >= 50, "point " + point);
         }
-        int points = curve(trail, 49);
-        assertEquals(2 * ArcTrail.PLACES - 1, points);
-        assertEquals(50 - ArcTrail.PLACES, this.out[0], DELTA);
-        assertEquals(49, this.out[(points - 1) * ArcTrail.VALUES_PER_POINT], DELTA);
+    }
+
+    /** A place that is older than its life is gone, so a pause leaves no streak. */
+    @Test
+    void anAnimalThatWasNotDrawnStartsANewTrail() {
+        swipe(this.trail, 60, 3);
+        this.trail.add(2, 5, 0, 12);
+        assertEquals(0, this.trail.curve(12, this.out));
     }
 
     @Test
-    void aTrailWithNoLifeIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> new ArcTrail(0, 0.1));
+    void aTrailWithNoLifeOrOnePlaceIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new ArcTrail(PLACES, 0, 0.1));
+        assertThrows(IllegalArgumentException.class, () -> new ArcTrail(1, LIFE, 0.1));
     }
 
-    @Test
-    void theStripStartsAtTheTipOfThisFrame() {
-        ArcTrail trail = new ArcTrail(LIFE, 0.01);
-        trail.add(0, 0, 0, 0);
-        trail.add(1, 0, 0, 1);
-        trail.add(1.9, 0, 0, 1.2);
-        int points = trail.curve(1.9, 0, 0, 1.2, this.out);
-        assertEquals(4, points);
-        assertEquals(1.9, this.out[(points - 1) * ArcTrail.VALUES_PER_POINT], DELTA);
-        assertEquals(1, this.out[points * ArcTrail.VALUES_PER_POINT - 1], DELTA);
-    }
-
-    @Test
-    void aTeleportStartsANewTrail() {
-        ArcTrail trail = new ArcTrail(LIFE, 0.01);
-        trail.add(0, 0, 0, 0);
-        trail.clear();
-        trail.add(50, 0, 0, 1);
-        trail.add(51, 0, 0, 2);
-        assertEquals(3, trail.curve(51, 0, 0, 2, this.out));
-        assertEquals(50, this.out[0], DELTA);
-    }
-
-    /** The points of the curve without the tip of the frame. */
-    private int curve(ArcTrail trail, double now) {
-        int points = trail.curve(1.0E6, 0, 0, now, this.out);
-        boolean hasTip = points > 0 && this.out[(points - 1) * ArcTrail.VALUES_PER_POINT] == 1.0E6;
-        return hasTip ? points - 1 : points;
-    }
-
-    private static void addOnCircle(ArcTrail trail, double degrees, double now) {
-        double angle = Math.toRadians(degrees);
-        trail.add(Math.cos(angle), 5, Math.sin(angle), now);
+    /** Swings the tip round for some ticks and returns the number of points at the end. */
+    private int swipe(ArcTrail trail, int framesPerSecond, int ticks) {
+        int frames = ticks * framesPerSecond / 20;
+        for (int frame = 0; frame <= frames; frame++) {
+            double now = frame * 20.0 / framesPerSecond;
+            double angle = Math.toRadians(now * DEGREES_PER_TICK);
+            trail.add(Math.cos(angle), 5, Math.sin(angle), now);
+        }
+        return trail.curve(frames * 20.0 / framesPerSecond, this.out);
     }
 
     private double radius(int point) {
         int start = point * ArcTrail.VALUES_PER_POINT;
         return Math.hypot(this.out[start], this.out[start + 2]);
+    }
+
+    /** The direction of the straight piece from a point to the next one, in degrees. */
+    private double heading(int point) {
+        int from = point * ArcTrail.VALUES_PER_POINT;
+        int to = from + ArcTrail.VALUES_PER_POINT;
+        return Math.toDegrees(
+                Math.atan2(this.out[to + 2] - this.out[from + 2], this.out[to] - this.out[from]));
     }
 }
 ```
@@ -2029,16 +2117,16 @@ class ArcTrailTest {
 
 ## Smaller points that need no design
 
-- **Shadow at rest** (F2.4, RC52, fault N3): the shadow of a lying animal is as small as that of a standing one. Radius × 1.25, eased over 10 ticks.
-- **Slots that take the held item** (F1.10, OL128): while the player holds a syringe or a tube on the cursor, light every slot that accepts it with the slot glow of D305 at half strength. Lead decision.
+- **Shadow at rest** (F2.4, RC52, fault N3): the shadow of a lying animal is as small as that of a standing one. Radius × 1.25 (guess), eased over 10 ticks.
+- **Slot that takes the held item** (F1.10, OL128): while the player holds a syringe or a tube on the cursor, the one slot where it goes next glows, through the slot hint of D300 and D305. One glow at a time, as those decisions have it, and not every slot that accepts the item. Lead decision.
 - **Coloured flash** (D491, RC1): the reason of the decision no longer holds. Nublar already lays coloured light on the ground with no shader (`J/client/vehicle/GroundLight.java:37`, the red shine of the brake lights). A flash of a fence short circuit could use the same picture. Lead decision; recommendation: reopen it, for the fence short circuit only, after the Beta.
 - **Icons on Xaero's minimap** (BH.2, RC84): a few JSON files show the head of each species in place of a dot, with no dependency. It needs a yes, as the add-ons of D1053 did. Recommendation: yes, with BH.2.
 
 ## Questions for the lead
 
-1. B2: may the body lean up to 5 degrees (Triceratops 3, Brachiosaurus 0) into a curve in the Beta, although D337 put the lean after it? Recommended: yes.
-2. B4: may a roar shake the screen while it is loud, at most 60 ticks, in place of about 1 second (D324)? Recommended: yes.
-3. Slots that accept the item on the cursor glow at half strength (OL128)? Recommended: yes, in F1.10.
+1. B1, B2, B3: may the walking tail swing with the legs, the chest turn into a curve and the T. rex bow, all by code in F2.11? Recommended: yes, each one after a look in the playtest.
+2. B4: may the view also roll toward a step (D490 has a dip only)? Recommended: yes. A longer shake for a roar (D324) and a lean in curves (D337) stay as decided.
+3. The slot where the item on the cursor goes next glows (OL128)? Recommended: yes, in F1.10.
 4. A faint streak behind the dart of F4.5 (OL111)? Recommended: yes, 5 ticks long and 0.05 blocks wide.
 5. D491: a coloured flash on the ground at a fence short circuit, made as the brake light shine is, with no shader? Recommended: after the Beta.
 6. Head icons of the species for Xaero's minimap (RC84)? Recommended: yes, in BH.2.

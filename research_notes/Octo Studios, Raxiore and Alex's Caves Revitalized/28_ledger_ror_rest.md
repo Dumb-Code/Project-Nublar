@@ -26,7 +26,7 @@ Catalogue: `12_ror_procedures_rest_data.md`. Designs H1 to H7: `38_designs_herbi
 | XC18 | TAKE | An animal or player held in jaws must not choke in a wall | R05 has it for riders only (audit 301) | Rule for the grab design of the other agent |
 | XC19 | POOR FIT | The hit turns the victim's body for 2 s, checked for every creature in the world each tick | Clip `flinch` or `injured`; F2.10 line 5814 | nowhere |
 | XC20 | POOR FIT | Effect that shortens jumps | Not planned; vanilla has no such effect and the ring of the stomp must stay jumpable (audit 205) | nowhere |
-| XC21 | TAKE | Bleeding hurts only while you run, so you choose: run and bleed, or stand | F2.16 and D707 wounds slow by body part; no bleed found in the plan | CO1 (`36_designs_combat.md`) |
+| XC21 | TAKE | Bleeding hurts with each step, more the faster you go, so you choose: move and bleed, or stand | F2.16 and D707 wounds slow by body part; no bleed found in the plan | CO1 (`36_designs_combat.md`) |
 | XC22 | TAKE | A honey bottle stops the bleeding | None ("bleed", "honey bottle": no hit) | CO1: a counter-item is not in it; vanilla milk or honey would fit |
 | XC23 | SAME | A big animal heals slowly when it rests | `GenomeEffects.tickRegen`, `Dinosaur.java:3089`; per species, Triceratops 386 ticks per half heart (D922) | nowhere |
 | XC24 | POOR FIT | A tame animal gets 60 more health | D486: no stat bonus for a rank; stats come from genes | nowhere |

@@ -4,21 +4,21 @@ Eight designs. Each number is a start value that you tune in game. "Theirs" mean
 
 - **Rows** XB are from `11_ror_procedures_carnivores.md`, SM from `13_sauramax.md`. The verdict of each row is in `26_ledger_combat_carnivores.md`.
 - **Check of the code.** All classes were compiled and tested in a scratch copy of the mod. Nothing was run in the game.
-- **Blocks marked `text`** show a place in a present class, or in a class that a package will bring. They are not whole files, and a name that a package brings is only an example.
+- **Blocks marked `text` or `diff`** show a place in a present class, or in a class that a package will bring. They are not whole files, and a name that a package brings is only an example.
 - **No design needs a new clip, a new library or a shader.** No design has a grab, a hold or a block, because no such clip exists.
 
 | Title | Package | Default |
 |---|---|---|
 | CO1 A deep wound bleeds and leaves a trail | F2.16 | on |
-| CO2 Carnivores judge a fight by who would fall first | F2.19, F2.21 | off (D963 names the present score) |
-| CO3 The pause between two strikes follows the fight | F2.21 | off (D529 has fixed limits) |
-| CO4 A clever hunter learns to which side you dodge | F2.7, F2.21 | on |
+| CO2 Carnivores judge a fight by who would fall first | F2.19, F2.21 | on (lead, 2026-12-28) |
+| CO3 The pause between two strikes follows the fight | F2.21 | on (lead, 2026-12-28) |
+| CO4 A clever hunter learns to which side you dodge | none: an idea | not built |
 | CO5 It turns on the one who hurts it most | F2.21 | on |
 | CO6 A longer run-up makes the ram hit harder | F2.21, R05 | on |
 | CO7 A ridden dinosaur has a tap and a hold on one key | R05 | on |
-| CO8 A calm animal watches what moves (part of the F2.3 look) | F2.3, F2.11 | on |
+| CO8 A calm animal watches what moves (part of the F2.3 look) | none: an idea | not built |
 
-Build order: CO5, CO6 and CO4 with their F2.7 and F2.21 tasks; CO1 after the D707 wounds; CO3 after the circling (D529); CO8 any time after F2.3; CO2 with the prey pick (F2.19); CO7 with R05.
+Build order: CO2 with the prey pick (F2.19); CO5 and CO6 with their F2.21 tasks; CO1 after the D707 wounds; CO3 after the circling (D529) and the marked attacks of F2.7; CO7 with R05.
 
 ---
 
@@ -41,7 +41,7 @@ Build order: CO5, CO6 and CO4 with their F2.7 and F2.21 tasks; CO1 after the D70
 
 **Steps**
 
-1. When a D707 slot (head, leg or tail) becomes a wound, it opens 400 units. The three slots together hold at most 1,200. So bleeding has no rule of its own for a deep hit: 25 % of the full health lost on one part within 600 ticks opens it, for each size of animal.
+1. When a D707 slot (head, leg or tail) of an adult becomes a wound, it also opens 400 units. The two are not the same: the D707 wound makes the animal slow or weak for 2,400 ticks, and the open wound bleeds and closes much sooner. A young animal gets no D707 wound, so it does not bleed. The three slots together hold at most 1,200. So bleeding has no rule of its own for a deep hit: 25 % of the full health lost on one part within 600 ticks opens it, for each size of animal.
 2. Every 40 ticks one pulse runs. It takes units and health by what the animal does:
 
 | Activity | Units per tick | Health per pulse | One wound closes in | One wound costs |
@@ -52,11 +52,15 @@ Build order: CO5, CO6 and CO4 with their F2.7 and F2.21 tasks; CO1 after the D70
 | runs | 1 | 1 % | 10 pulses (400 ticks) | 10 % |
 
 3. The health falls with `setHealth`. A real hit would play the flinch and would make vanilla ignore an equal bite for 10 ticks.
-4. While a wound is open the animal does not heal, as D771 does for a hungry one. The heal timer starts new when the wound is closed.
+4. The natural heal goes on. It gives 1 health in 240 to 386 ticks (`health_regen_ticks_per_half_heart` of the six species), and an adult Triceratops that runs loses 14 in 400 ticks.
+5. An animal with an open wound lies down when it has no target and nobody hit it in the last 5 seconds. It gets up when the wound has closed.
+6. The time to the next pulse is not saved. After a load it starts new at 40 ticks, so a reload never takes health.
 
-Source of the values: theirs is 600 clot units per hit at 3 per tick (200 ticks standing), blood loss 2, 3 and 4 for still, walk and run. Ours keeps the 200 ticks and makes the gap between run and stand larger, because a dinosaur here has only its health. The four times faster close at rest is theirs (13 against 3 per tick). The line for a wound is D707's. By vanilla's armour rule a Tyrannosaurus bite takes 8.7 % of a Triceratops and 4.9 % of a Brachiosaurus, so a line for a single hit would let only small animals bleed.
+Source of the values: theirs is 600 clot units per hit at 3 per tick (200 ticks standing), blood loss 2, 3 and 4 for still, walk and run. Ours keeps the 200 ticks and makes the gap between run and stand larger, because a dinosaur here has only its health. The four times faster close at rest is theirs too (13 against 3 per tick); with pulses of 40 ticks a wound closes in 80 ticks in place of 200. The line for a wound is D707's. By vanilla's armour rule a Tyrannosaurus bite takes 8.7 % of a Triceratops and 4.9 % of a Brachiosaurus, so a line for a single hit would let only small animals bleed.
 
-**Keys** (`SpeciesCoreConfig`, new section `wounds`): `bleeding` (true), `bleeding_kills` (true).
+**Keys** (`SpeciesCoreConfig`, new section `wounds`): `bleeding` (true) and `bleeding_kills` (true). With `bleeding` off no wound opens and an open one closes at once. With `bleeding_kills` off a pulse leaves 1 health.
+
+**Decided and not decided.** The lead decided that wounds bleed and can kill, that running costs the most, that lying down closes a wound, that one costs up to 10 % and three up to 30 %, and that no hunter follows the blood. The rates for standing and walking and the spots on the ground are start values of this design.
 
 **Client.** The level picks the drip rate: a drop each 20, 10 or 5 ticks at the wound section of the animal, with the "Blood drip particle" of the Art list (row is missing now, so use the vanilla `BlockParticleOption` of redstone block as stand-in). The trail on the ground is flat marks of the F2.14 footprint system, under the same limit of 2,000 marks (D407). `WalkDrops` lays them by way and not by time, so a slow and a fast animal leave the same trail: one mark per 4, 2.5 or 1.5 blocks at level 1, 2 or 3. They are marks and not particles, because vanilla shows no new particle more than 32 blocks from the camera, and the trail matters most when the animal is out of sight. A client that does not track the animal lays no marks.
 
@@ -83,6 +87,9 @@ public final class BleedRules {
     /** The most units of one animal: a wound of the head, of a leg and of the tail (D707). */
     public static final int MOST_UNITS = 1_200;
 
+    /** Where the server spares a bleeding animal, a pulse leaves this much health. */
+    private static final float SPARED_HEALTH = 1;
+
     /** Above this many units the client draws the highest level. */
     private static final int HEAVY_UNITS = 800;
 
@@ -92,9 +99,9 @@ public final class BleedRules {
 
     /** What the animal does while it bleeds. */
     public enum Activity {
-        /** It lies, asleep or awake. The wound closes four times as fast and takes no health. */
+        /** It lies, asleep or awake. One wound closes in 80 ticks and takes no health. */
         LYING(8, 0),
-        /** It stands. */
+        /** It stands. One wound closes in 200 ticks. */
         STANDING(2, 0.0025),
         /** It walks. */
         WALKING(2, 0.005),
@@ -138,6 +145,18 @@ public final class BleedRules {
     }
 
     /**
+     * Returns the health after a pulse.
+     *
+     * @param health the health before it
+     * @param loss the health that the pulse takes
+     * @param mayKill whether an animal may bleed to death; if not, the pulse leaves 1 health
+     */
+    public static float healthAfter(float health, float loss, boolean mayKill) {
+        float left = health - loss;
+        return mayKill ? left : Math.max(left, Math.min(health, SPARED_HEALTH));
+    }
+
+    /**
      * Returns the level that a client draws: 0 none, 1 drips, 2 more drips, 3 a steady run.
      *
      * @param units the units of the animal now
@@ -159,6 +178,7 @@ public final class BleedRules {
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import com.mojang.serialization.Codec;
+import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.api.dinosaur.BleedRules;
 
 /**
@@ -169,16 +189,38 @@ public final class Bleeding {
     private static final String UNITS_KEY = "bleed_units";
 
     private final Dinosaur animal;
+    private final BooleanSupplier isOn;
+    private final BooleanSupplier mayKill;
     private int units;
     private long nextPulse;
 
-    Bleeding(Dinosaur animal) {
+    /**
+     * Makes the wounds of an animal that has none.
+     *
+     * @param animal the animal
+     * @param isOn the server's switch {@code wounds.bleeding}
+     * @param mayKill the server's switch {@code wounds.bleeding_kills}
+     */
+    Bleeding(Dinosaur animal, BooleanSupplier isOn, BooleanSupplier mayKill) {
         this.animal = animal;
+        this.isOn = isOn;
+        this.mayKill = mayKill;
     }
 
     /** Returns whether a wound is open. */
     public boolean isOpen() {
         return this.units > 0;
+    }
+
+    /**
+     * Returns whether the animal should lie down until its wound has closed: a wound is open, it
+     * has no target, and nobody hit it in the last 5 seconds. Vanilla keeps the last attacker for
+     * so long.
+     */
+    public boolean wantsRest() {
+        return this.isOpen()
+                && this.animal.getTarget() == null
+                && this.animal.getLastHurtByMob() == null;
     }
 
     /** Returns the level that the clients draw, 0 to 3. */
@@ -199,6 +241,10 @@ public final class Bleeding {
         if (this.units <= 0) {
             return;
         }
+        if (!this.isOn.getAsBoolean()) {
+            this.units = 0;
+            return;
+        }
         long now = this.animal.level().getGameTime();
         if (now < this.nextPulse) {
             return;
@@ -209,9 +255,10 @@ public final class Bleeding {
         this.lose(activity.healthLoss(this.animal.getMaxHealth()));
     }
 
-    /** Loads the units. */
+    /** Loads the units. The time to the next pulse starts new, so a reload never takes health. */
     void read(NublarSaveContainer save) {
         this.units = save.get(UNITS_KEY, Codec.INT).orElse(0);
+        this.nextPulse = this.animal.level().getGameTime() + BleedRules.PULSE_TICKS;
     }
 
     /** Saves the units, or no key with no open wound. */
@@ -240,7 +287,10 @@ public final class Bleeding {
         if (health <= 0) {
             return;
         }
-        this.animal.setHealth(this.animal.getHealth() - health);
+        float left =
+                BleedRules.healthAfter(
+                        this.animal.getHealth(), health, this.mayKill.getAsBoolean());
+        this.animal.setHealth(left);
         if (this.animal.getHealth() <= 0) {
             // As dieOfNeed does. The kill counts for a player who hurt it in the last 5 seconds.
             this.animal.die(this.animal.damageSources().generic());
@@ -279,10 +329,19 @@ class BleedRulesTest {
     }
 
     @Test
-    void aWoundClosesFourTimesAsFastForAnAnimalThatLies() {
-        assertEquals(80, BleedRules.Activity.LYING.unitsAfterPulse(400));
-        assertEquals(320, BleedRules.Activity.STANDING.unitsAfterPulse(400));
-        assertEquals(0, BleedRules.Activity.LYING.unitsAfterPulse(80));
+    void aWoundClosesSoonestForAnAnimalThatLiesAndLastForARunner() {
+        assertEquals(80, ticksToClose(BleedRules.Activity.LYING));
+        assertEquals(200, ticksToClose(BleedRules.Activity.STANDING));
+        assertEquals(200, ticksToClose(BleedRules.Activity.WALKING));
+        assertEquals(400, ticksToClose(BleedRules.Activity.RUNNING));
+    }
+
+    @Test
+    void whereBleedingDoesNotKillAPulseLeavesOneHealth() {
+        assertEquals(-0.5F, BleedRules.healthAfter(1, 1.5F, true));
+        assertEquals(1, BleedRules.healthAfter(2, 1.5F, false));
+        assertEquals(8.5F, BleedRules.healthAfter(10, 1.5F, false));
+        assertEquals(0.4F, BleedRules.healthAfter(0.4F, 1.5F, false), "a pulse never heals");
     }
 
     @Test
@@ -294,16 +353,19 @@ class BleedRulesTest {
     }
 
     private static double healthLostToOneWound(BleedRules.Activity activity) {
+        int pulses = ticksToClose(activity) / BleedRules.PULSE_TICKS;
+        return pulses * activity.healthLoss(MAX_HEALTH);
+    }
+
+    private static int ticksToClose(BleedRules.Activity activity) {
         int units = BleedRules.UNITS_PER_WOUND;
-        double lost = 0;
-        int pulses = 0;
+        int ticks = 0;
         while (units > 0) {
             units = activity.unitsAfterPulse(units);
-            lost += activity.healthLoss(MAX_HEALTH);
-            pulses++;
-            assertTrue(pulses < 1_000, "the wound never closes");
+            ticks += BleedRules.PULSE_TICKS;
+            assertTrue(ticks < 40_000, "the wound never closes");
         }
-        return lost;
+        return ticks;
     }
 }
 ```
@@ -318,8 +380,9 @@ package net.dumbcode.projectnublar.client.particle;
  * one that stands leaves no more drops. The drops of a tick lie on the line that the animal moved,
  * so a sprint shows no gap.
  *
- * <p>Call {@link #advance} once per client tick, then read each drop. One object per animal, with
- * no object per drop. Client thread only.
+ * <p>Call {@link #advance} once per client tick, then read each drop. Call {@link #stop} in a tick
+ * in which the animal leaves no drops: its wound closed, or it is in water or in the air. One
+ * object per animal, with no object per drop. Client thread only.
  */
 public final class WalkDrops {
     /** The most drops of one tick. */
@@ -332,7 +395,10 @@ public final class WalkDrops {
     private double lastY;
     private double lastZ;
     private boolean started;
-    private double sinceDrop;
+
+    /** The part of the way to the next drop that is done, 0 to 1. */
+    private double wayDone;
+
     private double moved;
     private double firstDropAt;
     private double spacing = 1.0;
@@ -360,14 +426,20 @@ public final class WalkDrops {
         started = true;
         moved = Math.hypot(stepX, stepZ);
         if (moved > JUMP) {
-            sinceDrop = 0.0;
+            wayDone = 0.0;
             return 0;
         }
-        firstDropAt = spacing - sinceDrop;
-        sinceDrop += moved;
-        int due = (int) (sinceDrop / spacing);
-        sinceDrop -= due * spacing;
+        firstDropAt = (1.0 - wayDone) * spacing;
+        double ways = wayDone + moved / spacing;
+        int due = (int) ways;
+        wayDone = ways - due;
         return Math.min(due, MOST_PER_TICK);
+    }
+
+    /** Ends the trail. The next one starts where the animal is then, with no drop on the way. */
+    public void stop() {
+        started = false;
+        wayDone = 0.0;
     }
 
     /**
@@ -419,8 +491,8 @@ class WalkDropsTest {
 
     @Test
     void aSlowAndAFastAnimalLeaveTheSameNumberOfDrops() {
-        assertEquals(20, dropsOver30Blocks(0.05));
-        assertEquals(20, dropsOver30Blocks(0.6));
+        assertEquals(20, dropsOver31Blocks(0.05));
+        assertEquals(20, dropsOver31Blocks(0.6));
     }
 
     @Test
@@ -452,6 +524,25 @@ class WalkDropsTest {
     }
 
     @Test
+    void aWoundThatGetsWorseLeavesNoDropBehindAnAnimalThatStands() {
+        WalkDrops drops = new WalkDrops();
+        drops.advance(0.0, 64.0, 0.0, 4.0);
+        assertEquals(0, drops.advance(3.0, 64.0, 0.0, 4.0));
+        assertEquals(0, drops.advance(3.0, 64.0, 0.0, 2.5));
+        assertEquals(1, drops.advance(4.0, 64.0, 0.0, 2.5));
+        assertEquals(3.625, drops.x(0), CLOSE, "a quarter of 2.5 blocks farther on");
+    }
+
+    @Test
+    void theWayThroughWaterHasNoDrops() {
+        WalkDrops drops = new WalkDrops();
+        drops.advance(0.0, 64.0, 0.0, SPACING);
+        drops.stop();
+        assertEquals(0, drops.advance(6.0, 64.0, 0.0, SPACING));
+        assertEquals(1, drops.advance(7.5, 64.0, 0.0, SPACING));
+    }
+
+    @Test
     void aTeleportLeavesNoDrops() {
         WalkDrops drops = new WalkDrops();
         drops.advance(0.0, 64.0, 0.0, SPACING);
@@ -466,10 +557,10 @@ class WalkDropsTest {
         assertEquals(WalkDrops.MOST_PER_TICK, drops.advance(8.0, 64.0, 0.0, 0.5));
     }
 
-    private static int dropsOver30Blocks(double speed) {
+    private static int dropsOver31Blocks(double speed) {
         WalkDrops drops = new WalkDrops();
         int count = 0;
-        int ticks = (int) Math.round(30.02 / speed);
+        int ticks = (int) Math.round(31.0 / speed);
         for (int tick = 0; tick <= ticks; tick++) {
             count += drops.advance(0.0, 64.0, tick * speed, SPACING);
         }
@@ -481,87 +572,109 @@ class WalkDropsTest {
 **Call places in `Dinosaur.java`**
 
 ```text
-client tick, with BLEED_LEVEL above 0, on the ground and not in water:
-                  int marks = drops.advance(getX(), getY(), getZ(), spacing of the level);
-                  one flat F2.14 mark at drops.x(i), drops.y(i), drops.z(i) for each
+client tick:      if BLEED_LEVEL is above 0 and the animal stands on the ground and not in water:
+                      int marks = drops.advance(getX(), getY(), getZ(), spacing of the level);
+                      one flat F2.14 mark at drops.x(i), drops.y(i), drops.z(i) for each
+                  else drops.stop();
 
-field:            private final Bleeding bleeding = new Bleeding(this);
+field:            private final Bleeding bleeding = new Bleeding(this,
+                          () -> NublarConfig.species().bleeding(),
+                          () -> NublarConfig.species().bleedingKills());
                   public Bleeding bleeding() { return this.bleeding; }
 
 F2.16, where a D707 slot becomes a wound:
                   this.bleeding.onWound();
-
-tick (3089):      this.nextRegenGameTime = this.bleeding.isOpen()
-                          ? GenomeEffects.REGEN_NOT_SET
-                          : GenomeEffects.tickRegen(this, this.nextRegenGameTime);
 
 tick, in the last server block (not dead):
                   this.bleeding.tick();
                   this.entityData.set(BLEED_LEVEL, this.bleeding.drawnLevel());
 
 save and load:    this.bleeding.write(this.saveContainer);  this.bleeding.read(this.saveContainer);
+```
 
-HerdNeeds.needsAllowRest: a bleeding animal with no threat near may always rest (as isWaterTired).
-F2.19 lost prey (D712), after the look at the last seen spot:
-                  int spot = prey.bleeding().trail().nextAfter(lastSpotTime, x, y, z, 16, now);
+A rest starts and ends in three places, and all three ask `Bleeding.wantsRest()`. With only the first one, an animal with full stamina would never lie down, or would get up at once.
+
+```diff
+ HerdNeeds.needsAllowRest (the gate of the journey):
+-        if (dinosaur.isWaterTired()) {
++        if (dinosaur.isWaterTired() || dinosaur.bleeding().wantsRest()) {
+
+ Rest.checkExtraStartConditions (the start; a starving animal keeps its own line above it):
+-        return (tired || sleeps) && ...
++        return (tired || sleeps || dinosaur.bleeding().wantsRest()) && ...
+
+ Rest.tick (the end at full stamina):
+-        if (!dinosaur.getSpeciesData().inSleepWindow(...) && ...
++        if (!dinosaur.bleeding().wantsRest() && !dinosaur.getSpeciesData().inSleepWindow(...) && ...
 ```
 
 `SynchedEntityData.set` sends nothing when the value is the same.
 
-**Tests in the game.** (1) A Triceratops with one new leg wound loses no more health while it lies, and heals after the wound closes. (2) The same animal on a run of 400 ticks loses 10 % more. (3) A raptor whose prey ran round a wall ends at the prey through the spots, with the key on, and searches the last seen spot with the key off. (4) Save and load in the middle keep the units. (5) A pulse plays no flinch, and a bite in the same tick still hurts.
+**Tests in the game.** (1) A Triceratops with full stamina and one new leg wound lies down when nobody hit it for 5 seconds, loses no more health and gets up after the wound closed. (2) The same animal on a run of 400 ticks loses 10 %. (3) A load 1 tick after a pulse keeps the units. The next pulse comes 40 ticks after the load and not at once. (4) A pulse plays no flinch, and a bite in the same tick still hurts. (5) With `bleeding_kills` off a runner with 2 health ends at 1. With `bleeding` off a new wound costs nothing.
 
 ---
 
 ## CO2 Carnivores judge a fight by who would fall first
 
-**What the player sees.** A raptor attacks you when you hold nothing, and it thinks twice when you draw an iron sword. Two raptors come anyway. A T. rex is not afraid of a fat, harmless animal. A player in full diamond armour makes even a T. rex look for other prey when it is hurt.
+**What the player sees.** A raptor attacks you when you hold nothing, and it leaves you alone when you draw an iron sword. Two raptors come anyway. Three raptors leave a T. rex alone, and four may try. A T. rex is not afraid of a fat, harmless animal. A dull animal is at times wrong: it starts a fight that it loses, or it lets a prey go that it could have had.
 
-**Why it beats the plan.** The present score adds health, armour, damage and speed with fixed weights (`DinoNeedsUtils.getThreatScore`). So 100 health with no weapon counts like a great fighter, and speed makes an animal "strong". The new score has a meaning: of two fighters, the stronger one is still alive at the end. The F2.19 sum for packs works with it as it is.
+**Why it beats the plan.** The present score adds health, armour, damage and speed with fixed weights (`DinoNeedsUtils.getThreatScore`). It counts armour, but as points in a sum: a player in full diamond has 76 and a raptor 72, so they are nearly equal. And 100 health with no weapon counts like a great fighter. The new score has a meaning: of two fighters, the stronger one is still alive at the end.
 
 **Package.** F2.19 (prey pick, pack threat) and F2.21 (stand or run).
 **Source rows.** XB144, XB158, XB159, XB165.
 
-**Formula.** strength = √(health ÷ share of damage that armour lets through × damage per second)
+**Formula.** strength against a foe = √(health ÷ share of the foe's blow that the armour lets through × damage per second). Vanilla's armour stops less of a heavy blow, so the blow of the real foe counts and not a usual one.
 
-| Fighter | Strength | Fighter | Strength |
+| A lone raptor against | Own strength | Foe | Danger (foe ÷ own) |
 |---|---|---|---|
-| Brachiosaurus | 48.7 | Player, full diamond with sword | 28.3 |
-| T. rex | 42.7 | Player, iron sword | 13.9 |
-| Triceratops | 38.9 | Player, bare hands | 6.3 |
-| Velociraptor | 12.0 | Polar bear | 13.4 |
-| Dilophosaurus | 11.1 | Cow | 2.2 |
-| Gallimimus | 7.8 | | |
+| Player, bare hands | 12.8 | 6.3 | 0.50 |
+| Player, iron sword | 12.1 | 13.9 | 1.15 |
+| Player, full iron and iron sword | 12.1 | 18.5 | 1.53 |
+| Player, full diamond with sword | 12.0 | 28.3 | 2.35 |
+| Cow | 12.9 | 2.2 | 0.17 |
+| Polar bear | 12.1 | 13.4 | 1.11 |
+| Triceratops | 12.0 | 38.9 | 3.24 |
+| T. rex | 12.0 | 42.7 | 3.55 |
 
-Four raptors together (48.0) are stronger than a T. rex, three (36.0) are not. The values are for adults with the stats of now.
+Against a T. rex three raptors together have 36 and four have 48. A T. rex has 39.9 against the 34.6 of a Triceratops, and 40.4 against the 44.2 of a Brachiosaurus. The values are calculated for healthy adults with the stats of now, where each dinosaur strikes once in 40 ticks.
 
 Source: theirs compares hits to kill (own health ÷ their attack − their health ÷ own attack) and has no armour and no strike rate. Ours adds both with vanilla's own armour rule.
 
-**State.** None. It reads attributes, as the present score does.
-**Key.** `needs.threat_by_fight_time` (false). D963 says "by the threat score that the code has", so the lead decides.
-**Where it counts.** Only when a hunter picks its prey, and in the stand-or-run test of H2 (`38_designs_herbivores.md`), which has a ratio of 2 and does not change its mind at once. Not in the test that runs in each tick of a hunt (D1086, `Dinosaur.java:2443-2452`): a stone sword in the hand gives 12.6 against the 12.0 of a lone raptor, so to select it would end the hunt in that tick. CO2 and H2 share one switch.
-**What moves with it.** The factor 10 for a starving hunter (`STARVING_RISK`) goes with D722 in any case. The tests that hold present scores need the new values when the key turns on. `getHuntTargetValue` divides the food by the threat and only compares one prey with another, so it needs no new constant; the order of the prey can change.
-**Cost at 100 animals.** A few attribute reads and one square root per scored target, at the same places as now.
+**It can be wrong.** A judgement of 1 is always right, and one of 0 takes a foe for up to 40 % stronger or weaker (start value). The judgement is the middle of the intelligence rating ÷ 10: Velociraptor 0.7, so up to 12 % off; T. rex 0.35, up to 26 %; Triceratops 0.15, up to 34 %. The error comes from the two UUIDs. So one animal always makes the same mistake about the same foe, nothing is saved, and a hunt does not end in the tick after it started. When F2.3 has the one rating reader (D726), `Fighters` reads the judgement there.
+
+**One calculation for all.** The pick of a prey, the test in each tick of a running hunt (D1086: "by the same comparison as at the start of the hunt") and the stand-or-run test of H2 (`38_designs_herbivores.md`) all call `Fighters`. So a hunter that picks a prey does not drop it at once. When you draw a sword that makes you the stronger one, a lone raptor that hunts you breaks off, as D1086 has it for a wound.
+
+**Groups.** Both rules are the plan's. A hunting pack counts the grown members inside the leader's follow range, at most 4 times the leader (`FightStrength.ofPack`). A prey of a species that stands counts its own strength and that of each grown mate within 8 blocks (audit 592).
+
+**State.** None. **Key.** None: the lead decided it, and with two scores the hunt and the fight could disagree again.
+
+**What moves with it.** The factor 10 for a starving hunter (`STARVING_RISK`) goes with audit 233: a starving one hunts up to the ratio of D722. A lone raptor usually no longer hunts a polar bear or a tame wolf (health 40, damage 4: strength 12.6). The GameTests that hold present scores need new values and fixed UUIDs: `TargetGameTests` (the threats of 76, 64, 54 and 170) and `PreyGameTests`. When CO3 is built, `DINOSAUR_STRIKES` becomes 20 ÷ (20 ticks of the strike + the pause of the species).
+**Cost at 100 animals.** Two times five attribute reads and two square roots per scored target, at the same places as now.
 
 ```java
 // file: common/src/main/java/net/dumbcode/projectnublar/api/dinosaur/FightStrength.java
 package net.dumbcode.projectnublar.api.dinosaur;
 
 /**
- * How strong a fighter is, from the time that a fight takes. Of two fighters, the one with the
- * larger strength is the one that is still alive at the end: the ratio of the squares of two
- * strengths is the ratio of the times in which each kills the other. Strengths of a pack add up.
+ * How strong a fighter is against one foe, from the time that the fight takes. Of two fighters, the
+ * one with the larger strength is the one that is still alive at the end: the ratio of the squares
+ * of the two strengths is the ratio of the times in which each kills the other. The hunt and the
+ * fight both ask this one calculation.
  *
  * <p>An animal with much health and no weapon is weak here, and an armed player is strong.
  */
 public final class FightStrength {
-    /** The blow that the armour is judged by: about a sword, a bite or a horn. */
-    static final double USUAL_BLOW = 8;
-
     /** Vanilla lets an equal blow hurt only every 10 ticks. */
     static final double MOST_STRIKES_PER_SECOND = 2;
 
     /** An animal that cannot attack still kicks a little, so nothing has a strength of 0. */
     static final double LEAST_DAMAGE_PER_SECOND = 0.5;
+
+    /** A hunting pack counts at most as so many times its leader (F2.19, pack threat). */
+    static final double MOST_LEADERS = 4;
+
+    /** An animal with no judgement at all takes a foe for up to so much stronger or weaker. */
+    static final double MOST_ERROR = 0.4;
 
     // Vanilla's armour rule, CombatRules.getDamageAfterAbsorb.
     private static final double MOST_ARMOUR = 20;
@@ -590,17 +703,44 @@ public final class FightStrength {
             double damage,
             double strikesPerSecond) {}
 
-    /** Returns the strength of a fighter: the root of its health behind armour times its damage. */
-    public static double of(Fighter fighter) {
+    /**
+     * Returns the strength of a fighter against a foe: the root of its health behind its armour
+     * times its damage. Armour stops less of a heavy blow, so the blow of the foe counts.
+     */
+    public static double of(Fighter fighter, Fighter foe) {
         double strikes = Math.min(MOST_STRIKES_PER_SECOND, fighter.strikesPerSecond());
         double perSecond = Math.max(LEAST_DAMAGE_PER_SECOND, fighter.damage() * strikes);
-        double taken = 1 - armourShare(fighter.armour(), fighter.toughness());
+        double taken = 1 - armourShare(fighter.armour(), fighter.toughness(), foe.damage());
         return Math.sqrt(Math.max(0, fighter.health()) / taken * perSecond);
     }
 
-    /** The share of a usual blow that the armour takes away, 0 to 0.8. */
-    static double armourShare(double armour, double toughness) {
-        double worn = armour - USUAL_BLOW / (BASE_TOUGHNESS + toughness / TOUGHNESS_DIVIDER);
+    /**
+     * Returns the strength of a hunting pack.
+     *
+     * @param sum the strengths of its grown members inside the leader's follow range, added up
+     * @param leader the strength of the leader alone
+     */
+    public static double ofPack(double sum, double leader) {
+        return Math.min(sum, leader * MOST_LEADERS);
+    }
+
+    /**
+     * Returns the strength that an animal takes a foe to have. A clever one is nearly right. A dull
+     * one is at times far off, to either side.
+     *
+     * @param strength the true strength of the foe
+     * @param judgement how well the animal judges, 0 to 1
+     * @param roll the error of this animal about this foe, 0 to 1; the same one through a whole
+     *     hunt or fight, or the animal changes its mind for no reason
+     */
+    public static double believed(double strength, double judgement, double roll) {
+        double most = MOST_ERROR * (1 - Math.clamp(judgement, 0.0, 1.0));
+        return strength * (1 + most * (2 * roll - 1));
+    }
+
+    /** The share of a blow that the armour takes away, 0 to 0.8. */
+    static double armourShare(double armour, double toughness, double blow) {
+        double worn = armour - blow / (BASE_TOUGHNESS + toughness / TOUGHNESS_DIVIDER);
         double held = Math.min(MOST_ARMOUR, Math.max(worn, armour * LEAST_ARMOUR_SHARE));
         return held / ARMOUR_DIVIDER;
     }
@@ -612,12 +752,17 @@ public final class FightStrength {
 package net.dumbcode.projectnublar.util;
 
 import net.dumbcode.projectnublar.api.dinosaur.FightStrength;
+import net.dumbcode.projectnublar.api.dinosaur.FightStrength.Fighter;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
-/** Reads the {@link FightStrength} of a living entity from its attributes. */
+/**
+ * Reads the {@link FightStrength} of living entities from their attributes. It takes a few
+ * attribute reads and no search, so tick code may call it.
+ */
 public final class Fighters {
     /** A dinosaur strikes once in 40 ticks: 20 to the damage and 20 to the next start. */
     private static final double DINOSAUR_STRIKES = 0.5;
@@ -625,25 +770,44 @@ public final class Fighters {
     /** A vanilla mob strikes once in 20 ticks. */
     private static final double MOB_STRIKES = 1;
 
+    private static final double HIGHEST_INTELLIGENCE = 10;
+
+    /** The bits of a hash that make the roll of a misjudgement. */
+    private static final int ROLL_BITS = 24;
+
     private Fighters() {
         throw new AssertionError();
     }
 
     /**
-     * Returns the strength of an entity at its health of now. The weapon in the hand of a player
-     * counts, because the hunter sees it. It reads attributes only, so tick code may call it.
+     * Returns the strength of an entity against a foe, at the health of now. The weapon in the hand
+     * of a player counts, because the hunter sees it.
      */
-    public static float strengthOf(LivingEntity entity) {
+    public static double strengthOf(LivingEntity entity, LivingEntity foe) {
+        return FightStrength.of(fighter(entity), fighter(foe));
+    }
+
+    /**
+     * Returns the strength that a dinosaur takes a foe to have. It makes the same mistake about the
+     * same foe each time, so a hunt does not end in the tick after it started.
+     */
+    public static double believedStrength(LivingEntity foe, Dinosaur judge) {
+        SpeciesData.Behaviour behaviour = judge.getSpeciesData().behaviour();
+        double rating = (behaviour.intelligenceRatingMin() + behaviour.intelligenceRatingMax()) / 2;
+        int hash = judge.getUUID().hashCode() ^ foe.getUUID().hashCode();
+        double roll = (hash >>> (Integer.SIZE - ROLL_BITS)) / (double) (1 << ROLL_BITS);
+        return FightStrength.believed(
+                strengthOf(foe, judge), rating / HIGHEST_INTELLIGENCE, roll);
+    }
+
+    private static Fighter fighter(LivingEntity entity) {
         boolean canStrike = entity.getAttribute(Attributes.ATTACK_DAMAGE) != null;
-        double damage = canStrike ? entity.getAttributeValue(Attributes.ATTACK_DAMAGE) : 0;
-        return (float)
-                FightStrength.of(
-                        new FightStrength.Fighter(
-                                entity.getHealth(),
-                                entity.getArmorValue(),
-                                entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS),
-                                damage,
-                                strikesPerSecond(entity)));
+        return new Fighter(
+                entity.getHealth(),
+                entity.getArmorValue(),
+                entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS),
+                canStrike ? entity.getAttributeValue(Attributes.ATTACK_DAMAGE) : 0,
+                strikesPerSecond(entity));
     }
 
     private static double strikesPerSecond(LivingEntity entity) {
@@ -662,91 +826,152 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.FightStrength.Fighter;
+import net.minecraft.core.Holder;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The strengths of the adults of the six species and of what they meet. */
+/** Who is stronger, held against fights that are played blow by blow with vanilla's armour rule. */
 class FightStrengthTest {
     private static final double TOLERANCE = 0.05;
-    private static final double RAPTOR = dinosaur(35, 4, 8);
-    private static final double TYRANNOSAURUS = dinosaur(155, 12, 16);
-    private static final double IRON_SWORD_PLAYER = player(0, 0, 6, 1.6);
+    private static final double TICKS_PER_SECOND = 20;
 
-    @Test
-    void theSixAdults() {
-        assertEquals(42.7, TYRANNOSAURUS, TOLERANCE);
-        assertEquals(48.7, dinosaur(300, 10, 12), TOLERANCE, "Brachiosaurus");
-        assertEquals(38.9, dinosaur(140, 14, 13), TOLERANCE, "Triceratops");
-        assertEquals(12.0, RAPTOR, TOLERANCE);
-        assertEquals(11.1, dinosaur(40, 3, 6), TOLERANCE, "Dilophosaurus");
-        assertEquals(7.8, dinosaur(40, 2, 3), TOLERANCE, "Gallimimus");
+    /** Today each dinosaur strikes once in 40 ticks. */
+    private static final double TODAY = 0.5;
+
+    private static final double RAPTOR_JUDGEMENT = 0.7;
+
+    private static final Fighter RAPTOR = new Fighter(35, 4, 0, 8, TODAY);
+    private static final Fighter TYRANNOSAURUS = new Fighter(155, 12, 0, 16, TODAY);
+    private static final Fighter TRICERATOPS = new Fighter(140, 14, 0, 13, TODAY);
+    private static final Fighter FIST = new Fighter(20, 0, 0, 1, 4);
+    private static final Fighter IRON_SWORD = new Fighter(20, 0, 0, 6, 1.6);
+    private static final Fighter FULL_IRON = new Fighter(20, 15, 0, 6, 1.6);
+    private static final Fighter FULL_DIAMOND = new Fighter(20, 20, 8, 7, 1.6);
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
     }
 
     @Test
-    void fourRaptorsAreStrongerThanATyrannosaurusAndThreeAreNot() {
-        assertTrue(3 * RAPTOR < TYRANNOSAURUS);
-        assertTrue(4 * RAPTOR > TYRANNOSAURUS);
+    void theStrongerOneIsAliveAtTheEndOfAPlayedFight() {
+        Fighter[][] fights = {
+            {TYRANNOSAURUS, RAPTOR},
+            {TYRANNOSAURUS, TRICERATOPS},
+            {TYRANNOSAURUS, FULL_DIAMOND},
+            {RAPTOR, FIST},
+            {IRON_SWORD, RAPTOR},
+            {FULL_IRON, RAPTOR},
+            {FULL_DIAMOND, RAPTOR}
+        };
+        for (Fighter[] fight : fights) {
+            Fighter winner = fight[0];
+            Fighter loser = fight[1];
+            assertTrue(danger(winner, loser) < 1, winner + " against " + loser);
+            assertTrue(ticksToKill(winner, loser) < ticksToKill(loser, winner),
+                    winner + " does not win against " + loser);
+        }
     }
 
     @Test
-    void oneRaptorFearsASwordAndNotAFist() {
-        assertTrue(RAPTOR > player(0, 0, 1, 4), "a fist");
-        assertTrue(RAPTOR < IRON_SWORD_PLAYER, "an iron sword");
-        assertTrue(2 * RAPTOR > IRON_SWORD_PLAYER, "two raptors");
+    void theStrengthsOfTheTable() {
+        assertEquals(12.0, FightStrength.of(RAPTOR, TYRANNOSAURUS), TOLERANCE);
+        assertEquals(42.7, FightStrength.of(TYRANNOSAURUS, RAPTOR), TOLERANCE);
+        assertEquals(0.50, danger(RAPTOR, FIST), 0.01);
+        assertEquals(1.15, danger(RAPTOR, IRON_SWORD), 0.01);
+        assertEquals(2.35, danger(RAPTOR, FULL_DIAMOND), 0.01);
+    }
+
+    @Test
+    void threeRaptorsLeaveATyrannosaurusAloneAndFourMayTry() {
+        double one = FightStrength.of(RAPTOR, TYRANNOSAURUS);
+        double foe = FightStrength.of(TYRANNOSAURUS, RAPTOR);
+        // Also a raptor that misjudges as far as a raptor can.
+        double weakest = FightStrength.believed(foe, RAPTOR_JUDGEMENT, 0);
+        double strongest = FightStrength.believed(foe, RAPTOR_JUDGEMENT, 1);
+        assertTrue(FightStrength.ofPack(3 * one, one) < weakest);
+        assertTrue(FightStrength.ofPack(4 * one, one) > strongest);
+    }
+
+    @Test
+    void aPackCountsAtMostAsFourLeaders() {
+        assertEquals(36, FightStrength.ofPack(36, 12));
+        assertEquals(48, FightStrength.ofPack(72, 12));
     }
 
     @Test
     void healthWithNoWeaponIsNoStrength() {
-        double toughPig = strength(200, 0, 0, 0, 1);
-        assertEquals(10.0, toughPig, TOLERANCE);
-        assertTrue(toughPig < RAPTOR);
+        Fighter toughPig = new Fighter(200, 0, 0, 0, 1);
+        assertTrue(danger(RAPTOR, toughPig) < 1);
     }
 
     @Test
-    void theRatioIsThatOfTheTimesToKill() {
-        double times = secondsToKill(155, 12, 13) / secondsToKill(140, 14, 16);
-        double ratio = TYRANNOSAURUS / dinosaur(140, 14, 13);
-        assertEquals(times, ratio * ratio, 1e-9);
+    void aDullAnimalMisjudgesAndACleverOneDoesNot() {
+        assertEquals(10, FightStrength.believed(10, 1, 0));
+        assertEquals(6, FightStrength.believed(10, 0, 0), 1e-9);
+        assertEquals(14, FightStrength.believed(10, 0, 1), 1e-9);
+        assertEquals(10, FightStrength.believed(10, 0, 0.5), 1e-9);
     }
 
     @Test
-    void theArmourShareFollowsVanilla() {
-        assertEquals(0.032, FightStrength.armourShare(4, 0), 1e-9);
-        assertEquals(0.72, FightStrength.armourShare(20, 8), 1e-9);
-        assertEquals(0.0, FightStrength.armourShare(0, 0), 1e-9);
+    void theArmourShareIsThatOfVanilla() {
+        for (Fighter worn : new Fighter[] {RAPTOR, TYRANNOSAURUS, FULL_IRON, FULL_DIAMOND}) {
+            for (int blow = 1; blow <= 30; blow++) {
+                double ours =
+                        1 - FightStrength.armourShare(worn.armour(), worn.toughness(), blow);
+                assertEquals(damageTaken(worn, blow) / blow, ours, 1e-5);
+            }
+        }
     }
 
-    /** The time in which blows of a damage, twice in 4 seconds, kill a body of this health. */
-    private static double secondsToKill(double health, double armour, double damage) {
-        double taken = 1 - FightStrength.armourShare(armour, 0);
-        return health / (damage * taken * 0.5);
+    /** How dangerous the foe is: above 1 it wins. */
+    private static double danger(Fighter own, Fighter foe) {
+        return FightStrength.of(foe, own) / FightStrength.of(own, foe);
     }
 
-    private static double dinosaur(double health, double armour, double damage) {
-        return strength(health, armour, 0, damage, 0.5);
+    /** The ticks from the first blow to the death of the victim, blow by blow. */
+    private static double ticksToKill(Fighter attacker, Fighter victim) {
+        double health = victim.health();
+        double ticks = 0;
+        for (int blow = 0; blow < 10_000; blow++) {
+            health -= damageTaken(victim, (float) attacker.damage());
+            if (health <= 0) {
+                return ticks;
+            }
+            ticks += Math.max(10, TICKS_PER_SECOND / attacker.strikesPerSecond());
+        }
+        throw new AssertionError("nobody falls");
     }
 
-    private static double player(double armour, double toughness, double damage, double strikes) {
-        return strength(20, armour, toughness, damage, strikes);
-    }
-
-    private static double strength(
-            double health, double armour, double toughness, double damage, double strikes) {
-        return FightStrength.of(
-                new FightStrength.Fighter(health, armour, toughness, damage, strikes));
+    private static float damageTaken(Fighter victim, float blow) {
+        DamageSource source = new DamageSource(Holder.direct(new DamageType("test", 0)));
+        // Vanilla reads the victim only for a blow with a weapon item.
+        return CombatRules.getDamageAfterAbsorb(
+                null, blow, source, (float) victim.armour(), (float) victim.toughness());
     }
 }
 ```
 
 **Call place**
 
-```text
-The pick of a new prey (F2.19) and StandOrRun (F2.21), in place of getThreatScore:
-        if (NublarConfig.species().threatByFightTime()) {
-            return Fighters.strengthOf(entity);
-        }
+```diff
+ CarnivoreDinosaur.isStrongEnoughFor (83). canTarget asks it at the pick, mayHuntOn in each tick:
+-        return DinoNeedsUtils.getThreatScore(this) * risk >= DinoNeedsUtils.getThreatScore(target);
++        return Fighters.strengthOf(this, target) * risk >= Fighters.believedStrength(target, this);
+
+ DinoNeedsUtils.getHuntTargetValue(huntTarget) gets the hunter as its second argument:
+-        double multiplyerFromRisk = 100.0D / (double) DinoNeedsUtils.getThreatScore(huntTarget);
++        double multiplyerFromRisk = 100.0D / Fighters.believedStrength(huntTarget, hunter);
+
+ DinoNeedsUtils.getThreatScore goes, with its open note on the group size.
 ```
 
-**Tests in the game.** A fed raptor picks a cow and not a player with an iron sword at equal distance. Four raptors with the key on may hunt a T. rex, three may not.
+**Tests in the game.** The hunters have a hunger of 50 %, so they want to hunt and do not starve. (1) A lone raptor sees only a player in full iron with an iron sword. Today it hunts him (his score is 65.5 and its own 71.8). Now it does not. (2) A lone raptor hunts a player with bare hands. He draws a diamond sword and wears full iron: the hunt ends. (3) Four raptors may hunt a T. rex, three may not.
 
 ---
 
@@ -768,11 +993,17 @@ The pick of a new prey (F2.19) and StandOrRun (F2.21), in place of getThreatScor
 | start of the fight | ±30 % | 28 to 52 |
 | 40 ticks with no hit, 1, 2, 3, 4 times | −10, −30, −60, −75 % | 36, 28, 16, 10 |
 | a blow stopped its strike | +50 to 100 ticks, at most 100 in all | 90 to 140 |
-| it hits, or is hit with no stop | impatience gone, caution −25 ticks | back to 40 step by step |
+| it hits, or it is hit with no stop | impatience gone, caution −25 ticks | back to 40 step by step |
 
-Source: ±30 % and +50 to +120 are theirs. The step of 40 ticks is own (theirs: 80): a fight with no hit ends after 200 ticks (D769), and all four steps must fit into it. The limits (10 and 100 ticks) are own.
+No pause is shorter than 10 ticks or longer than 140 (0.5 to 7 seconds), for each species and mood. So a pause always ends before a fight with no hit does (200 ticks, D769).
 
-**Keys.** Species data `behaviour.strike_pause_ticks` (T. rex 60, Triceratops 60, Brachiosaurus 80, Velociraptor 30, Dilophosaurus 40, Gallimimus 40; own) and the switch `combat.tempo_follows_fight` (false until the lead agrees, because D529 fixes 20 to 60 ticks).
+Source: ±30 % and +50 to +120 are theirs. The step of 40 ticks is own (theirs: 80): a fight with no hit ends after 200 ticks (D769), and all four steps must fit into it. The most caution (100 ticks) is own.
+
+**Where the pause begins.** At the recover tick of the attack (audit 360: 6 ticks after the hit of a bite, 16 after a tail whip or a stomp). F2.5 and F2.7 own the hit tick and the recover tick, and this design moves neither. The pause is also the length of the circling arc (D529), in place of 20 to 60 ticks.
+
+**In a pack** the bites on one target stay 20 ticks apart (audit 870). A member whose pause is over waits for the next free place in that row.
+
+**Keys.** Species data `behaviour.strike_pause_ticks`: 40, and 80 for the Brachiosaurus (start values). No switch: the lead decided that the pause follows the fight.
 **Cost at 100 animals.** One small record per event of a fight, nothing per tick.
 
 ```java
@@ -797,8 +1028,11 @@ public record FightTempo(int cautionTicks, int quietSteps) {
     /** The most ticks that caution adds. */
     public static final int MOST_CAUTION_TICKS = 100;
 
-    /** The shortest pause, whatever the mood. */
+    /** The shortest pause, whatever the mood: half a second. */
     public static final int LEAST_PAUSE_TICKS = 10;
+
+    /** The longest pause, whatever the mood: 7 seconds. */
+    public static final int MOST_PAUSE_TICKS = 140;
 
     private static final int CAUTION_PER_STOP_TICKS = 50;
     private static final int CAUTION_LOST_PER_HIT_TICKS = 25;
@@ -829,7 +1063,8 @@ public record FightTempo(int cautionTicks, int quietSteps) {
 
     /**
      * Returns the ticks before the next strike. Each quiet step takes away more than the one
-     * before: 10, 30 and 60 % of the pause, down to a quarter of it.
+     * before: 10, 30 and 60 % of the pause, down to a quarter of it. The answer is never below
+     * {@link #LEAST_PAUSE_TICKS} and never above {@link #MOST_PAUSE_TICKS}.
      *
      * @param speciesPauseTicks the usual pause of the species
      * @param roll a random number, 0 to 1
@@ -838,7 +1073,8 @@ public record FightTempo(int cautionTicks, int quietSteps) {
         double usual = speciesPauseTicks * (1 - SPREAD + 2 * SPREAD * roll);
         int growing = this.quietSteps * (this.quietSteps + 1) / 2;
         double share = Math.max(LEAST_PAUSE_SHARE, 1 - EAGER_PER_STEP * growing);
-        return Math.max(LEAST_PAUSE_TICKS, (int) Math.round((usual + this.cautionTicks) * share));
+        int pause = (int) Math.round((usual + this.cautionTicks) * share);
+        return Math.clamp(pause, LEAST_PAUSE_TICKS, MOST_PAUSE_TICKS);
     }
 }
 ```
@@ -854,6 +1090,7 @@ import org.junit.jupiter.api.Test;
 /** The pause between two strikes and how the fight changes it. */
 class FightTempoTest {
     private static final int PAUSE = 40;
+    private static final int BRACHIOSAURUS_PAUSE = 80;
 
     @Test
     void thePauseVariesByThirtyPercent() {
@@ -887,35 +1124,52 @@ class FightTempoTest {
     void noPauseIsShorterThanHalfASecond() {
         assertEquals(10, FightTempo.START.pauseTicks(1, 0));
     }
+
+    @Test
+    void noPauseIsLongerThanSevenSeconds() {
+        FightTempo careful = FightTempo.START.afterStopped(1);
+        assertEquals(100, careful.cautionTicks());
+        assertEquals(140, careful.pauseTicks(BRACHIOSAURUS_PAUSE, 1));
+    }
 }
 ```
 
 **Call place**
 
 ```text
-Dinosaur.getFightingBehaviours (3065):
-        new BiteAttack(20)
-                .attackInterval((animal, target) -> animal.tempo().pauseTicks(
-                        animal.strikePauseTicks(), animal.getRandom().nextDouble()))
+the attack behaviour of F2.7, at the recover tick; until then BiteAttack in
+Dinosaur.getFightingBehaviours (3065), which strikes a fixed 20 ticks after its start:
+        .attackInterval((animal, target) -> animal.tempo().pauseTicks(
+                animal.strikePauseTicks(), animal.getRandom().nextDouble()))
 
-BiteAttack.doDelayedAction, after a hit that hurt:      animal.setTempo(tempo.afterHit())
-F2.7 stop of a strike by a heavy blow (audit 100):      animal.setTempo(tempo.afterStopped(roll))
-F2.21 fight behaviour, every 40 ticks since the last hit: animal.setTempo(tempo.afterQuietStep())
+its own hit that took health:                              tempo = tempo.afterHit()
+Dinosaur.actuallyHurt, after super, when health was lost:
+        the blow stopped its strike (audit 100):           tempo = tempo.afterStopped(roll)
+        else:                                              tempo = tempo.afterHit()
+F2.21 fight behaviour, every 40 ticks since the last hit:  tempo = tempo.afterQuietStep()
 ```
 
 `attackInterval(ToIntBiFunction)` is SmartBrainLib's own hook; it is asked once when the strike ends.
 
-**Tests in the game.** With a target in reach that is never hit (a player in a boat behind a fence), the gaps get shorter over 160 ticks and stay at 10 ticks or more. At 200 ticks the fight ends (D769). After a stopped strike the next one comes 50 ticks later or more.
+**Tests in the game.** With a target in reach that is never hit (a player in a boat behind a fence), every gap is 10 to 52 ticks, and the fight ends 200 ticks after its start (D769). The gaps have a random part, so this test does not ask that each one is shorter than the one before; the unit test holds each step with a fixed roll. After a stopped strike the next one comes 78 to 140 ticks later. An arrow that takes health and stops nothing ends the impatience: after 160 quiet ticks and one arrow the next gap is 28 ticks or more.
 
 ---
 
 ## CO4 A clever hunter learns to which side you dodge
 
+**An idea: in no package.**
+
+**Open faults (Codex, confirmed):**
+
+- The aim is set in one tick at the turn lock, up to 20° to the side. F2.7 lets head and body turn only at the animal's own turn rate until the lock (audit 199), so the aim must be reached before it.
+- The lean uses the half-width of the strike as one number. F2.7 gives each attack its own area from the bake (D991), so the aim must be tested against that area.
+- The unit test shows the limit of the angle only. It has no strike that hits or misses a player who moves, and `dodgesToLearn` has no limit on its loop.
+
 **What the player sees.** A raptor swings its claws. You step to the left and it misses. You do it again and the claws land where you step. Now you must change sides or step back. A Triceratops needs six dodges to learn the same, so the old trick works on it for a long time.
 
 **Why it beats the plan.** F2.7 makes a strike fair: the turn locks before the hit, so you can step aside (audit 199). It also makes it a trick that works for ever, against each species. The intelligence rating is already in the species data and gets a visible use here. The mod does this with a counter move, for which we have no clip; the side of the dodge needs none.
 
-**Package.** F2.7 (turn lock) and F2.21.
+**It would need** the turn lock of F2.7 and the fight of F2.21.
 **Source rows.** XB74, XB95, XB96, XB98, XB100, XB143.
 
 **State.** One `DodgeMemory` (one number, −1 to 1) for the present attack target. Server only, not saved. It is cleared with a new target and 1,200 ticks after the last strike.
@@ -1068,7 +1322,7 @@ at the hit tick:   double moved = Mth.wrapDegrees(bearingTo(target) - this.locke
 
 ## CO5 It turns on the one who hurts it most
 
-**What the player sees.** A T. rex fights your Triceratops. You shoot it in the back: one arrow does nothing, but at the second quick one it leaves the Triceratops and comes for you, if the horns did not hurt it more. When you stop, it goes back to the horns that hurt more. You can pull a hunter off an animal that you want to save, and it costs you something.
+**What the player sees.** A T. rex fights your Triceratops. You shoot it in the back: one arrow does nothing, but at the third quick one it leaves the Triceratops and comes for you, if the horns did not hurt it more. Slow shots never do it. When you stop, it goes back to the horns that hurt more. You can pull a hunter off an animal that you want to save, and it costs you something.
 
 **Why it beats the plan.** F2.21 says when an animal fights and when it runs, but not which of several attackers it takes. With no rule the first one keeps its attention for ever, and a player can shoot it in peace.
 
@@ -1077,9 +1331,11 @@ at the hit tick:   double moved = Mth.wrapDegrees(bearingTo(target) - this.locke
 
 **State.** `AttackerLedger`: four attackers, their harm and the time of it. Server only, not saved. Made at the first hit of a fight, dropped with the fight.
 
-**Steps.** Each accepted hit adds its damage. Harm halves every 100 ticks. Another attacker takes over when its harm is more than 1.5 times that of the opponent of now, and at most every 40 ticks. An opponent that did little counts as 5 % of the animal's full health. So a scratch never turns it: a Tyrannosaurus (155 health) needs more than 11.6, and a full arrow takes 6.3 after its armour. This is for fights. A running hunt keeps its prey by the rule of BD-3.
+**Steps.** Each accepted hit adds its damage. Harm halves every 100 ticks. Another attacker takes over when its harm is more than 1.5 times that of the opponent of now, and at most every 40 ticks. An opponent that did little counts as 5 % of the animal's full health. So a scratch never turns it: a Tyrannosaurus (155 health) needs more than 11.6. A full arrow does 6 to 10 damage and takes 3.8 to 7.2 after its armour, 5.4 on average. Three of them, one per second, count for 14.2 with the fading. This is for fights. A running hunt keeps its prey by the rule of BD-3.
 
 Source: theirs is a chance of damage × factor per hit, at most once in 15 to 30 ticks. Ours has no roll, so the same fight gives the same answer and an arrow does not turn a giant by luck.
+
+**The lead has not decided this rule.** It fills a gap of F2.21.
 
 **It does not change:** a hunt that runs, the prey choice of a pack (the leader decides, BD-3), the server switch for players as targets (D488), Peaceful (D733), and an animal that runs away.
 
@@ -1216,6 +1472,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** When an animal in a fight turns to another attacker. */
@@ -1224,6 +1481,8 @@ class AttackerLedgerTest {
     private static final UUID PLAYER = new UUID(0, 2);
     /** An adult Tyrannosaurus. */
     private static final double FULL_HEALTH = 155;
+    /** What a full arrow takes from it on average, after its armour. */
+    private static final double ARROW = 5.4;
 
     @Test
     void itTurnsToTheOneThatHurtsClearlyMore() {
@@ -1236,12 +1495,26 @@ class AttackerLedgerTest {
     }
 
     @Test
-    void oneArrowDoesNotTurnAGiantAndTheSecondDoes() {
-        AttackerLedger ledger = new AttackerLedger();
-        ledger.hurtBy(PLAYER, 6.3, 0);
-        assertNull(ledger.betterOpponent(RAPTOR, FULL_HEALTH, 0));
-        ledger.hurtBy(PLAYER, 6.3, 0);
-        assertEquals(PLAYER, ledger.betterOpponent(RAPTOR, FULL_HEALTH, 0));
+    void theThirdQuickArrowTurnsAGiantAndSlowArrowsNeverDo() {
+        AttackerLedger quick = new AttackerLedger();
+        quick.hurtBy(PLAYER, ARROW, 0);
+        quick.hurtBy(PLAYER, ARROW, 20);
+        assertNull(quick.betterOpponent(RAPTOR, FULL_HEALTH, 20));
+        quick.hurtBy(PLAYER, ARROW, 40);
+        assertEquals(PLAYER, quick.betterOpponent(RAPTOR, FULL_HEALTH, 40));
+
+        AttackerLedger slow = new AttackerLedger();
+        for (int now = 0; now <= 1_000; now += 100) {
+            slow.hurtBy(PLAYER, ARROW, now);
+            assertNull(slow.betterOpponent(RAPTOR, FULL_HEALTH, now), "at " + now);
+        }
+    }
+
+    @Test
+    void aSecondBlowCountsForMoreWhenItComesSoon() {
+        // 6.4 again after 20 ticks makes 12.0, after 39 ticks 11.3. The line is 11.6.
+        assertEquals(PLAYER, answerToTwoBlows(6.4, 20));
+        assertNull(answerToTwoBlows(6.4, 39));
     }
 
     @Test
@@ -1274,6 +1547,13 @@ class AttackerLedgerTest {
         }
         assertNull(ledger.betterOpponent(null, FULL_HEALTH, 0), "the player's row went to a harder attacker");
     }
+
+    private static @Nullable UUID answerToTwoBlows(double damage, int ticksBetween) {
+        AttackerLedger ledger = new AttackerLedger();
+        ledger.hurtBy(PLAYER, damage, 0);
+        ledger.hurtBy(PLAYER, damage, ticksBetween);
+        return ledger.betterOpponent(RAPTOR, FULL_HEALTH, ticksBetween);
+    }
 }
 ```
 
@@ -1284,10 +1564,13 @@ Dinosaur.actuallyHurt, after super (health lost > 0, attacker is a LivingEntity)
         this.attackers().hurtBy(attacker.getUUID(), healthLost, now);
 F2.21 fight decision, every 20 ticks (D523) and after a hit:
         UUID next = this.attackers().betterOpponent(targetId, this.getMaxHealth(), now);
-        // level.getEntity(next); valid by isValidTarget -> set ATTACK_TARGET and switched(now); else forget(next)
+        // level.getEntity(next); may this animal fight it -> set ATTACK_TARGET and switched(now);
+        // else forget(next)
 ```
 
-**Tests in the game.** A T. rex with a Triceratops as target gets two full arrows within 40 ticks while the Triceratops does nothing: it turns to the player. With one arrow it stays, with or without a horn hit.
+"May this animal fight it" is the whole target test of an F2.21 fight and not `isValidTarget` alone, which knows only the range, the world and the game mode. The fight test also asks for the switch `targeting.wild_target_players` (D488), for a player who is really on the server (audit 574), and for no member of its own group or family.
+
+**Tests in the game.** A T. rex with a Triceratops as target takes blows of 5.4 from a player at ticks 0, 20 and 40 while the Triceratops does nothing: it stays after the second one and turns to him after the third. With 100 ticks between the blows it never turns. With `targeting.wild_target_players` off it never turns.
 
 ---
 
@@ -1300,17 +1583,19 @@ F2.21 fight decision, every 20 ticks (D523) and after a hit:
 **Package.** F2.21 (ram), R05 (ridden ram).
 **Source rows.** XB137, XB138, XB140, XB142, XB215 (their fault: the charge is lost after the first of several hits; ours is read once per ram).
 
-**State.** The point where the straight run began, in the ram behaviour. Not saved, not synced.
+**State.** None of its own. `ChargeMove` of G1 (`37_designs_creatures.md`) keeps and saves the place where the run began.
 
-**Formula.** factor = max(0.5, (0.75 + 0.75 × clamp((way − 6) ÷ 10, 0, 1)) × speed at the touch ÷ run speed)
+**Formula.** factor = 0.75 + 0.75 × clamp((way − 6) ÷ 10, 0, 1)
+
+The way goes from the place where the run began to the body that the horns touch. For a target that stands still this is its distance at the start, so what you see is what you get. The blocks that the body moved would be too few: the horns of an adult reach 3.85 blocks ahead, and a target 6 blocks away is touched after about 2 blocks of run.
 
 | Way | Factor | Damage of an adult Triceratops (13) | Knockback at 1.5 base |
 |---|---|---|---|
-| 6 blocks | 0.75 | 9.8 | 1.1 |
+| 6 blocks and less | 0.75 | 9.8 | 1.1 |
 | 11 blocks | 1.125 | 14.6 | 1.7 |
 | 16 blocks and more | 1.5 | 19.5 | 2.25 |
 
-Theirs is up to 5 times the damage after 10 seconds of running. That kills a player in one hit, so ours ends at twice the short ram. The 16 blocks are own.
+The lead decided the two ends (2026-12-28). Theirs is up to 5 times the damage after 10 seconds of running, which kills a player in one hit. The speed at the touch does not count, because the way already says it. A charge that brakes hits nobody: in G1 only the RUN phase strikes.
 
 **Keys.** None; constants. **Cost.** One formula per ram.
 
@@ -1319,40 +1604,35 @@ Theirs is up to 5 times the damage after 10 seconds of running. That kills a pla
 package net.dumbcode.projectnublar.api.dinosaur;
 
 /**
- * How hard a ram hits after its run-up: a long straight run at full speed hits twice as hard as a
- * short one. The same factor works on the damage and on the push. All numbers are start values.
+ * How hard a ram hits after its run-up: one from far away hits twice as hard as one from near. The
+ * same factor works on the damage and on the push.
  */
 public final class RunUpRules {
-    /** The shortest run-up, at which a ram may start. */
-    public static final double LEAST_RUN_BLOCKS = 6;
+    /** A ram from this near or nearer has the least force. */
+    public static final double LEAST_WAY_BLOCKS = 6;
 
-    /** From this run-up on a ram does not get harder. */
-    public static final double FULL_RUN_BLOCKS = 16;
+    /** From this far on a ram does not get harder. */
+    public static final double FULL_WAY_BLOCKS = 16;
 
     private static final double LEAST_FACTOR = 0.75;
     private static final double MOST_FACTOR = 1.5;
-    private static final double FLOOR = 0.5;
 
     private RunUpRules() {
         throw new AssertionError();
     }
 
     /**
-     * Returns the factor on the damage and the push of a ram, 0.5 to 1.5.
+     * Returns the factor on the damage and the push of a ram, 0.75 to 1.5.
      *
-     * @param runBlocks the way of the run since the last bend or stop, in blocks
-     * @param speed the ground speed at the touch, in blocks per tick
-     * @param runSpeed the full run speed of this animal, in blocks per tick
+     * @param wayBlocks the way from where the run began to the body that the horns touch, in blocks
      */
-    public static double factor(double runBlocks, double speed, double runSpeed) {
+    public static double factor(double wayBlocks) {
         double share =
                 Math.clamp(
-                        (runBlocks - LEAST_RUN_BLOCKS) / (FULL_RUN_BLOCKS - LEAST_RUN_BLOCKS),
-                        0,
-                        1);
-        double byWay = LEAST_FACTOR + (MOST_FACTOR - LEAST_FACTOR) * share;
-        double bySpeed = runSpeed <= 0 ? 0 : Math.clamp(speed / runSpeed, 0, 1);
-        return Math.max(FLOOR, byWay * bySpeed);
+                        (wayBlocks - LEAST_WAY_BLOCKS) / (FULL_WAY_BLOCKS - LEAST_WAY_BLOCKS),
+                        0.0,
+                        1.0);
+        return LEAST_FACTOR + (MOST_FACTOR - LEAST_FACTOR) * share;
     }
 }
 ```
@@ -1365,24 +1645,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-/** The ram of an adult Triceratops, which runs 4.0 blocks per second. */
+/** The ram of an adult Triceratops at a target that is so many blocks away at the start. */
 class RunUpRulesTest {
-    private static final double RUN_SPEED = 0.2;
+    private static final double DAMAGE = 13;
     private static final double TOLERANCE = 1e-9;
 
     @Test
-    void aLongRunHitsTwiceAsHardAsAShortOne() {
-        assertEquals(0.75, RunUpRules.factor(6, RUN_SPEED, RUN_SPEED), TOLERANCE);
-        assertEquals(1.125, RunUpRules.factor(11, RUN_SPEED, RUN_SPEED), TOLERANCE);
-        assertEquals(1.5, RunUpRules.factor(16, RUN_SPEED, RUN_SPEED), TOLERANCE);
-        assertEquals(1.5, RunUpRules.factor(40, RUN_SPEED, RUN_SPEED), TOLERANCE);
+    void aRamFromSixteenBlocksHitsTwiceAsHardAsOneFromSix() {
+        assertEquals(9.75, DAMAGE * RunUpRules.factor(6), TOLERANCE);
+        assertEquals(14.625, DAMAGE * RunUpRules.factor(11), TOLERANCE);
+        assertEquals(19.5, DAMAGE * RunUpRules.factor(16), TOLERANCE);
     }
 
     @Test
-    void aBrakingAnimalHitsLess() {
-        assertEquals(0.75, RunUpRules.factor(16, RUN_SPEED / 2, RUN_SPEED), TOLERANCE);
-        assertEquals(0.5, RunUpRules.factor(16, 0, RUN_SPEED), TOLERANCE);
-        assertEquals(0.5, RunUpRules.factor(16, 1, 0), TOLERANCE);
+    void nearerIsNotWeakerAndFartherIsNotHarder() {
+        assertEquals(0.75, RunUpRules.factor(2), TOLERANCE);
+        assertEquals(1.5, RunUpRules.factor(40), TOLERANCE);
     }
 }
 ```
@@ -1390,39 +1668,40 @@ class RunUpRulesTest {
 **Call place**
 
 ```text
-F2.21 ram, at the first contact:
-        double way = this.runStart.distanceTo(animal.position());
-        double speed = animal.position().subtract(animal.oldPosition()).horizontalDistance();
-        double factor = RunUpRules.factor(way, speed, animal.runBlocksPerTick());
+the ChargeMove.Strike of the ram (F2.21), hit(animal, victim, charge):
+        double way = victim.position().subtract(charge.runStart()).horizontalDistance();
+        double factor = RunUpRules.factor(way);
         // damage x factor, then knockback x factor
 ```
 
-**Tests in the game.** A ram over 6 and one over 16 blocks at a target with no armour: the second takes twice the health.
+**Tests in the game.** Two targets with no armour stand 6 and 16 blocks away, from middle to middle, when the charge starts. The first loses 9.75 health and the second 19.5.
 
 ---
 
 ## CO7 A ridden dinosaur has a tap and a hold on one key
 
-**What the player sees.** You ride a Triceratops. A click makes a quick blow with the horns. Hold the button: it lowers its head, and when you let go it charges. A line on the screen shows "Ram [hold Attack]" only when a ram is possible, with the key that you set. By the pond the use key says "Drink", by a fern it says "Eat". A click that comes a moment too early still counts.
+**What the player sees.** You ride a Triceratops. A click makes a quick blow with the horns. Hold the button: it lowers its head, and after 2 seconds it charges. Click again and it stops. A line on the screen shows "Ram [hold Attack]" only when a ram is possible, with the key that you set. By the pond the use key says "Drink", by a fern it says "Eat". A click that comes a moment too early still counts.
 
-**Why it beats the plan.** R05 has rules for speed, seat and trust and says that it has no full design yet. This gives the controls, all with clips that exist and with two keys that each player knows.
+**Why it beats the plan.** R05 has rules for speed, seat and trust and says that it has no full design yet. This gives the controls, all with clips that exist and with two keys that each player knows. It is a proposal: the lead has not decided the attacks from the saddle or the use key at the mouth.
 
 **Package.** R05 (Release 1).
 **Source rows.** XB8, XB9, XB11, XB12, XB39, XB107, XB135, XB136, XB154, SM59.
 
-| Species | Attack, tap | Attack, hold and let go | Use key at the mouth |
+| Species | Attack, tap | Attack, hold | Use key at the mouth |
 |---|---|---|---|
 | Triceratops | `attack1` or `attack2` | `ramwindup`, then `ram` (CO6 gives the force) | `eat1`, `drink` |
 | Brachiosaurus | `tailwhip` | `Stomp` | `eatingtall2` or `eat1`, `drink` |
 | Gallimimus | `attack1` | none | `drink` |
 
-**State.** One `MountKey` per rider on the server, not saved. The client sends the key only when it goes up or down (two small packets per press), and only while it rides.
+**State.** One `MountKey` per ridden animal on the server, not saved, cleared when the rider changes. The client sends the key only when it goes up or down (two small packets per press), and only while it rides. It counts presses as `VehicleKeys.ActionKey` does, so a click between two ticks is not lost. The server takes a packet only from the controlling passenger of the animal that he sits on, and hands it to the key at once and not once per tick.
 
-**Values.** Tap up to 5 ticks, early press kept for 10 ticks (both theirs). The hold ends itself with the clip.
+**Values.** Tap up to 5 ticks, early press kept for 10 ticks (both theirs). A hold is over when the wind-up clip is: `ramwindup` has 40 ticks. Letting go before that changes nothing. So the clip and the key cannot disagree.
 
-**Rules.** The two keys work the animal only while the main hand is empty. With a weapon or a bow in it a click hits or shoots from the saddle, as the plan has it (audits 329 and 390). One press gives one move (theirs sets the counter to zero, and so does ours). A second tap ends a call. An animal that bolts (D-rules of R05) clears the key. `MouthUse` offers only what the animal wants: food or water below 90 % of its bar, the lower one first.
+**Rules.** The two keys work the animal only while the main hand is empty. With a weapon or a bow in it a click hits or shoots from the saddle, as the plan has it (audits 329 and 390). One press gives one move (theirs sets the counter to zero, and so does ours). A press while the wind-up or the ram runs calls it off (`ChargeMove.cancel()`, G1), and makes no other move. An animal that bolts (D-rules of R05) clears the key. `MouthUse` offers only what the animal wants: food or water below 90 % of its bar, the lower one first.
 
-**Hint line.** Draw it with the present list of the vehicles (`client/vehicle/KeyList.java`), which already shows the live key name.
+**Hint line.** It reads like the lines of the vehicles. `KeyList` is private to `client/vehicle`: its method `line(String, KeyMapping)`, which writes the live key name, moves to a small public class that both use.
+
+**The game's own click.** `Minecraft.handleKeybinds` also uses these two keys, to hit and to use what is under the crosshair. While a rider with an empty main hand steers, Nublar must take both clicks before the game does. Test it on both loaders: one click on a block beside the mount makes one move, breaks nothing and opens nothing.
 
 **Cost.** One rider per animal, a few compares per tick. The mouth test runs every 5 ticks for the ridden animal only.
 
@@ -1433,8 +1712,11 @@ package net.dumbcode.projectnublar.api.dinosaur;
 /**
  * One key of a rider that gives two moves: a tap and a hold. A tap that comes while the animal is
  * busy is kept for a moment and made as soon as it is free, so no press is lost. Each press gives
- * one move at most. The server runs it, once per tick, from the key state that the client sends.
- * Not thread-safe.
+ * one move at most. A press while a strong move winds up or runs calls that move off.
+ *
+ * <p>The server owns it. The packets of the client call {@link #press} and {@link #release} in the
+ * order in which they come, so a press that goes down and up between two ticks still counts. The
+ * tick of the ridden animal calls {@link #tick}. Not thread-safe.
  */
 public final class MountKey {
     /** A press of up to this many ticks is a tap. */
@@ -1443,9 +1725,12 @@ public final class MountKey {
     /** So long a tap waits for a busy animal. */
     static final int KEPT_TICKS = 10;
 
+    /** Whether the last press has not made a move yet. */
+    private boolean isPending;
+
+    private boolean isDown;
     private int heldTicks;
     private int keptTicks;
-    private boolean isHolding;
 
     /** Makes a key that is up. */
     public MountKey() {}
@@ -1456,47 +1741,56 @@ public final class MountKey {
         NONE,
         /** The quick move. */
         TAP,
-        /** The strong move winds up. */
-        HOLD_START,
-        /** The key went up after a hold: the strong move goes off. */
-        HOLD_END
+        /** The strong move winds up, and goes off at the end of its wind-up clip. */
+        HOLD,
+        /** The strong move that winds up or runs ends now. */
+        CALL_OFF
+    }
+
+    /** The key went down. */
+    public void press() {
+        this.isPending = true;
+        this.isDown = true;
+        this.heldTicks = 0;
+    }
+
+    /** The key went up. */
+    public void release() {
+        this.isDown = false;
     }
 
     /**
-     * Takes the key state of one tick.
+     * Takes one tick.
      *
-     * @param isDown whether the key is down
      * @param isFree whether the animal can start a move now
+     * @param mayCallOff whether a strong move winds up or runs that can still be called off
      * @return the move to make now
      */
-    public Move tick(boolean isDown, boolean isFree) {
-        if (isDown) {
-            this.heldTicks++;
-            if (!this.isHolding && this.heldTicks > TAP_TICKS && isFree) {
-                this.isHolding = true;
-                this.keptTicks = 0;
-                return Move.HOLD_START;
+    public Move tick(boolean isFree, boolean mayCallOff) {
+        if (this.isPending) {
+            if (mayCallOff) {
+                this.clear();
+                return Move.CALL_OFF;
             }
-        } else {
-            boolean wasTap = this.heldTicks > 0 && this.heldTicks <= TAP_TICKS;
-            boolean wasHold = this.isHolding;
-            this.heldTicks = 0;
-            this.isHolding = false;
-            if (wasHold) {
-                return Move.HOLD_END;
-            }
-            if (wasTap) {
-                this.keptTicks = KEPT_TICKS;
+            if (!this.isDown) {
+                this.isPending = false;
+                this.keptTicks = this.heldTicks <= TAP_TICKS ? KEPT_TICKS : 0;
+            } else {
+                this.heldTicks++;
+                if (this.heldTicks > TAP_TICKS && isFree) {
+                    this.clear();
+                    return Move.HOLD;
+                }
             }
         }
         return this.keptTap(isFree);
     }
 
-    /** Forgets all presses: the rider got off, or the animal bolts. */
+    /** Forgets all presses: the rider got off or changed, or the animal bolts. */
     public void clear() {
+        this.isPending = false;
         this.heldTicks = 0;
         this.keptTicks = 0;
-        this.isHolding = false;
     }
 
     private Move keptTap(boolean isFree) {
@@ -1560,62 +1854,88 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import net.dumbcode.projectnublar.api.dinosaur.MountKey.Move;
 import org.junit.jupiter.api.Test;
 
-/** The tap, the hold and the kept tap of a rider's key. */
+/** The tap, the hold, the kept tap and the call-off of a rider's key. */
 class MountKeyTest {
+    private final MountKey key = new MountKey();
+
     @Test
     void aShortPressIsOneTap() {
-        MountKey key = new MountKey();
-        press(key, 5, Move.NONE);
-        assertEquals(Move.TAP, key.tick(false, true));
-        assertEquals(Move.NONE, key.tick(false, true));
+        key.press();
+        expectWhileFree(5, Move.NONE);
+        key.release();
+        expectWhileFree(1, Move.TAP);
+        expectWhileFree(20, Move.NONE);
     }
 
     @Test
-    void aLongPressIsOneHold() {
-        MountKey key = new MountKey();
-        press(key, 5, Move.NONE);
-        assertEquals(Move.HOLD_START, key.tick(true, true));
-        press(key, 20, Move.NONE);
-        assertEquals(Move.HOLD_END, key.tick(false, true));
+    void aClickBetweenTwoTicksIsATapToo() {
+        key.press();
+        key.release();
+        expectWhileFree(1, Move.TAP);
+        expectWhileFree(1, Move.NONE);
+    }
+
+    @Test
+    void aLongPressIsOneHoldAndNoTap() {
+        key.press();
+        expectWhileFree(5, Move.NONE);
+        expectWhileFree(1, Move.HOLD);
+        expectWhileFree(20, Move.NONE);
+        key.release();
+        expectWhileFree(20, Move.NONE);
+    }
+
+    @Test
+    void theNextPressCallsAStrongMoveOffAndMakesNoOther() {
+        key.press();
+        expectWhileFree(5, Move.NONE);
+        expectWhileFree(1, Move.HOLD);
+        key.release();
         assertEquals(Move.NONE, key.tick(false, true));
+        key.press();
+        assertEquals(Move.CALL_OFF, key.tick(false, true));
+        key.release();
+        expectWhileFree(20, Move.NONE);
     }
 
     @Test
     void aTapWaitsForABusyAnimalButNotForEver() {
-        MountKey key = new MountKey();
-        key.tick(true, false);
-        for (int i = 0; i < 9; i++) {
-            assertEquals(Move.NONE, key.tick(false, false));
-        }
-        assertEquals(Move.TAP, key.tick(false, true));
+        tapWhileBusy(9);
+        expectWhileFree(1, Move.TAP);
 
-        key.tick(true, false);
-        for (int i = 0; i < 10; i++) {
-            assertEquals(Move.NONE, key.tick(false, false));
-        }
-        assertEquals(Move.NONE, key.tick(false, true));
+        tapWhileBusy(10);
+        expectWhileFree(1, Move.NONE);
     }
 
     @Test
     void aHoldOnABusyAnimalStartsWhenItIsFree() {
-        MountKey key = new MountKey();
+        key.press();
         for (int i = 0; i < 12; i++) {
-            assertEquals(Move.NONE, key.tick(true, false));
+            assertEquals(Move.NONE, key.tick(false, false));
         }
-        assertEquals(Move.HOLD_START, key.tick(true, true));
+        expectWhileFree(1, Move.HOLD);
     }
 
     @Test
     void aClearedKeyMakesNoMove() {
-        MountKey key = new MountKey();
-        key.tick(true, true);
+        key.press();
+        expectWhileFree(1, Move.NONE);
         key.clear();
-        assertEquals(Move.NONE, key.tick(false, true));
+        key.release();
+        expectWhileFree(1, Move.NONE);
     }
 
-    private static void press(MountKey key, int ticks, Move expected) {
+    private void tapWhileBusy(int busyTicks) {
+        key.press();
+        key.release();
+        for (int i = 0; i < busyTicks; i++) {
+            assertEquals(Move.NONE, key.tick(false, false));
+        }
+    }
+
+    private void expectWhileFree(int ticks, Move expected) {
         for (int i = 0; i < ticks; i++) {
-            assertEquals(expected, key.tick(true, true));
+            assertEquals(expected, key.tick(true, false));
         }
     }
 }
@@ -1648,26 +1968,37 @@ class MouthUseTest {
 **Call place**
 
 ```text
+R05 packet of the attack key, on the server thread, from the controlling passenger:
+        if (isDown) { mount.attackKey().press(); } else { mount.attackKey().release(); }
+
 R05 ride tick on the server:
-        switch (this.attackKey.tick(this.isAttackDown, this.mayStartStrike())) {
+        switch (this.attackKey.tick(this.mayStartStrike(), this.mayCallOff())) {
             case TAP -> this.startStrike(quickStrike());
-            case HOLD_START -> this.startWindUp();
-            case HOLD_END -> this.releaseStrike();
+            case HOLD -> this.startStrongMove();      // wind-up clip, then the ram by itself
+            case CALL_OFF -> this.callOffStrongMove();
             case NONE -> { }
         }
 ```
 
-**Tests in the game.** A press of 3 ticks in the middle of a strike gives one more strike when it ends. A press of 20 ticks gives one ram and no blow.
+**Tests in the game.** A press of 3 ticks in the middle of a strike gives one more strike when it ends. A press and a release in the same tick give one strike. A press of 20 ticks gives one ram and no blow, 40 ticks after the wind-up began. A second press in the wind-up ends it, and nothing charges. A packet from a passenger who does not steer does nothing.
 
 ---
 
 ## CO8 A calm animal watches what moves
 
+**An idea: in no package.**
+
+**Open faults (Codex, confirmed):**
+
+- The F2.3 idle pool already has this act, for a mate or a still player within 8 blocks and for 45 to 90 ticks. This design changes its range to 16 blocks and its length to 150 ticks, so it must change the act and not add one.
+- Vanilla works out the sight line of `NEAREST_VISIBLE_LIVING_ENTITIES` when it is asked, and the test goes through the list each time. So score all bodies first and ask for the sight of the best one only. In a crowd of 100 the other order costs up to 9,900 sight lines.
+- `DinosaurLookAtTarget` (43-55) goes on when a wall comes between. The look must end when `EntityTracker.isVisibleBy` says no.
+
 **What the player sees.** You walk along the fence, and the head of the Brachiosaurus follows you for some seconds. Then a calf runs past and it looks at the calf. An animal that sees you is not a statue.
 
 **Why it beats the plan.** The idle pool of F2.3 looks at a mate, or at a player who stands still within 8 blocks, for 45 to 90 ticks. A visitor who walks by, the usual case in a park, gets no look at all.
 
-**Package.** F2.3 (idle look), drawn by the head look of F2.11.
+**It would need** the idle look of F2.3, drawn by the head look of F2.11.
 **Source rows.** XB40, XB160.
 
 **State.** None. The act "Look at a mate, or a still player within 8 blocks" of the F2.3 idle pool stays the only one that starts such a look, with its weight of 2. This design gives it two answers: whom to look at (the best score among the bodies that the sensor lists and sees) and for how long. The act sets vanilla's `LOOK_TARGET` for that time, and the present `DinosaurLookAtTarget` turns the head. A new herd member (D732) still comes first.
@@ -1794,13 +2125,13 @@ F2.3 idle pool, act "Look at ...", at its start:
 
 | # | Question | Recommended |
 |---|---|---|
-| 1 | CO1: may an animal die from a wound that still bleeds? | Yes. A lying animal never does. One wound costs a runner 10 %, and three open wounds (the limit) cost it 30 % |
-| 2 | CO1: may a hunter follow the blood of its own prey (adds to D712)? | Answered 2026-12-28: no, scope. Removed |
-| 3 | CO2: new strength in place of the present score (D963)? | Yes, after a playtest with the key on |
-| 4 | CO3: a pause that follows the fight (never under 10 ticks), in place of 20 to 60 (D529)? | Yes, with the key off until F2.21 is built |
-| 5 | CO4: may a clever animal aim at your usual side? | Yes, at most 20° and never beside one who stands still |
-| 6 | CO6: may a long ram hit twice as hard as a short one? | Yes |
-| 7 | CO8: may a calm animal look at a walking player from 16 blocks? | Yes |
+| 1 | CO1: may an animal die from a wound that still bleeds? | Answered 2026-12-28: yes. A lying animal never does. One wound costs a runner up to 10 %, and three open wounds (the limit) up to 30 % |
+| 2 | CO1: may a hunter follow the blood of its own prey (adds to D712)? | Answered 2026-12-28: no, scope |
+| 3 | CO2: new strength in place of the present score (D963)? | Answered 2026-12-28: who would fall first, and it can be wrong |
+| 4 | CO3: a pause that follows the fight, in place of 20 to 60 (D529)? | Answered 2026-12-28: it follows the fight, 0.5 to 7 seconds |
+| 5 | CO4 (idea): may a clever animal aim at your usual side? | Yes, at most 20° and never beside one who stands still |
+| 6 | CO6: may a long ram hit twice as hard as a short one? | Answered 2026-12-28: yes |
+| 7 | CO8 (idea): may a calm animal look at a walking player from 16 blocks? | Yes |
 | 8 | XB181: does a rider feel the steps of his own animal at a quarter (D489 gives him all)? | Yes, a quarter |
 | 9 | XB164: does a hurt wild animal need fewer dart points (F4.5)? | Yes: at 30 % health or less, 70 % of the points |
 | 10 | SM34: does a strike cost stamina (F2.7)? | Yes: 3 % for a bite, 8 % for a heavy strike |
@@ -1808,4 +2139,5 @@ F2.3 idle pool, act "Look at ...", at its start:
 ## Changes that the plan would need (proposals only; no plan file was changed)
 
 - F2.15 event list: add "attack snarl" at the start and "bite hit" at the hit (see fault N1 in the ledger).
-- F2.16: CO1, started by the D707 wound. F2.19: CO2. F2.21: CO3, CO4, CO5, CO6. F2.3: CO8. R05: CO7 and decision 8.
+- F2.16: CO1, started by the D707 wound. F2.19: CO2, which takes the place of "the threat score that the code has" in D963. F2.21: CO3, which changes the length in D529, CO5 and CO6. R05: CO7 and decision 8.
+- CO4 and CO8 are ideas and change nothing now.

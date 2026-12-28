@@ -37,7 +37,7 @@ Source catalogue: `08_acr_creatures_ai.md`. Designs: `37_designs_creatures.md` (
 | CA26 | SAME | A group fills up to its size limit | D/ai/behavior/social/JoinGroup; group_size in species JSON | — |
 | CA27 | NUBLAR BETTER | Followers pick a random point near the leader. Nublar's wedge has a place for each animal | D/ai/behavior/social/FollowFormation, TravelFollow; F2.2 | — |
 | CA28 | TAKE | Animals react to a jukebox. Nublar's stay deaf to music. No dance clip exists, so they look, come closer and answer with a call | No hit for jukebox or music in code or plan; F2.21 hearing (D713) is for danger noises | G8 |
-| CA29 | IMPROVE | A good cheap search. For a jukebox none is needed: vanilla sends a game event every 20 ticks within 10 blocks | D/ai/NearestBlock.java:23; vanilla JukeboxSongPlayer:69 | G8 |
+| CA29 | IMPROVE | A good cheap search: it walks the block entities of the loaded chunks and reads no block. That suits feeders. For a jukebox none is needed: vanilla sends a game event every 20 ticks within 10 blocks | D/ai/NearestBlock.java:23; vanilla JukeboxSongPlayer:69 | G8; the feeder search until the list of F2.13 exists |
 | CA30 | POOR FIT | A patch for another mod's animal | — | — |
 | CA31 | SAME | Only the same species flocks | D/ai/behavior/social/JoinGroup | — |
 | CA32 | IMPROVE | A roar scatters nearby animals. Planned (D/audit 115), but with a search every 5 ticks of the roar; one scan at the sound does the same | F2.21 roar fear 30 x 10 blocks, audit 115 | F2.21, design note after G8 |
@@ -264,7 +264,7 @@ Source catalogue: `08_acr_creatures_ai.md`. Designs: `37_designs_creatures.md` (
 | CA253 | SAME | Bite | F2.7 | — |
 | CA254 | POOR FIT | A saw on the head | — | — |
 | CA255 | SAME | Dries out | R07 | — |
-| CA256 | IMPROVE | A grown young never attacks who bred it. The plan spares herd and young; the reverse, young to parent, is not named after the young leaves the herd | D/PreyRules.java; F2.7 audit 198 | F2.22 note |
+| CA256 | IMPROVE | A grown young never attacks the player who bred it. Carried over to animal parents: the plan spares herd and young; the reverse, young to parent, is not named after the young leaves the herd | D/PreyRules.java; F2.7 audit 198 | F2.22 note |
 | CA257 | SAME | Prey by kind and reach | D/PreyRules.java; F2.19 reach tests | — |
 | CA258 | IMPROVE | Search gaps of 8 and 12 ticks and "moved under 1 block". Same idea as CA165 | D/ai/behavior/action/ChaseWalk.java:35 | G7 |
 | CA259 | SAME | Goes straight when the way is free | D/ai/util/StraightWay.java | — |

@@ -147,7 +147,7 @@ One line for each catalogue row. The verdict is on merit. Where a decision of th
 | XB136 | TAKE | A press that comes a moment too early still counts | R05 none | CO7 (10 ticks) |
 | XB137 | IMPROVE | A run makes the claw hit harder. For the Triceratops ram it is the run-up | ram D992, fixed damage | CO6 |
 | XB138 | TAKE | Running loads the next strike | ram D992 has a least way of 6 blocks, no more | CO6 |
-| XB139 | IMPROVE | The length of a dash varies | ram ends 10 blocks past, fixed (D992) | F2.21: 8 to 12 blocks |
+| XB139 | IMPROVE | The length of a dash varies | ram ends at most 10 blocks past (audit 234) | F2.21: 8 to 10 blocks |
 | XB140 | SAME | A charge keeps its line | ram lane D992 | CO6 |
 | XB141 | POOR FIT | A leap from the water at prey on the shore; no swimmer and no clip | R07 | R07 |
 | XB142 | IMPROVE | The leap hurts more after a long charge | as XB138 | CO6 |
@@ -342,7 +342,7 @@ One line for each catalogue row. The verdict is on merit. Where a decision of th
 | SM105 | POOR FIT | State in scoreboards | fields and `NublarSaveContainer` | - |
 | SM106 | FAULT | The pack changes world rules for all. Nublar changes none | searched for a set of a game rule in main code: none | - |
 | SM107 | NUBLAR BETTER | 44 to 48 entities for one dinosaur; Nublar has one plus parts | F2.6 parts | - |
-| SM108 | NUBLAR BETTER | 44 MB of frame files; Nublar's whole jar stays under 10 MB | GeckoLib clips | - |
+| SM108 | NUBLAR BETTER | 44 MB of frame files; Nublar's whole jar is to stay under 10 MB (the build allows 14.0 and 14.6 MB today) | GeckoLib clips | - |
 | SM109 | FAULT | Hit points move every tick, also with no attack. Nublar plans them at the hit tick only | F2.5 and F2.7 bake | - |
 | SM110 | SAME | Nothing starts again that already runs | `DinoAnimator.java:370` | - |
 | SM111 | POOR FIT | One pack for many game versions; Nublar has one version | 26.2 only | - |

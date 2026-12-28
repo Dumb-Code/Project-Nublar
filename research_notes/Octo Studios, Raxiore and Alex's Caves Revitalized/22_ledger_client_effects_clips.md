@@ -51,7 +51,7 @@ Every row of `03_reanimal_client_items_data.md` (RC1 to RC191), `04_octolib_perc
 | RC40 | SAME | Effect starts at a bone of the drawn pose | F2.14 effects at bone places (D339, D343, D500) | - |
 | RC41 | SAME | Thing carried at the nose bone | F2.13 carried food (D760), backlog 6541 | - |
 | RC42 | SAME | Shows a stored item on the body | F2.13 D760; R04 tame carries items | - |
-| RC43 | TAKE | Any food, also from other mods, fits the mouth because its real size is measured. The plan's fixed 0.5 makes a T. rex carry a crumb and a Dilophosaurus a plank | D760 `food_carry.item_scale` 0.5, backlog 6541 | Design B5 |
+| RC43 | TAKE | Any food, also from other mods, fits the mouth because its real size is measured. The plan's fixed 0.5 makes a T. rex carry a crumb and a Dilophosaurus a plank | D760 `food_carry.item_scale` 0.5, backlog 6541 | Set the item size per species by hand; measuring each item was tried and dropped (B5) |
 | RC44 | SAME | Saddle as its own small model on one bone | R05 riding; also `J/client/vehicle` part models | - |
 | RC45 | NUBLAR BETTER | 4 draw passes for 4 colours. Nublar bakes all layers into one texture and draws once | `J/client/renderer/bake/SkinBaker.java:41` | - |
 | RC46 | POOR FIT | Own baby models. Lead: the adult scales down | feature-specs 2405, 2472 | - |
