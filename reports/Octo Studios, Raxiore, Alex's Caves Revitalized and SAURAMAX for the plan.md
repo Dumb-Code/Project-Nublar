@@ -1,0 +1,245 @@
+# Octo Studios, Raxiores Of Raxiore, Alex's Caves Revitalized and SAURAMAX: what improves Project Nublar
+
+Studied in full: Re:Animal, Relics, OctoLib, Perception and Immersive UI (source), Raxiores Of Raxiore 0.6 and Alex's Caves Revitalized 0.5.0 (jars, decompiled), the SAURAMAX beta 0.01 datapack and its resource pack 0.01, and every animation clip in them. Each was compared with Nublar's code and plan on this branch. Package and D-numbers are those of `docs/plan/` here.
+
+Detail: `research_notes/Octo Studios, Raxiore and Alex's Caves Revitalized/`. Files 01 to 14 describe each mechanic with its source line, 21 to 28 give each one a verdict, 31 to 38 hold the designs. A code such as RA116 or CA98 is a row there.
+
+## 1. Summary
+
+- **3,077 mechanics have a row and a verdict.** 1,086 are already in Nublar's code or plan, and Nublar does 126 better. 388 are worth taking (120 new, 268 as an improvement of something planned). 1,163 do not fit, and 314 are mistakes to avoid.
+- **57 designs come out of the 388 rows.** 55 have code in Nublar's own structure with tests and the places where it is called, one is a measured table (A4) and one is world data (H7). The rest are one-line additions to packages that exist (section 4).
+- **The comparison also found faults in the mod of today.** The main ones: every bite is silent, a steak behind a fence can starve an animal beside a full feeder, and eggs that die in the Incubator are not counted.
+- **The biggest wins for a player** are walking giants whose tails swing with their legs, a raptor that stops when you look at it, a charge that you can beat with a step aside, animals that eat and drink in time with their clips, and wounds that bleed and leave a trail.
+- **No new clip, library or shader is needed.** All code is Nublar's own. It is written from the mechanism and the measured numbers, not from the mods' text.
+
+## 2. Faults in the mod today
+
+Read in the code and checked a second time. None was tried in a running game. Paths are below `common/src/main/java/net/dumbcode/projectnublar/`.
+
+| What the player sees | Cause | Fix |
+|---|---|---|
+| **Every bite is silent.** The T. rex has three bite and three snarl sounds in the jar | Nothing calls `getAttackSound` (`entity/dinosaur/Dinosaur.java:3919`). The F2.15 event list has no attack either | Override vanilla's `playAttackSound()`; add "snarl" and "bite hit" to F2.15 |
+| **A steak behind a fence holds each hungry carnivore at the wall.** It ignores a full feeder and the cow in its own pen | `ai/task/SetWalkTargetToFoodItem.java:58` never gives up; `Dinosaur.java:2528` allows no hunt while meat is in view | A1, a small repair until F2.13 |
+| **A raptor walks past a feeder that you filled a moment ago** | The hunt flag stays until the animal is full (`ai/task/SetHunting.java:69`) | A1 |
+| **A Brachiosaurus stops drinking with its mouth just in the pond**, and its neck jumps up | Fixed times of 100, 20 and 69 ticks against clips of 72 to 415 (`Dinosaur.java:2994`) | A5 |
+| **A Brachiosaurus drinks from the grass on the far side of a small pond** | The feet go to the water; its mouth lands 8 blocks ahead (`ai/task/Drink.java:31`) | A2 |
+| **Eggs that die in the Incubator are missing from "Failed"** and do not count toward the next edit slot | `block/entity/IncubatorBlockEntity.java:656` writes nothing to the ledger (D304) | One call of `recordFailedEgg` |
+| **An arrow at a tame animal whose owner is offline stops the server.** A melee hit is only lost | `Dinosaur.java:4048`: the owner is null. Only a command can tame today (audit 404, R03) | `isOwnedBy(player)`, one line, now |
+| **Two Triceratops settle their rank with the voice of a T. rex**, and the roar breaks off after 1.7 s | `ai/behavior/action/ThreatDisplay.java:43`; `Dinosaur.java:2962`. The comment that calls the class unused is wrong | The animal's own sound or none; end with the clip |
+| **The server slows down as a park starves** | Each starving animal, plant eaters too, reads about 9,700 blocks per second for fences that only a hunter breaks (`Dinosaur.java:2917`) | Scan only with `WANTS_TO_BREAK_FENCE` |
+| **Giants skate when they turn on the spot**, and stop at each small bend | One leg pace for all turns (`animation/DinoAnimator.java:491`); one angle for stop and go (`ai/behavior/social/TurnGate.java:357`) | MV2, MV8 |
+| **The tail curls into the turn** | The turn pose bends four tail joints by 10° each (`DinoAnimator.java:817`) | Leave the tail out when the F2.11 tail lag comes |
+| **Lab: status panels cover each other; an empty Incubator shows nine rows; tabs past the window edge cannot be reached** | `client/machine/MachineRenderer.java:942`, `StatusDisplay.java:277`, `nublar-gui` `TabBarWidget.java:102` | E1, E2 |
+| **One swipe on a touchpad runs through a whole row** in the gene and effect controls | `GeneControl.java:762`, `EffectPanel.java:533` | Vanilla's `ScrollWheelHandler` |
+| **Subtitles lie over the speed and the key list** of a vehicle | `client/vehicle/VehicleHud.java:34` | E6 |
+| **The generator bolt pulses with reduced motion on** (D313) | `client/screen/GeneratorScreen.java:407` | Hold frame 4 |
+| **A broken fence writes an English line with raw coordinates to every player in the dimension** | `BreakFenceBehaviour.java`, `doDelayedAction` | A translation key and whole numbers |
+| Small: the Fossil Pouch dips in the hand at each pickup; a lying animal keeps a standing shadow; a pile of meat looks full until the last bite; any player with a Debug Stick changes the spacing of all herds | Ledger 23 N1 to N3, 22 N3, 27 fault 6 | One line each |
+
+Known and already planned, seen again: a flinch at each point of damage (audit 100), no animal fights back (F2.21), one bite time for all species (F2.5), each client picks its own clip (F2.5), raw T. rex subtitles (D352), sway in step (D360).
+
+**Three rules of the plan would not work as written.**
+- F2.21: the Triceratops rams at 4.0 blocks per second, but a player walks at 4.3 (G1).
+- F2.19: the vanilla leap helper leaves out air drag, so an 8-block pounce lands after 4.2 (G2).
+- F2.7: the test wants the tail whip to hit on both sides, but the clip swings to the right only (A4).
+
+## 3. What to build
+
+"Asks" means that part of the design changes a decision or adds a mechanic. That part stays off until section 7 is answered.
+
+### Walking, turning and clips
+
+| Design | What changes in game | Package | Asks |
+|---|---|---|---|
+| B1 | The tail of a walking T. rex, Velociraptor and Triceratops runs as a wave from hip to tip, in time with the legs. Measured today: 5.3°, 4.7° and 0° for the whole tail; the Raxiores T. rex swings 82° | F2.11 | |
+| B2 | A walking animal bends into its curve and its tail rolls; a small lean on top | F2.11 | lean |
+| B3 | A T. rex bows its whole body to look down at you, the tail as counterweight | F2.11 | |
+| MV1 | A giant's turn gathers and dies away; a change of side first ends the old turn | F2.2 | yes |
+| MV2, MV8 | Feet step as far as the turn carries them; no stop at small bends | F2.2 | |
+| MV4 | Within 16 blocks the pupils follow you before the head does | F2.11 | yes |
+| MV7 | A herd on a slope reads its ground once and not once per foot | F2.9 | |
+
+### Daily life
+
+| Design | What changes in game | Package | Asks |
+|---|---|---|---|
+| A2 | The mouth meets the food: a measured reach for each species and up to 6 standing places in one path search | F2.13 | |
+| A3 | On calm days animals stand in the shallows | F2.3 | yes |
+| A6 | Two animals walk up, face each other, call and answer. One shared rule for all such scenes | F2.18, F2.22 | |
+| A7 | A small young crosses deep water on its parent's back | F2.22 | yes |
+| A8 | Wild parrots sit on a calm giant and fly up when it moves | F2.8 | yes |
+| A9 | A wet animal stops and shakes itself dry | F2.3 | |
+| CO8 | A calm animal looks at who walks past the fence, not only at who stands still | F2.3 | yes |
+| G4 | Morning sun and noon shade | F2.12 | yes |
+| G5 | "Today it fancies chicken": one wish a day, worth double | F2.23 | yes |
+| G6 | In a crowded pen a search for shade or a nest goes on where it stopped | F2.12, F2.22 | |
+| G8 | Dinosaurs look up, come and call when a jukebox plays | F2.18 | yes |
+
+### Hunting, fighting and wounds
+
+| Design | What changes in game | Package | Asks |
+|---|---|---|---|
+| H1 | **The raptor stops when you look at it.** Look away and it creeps on; walk home and it keeps up behind you. In a pack only the one that you watch stands still | F2.19 | yes |
+| G1, CO6 | **The Triceratops charge.** Its heading locks 0.4 s before it runs. No path search in the run. A wall dazes it. A longer run-up hits harder (×0.75 at 6 blocks to ×1.5 at 16) | F2.21 | yes |
+| G2 | The raptor leap takes its time from the clip (9 ticks in the air) and lands when the clip lands | F2.19 | |
+| CO1 | **A wound bleeds.** Running costs blood, lying down closes the wound, and the spots lead you to the animal | F2.16 | yes |
+| CO2, H2 | An animal judges a fight by who would fall first. A raptor respects diamond armour; three raptors do not take on a T. rex, four may | F2.19, F2.21 | yes |
+| CO3 | The pause between two strikes follows the fight: longer after a stopped strike, shorter in a stand-off | F2.21 | yes |
+| CO4 | A clever hunter learns to which side you dodge its claws | F2.21 | yes |
+| CO5 | It turns on the one who hurts it most; one arrow is not enough for a T. rex | F2.21 | |
+| H4 | Four stages of anger that you can read: calm, uneasy, warning, attack. The leader calls the all-clear | F2.21 | yes |
+| H5 | A horn chips, breaks and grows back. The bones are in the model already | F2.16 | yes |
+| H6 | Two Triceratops lock horns over the lead; nobody is hurt | F2.18 | yes |
+| G3 | Unguarded eggs are stolen. A sprint catches the thief, and one hit makes it drop the egg | F2.13, F2.22 | yes |
+| G7 | Far hunters plan a third as often, for the same chase | F2.19 | |
+| CO7 | A mount has a tap and a hold on one key, only with an empty hand | R05 | |
+
+### Genetics, darts, lab and screens
+
+| Design | What changes in game | Package | Asks |
+|---|---|---|---|
+| H3 | Courage, patience and judgement come from genes that exist, so each animal has a character | F2.3, F1.5 | birth draw |
+| C2 | The dart works like a drug: the animal runs on, slows and falls. A T. rex takes three | F4.5 | yes |
+| C5 | The first DNA of a species decodes its name letter by letter | F1.4 | yes |
+| C1 | An optional strand puzzle at Synthesis lowers the risk of a failed egg by up to a quarter | after F1.6 | yes |
+| C4 | The tracker shows the trail of a pinned animal | after the Beta | yes |
+| E3 | The hover box marks the value that just changed | F2.17 | |
+| E4 | The order wheel takes a flick, the wheel or the mouse | R04 | yes |
+| E5 | The logo grid of a paddock sign works by keyboard, also with 150 logos | F3.4 | |
+| E7 | A bite shows at the window's edge while a machine screen is open | F1.10 | yes |
+
+### Effects and world
+
+| Design | What changes in game | Package | Asks |
+|---|---|---|---|
+| B4 | The shake lasts as long as the roar and tilts toward the giant, also for one behind you | F2.14 | yes |
+| MV3 | Water trembles with the steps of a T. rex that you do not hear yet | F2.14 | yes |
+| B5 | Any food fits the jaw that carries it | F2.13 | |
+| B6 | A tail or claw swipe leaves one round arc at any frame rate | F2.14 | |
+| MV5 | Fossil land generates faster, with every fossil in the same place | F1.1 | |
+| MV6 | Some land is rich in one species, so travel and trade pay off | F1.1 | yes |
+| H7 | Horsetail grows at the water, fallen trunks lie in the forest | R01 | |
+
+**Build first:** the faults of section 2 with A1, A5, E1 and E2, then B1. For F2.19 and F2.21, start with H1 and G1.
+
+## 4. Small additions to packages that exist
+
+Each is one line in its package. Numbers are start values. None needs an answer.
+
+| Package | Additions |
+|---|---|
+| F1.4, F1.9, F1.10 | A dot on the sample slot whose species the drive still needs (LA162). Shell bits fly in rings at stepped speeds, so few look like many (CB130). Generator numbers grouped in the player's language (LB-48) |
+| F1.12 | The first recipe shows in the recipe book by a vanilla recipe advancement (SM2) |
+| F2.4, F2.20 | Shadow × 1.25 at rest (RC52). Glowing coats breathe with a slow wave (RC25) |
+| F2.7 | Quick and heavy strikes differ: damage × 0.8 and × 1.3 (XB76). The Triceratops `attack2` also reaches the sides (XC36). A T. rex bite knocks a shield down through vanilla's own method (XC30). A flinch moves only the head (SM80) |
+| F2.11 | The neck follows the head 5 and 10 ticks later (XA19). Tail joints are looser toward the tip and at rest (XA25, XB35). Idle strength 0.9 to 1.1 and a rare twitch by the animal's id (CB191, CB192). The head keeps half its pitch in a bite (XB38). One ordered list of what the head looks at (XC168) |
+| F2.13 | A carried piece falls when its carrier is hurt (XC111). A higher rank may take it (XC113) |
+| F2.14 | Crumbs of the real food through vanilla's item particle (CA38). A fall into water splashes by speed × width, 40 at most (XB64). Blood dries through three colours and lands in 3 to 5 drops (OL31, RC75). A bite in water splashes (SM79) |
+| F2.15 | Step sounds shared by size class (XA148). Each variant plays once before one repeats (LB-145) |
+| F2.16 | A fall that takes a quarter of the health hurts a leg (SM22) |
+| F2.17, F2.18 | The hover box does not flicker between two close animals (LB-8). Flight tries 32, 16, then 8 blocks (CA125). A badly hurt animal calls its herd (CA148). An alarm also draws hunters (CA339) |
+| F2.19, F2.22 | A stalker changes pace every 40 to 100 ticks (XA82). A grown young does not attack its parents (CA256) |
+| F2.21 | One search per roar and not 48 (CA32). A dart or arrow that passes within 3 blocks startles (RC147). A blow of 5 % ends a roar (XB93). A dazed animal does not turn (XA134). The ram overshoots by 8 to 12 blocks (XB139) |
+| F4.5 | The dart gun shows its darts as the vanilla item bar (LC79). Darts fall early: drag 0.97, gravity 0.04 (RC97). A dart stays in the hide until the animal wakes (RC122) |
+| R01 | Plant patches on loose cells, trunks in the middle of a chunk, a conifer of 11 to 20 blocks, a reed in the water (CB71, CB74, CB78, CB97) |
+| R04, R05 | The owner's other animals and team mates are spared (XB7). The seat follows the back bone (XB5). The camera stands 2 blocks farther back (CA232). One small strength bar (XA132). Ice and water slow a mount (XB52). A hunter leaves a player alone who sits on a strong mount (XA78) |
+| R07, R08 | Swimmers pitch by 35° and bank by 25° (CB155), leap out of the water (CA291) and flop back to it (CA235). Flight stamina, speed and glide values (CA200, CA207, CA219). A tired flyer sinks but steers (CA209). Trails at the wing tips (OL115) |
+| BH.1 | A test that each species is in the right entity tags, so other mods treat it well (RC153). Remove 4 unused GUI classes and check 7 more (ledger 24, fault 6) |
+| Tablet | "3 of 7 facts seen" and one hint per open fact (LB-344, LB-164). Life counters per animal (LB-246). Need icons empty and turn red below 25 %, with a leaf or a steak by diet (SM87, SM88) |
+
+## 5. What stays out
+
+| Not taken | Why |
+|---|---|
+| Relic levels, quality, charms, wands, ability trees (Relics) | They grow the player. Nublar's reward is the animal: genes, trust and the park |
+| The six research puzzles as a gate | Sequencing is automatic (D544); at the tenth tube a puzzle is a chore. C1 is the bounded form |
+| Grab, hold, throw and block; ducking; dances; side steps | No such clips. The rules are in files 11 and 12 for the day the artist makes them |
+| Cave biomes, candy, nuclear and magnetic content, bosses | No dinosaur equivalent was found beyond what sections 3 and 4 list |
+| Perception's post effects, outlines and coloured block light | They need own shaders (D355). Nublar already lays light on the ground without one (`GroundLight.java:37`) |
+| Immersive UI's animated toasts and tooltips on every screen | Each machine has its own approved look. E3 takes the one useful part |
+| Damage of a roar; a frill that takes less damage | The plan says no (backlog F2.21, F2.6). The frill has merit; H5 gives the horns a role instead |
+| Datapack building (SAURAMAX): display entities, scoreboards, marker mobs | A mod has real entities. Its numbers for bleeding, stamina and tail blows are used |
+
+## 6. Mistakes in these mods that Nublar should not copy
+
+- **Moves and sounds by command text** (XB155, XB214), and 2,000 packets for the dust of one stomp (XC150).
+- **Simple tests for every creature in every tick** (XC194).
+- **A countdown synced each tick** (XA47). Save and send the end time once.
+- **Easing by drawn frames**, so a fast computer sees another motion (XA30, XA33, LB-108).
+- **A random range with its limits swapped** (XC32), and tests for "not a number" that are never true (XB193).
+- **A strike that lands after the attacker is gone** (XC2).
+- **A mixin into another mod that must hit**, or the game does not start (RC177).
+
+Nublar was searched for each of these, and none was found.
+
+## 7. Questions for the lead
+
+The first answer is the recommended one. D-numbers show a decision that would change.
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | H1: does a stalking raptor or Dilophosaurus stand still while you look at it (D521)? Can you drive off a lone one by walking at it? | Yes to both. A stare holds it for 30 s |
+| 2 | H1: must it roar before it strikes, as every animal does today? | No after a stalk |
+| 3 | G1: how fast is the charge? | 6.4 blocks per second; a sprint is 5.6 |
+| 4 | CO6: may a long ram hit twice as hard as a short one? | Yes |
+| 5 | CO1: do wounds bleed, and may an animal die of it? | Yes; never while it lies down |
+| 6 | CO1: may a hunter follow the blood of its own prey (D712)? | Yes, spots within 16 blocks |
+| 7 | CO2, H2: a new measure of strength (D963), and courage that moves the 30 % retreat line (D523)? | Yes, after a playtest |
+| 8 | CO3: a pause of 10 to 140 ticks that follows the fight, in place of 20 to 60 at random (D529)? | Yes |
+| 9 | CO4: may a clever animal aim at the side to which you always dodge? | Yes, 20° at most |
+| 10 | H4: do light blows add up to anger, in place of an attack at the first scratch? | Yes; a heavy blow is answered at once |
+| 11 | H5: do horns break, and grow back in two days per stage? Does a broken one drop an item? | Yes; no item in the Beta |
+| 12 | H6: may the loser of a horn contest walk backward (D753)? | Yes, up to 3 s |
+| 13 | G3: may Gallimimus, Velociraptor and Dilophosaurus steal eggs that a player placed? | Yes, never from an Incubator |
+| 14 | A strike costs stamina: 3 %, or 8 % for a heavy one? | Yes |
+| 15 | A3: which species stand in the shallows? | All but the Velociraptor |
+| 16 | A7: do small young ride through deep water? | Yes, Brachiosaurus and Triceratops |
+| 17 | A8: do wild parrots land on calm plant eaters? | Yes, 3 at most, with a switch |
+| 18 | CO8: does a calm animal look at a walker up to 16 blocks away? | Yes |
+| 19 | G4, G5, G8: sun and shade, a daily food wish, music? | Yes to all; missing shade costs nothing |
+| 20 | H3: is each animal born a little different in character (D725, D726)? | Yes, ±0.15, inherited |
+| 21 | MV1: do heavy animals need 10 to 15 ticks to reach their full turn, not 5 (D965)? | Yes, but not in a hunt |
+| 22 | B2: a lean of up to 5° in a curve already in the Beta (D337)? | Yes |
+| 23 | MV4: may the pupils move by one texel now (D745)? | Yes |
+| 24 | B4: may a roar shake the screen for up to 3 s, not about 1 (D324)? | Yes |
+| 25 | Does a rider feel only a quarter of his own mount's steps (D489)? | Yes |
+| 26 | C2: does the dart need 1 to 3 s to work? Does a badly hurt animal need fewer darts? | Yes to both |
+| 27 | A faint streak behind the dart, so that you see a miss? | Yes |
+| 28 | C1: an optional strand puzzle at Synthesis? | Yes, after a mock-up |
+| 29 | C5: does a new species' name decode once? | Yes |
+| 30 | Lab slots glow softly when they accept the item on your cursor? | Yes |
+| 31 | E7: a red window edge when you are bitten in a machine screen? | Yes |
+| 32 | May the paleontologist buy spare DNA tubes for 1 emerald, 8 a day? | Yes |
+| 33 | MV6: may land favour one fossil species (D542)? | Yes, 3 times as often, in areas of about 256 blocks |
+| 34 | A4: is the left flank of a Brachiosaurus safe until it turns? | Yes, a rule to learn |
+| 35 | C4: does the tracker show where a pinned animal has been? | Yes, after the Beta |
+| 36 | A coloured light flash at a fence short circuit, without a shader (D491)? | After the Beta |
+| 37 | Head icons of the species on Xaero's minimap? | Yes, a few JSON files |
+| 38 | Does the player put a found skeleton together once, piece by piece, for its exhibit? | Yes, when the skeletal builder is planned |
+| 39 | MV3: how far away do a giant's steps move water? F2.14 gives rings only where a body part crosses the surface | 32 blocks; the step sound carries 20 |
+| 40 | E1: when two status panels would cover each other, does the rear one shrink to a dot? Does the Incubator show one row per egg? | Yes to both |
+| 41 | E4: does letting go of the key pick the order on the wheel? | Yes; a click works too |
+
+## 8. Coverage of the topics asked for
+
+| Topic | Result |
+|---|---|
+| Animation, all clips | 718 clips measured: Re:Animal 171, Raxiores 309, Alex's Caves 108, SAURAMAX 130; and Nublar's 263 beside them. Gives B1 to B3, A2, A4, A5, G2 |
+| Rendering, visual effects | B4 to B6, MV3, MV4, MV7, section 4 |
+| AI, pathfinding | A1 to A9, G1 to G8, H1 to H4, H6, CO2 to CO5, CO8, MV1, MV8 |
+| Performance, lightweight ways | MV5, MV7, G6, G7, the fence scan, one search per roar. MV5 was measured: one search is 3 to 33 times faster with air in the band, with the same fossil in all 2,400 test cases |
+| Gameplay, loop, feedback | H1, CO1, G3, G5, C1, C5, E1 to E7. Nublar's loop stays fossil, DNA, egg, paddock |
+| Genetics, breeding | Nublar is ahead of all of them. H3 is the one addition |
+| Crafting, achievements | Nublar's plan is ahead (F1.12, D493). One addition: the first recipe in the book |
+| Save data (NBT, components) | Already the same or better: versions, optional keys, clamped values, end times |
+| Compatibility | Already the same or better: common tags, no hard link to other mods. Additions: the tag test and minimap icons |
+| Structures, world | MV5, MV6, H7, the R01 numbers |
+| Code practice | Section 6. The designs follow `docs/java-best-practices.md` |
+
+## 9. What was checked and what was not
+
+- **Checked:** each of the 3,077 rows has exactly one verdict (by script). All Java blocks of the designs were built into a scratch copy of the mod with Java 25: 372 tests pass, and the Fabric side compiles.
+- **Reviewed:** two fresh reviewers read all designs and faults against the code, the plan and the 26.2 sources. Their findings are worked in. The repairs were built and tested, but not reviewed again. Codex was not available for this.
+- **Not checked:** nothing ran in the game. The call sites (`text` and `diff` blocks) are not compiled. Costs at 100 animals are estimates, except the MV5 search. The gain of MV5 for a whole chunk is unknown until BH.1 profiles it.
+- **Start values** are for the playtest. Each design names the source of its numbers or says that it is a guess.
+- No mod code and no plan file was changed.

@@ -1,0 +1,1825 @@
+# 33 · Designs from Relics: lab, darts, tracking
+
+Four designs: C1, C2, C4 and C5. The rows are in `23_ledger_relics.md`.
+
+**Best first:** C5, C2, C4, C1. C5 is the cheapest. C1 is the research mini-game: it fits only as an optional extra.
+
+The numbers C3, C6 and C7 are not used. Their ideas are stronger in other files: the side from which a step comes is in B4 (`32_designs_client.md`), the blood trail in CO1 (`36_designs_combat.md`), the raptor that stops under your look in H1 (`38_designs_herbivores.md`).
+
+**How to read the code**
+
+- J = `common/src/main/java/net/dumbcode/projectnublar`. BL = `docs/plan/engineering-backlog.md`.
+- Each `java` block is one whole file. All of them were compiled and tested in a scratch copy of the mod. Nothing ran in a game.
+- `text` blocks show a change to a class that Nublar has. They were not compiled.
+- Every number is a start value for a playtest. Its source is named. "Guess" means that no plan gives a value.
+- No design needs a new clip, a new library or a shader. Cost figures are estimates from the work per tick, not measurements.
+
+---
+
+## C1: Check the strand (optional repair at Synthesis)
+
+**The mini-game question.** Relics has six puzzles that gate its abilities. The Sequencer must not get one:
+
+- Sequencing is decided: automatic, 20 s on a Hard Drive and 10 s on an SSD (D544), 1:1 with the video. A puzzle there saves seconds and is a chore at the tenth tube.
+- Five of the six puzzles have no link to DNA. The rope puzzle looks like DNA, but one board takes minutes.
+- What does fit is the film's own idea: donor DNA fills the gaps in the strand. That step is Synthesis, where the player already waits 2 to 10 minutes.
+
+**What the player sees**
+
+- Begin a run with donor DNA in the genome. The Synthesis tab shows a button "Check strand".
+- It opens a strand with 1 to 5 gaps, one for each started 10 % of donor DNA. Each gap shows four letters.
+- Below it lie the fragments, two more than gaps. The player drags the one that pairs: A with T, C with G. Each base has a letter, a colour and a shape.
+- A wrong fragment springs back. It costs nothing, but that gap no longer counts as a first try.
+- Each gap that is right at the first try lowers the egg's failure chance. The tab shows "Risk 16% → 12%".
+- A pure animal has no gaps and no button. A player who skips the check has exactly today's odds.
+
+**Is it worth the player's time?** Modestly, and only for risky eggs. One egg takes about 50 minutes of machine time.
+
+| Genome | Failure today | After a perfect check | Machine time saved on average | Play time (guess) |
+|---|---|---|---|---|
+| 20 % donor | 4 % | 3 % | 0.5 min | 10 s |
+| 40 % donor | 16 % | 12 % | 2 min | 25 s |
+| 50 % donor, 5 edits | 35 % | 26 % | 4.4 min | 35 s |
+
+**Why it beats the plan:** the plan has nothing to do at the Sequencer during a run. **Package:** a small new package after F1.6. **Rows:** LA97, LA98, LA100, LA103 to LA106, LA108, LA118, LC22, LC23.
+
+**State**
+
+| Value | Where | Synced |
+|---|---|---|
+| `StrandRun` (layout, seed, gaps, filled, missed) | `SynthesisTask`, saved while a run is on | To the player with the screen open, on open and on change |
+| `strand_check`, 0 to 1 | A new optional key in `DinoData.EditFields`, default 0 | With the genome |
+
+**Steps**
+
+1. `SynthesisTask.begin` makes `StrandRun.begin(level.getRandom().nextLong(), genome.donorSharePercent())`.
+2. The client sends menu id, gap and fragment. The server makes the move on its own board.
+3. `SynthesisTask.finish` writes the score into the genome of the syringe.
+4. `DinoData.eggValues` lowers the failure chance. The Incubator's roll and the egg tooltip both read it there, so they always agree.
+
+**Formula:** failure = genome risk × (1 − max cut × first tries ÷ gaps). Odd behaviour and trade-offs do not change.
+
+**Config** (server file): `editing.strand_check.enabled` true, `editing.strand_check.max_cut` 0.25 (guess). **Cost at 100 animals:** none. It runs on a click.
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/sequencer/strand/StrandBoard.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+import java.util.Random;
+
+/**
+ * One board of the strand check: the gaps that donor DNA left in the strand, and the loose
+ * fragments that the player puts into them. Each gap shows four bases of the lower strand. The one
+ * fragment that fits it holds the partner of each base: A with T, C with G.
+ *
+ * <p>The board follows from its seed and its gap count alone. The server and the client each make
+ * their own, so no board goes over the network. {@link Random} is used and not the game's random
+ * source, because Java defines its numbers and both sides must get the same ones.
+ *
+ * <p>A group of four bases is one int of 8 bits, two bits for each base, the first base lowest. The
+ * bases are 0 = A, 1 = C, 2 = G, 3 = T, so the partner of a base is 3 minus the base. Immutable.
+ */
+public final class StrandBoard {
+    /** The bases of one gap and of one fragment. */
+    public static final int BASES = 4;
+
+    /** The most gaps of a board. */
+    public static final int MAX_GAPS = 5;
+
+    /** The fragments that fit no gap. */
+    public static final int DECOYS = 2;
+
+    private static final int BITS_PER_BASE = 2;
+    private static final int BASE_MASK = 3;
+    private static final int GROUP_COUNT = 1 << BASES * BITS_PER_BASE;
+    private static final int GROUP_MASK = GROUP_COUNT - 1;
+
+    private final int[] gaps;
+    private final int[] fragments;
+
+    private StrandBoard(int[] gaps, int[] fragments) {
+        this.gaps = gaps;
+        this.fragments = fragments;
+    }
+
+    /**
+     * Makes the board of a seed. No two fragments are equal, so each gap has exactly one answer. A
+     * decoy differs from a right fragment in one base.
+     *
+     * @param seed the seed of the run
+     * @param gapCount the number of gaps, 1 to {@link #MAX_GAPS}
+     * @throws IllegalArgumentException if {@code gapCount} is outside its range
+     */
+    public static StrandBoard of(long seed, int gapCount) {
+        if (gapCount < 1 || gapCount > MAX_GAPS) {
+            throw new IllegalArgumentException("gap count " + gapCount + " is not 1 to 5");
+        }
+        Random random = new Random(seed);
+        int[] fragments = new int[gapCount + DECOYS];
+        for (int i = 0; i < gapCount; i++) {
+            fragments[i] = newGroup(random, fragments, i);
+        }
+        int[] gaps = new int[gapCount];
+        for (int i = 0; i < gapCount; i++) {
+            gaps[i] = partner(fragments[i]);
+        }
+        for (int i = gapCount; i < fragments.length; i++) {
+            fragments[i] = newDecoy(random, fragments, i, gapCount);
+        }
+        shuffle(fragments, random);
+        return new StrandBoard(gaps, fragments);
+    }
+
+    private static int newGroup(Random random, int[] taken, int count) {
+        int group = random.nextInt(GROUP_COUNT);
+        while (contains(taken, count, group)) {
+            group = random.nextInt(GROUP_COUNT);
+        }
+        return group;
+    }
+
+    private static int newDecoy(Random random, int[] taken, int count, int gapCount) {
+        int decoy = taken[0];
+        while (contains(taken, count, decoy)) {
+            int change = 1 + random.nextInt(BASE_MASK);
+            int place = random.nextInt(BASES) * BITS_PER_BASE;
+            decoy = taken[random.nextInt(gapCount)] ^ change << place;
+        }
+        return decoy;
+    }
+
+    private static boolean contains(int[] groups, int count, int group) {
+        for (int i = 0; i < count; i++) {
+            if (groups[i] == group) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void shuffle(int[] groups, Random random) {
+        for (int i = groups.length - 1; i > 0; i--) {
+            int other = random.nextInt(i + 1);
+            int held = groups[i];
+            groups[i] = groups[other];
+            groups[other] = held;
+        }
+    }
+
+    /**
+     * Returns the group that pairs with a group, base by base.
+     *
+     * @param group four bases
+     */
+    public static int partner(int group) {
+        return ~group & GROUP_MASK;
+    }
+
+    /**
+     * Returns one base of a group: 0 = A, 1 = C, 2 = G, 3 = T.
+     *
+     * @param group four bases
+     * @param index the place of the base, 0 to 3
+     */
+    public static int baseAt(int group, int index) {
+        return group >> index * BITS_PER_BASE & BASE_MASK;
+    }
+
+    /** Returns the number of gaps. */
+    public int gapCount() {
+        return gaps.length;
+    }
+
+    /** Returns the number of fragments, the decoys included. */
+    public int fragmentCount() {
+        return fragments.length;
+    }
+
+    /**
+     * Returns the four bases that the strand shows at a gap.
+     *
+     * @param gap the index of the gap
+     */
+    public int gapBases(int gap) {
+        return gaps[gap];
+    }
+
+    /**
+     * Returns the four bases of a fragment.
+     *
+     * @param fragment the index of the fragment
+     */
+    public int fragmentBases(int fragment) {
+        return fragments[fragment];
+    }
+
+    /**
+     * Returns true when the fragment pairs with every base of the gap. A gap or a fragment that the
+     * board does not have fits nothing, so an index from a packet needs no check of its own.
+     *
+     * @param gap the index of the gap
+     * @param fragment the index of the fragment
+     */
+    public boolean fits(int gap, int fragment) {
+        return gap >= 0
+                && gap < gaps.length
+                && fragment >= 0
+                && fragment < fragments.length
+                && partner(gaps[gap]) == fragments[fragment];
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/sequencer/strand/StrandProgress.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+/**
+ * What the player has done on a {@link StrandBoard}. One bit per gap, the first gap lowest.
+ *
+ * @param filled the gaps that hold their fragment
+ * @param missed the gaps that a wrong fragment was tried in
+ */
+public record StrandProgress(int filled, int missed) {
+    /** Nothing tried. */
+    public static final StrandProgress NONE = new StrandProgress(0, 0);
+
+    /**
+     * Returns the progress after the player puts a fragment into a gap. A wrong fragment springs
+     * back and marks the gap as missed. A gap that is filled or not on the board changes nothing:
+     * the same object comes back.
+     *
+     * @param board the board
+     * @param gap the index of the gap, from a packet and not checked
+     * @param fragment the index of the fragment, from a packet and not checked
+     */
+    public StrandProgress place(StrandBoard board, int gap, int fragment) {
+        boolean unknown =
+                gap < 0
+                        || gap >= board.gapCount()
+                        || fragment < 0
+                        || fragment >= board.fragmentCount();
+        if (unknown || isFilled(gap)) {
+            return this;
+        }
+        int bit = 1 << gap;
+        if (board.fits(gap, fragment)) {
+            return new StrandProgress(filled | bit, missed);
+        }
+        return (missed & bit) != 0 ? this : new StrandProgress(filled, missed | bit);
+    }
+
+    /**
+     * Returns true when the gap holds its fragment.
+     *
+     * @param gap the index of the gap, 0 to 4
+     */
+    public boolean isFilled(int gap) {
+        return (filled >> gap & 1) != 0;
+    }
+
+    /** Returns how many gaps the player filled with no wrong try before. */
+    public int firstTries() {
+        return Integer.bitCount(filled & ~missed);
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/sequencer/strand/StrandCheckRule.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+/** How many gaps a genome has, and what a good strand check gives. */
+public final class StrandCheckRule {
+    /** The donor share in percent that makes one gap. */
+    public static final double SHARE_PER_GAP = 10.0;
+
+    /** The default of {@code editing.strand_check.max_cut}. */
+    public static final double DEFAULT_MAX_CUT = 0.25;
+
+    private StrandCheckRule() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Returns the gaps of a genome: one for each started 10 % of donor DNA, at most five. A pure
+     * animal has none, so its synthesis has no strand check.
+     *
+     * @param donorSharePercent the share of all donors together, in percent
+     */
+    public static int gaps(double donorSharePercent) {
+        if (!(donorSharePercent > 0.0)) {
+            return 0;
+        }
+        double gaps = Math.ceil(donorSharePercent / SHARE_PER_GAP);
+        return (int) Math.min(gaps, StrandBoard.MAX_GAPS);
+    }
+
+    /**
+     * Returns how good a check was, from 0 to 1: the gaps filled at the first try ÷ all gaps. A gap
+     * that is still open counts as not filled, so a half-done check gives its part.
+     *
+     * @param firstTries the gaps filled at the first try
+     * @param gapCount all gaps of the board; 0 gives 0
+     */
+    public static double score(int firstTries, int gapCount) {
+        return gapCount < 1 ? 0.0 : Math.clamp((double) firstTries / gapCount, 0.0, 1.0);
+    }
+
+    /**
+     * Returns the incubation failure chance after the check. The check never adds risk.
+     *
+     * @param failureChance the chance from the genome risk, 0 to 1
+     * @param score the score of the check, 0 to 1
+     * @param maxCut the part of the chance that a full score takes away, 0 to 1
+     */
+    public static double failureChance(double failureChance, double score, double maxCut) {
+        double cut = Math.clamp(score, 0.0, 1.0) * Math.clamp(maxCut, 0.0, 1.0);
+        return failureChance * (1.0 - cut);
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/sequencer/strand/StrandRun.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+
+/**
+ * The strand check of one synthesis run, as the Sequencer saves and syncs it: what makes the board,
+ * and what the player has done. A check of an older layout, or with a gap count that no board has,
+ * reads as {@link #NONE}: the player loses an unfinished check, never the run.
+ *
+ * @param layout the layout version of the board maker that the check was started with
+ * @param seed the seed of the board
+ * @param gaps the gaps of the board; 0 for no check
+ * @param progress what the player has done
+ */
+public record StrandRun(int layout, long seed, int gaps, StrandProgress progress) {
+    /** The layout version of {@link StrandBoard#of}. Raise it when a seed gives another board. */
+    public static final int LAYOUT = 1;
+
+    /** No check: a pure genome, or the switch is off. */
+    public static final StrandRun NONE = new StrandRun(LAYOUT, 0L, 0, StrandProgress.NONE);
+
+    /** The save form. */
+    public static final Codec<StrandRun> CODEC =
+            RecordCodecBuilder.<StrandRun>create(
+                            instance ->
+                                    instance.group(
+                                                    Codec.INT
+                                                            .optionalFieldOf("layout", 0)
+                                                            .forGetter(StrandRun::layout),
+                                                    Codec.LONG
+                                                            .optionalFieldOf("seed", 0L)
+                                                            .forGetter(StrandRun::seed),
+                                                    Codec.INT
+                                                            .optionalFieldOf("gaps", 0)
+                                                            .forGetter(StrandRun::gaps),
+                                                    Codec.INT
+                                                            .optionalFieldOf("filled", 0)
+                                                            .forGetter(StrandRun::filled),
+                                                    Codec.INT
+                                                            .optionalFieldOf("missed", 0)
+                                                            .forGetter(StrandRun::missed))
+                                            .apply(instance, StrandRun::of))
+                    .xmap(StrandRun::orNone, run -> run);
+
+    /** The network form, for the player who has the Sequencer open. */
+    public static final StreamCodec<ByteBuf, StrandRun> STREAM_CODEC =
+            StreamCodec.composite(
+                            ByteBufCodecs.VAR_INT,
+                            StrandRun::layout,
+                            ByteBufCodecs.VAR_LONG,
+                            StrandRun::seed,
+                            ByteBufCodecs.VAR_INT,
+                            StrandRun::gaps,
+                            ByteBufCodecs.VAR_INT,
+                            StrandRun::filled,
+                            ByteBufCodecs.VAR_INT,
+                            StrandRun::missed,
+                            StrandRun::of)
+                    .map(StrandRun::orNone, run -> run);
+
+    /**
+     * Returns the check of a new run.
+     *
+     * @param seed any seed, one for each run
+     * @param donorSharePercent the share of all donors of the genome, in percent
+     */
+    public static StrandRun begin(long seed, double donorSharePercent) {
+        int gaps = StrandCheckRule.gaps(donorSharePercent);
+        return gaps == 0 ? NONE : new StrandRun(LAYOUT, seed, gaps, StrandProgress.NONE);
+    }
+
+    private static StrandRun of(int layout, long seed, int gaps, int filled, int missed) {
+        return new StrandRun(layout, seed, gaps, new StrandProgress(filled, missed));
+    }
+
+    private int filled() {
+        return progress.filled();
+    }
+
+    private int missed() {
+        return progress.missed();
+    }
+
+    private StrandRun orNone() {
+        boolean known = layout == LAYOUT && gaps >= 1 && gaps <= StrandBoard.MAX_GAPS;
+        return known ? this : NONE;
+    }
+
+    /** Returns true when the run has a board. */
+    public boolean hasBoard() {
+        return gaps > 0;
+    }
+
+    /**
+     * Makes the board. The screen keeps it while it shows this run.
+     *
+     * @throws IllegalArgumentException if there is no board ({@link #hasBoard})
+     */
+    public StrandBoard board() {
+        return StrandBoard.of(seed, gaps);
+    }
+
+    /**
+     * Returns the check after a move of the player; the same object when the move changes nothing.
+     *
+     * @param gap the index of the gap, from a packet and not checked
+     * @param fragment the index of the fragment, from a packet and not checked
+     */
+    public StrandRun place(int gap, int fragment) {
+        if (!hasBoard()) {
+            return this;
+        }
+        StrandProgress next = progress.place(board(), gap, fragment);
+        return next == progress ? this : new StrandRun(layout, seed, gaps, next);
+    }
+
+    /** Returns how good the check is now, 0 to 1. The finished genome keeps this number. */
+    public double score() {
+        return StrandCheckRule.score(progress.firstTries(), gaps);
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/sequencer/strand/StrandHost.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+/** A machine whose synthesis run has a strand check: the Sequencer. */
+public interface StrandHost {
+    /**
+     * Puts a fragment into a gap of the check that runs now. Does nothing with no run, with no
+     * board and for a gap or a fragment that the board does not have. Server thread only.
+     *
+     * @param gap the index of the gap, from a packet and not checked
+     * @param fragment the index of the fragment, from a packet and not checked
+     */
+    void placeFragment(int gap, int fragment);
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/network/c2s/StrandMovePayload.java
+package net.dumbcode.projectnublar.network.c2s;
+
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.sequencer.strand.StrandHost;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+/**
+ * Client-to-server: the player puts a fragment into a gap of the strand check. The packet says only
+ * what the player moved; the server knows the board and decides whether it fits. Field order on the
+ * wire: the menu id, the gap and the fragment, each a var-int.
+ *
+ * @param containerId the id of the menu that the player has open
+ * @param gap the index of the gap; the server ignores one that the board does not have
+ * @param fragment the index of the fragment; the server ignores one that the board does not have
+ */
+public record StrandMovePayload(int containerId, int gap, int fragment)
+        implements CustomPacketPayload {
+    /** The payload id's path, for the log. */
+    private static final String ID = "strand_move";
+
+    /** The payload id, {@code projectnublar:strand_move}. */
+    public static final Type<StrandMovePayload> TYPE = new Type<>(Constants.modLoc(ID));
+
+    /** The menu id, the gap, then the fragment. */
+    public static final StreamCodec<RegistryFriendlyByteBuf, StrandMovePayload> STREAM_CODEC =
+            StreamCodec.composite(
+                    ByteBufCodecs.VAR_INT,
+                    StrandMovePayload::containerId,
+                    ByteBufCodecs.VAR_INT,
+                    StrandMovePayload::gap,
+                    ByteBufCodecs.VAR_INT,
+                    StrandMovePayload::fragment,
+                    StrandMovePayload::new);
+
+    @Override
+    public Type<StrandMovePayload> type() {
+        return TYPE;
+    }
+
+    /**
+     * Makes the move on the server thread (the loader adapter enqueues it), when the sender has the
+     * Sequencer menu with this id open.
+     *
+     * @param sender the player who sent the payload
+     */
+    public void handle(ServerPlayer sender) {
+        SequencerBlockEntity sequencer =
+                SequencerPayloadChecks.openSequencer(
+                        sender, ID, containerId, menu -> menu.containerId == containerId);
+        BlockEntity machine = sequencer;
+        if (machine instanceof StrandHost host) {
+            host.placeFragment(gap, fragment);
+        }
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/sequencer/strand/StrandBoardTest.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+/** The board of the strand check: one answer per gap, and the same board on both sides. */
+class StrandBoardTest {
+    private static final int SEEDS = 2_000;
+
+    @Test
+    void eachGapHasExactlyOneFragmentThatFits() {
+        for (int seed = 0; seed < SEEDS; seed++) {
+            StrandBoard board = StrandBoard.of(seed, 1 + seed % StrandBoard.MAX_GAPS);
+            for (int gap = 0; gap < board.gapCount(); gap++) {
+                assertEquals(1, fitting(board, gap), "seed " + seed + ", gap " + gap);
+            }
+        }
+    }
+
+    @Test
+    void theRightFragmentPairsAWithTAndCWithG() {
+        StrandBoard board = StrandBoard.of(7L, 3);
+        for (int fragment = 0; fragment < board.fragmentCount(); fragment++) {
+            if (!board.fits(0, fragment)) {
+                continue;
+            }
+            for (int i = 0; i < StrandBoard.BASES; i++) {
+                int shown = StrandBoard.baseAt(board.gapBases(0), i);
+                assertEquals(3 - shown, StrandBoard.baseAt(board.fragmentBases(fragment), i));
+            }
+        }
+    }
+
+    @Test
+    void aBoardHasTwoMoreFragmentsThanGaps() {
+        StrandBoard board = StrandBoard.of(1L, 4);
+        assertEquals(4, board.gapCount());
+        assertEquals(6, board.fragmentCount());
+    }
+
+    @Test
+    void theSameSeedGivesTheSameBoard() {
+        StrandBoard server = StrandBoard.of(-99L, 5);
+        StrandBoard client = StrandBoard.of(-99L, 5);
+        for (int i = 0; i < server.fragmentCount(); i++) {
+            assertEquals(server.fragmentBases(i), client.fragmentBases(i));
+        }
+    }
+
+    @Test
+    void anIndexOutsideTheBoardFitsNothing() {
+        StrandBoard board = StrandBoard.of(3L, 2);
+        assertFalse(board.fits(-1, 0));
+        assertFalse(board.fits(2, 0));
+        assertFalse(board.fits(0, -1));
+        assertFalse(board.fits(0, Integer.MAX_VALUE));
+    }
+
+    @Test
+    void aGapCountOutsideOneToFiveThrows() {
+        assertThrows(IllegalArgumentException.class, () -> StrandBoard.of(0L, 0));
+        assertThrows(IllegalArgumentException.class, () -> StrandBoard.of(0L, 6));
+    }
+
+    private static int fitting(StrandBoard board, int gap) {
+        int count = 0;
+        for (int fragment = 0; fragment < board.fragmentCount(); fragment++) {
+            if (board.fits(gap, fragment)) {
+                count++;
+            }
+        }
+        return count;
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/sequencer/strand/StrandProgressTest.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/** What a move on the strand check changes. */
+class StrandProgressTest {
+    private static final StrandBoard BOARD = StrandBoard.of(42L, 3);
+
+    @Test
+    void theRightFragmentFillsItsGapAndCountsAsAFirstTry() {
+        StrandProgress after = StrandProgress.NONE.place(BOARD, 1, fragmentFor(1, true));
+        assertTrue(after.isFilled(1));
+        assertFalse(after.isFilled(0));
+        assertEquals(1, after.firstTries());
+    }
+
+    @Test
+    void aGapThatWasMissedOnceStillFillsButIsNoFirstTry() {
+        StrandProgress missed = StrandProgress.NONE.place(BOARD, 1, fragmentFor(1, false));
+        assertFalse(missed.isFilled(1));
+        StrandProgress after = missed.place(BOARD, 1, fragmentFor(1, true));
+        assertTrue(after.isFilled(1));
+        assertEquals(0, after.firstTries());
+    }
+
+    @Test
+    void aFilledGapTakesNoOtherFragment() {
+        StrandProgress filled = StrandProgress.NONE.place(BOARD, 0, fragmentFor(0, true));
+        assertSame(filled, filled.place(BOARD, 0, fragmentFor(0, false)));
+    }
+
+    @Test
+    void aMoveOutsideTheBoardChangesNothing() {
+        assertSame(StrandProgress.NONE, StrandProgress.NONE.place(BOARD, 3, 0));
+        assertSame(StrandProgress.NONE, StrandProgress.NONE.place(BOARD, -1, 0));
+        assertSame(StrandProgress.NONE, StrandProgress.NONE.place(BOARD, 0, 99));
+    }
+
+    private static int fragmentFor(int gap, boolean right) {
+        for (int fragment = 0; fragment < BOARD.fragmentCount(); fragment++) {
+            if (BOARD.fits(gap, fragment) == right) {
+                return fragment;
+            }
+        }
+        throw new AssertionError("no such fragment");
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/sequencer/strand/StrandCheckRuleTest.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+/** The gaps of a genome and what a good strand check gives. */
+class StrandCheckRuleTest {
+    private static final double CLOSE = 1.0E-9;
+
+    @Test
+    void aPureAnimalHasNoGaps() {
+        assertEquals(0, StrandCheckRule.gaps(0.0));
+        assertEquals(0, StrandCheckRule.gaps(-5.0));
+        assertEquals(0, StrandCheckRule.gaps(Double.NaN));
+    }
+
+    @Test
+    void eachStartedTenPercentIsAGapUpToFive() {
+        assertEquals(1, StrandCheckRule.gaps(0.5));
+        assertEquals(1, StrandCheckRule.gaps(10.0));
+        assertEquals(4, StrandCheckRule.gaps(40.0));
+        assertEquals(5, StrandCheckRule.gaps(50.0));
+        assertEquals(5, StrandCheckRule.gaps(90.0));
+    }
+
+    /** 40 % donor DNA has a failure chance of 16 %. */
+    @Test
+    void aPerfectCheckTakesAQuarterOfTheFailureChance() {
+        double maxCut = StrandCheckRule.DEFAULT_MAX_CUT;
+        assertEquals(0.12, StrandCheckRule.failureChance(0.16, 1.0, maxCut), CLOSE);
+        assertEquals(0.14, StrandCheckRule.failureChance(0.16, 0.5, maxCut), CLOSE);
+        assertEquals(0.16, StrandCheckRule.failureChance(0.16, 0.0, maxCut), CLOSE);
+    }
+
+    @Test
+    void aHalfDoneCheckGivesItsPart() {
+        assertEquals(0.5, StrandCheckRule.score(2, 4), CLOSE);
+        assertEquals(0.0, StrandCheckRule.score(0, 0), CLOSE);
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/sequencer/strand/StrandRunTest.java
+package net.dumbcode.projectnublar.sequencer.strand;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import org.junit.jupiter.api.Test;
+
+/** The saved and synced strand check of a synthesis run. */
+class StrandRunTest {
+
+    @Test
+    void aSavedCheckComesBackWithItsProgress() {
+        StrandRun run = StrandRun.begin(1234L, 35.0).place(0, 0).place(0, 1).place(1, 2);
+        assertTrue(run.progress().filled() != 0 || run.progress().missed() != 0);
+        JsonElement saved = StrandRun.CODEC.encodeStart(JsonOps.INSTANCE, run).getOrThrow();
+        assertEquals(run, StrandRun.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
+    }
+
+    @Test
+    void theClientGetsTheSameCheck() {
+        StrandRun run = StrandRun.begin(-7L, 50.0).place(2, 1);
+        ByteBuf wire = Unpooled.buffer();
+        StrandRun.STREAM_CODEC.encode(wire, run);
+        assertEquals(run, StrandRun.STREAM_CODEC.decode(wire));
+    }
+
+    @Test
+    void aCheckOfAnotherLayoutReadsAsNone() {
+        JsonElement saved =
+                StrandRun.CODEC
+                        .encodeStart(JsonOps.INSTANCE, StrandRun.begin(5L, 20.0))
+                        .getOrThrow();
+        JsonObject old = saved.getAsJsonObject();
+        old.addProperty("layout", StrandRun.LAYOUT + 1);
+        assertEquals(StrandRun.NONE, StrandRun.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow());
+    }
+
+    @Test
+    void aBrokenGapCountReadsAsNone() {
+        JsonObject broken = new JsonObject();
+        broken.addProperty("layout", StrandRun.LAYOUT);
+        broken.addProperty("gaps", 4_000);
+        assertEquals(StrandRun.NONE, StrandRun.CODEC.parse(JsonOps.INSTANCE, broken).getOrThrow());
+    }
+
+    @Test
+    void aPureGenomeHasNoBoardAndTakesNoMove() {
+        StrandRun none = StrandRun.begin(9L, 0.0);
+        assertFalse(none.hasBoard());
+        assertSame(none, none.place(0, 0));
+        assertEquals(0.0, none.score(), 0.0);
+    }
+}
+```
+
+
+**Where it is called**
+
+```text
+NublarPayloads.java, beside the ColourButtonPayload entry (:87)
+    new Entry<>(StrandMovePayload.TYPE, StrandMovePayload.STREAM_CODEC, StrandMovePayload::handle)
+
+SequencerBlockEntity.java (:94)
+    public final class SequencerBlockEntity extends MachineBlockEntity implements StrandHost
+    placeFragment: strand = strand.place(gap, fragment); when it is a new object: setChanged and send
+
+SynthesisTask.java
+    begin(genome):  strand = StrandRun.begin(random.nextLong(), genome.donorSharePercent())
+    cancel():       strand = StrandRun.NONE
+    finish():       genome = genome.withStrandCheck(strand.score()) before SyringeItem.dinoEmbryo
+    save/load:      StrandRun.CODEC beside RUN_GENOME_TAG
+
+DinoData.eggValues (:725), after failure = GenomeRisk.evaluate(...).failureChance()
+    failure = StrandCheckRule.failureChance(failure, editFields.strandCheck(), maxCut)
+```
+
+**Tests in game:** a 40 % donor genome with a full score has a failure chance of 12 % in the egg tooltip and in the Incubator. A reload in the middle of a check keeps the filled gaps. A closed menu or another player's menu id changes nothing.
+
+**Lead decision:** may the lab, which is 1:1 with the video, get this optional view? Recommended: yes, after the Beta lab is accepted, with a mock-up in the Sequencer's own style first, and at most 25 % less failure.
+
+---
+
+## C2: The dart works like a drug
+
+**What the player sees**
+
+- The dart hits and the raptor runs on. After about a second it slows, sways and falls asleep.
+- A Tyrannosaurus takes three darts. After two it is clearly slower (82 % of its speed) but still dangerous. The third puts it down about two seconds later.
+- Wait too long between darts and the drug wears off. The player sees it: the animal walks normally again.
+- One spare dart is safe. The next one makes the animal lose health.
+
+**Why it beats the plan:** F4.5 says only that points above a threshold put the animal to sleep, and leaves the threshold and the sleep time open (BL 10669-10671). This fills both, and gives the player the tense seconds between the shot and the fall. **Package:** F4.5. **Rows:** LC117, LC118, LC222, LC265, LC268, LA11.
+
+**Numbers.** They come from `reports/Gun design spec for F4.7.md` part 6.1, which is PROPOSED and not decided. New here: the slow start of each dart and the speed that falls in a line.
+
+| | Velociraptor | Tyrannosaurus | Brachiosaurus |
+|---|---|---|---|
+| Darts to sleep | 1 | 3 | 11 |
+| Time from the last dart to the fall | 1 to 1.5 s | 2 to 2.5 s | up to 3 s |
+| Sleep in the open | 3 min | 5 min | 5 min |
+
+**Formula**
+
+- Need = 4.5 × √(mass in kg now). A dart is 100 points.
+- A dart has given (time ÷ absorb time)³ of its points: 1/8 at half time. Absorb time = 20 ticks + need ÷ 10, at most 60.
+- From 6 s after the last dart, 2 % of the need wears off each second.
+- Speed: 1 up to half the need, then in a line to 0.6 at the need.
+- Danger line: the darts that it needs plus one, or 1.3 × need when that is more. Above it: 1 % of maximum health each second.
+
+**State:** one immutable `Sedation` per animal, saved. It holds game times and no countdown, so it changes only at a hit, at the fall and at waking. **Synced:** the drowsy stage (0 to 4) and `sleepUntil`, on change only.
+
+**Update:** the server calls `advanced` every 5 ticks, only while `isEmpty()` is false. **Cost at 100 animals:** one test per animal; a few multiplications for each darted one.
+
+**Config:** `cages.sleep.need_per_root_kg` 4.5, `cages.sleep.drain_percent` 2, `cages.sleep.rest_ticks` 120, `cages.tranquilised_ticks` 3,600 light and 6,000 heavy (from 1,000 kg, guess). The constants in `SedationRules` are their defaults.
+
+**Look, with no new clip:** asleep uses the `sleep` clip where it exists and else `rest`. All six species have `rest` in their clip files. The sway is a slow roll of the whole drawn body of up to 3° (guess), scaled by the drowsy stage.
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/sedation/SedationRules.java
+package net.dumbcode.projectnublar.entity.dinosaur.sedation;
+
+/**
+ * The sleep numbers of one animal at its size now. A dart is 100 points.
+ *
+ * @param need the points that put the animal to sleep
+ * @param absorbTicks the ticks until the body has taken in one whole dart
+ * @param sleepTicks the time asleep in the open that one full need gives
+ */
+public record SedationRules(double need, int absorbTicks, int sleepTicks) {
+    /** The points of one dart. */
+    public static final double DART_POINTS = 100.0;
+
+    /** The time after the last dart before the drug starts to wear off, in ticks. */
+    public static final int REST_TICKS = 120;
+
+    /** The part of the need that wears off in a second. */
+    public static final double DRAIN_PER_SECOND = 0.02;
+
+    /** The part of the need at which the animal gets drowsy. */
+    public static final double DROWSY_AT = 0.5;
+
+    /** The part of its speed that an animal has left just before it falls. */
+    public static final double SLOWEST = 0.6;
+
+    private static final double NEED_PER_ROOT_KG = 4.5;
+    private static final int LEAST_ABSORB_TICKS = 20;
+    private static final int MOST_ABSORB_TICKS = 60;
+    private static final double NEED_PER_ABSORB_TICK = 10.0;
+    private static final double HEAVY_KG = 1_000.0;
+    private static final int LIGHT_SLEEP_TICKS = 3_600;
+    private static final int HEAVY_SLEEP_TICKS = 6_000;
+    private static final double DANGER_FACTOR = 1.3;
+    private static final int TICKS_PER_SECOND = 20;
+
+    /**
+     * Checks the numbers.
+     *
+     * @throws IllegalArgumentException if a number is not above 0
+     */
+    public SedationRules {
+        if (!(need > 0.0) || absorbTicks < 1 || sleepTicks < 1) {
+            throw new IllegalArgumentException(
+                    "not above 0: " + need + ", " + absorbTicks + ", " + sleepTicks);
+        }
+    }
+
+    /**
+     * Returns the numbers for a body mass: a heavier animal needs more, falls later and sleeps
+     * longer. A young animal uses its own mass.
+     *
+     * @param massKg the mass of the animal now, above 0
+     */
+    public static SedationRules forMass(double massKg) {
+        double need = NEED_PER_ROOT_KG * Math.sqrt(massKg);
+        int absorb = LEAST_ABSORB_TICKS + (int) Math.round(need / NEED_PER_ABSORB_TICK);
+        return new SedationRules(
+                need,
+                Math.min(absorb, MOST_ABSORB_TICKS),
+                massKg < HEAVY_KG ? LIGHT_SLEEP_TICKS : HEAVY_SLEEP_TICKS);
+    }
+
+    /**
+     * Returns the points above which the drug harms the animal: the darts that it needs and one
+     * spare, or 1.3 times the need when that is more.
+     */
+    public double dangerLine() {
+        double dartsAndSpare = (Math.ceil(need / DART_POINTS) + 1.0) * DART_POINTS;
+        return Math.max(dartsAndSpare, need * DANGER_FACTOR);
+    }
+
+    /** Returns the points that wear off in a tick. */
+    double drainPerTick() {
+        return need * DRAIN_PER_SECOND / TICKS_PER_SECOND;
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/sedation/Sedation.java
+package net.dumbcode.projectnublar.entity.dinosaur.sedation;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The sleep drug in one animal. A dart does not act at once: the body takes it in slowly at first
+ * and fast at the end, so the animal runs on, slows, and then falls. After a rest the drug wears
+ * off. The state holds game times and no countdown, so it changes only when a dart hits or the
+ * animal falls asleep or wakes, and it goes on by itself through a save.
+ *
+ * <p>Immutable. {@link #NONE} is an animal with no drug.
+ *
+ * @param settled the points that the body has taken in from older darts, at {@code settledAt}
+ * @param settledAt the game time of {@code settled}
+ * @param lastDartAt the game time of the last dart
+ * @param arriving the darts that the body still takes in, oldest first
+ * @param sleepUntil the game time when the animal wakes; {@link #AWAKE} while it is awake
+ */
+public record Sedation(
+        double settled, long settledAt, long lastDartAt, List<Dose> arriving, long sleepUntil) {
+    /** The value of {@code sleepUntil} for an animal that is awake. */
+    public static final long AWAKE = Long.MIN_VALUE;
+
+    /** No drug. */
+    public static final Sedation NONE = new Sedation(0.0, 0L, 0L, List.of(), AWAKE);
+
+    /** The most darts that arrive at one time; of more, the oldest counts as taken in. */
+    public static final int MOST_ARRIVING = 16;
+
+    /** The most sleep that more darts give, as a multiple of one sleep time. */
+    private static final int MOST_SLEEP_TIMES = 2;
+
+    /** Copies the list. */
+    public Sedation {
+        arriving = List.copyOf(arriving);
+    }
+
+    /**
+     * One dart that the body takes in.
+     *
+     * @param points the points of the dart
+     * @param hitAt the game time of the hit
+     */
+    public record Dose(double points, long hitAt) {
+        /**
+         * Returns the points taken in so far. The share is the cube of the part of the time that
+         * has gone: 1/8 at half time, all of it at the end.
+         */
+        double takenIn(long gameTime, int absorbTicks) {
+            double part = Math.clamp((double) (gameTime - hitAt) / absorbTicks, 0.0, 1.0);
+            return points * part * part * part;
+        }
+
+        private boolean isTakenIn(long gameTime, int absorbTicks) {
+            return gameTime - hitAt >= absorbTicks;
+        }
+    }
+
+    /**
+     * Returns the points that work in the animal now.
+     *
+     * @param rules the sleep numbers of the animal
+     * @param gameTime the game time now
+     */
+    public double level(SedationRules rules, long gameTime) {
+        double points = settled;
+        for (Dose dose : arriving) {
+            points += dose.takenIn(gameTime, rules.absorbTicks());
+        }
+        long drainFrom = Math.max(settledAt, lastDartAt + SedationRules.REST_TICKS);
+        long drained = Math.max(0L, gameTime - drainFrom);
+        return Math.max(0.0, points - drained * rules.drainPerTick());
+    }
+
+    /**
+     * Returns the state after a dart hits. A dart in a sleeping animal also adds sleep time by its
+     * share of the need, up to two whole sleep times from now.
+     *
+     * @param points the points of the dart, above 0
+     * @param rules the sleep numbers of the animal
+     * @param gameTime the game time now
+     */
+    public Sedation withDart(double points, SedationRules rules, long gameTime) {
+        double base = settled;
+        List<Dose> stillArriving = new ArrayList<>();
+        if (gameTime > lastDartAt + SedationRules.REST_TICKS) {
+            // The rest is longer than any dart takes, so nothing arrives any more.
+            base = level(rules, gameTime);
+        } else {
+            for (Dose dose : arriving) {
+                if (dose.isTakenIn(gameTime, rules.absorbTicks())) {
+                    base += dose.points();
+                } else {
+                    stillArriving.add(dose);
+                }
+            }
+        }
+        if (stillArriving.size() == MOST_ARRIVING) {
+            base += stillArriving.removeFirst().points();
+        }
+        stillArriving.add(new Dose(points, gameTime));
+        long until = sleepUntil;
+        if (isAsleep(gameTime)) {
+            long more = Math.round(rules.sleepTicks() * points / rules.need());
+            until = Math.min(until + more, gameTime + (long) MOST_SLEEP_TIMES * rules.sleepTicks());
+        }
+        return new Sedation(base, gameTime, gameTime, stillArriving, until);
+    }
+
+    /**
+     * Returns the state after the changes that time brings: the animal falls asleep when the level
+     * reaches its need, and the drug is gone when the animal wakes or the level is at 0. The same
+     * object comes back when nothing changes. Call it every few ticks while the animal has a drug.
+     *
+     * @param rules the sleep numbers of the animal
+     * @param gameTime the game time now
+     */
+    public Sedation advanced(SedationRules rules, long gameTime) {
+        if (isEmpty()) {
+            return this;
+        }
+        if (sleepUntil != AWAKE) {
+            return gameTime < sleepUntil ? this : NONE;
+        }
+        double level = level(rules, gameTime);
+        if (level >= rules.need()) {
+            long until = gameTime + rules.sleepTicks();
+            return new Sedation(settled, settledAt, lastDartAt, arriving, until);
+        }
+        boolean wornOff = level <= 0.0 && gameTime > lastDartAt + SedationRules.REST_TICKS;
+        return wornOff ? NONE : this;
+    }
+
+    /** Returns true for an animal with no drug. */
+    public boolean isEmpty() {
+        return settled == 0.0 && arriving.isEmpty() && sleepUntil == AWAKE;
+    }
+
+    /**
+     * Returns true while the animal sleeps from the drug.
+     *
+     * @param gameTime the game time now
+     */
+    public boolean isAsleep(long gameTime) {
+        return sleepUntil != AWAKE && gameTime < sleepUntil;
+    }
+
+    /**
+     * Returns true while the animal sleeps or would only wake by {@link #advanced}. A shut cage uses
+     * this one: there the state stands still, so the animal sleeps until the door opens.
+     */
+    public boolean isHeldAsleep() {
+        return sleepUntil != AWAKE;
+    }
+
+    /**
+     * Returns the part of its speed that the animal has: 1 until it is drowsy at half its need,
+     * then in a line down to 0.6 at its need, and 0 asleep.
+     *
+     * @param rules the sleep numbers of the animal
+     * @param gameTime the game time now
+     */
+    public double speedFactor(SedationRules rules, long gameTime) {
+        if (isAsleep(gameTime)) {
+            return 0.0;
+        }
+        double part = level(rules, gameTime) / rules.need();
+        double drowsy = (part - SedationRules.DROWSY_AT) / (1.0 - SedationRules.DROWSY_AT);
+        return 1.0 - (1.0 - SedationRules.SLOWEST) * Math.clamp(drowsy, 0.0, 1.0);
+    }
+
+    /**
+     * Returns true while the animal has more than its body can take: then it loses health.
+     *
+     * @param rules the sleep numbers of the animal
+     * @param gameTime the game time now
+     */
+    public boolean isInDanger(SedationRules rules, long gameTime) {
+        return level(rules, gameTime) > rules.dangerLine();
+    }
+}
+```
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/sedation/SedationCodec.java
+package net.dumbcode.projectnublar.entity.dinosaur.sedation;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+/** The save form of the sleep drug in an animal. Each key is optional, so an old save loads. */
+public final class SedationCodec {
+    private static final Codec<Sedation.Dose> DOSE =
+            RecordCodecBuilder.create(
+                    instance ->
+                            instance.group(
+                                            Codec.DOUBLE
+                                                    .fieldOf("points")
+                                                    .forGetter(Sedation.Dose::points),
+                                            Codec.LONG
+                                                    .fieldOf("hit_at")
+                                                    .forGetter(Sedation.Dose::hitAt))
+                                    .apply(instance, Sedation.Dose::new));
+
+    /** The codec of an animal's sleep state. */
+    public static final Codec<Sedation> CODEC =
+            RecordCodecBuilder.create(
+                    instance ->
+                            instance.group(
+                                            Codec.DOUBLE
+                                                    .optionalFieldOf("settled", 0.0)
+                                                    .forGetter(Sedation::settled),
+                                            Codec.LONG
+                                                    .optionalFieldOf("settled_at", 0L)
+                                                    .forGetter(Sedation::settledAt),
+                                            Codec.LONG
+                                                    .optionalFieldOf("last_dart_at", 0L)
+                                                    .forGetter(Sedation::lastDartAt),
+                                            DOSE.sizeLimitedListOf(Sedation.MOST_ARRIVING)
+                                                    .optionalFieldOf(
+                                                            "arriving", Sedation.NONE.arriving())
+                                                    .forGetter(Sedation::arriving),
+                                            Codec.LONG
+                                                    .optionalFieldOf(
+                                                            "sleep_until", Sedation.AWAKE)
+                                                    .forGetter(Sedation::sleepUntil))
+                                    .apply(instance, Sedation::new));
+
+    private SedationCodec() {
+        throw new AssertionError("No instances");
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/sedation/SedationTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.sedation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** How a dart works in an animal over time. */
+class SedationTest {
+    private static final double CLOSE = 1.0E-6;
+    private static final long HIT = 1_000L;
+
+    /** Needs 95 points, takes a dart in within 30 ticks. */
+    private static final SedationRules RAPTOR = new SedationRules(95.0, 30, 3_600);
+
+    /** Needs 278 points: three darts. */
+    private static final SedationRules REX = new SedationRules(278.0, 48, 6_000);
+
+    @Test
+    void aDartDoesLittleAtFirstAndAllOfItAtTheEnd() {
+        Sedation hit = Sedation.NONE.withDart(100.0, RAPTOR, HIT);
+        assertEquals(0.0, hit.level(RAPTOR, HIT), CLOSE);
+        assertEquals(12.5, hit.level(RAPTOR, HIT + 15), CLOSE);
+        assertEquals(100.0, hit.level(RAPTOR, HIT + 30), CLOSE);
+    }
+
+    @Test
+    void aRaptorRunsOnAndThenFallsAsleepFromOneDart() {
+        Sedation hit = Sedation.NONE.withDart(100.0, RAPTOR, HIT);
+        assertSame(hit, hit.advanced(RAPTOR, HIT + 20), "it still runs one second after the hit");
+        Sedation asleep = hit.advanced(RAPTOR, HIT + 30);
+        assertTrue(asleep.isAsleep(HIT + 30));
+        assertTrue(asleep.isAsleep(HIT + 30 + 3_599));
+        assertTrue(asleep.isHeldAsleep(), "in a shut cage no time wakes it");
+        assertSame(Sedation.NONE, asleep.advanced(RAPTOR, HIT + 30 + 3_600));
+    }
+
+    @Test
+    void twoDartsMakeATyrannosaurusDrowsyAndTheThirdPutsItDown() {
+        Sedation two = Sedation.NONE.withDart(100.0, REX, HIT).withDart(100.0, REX, HIT + 80);
+        long later = HIT + 80 + 48;
+        assertSame(two, two.advanced(REX, later));
+        double speed = two.speedFactor(REX, later);
+        assertTrue(speed > 0.6 && speed < 1.0, "slowed, not stopped: " + speed);
+        Sedation three = two.withDart(100.0, REX, later).advanced(REX, later + 48);
+        assertTrue(three.isAsleep(later + 48));
+        assertEquals(0.0, three.speedFactor(REX, later + 48), 0.0);
+    }
+
+    @Test
+    void theSpeedFallsInALineFromHalfTheNeed() {
+        Sedation half = new Sedation(139.0, HIT, HIT, List.of(), Sedation.AWAKE);
+        Sedation threeQuarters = new Sedation(208.5, HIT, HIT, List.of(), Sedation.AWAKE);
+        assertEquals(1.0, half.speedFactor(REX, HIT), CLOSE);
+        assertEquals(0.8, threeQuarters.speedFactor(REX, HIT), CLOSE);
+    }
+
+    /** 2 % of 278 points in a second, from 6 seconds after the last dart. */
+    @Test
+    void aDartWearsOffAfterSixSeconds() {
+        Sedation hit = Sedation.NONE.withDart(100.0, REX, HIT);
+        assertEquals(100.0, hit.level(REX, HIT + 120), CLOSE);
+        assertEquals(94.44, hit.level(REX, HIT + 140), CLOSE);
+        assertSame(Sedation.NONE, hit.advanced(REX, HIT + 120 + 360));
+    }
+
+    @Test
+    void aLateDartAddsToWhatIsLeft() {
+        Sedation late =
+                Sedation.NONE.withDart(100.0, REX, HIT).withDart(100.0, REX, HIT + 140);
+        assertEquals(94.44, late.level(REX, HIT + 140), CLOSE);
+        assertEquals(194.44, late.level(REX, HIT + 140 + 48), CLOSE);
+    }
+
+    @Test
+    void oneSpareDartIsSafeAndTheNextOneIsNot() {
+        Sedation two = Sedation.NONE.withDart(100.0, RAPTOR, HIT).withDart(100.0, RAPTOR, HIT);
+        assertEquals(200.0, RAPTOR.dangerLine(), CLOSE);
+        assertFalse(two.isInDanger(RAPTOR, HIT + 30));
+        assertTrue(two.withDart(100.0, RAPTOR, HIT + 1).isInDanger(RAPTOR, HIT + 31));
+    }
+
+    @Test
+    void aDartInASleepingAnimalAddsSleepUpToTwoSleepTimes() {
+        long fell = HIT + 30;
+        Sedation asleep = Sedation.NONE.withDart(100.0, RAPTOR, HIT).advanced(RAPTOR, fell);
+        Sedation more = asleep.withDart(47.5, RAPTOR, fell + 100);
+        assertEquals(fell + 3_600 + 1_800, more.sleepUntil());
+        Sedation most = more.withDart(100.0, RAPTOR, fell + 100);
+        assertEquals(fell + 100 + 7_200, most.sleepUntil());
+    }
+
+    @Test
+    void aStormOfDartsLosesNoPointAndKeepsAShortList() {
+        Sedation many = Sedation.NONE;
+        for (int i = 0; i < 40; i++) {
+            many = many.withDart(1.0, REX, HIT);
+        }
+        assertEquals(Sedation.MOST_ARRIVING, many.arriving().size());
+        assertEquals(40.0, many.level(REX, HIT + 48), CLOSE);
+    }
+
+    @Test
+    void aHeavierAnimalNeedsMoreAndFallsLater() {
+        SedationRules small = SedationRules.forMass(400.0);
+        SedationRules large = SedationRules.forMass(56_000.0);
+        assertEquals(90.0, small.need(), CLOSE);
+        assertEquals(29, small.absorbTicks());
+        assertEquals(3_600, small.sleepTicks());
+        assertEquals(1_064.9, large.need(), 0.1);
+        assertEquals(60, large.absorbTicks());
+        assertEquals(6_000, large.sleepTicks());
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/sedation/SedationCodecTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.sedation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
+import org.junit.jupiter.api.Test;
+
+/** The save of the sleep drug in an animal. */
+class SedationCodecTest {
+    private static final SedationRules RAPTOR = SedationRules.forMass(425.0);
+
+    @Test
+    void aSleepingAnimalSleepsOnAfterAReload() {
+        Sedation asleep = Sedation.NONE.withDart(100.0, RAPTOR, 500L).advanced(RAPTOR, 560L);
+        JsonElement saved =
+                SedationCodec.CODEC.encodeStart(JsonOps.INSTANCE, asleep).getOrThrow();
+        Sedation loaded = SedationCodec.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        assertEquals(asleep, loaded);
+        assertEquals(560L + 3_600L, loaded.sleepUntil());
+    }
+
+    @Test
+    void anAnimalOfAnOldSaveHasNoDrug() {
+        Sedation loaded =
+                SedationCodec.CODEC.parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
+        assertEquals(Sedation.NONE, loaded);
+    }
+}
+```
+
+
+**Where it is called**
+
+```text
+The dart's own hit (F4.5, audit 110: once per animal, also on a body part)
+    rules = SedationRules.forMass(BodyMass.currentKg(animal))
+    animal.setSedation(animal.sedation().withDart(SedationRules.DART_POINTS, rules, gameTime))
+
+Dinosaur server tick, every 5 ticks, only when !sedation.isEmpty()
+    next = sedation.advanced(rules, gameTime); store and sync when it is a new object
+    speed: one attribute modifier with an own id, ADD_MULTIPLIED_TOTAL, speedFactor - 1,
+           written only when it moved by 0.05 or more
+    danger: isInDanger -> once a second, 1 % of max health with projectnublar:overdose
+
+Dinosaur.isImmobile (:2315)
+    boolean asleep = isInShutCage() ? sedation.isHeldAsleep() : sedation.isAsleep(gameTime);
+    return eggClimbTicksLeft() > 0 || asleep || super.isImmobile();
+
+Shut cage (F4.5): keep the state and do not call advanced, so the animal sleeps the 24,000 ticks
+    that the plan asks for. When the door opens, call advanced: it wakes if its time is over
+```
+
+**Tests in game:** those of F4.5, and: a darted raptor still runs 15 ticks after the hit and lies at 40 ticks. Two darts in a Tyrannosaurus slow it and do not stop it. `/kill` ends a sleeping animal.
+
+**Lead decisions**
+
+1. Does the drug need 1 to 3 seconds, with an animal that slows first? Recommended: yes, with the numbers above as start values.
+2. Sleeping gas? Recommended: no. If it is ever wanted, vanilla's lingering cloud can call `withDart` with small points, and nothing else is needed.
+
+---
+
+## C4: The trail of a tagged animal
+
+**What the player sees:** the fence is broken and the raptor is gone. The tablet or the tracking beacon shows not only its last place but the way that it took: a smooth line that fades with age, and the time at each point. The player sees that it went round the lake and turned back toward the visitors.
+
+**Why it beats the plan:** the plan keeps only one last position per animal (BL 11701). **Package:** the tablet and the tracking beacon, Unassigned backlog; not in Beta. **Rows:** LC81, LC83, LC271.
+
+**State:** `TrackTrail` per tagged animal in the park roster, server only, saved. 128 places at least 8 blocks apart: 1 km of way in 2 KB. An animal that rests writes nothing. A jump of more than 64 blocks starts a new trail. **Synced:** one packet when the player opens the page of that animal.
+
+**Update:** at the 20-tick step of a tagged animal. **Cost at 100 tagged animals:** five distance tests per tick. **Config:** none; the numbers are constants (guess).
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/track/TrackTrail.java
+package net.dumbcode.projectnublar.entity.dinosaur.track;
+
+import java.util.Arrays;
+
+/**
+ * Where a tagged animal has been: its last {@value #MOST_POINTS} places, at least {@value #STEP}
+ * blocks apart. An animal that rests or grazes on one spot writes nothing. A jump of more than
+ * {@value #JUMP} blocks starts a new trail, so no line crosses the land that it never walked.
+ *
+ * <p>One long for a place and one for its game time. Server thread only.
+ */
+public final class TrackTrail {
+    /** The most places of a trail; the oldest goes first. */
+    public static final int MOST_POINTS = 128;
+
+    /** The least distance between two places, in blocks. */
+    public static final int STEP = 8;
+
+    /** The distance in blocks above which the animal did not walk. */
+    public static final int JUMP = 64;
+
+    private static final int LONGS_PER_POINT = 2;
+    private static final int XZ_BITS = 26;
+    private static final int Y_BITS = 12;
+
+    private final long[] places = new long[MOST_POINTS];
+    private final long[] times = new long[MOST_POINTS];
+    private int first;
+    private int size;
+
+    /**
+     * Records the place of the animal when it is far enough from the last one.
+     *
+     * @param x the block x
+     * @param y the block y
+     * @param z the block z
+     * @param gameTime the game time now
+     * @return true when the trail changed and must be saved
+     */
+    public boolean record(int x, int y, int z, long gameTime) {
+        if (size > 0) {
+            int last = size - 1;
+            long dx = (long) x - x(last);
+            long dy = (long) y - y(last);
+            long dz = (long) z - z(last);
+            long distanceSquared = dx * dx + dy * dy + dz * dz;
+            if (distanceSquared < (long) STEP * STEP) {
+                return false;
+            }
+            if (distanceSquared > (long) JUMP * JUMP) {
+                first = 0;
+                size = 0;
+            }
+        }
+        if (size == MOST_POINTS) {
+            first = (first + 1) % MOST_POINTS;
+            size--;
+        }
+        int slot = (first + size) % MOST_POINTS;
+        places[slot] = pack(x, y, z);
+        times[slot] = gameTime;
+        size++;
+        return true;
+    }
+
+    /** Returns the number of places. */
+    public int size() {
+        return size;
+    }
+
+    /**
+     * Returns the block x of a place.
+     *
+     * @param index the place, 0 for the oldest
+     */
+    public int x(int index) {
+        return (int) (place(index) >> Long.SIZE - XZ_BITS);
+    }
+
+    /**
+     * Returns the block y of a place.
+     *
+     * @param index the place, 0 for the oldest
+     */
+    public int y(int index) {
+        return (int) (place(index) << Long.SIZE - Y_BITS >> Long.SIZE - Y_BITS);
+    }
+
+    /**
+     * Returns the block z of a place.
+     *
+     * @param index the place, 0 for the oldest
+     */
+    public int z(int index) {
+        return (int) (place(index) << XZ_BITS >> Long.SIZE - XZ_BITS);
+    }
+
+    /**
+     * Returns the game time when the animal reached a place.
+     *
+     * @param index the place, 0 for the oldest
+     */
+    public long gameTime(int index) {
+        return times[slot(index)];
+    }
+
+    /**
+     * Returns the trail for the save and for the wire: a place and its time in turn, oldest first.
+     */
+    public long[] toLongs() {
+        long[] saved = new long[size * LONGS_PER_POINT];
+        for (int i = 0; i < size; i++) {
+            saved[i * LONGS_PER_POINT] = place(i);
+            saved[i * LONGS_PER_POINT + 1] = gameTime(i);
+        }
+        return saved;
+    }
+
+    /**
+     * Returns the trail that {@link #toLongs} wrote. Of a longer list only the newest places count,
+     * and a last half point is dropped.
+     *
+     * @param saved the saved longs
+     */
+    public static TrackTrail fromLongs(long[] saved) {
+        TrackTrail trail = new TrackTrail();
+        int points = saved.length / LONGS_PER_POINT;
+        trail.size = Math.min(points, MOST_POINTS);
+        int skipped = points - trail.size;
+        for (int i = 0; i < trail.size; i++) {
+            int from = (skipped + i) * LONGS_PER_POINT;
+            trail.places[i] = saved[from];
+            trail.times[i] = saved[from + 1];
+        }
+        return trail;
+    }
+
+    /**
+     * Returns one coordinate on a smooth line through the places, for the screen that draws or
+     * replays the trail. The line goes through each place and has no corner.
+     *
+     * @param before the coordinate of the place before {@code from}, or {@code from} at the start
+     * @param from the coordinate at part 0
+     * @param to the coordinate at part 1
+     * @param after the coordinate of the place after {@code to}, or {@code to} at the end
+     * @param part how far between {@code from} and {@code to}, 0 to 1
+     */
+    public static double smooth(double before, double from, double to, double after, double part) {
+        double wayIn = (to - before) / 2.0;
+        double wayOut = (after - from) / 2.0;
+        double squared = part * part;
+        double cubed = squared * part;
+        double share = 3.0 * squared - 2.0 * cubed;
+        return from * (1.0 - share)
+                + to * share
+                + wayIn * (cubed - 2.0 * squared + part)
+                + wayOut * (cubed - squared);
+    }
+
+    /** Forgets every place. */
+    public void clear() {
+        first = 0;
+        size = 0;
+        Arrays.fill(places, 0L);
+        Arrays.fill(times, 0L);
+    }
+
+    private long place(int index) {
+        return places[slot(index)];
+    }
+
+    private int slot(int index) {
+        if (index < 0 || index >= size) {
+            throw new IndexOutOfBoundsException("place " + index + " of " + size);
+        }
+        return (first + index) % MOST_POINTS;
+    }
+
+    /** Packs a block place: 26 bits for x, 26 for z and 12 for y, as a vanilla block position. */
+    private static long pack(int x, int y, int z) {
+        long mask = (1L << XZ_BITS) - 1L;
+        return (x & mask) << XZ_BITS + Y_BITS
+                | (z & mask) << Y_BITS
+                | y & (1L << Y_BITS) - 1L;
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/entity/dinosaur/track/TrackTrailTest.java
+package net.dumbcode.projectnublar.entity.dinosaur.track;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/** The trail of a tagged animal. */
+class TrackTrailTest {
+    private static final double CLOSE = 1.0E-9;
+
+    @Test
+    void anAnimalThatStaysOnOneSpotWritesNothing() {
+        TrackTrail trail = new TrackTrail();
+        assertTrue(trail.record(100, 64, 100, 0L));
+        for (int tick = 1; tick <= 24_000; tick++) {
+            assertFalse(trail.record(100 + tick % 7, 64, 100, tick));
+        }
+        assertEquals(1, trail.size());
+    }
+
+    @Test
+    void aPlaceEightBlocksOnIsRecordedWithItsTime() {
+        TrackTrail trail = new TrackTrail();
+        trail.record(-20, -60, -5, 10L);
+        assertFalse(trail.record(-13, -60, -5, 11L));
+        assertTrue(trail.record(-12, -60, -5, 12L));
+        assertEquals(2, trail.size());
+        assertEquals(-12, trail.x(1));
+        assertEquals(-60, trail.y(1));
+        assertEquals(-5, trail.z(1));
+        assertEquals(12L, trail.gameTime(1));
+    }
+
+    @Test
+    void aFullTrailDropsItsOldestPlace() {
+        TrackTrail trail = new TrackTrail();
+        for (int i = 0; i <= TrackTrail.MOST_POINTS; i++) {
+            trail.record(i * TrackTrail.STEP, 70, 0, i);
+        }
+        assertEquals(TrackTrail.MOST_POINTS, trail.size());
+        assertEquals(TrackTrail.STEP, trail.x(0));
+        assertEquals(TrackTrail.MOST_POINTS * TrackTrail.STEP, trail.x(trail.size() - 1));
+    }
+
+    @Test
+    void aTeleportStartsANewTrail() {
+        TrackTrail trail = new TrackTrail();
+        trail.record(0, 64, 0, 1L);
+        trail.record(10, 64, 0, 2L);
+        trail.record(5_000, 64, 0, 3L);
+        assertEquals(1, trail.size());
+        assertEquals(5_000, trail.x(0));
+    }
+
+    @Test
+    void aSavedTrailComesBack() {
+        TrackTrail trail = new TrackTrail();
+        for (int i = 0; i < 300; i++) {
+            trail.record(-29_999_999 + i * 9, 319 - i, 29_999_999 - i * 9, i);
+        }
+        TrackTrail loaded = TrackTrail.fromLongs(trail.toLongs());
+        assertEquals(trail.size(), loaded.size());
+        for (int i = 0; i < trail.size(); i++) {
+            assertEquals(trail.x(i), loaded.x(i));
+            assertEquals(trail.y(i), loaded.y(i));
+            assertEquals(trail.z(i), loaded.z(i));
+            assertEquals(trail.gameTime(i), loaded.gameTime(i));
+        }
+        assertTrue(loaded.record(0, 0, 0, 999L));
+    }
+
+    @Test
+    void aTooLongSaveKeepsTheNewestPlaces() {
+        long[] saved = new long[2 * (TrackTrail.MOST_POINTS + 3) + 1];
+        for (int i = 0; i < saved.length; i++) {
+            saved[i] = i / 2;
+        }
+        TrackTrail trail = TrackTrail.fromLongs(saved);
+        assertEquals(TrackTrail.MOST_POINTS, trail.size());
+        assertEquals(3L, trail.gameTime(0));
+    }
+
+    @Test
+    void theSmoothLineGoesThroughItsPlacesAndStaysStraightOnAStraightWay() {
+        assertEquals(8.0, TrackTrail.smooth(0.0, 8.0, 16.0, 40.0, 0.0), CLOSE);
+        assertEquals(16.0, TrackTrail.smooth(0.0, 8.0, 16.0, 40.0, 1.0), CLOSE);
+        assertEquals(12.0, TrackTrail.smooth(0.0, 8.0, 16.0, 24.0, 0.5), CLOSE);
+    }
+
+    @Test
+    void aPlaceThatTheTrailDoesNotHaveThrows() {
+        assertThrows(IndexOutOfBoundsException.class, () -> new TrackTrail().x(0));
+    }
+}
+```
+
+
+**Where it is called**
+
+```text
+Dinosaur server tick, (tickCount + id) % 20 == 0, only with a tag
+    if (trail.record(getBlockX(), getBlockY(), getBlockZ(), gameTime)) roster.setDirty();
+
+Save: Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream)
+          .xmap(TrackTrail::fromLongs, TrackTrail::toLongs)
+Wire: a long array with a limit of 2 * TrackTrail.MOST_POINTS
+Page: TrackTrail.smooth for x and z between two places, 8 steps each
+```
+
+**Lead decision:** a trail for every park animal, or only for a tagged one? Recommended: tagged only, so that a tag is worth making.
+
+---
+
+## C5: The first time a species is found
+
+**What the player sees:** a tube from an unknown amber finishes. In the drive's list a new row appears, its name in changing DNA letters. Letter by letter it turns into "Velociraptor". The message says "New species: Velociraptor". It takes 1.4 seconds and happens once per species and drive.
+
+**Why it beats the plan:** this is the moment that the whole dig leads to. Today it reads "+4% Velociraptor DNA", like every later tube (`SequencePage.java:912-936`). **Package:** polish of F1.4. **Rows:** LA144, LA160.
+
+**State:** client only, two fields on the open page: the entry and its start time. Nothing is saved or sent. The test is: the drive before the run had 0 % of that species.
+
+**Formula:** locked letters = all letters × time ÷ 1.4 s, from the left. The others show A, C, G or T and change 12 times a second (guess). Spaces stay. With reduced motion the name stands at once. **Config:** none. **Cost:** one short text per frame for 1.4 s, only with the screen open.
+
+```java
+// file: common/src/main/java/net/dumbcode/projectnublar/client/sequencer/screen/NameDecoder.java
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+/**
+ * The name of a species that the Sequencer reads for the first time. The name starts as DNA letters
+ * (A, C, G and T) that change quickly, and its real letters lock in from left to right.
+ */
+public final class NameDecoder {
+    /** The time that the whole name takes, in seconds. */
+    public static final double DECODE_SECONDS = 1.4;
+
+    private static final String BASES = "ACGT";
+    private static final double CHANGES_PER_SECOND = 12.0;
+
+    /** Two primes that part the letters of neighbouring places and times. */
+    private static final int PLACE_STEP = 7;
+
+    private static final int TIME_STEP = 5;
+
+    private NameDecoder() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Returns the text for a moment of the reveal. Spaces stay, so the words keep their shape.
+     *
+     * @param name the name of the species in the player's language
+     * @param seconds the seconds since the reveal began
+     * @return the DNA letters and the locked letters; {@code name} itself when all are locked
+     */
+    public static String shown(String name, double seconds) {
+        if (seconds >= DECODE_SECONDS) {
+            return name;
+        }
+        double elapsed = Math.max(0.0, seconds);
+        int letters = name.codePointCount(0, name.length());
+        int locked = (int) (letters * elapsed / DECODE_SECONDS);
+        int change = (int) (elapsed * CHANGES_PER_SECOND);
+        StringBuilder text = new StringBuilder(name.length());
+        int place = 0;
+        for (int i = 0; i < name.length(); i = name.offsetByCodePoints(i, 1)) {
+            int letter = name.codePointAt(i);
+            if (place < locked || Character.isWhitespace(letter)) {
+                text.appendCodePoint(letter);
+            } else {
+                int base = (place * PLACE_STEP + change * TIME_STEP + place * change) & 3;
+                text.append(BASES.charAt(base));
+            }
+            place++;
+        }
+        return text.toString();
+    }
+}
+```
+
+```java
+// file: common/src/test/java/net/dumbcode/projectnublar/client/sequencer/screen/NameDecoderTest.java
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/** The first reveal of a species name. */
+class NameDecoderTest {
+    private static final String NAME = "Tyrannosaurus Rex";
+
+    @Test
+    void theRevealStartsWithDnaLettersOnly() {
+        String text = NameDecoder.shown(NAME, 0.0);
+        assertTrue(text.matches("[ACGT]{13} [ACGT]{3}"), text);
+        assertEquals(text, NameDecoder.shown(NAME, -1.0));
+    }
+
+    @Test
+    void theLettersLockInFromLeftToRight() {
+        String half = NameDecoder.shown(NAME, NameDecoder.DECODE_SECONDS / 2.0);
+        assertTrue(half.startsWith("Tyrannos"), half);
+        assertTrue(half.substring(8).matches("[ACGT]{5} [ACGT]{3}"), half);
+    }
+
+    @Test
+    void theLettersThatAreNotLockedChange() {
+        assertNotEquals(NameDecoder.shown(NAME, 0.0), NameDecoder.shown(NAME, 0.09));
+    }
+
+    @Test
+    void theNameStandsAtTheEndAndMakesNoNewText() {
+        assertSame(NAME, NameDecoder.shown(NAME, NameDecoder.DECODE_SECONDS));
+    }
+
+    @Test
+    void aNameOutsideTheLatinLettersKeepsItsLength() {
+        String name = "暴龙𠮷";
+        String text = NameDecoder.shown(name, 0.0);
+        assertEquals(3, text.length());
+        assertSame(name, NameDecoder.shown(name, 2.0));
+    }
+}
+```
+
+
+**Where it is called**
+
+```text
+SequencePage.showGain (:912): lastDrive still holds the drive from before the run (:877)
+    boolean first = lastDrive.speciesHundredths(gain.entry().entityType()) == 0;
+    first: message "gui.projectnublar.sequencer.message.first" = "New species: %s"
+           revealed = gain.entry(); revealedAt = now;
+
+SpeciesRow.extract (:207), only for the revealed row and not with reduced motion
+    graphics.text(font, NameDecoder.shown(name, nowSeconds - revealedAt), NAME_X, TEXT_Y, ...)
+```
+
+**Tests in game:** the second tube of the species shows the normal message. A drive that already holds the species shows none when it is put in.
+
+**Lead decision:** the name in moving DNA letters is not in the approved mock-up. Recommended: yes. The bounded form is the new message alone.
+
+---
+
+## Small items with no design
+
+| Item | Where | Row |
+|---|---|---|
+| The paleontologist buys a DNA tube of any species for 1 emerald, 8 a day (guess), so a surplus tube is worth something | F4.2 | LA57 |
+| A dot on each sample slot in the open Sequencer screen when the drive in it still needs that species. Never on an unidentified tube. Tested on a slot change only | F1.4 polish | LA162, LA230 |
+| The dart gun shows its darts as the vanilla item bar | F4.5 | LC79, LC123 |
+
+**Lead decision:** may the paleontologist buy surplus DNA tubes? Recommended: yes.
