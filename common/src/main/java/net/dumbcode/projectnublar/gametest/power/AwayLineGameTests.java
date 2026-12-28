@@ -566,7 +566,7 @@ public final class AwayLineGameTests {
                             "the line still owes time");
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(fault[0] == null, fault[0]);
+                    helper.assertTrue(fault[0] == null, "" + fault[0]);
                     for (TestMachineBlockEntity machine : machines) {
                         helper.assertValueEqual(
                                 machine.getItem(TestMachine.SLOT_OUTPUT).getCount(),
@@ -618,7 +618,7 @@ public final class AwayLineGameTests {
                     assertOwesNothing(helper, lab);
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(fault[0] == null, fault[0]);
+                    helper.assertTrue(fault[0] == null, "" + fault[0]);
                     helper.assertTrue(
                             lab.record().settlements() - clicked[1] >= 3, "fewer than 3 slices");
                     helper.assertValueEqual(basic.countItem(Items.COAL), 9, "coal");
