@@ -43,6 +43,9 @@ class BodyLightTest {
     /** The light of a beam stays on a car for so many ticks after it has stopped or left it. */
     private static final int BEAM_TICKS = 20;
 
+    /** Slower than one block in a second, in blocks per second. */
+    private static final double SLOW = 0.6;
+
     /** The eyes of a driver are this far above the cushion of his seat, in blocks. */
     private static final double DRIVER_EYE_UP = 1.02;
 
@@ -185,6 +188,11 @@ class BodyLightTest {
             yaw = route.yaw();
         }
 
+        /** Returns how far the car moves in this tick. */
+        double way() {
+            return Math.abs(x - oldX) + Math.abs(y - oldY) + Math.abs(z - oldZ);
+        }
+
         /** The car has its lights on in this tick. */
         LightCells.Car shine(HeadlightField field) {
             LightCells.Car car = LightCellsTest.note(field, id, spec, x, y, z, yaw);
@@ -264,7 +272,7 @@ class BodyLightTest {
 
         int drawn(TestCar car, int frame) {
             BlockPos probe = car.probe(frame);
-            return car.held.onBody(field, car.id, tick, probe, world.light(probe));
+            return car.held.onBody(field, car.id, tick, car.way(), probe, world.light(probe));
         }
 
         /** Returns the light on the driver, after {@link #drawn} of the same frame. */
@@ -804,6 +812,71 @@ class BodyLightTest {
         }
         assertEquals(0, watch.bodyRises, watch.toString());
         assertEquals(0, watch.body, "the beam is gone");
+    }
+
+    /** At the speed of a winch. Car B needs more than a second for each block. */
+    @Test
+    void aSlowCarInABeamGetsLightOnceAndDarkOnce() {
+        for (boolean softLight : new boolean[] {true, false}) {
+            for (boolean stopsInBeam : new boolean[] {true, false}) {
+                Night night = new Night(Route.of(Road.FLAT, 0.0F), 40.0);
+                night.softLight = softLight;
+                Route across = night.route.crossedBy(Road.FLAT, 9.0, 24.0);
+                night.lay(across, 50.0);
+                TestCar a = car(A, VehicleKind.JEEP).at(night.route, 0.0);
+                TestCar b = car(B, VehicleKind.JEEP).at(across, 6.0);
+                Watch watch = new Watch(night, b);
+                double end = stopsInBeam ? 24.0 : 42.0;
+                int ticks = (int) ((end - 6.0) / SLOW * TICKS_PER_SECOND) + 2 * BEAM_TICKS;
+                int brightest = 0;
+                for (int tick = 0; tick < ticks; tick++) {
+                    b.drive(across, Math.min(6.0 + SLOW / TICKS_PER_SECOND * tick, end));
+                    a.shine(night.field);
+                    night.step();
+                    watch.look();
+                    brightest = Math.max(brightest, watch.body);
+                }
+                assertEquals(night.glow(), brightest, watch.toString());
+                assertEquals(1, watch.bodyRises, watch.toString());
+                // Where it stops, the light of the world may come back in more than one step.
+                assertTrue(stopsInBeam || watch.bodyChanges == 2, watch.toString());
+                assertTrue(watch.body < night.glow(), watch.toString());
+            }
+        }
+    }
+
+    /** The two cars drive side by side in the dark, each on its own road. */
+    @Test
+    void behindAWallTheBeamOfAnotherCarDoesNotCount() {
+        Night night = new Night(Route.of(Road.FLAT, 0.0F), 100.0);
+        Route other = new Route(Road.FLAT, 0.0F, night.route.x(0.0, 6.0), night.route.z(0.0, 6.0));
+        night.lay(other, 100.0);
+        // The wall is so high and so deep that no light comes round it.
+        BlockPos low = night.route.block(-14.0, 3.0, -16);
+        BlockPos high = night.route.block(100.0, 3.0, 16);
+        for (LightWorld world : List.of(night.world, night.twin)) {
+            world.fill(low.getX(), low.getY(), low.getZ(), high.getX(), high.getY(), high.getZ());
+        }
+        for (boolean softLight : new boolean[] {true, false}) {
+            night.softLight = softLight;
+            TestCar a = car(A, VehicleKind.JEEP).at(night.route, 0.0);
+            TestCar b = car(B, VehicleKind.JEEP).at(other, 6.0);
+            int[] near = {0};
+            for (int tick = 0; tick < 80; tick++) {
+                a.drive(night.route, 0.7 * tick);
+                b.drive(other, 6.0 + 0.7 * tick);
+                a.shine(night.field);
+                night.step();
+                eachFrame(frame -> {
+                    near[0] += night.field.strongestAt(b.probe(frame)) > 0 ? 1 : 0;
+                    assertEquals(0, night.found(b, frame));
+                    assertEquals(0, night.drawn(b, frame));
+                    assertEquals(0, night.drawnOnDriver(b, frame));
+                });
+            }
+            assertTrue(near[0] > 0, "the light blocks are too far away to count");
+            night.step();
+        }
     }
 
     // ---- Help ----

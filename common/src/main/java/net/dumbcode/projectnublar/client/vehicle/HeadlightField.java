@@ -281,9 +281,13 @@ public final class HeadlightField {
      * @param found the block light in it
      */
     static int lightOnBody(VehicleEntity vehicle, BlockPos probe, int found) {
+        double way =
+                Math.abs(vehicle.getX() - vehicle.xo)
+                        + Math.abs(vehicle.getY() - vehicle.yo)
+                        + Math.abs(vehicle.getZ() - vehicle.zo);
         return VehicleClientState.of(vehicle)
                 .bodyLight
-                .onBody(FIELD, vehicle.getId(), vehicle.tickCount, probe, found);
+                .onBody(FIELD, vehicle.getId(), vehicle.tickCount, way, probe, found);
     }
 
     /** Runs at the end of each client tick, after every vehicle was {@link #seen}. */
