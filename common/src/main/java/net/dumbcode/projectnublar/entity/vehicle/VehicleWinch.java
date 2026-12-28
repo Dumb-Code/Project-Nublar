@@ -8,16 +8,20 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.entity.vehicle.rule.HookAim;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -422,6 +426,48 @@ public final class VehicleWinch {
                 holder,
                 Component.translatable(TOO_FAR, WinchRule.shownBlocks(length), (int) range));
         return false;
+    }
+
+    /**
+     * Returns what a click with a carried hook does at the place under the crosshair, by the rules
+     * of {@link #useOnVehicle} and {@link #useOnBlock}; null = the player carries none. The screen
+     * shows it.
+     *
+     * @param player the player
+     * @param hit what is under his crosshair
+     */
+    public static @Nullable HookAim aimed(Player player, HitResult hit) {
+        VehicleEntity jeep = hookOf(player);
+        if (jeep == null) {
+            return null;
+        }
+        double range = range(jeep.kind());
+        Vec3 place = hit.getLocation();
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            double length = fromOutlet(jeep, place.x, place.y, place.z);
+            return HookAim.of(HookAim.Target.BLOCK, length, range);
+        }
+        Entity entity = hit instanceof EntityHitResult found ? found.getEntity() : null;
+        if (entity instanceof VehicleSectionEntity section) {
+            entity = section.parent();
+        }
+        if (!(entity instanceof VehicleEntity vehicle)) {
+            return HookAim.of(HookAim.Target.NOTHING, cableLength(jeep), range);
+        }
+
+        double forward = forwardInBody(vehicle, place);
+        if (vehicle == jeep && isOnTheBumper(vehicle, forward)) {
+            return HookAim.of(HookAim.Target.BUMPER, cableLength(jeep), range);
+        }
+        if (vehicle == jeep || !isOnBumper(vehicle)) {
+            return HookAim.of(HookAim.Target.VEHICLE_ON_A_CABLE, cableLength(jeep), range);
+        }
+        // The hook goes to the end of the vehicle, so the cable is measured to there.
+        VehicleSpec spec = vehicle.spec();
+        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
+        double endForward = isAtNose ? spec.nose() : spec.tail();
+        Vec3 end = onVehicle(vehicle, new Vector3f((float) endForward, 0.0F, HEIGHT_ON_A_VEHICLE));
+        return HookAim.of(HookAim.Target.VEHICLE, fromOutlet(jeep, end.x, end.y, end.z), range);
     }
 
     /**

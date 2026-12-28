@@ -523,6 +523,12 @@ public class ModLangProvider extends LanguageProvider {
         add("gui.projectnublar.vehicle.stalled", "Engine stalled");
         add("gui.projectnublar.vehicle.cable", "Winch: %s of %s blocks");
         add("gui.projectnublar.vehicle.cable_long", "Winch: %s/%s blocks");
+        // Under the crosshair of who carries the hook of a winch; the last three start with a key.
+        String hook = "gui.projectnublar.vehicle.hook.";
+        add(hook + "length", "Hook: %s of %s blocks");
+        add(hook + "attach", "%s attach");
+        add(hook + "hook_vehicle", "%s hook this vehicle");
+        add(hook + "put_back", "%s put the hook back");
     }
 
     /** One subtitle for each of the 27 vehicle sounds. */

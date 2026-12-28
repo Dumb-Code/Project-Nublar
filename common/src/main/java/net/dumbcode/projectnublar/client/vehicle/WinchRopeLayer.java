@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.AABB;
@@ -25,8 +26,8 @@ import org.joml.Vector3fc;
 
 /**
  * The steel cable from the winch to its hook, a thin strip as vanilla draws a lead. Both ends stand
- * where this frame draws them: the winch moves with the body on its springs, and a hook on another
- * vehicle moves with that one.
+ * where this frame draws them: the winch moves with the body on its springs, a hook on another
+ * vehicle moves with that one, and a hook that a player carries is in his hand.
  *
  * <p>Client render thread only.
  */
@@ -51,7 +52,7 @@ final class WinchRopeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRen
             EntityRenderState state,
             float partialTick) {
         VehicleSpec.Point winch = vehicle.spec().winchPoint();
-        Vec3 hook = drawnHook(vehicle, partialTick);
+        Vec3 hook = cableEnd(holder(vehicle), drawnHook(vehicle, partialTick), partialTick);
         if (winch == null || hook == null) {
             return;
         }
@@ -67,6 +68,25 @@ final class WinchRopeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRen
                         // At the lamps the light of the headlights jumps; on the body it does not.
                         state.lightCoords,
                         light(vehicle.level(), beforeHook)));
+    }
+
+    /** Returns the player who carries the hook, or null when this client knows none. */
+    private static @Nullable Player holder(VehicleEntity vehicle) {
+        int id = vehicle.winchHolderId();
+        return id != 0 && vehicle.level().getEntity(id) instanceof Player player ? player : null;
+    }
+
+    /**
+     * Returns where the cable ends: in the hand of who carries the hook, as the game draws a lead,
+     * else at the hook; null = there is no cable.
+     *
+     * @param holder the player who carries the hook, or null
+     * @param hook where the hook is drawn when it holds on to something, or null
+     * @param partialTick the part of the tick that has passed
+     */
+    static @Nullable Vec3 cableEnd(
+            @Nullable Player holder, @Nullable Vec3 hook, float partialTick) {
+        return holder == null ? hook : holder.getRopeHoldPosition(partialTick);
     }
 
     /** Returns where the hook is drawn, or null when it holds on to nothing. */
@@ -122,6 +142,10 @@ final class WinchRopeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRen
      * @param box the box of the vehicle alone
      */
     static AABB cover(VehicleEntity vehicle, AABB box) {
+        Player holder = holder(vehicle);
+        if (holder != null) {
+            return box.minmax(holder.getBoundingBox());
+        }
         Vec3 hook = VehicleWinch.hook(vehicle);
         return hook == null ? box : box.minmax(new AABB(hook, hook));
     }

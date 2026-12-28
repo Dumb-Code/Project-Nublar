@@ -1,16 +1,24 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
-/** The strip of the winch cable between its two ends. */
+/** The strip of the winch cable between its two ends, and where the far end is. */
 class WinchRopeLayerTest {
     private static final float EXACT = 1.0E-5F;
 
@@ -61,6 +69,52 @@ class WinchRopeLayerTest {
         assertEquals(LIGHT_AT_HOOK, corners.lights.get(48));
         // Half of the way: 5 from blocks, and 7 of 7.5 from the sky.
         assertEquals(5 << 4 | 7 << 20, corners.lights.get(24));
+    }
+
+    /** The hand moves with its player, so the cable follows it in each frame. */
+    @Test
+    void theCableEndsInTheHoldersHand() throws ReflectiveOperationException {
+        Holder holder = holder();
+        Vec3 hook = new Vec3(9.0, 65.0, 9.0);
+        assertEquals(new Vec3(3.25, 65.0, 4.0), WinchRopeLayer.cableEnd(holder, null, 0.25F));
+        assertEquals(new Vec3(3.75, 65.0, 4.0), WinchRopeLayer.cableEnd(holder, hook, 0.75F));
+    }
+
+    @Test
+    void withNoHolderItEndsAtTheHook() {
+        Vec3 hook = new Vec3(9.0, 65.0, 9.0);
+        assertEquals(hook, WinchRopeLayer.cableEnd(null, hook, 0.5F));
+        assertNull(WinchRopeLayer.cableEnd(null, null, 0.5F), "the hook is on the bumper");
+    }
+
+    /** Returns a player made with no constructor call, because a unit test has no level. */
+    private static Holder holder() throws ReflectiveOperationException {
+        TestBootstrap.ensure();
+        // By name, because javac warns on a direct use of Unsafe.
+        Class<?> unsafeType = Class.forName("sun.misc.Unsafe");
+        Field unsafe = unsafeType.getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        return (Holder)
+                unsafeType
+                        .getMethod("allocateInstance", Class.class)
+                        .invoke(unsafe.get(null), Holder.class);
+    }
+
+    /** A player whose hand goes one block to the east in a tick. */
+    private static final class Holder extends Player {
+        private Holder(Level level, GameProfile profile) {
+            super(level, profile);
+        }
+
+        @Override
+        public Vec3 getRopeHoldPosition(float partialTick) {
+            return new Vec3(3.0 + partialTick, 65.0, 4.0);
+        }
+
+        @Override
+        public GameType gameMode() {
+            return GameType.SURVIVAL;
+        }
     }
 
     private static Corners draw(Vector3f from, Vector3f to) {

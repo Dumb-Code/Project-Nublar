@@ -19,7 +19,7 @@ import net.minecraft.world.entity.HumanoidArm;
 /**
  * What a rider reads on the screen: the list of his keys while the vehicle stands, and for the
  * driver his speed in a small dark disc in the lower right corner. Both go away while a screen is
- * open and with their settings.
+ * open and with their settings. Who carries the hook of a winch reads its line ({@link WinchHud}).
  *
  * <p>Each loader draws {@link #extract} as a HUD layer above the hotbar ({@link #LAYER_ID}). So the
  * chat, the boss bars and the subtitles are drawn over it, never under it. Client thread only.
@@ -95,12 +95,13 @@ public final class VehicleHud {
     }
 
     /**
-     * Draws the layer, for the rider of a vehicle.
+     * Draws the layer, for the rider of a vehicle and for who carries a hook.
      *
      * @param graphics the HUD's graphics
      * @param deltaTracker the time of the frame
      */
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        WinchHud.draw(graphics);
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || !(player.getVehicle() instanceof VehicleEntity vehicle)) {
