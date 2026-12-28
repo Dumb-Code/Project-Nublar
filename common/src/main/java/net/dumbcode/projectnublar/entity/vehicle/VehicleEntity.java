@@ -361,7 +361,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     }
 
     /**
-     * Changes the dyes of the body and the stripes. The number and the seats keep theirs.
+     * Changes the dyes of the body and the stripes. The other zones keep theirs.
      *
      * @param newDye zone {@code BODY} for the body, zone {@code GLASS} for the stripes
      */
@@ -370,13 +370,13 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         setPaint(VehiclePaint.with(withBody, VehiclePaint.Zone.STRIPES, newDye.glass()));
     }
 
-    /** Returns the colours of all four zones in one number ({@link VehiclePaint}). */
+    /** Returns the colours of all zones in one number ({@link VehiclePaint}). */
     public int paint() {
         return entityData.get(DYE);
     }
 
     /**
-     * Changes the colours of all four zones.
+     * Changes the colours of all zones.
      *
      * @param paint the colours in one number ({@link VehiclePaint})
      */

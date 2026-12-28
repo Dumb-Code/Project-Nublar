@@ -17,9 +17,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The colours of a vehicle in one number: five bits per zone, 0 for the artist's own colour, else
- * the id of the dye + 1. The vehicle syncs this number. The body and the stripes have the save keys
- * of a machine; the number and the seats have a key of their own here.
+ * The colours of a vehicle in one number of base 17: one digit per zone, 0 for the artist's own
+ * colour, else the id of the dye + 1. The vehicle syncs this number, and the save has a key for
+ * each zone instead: the body and the stripes those of a machine, the others one of their own here.
  *
  * <p>A part that comes off takes the colours of its zones with it on its item, and gives them back
  * when it goes on again.
@@ -31,31 +31,52 @@ public final class VehiclePaint {
     /** The saved colour of the seats. */
     static final String SEATS_KEY = "seat_dye_color";
 
-    private static final int ZONE_BITS = 5;
-    private static final int ZONE_MASK = (1 << ZONE_BITS) - 1;
+    /** The saved colour of the wheels. */
+    static final String WHEELS_KEY = "wheel_dye_color";
+
+    /** The saved colour of the soft top. */
+    static final String SOFT_TOP_KEY = "soft_top_dye_color";
+
+    /** The saved colour of the doors. */
+    static final String DOORS_KEY = "door_dye_color";
+
+    /**
+     * The 16 dyes and no dye. Seven such digits fit an {@code int}; seven zones of 5 bits do not.
+     */
+    private static final int BASE = 17;
 
     private VehiclePaint() {
         throw new AssertionError("No instances");
     }
 
-    /** A part of a vehicle that takes a dye of its own. */
+    /** A place on a vehicle that takes a dye of its own. Not every model has every one. */
     public enum Zone {
         /** The body of the Jeep; the camouflage of the truck. */
-        BODY(0),
+        BODY(1),
 
         /** The stripes of the Jeep. */
-        STRIPES(ZONE_BITS),
+        STRIPES(BASE),
 
         /** The number on both sides of the Jeep and the lettering on its hood. */
-        NUMBER(2 * ZONE_BITS),
+        NUMBER(BASE * STRIPES.unit),
 
         /** The cushions and backrests of both vehicles. */
-        SEATS(3 * ZONE_BITS);
+        SEATS(BASE * NUMBER.unit),
 
-        private final int firstBit;
+        /** The coloured part of all wheels of the Jeep. Those of the truck have none. */
+        WHEELS(BASE * SEATS.unit),
 
-        Zone(int firstBit) {
-            this.firstBit = firstBit;
+        /** The canvas of the Jeep with the soft top. */
+        SOFT_TOP(BASE * WHEELS.unit),
+
+        /** The paint of both doors, also those of the truck. With no dye they look as the body. */
+        DOORS(BASE * SOFT_TOP.unit);
+
+        /** What a 1 in the digit of this zone counts. */
+        private final int unit;
+
+        Zone(int unit) {
+            this.unit = unit;
         }
     }
 
@@ -66,8 +87,8 @@ public final class VehiclePaint {
      * @param zone the zone
      */
     public static @Nullable DyeColor colour(int paint, Zone zone) {
-        int packed = (paint >> zone.firstBit) & ZONE_MASK;
-        return packed == 0 ? null : DyeColor.byId(packed - 1);
+        int digit = digit(paint, zone);
+        return digit == 0 ? null : DyeColor.byId(digit - 1);
     }
 
     /**
@@ -78,8 +99,12 @@ public final class VehiclePaint {
      * @param colour its new dye, or null for the artist's own colour
      */
     public static int with(int paint, Zone zone, @Nullable DyeColor colour) {
-        int packed = colour == null ? 0 : colour.getId() + 1;
-        return (paint & ~(ZONE_MASK << zone.firstBit)) | (packed << zone.firstBit);
+        int digit = colour == null ? 0 : colour.getId() + 1;
+        return paint + (digit - digit(paint, zone)) * zone.unit;
+    }
+
+    private static int digit(int paint, Zone zone) {
+        return paint / zone.unit % BASE;
     }
 
     // ---- The colours on the items of the parts ----
@@ -92,10 +117,22 @@ public final class VehiclePaint {
      * @param bit the part bit
      */
     static Zone[] zonesOf(VehicleKind kind, int bit) {
+        VehicleSpec spec = kind.spec();
+        boolean jeep = kind == VehicleKind.JEEP;
         if (bit == VehicleSpec.BODY) {
-            return new Zone[] {Zone.BODY, Zone.STRIPES, Zone.NUMBER};
+            return jeep
+                    ? new Zone[] {Zone.BODY, Zone.STRIPES, Zone.NUMBER, Zone.SOFT_TOP}
+                    : new Zone[] {Zone.BODY};
         }
-        return bit == kind.spec().seatsBit() ? new Zone[] {Zone.SEATS} : new Zone[0];
+        if (bit == spec.seatsBit()) {
+            return new Zone[] {Zone.SEATS};
+        }
+        if (bit == spec.doorBit(true) || bit == spec.doorBit(false)) {
+            return new Zone[] {Zone.DOORS};
+        }
+        // The other parts of the truck are the wheels, which have no coloured part, the cab and
+        // the deck: these two show the colour of the chassis.
+        return jeep ? new Zone[] {Zone.WHEELS} : new Zone[0];
     }
 
     /**
@@ -233,30 +270,47 @@ public final class VehiclePaint {
     // ---- The save ----
 
     /**
-     * Saves the colours of the number and the seats. A zone with no dye has no key. The body and
-     * the stripes are saved by the vehicle.
+     * Saves the colours of all zones but the body and the stripes, which the vehicle saves. A zone
+     * with no dye has no key.
      *
      * @param output the save data of the vehicle
      * @param paint its colours
      */
     static void save(ValueOutput output, int paint) {
-        output.storeNullable(NUMBER_KEY, DyeColor.CODEC, colour(paint, Zone.NUMBER));
-        output.storeNullable(SEATS_KEY, DyeColor.CODEC, colour(paint, Zone.SEATS));
+        for (Zone zone : Zone.values()) {
+            String key = keyOf(zone);
+            if (key != null) {
+                output.storeNullable(key, DyeColor.CODEC, colour(paint, zone));
+            }
+        }
     }
 
     /**
-     * Returns all colours of a saved vehicle. A save from before the number and the seats took a
-     * dye has no key for them: they keep the artist's own colours.
+     * Returns all colours of a saved vehicle. A zone with no key has the artist's own colour.
      *
      * @param input the save data of the vehicle
      * @param bodyAndStripes the colours of the body and the stripes
      */
     static int load(ValueInput input, int bodyAndStripes) {
-        int withNumber =
-                with(
-                        bodyAndStripes,
-                        Zone.NUMBER,
-                        input.read(NUMBER_KEY, DyeColor.CODEC).orElse(null));
-        return with(withNumber, Zone.SEATS, input.read(SEATS_KEY, DyeColor.CODEC).orElse(null));
+        int paint = bodyAndStripes;
+        for (Zone zone : Zone.values()) {
+            String key = keyOf(zone);
+            if (key != null) {
+                paint = with(paint, zone, input.read(key, DyeColor.CODEC).orElse(null));
+            }
+        }
+        return paint;
+    }
+
+    /** Returns the save key of a zone, or null for the two that {@link VehicleSave} writes. */
+    private static @Nullable String keyOf(Zone zone) {
+        return switch (zone) {
+            case BODY, STRIPES -> null;
+            case NUMBER -> NUMBER_KEY;
+            case SEATS -> SEATS_KEY;
+            case WHEELS -> WHEELS_KEY;
+            case SOFT_TOP -> SOFT_TOP_KEY;
+            case DOORS -> DOORS_KEY;
+        };
     }
 }

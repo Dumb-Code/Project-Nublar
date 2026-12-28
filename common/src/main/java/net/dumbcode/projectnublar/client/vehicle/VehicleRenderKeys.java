@@ -19,7 +19,7 @@ final class VehicleRenderKeys {
     /** The dyes of the body and the stripes. The entity keeps the object, so a frame makes none. */
     static final DataTicket<MachineDye> DYE = ticket("dye", MachineDye.class);
 
-    /** The colours of all four zones in one number, as {@code VehiclePaint} packs them. */
+    /** The colours of all zones in one number, as {@code VehiclePaint} packs them. */
     static final DataTicket<Integer> PAINT = ticket("paint", Integer.class);
 
     /** The bit of the part that shows see-through, or {@link GhostPart#NONE}. */

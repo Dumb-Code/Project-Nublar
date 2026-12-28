@@ -83,6 +83,11 @@ class VehicleBonesTest {
     private static final int LEFT_DOOR = 1 << 10;
     private static final int RIGHT_DOOR = 1 << 11;
 
+    /** Blue is dye 11 and yellow 4, each as its id + 1, in the digits of the two zones. */
+    private static final int BLUE_NUMBER = 12 * 17 * 17;
+
+    private static final int YELLOW_SEATS = 5 * 17 * 17 * 17;
+
     /** The bones that show with the cab. Its doors hang on it too, but each is a part. */
     static final Set<String> CAB =
             Set.of(
@@ -1103,12 +1108,11 @@ class VehicleBonesTest {
                                 Constants.modLoc(folder + "jeep_open_dye_seats.png")),
                         0xFFFED83D);
 
-        // Blue is dye 11 and yellow 4, each as its id + 1: the number from bit 10, the seats 15.
-        frame.addGeckolibData(VehicleRenderKeys.PAINT, 12 << 10);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, BLUE_NUMBER);
         assertEquals(List.of(blueNumber), jeep.passes(layer, frame));
-        frame.addGeckolibData(VehicleRenderKeys.PAINT, 5 << 15);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, YELLOW_SEATS);
         assertEquals(List.of(yellowSeats), jeep.passes(layer, frame));
-        frame.addGeckolibData(VehicleRenderKeys.PAINT, 12 << 10 | 5 << 15);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, BLUE_NUMBER + YELLOW_SEATS);
         // No pixel is in both masks, so the game draws the two in any order.
         List<Pass> both = jeep.passes(layer, frame);
         assertEquals(2, both.size());
@@ -1123,7 +1127,7 @@ class VehicleBonesTest {
     void aTruckTakesASeatDyeAndHasNoNumberToDye() throws IOException {
         Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
         EntityRenderState frame = frame(TRUCK_ALL);
-        frame.addGeckolibData(VehicleRenderKeys.PAINT, 12 << 10 | 5 << 15);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, BLUE_NUMBER + YELLOW_SEATS);
 
         var yellowSeats =
                 new Pass(
