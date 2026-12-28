@@ -94,8 +94,8 @@ public final class LeafGameTests {
 
     private static final float EAST_YAW = -90F;
 
-    /** Hungry (below 75 of 100), and far from starving. */
-    private static final float HUNGRY = 50F;
+    /** Hungry (below 75 % of its bar), and far from starving. */
+    private static final float HUNGRY_SHARE = 0.5F;
 
     // The cow behind a fence corner, and the zombie before a door.
 
@@ -579,9 +579,7 @@ public final class LeafGameTests {
         Dinosaur raptor = spawnHunter(helper, EntityInit.VELOCIRAPTOR.get());
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
-                .thenExecuteAfter(
-                        GrowthGameTests.SETTLE_TICKS,
-                        () -> DinoNeedsUtils.setCurrentHunger(raptor, HUNGRY))
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeHungry(raptor))
                 .thenWaitUntil(() -> assertBitten(helper, raptor, cow))
                 .thenSucceed();
     }
@@ -636,11 +634,15 @@ public final class LeafGameTests {
                         () -> {
                             assertGoalInLeaves(helper, raptor, inLeaves, inLeaves);
                             assertGoalInLeaves(helper, raptor, inLeaves.below(), inLeaves);
-                            DinoNeedsUtils.setCurrentHunger(raptor, HUNGRY);
+                            makeHungry(raptor);
                             helper.onEachTick(() -> assertHasAWay(helper, raptor, cow));
                         })
                 .thenWaitUntil(() -> assertBitten(helper, raptor, cow))
                 .thenSucceed();
+    }
+
+    private static void makeHungry(Dinosaur animal) {
+        DinoNeedsUtils.setCurrentHunger(animal, HUNGRY_SHARE * DinoNeedsUtils.getMaxHunger(animal));
     }
 
     /** An adult at the start with its own behaviours, which looks to the east. */

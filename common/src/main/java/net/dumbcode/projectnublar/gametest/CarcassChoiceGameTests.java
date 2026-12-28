@@ -39,8 +39,11 @@ import org.jetbrains.annotations.Nullable;
  * or of a rest sets the clock ({@link CarcassGameTests#prepareMeatEaters}).
  */
 public final class CarcassChoiceGameTests {
-    /** Half of the hunger bar of a Velociraptor: hungry, and not starving. */
-    private static final float HUNGRY = 50;
+    /**
+     * Of the 27 points of a Velociraptor: hungry, and not starving. With one share of a carcass
+     * more ({@link #HALF_POOL}) it is still hungry.
+     */
+    private static final float HUNGRY = 5;
 
     /** A Velociraptor with a maximum of 149 is tired below 59.6. */
     private static final float TIRED_STAMINA = 30;
@@ -385,7 +388,7 @@ public final class CarcassChoiceGameTests {
 
     /**
      * An adult Velociraptor with an empty hunger bar and little stamina, loaded with no hunger tick
-     * left on its day: a hunger tick kills an animal that starves.
+     * left on its day.
      */
     private static Dinosaur loadStarvingAndTired(GameTestHelper helper) {
         CompoundTag tag = new CompoundTag();

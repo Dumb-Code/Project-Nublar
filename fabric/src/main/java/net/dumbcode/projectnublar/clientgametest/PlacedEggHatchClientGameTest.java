@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -300,7 +301,10 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
                 type.spawn(level, FLOOR.above().west((int) WALK_BLOCKS), EntitySpawnReason.COMMAND);
         require(animal != null, "No Gallimimus spawned");
         animal.setDinoData(DefaultBase.cleanGenome(type));
-        animal.setStartingNeeds(100F, 100F, (float) animal.getSpeciesData().stats().energy());
+        animal.setStartingNeeds(
+                DinoNeedsUtils.getMaxHunger(animal),
+                DinoNeedsUtils.getMaxThirst(animal),
+                (float) animal.getSpeciesData().stats().energy());
         return animal;
     }
 

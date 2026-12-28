@@ -1090,8 +1090,8 @@ public final class TargetGameTests {
     }
 
     /**
-     * An adult with its AI and this hunger, loaded from save data with no hunger tick left on its
-     * day: a hunger tick kills an animal that starves. Its genome names no species.
+     * An adult with its AI and this hunger in percent, loaded from save data with no hunger tick
+     * left on its day. Its genome names no species.
      */
     private static Dinosaur loadHunter(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, float hunger) {
@@ -1109,9 +1109,8 @@ public final class TargetGameTests {
     }
 
     /**
-     * Fails near the end of a day: a new day brings a hunger tick, which kills an animal that
-     * starves. A test waits with it, so its time limit has room for {@link #LONGEST_HUNT_TICKS}
-     * more.
+     * Fails near the end of a day, so that no new day changes the needs in a hunt. A test waits
+     * with it, so its time limit has room for {@link #LONGEST_HUNT_TICKS} more.
      */
     static void assertDayGoesOn(GameTestHelper helper) {
         long left = DAY_TICKS - helper.getLevel().getOverworldClockTime() % DAY_TICKS;

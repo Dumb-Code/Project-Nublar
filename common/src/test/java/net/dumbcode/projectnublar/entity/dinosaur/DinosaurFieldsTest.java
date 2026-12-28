@@ -121,8 +121,9 @@ class DinosaurFieldsTest {
                     saved("DinoData.advancedGenes", "dino_data"),
                     saved("DinoData.editFields", "dino_data"),
                     // The needs.
-                    saved("NeedState.hunger", "hunger_bar"),
-                    saved("NeedState.thirst", "thirst_bar"),
+                    // Each bar with the maximum of the time of the save.
+                    saved("NeedState.hunger", "hunger_bar", "hunger_max"),
+                    saved("NeedState.thirst", "thirst_bar", "thirst_max"),
                     saved("NeedState.stamina", "stamina_bar"),
                     saved("NeedState.social", "social_bar"),
                     saved("NeedState.aggression", "dino_aggression"),

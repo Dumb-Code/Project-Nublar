@@ -278,9 +278,9 @@ public final class PlacedEggGameTests {
                     helper.assertTrue(
                             !baby.isTame() && baby.getOwnerReference() == null, "owned baby");
                     GenomeGameTests.assertNear(
-                            helper, DinoNeedsUtils.getCurrentHunger(baby), 100, "hunger");
+                            helper, DinoNeedsUtils.getCurrentHunger(baby), 27, "hunger");
                     GenomeGameTests.assertNear(
-                            helper, DinoNeedsUtils.getCurrentThirst(baby), 100, "thirst");
+                            helper, DinoNeedsUtils.getCurrentThirst(baby), 23, "thirst");
                     helper.assertTrue(DinoNeedsUtils.isStaminaFull(baby), "stamina below maximum");
                     helper.succeed();
                 });

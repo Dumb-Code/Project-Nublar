@@ -103,6 +103,11 @@ public final class SaveFixtureGameTests {
     /** The master of the placed Incubator, in the test's own positions. */
     private static final BlockPos INCUBATOR = new BlockPos(5, 1, 5);
 
+    /** The hunger and the thirst maximum of the saved adult now. */
+    private static final double GALLIMIMUS_HUNGER = 40;
+
+    private static final double GALLIMIMUS_THIRST = 35;
+
     /** Heights on the housing and on the glass of an Incubator, in blocks above its floor. */
     private static final double PEDESTAL_Y = 0.5;
 
@@ -334,8 +339,8 @@ public final class SaveFixtureGameTests {
 
     private void checkNeedsAndFlags(Dinosaur adult, CompoundTag saved, JsonObject expected) {
         var needs = adult.needs();
-        checkFloat(saved, expected, "hunger_bar", needs.getHunger());
-        checkFloat(saved, expected, "thirst_bar", needs.getThirst());
+        checkBar(saved, expected, "hunger_bar", needs.getHunger(), GALLIMIMUS_HUNGER);
+        checkBar(saved, expected, "thirst_bar", needs.getThirst(), GALLIMIMUS_THIRST);
         checkFloat(saved, expected, "stamina_bar", needs.getStamina());
         checkFloat(saved, expected, "social_bar", needs.getSocial());
         checkFloat(saved, expected, "trust_threshold", needs.getTamingScore());
@@ -352,6 +357,14 @@ public final class SaveFixtureGameTests {
         checkFlag(saved, expected, "sub_adult_age_boolean", values.get(Dinosaur.SUB_ADULT_DATA_ID));
         checkFlag(saved, expected, "adult_age_boolean", values.get(Dinosaur.ADULT_DATA_ID));
         checkFlag(saved, expected, "scale_mode", values.get(Dinosaur.SCALE_MODE));
+    }
+
+    /** The old save has a bar of 100: the animal keeps its share of it, also in its next save. */
+    private void checkBar(
+            CompoundTag saved, JsonObject expected, String key, float loaded, double maximum) {
+        double value = expected.get(key).getAsDouble() / 100 * maximum;
+        GenomeGameTests.assertNear(helper, loaded, value, "loaded " + key);
+        helper.assertTrue(FloatTag.valueOf(loaded).equals(saved.get(key)), "saved " + key);
     }
 
     private void checkFloat(CompoundTag saved, JsonObject expected, String key, float loaded) {

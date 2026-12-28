@@ -22,9 +22,10 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
- * Saves and reopens a day-three world with two Velociraptors that have empty hunger bars. One starves,
- * and the log-out comes in the middle of its death: after the log-in it does not live again, but goes on
- * to die and becomes a carcass. The other one lives, with the same needs as before.
+ * Saves and reopens a day-three world with two Velociraptors that have empty hunger bars. One is at
+ * its last day without food and starves, and the log-out comes in the middle of its death: after the
+ * log-in it does not live again, but goes on to die and becomes a carcass. The other one lives, with
+ * the same needs as before.
  *
  * <ul>
  * <li>{@code m0fix_relog_before_living.png} shows the hungry, thirsty raptor standing.</li>
@@ -40,6 +41,8 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     private static final UUID STARVED_RAPTOR = new UUID(0, 1);
     private static final UUID LIVING_RAPTOR = new UUID(0, 2);
     private static final int DAYS_WITHOUT_FOOD = 2;
+    /** The {@code max_days_without_food} of a Velociraptor: its next hunger tick kills it. */
+    private static final int LAST_DAY_WITHOUT_FOOD = 7;
     private static final int DAYS_WITHOUT_WATER = 1;
     /** The death of a raptor, its clip of 35 ticks and 8 more: after it the raptor is a carcass. */
     private static final int DEATH_TICKS = 43;
@@ -124,7 +127,8 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
         // The due hunger tick starves this raptor at once.
         world.getServer().runCommand("summon projectnublar:velociraptor -3.5 -60 0.5"
                 + " {UUID:[I;0,0,0,1],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
-                + "day_count:" + DAY + ",hunger_times:[1000L]}");
+                + "day_count:" + DAY + ",hunger_times:[1000L],"
+                + "days_without_food:" + LAST_DAY_WITHOUT_FOOD + "}");
         world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
         context.waitTicks(DEATH_PICTURE_TICKS);
         // The starvation broadcast is expected. Clear it once after the death packet arrives.

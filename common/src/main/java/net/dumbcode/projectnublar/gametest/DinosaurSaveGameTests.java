@@ -35,6 +35,9 @@ import java.util.List;
  * <li>{@code starveddinosaurstaysdeadaftersaveandload}</li>
  * <li>{@code needtimesandcountssurvivesaveandload}</li>
  * <li>{@code thirstydinosaurstaysthirstyaftersaveandload}</li>
+ * <li>{@code asavebeforethefirsttickkeepsfullbars}</li>
+ * <li>{@code anoldsavekeepsitsshare}</li>
+ * <li>{@code asaveoftodayroundtrips}</li>
  * </ul>
  * The tests that set the world's clock run only on the GameTest server: with {@code /test run}
  * in a normal world they fail at once and change nothing
@@ -67,6 +70,12 @@ public final class DinosaurSaveGameTests {
     /** The save key of a dinosaur's thirst bar ({@code Dinosaur.addAdditionalSaveData}). */
     private static final String THIRST_BAR_KEY = "thirst_bar";
     private static final String STAMINA_BAR_KEY = "stamina_bar";
+    /** The save keys of the maximum that a saved bar belongs to. */
+    private static final String HUNGER_MAX_KEY = "hunger_max";
+    private static final String THIRST_MAX_KEY = "thirst_max";
+    /** The hunger and thirst maxima of two species files, one below and one above 100. */
+    private static final Bars RAPTOR_BARS = new Bars(27F, 23F);
+    private static final Bars BRACHIOSAURUS_BARS = new Bars(160F, 140F);
     /** Below 0.4 of the 149 of a Velociraptor: tired. */
     private static final float TIRED_STAMINA = 30F;
     /**
@@ -582,6 +591,113 @@ public final class DinosaurSaveGameTests {
         return copy;
     }
 
+    /**
+     * An animal that is saved before its first tick, as in a chunk that is loaded but not ticking,
+     * is full after the load. Its save holds the full bars and the maxima of its species. That
+     * holds for an animal of {@code Dinosaur.prepareSpawn} and for one of {@code /summon}. Before,
+     * a summoned one saved bars of 0.
+     */
+    public static void aSaveBeforeTheFirstTickKeepsFullBars(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(MORNING_DAY_TIME);
+        EntityType<? extends Dinosaur> raptor = EntityInit.VELOCIRAPTOR.get();
+        EntityType<? extends Dinosaur> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        List<Loaded> loaded = List.of(
+                reloadUnticked(helper, raptor, GrowthGameTests.spawn(helper, raptor, 1),
+                        RAPTOR_BARS, SAME_DAY_POS),
+                reloadUnticked(helper, raptor, HerdGameTests.summon(helper, raptor, SAVED_POS),
+                        RAPTOR_BARS, STARVING_POS),
+                reloadUnticked(helper, brachiosaurus,
+                        GrowthGameTests.spawn(helper, brachiosaurus, 0), BRACHIOSAURUS_BARS,
+                        DAY_BEFORE_POS),
+                reloadUnticked(helper, brachiosaurus,
+                        HerdGameTests.summon(helper, brachiosaurus, SAVED_POS),
+                        BRACHIOSAURUS_BARS, DAYS_BEFORE_POS));
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> checkBars(helper, loaded))
+                .thenSucceed();
+    }
+
+    /** Saves an animal that has not ticked, checks the bars of the save and loads it. */
+    private static Loaded reloadUnticked(GameTestHelper helper, EntityType<? extends Dinosaur> type,
+                                         Dinosaur unticked, Bars full, BlockPos pos) {
+        CompoundTag saved = save(helper, unticked);
+        unticked.discard();
+        helper.assertValueEqual(Bars.savedIn(saved, HUNGER_BAR_KEY, THIRST_BAR_KEY), full,
+                "the bars in the save before the first tick");
+        helper.assertValueEqual(Bars.savedIn(saved, HUNGER_MAX_KEY, THIRST_MAX_KEY), full,
+                "the maxima in the save before the first tick");
+        return new Loaded(HerdGameTests.loadDinosaur(helper, type, copyOf(saved), pos), full);
+    }
+
+    /**
+     * A save from before the maxima were saved had bars of 100 for every species. The animal
+     * keeps its share: half of the hunger bar and a quarter of the thirst bar of its species now,
+     * at the load and after the first tick. Its next save names the maxima, and loads the same.
+     */
+    public static void anOldSaveKeepsItsShare(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(MORNING_DAY_TIME);
+        CompoundTag old = new CompoundTag();
+        old.putFloat(HUNGER_BAR_KEY, 50F);
+        old.putFloat(THIRST_BAR_KEY, 25F);
+        List<Loaded> loaded = List.of(
+                new Loaded(HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
+                        old.copy(), SAME_DAY_POS), new Bars(13.5F, 5.75F)),
+                new Loaded(HerdGameTests.loadDinosaur(helper, EntityInit.BRACHIOSAURUS.get(),
+                        old.copy(), DAYS_BEFORE_POS), new Bars(80F, 35F)));
+        checkBars(helper, loaded);
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    checkBars(helper, loaded);
+                    CompoundTag next = save(helper, loaded.getFirst().animal());
+                    helper.assertValueEqual(Bars.savedIn(next, HUNGER_MAX_KEY, THIRST_MAX_KEY),
+                            RAPTOR_BARS, "the maxima in the next save");
+                    checkBars(helper, List.of(new Loaded(
+                            HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
+                                    copyOf(next), SAVED_POS),
+                            loaded.getFirst().expected())));
+                })
+                .thenSucceed();
+    }
+
+    /** The bars of a save of today come back to the last digit, also after a second save. */
+    public static void aSaveOfTodayRoundTrips(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(MORNING_DAY_TIME);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur original = GrowthGameTests.spawn(helper, type, 1);
+        // Thirds and sevenths have no exact float.
+        Bars bars = new Bars(27F / 7F, 23F / 3F);
+        DinoNeedsUtils.setCurrentHunger(original, bars.hunger());
+        DinoNeedsUtils.setCurrentThirst(original, bars.thirst());
+        CompoundTag saved = save(helper, original);
+        original.discard();
+        Dinosaur once = HerdGameTests.loadDinosaur(helper, type, copyOf(saved), SAVED_POS);
+        checkBars(helper, List.of(new Loaded(once, bars)));
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    checkBars(helper, List.of(new Loaded(once, bars)));
+                    CompoundTag again = save(helper, once);
+                    once.discard();
+                    checkBars(helper, List.of(new Loaded(
+                            HerdGameTests.loadDinosaur(helper, type, copyOf(again), SAVED_POS),
+                            bars)));
+                })
+                .thenSucceed();
+    }
+
+    /** Each loaded animal has exactly its expected bars. */
+    private static void checkBars(GameTestHelper helper, List<Loaded> animals) {
+        for (Loaded loaded : animals) {
+            helper.assertValueEqual(Bars.of(loaded.animal()), loaded.expected(),
+                    "the bars of " + loaded.animal());
+        }
+    }
+
     /** Whether {@code animal} has the {@code IS_THIRSTY} memory. */
     private static boolean isThirsty(Dinosaur animal) {
         return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get());
@@ -638,6 +754,25 @@ public final class DinosaurSaveGameTests {
             return null;
         }
         return TIMES_CODEC.parse(NbtOps.INSTANCE, times).result().orElse(null);
+    }
+
+    /** A hunger and a thirst bar, or their two maxima. */
+    private record Bars(float hunger, float thirst) {
+
+        /** The current bars of {@code animal}. */
+        static Bars of(Dinosaur animal) {
+            return new Bars(DinoNeedsUtils.getCurrentHunger(animal),
+                    DinoNeedsUtils.getCurrentThirst(animal));
+        }
+
+        /** The two values of a save; -1 for a missing key. */
+        static Bars savedIn(CompoundTag saved, String hungerKey, String thirstKey) {
+            return new Bars(saved.getFloatOr(hungerKey, -1F), saved.getFloatOr(thirstKey, -1F));
+        }
+    }
+
+    /** An animal that a test loaded, and the bars that it must have. */
+    private record Loaded(Dinosaur animal, Bars expected) {
     }
 
     /** dayCountSurvivesSaveAndLoad: the four animals loaded from copies of one save. */

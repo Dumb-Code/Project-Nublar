@@ -309,6 +309,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final String HUNGER_BAR_KEY = "hunger_bar";
     private static final String THIRST_BAR_KEY = "thirst_bar";
     private static final String STAMINA_BAR_KEY = "stamina_bar";
+    /** Save keys of the hunger and the thirst maximum of the time of the save. */
+    private static final String HUNGER_MAX_KEY = "hunger_max";
+    private static final String THIRST_MAX_KEY = "thirst_max";
+    /** The maximum of both bars in a save without its key: 100 for all species before the key. */
+    private static final float OLD_BAR_MAXIMUM = 100F;
     /**
      * Save key of {@link #cachedDayTime}, the world day of the animal's last new-day check, so a
      * load runs a new day only when a dawn passed since the save. Written always. An animal loaded
@@ -1298,8 +1303,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * or later: a carcass does not grow.
      * Any animal's hunger, thirst and stamina that its data did not hold start full
      * ({@link #fillNeedBars}), unless a hatch set them ({@link #setStartingNeeds}):
-     * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
-     * first new day. Last, the days without food and water that the loaded data held become the
+     * {@code /summon} loads an animal with no saved bars.
+     * Last, the days without food and water that the loaded data held become the
      * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
      * them, and an animal with a thirst bar below its maximum is thirsty again
      * ({@link #restoreThirstyFlag}), one that wants food is hungry again, and one with little
@@ -2067,7 +2072,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         output.storeNullable(HIDDEN_COLOURS_KEY, HiddenColours.CODEC,
                 this.hiddenColours.isEmpty() ? null : this.hiddenColours);
         output.putFloat(HUNGER_BAR_KEY, this.needs.getHunger());
+        output.putFloat(HUNGER_MAX_KEY, DinoNeedsUtils.getMaxHunger(this));
         output.putFloat(THIRST_BAR_KEY, this.needs.getThirst());
+        output.putFloat(THIRST_MAX_KEY, DinoNeedsUtils.getMaxThirst(this));
         output.putFloat(STAMINA_BAR_KEY, this.needs.getStamina());
         output.putInt(DAY_COUNT_KEY, this.cachedDayTime);
         output.store(HUNGER_TIMES_KEY, NEED_TIMES_CODEC, this.hungerSchedule);
@@ -2120,8 +2127,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.hungerFromSave = input.read(HUNGER_BAR_KEY, Codec.FLOAT).isPresent();
         this.thirstFromSave = input.read(THIRST_BAR_KEY, Codec.FLOAT).isPresent();
         this.staminaFromSave = input.read(STAMINA_BAR_KEY, Codec.FLOAT).isPresent();
-        this.needs.setHunger(input.getFloatOr(HUNGER_BAR_KEY, 0F));
-        this.needs.setThirst(input.getFloatOr(THIRST_BAR_KEY, 0F));
+        this.readNeedBars(input);
         this.needs.setStamina(input.getFloatOr(STAMINA_BAR_KEY, 0F));
         // One new day runs at the first tick if the world day differs, however many dawns passed.
         this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, 0);
@@ -2168,6 +2174,34 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (!this.level().isClientSide()) {
             GrowthPass.firstSize(this);
         }
+    }
+
+    /**
+     * Reads the hunger and the thirst bar. The maxima of the species come first, so a save before
+     * the first tick holds each bar with its own maximum.
+     */
+    private void readNeedBars(ValueInput input) {
+        if (!this.level().isClientSide()) {
+            DinoNeedsUtils.applyNeedMaxima(this, this.getSpeciesData());
+        }
+        this.needs.setHunger(loadedBar(input, HUNGER_BAR_KEY, HUNGER_MAX_KEY,
+                DinoNeedsUtils.getMaxHunger(this)));
+        this.needs.setThirst(loadedBar(input, THIRST_BAR_KEY, THIRST_MAX_KEY,
+                DinoNeedsUtils.getMaxThirst(this)));
+    }
+
+    /**
+     * The saved bar for the maximum of now: the animal keeps its share of the bar when its species
+     * got another maximum ({@link DinoNeedsUtils#keepShare}). Data with no maximum, as an old save
+     * or that of {@code /summon}, counts as one of {@link #OLD_BAR_MAXIMUM}. With no bar the
+     * animal is full.
+     */
+    private static float loadedBar(ValueInput input, String barKey, String maximumKey,
+                                   float maximum) {
+        float savedMaximum = input.getFloatOr(maximumKey, OLD_BAR_MAXIMUM);
+        return input.read(barKey, Codec.FLOAT)
+                .map(bar -> DinoNeedsUtils.keepShare(bar, savedMaximum, maximum))
+                .orElse(maximum);
     }
 
     /** Whether the loaded data holds the maximum health attribute, which vanilla's load has applied by now. */
@@ -2297,7 +2331,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         GrowthPass.run(this);
         // A save before the first tick keeps the saved health, so it must be right by now.
         this.setHealth(this.getMaxHealth());
-        this.setStartingNeeds(100.0F, 100.0F, DinoNeedsUtils.getMaxStamina(this));
+        this.setStartingNeeds(DinoNeedsUtils.getMaxHunger(this), DinoNeedsUtils.getMaxThirst(this),
+                DinoNeedsUtils.getMaxStamina(this));
     }
 
     void beginEggClimb(long start, float yaw) {
@@ -2367,8 +2402,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * server tick keeps them; without this call it fills the bars that its data did not hold
      * ({@link #fillNeedBars}). Call it before that tick.
      *
-     * @param hunger  the hunger bar
-     * @param thirst  the thirst bar
+     * @param hunger  the hunger bar, at most the maximum of the animal
+     *                ({@link DinoNeedsUtils#getMaxHunger})
+     * @param thirst  the thirst bar, at most the maximum of the animal
+     *                ({@link DinoNeedsUtils#getMaxThirst})
      * @param stamina the stamina bar, at most the stamina maximum that the genome gives
      *                ({@link DinoNeedsUtils#getMaxStamina}); the first tick does not always cut it
      */

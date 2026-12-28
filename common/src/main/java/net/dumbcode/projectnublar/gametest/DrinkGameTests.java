@@ -58,8 +58,10 @@ public final class DrinkGameTests {
     /** Where the animal stands: on the floor, about one block from the pool's centre. */
     private static final BlockPos BESIDE_POOL = new BlockPos(12, 1, 12);
 
-    private static final float FULL_BAR = 100F;
-    private static final float THIRSTY_BAR = 50F;
+    /** The thirst bars of the save data, which names no maximum: they are percents. */
+    private static final float FULL_PERCENT = 100F;
+
+    private static final float THIRSTY_PERCENT = 50F;
 
     /** The length of a drink: the delay of {@code Drink} in {@code Dinosaur.getIdleBehaviours}. */
     private static final int DRINK_TICKS = 100;
@@ -181,7 +183,7 @@ public final class DrinkGameTests {
      */
     private static void doesNotDrinkWhereWaterTurnedToLava(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        Dinosaur animal = besidePool(helper, type, Blocks.WATER, FULL_BAR);
+        Dinosaur animal = besidePool(helper, type, Blocks.WATER, FULL_PERCENT);
         GameTestSequence sequence =
                 helper.startSequence()
                         .thenWaitUntil(() -> checkFound(helper, animal, POOL))
@@ -205,7 +207,7 @@ public final class DrinkGameTests {
     /** Turns the water that the brain holds to lava and makes the animal thirsty, in one tick. */
     private static void makeThirstyAsWaterTurnsToLava(GameTestHelper helper, Dinosaur animal) {
         helper.setBlock(POOL, Blocks.LAVA);
-        DinoNeedsUtils.setCurrentThirst(animal, THIRSTY_BAR);
+        DinoNeedsUtils.setCurrentThirst(animal, thirstyBar(animal));
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
     }
 
@@ -215,7 +217,7 @@ public final class DrinkGameTests {
      */
     private static void neverPicksLavaAsADrinkSpot(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        Dinosaur animal = besidePool(helper, type, Blocks.LAVA, THIRSTY_BAR);
+        Dinosaur animal = besidePool(helper, type, Blocks.LAVA, THIRSTY_PERCENT);
         GameTestSequence sequence =
                 helper.startSequence()
                         .thenExecuteFor(
@@ -229,7 +231,7 @@ public final class DrinkGameTests {
      */
     private static void stopsItsDrinkWhenTheWaterTurnsToLava(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        Dinosaur animal = besidePool(helper, type, Blocks.WATER, THIRSTY_BAR);
+        Dinosaur animal = besidePool(helper, type, Blocks.WATER, THIRSTY_PERCENT);
         GameTestSequence sequence =
                 helper.startSequence()
                         .thenWaitUntil(() -> checkDrinks(helper, animal))
@@ -251,14 +253,20 @@ public final class DrinkGameTests {
         sequence.thenExecute(() -> helper.setBlock(POOL, Blocks.WATER))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                DinoNeedsUtils.getCurrentThirst(animal) > THIRSTY_BAR,
+                                DinoNeedsUtils.getCurrentThirst(animal) > thirstyBar(animal),
                                 "the animal does not drink the water"))
                 .thenSucceed();
     }
 
-    /** Loads a {@code type} with this thirst beside a pool of {@code fluid} and holds it there. */
+    /**
+     * Loads a {@code type} with this thirst, in percent, beside a pool of {@code fluid} and holds
+     * it there.
+     */
     private static Dinosaur besidePool(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type, Block fluid, float thirst) {
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            Block fluid,
+            float thirstPercent) {
         HerdGameTests.requireClockChangeAllowed(helper);
         HerdGameTests.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
@@ -269,7 +277,7 @@ public final class DrinkGameTests {
 
         CompoundTag tag = new CompoundTag();
         tag.putInt(DAY_COUNT_KEY, DAY);
-        tag.putFloat(THIRST_BAR_KEY, thirst);
+        tag.putFloat(THIRST_BAR_KEY, thirstPercent);
         DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, List.of());
         DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, List.of());
         Dinosaur animal = HerdGameTests.loadDinosaur(helper, type, tag, BESIDE_POOL);
@@ -301,7 +309,13 @@ public final class DrinkGameTests {
         helper.assertTrue(animal.isAlive(), "the animal died");
         helper.assertFalse(isDrinking(animal), "the animal drinks the lava");
         float thirst = DinoNeedsUtils.getCurrentThirst(animal);
-        helper.assertTrue(thirst <= THIRSTY_BAR, "the lava filled the thirst bar to " + thirst);
+        helper.assertTrue(
+                thirst <= thirstyBar(animal), "the lava filled the thirst bar to " + thirst);
+    }
+
+    /** The thirst bar of the animal at {@link #THIRSTY_PERCENT}. */
+    private static float thirstyBar(Dinosaur animal) {
+        return THIRSTY_PERCENT / FULL_PERCENT * DinoNeedsUtils.getMaxThirst(animal);
     }
 
     private static void checkDrinks(GameTestHelper helper, Dinosaur animal) {

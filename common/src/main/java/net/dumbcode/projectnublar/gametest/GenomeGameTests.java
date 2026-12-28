@@ -151,8 +151,13 @@ public final class GenomeGameTests {
     /** A donor at the most share that one donor can have ({@code editing.donor_max_share}). */
     private static final double DONOR_SHARE = 50D;
 
-    /** A need bar's full scale in {@code DinoNeedsUtils.tickHunger} and {@code tickThirst}. */
+    /** A whole, in percent. */
     static final double FULL_BAR = 100D;
+
+    /** The hunger and the thirst maximum of a Velociraptor ({@code stats} of its file). */
+    private static final double VELOCIRAPTOR_HUNGER = 27;
+
+    private static final double VELOCIRAPTOR_THIRST = 23;
 
     /** One hit of burning ({@code DamageSources.onFire}); it passes through armour. */
     private static final float FIRE_HIT = 4F;
@@ -385,7 +390,7 @@ public final class GenomeGameTests {
                             float before = DinoNeedsUtils.getCurrentThirst(raptor);
                             DinoNeedsUtils.tickThirst(raptor, 0, needs.maxDaysWithoutWater());
                             double expected =
-                                    FULL_BAR
+                                    VELOCIRAPTOR_THIRST
                                             / needs.maxDaysWithoutWater()
                                             / needs.drinkRatePerDay()
                                             * factor;
@@ -421,7 +426,7 @@ public final class GenomeGameTests {
                             float before = DinoNeedsUtils.getCurrentHunger(raptor);
                             DinoNeedsUtils.tickHunger(raptor, 0, needs.maxDaysWithoutFood());
                             double expected =
-                                    FULL_BAR
+                                    VELOCIRAPTOR_HUNGER
                                             / needs.maxDaysWithoutFood()
                                             / needs.eatRatePerDay()
                                             * factor;
@@ -573,7 +578,10 @@ public final class GenomeGameTests {
         genome.setGeneValue(GeneInit.SOCIAL.get(), SOCIAL_EDIT);
         dinosaur.setDinoData(genome);
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
-        dinosaur.setStartingNeeds((float) FULL_BAR, (float) FULL_BAR, energy);
+        dinosaur.setStartingNeeds(
+                DinoNeedsUtils.getMaxHunger(dinosaur),
+                DinoNeedsUtils.getMaxThirst(dinosaur),
+                energy);
         return dinosaur;
     }
 
@@ -1027,7 +1035,10 @@ public final class GenomeGameTests {
                         Map.of());
         dinosaur.setDinoData(genome.withVariation(roll));
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
-        dinosaur.setStartingNeeds((float) FULL_BAR, (float) FULL_BAR, energy);
+        dinosaur.setStartingNeeds(
+                DinoNeedsUtils.getMaxHunger(dinosaur),
+                DinoNeedsUtils.getMaxThirst(dinosaur),
+                energy);
         return dinosaur;
     }
 

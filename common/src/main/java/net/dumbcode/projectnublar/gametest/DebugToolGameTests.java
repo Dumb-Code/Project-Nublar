@@ -1322,6 +1322,11 @@ public final class DebugToolGameTests {
                 helper, BodyMass.heightBlocks(animal), height, HEIGHT_TOLERANCE, what);
     }
 
+    /** Runs {@code debug spawn} in the middle of the arena and returns the animal that it made. */
+    static Dinosaur debugSpawn(GameTestHelper helper, String arguments) {
+        return spawn(helper, source(helper, MIDDLE), arguments);
+    }
+
     /** Runs {@code debug spawn} and returns the one animal that it made. */
     private static Dinosaur spawn(
             GameTestHelper helper, CommandSourceStack source, String arguments) {
@@ -1351,9 +1356,10 @@ public final class DebugToolGameTests {
     // The checklist's line for a hungry animal.
 
     /**
-     * {@code /data merge} loads the whole animal again. One tick later a fed one is hungry, and its
-     * other saved values are as before. The animal has no hunger or thirst tick left today, so
-     * nothing but the line changes a bar.
+     * {@code /data merge} loads the whole animal again, from its own save with the bar of the line
+     * in it. That save names the maximum of 27, so the bar is 10 of 27 points and not 10 %. One
+     * tick later a fed one is hungry, and its other saved values are as before. The animal has no
+     * hunger or thirst tick left today, so nothing but the line changes a bar.
      */
     public static void theDataMergeLineMakesAnAnimalHungry(GameTestHelper helper) {
         CompoundTag tag = new CompoundTag();
@@ -1379,6 +1385,8 @@ public final class DebugToolGameTests {
                         () -> {
                             helper.assertValueEqual(
                                     DinoNeedsUtils.getCurrentHunger(animal), 10F, "the hunger bar");
+                            helper.assertValueEqual(
+                                    DinoNeedsUtils.getMaxHunger(animal), 27F, "the hunger maximum");
                             helper.assertTrue(DinoNeedsUtils.isHungry(animal), "it is not hungry");
                             helper.assertValueEqual(
                                     savedButHunger(animal), before[0], "the other saved values");

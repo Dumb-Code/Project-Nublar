@@ -86,7 +86,10 @@ public final class PreyGameTests {
     /** A little more than the 35 blocks that a hunter sees. */
     private static final double HUNTER_SIGHT = 40;
 
-    /** Hungry (below 75 of 100), and far from starving. */
+    /**
+     * Hungry, and far from starving: 50 of the 80 points of a Tyrannosaurus, or 50 % in save data,
+     * which names no maximum.
+     */
     private static final float HUNGRY = 50F;
 
     private static final float STARVING = 0F;
@@ -596,9 +599,8 @@ public final class PreyGameTests {
     }
 
     /**
-     * An adult with its AI and this hunger, loaded from save data with no hunger tick left on its
-     * day: a hunger tick kills an animal that starves. It sets the clock to that day, so the test
-     * needs a growth clock environment.
+     * An adult with its AI and this hunger in percent, loaded from save data with no hunger tick
+     * left on its day. It sets the clock to that day, so the test needs a growth clock environment.
      */
     private static Dinosaur loadAnimal(
             GameTestHelper helper,

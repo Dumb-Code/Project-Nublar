@@ -801,8 +801,10 @@ public final class GrowthGameTests {
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
-                            DinoNeedsUtils.setCurrentHunger(hatchling, 50F);
-                            DinoNeedsUtils.setCurrentThirst(hatchling, 50F);
+                            DinoNeedsUtils.setCurrentHunger(
+                                    hatchling, DinoNeedsUtils.getMaxHunger(hatchling) / 2);
+                            DinoNeedsUtils.setCurrentThirst(
+                                    hatchling, DinoNeedsUtils.getMaxThirst(hatchling) / 2);
                             BrainUtil.setMemory(
                                     hatchling, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
                         })
@@ -810,7 +812,8 @@ public final class GrowthGameTests {
                     float hunger = DinoNeedsUtils.getCurrentHunger(hatchling);
                     float thirst = DinoNeedsUtils.getCurrentThirst(hatchling);
                     helper.assertTrue(
-                            hunger > 75F && thirst > 90F,
+                            hunger > 0.75F * DinoNeedsUtils.getMaxHunger(hatchling)
+                                    && thirst > 0.9F * DinoNeedsUtils.getMaxThirst(hatchling),
                             "hunger " + hunger + " and thirst " + thirst);
                 })
                 .thenExecute(() -> {

@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
@@ -77,7 +78,6 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
     private static final double CROWN_TOP_OFFSET = 1.1D;
     private static final float FRAME_EDGE = 0.95F;
     private static final double ORIGIN_TOLERANCE = 1E-6D;
-    private static final float FULL_NEED_BAR = 100F;
     private static final int RUN_Z = 12;
     private static final int RUN_BLOCKS = 15;
     private static final int RUN_START_TICKS = 60;
@@ -205,7 +205,8 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
             data.setGeneValue(GeneInit.AGGRESSION.get(),
                     start.equals(STARTS.getFirst()) ? 50D : 0D);
             animal.setDinoData(data);
-            animal.setStartingNeeds(FULL_NEED_BAR, FULL_NEED_BAR,
+            animal.setStartingNeeds(DinoNeedsUtils.getMaxHunger(animal),
+                    DinoNeedsUtils.getMaxThirst(animal),
                     (float) animal.getSpeciesData().stats().energy());
         }
         return level.getGameTime();

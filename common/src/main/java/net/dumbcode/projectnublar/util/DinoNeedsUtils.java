@@ -50,6 +50,12 @@ public class DinoNeedsUtils {
      * eating the food in reach and a fed animal does not want food again at once.
      */
     public static final double FULL_ABOVE = 0.90D;
+    /**
+     * A hunger or thirst bar with less than this share of its maximum is empty ({@link
+     * #changedBar}): the steps of a whole bar are floats, and their sum is not the maximum to the
+     * last digit.
+     */
+    private static final double EMPTY_BELOW = 0.001D;
 
     /** The registered holder of a mod attribute: 26.2 reads and sets attributes by {@code Holder<Attribute>}. */
     private static Holder<Attribute> holder(Supplier<Attribute> attribute) {
@@ -228,11 +234,39 @@ public class DinoNeedsUtils {
     public static float getCurrentStamina(Dinosaur dinosaur){return dinosaur.needs().getStamina();}
 
     /**
-     * Applies one hunger tick: the bar drops by 100 / {@code starvationTime} times the stomach
-     * capacity factor ({@code Dinosaur.geneFactors()}), split over the species'
-     * {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
-     * {@code starvationTime} days without food or the bar is empty: its health goes to 0. A dead
-     * animal gets no tick, so it dies once (the lead's decision D466).
+     * Returns a hunger or thirst bar for a new maximum: the same share of it. An equal maximum
+     * keeps the exact number, so a bar does not drift from save to save.
+     *
+     * @param bar        the bar, 0 or more
+     * @param oldMaximum the maximum that the bar belongs to; one that is not above 0 gives a full
+     *                   bar
+     * @param newMaximum the maximum now, 0 or more
+     * @return the bar, from 0 to {@code newMaximum}
+     */
+    public static float keepShare(float bar, float oldMaximum, float newMaximum) {
+        // A compare with NaN is false.
+        if (!(oldMaximum > 0)) {
+            return newMaximum;
+        }
+        // A double holds the product of two floats exactly.
+        return (float) Math.clamp((double) bar * newMaximum / oldMaximum, 0, newMaximum);
+    }
+
+    /**
+     * Returns a hunger or thirst bar after a change: at most the maximum, and exactly 0 when it is
+     * less than {@link #EMPTY_BELOW} of the maximum.
+     */
+    static float changedBar(float bar, double change, float maximum) {
+        double changed = bar + change;
+        return changed < maximum * EMPTY_BELOW ? 0F : (float) Math.min(changed, maximum);
+    }
+
+    /**
+     * Applies one hunger tick: the bar drops by its maximum / {@code starvationTime} times the
+     * stomach capacity factor ({@code Dinosaur.geneFactors()}), split over the species'
+     * {@code eat_rate_per_day} ticks of a day, to 0 at least. The animal dies when it has gone
+     * {@code starvationTime} days without food: its health goes to 0. An empty bar alone does not
+     * kill it. A dead animal gets no tick, so it dies once (the lead's decision D466).
      *
      * @param dinosaur          the animal
      * @param timeSinceLastMeal days since it last ate
@@ -243,41 +277,30 @@ public class DinoNeedsUtils {
         if (dinosaur.isDeadOrDying()) {
             return;
         }
-        float currentHunger = dinosaur.needs().getHunger();
-        double eatRate = dinosaur.getSpeciesData().carriedOver().eatRatePerDay();
-        double stomachCapacity = 100D;
-
-        int days = timeSinceLastMeal;
-        int maxDays = starvationTime;
-
-        if( (days >= maxDays) || (currentHunger <= 0)){
+        if (timeSinceLastMeal >= starvationTime) {
             dieOfNeed(dinosaur);
             return;
         }
 
+        float maxHunger = getMaxHunger(dinosaur);
+        double eatRate = dinosaur.getSpeciesData().carriedOver().eatRatePerDay();
         //get how much hunger can decrease per day
-        double dailyFoodDecrease = (stomachCapacity / maxDays)
+        double dailyFoodDecrease = ((double) maxHunger / starvationTime)
                 * dinosaur.geneFactors().factor(GeneInit.STOMACH_CAPACITY.get());
         //get how much hunger is lost per hunger tick
         double hungerDecrease = dailyFoodDecrease / eatRate;
-        //set new hunger
-        float newCurrentHunger = currentHunger - (float) hungerDecrease;
-
-        if(newCurrentHunger <= 0){
-            newCurrentHunger = 0;
-        }
-
-        dinosaur.needs().setHunger(newCurrentHunger);
+        setCurrentHunger(dinosaur,
+                changedBar(getCurrentHunger(dinosaur), -hungerDecrease, maxHunger));
         // Wants food only below the 75 % line, not after every tick (before Task 40 every tick set it, at 97 % too).
         updateHungryFlag(dinosaur);
     }
 
     /**
-     * Applies one thirst tick: the bar drops by 100 / {@code dehydrationTime} times the thirst
-     * factor ({@code Dinosaur.geneFactors()}), split over the species'
-     * {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
-     * {@code dehydrationTime} days without water or the bar is empty: its health goes to 0. A
-     * dead animal gets no tick, so it dies once (the lead's decision D466).
+     * Applies one thirst tick: the bar drops by its maximum / {@code dehydrationTime} times the
+     * thirst factor ({@code Dinosaur.geneFactors()}), split over the species'
+     * {@code drink_rate_per_day} ticks of a day, to 0 at least. The animal dies when it has gone
+     * {@code dehydrationTime} days without water: its health goes to 0. An empty bar alone does
+     * not kill it. A dead animal gets no tick, so it dies once (the lead's decision D466).
      *
      * @param dinosaur           the animal
      * @param timeSinceLastDrink days since it last drank
@@ -288,25 +311,18 @@ public class DinoNeedsUtils {
         if (dinosaur.isDeadOrDying()) {
             return;
         }
-        float currentThirst = dinosaur.needs().getThirst();
-        double drinkRate = dinosaur.getSpeciesData().carriedOver().drinkRatePerDay();
-        double stomachCapacity = 100D;
-        int days = timeSinceLastDrink;
-        int maxDays = dehydrationTime;
-
-        if( (days >= maxDays) || (currentThirst <= 0)){
+        if (timeSinceLastDrink >= dehydrationTime) {
             dieOfNeed(dinosaur);
             return;
         }
-        double dailyThirstDecrease = (stomachCapacity / maxDays)
+
+        float maxThirst = getMaxThirst(dinosaur);
+        double drinkRate = dinosaur.getSpeciesData().carriedOver().drinkRatePerDay();
+        double dailyThirstDecrease = ((double) maxThirst / dehydrationTime)
                 * dinosaur.geneFactors().factor(GeneInit.THIRST.get());
         double thirstDecrease = dailyThirstDecrease / drinkRate;
-        float newCurrentThirst = currentThirst - (float) thirstDecrease;
-        if(newCurrentThirst <= 0){
-            newCurrentThirst = 0;
-        }
-
-        dinosaur.needs().setThirst(newCurrentThirst);
+        setCurrentThirst(dinosaur,
+                changedBar(getCurrentThirst(dinosaur), -thirstDecrease, maxThirst));
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
     }
 
@@ -334,7 +350,8 @@ public class DinoNeedsUtils {
      * {@code projectnublar:no_donor_jump}, D575), and {@code SAFE_FALL_DISTANCE} rises by the
      * height that the jump gains, as vanilla's Jump Boost raises it
      * ({@code GenomeEffects.safeFallDistanceOf}). The social need and vision come from the record
-     * as before. Hunger, thirst and follow range keep their values (L6).
+     * as before, and so do the hunger and thirst maxima ({@link #applyNeedMaxima}). The follow
+     * range keeps its value (L6).
      * Then the stamina is cut to its new maximum (an animal saved before a lower {@code energy}
      * keeps no stamina above it) and the aggression score follows the aggression attribute, as
      * before. The health is not touched: the caller keeps the missing health points
@@ -354,6 +371,7 @@ public class DinoNeedsUtils {
                                               double growthFraction) {
         SpeciesData.CarriedOver carriedOver = data.carriedOver();
         GenomeEffects.applyGrowingStats(dino, data, genes, growthFraction);
+        applyNeedMaxima(dino, data);
         setBaseValue(dino, holder(AttributesInit.DINO_ENERGY_NEED),
                 data.stats().energy() * genes.factor(GeneInit.ENERGY.get()));
         setBaseValue(dino, holder(AttributesInit.DINO_SOCIAL_NEED), carriedOver.maxSocialNeed());
@@ -378,6 +396,24 @@ public class DinoNeedsUtils {
                 GenomeEffects.safeFallDistanceOf(jumpFactor));
         setCurrentStamina(dino, Math.min(getCurrentStamina(dino), getMaxStamina(dino)));
         setAggressionScoreFromStats(dino);
+    }
+
+    /**
+     * Server: sets the hunger and thirst maxima to {@code stats.hunger} and {@code stats.thirst}
+     * of the species, the same at every age. Each bar keeps its share of its maximum
+     * ({@link #keepShare}).
+     *
+     * @param dino the animal
+     * @param data its species record
+     * @throws IllegalStateException if the animal lacks one of the two attributes
+     */
+    public static void applyNeedMaxima(Dinosaur dino, SpeciesData data) {
+        float oldMaxHunger = getMaxHunger(dino);
+        float oldMaxThirst = getMaxThirst(dino);
+        setBaseValue(dino, holder(AttributesInit.DINO_HUNGER_NEED), data.stats().hunger());
+        setBaseValue(dino, holder(AttributesInit.DINO_THIRST_NEED), data.stats().thirst());
+        setCurrentHunger(dino, keepShare(getCurrentHunger(dino), oldMaxHunger, getMaxHunger(dino)));
+        setCurrentThirst(dino, keepShare(getCurrentThirst(dino), oldMaxThirst, getMaxThirst(dino)));
     }
 
     /**
@@ -466,17 +502,41 @@ public class DinoNeedsUtils {
      * @param hunger the hunger points to add, 0 or more
      */
     public static void feedAmount(Dinosaur animal, float hunger) {
-        float fed = getCurrentHunger(animal) + hunger;
-        float maxHunger = getMaxHunger(animal);
-        if (fed >= maxHunger) {
+        if (getCurrentHunger(animal) + hunger >= getMaxHunger(animal)) {
             Integer meals = BrainUtil.getMemory(animal, MemoryModuleTypeInit.MEAL_COUNTER.get());
             BrainUtil.setMemory(animal, MemoryModuleTypeInit.MEAL_COUNTER.get(), meals == null ? 1 : meals + 1);
         }
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), 0);
+        graze(animal, hunger);
+    }
 
-        setCurrentHunger(animal, Math.min(fed, maxHunger));
+    /**
+     * Adds to the hunger bar, up to its maximum. It counts no meal, and the days without food go
+     * on: only {@link #feedAmount} does both.
+     *
+     * @param animal the animal
+     * @param points the hunger points to add, 0 or more
+     */
+    public static void graze(Dinosaur animal, float points) {
+        setCurrentHunger(animal,
+                changedBar(getCurrentHunger(animal), points, getMaxHunger(animal)));
         // Above the 90 % line the animal stops eating, so the next behaviour this tick already sees it full.
         updateHungryFlag(animal);
+    }
+
+    /**
+     * Adds to the thirst bar, up to its maximum. A full bar clears the {@code IS_THIRSTY} memory.
+     * The days without water go on: only {@link #drink} starts them again.
+     *
+     * @param animal the animal
+     * @param points the thirst points to add, 0 or more
+     */
+    public static void sip(Dinosaur animal, float points) {
+        setCurrentThirst(animal,
+                changedBar(getCurrentThirst(animal), points, getMaxThirst(animal)));
+        if (isThirstFull(animal)) {
+            BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get());
+        }
     }
 
     /** Fills the thirst bar and starts the days-without-water count again ({@link #daysWithoutWater}). */

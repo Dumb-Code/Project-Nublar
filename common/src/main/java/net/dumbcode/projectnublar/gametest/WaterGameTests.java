@@ -1021,14 +1021,17 @@ public final class WaterGameTests {
                     assertMode(helper, animal, Mode.WADE);
                     BrainUtil.clearMemory(animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
                     BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
-                    DinoNeedsUtils.setCurrentThirst(animal, 50);
+                    DinoNeedsUtils.setCurrentThirst(
+                            animal, DinoNeedsUtils.getMaxThirst(animal) / 2);
                     start[0] = animal.position();
                 })
                 .thenExecuteAfter(
                         3, () -> helper.assertTrue(animal.isDrinking(), "it does not drink"))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                DinoNeedsUtils.getCurrentThirst(animal) > 99, "it is thirsty"))
+                                DinoNeedsUtils.getCurrentThirst(animal)
+                                        > 0.99F * DinoNeedsUtils.getMaxThirst(animal),
+                                "it is thirsty"))
                 .thenExecute(() -> {
                     double way = animal.position().distanceTo(start[0]);
                     helper.assertTrue(way < 1, "it went " + way + " blocks to its drink");
