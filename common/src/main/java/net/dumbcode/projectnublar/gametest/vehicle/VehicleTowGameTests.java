@@ -151,28 +151,35 @@ public final class VehicleTowGameTests {
 
     // ---- Over an edge ----
 
-    /** The Jeep is on the bank. It waits at the end of its cable while the truck rises. */
+    /**
+     * The Jeep is on the bank. It waits at the end of its cable while the truck rises. The driver's
+     * client moves the truck, and only the cable lets the server take a rise of three blocks.
+     */
     public static void aDraggedTruckComesOutOfAHoleThreeDeep(GameTestHelper helper) {
         fill(helper, new BlockPos(20, 1, 8), new BlockPos(62, 3, 16), Blocks.STONE);
         VehicleEntity truck = vehicle(helper, VehicleKind.TRUCK, BEHIND, EAST);
         VehicleEntity jeep =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(26, 4, 12), EAST);
         VehicleHookGameTests.putOnVehicle(helper, jeep, truck, truck.spec().nose());
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, truck);
         double floor = truck.getY();
-        driveOff(helper, jeep);
         helper.startSequence()
-                .thenWaitUntil(() -> brakeAtTheEnd(helper, jeep))
-                .thenExecuteAfter(
-                        TO_ROLL_OUT,
-                        () -> {
-                            double up = truck.getY() - floor;
-                            helper.assertTrue(
-                                    Math.abs(up - 3.0) < 1.0E-4 && truck.onGround(),
-                                    "the truck is " + up + " above the floor of the hole");
-                            double tail = fromWest(helper, truck) + truck.spec().tail();
-                            helper.assertTrue(tail > 18.0, "its tail is still at " + tail);
-                            helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
-                        })
+                .thenExecuteAfter(2, () -> driveOff(helper, jeep))
+                .thenWaitUntil(() -> {
+                    driver.honestTicks(0, 1);
+                    brakeAtTheEnd(helper, jeep);
+                })
+                .thenExecuteFor(TO_ROLL_OUT, () -> driver.honestTicks(0, 1))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(setBacks(driver), 0, "the times it was set back");
+                    double up = truck.getY() - floor;
+                    helper.assertTrue(
+                            Math.abs(up - 3.0) < 1.0E-4 && truck.onGround(),
+                            "the truck is " + up + " above the floor of the hole");
+                    double tail = fromWest(helper, truck) + truck.spec().tail();
+                    helper.assertTrue(tail > 18.0, "its tail is still at " + tail);
+                    helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
+                })
                 .thenSucceed();
     }
 
@@ -272,27 +279,40 @@ public final class VehicleTowGameTests {
     }
 
     /**
-     * A changed client glides over the end of the road at 16.8 blocks per second. That is less than
-     * the truck may drive on the ground, but the cable does not hold it up so fast.
+     * A changed client rises 2.4 blocks and goes on to the end of the road at the tow speed. No
+     * jump lasts so long, but the cable could hold the truck there, so the server takes it. Then it
+     * goes to and fro at 16.8 blocks per second. That is less than the truck may drive on the
+     * ground, but no cable moves it so fast.
      */
     public static void theSameDropAtTwiceTheTowSpeedIsSetBack(GameTestHelper helper) {
         VehicleEntity truck = truckOnTheRoad(helper);
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, truck);
         VehicleEntity jeep = belowTheRoad(helper, truck);
+        double road = truck.getY();
+        double[] way = {-2.0 * TOW_SPEED};
         helper.startSequence()
                 .thenExecuteAfter(2, () -> driveOff(helper, jeep))
                 .thenWaitUntil(() -> {
                     driver.honestTicks(0, 1);
                     helper.assertTrue(VehicleWinch.isDragged(truck), "the cable is loose");
                 })
-                .thenExecuteFor(
-                        80,
-                        () -> {
-                            Vec3 to = truck.position().add(2.0 * TOW_SPEED / 20.0, 0.0, 0.0);
-                            driver.move(to.x, to.y, to.z, truck.getYRot(), 0.0F, false);
-                        })
+                .thenExecuteFor(12, () -> glide(driver, truck, 0.0, 0.2))
+                .thenExecuteFor(24, () -> glide(driver, truck, TOW_SPEED, 0.0))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(setBacks(driver), 0, "set back at the tow speed");
+                    double up = truck.getY() - road;
+                    helper.assertTrue(up > 2.3, "it is only " + up + " above the road");
+                })
+                .thenExecuteFor(50, () -> glide(driver, truck, way[0] = -way[0], 0.0))
                 .thenExecute(() -> helper.assertTrue(setBacks(driver) > 0, "it was never set back"))
                 .thenSucceed();
+    }
+
+    /** Sends one move of a truck in the air, to the east. It goes up by some blocks. */
+    private static void glide(
+            VehicleTestRig.Connected driver, VehicleEntity truck, double speed, double up) {
+        Vec3 to = truck.position().add(speed / 20.0, up, 0.0);
+        driver.move(to.x, to.y, to.z, truck.getYRot(), 0.0F, false);
     }
 
     /** Returns a truck on a road that is 3 blocks high and ends 25 blocks from the west end. */

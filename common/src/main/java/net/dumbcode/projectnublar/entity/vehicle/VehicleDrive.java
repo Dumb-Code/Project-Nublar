@@ -254,6 +254,14 @@ public final class VehicleDrive {
                         speedHere(vehicle), puller.kind().handling().extras());
     }
 
+    /**
+     * Returns whether a vehicle hangs on a cable, as far as this side knows: to one that only
+     * follows it, a vehicle on its cable and one in a jump look the same.
+     */
+    static boolean hangs(VehicleEntity vehicle) {
+        return vehicle.drive.followed ? vehicle.flag(CarModel.AIR) : vehicle.car().winch.isLifted();
+    }
+
     /** Lets the cable lift the car over the bank that has stopped it in this tick. */
     private static void noteThePull(VehicleEntity vehicle, WinchRule.State winch, CarState car) {
         VehicleMover.Result real = vehicle.drive.result;
@@ -271,8 +279,14 @@ public final class VehicleDrive {
             return;
         }
         if (isPulledUp(vehicle) || VehicleMover.isBankLow(vehicle, winch, real)) {
-            WinchRule.lift(winch, car);
+            WinchRule.lift(winch, car, isHookedAtTheTail(vehicle));
         }
+    }
+
+    /** Returns whether the hook of another vehicle is on the tail of this one. */
+    private static boolean isHookedAtTheTail(VehicleEntity vehicle) {
+        VehicleEntity puller = VehicleWinch.puller(vehicle);
+        return puller != null && puller.winchOffset().x() < 0.0F;
     }
 
     /**
@@ -289,17 +303,14 @@ public final class VehicleDrive {
 
     /** Holds a car with one end on the cable, and sets it down on the bank at the end. */
     private static void hangOnTheCable(VehicleEntity vehicle, CarState car) {
-        VehicleEntity puller = VehicleWinch.puller(vehicle);
-        boolean isTailFirst = puller != null && puller.winchOffset().x() < 0.0F;
         VehicleSpec spec = vehicle.spec();
+        int raised = car.winch.isTailFirst() ? spec.wheelForward().length - 1 : 0;
         WinchRule.hang(
                 car.winch,
                 car,
                 vehicle.getY(),
-                VehicleTerrain.groundUnderAxle(
-                        vehicle, isTailFirst ? spec.wheelForward().length - 1 : 0),
-                spec.baseline(),
-                isTailFirst);
+                VehicleTerrain.groundUnderAxle(vehicle, raised),
+                spec.baseline());
         if (!car.winch.isLifted() && car.airTicks == 0) {
             setDown(vehicle, car);
         }
@@ -441,7 +452,9 @@ public final class VehicleDrive {
                         && !car.winch.hasArrived()
                         && VehicleWinch.isBelowTheBankOfItsHook(vehicle);
         VehicleEntity puller =
-                VehicleWinch.isDragged(vehicle) ? VehicleWinch.puller(vehicle) : null;
+                VehicleWinch.isDragged(vehicle, car.winch.isLifted())
+                        ? VehicleWinch.puller(vehicle)
+                        : null;
         boolean pulls = puller == null && WinchRule.pulls(car.winch, reels, flat, isBelow);
         if (puller != null) {
             WinchRule.tighten(car.winch);
@@ -493,7 +506,7 @@ public final class VehicleDrive {
             pose.yaw = yaw;
         }
         pose.pitch = car.airTicks > 0 ? (float) -car.airPitch : 0.0F;
-        if (way != 0.0 && VehicleWinch.isHooked(vehicle)) {
+        if (way != 0.0 && VehicleWinch.isOnACable(vehicle)) {
             holdAtTheEnd(vehicle, car, stepX, stepZ, pose);
         }
     }
@@ -501,9 +514,8 @@ public final class VehicleDrive {
     /** Brings a car after the one whose cable is tight between them ({@link WinchRule#drag}). */
     private static void drag(
             VehicleEntity vehicle, CarState car, CarInput input, VehicleEntity puller) {
-        Vec3 hook = VehicleWinch.hook(puller);
-        Vec3 outlet = VehicleWinch.outlet(puller);
-        if (hook == null || outlet == null) {
+        Vec3 cable = VehicleWinch.wayAlongTheCable(vehicle);
+        if (cable == null) {
             return;
         }
         VehicleSpec spec = vehicle.spec();
@@ -513,8 +525,8 @@ public final class VehicleDrive {
                 car,
                 input,
                 new WinchRule.Cable(
-                        outlet.x - hook.x,
-                        outlet.z - hook.z,
+                        cable.x,
+                        cable.z,
                         VehicleWinch.heightAtTheOutlet(puller),
                         puller.winchOffset().x() - spec.rearPoint()),
                 VehicleWinch.beyondRange(puller),
@@ -524,9 +536,9 @@ public final class VehicleDrive {
     }
 
     /**
-     * Holds a car at the end of its cable: it loses what leads it away from the hook, and its speed
-     * with it ({@link WinchRule#slowAtTheEnd}). A vehicle that holds the hook and is stuck holds it
-     * too.
+     * Holds a car at the end of its cable: it loses what leads it away from the other end, and its
+     * speed with it ({@link WinchRule#slowAtTheEnd}). A vehicle at the other end holds it too, and
+     * so does the one that has its hook on this car.
      *
      * @param stepX the way that the rear point wants to go in this tick, in blocks to the east
      * @param stepZ the same way to the south
@@ -538,7 +550,7 @@ public final class VehicleDrive {
         if (back == null) {
             return;
         }
-        Vec3 cable = VehicleWinch.wayToHook(vehicle);
+        Vec3 cable = VehicleWinch.wayAlongTheCable(vehicle);
         double beyond = back.horizontalDistance();
         double left = WinchRule.slowAtTheEnd(car, stepX, stepZ, cable.x, cable.z, beyond);
         if (car.speed == 0.0) {
@@ -727,7 +739,7 @@ public final class VehicleDrive {
         VehicleKind kind = puller == null ? vehicle.kind() : puller.kind();
         double down = VehicleTerrain.wayDown(vehicle, kind.handling().extras().winchRange());
         if (down > WinchRule.ON_THE_BANK) {
-            WinchRule.hangOn(car.winch, car, vehicle.getY() - down);
+            WinchRule.hangOn(car.winch, car, vehicle.getY() - down, isHookedAtTheTail(vehicle));
             car.airPitch = -vehicle.getXRot();
         }
     }

@@ -165,14 +165,29 @@ public final class VehicleWinch {
     }
 
     /**
-     * Returns whether the cable of another vehicle drags this one: it is longer than its range. The
-     * side that asks measures it between the two places that it knows.
+     * Returns whether the cable of another vehicle drags this one or holds it up ({@link
+     * WinchRule#drags}). The side that asks measures it between the two places that it knows.
      *
      * @param vehicle the vehicle that holds the hook
      */
     public static boolean isDragged(VehicleEntity vehicle) {
+        return isDragged(vehicle, VehicleDrive.hangs(vehicle));
+    }
+
+    /**
+     * As {@link #isDragged(VehicleEntity)}, for the side that runs the vehicle.
+     *
+     * @param vehicle the vehicle that holds the hook
+     * @param hangs whether it hangs on the cable already
+     */
+    static boolean isDragged(VehicleEntity vehicle, boolean hangs) {
         VehicleEntity puller = puller(vehicle);
-        return puller != null && beyondRange(puller) > 0.0;
+        return puller != null && WinchRule.drags(beyondRange(puller), hangs);
+    }
+
+    /** Returns whether a vehicle has a cable to a block or to another vehicle, at either end. */
+    static boolean isOnACable(VehicleEntity vehicle) {
+        return isHooked(vehicle) || vehicle.towedById() != 0;
     }
 
     /**
@@ -207,13 +222,8 @@ public final class VehicleWinch {
         if (puller == null) {
             return false;
         }
-        Vector3fc offset = puller.winchOffset();
-        double length =
-                fromOutlet(
-                        puller,
-                        place.x + VehicleSpec.offsetX(offset.x(), offset.y(), yaw),
-                        place.y + offset.z(),
-                        place.z + VehicleSpec.offsetZ(offset.x(), offset.y(), yaw));
+        Vec3 cable = wayAlongTheCable(vehicle, place.x, place.y, place.z, yaw);
+        double length = cable == null ? 0.0 : cable.length();
         return WinchRule.isTooLong(length, range(puller.kind()), false)
                 && length > cableLength(puller);
     }
@@ -331,24 +341,56 @@ public final class VehicleWinch {
     }
 
     /**
-     * Returns the way back toward the hook, over the ground, from a place beyond the end of the
-     * cable; null for every other place, and when nothing holds the hook. A vehicle that is beyond
-     * the end already gets no farther.
+     * Returns the way from the end of the cable that is on a vehicle to the other end: from its
+     * winch to its hook, or from the hook on it to the winch of the one that drags it. Null when it
+     * has no cable.
+     */
+    static @Nullable Vec3 wayAlongTheCable(VehicleEntity vehicle) {
+        return wayAlongTheCable(
+                vehicle, vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
+    }
+
+    /** The same way, if the vehicle stood at a place. */
+    private static @Nullable Vec3 wayAlongTheCable(
+            VehicleEntity vehicle, double x, double y, double z, float yaw) {
+        VehicleEntity puller = puller(vehicle);
+        if (puller == null) {
+            return wayToHook(vehicle, x, y, z, yaw);
+        }
+        Vec3 outlet = outlet(puller);
+        Vector3fc hook = puller.winchOffset();
+        return outlet == null
+                ? null
+                : new Vec3(
+                        outlet.x - x - VehicleSpec.offsetX(hook.x(), hook.y(), yaw),
+                        outlet.y - y - hook.z(),
+                        outlet.z - z - VehicleSpec.offsetZ(hook.x(), hook.y(), yaw));
+    }
+
+    /**
+     * Returns the way back toward the other end of the cable, over the ground, from a place beyond
+     * the longest one; null for every other place, and for a vehicle with no cable. One that is
+     * beyond the end already gets no farther. A vehicle with the hook of another one on it is held
+     * at the range; the one that drags gets some blocks farther ({@link WinchRule#heldAt}).
      *
-     * @param vehicle the vehicle with the winch, still at its old place
+     * @param vehicle the vehicle, still at its old place
      * @param x the place to which it wants to go
      * @param y the place to which it wants to go
      * @param z the place to which it wants to go
      * @param yaw the yaw that it wants to have there
      */
     static @Nullable Vec3 wayBack(VehicleEntity vehicle, double x, double y, double z, float yaw) {
-        Vec3 before = isHooked(vehicle) ? wayToHook(vehicle) : null;
-        Vec3 after = before == null ? null : wayToHook(vehicle, x, y, z, yaw);
+        Vec3 before = isOnACable(vehicle) ? wayAlongTheCable(vehicle) : null;
+        Vec3 after = before == null ? null : wayAlongTheCable(vehicle, x, y, z, yaw);
         if (after == null) {
             return null;
         }
         double flat = after.horizontalDistance();
-        double end = WinchRule.heldAt(range(vehicle.kind()), vehicle.winchBlock() != null);
+        VehicleEntity puller = puller(vehicle);
+        double end =
+                puller == null
+                        ? WinchRule.heldAt(range(vehicle.kind()), vehicle.winchBlock() != null)
+                        : range(puller.kind());
         double back = WinchRule.beyondTheEnd(before.horizontalDistance(), flat, after.y, end);
         return back == 0.0 ? null : new Vec3(after.x / flat * back, 0.0, after.z / flat * back);
     }
