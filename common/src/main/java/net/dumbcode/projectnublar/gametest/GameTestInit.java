@@ -433,6 +433,22 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::foodSourceTagsHoldTheirAnimals);
         TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
                 () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
+        TEST_FUNCTIONS.register("everywayofspawningstartsfull",
+                () -> DinosaurNeedGameTests::everyWayOfSpawningStartsFull);
+        TEST_FUNCTIONS.register("fedfromatenthitfillstoitsmaximumandnotabove",
+                () -> DinosaurNeedGameTests::fedFromATenthItFillsToItsMaximumAndNotAbove);
+        TEST_FUNCTIONS.register("sipandgrazecountnomealandnodrink",
+                () -> DinosaurNeedGameTests::sipAndGrazeCountNoMealAndNoDrink);
+        TEST_FUNCTIONS.register("anemptybardoesnotkillatthenextstep",
+                () -> DinosaurNeedGameTests::anEmptyBarDoesNotKillAtTheNextStep);
+        TEST_FUNCTIONS.register("alivinganimalkeepsitsshareofanewmaximum",
+                () -> DinosaurNeedGameTests::aLivingAnimalKeepsItsShareOfANewMaximum);
+        TEST_FUNCTIONS.register("asavebeforethefirsttickkeepsfullbars",
+                () -> DinosaurSaveGameTests::aSaveBeforeTheFirstTickKeepsFullBars);
+        TEST_FUNCTIONS.register("anoldsavekeepsitsshare",
+                () -> DinosaurSaveGameTests::anOldSaveKeepsItsShare);
+        TEST_FUNCTIONS.register("asaveoftodayroundtrips",
+                () -> DinosaurSaveGameTests::aSaveOfTodayRoundTrips);
         // F1.4d A6: a dinosaur drinks water, never lava.
         TEST_FUNCTIONS.register("abrachiosaurusdoesnotdrinkwherewaterturnedtolava",
                 () -> DrinkGameTests::aBrachiosaurusDoesNotDrinkWhereWaterTurnedToLava);
@@ -1320,6 +1336,38 @@ public final class GameTestInit {
         // F1.15 E4: the push of a placed egg.
         TEST_FUNCTIONS.register("agallimimuspassrecordsitspush",
                 () -> EggPushGameTests::aGallimimusPassRecordsItsPush);
+        TEST_FUNCTIONS.register("usegivesafullgrownfemaleofthelook",
+                () -> SpawnEggGameTests::useGivesAFullGrownFemaleOfTheLook);
+        TEST_FUNCTIONS.register("sneakandusegivesamale",
+                () -> SpawnEggGameTests::sneakAndUseGivesAMale);
+        TEST_FUNCTIONS.register("theadulthasitssizebeforeitsfirsttick",
+                () -> SpawnEggGameTests::theAdultHasItsSizeBeforeItsFirstTick);
+        TEST_FUNCTIONS.register("afemaledilophosaurusisexactlyonetenthlarger",
+                () -> SpawnEggGameTests::aFemaleDilophosaurusIsExactlyOneTenthLarger);
+        TEST_FUNCTIONS.register("twofemalesfromoneegghavethesamesize",
+                () -> SpawnEggGameTests::twoFemalesFromOneEggHaveTheSameSize);
+        TEST_FUNCTIONS.register("useonanadultgivesafemalehatchlingoftheeggslook",
+                () -> SpawnEggGameTests::useOnAnAdultGivesAFemaleHatchlingOfTheEggsLook);
+        TEST_FUNCTIONS.register("sneakanduseonanadultgivesamalehatchling",
+                () -> SpawnEggGameTests::sneakAndUseOnAnAdultGivesAMaleHatchling);
+        TEST_FUNCTIONS.register("aspawnertakesoneeggandkeepsthestacksmark",
+                () -> SpawnEggGameTests::aSpawnerTakesOneEggAndKeepsTheStacksMark);
+        TEST_FUNCTIONS.register("adispensergivesafemale",
+                () -> SpawnEggGameTests::aDispenserGivesAFemale);
+        TEST_FUNCTIONS.register("oneeggisusedinsurvivalandnoneincreative",
+                () -> SpawnEggGameTests::oneEggIsUsedInSurvivalAndNoneInCreative);
+        TEST_FUNCTIONS.register("afailedusekeepsthestackasitwas",
+                () -> SpawnEggGameTests::aFailedUseKeepsTheStackAsItWas);
+        TEST_FUNCTIONS.register("sneakanduseonwatergivesamale",
+                () -> SpawnEggGameTests::sneakAndUseOnWaterGivesAMale);
+        TEST_FUNCTIONS.register("afteramaletherestofthestackstackswithafreshegg",
+                () -> SpawnEggGameTests::afterAMaleTheRestOfTheStackStacksWithAFreshEgg);
+        TEST_FUNCTIONS.register("pickblockgivestheeggoftheanimalslook",
+                () -> SpawnEggGameTests::pickBlockGivesTheEggOfTheAnimalsLook);
+        TEST_FUNCTIONS.register("theelevenspawneggsstandaftertheeggsofthetab",
+                () -> SpawnEggGameTests::theElevenSpawnEggsStandAfterTheEggsOfTheTab);
+        TEST_FUNCTIONS.register("acrackedeggstackstosixtyfour",
+                () -> PlacedEggGameTests::aCrackedEggStacksToSixtyFour);
         // The drive id and the hatch ledger (F1.5 Task 9).
         TEST_FUNCTIONS.register("ahatchreachesitsdrivethenexttimeitisinasequencer",
                 () -> HatchLedgerGameTests::aHatchReachesItsDriveTheNextTimeItIsInASequencer);
@@ -2130,8 +2178,8 @@ public final class GameTestInit {
                 () -> BabyGameTests::aHungryYoungCarnivoreBesideAPigDoesNotAttackItAndEatsFromAMeatFeeder);
         TEST_FUNCTIONS.register("ahungryyoungcarnivoreeatsfromacarcass",
                 () -> BabyGameTests::aHungryYoungCarnivoreEatsFromACarcass);
-        TEST_FUNCTIONS.register("ayounganimalwithnofoodstarvesasanadultdoes",
-                () -> BabyGameTests::aYoungAnimalWithNoFoodStarvesAsAnAdultDoes);
+        TEST_FUNCTIONS.register("ayounganimalstarvesatthesamedayasanadult",
+                () -> BabyGameTests::aYoungAnimalStarvesAtTheSameDayAsAnAdult);
         TEST_FUNCTIONS.register("aplacedeggisdrawnfrom48blocks",
                 () -> BabyGameTests::aPlacedEggIsDrawnFrom48Blocks);
         TEST_FUNCTIONS.register("asummonedparentgetsayoungofitsowntype",

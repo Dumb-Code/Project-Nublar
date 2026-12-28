@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asavebeforethefirsttickkeepsfullbars",
+  "function": "projectnublar:asavebeforethefirsttickkeepsfullbars",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}
