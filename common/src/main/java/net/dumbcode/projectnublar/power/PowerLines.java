@@ -794,11 +794,16 @@ final class PowerLines {
 
     /**
      * Returns true when a member that is not on {@code line} can still join it: its chunk is not
-     * loaded, or it stands there and the part between them may be in a chunk that is not loaded.
+     * loaded, or it stands there and the part between them may be in a chunk that is not loaded. A
+     * machine that lost its cable cannot, or each new record would take it in and be dropped again.
      */
     private boolean canComeBack(ServerLevel level, Line line, LineRecord.Member member) {
         LevelChunk chunk = PowerNetworkManager.chunkAt(level, member.pos());
-        return chunk == null || (line.isOpen() && memberAt(chunk, member) != null);
+        if (chunk == null) {
+            return true;
+        }
+        AwayMember found = line.isOpen() ? memberAt(chunk, member) : null;
+        return found != null && !isCutOff(found, member.pos());
     }
 
     /**
