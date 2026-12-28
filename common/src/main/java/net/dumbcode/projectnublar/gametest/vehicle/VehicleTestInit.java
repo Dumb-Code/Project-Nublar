@@ -446,9 +446,9 @@ public final class VehicleTestInit {
                 "aParkedJeepFallsWhenItsGroundIsDugAway",
                 VehicleDriveGameTests::aParkedJeepFallsWhenItsGroundIsDugAway);
         test(
-                "aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks",
+                "afterADriftOfFortyTicksTheBoostLastsFortyTicksAndPassesTopSpeed",
                 VehicleDriveGameTests
-                        ::aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks);
+                        ::afterADriftOfFortyTicksTheBoostLastsFortyTicksAndPassesTopSpeed);
         test(
                 "aDriftThatHitsABlockHeadOnEndsWithNoBoost",
                 VehicleDriveGameTests::aDriftThatHitsABlockHeadOnEndsWithNoBoost);

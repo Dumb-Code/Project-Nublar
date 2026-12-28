@@ -732,6 +732,11 @@ public final class CarModel {
     /** Starts, charges and ends the drift, and fires the boost of a handbrake that is let go. */
     private static void drift(CarState state, CarInput input, VehicleHandling handling) {
         VehicleHandling.Drift values = handling.drift();
+        if (state.speed == 0.0) {
+            // After a counter-steer the charge lives on while Space is held. It must not launch a
+            // car that has come to a stop.
+            dropDrift(state);
+        }
         boolean fast = state.speed > values.driftMinSpeed() * handling.engine().topSpeed();
         if (state.drift != 0 && !fast) {
             state.drift = 0;
@@ -790,8 +795,9 @@ public final class CarModel {
 
         if (state.braking) {
             double strength = state.wheelsLocked ? HANDBRAKE_SHARE : 1.0;
-            state.speed =
-                    toward(old, 0.0, strength * engine.braking() * state.brakeGrip * DT);
+            double loss = strength * engine.braking() * state.brakeGrip;
+            // The car rolls out too, so a weak brake on ice never makes its way longer.
+            state.speed = toward(old, 0.0, Math.max(loss, engine.coasting()) * DT);
         } else if (input.brake() && !burning) {
             state.reverseHold++;
             if (state.reverseHold > REVERSE_DELAY_TICKS) {

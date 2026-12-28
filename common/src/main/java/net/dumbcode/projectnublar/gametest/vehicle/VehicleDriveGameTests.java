@@ -375,7 +375,7 @@ public final class VehicleDriveGameTests {
      * The boost is on for exactly 40 ticks. The drift has cost some speed, so the Jeep is above its
      * top speed from the tenth of them on.
      */
-    public static void aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks(
+    public static void afterADriftOfFortyTicksTheBoostLastsFortyTicksAndPassesTopSpeed(
             GameTestHelper helper) {
         layRoad(helper, TRACK_LENGTH);
         VehicleEntity jeep = driven(helper, VehicleKind.JEEP, 40.5, 18.5, EAST, JEEP_TOP);

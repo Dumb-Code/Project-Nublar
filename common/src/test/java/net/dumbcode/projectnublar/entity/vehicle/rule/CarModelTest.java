@@ -156,6 +156,33 @@ class CarModelTest {
         assertBrakingWay(onIce(truck()).at(20.0), 124, 61.55);
     }
 
+    /**
+     * The handbrake of the truck is weaker on ice than its engine at no gas. A braking tick counts
+     * the mean of its two speeds and a rolling one only the lower, which is half a tick of way.
+     */
+    @Test
+    void onIceNoBrakeLengthensTheWay() {
+        for (CarInput brake : new CarInput[] {BRAKE, HANDBRAKE}) {
+            for (Car car : cars()) {
+                double top = car.handling.engine().topSpeed();
+                double rolling = wayToRest(onIce(new Car(car.handling, car.wheelbase)), NONE);
+                double braking = wayToRest(onIce(car), brake);
+                assertTrue(braking < rolling + top * DT / 2.0 + EXACT, braking + ", " + rolling);
+            }
+        }
+    }
+
+    private static double wayToRest(Car car, CarInput input) {
+        car.at(car.handling.engine().topSpeed());
+        double way = 0.0;
+        for (int tick = 0; tick < 300 && car.state.speed > 0.0; tick++) {
+            car.run(input, 1);
+            way += CarModel.wantedForward(car.state);
+        }
+        assertEquals(0.0, car.state.speed, 0.0);
+        return way;
+    }
+
     @Test
     void onGrassTheBrakeIsAsOnRoad() {
         Car car = jeep().at(28.0);
@@ -642,15 +669,22 @@ class CarModelTest {
         }
     }
 
-    /** The counter-steer blocks a new drift, and Space stays held until the car stands. */
+    /**
+     * The counter-steer blocks a new drift, and Space stays held until the car stands. The full
+     * charge of the drift is gone then: letting go of Space is a start with no boost.
+     */
     @Test
     void afterTheLatchAStoppedCarIsHeld() {
         for (Car car : cars()) {
-            driftFromTopSpeed(car, 10).run(DRIFT_RIGHT, 1);
+            driftFromTopSpeed(car, 45).run(DRIFT_RIGHT, 1);
             car.run(HANDBRAKE, 100);
             assertEquals(0.0, car.state.speed, 0.0);
             assertTrue(car.state.driftLatch);
             assertHeld(car, DRIFT_LEFT);
+
+            car.run(GAS, 1);
+            assertEquals(0.0, car.state.boostShare, EXACT);
+            assertEquals(1, car.bits(GAS));
         }
     }
 
