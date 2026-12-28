@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.renderer;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -15,11 +16,11 @@ import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
-import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
@@ -43,6 +44,7 @@ import org.lwjgl.system.MemoryUtil;
  * changes the render state any more, then the draws. A draw waits for its own animal only, and does
  * the work itself when no thread has begun it. So a busy or a small computer is never slower than
  * with one thread. At the end of the frame every work is over, and the bodies serve the next frame.
+ * So this class makes no new object in a frame while the herd does not grow.
  *
  * <p>A body is its own work, and {@link #progress} hands it from thread to thread. The render
  * thread has it until {@link #start}. After that the first thread that takes the work has it, until
@@ -102,7 +104,8 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
     /** The render thread while it waits for this body, else null. */
     private volatile @Nullable Thread waiting;
 
-    private @Nullable Consumer<BoneSnapshots> poser;
+    private @Nullable Poser poser;
+    private @Nullable RenderPassInfo<LivingEntityRenderState> pass;
     private @Nullable BitSet solid;
     private @Nullable DrawnSkin drawn;
     private int light;
@@ -136,9 +139,9 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
      * Takes a body for an animal of this frame.
      *
      * @param bones the bones of its model
-     * @param root where the animal stands; copied
-     * @param poser poses the bones. It runs on another thread: it may read the render state and
-     *     change what the animal remembers of its pose, and nothing else
+     * @param pass its pass in this frame. The stack of the pass is where the animal stands now, and
+     *     that place is copied
+     * @param poser poses the bones
      * @param drawn what the animal remembers of its pose, or null for nothing
      * @param light the packed light of the body
      * @param overlay its packed overlay
@@ -146,8 +149,8 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
      */
     static PosedBody of(
             DrawnBones bones,
-            PoseStack.Pose root,
-            Consumer<BoneSnapshots> poser,
+            RenderPassInfo<LivingEntityRenderState> pass,
+            Poser poser,
             @Nullable DrawnSkin drawn,
             int light,
             int overlay,
@@ -155,8 +158,10 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
         PosedBody body = bones.take();
         body.progress.set(Step.IDLE.of(body.number() + 1));
         SUBMITTED.add(body);
-        body.root.set(root);
+        body.root.set(pass.poseStack().last());
         body.poser = poser;
+        body.pass = pass;
+        body.solid = null;
         body.drawn = drawn;
         body.light = light;
         body.overlay = overlay;
@@ -296,9 +301,26 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
             this.drawn.forgetPoseWork();
         }
         this.poser = null;
+        this.pass = null;
         this.solid = null;
         this.drawn = null;
         this.bones.giveBack(this);
+    }
+
+    /**
+     * Poses the bones of an animal. One object does it for all animals of a model: a new one for
+     * each animal would be garbage in each frame.
+     */
+    @FunctionalInterface
+    interface Poser {
+        /**
+         * Poses the bones of one animal, on any thread and for many animals at once. It may read
+         * the render state and change what the animal remembers of its pose, and nothing else.
+         *
+         * @param pass the pass of the animal in this frame
+         * @param snapshots gives the pose of each bone to change
+         */
+        void pose(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots snapshots);
     }
 
     /** How far the work of a submission is. */
@@ -461,7 +483,7 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
 
     private void pose() {
         Arrays.fill(this.isMoved, false);
-        this.poser.accept(this);
+        this.poser.pose(this.pass, this);
         for (int bone = 0; bone < this.places.length; bone++) {
             int parent = this.bones.parentOf(bone);
             boolean isBelowClosed = parent != DrawnBones.NONE && this.isClosed[parent];

@@ -504,6 +504,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private @Nullable DrawnSkin drawnSkin;
     /** Client: {@link #handScale()} of the last frame as an object ({@link #drawnHandScale}). Not saved. */
     private Float drawnHandScale = 1.0F;
+    /** Client: the height of {@link #bodyBox()} as an object ({@link #drawnBodyHeight}). Not saved. */
+    private Float drawnBodyHeight = 1.0F;
+    /** Client: the reach of the drawn body as an object ({@link #drawnReach}). Not saved. */
+    private Float drawnReach = 1.0F;
     /**
      * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
      * from {@code apply}, on a client from the synced genome. Gene readers take it from here
@@ -1036,6 +1040,27 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.drawnHandScale = scale;
         }
         return this.drawnHandScale;
+    }
+
+    /** Client: returns the height of {@link #bodyBox()} as {@link #drawnHandScale()} returns the scale. */
+    public Float drawnBodyHeight() {
+        float height = this.bodyBox().height();
+        if (this.drawnBodyHeight != height) {
+            this.drawnBodyHeight = height;
+        }
+        return this.drawnBodyHeight;
+    }
+
+    /**
+     * Client: returns the reach of the drawn body as {@link #drawnHandScale()} returns the scale.
+     *
+     * @param reach how far the body reaches from the position of this animal now, in blocks
+     */
+    public Float drawnReach(float reach) {
+        if (this.drawnReach != reach) {
+            this.drawnReach = reach;
+        }
+        return this.drawnReach;
     }
 
     /** The scale by hand with {@link #SCALE_MODE} true: the render offset times what the attribute does not hold. */

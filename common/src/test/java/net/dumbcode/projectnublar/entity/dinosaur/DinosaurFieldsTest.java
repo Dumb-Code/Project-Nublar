@@ -222,6 +222,8 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.cullingMemory", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnBodyHeight", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnReach", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(
                             "Dinosaur.effectStamp",

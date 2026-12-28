@@ -18,6 +18,7 @@ import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -61,6 +62,7 @@ import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
 import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -923,6 +925,10 @@ class MaskedPassTest {
         assertEquals(12, poses.get(), "a late run has nothing to do");
         runs.get(2).run();
         assertEquals(18, poses.get(), "the run of this frame does all of it");
+        FrameCount.next();
+
+        submitAndStart(herd);
+        assertTrue(runs.subList(0, 3).contains(runs.get(3)), "a batch whose run is over");
     }
 
     @Test
@@ -1053,18 +1059,31 @@ class MaskedPassTest {
         }
     }
 
-    /** Both lie in one batch: the draw does the second one, and the run then does the first. */
+    /**
+     * Both lie in one batch: the draw does the second one, and the run then does the first. One
+     * poser serves both, so only the pass tells it which animal it is. The first animal leaves out
+     * its hidden sides, and the second one gets the same body later and shows all of its own.
+     */
     @Test
     void twoAnimalsOfOneModelKeepTheirOwnInputs() {
         List<Runnable> runs = holdRuns();
         DrawnBones bones = new Animal(this.chain, _ -> {}).bones;
-        Inputs one = new Inputs(3, MaskedPassTest::turned, LIGHT, OVERLAY, COLOUR);
-        Inputs other = new Inputs(-7, _ -> {}, 0x00700030, OverlayTexture.NO_OVERLAY, 0xFFABCDEF);
-        byte[] oneAlone = one.bytesOf(one.submit(bones));
+        BitSet solid = bones.solidSides(clearTexels(-1));
+        Inputs one = new Inputs(passAt(3, 0.5F), solid, LIGHT, OVERLAY, COLOUR);
+        Inputs other =
+                new Inputs(passAt(-7, 0), null, 0x00700030, OverlayTexture.NO_OVERLAY, 0xFFABCDEF);
+        // The first body of a test can come when the one before it found no room for a block.
+        one.bytesOf(one.submit(bones));
         FrameCount.next();
-        byte[] otherAlone = other.bytesOf(other.submit(bones));
+        PosedBody shared = one.submit(bones);
+        byte[] oneAlone = one.bytesOf(shared);
         FrameCount.next();
-        assertFalse(Arrays.equals(oneAlone, otherAlone));
+        assertSame(shared, other.submit(bones));
+        byte[] otherAlone = other.bytesOf(shared);
+        FrameCount.next();
+        int whole = 5 * VERTICES_PER_CUBE * EntityVertices.BYTES;
+        assertTrue(oneAlone.length < whole, oneAlone.length + " of " + whole);
+        assertEquals(whole, otherAlone.length);
 
         PosedBody first = one.submit(bones);
         PosedBody second = other.submit(bones);
@@ -1074,21 +1093,40 @@ class MaskedPassTest {
         assertArrayEquals(otherAlone, other.bytesOf(second));
     }
 
+    /** The pass of an animal of the chain, with a turn of its neck in its render state. */
+    private RenderPassInfo<LivingEntityRenderState> passAt(float x, float turn) {
+        PoseStack place = new PoseStack();
+        place.translate(x, 64, -5);
+        var pass = passOf(this.chain, _ -> {}, place);
+        pass.renderState().xRot = turn;
+        return pass;
+    }
+
+    private static void turnNeck(
+            RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
+        bones.ifPresent("neck", bone -> bone.setRotX(pass.renderState().xRot));
+    }
+
     /** What an animal gives to its body. */
     private record Inputs(
-            float x, Consumer<BoneSnapshots> poser, int light, int overlay, int colour) {
+            RenderPassInfo<LivingEntityRenderState> pass,
+            @Nullable BitSet solid,
+            int light,
+            int overlay,
+            int colour) {
         private PosedBody submit(DrawnBones bones) {
-            PoseStack poses = new PoseStack();
-            poses.translate(this.x, 64, -5);
             PosedBody body =
                     PosedBody.of(
                             bones,
-                            poses.last(),
-                            this.poser,
+                            this.pass,
+                            MaskedPassTest::turnNeck,
                             null,
                             this.light,
                             this.overlay,
                             this.colour);
+            if (this.solid != null) {
+                body.hideSides(this.solid);
+            }
             body.start();
             return body;
         }
@@ -1214,7 +1252,7 @@ class MaskedPassTest {
 
     /** One animal in one frame. It draws nothing on a screen. */
     private static final class Animal {
-        private final RenderPassInfo<GeoRenderState.Impl> pass;
+        private final RenderPassInfo<LivingEntityRenderState> pass;
         private final CubeMeshes meshes;
         private final DrawnBones bones;
         private final Consumer<BoneSnapshots> pose;
@@ -1234,13 +1272,7 @@ class MaskedPassTest {
             this.meshes = meshes;
             this.bones = bones == null ? DrawnBones.of(model, meshes) : bones;
             this.pose = pose;
-            this.pass =
-                    RenderPassInfo.create(
-                            new BareRenderer(model, pose),
-                            new GeoRenderState.Impl(),
-                            new PoseStack(),
-                            new CameraRenderState(),
-                            true);
+            this.pass = passOf(model, pose, new PoseStack());
         }
 
         /**
@@ -1263,8 +1295,8 @@ class MaskedPassTest {
                     this.posed =
                             PosedBody.of(
                                     this.bones,
-                                    this.pass.poseStack().last(),
-                                    this.pose,
+                                    this.pass,
+                                    (_, snapshots) -> this.pose.accept(snapshots),
                                     this.drawn,
                                     LIGHT,
                                     OVERLAY,
@@ -1446,9 +1478,31 @@ class MaskedPassTest {
         }
     }
 
+    /**
+     * Makes the pass of an animal that draws nothing on a screen.
+     *
+     * @param pose poses its bones when GeckoLib walks them
+     * @param place where it stands
+     */
+    static RenderPassInfo<LivingEntityRenderState> passOf(
+            BakedGeoModel model, Consumer<BoneSnapshots> pose, PoseStack place) {
+        return RenderPassInfo.create(
+                new BareRenderer(model, pose), new State(), place, new CameraRenderState(), true);
+    }
+
+    /** The render state of an animal. In the game GeckoLib adds the data to vanilla's class. */
+    private static final class State extends LivingEntityRenderState {
+        private final Map<DataTicket<?>, Object> data = new IdentityHashMap<>();
+
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return this.data;
+        }
+    }
+
     /** A renderer that only gives the model and the pose. */
     private static final class BareRenderer
-            implements GeoRenderer<GeoAnimatable, Void, GeoRenderState.Impl> {
+            implements GeoRenderer<GeoAnimatable, Void, LivingEntityRenderState> {
         private final GeoModel<GeoAnimatable> model;
         private final Consumer<BoneSnapshots> pose;
 
@@ -1485,14 +1539,14 @@ class MaskedPassTest {
 
         @Override
         public void adjustModelBonesForRender(
-                RenderPassInfo<GeoRenderState.Impl> renderPassInfo, BoneSnapshots snapshots) {
+                RenderPassInfo<LivingEntityRenderState> renderPassInfo, BoneSnapshots snapshots) {
             this.pose.accept(snapshots);
         }
 
         @Override
-        public GeoRenderState.Impl createRenderState(
+        public LivingEntityRenderState createRenderState(
                 GeoAnimatable animatable, @Nullable Void relatedObject) {
-            return new GeoRenderState.Impl();
+            return new State();
         }
 
         @Override
@@ -1502,12 +1556,12 @@ class MaskedPassTest {
         public void fireCompileRenderStateEvent(
                 GeoAnimatable animatable,
                 @Nullable Void relatedObject,
-                GeoRenderState.Impl renderState,
+                LivingEntityRenderState renderState,
                 float partialTick) {}
 
         @Override
         public boolean firePreRenderEvent(
-                RenderPassInfo<GeoRenderState.Impl> renderPassInfo,
+                RenderPassInfo<LivingEntityRenderState> renderPassInfo,
                 SubmitNodeCollector renderTasks) {
             return true;
         }
