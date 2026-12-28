@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.entity.vehicle.rule.HookAim;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -372,6 +374,112 @@ public final class VehicleHookGameTests {
             assertOnBumper(helper, jeep, "after a click on the hooked end");
         }
         helper.succeed();
+    }
+
+    /** What the screen says under the crosshair is what the click then does. */
+    public static void theLineUnderTheCrosshairSaysWhatTheClickDoes(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(5, 1, 8));
+        VehicleEntity other = jeep(helper, new BlockPos(18, 1, 14));
+        VehicleTestRig.Connected rig = VehicleTestRig.connectedPlayer(helper, BESIDE);
+        ServerPlayer player = rig.player();
+        helper.assertTrue(
+                VehicleWinch.aimed(player, hitOn(other, other.spec().nose())) == null,
+                "a line for a player with no hook");
+
+        helper.setBlock(MIDDLE, Blocks.STONE);
+        take(helper, jeep, player);
+        BlockPos stone = helper.absolutePos(MIDDLE);
+        HookAim aim =
+                VehicleWinch.aimed(
+                        player,
+                        new BlockHitResult(Vec3.atCenterOf(stone), Direction.NORTH, stone, false));
+        clickBlock(helper, player, MIDDLE);
+        assertHookedOn(helper, jeep, MIDDLE);
+        assertSaid(helper, aim, HookAim.Target.BLOCK, jeep);
+        clickBlock(helper, player, MIDDLE);
+        assertOnBumper(helper, jeep, "after a click on the stone");
+
+        for (double end : new double[] {other.spec().nose(), other.spec().tail()}) {
+            take(helper, jeep, player);
+            aim = VehicleWinch.aimed(player, hitOn(other, end));
+            click(helper, other, player, end, 0.0);
+            assertHookedAt(helper, jeep, other, end);
+            assertSaid(helper, aim, HookAim.Target.VEHICLE, jeep);
+            click(helper, other, player, end, 0.0);
+            assertOnBumper(helper, jeep, "after a click on the hooked end");
+        }
+
+        take(helper, jeep, player);
+        aim = VehicleWinch.aimed(player, hitOn(jeep, NOSE));
+        assertSaid(helper, aim, HookAim.Target.BUMPER, jeep);
+        click(helper, jeep, player, NOSE, 0.0);
+        assertOnBumper(helper, jeep, "after a click on it");
+
+        ServerPlayer another = VehicleTestRig.connectedPlayer(helper, BESIDE_TOO).player();
+        take(helper, other, another);
+        take(helper, jeep, player);
+        aim = VehicleWinch.aimed(player, hitOn(other, NOSE));
+        assertSaid(helper, aim, HookAim.Target.VEHICLE_ON_A_CABLE, jeep);
+        click(helper, other, player, NOSE, 0.0);
+        assertHeldBy(helper, jeep, player);
+        Component text =
+                Component.translatable("message.projectnublar.vehicle.winch.on_another_cable");
+        helper.assertValueEqual(texts(rig, text), 1, "texts");
+        helper.succeed();
+    }
+
+    /** The ghost of a part asks the same question as the click, so none shows then. */
+    public static void aClickForAHookPutsNoPartOn(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, new BlockPos(5, 1, 8));
+        VehicleEntity other = jeep(helper, new BlockPos(18, 1, 14));
+        VehicleBuildGameTests.takeDoorsOff(other);
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        ItemStack door = new ItemStack(VehicleInit.JEEP_DOOR.get());
+        double tail = other.spec().tail();
+        int parts = other.parts();
+
+        take(helper, jeep, player);
+        player.setItemInHand(InteractionHand.MAIN_HAND, door.copy());
+        helper.assertTrue(isForHook(other, player, tail), "he carries a hook and a door");
+        click(helper, other, player, tail, 0.0);
+        assertHookedAt(helper, jeep, other, tail);
+        helper.assertFalse(isForHook(other, player, tail), "he has a door in his main hand");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, door.copy());
+        helper.assertTrue(isForHook(other, player, tail), "his empty hand is at the hooked end");
+        click(helper, other, player, tail, 0.0);
+        assertOnBumper(helper, jeep, "after a click on the hooked end");
+        helper.assertFalse(isForHook(other, player, tail), "no hook is there any more");
+        helper.assertValueEqual(other.parts(), parts, "the parts that are on");
+        helper.succeed();
+    }
+
+    private static boolean isForHook(VehicleEntity vehicle, Player player, double forward) {
+        return VehicleWinch.isForHook(vehicle, player, hitOn(vehicle, forward).getLocation());
+    }
+
+    /** Returns what a player aims at so far ahead on a vehicle, in its middle. */
+    private static EntityHitResult hitOn(VehicleEntity vehicle, double forward) {
+        float yaw = vehicle.getYRot();
+        return new EntityHitResult(
+                vehicle,
+                vehicle.position()
+                        .add(
+                                VehicleSpec.offsetX(forward, 0.0, yaw),
+                                CLICK_HEIGHT,
+                                VehicleSpec.offsetZ(forward, 0.0, yaw)));
+    }
+
+    /** Checks what the screen said before a click, against the cable that is out after it. */
+    private static void assertSaid(
+            GameTestHelper helper, HookAim aim, HookAim.Target target, VehicleEntity jeep) {
+        helper.assertTrue(aim != null && aim.target() == target, "it said " + aim);
+        helper.assertValueEqual(
+                aim.blocks(),
+                WinchRule.shownBlocks(VehicleWinch.cableLength(jeep)),
+                "the blocks of cable at " + target);
+        helper.assertFalse(aim.isTooFar(), "it said too far at " + target);
     }
 
     /** Another Jeep takes it, and so does its own bumper. */

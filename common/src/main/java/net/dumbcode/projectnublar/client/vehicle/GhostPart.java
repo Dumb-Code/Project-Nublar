@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleInteract;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePartItem;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -79,20 +80,21 @@ public final class GhostPart {
 
     /**
      * Returns the bit of the part that a player would put on a vehicle with a click now, or {@link
-     * #NONE}.
+     * #NONE}. A click that is for the hook of a winch puts no part on.
      *
      * @param player the player
      * @param vehicle the vehicle under his crosshair, within his reach
      * @param aim the place on it that he aims at
      */
     static int of(Player player, VehicleEntity vehicle, Vec3 aim) {
-        if (player.isSpectator()) {
+        VehiclePartItem.Part held = heldPart(player, vehicle.isComplete());
+        if (held == null || player.isSpectator() || VehicleWinch.isForHook(vehicle, player, aim)) {
             return NONE;
         }
         return next(
                 vehicle.spec(),
                 vehicle.parts(),
-                heldPart(player, vehicle.isComplete()),
+                held,
                 aim.subtract(vehicle.position()),
                 vehicle.getYRot());
     }

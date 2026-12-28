@@ -1,8 +1,7 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
-import it.unimi.dsi.fastutil.ints.IntArraySet;
-import it.unimi.dsi.fastutil.ints.IntIterator;
-import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -78,8 +77,19 @@ public final class VehicleWinch {
      * its hook here, so it looks at a few vehicles and searches no space. Server and client have
      * levels of their own; each id is checked against its vehicle.
      */
-    private static final Map<Level, IntSet> OFF_THE_BUMPER =
+    private static final Map<Level, IntList> OFF_THE_BUMPER =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** What a click with the main hand on a vehicle does with a hook. */
+    private enum Click {
+        /** The click is for something else. */
+        NOTHING,
+        PUT_BACK,
+        PUT_ON,
+        TAKE_OFF,
+        /** An empty hand on the bumper: see {@link #useBumper}. */
+        USE_BUMPER
+    }
 
     private VehicleWinch() {
         throw new AssertionError("No instances");
@@ -151,28 +161,33 @@ public final class VehicleWinch {
      * the synced values that say so.
      */
     static void noteHook(VehicleEntity vehicle) {
-        IntSet ids = OFF_THE_BUMPER.computeIfAbsent(vehicle.level(), _ -> new IntArraySet());
-        if (isOnBumper(vehicle)) {
-            ids.remove(vehicle.getId());
-        } else {
+        IntList ids = OFF_THE_BUMPER.computeIfAbsent(vehicle.level(), _ -> new IntArrayList());
+        ids.rem(vehicle.getId());
+        if (!isOnBumper(vehicle)) {
             ids.add(vehicle.getId());
         }
     }
 
-    /** Returns the vehicle whose hook a player carries, or null. Both sides may ask. */
+    /**
+     * Returns the vehicle whose hook a player carries, or null. Both sides may ask; the screen does
+     * so in each frame, so it makes no object.
+     */
     private static @Nullable VehicleEntity hookOf(Player player) {
-        return findHook(player.level(), jeep -> jeep.winchHolderId() == player.getId());
+        IntList ids = OFF_THE_BUMPER.get(player.level());
+        for (int i = 0; ids != null && i < ids.size(); i++) {
+            if (player.level().getEntity(ids.getInt(i)) instanceof VehicleEntity jeep
+                    && jeep.winchHolderId() == player.getId()) {
+                return jeep;
+            }
+        }
+        return null;
     }
 
     /** Returns a vehicle of a level whose hook is off the bumper and fits, or null. */
     private static @Nullable VehicleEntity findHook(Level level, Predicate<VehicleEntity> fits) {
-        IntSet ids = OFF_THE_BUMPER.get(level);
-        if (ids == null) {
-            return null;
-        }
-        IntIterator each = ids.iterator();
-        while (each.hasNext()) {
-            if (level.getEntity(each.nextInt()) instanceof VehicleEntity jeep && fits.test(jeep)) {
+        IntList ids = OFF_THE_BUMPER.get(level);
+        for (int i = 0; ids != null && i < ids.size(); i++) {
+            if (level.getEntity(ids.getInt(i)) instanceof VehicleEntity jeep && fits.test(jeep)) {
                 return jeep;
             }
         }
@@ -308,35 +323,51 @@ public final class VehicleWinch {
      * @return whether the click was for a hook; then it does nothing else
      */
     static boolean useOnVehicle(VehicleEntity vehicle, Player player, Vec3 place) {
-        boolean isServer = !vehicle.level().isClientSide();
         double forward = forwardInBody(vehicle, place);
-        VehicleEntity carried = hookOf(player);
-        if (carried != null) {
-            if (isServer && carried == vehicle && isOnTheBumper(vehicle, forward)) {
-                bringBack(vehicle);
-            } else if (isServer) {
-                attach(carried, player, vehicle, forward);
-            }
-            return endsThePress(player);
-        }
-        if (!player.getMainHandItem().isEmpty() || player.isSecondaryUseActive()) {
+        Click click = clickOn(vehicle, player, forward);
+        if (click == Click.NOTHING) {
             return false;
         }
-        VehicleEntity hooked =
-                findHook(player.level(), jeep -> isHookedToEnd(jeep, vehicle, forward));
-        if (hooked != null) {
-            if (isServer) {
-                bringBack(hooked);
+        if (!vehicle.level().isClientSide()) {
+            switch (click) {
+                case PUT_BACK -> bringBack(vehicle);
+                case PUT_ON -> attach(hookOf(player), player, vehicle, forward);
+                case TAKE_OFF -> bringBack(hookAt(vehicle, forward));
+                default -> useBumper(vehicle, player);
             }
-            return endsThePress(player);
-        }
-        if (!vehicle.isComplete() || !isOnTheBumper(vehicle, forward) || !canCarry(player)) {
-            return false;
-        }
-        if (isServer) {
-            useBumper(vehicle, player);
         }
         return endsThePress(player);
+    }
+
+    /**
+     * Returns whether a click with the main hand on a vehicle is for a hook, so that it does
+     * nothing else: no part goes on with it. It changes nothing, and both sides may ask.
+     *
+     * @param vehicle the vehicle
+     * @param player the player who aims at it
+     * @param place the aimed place in the level
+     */
+    public static boolean isForHook(VehicleEntity vehicle, Player player, Vec3 place) {
+        return clickOn(vehicle, player, forwardInBody(vehicle, place)) != Click.NOTHING;
+    }
+
+    /** Returns what a click so far ahead on a vehicle does with a hook. */
+    private static Click clickOn(VehicleEntity vehicle, Player player, double forward) {
+        VehicleEntity carried = hookOf(player);
+        if (carried != null) {
+            return carried == vehicle && isOnTheBumper(vehicle, forward)
+                    ? Click.PUT_BACK
+                    : Click.PUT_ON;
+        }
+        if (!player.getMainHandItem().isEmpty() || player.isSecondaryUseActive()) {
+            return Click.NOTHING;
+        }
+        if (hookAt(vehicle, forward) != null) {
+            return Click.TAKE_OFF;
+        }
+        return vehicle.isComplete() && isOnTheBumper(vehicle, forward) && canCarry(player)
+                ? Click.USE_BUMPER
+                : Click.NOTHING;
     }
 
     /** One press of the use key does one thing: held down, the game would click again and again. */
@@ -361,11 +392,15 @@ public final class VehicleWinch {
                 && range(vehicle.kind()) > 0.0;
     }
 
-    /** Returns whether the hook of a Jeep is on that end of a vehicle at which a place is. */
-    private static boolean isHookedToEnd(
-            VehicleEntity jeep, VehicleEntity vehicle, double forward) {
-        return jeep.winchEntityId() == vehicle.getId()
-                && WinchRule.isAtEnd(forward, jeep.winchOffset().x());
+    /**
+     * Returns the vehicle whose hook is on that end of another one at which a place is, or null.
+     */
+    private static @Nullable VehicleEntity hookAt(VehicleEntity vehicle, double forward) {
+        return findHook(
+                vehicle.level(),
+                jeep ->
+                        jeep.winchEntityId() == vehicle.getId()
+                                && WinchRule.isAtEnd(forward, jeep.winchOffset().x()));
     }
 
     /**
@@ -451,17 +486,31 @@ public final class VehicleWinch {
      */
     private static void attach(
             VehicleEntity jeep, Player holder, VehicleEntity anchor, double forward) {
-        if (anchor == jeep || !isOnBumper(anchor)) {
+        if (!takesHook(anchor, jeep)) {
             VehicleBuild.tell(holder, Component.translatable(ON_ANOTHER_CABLE));
             return;
         }
-        VehicleSpec spec = anchor.spec();
-        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
-        double end = isAtNose ? spec.nose() : spec.tail();
-        Vector3f offset = new Vector3f((float) end, 0.0F, HEIGHT_ON_A_VEHICLE);
+        Vector3fc offset = nearerEnd(anchor, forward);
         if (isInReach(jeep, holder, onVehicle(anchor, offset))) {
             jeep.hookWinch(anchor, offset);
         }
+    }
+
+    /**
+     * Returns whether a vehicle takes the hook of a Jeep: a cable joins two vehicles, never more.
+     */
+    private static boolean takesHook(VehicleEntity anchor, VehicleEntity jeep) {
+        return anchor != jeep && isOnBumper(anchor);
+    }
+
+    /**
+     * Returns where a hook goes on a vehicle: to the end that is nearer to a place, in its frame.
+     */
+    private static Vector3fc nearerEnd(VehicleEntity anchor, double forward) {
+        VehicleSpec spec = anchor.spec();
+        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
+        double end = isAtNose ? spec.nose() : spec.tail();
+        return new Vector3f((float) end, 0.0F, HEIGHT_ON_A_VEHICLE);
     }
 
     /** Returns whether the cable is long enough for a place; else the holder reads both lengths. */
@@ -506,17 +555,14 @@ public final class VehicleWinch {
         }
 
         double forward = forwardInBody(vehicle, place);
-        if (vehicle == jeep && isOnTheBumper(vehicle, forward)) {
+        if (clickOn(vehicle, player, forward) == Click.PUT_BACK) {
             return HookAim.of(HookAim.Target.BUMPER, cableLength(jeep), range);
         }
-        if (vehicle == jeep || !isOnBumper(vehicle)) {
+        if (!takesHook(vehicle, jeep)) {
             return HookAim.of(HookAim.Target.VEHICLE_ON_A_CABLE, cableLength(jeep), range);
         }
         // The hook goes to the end of the vehicle, so the cable is measured to there.
-        VehicleSpec spec = vehicle.spec();
-        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
-        double endForward = isAtNose ? spec.nose() : spec.tail();
-        Vec3 end = onVehicle(vehicle, new Vector3f((float) endForward, 0.0F, HEIGHT_ON_A_VEHICLE));
+        Vec3 end = onVehicle(vehicle, nearerEnd(vehicle, forward));
         return HookAim.of(HookAim.Target.VEHICLE, fromOutlet(jeep, end.x, end.y, end.z), range);
     }
 
