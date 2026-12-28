@@ -52,6 +52,7 @@ public final class VehicleClientInit {
         VehicleClientHooks.icon = AssembledVehicleItemRenderer::provider;
         VehicleCorrectionPayload.setHandler(VehicleClientInit::corrected);
         DeckRiderPayload.setHandler(DeckPlaces::take);
+        DeckPlaces.init();
     }
 
     /** With the option "Toggle" each press turns the key round, so a second one ends the first. */

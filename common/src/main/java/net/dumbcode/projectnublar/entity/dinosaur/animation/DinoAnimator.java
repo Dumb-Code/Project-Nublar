@@ -2,10 +2,12 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
 import java.util.Set;
+import net.dumbcode.projectnublar.client.renderer.detail.CarriedAnimals;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TurnIntent;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
@@ -345,8 +347,9 @@ public final class DinoAnimator {
             endPreview();
         }
         clips.followScale(this.dinosaur.scaleFactor());
-        double dx = this.dinosaur.getX() - this.dinosaur.xo;
-        double dz = this.dinosaur.getZ() - this.dinosaur.zo;
+        // On a vehicle that carries it only its own steps there count, not the way of the vehicle.
+        double dx = CarriedAnimals.ownStep(this.dinosaur, Direction.Axis.X);
+        double dz = CarriedAnimals.ownStep(this.dinosaur, Direction.Axis.Z);
         // A hatchling that crawls out of a lying egg is only drawn on its way: the entity stands.
         double groundSpeed = Math.sqrt(dx * dx + dz * dz) + this.dinosaur.eggCrawlStep();
         double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);

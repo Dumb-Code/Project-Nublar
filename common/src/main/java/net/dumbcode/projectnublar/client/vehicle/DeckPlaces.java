@@ -3,48 +3,86 @@ package net.dumbcode.projectnublar.client.vehicle;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import net.dumbcode.projectnublar.client.renderer.detail.CarriedAnimals;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
+import org.joml.Vector3f;
 
 /**
- * Draws the players who ride on top of a vehicle where they are: on its deck or roof, also while it
- * tilts on a slope. {@link DeckPlace} has the way of one of them; {@link DeckRide} moves the local
- * player himself. Client thread only.
+ * Draws the players and the animals who ride on top of a vehicle where they are: on its deck or
+ * roof, also while it tilts on a slope. {@link DeckPlace} has the way of one of them; {@link
+ * DeckRide} moves the local player himself. Client thread only.
  *
- * <p>Only the picture changes, and the box with which the game decides whether he is in view and
- * under the crosshair. The server has his real place, and a hit counts there.
+ * <p>Only the picture changes, with its shadow and its name. The box of a player goes along, with
+ * which the game decides whether he is in view and under the crosshair. An animal keeps its own box
+ * for the crosshair, and only the look whether it is in view takes another one. The server has the
+ * real place of everybody, and a hit counts there.
  */
 public final class DeckPlaces {
-    /** The players whom this client sees on top of a vehicle, by their entity ids. */
+    /** Whom this client sees on top of a vehicle, by their entity ids. */
     private static final Int2ObjectMap<DeckPlace> PLACES = new Int2ObjectOpenHashMap<>();
+
+    /** A calf takes three swings of its legs for one of a cow, as in the game. */
+    private static final float STRIDE_OF_YOUNG = 3.0F;
+
+    /** Used again in each frame, so that nobody on a deck costs a new object there. */
+    private static final Vector3d AT = new Vector3d();
+
+    private static final Vector3f ON_BODY = new Vector3f();
 
     private DeckPlaces() {
         throw new AssertionError("No instances");
     }
 
+    /** Lets the renderers and the clips of the animals ask this class. Called once at the start. */
+    static void init() {
+        CarriedAnimals.setCarrier(
+                new CarriedAnimals.Carrier() {
+                    @Override
+                    public void draw(
+                            LivingEntity animal, LivingEntityRenderState state, float partialTick) {
+                        DeckPlaces.drawOnBoard(animal, state, partialTick);
+                    }
+
+                    @Override
+                    public AABB viewBox(LivingEntity animal, AABB own) {
+                        return DeckPlaces.viewBox(animal, own);
+                    }
+
+                    @Override
+                    public double ownStep(LivingEntity animal, Direction.Axis axis) {
+                        return DeckPlaces.ownStep(animal, axis);
+                    }
+                });
+    }
+
     /**
-     * Takes the word of the server about another player.
+     * Takes the word of the server about another player or an animal.
      *
-     * @param word his place on a vehicle, or that he has left it
+     * @param word the place on a vehicle, or that the rider has left it
      */
     static void take(DeckRiderPayload word) {
-        DeckPlace place = PLACES.get(word.playerId());
+        DeckPlace place = PLACES.get(word.riderId());
         if (place == null) {
             if (!word.rides()) {
                 return;
             }
             place = new DeckPlace();
-            PLACES.put(word.playerId(), place);
+            PLACES.put(word.riderId(), place);
         }
         place.tell(word.vehicleId(), word.rides(), word.forward(), word.left(), word.up());
     }
@@ -65,63 +103,74 @@ public final class DeckPlaces {
                 PLACES.int2ObjectEntrySet().iterator();
         while (places.hasNext()) {
             Int2ObjectMap.Entry<DeckPlace> entry = places.next();
-            Entity rider = level.getEntity(entry.getIntKey());
-            if (!(rider instanceof Player player)
-                    || player == Minecraft.getInstance().player
-                    || player.isPassenger()) {
+            if (!(level.getEntity(entry.getIntKey()) instanceof LivingEntity rider)
+                    || rider == Minecraft.getInstance().player
+                    || rider.isPassenger()) {
                 // He is out of sight, or sits on a seat now.
                 places.remove();
-            } else if (!move(level, player, entry.getValue())) {
-                // Back to his own box.
-                player.setPos(player.position());
+            } else if (!move(level, rider, entry.getValue())) {
+                if (rider instanceof Player) {
+                    // Back to his own box.
+                    rider.setPos(rider.position());
+                }
                 places.remove();
             }
         }
     }
 
-    private static boolean move(ClientLevel level, Player player, DeckPlace place) {
+    private static boolean move(ClientLevel level, LivingEntity rider, DeckPlace place) {
         Vec3 before = place.drawn();
         if (place.rides() && level.getEntity(place.vehicleId()) instanceof VehicleEntity vehicle) {
             if (before == null) {
-                before = new Vec3(player.xo, player.yo, player.zo);
-                place.startLegs(player.walkAnimation.position(), player.walkAnimation.speed());
+                before = new Vec3(rider.xo, rider.yo, rider.zo);
+                place.startLegs(
+                        rider.walkAnimation.position(),
+                        rider.walkAnimation.speed(),
+                        rider.isBaby() ? STRIDE_OF_YOUNG : 1.0F);
             }
-            place.ride(before, on(vehicle));
-        } else if (!place.leave(player.position())) {
+            place.ride(before, vehicle, DeckPlaces::find);
+        } else if (!place.leave(rider.position())) {
             return false;
         }
         Vec3 now = place.drawn();
         if (now != null) {
             // The game leaves out whoever has his box out of view: at full speed his real place is
             // behind the camera of the driver's outside view.
-            player.setBoundingBox(
-                    boxAt(player, before == null ? now : before).minmax(boxAt(player, now)));
+            AABB box = boxAt(rider, before == null ? now : before).minmax(boxAt(rider, now));
+            if (rider instanceof Player) {
+                rider.setBoundingBox(box);
+            } else {
+                // The neck and the tail of a dinosaur reach out of its box.
+                place.setViewBox(box.inflate(rider.getBbWidth()));
+            }
         }
         return true;
     }
 
-    private static AABB boxAt(Player player, Vec3 place) {
-        return player.getDimensions(player.getPose()).makeBoundingBox(place);
-    }
-
-    private static DeckPlace.Finder on(VehicleEntity vehicle) {
-        return (forward, left, up, partialTick) -> find(vehicle, forward, left, up, partialTick);
+    private static AABB boxAt(LivingEntity rider, Vec3 place) {
+        return rider.getDimensions(rider.getPose()).makeBoundingBox(place);
     }
 
     /**
-     * Returns where a point on a vehicle is drawn. The solid body is always level; the drawn one
-     * goes with the ground and its springs.
+     * Finds where a point on a vehicle is drawn. The solid body is always level; the drawn one goes
+     * with the ground and its springs.
      */
-    private static Vec3 find(
-            VehicleEntity vehicle, double forward, double left, double up, float partialTick) {
+    private static void find(
+            VehicleEntity vehicle,
+            double forward,
+            double left,
+            double up,
+            float partialTick,
+            Vector3d out) {
         float yaw = vehicle.getYRot(partialTick);
         BodyMotion.Pose pose = VehicleClientState.of(vehicle).body.pose(partialTick);
-        return vehicle.getPosition(partialTick)
-                .add(
-                        VehicleSpec.offsetX(forward, left, yaw),
-                        up,
-                        VehicleSpec.offsetZ(forward, left, yaw))
-                .add(RiderPose.seatShift(pose, forward, left, up, yaw));
+        Vector3f moved = pose.moveWithBody(forward, left, up, ON_BODY);
+        out.set(
+                Mth.lerp(partialTick, vehicle.xo, vehicle.getX())
+                        + VehicleSpec.offsetX(-moved.z, -moved.x, yaw),
+                Mth.lerp(partialTick, vehicle.yo, vehicle.getY()) + moved.y,
+                Mth.lerp(partialTick, vehicle.zo, vehicle.getZ())
+                        + VehicleSpec.offsetZ(-moved.z, -moved.x, yaw));
     }
 
     /**
@@ -140,14 +189,27 @@ public final class DeckPlaces {
             state.z += shift.z;
             return;
         }
-        DeckPlace place = PLACES.isEmpty() ? null : PLACES.get(avatar.getId());
-        if (place == null || place.drawn() == null) {
+        drawOnBoard(avatar, state, partialTick);
+    }
+
+    /** Puts the picture of a player or of an animal onto its vehicle, and makes no new object. */
+    private static void drawOnBoard(
+            LivingEntity rider, LivingEntityRenderState state, float partialTick) {
+        DeckPlace place = placeOf(rider);
+        Vec3 drawn = place == null ? null : place.drawn();
+        if (drawn == null) {
             return;
         }
-        Vec3 at = place.at(partialTick, finderOf(avatar, place));
-        state.x = at.x;
-        state.y = at.y;
-        state.z = at.z;
+        VehicleEntity vehicle = vehicleUnder(rider, place);
+        if (place.isOnBoard() && vehicle == null) {
+            // The vehicle has gone since the last tick: he stays where he was drawn until the next.
+            AT.set(drawn.x, drawn.y, drawn.z);
+        } else {
+            place.at(partialTick, vehicle, DeckPlaces::find, AT);
+        }
+        state.x = AT.x;
+        state.y = AT.y;
+        state.z = AT.z;
         if (place.isOnBoard()) {
             // The game takes the way of the vehicle for his own and lets him run.
             state.walkAnimationPos = place.legSwing(partialTick);
@@ -155,13 +217,37 @@ public final class DeckPlaces {
         }
     }
 
-    private static DeckPlace.Finder finderOf(Avatar avatar, DeckPlace place) {
-        if (place.isOnBoard()
-                && avatar.level().getEntity(place.vehicleId()) instanceof VehicleEntity vehicle) {
-            return on(vehicle);
+    /** Returns the box by which the game decides whether an animal is in view. */
+    private static AABB viewBox(LivingEntity animal, AABB own) {
+        DeckPlace place = placeOf(animal);
+        AABB drawn = place == null ? null : place.viewBox();
+        return drawn == null ? own : drawn;
+    }
+
+    /** Returns the way of an animal in this tick, without the way of the vehicle under it. */
+    private static double ownStep(LivingEntity animal, Direction.Axis axis) {
+        DeckPlace place = placeOf(animal);
+        VehicleEntity vehicle = place == null ? null : vehicleUnder(animal, place);
+        if (vehicle == null) {
+            return CarriedAnimals.wayOf(animal, axis);
         }
-        // The vehicle has gone since the last tick: he stays where he was drawn until the next one.
-        Vec3 drawn = place.drawn();
-        return (forward, left, up, partialTick) -> drawn == null ? avatar.position() : drawn;
+        float yaw = vehicle.getYRot();
+        return axis.choose(
+                VehicleSpec.offsetX(place.stepAhead(), place.stepLeft(), yaw),
+                0.0,
+                VehicleSpec.offsetZ(place.stepAhead(), place.stepLeft(), yaw));
+    }
+
+    private static @Nullable DeckPlace placeOf(LivingEntity rider) {
+        return PLACES.isEmpty() ? null : PLACES.get(rider.getId());
+    }
+
+    /** Returns the vehicle on which somebody is drawn; null when he has left it or it has gone. */
+    private static @Nullable VehicleEntity vehicleUnder(LivingEntity rider, DeckPlace place) {
+        return place.isOnBoard()
+                        && rider.level().getEntity(place.vehicleId())
+                                instanceof VehicleEntity vehicle
+                ? vehicle
+                : null;
     }
 }

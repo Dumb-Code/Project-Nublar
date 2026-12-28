@@ -7,11 +7,13 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
@@ -315,6 +317,79 @@ public final class VehicleDeckAnimalGameTests {
                 .thenExecute(() ->
                         helper.assertValueEqual(cow.getHealth(), cow.getMaxHealth(), "its health"))
                 .thenSucceed();
+    }
+
+    // ---- What the watchers and a load make of it ----
+
+    /** Its place goes out when the truck moves, once a second, at its own steps and at the end. */
+    public static void aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt(
+            GameTestHelper helper) {
+        VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
+        Mob cow = onTop(helper, EntityTypes.COW, truck, new Vec3(-5.0, DECK, 0.6));
+        VehicleTestRig.Connected watcher = VehicleTestRig.connectedPlayer(helper, BESIDE);
+        Vec3 back = halfABlockBack(truck);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            List<DeckRiderPayload> heard =
+                                    watcher.sentPayloads(DeckRiderPayload.class);
+                            helper.assertTrue(heard.isEmpty(), "a parked truck tells " + heard);
+                            truck.jolt(back);
+                        })
+                .thenExecuteAfter(3, () -> assertHeard(helper, watcher, truck, cow, true, -5.0))
+                .thenExecuteAfter(20, () -> assertHeard(helper, watcher, truck, cow, true, -5.0))
+                .thenExecute(() -> stand(cow, truck, new Vec3(-6.0, DECK, 0.6)))
+                .thenExecuteAfter(3, () -> assertHeard(helper, watcher, truck, cow, true, -6.0))
+                .thenExecute(() -> stand(cow, truck, new Vec3(-6.0, 0.0, 6.0)))
+                .thenExecuteAfter(3, () -> assertHeard(helper, watcher, truck, cow, false, -6.0))
+                .thenSucceed();
+    }
+
+    /**
+     * The solid body of a vehicle is not saved. The cow comes into the level before the truck, so
+     * it ticks once with nothing under it, as after a load of the world.
+     */
+    public static void aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, BESIDE);
+        VehicleEntity truck =
+                VehicleKind.TRUCK.entityType().create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        Vec3 at = helper.absoluteVec(Vec3.atBottomCenterOf(TRUCK_PLACE));
+        truck.snapTo(at.x, at.y, at.z, 0.0F, 0.0F);
+        truck.completeParts();
+        Vec3 place = new Vec3(-5.0, DECK, 0.6);
+        stand(cow, truck, place);
+        // An animal that stands is saved with the pull of its weight.
+        cow.setDeltaMovement(0.0, -0.0784, 0.0);
+        helper.assertTrue(helper.getLevel().addFreshEntity(truck), "the truck did not come");
+        helper.assertTrue(truck.section(0) == null, "the truck has its solid body already");
+        helper.startSequence()
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            assertRides(helper, truck, cow, place);
+                            helper.assertTrue(cow.onGround(), "it has no hold on the deck");
+                        })
+                .thenSucceed();
+    }
+
+    /** The watcher has heard one word since the last look, and it is about this cow. */
+    private static void assertHeard(
+            GameTestHelper helper,
+            VehicleTestRig.Connected watcher,
+            VehicleEntity truck,
+            Entity cow,
+            boolean rides,
+            double forward) {
+        List<DeckRiderPayload> heard = watcher.sentPayloads(DeckRiderPayload.class);
+        helper.assertValueEqual(heard.size(), 1, "words for the watcher");
+        DeckRiderPayload word = heard.getFirst();
+        helper.assertValueEqual(word.riderId(), cow.getId(), "the cow");
+        helper.assertValueEqual(word.vehicleId(), truck.getId(), "the vehicle");
+        helper.assertValueEqual(word.rides(), rides, "whether it rides");
+        helper.assertTrue(
+                Math.abs(word.forward() - forward) < NEAR, "it is told at " + word.forward());
+        watcher.sent().clear();
     }
 
     // ---- Helpers ----

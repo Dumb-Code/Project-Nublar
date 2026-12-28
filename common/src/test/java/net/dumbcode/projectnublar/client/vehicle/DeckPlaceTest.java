@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,7 +40,7 @@ class DeckPlaceTest {
         place.tell(7, true, -5.0, 0.8, DECK);
         ride(25);
         for (float partial = 0.0F; partial <= 1.0F; partial += 0.25F) {
-            Vec3 seen = place.at(partial, this::onTheTruck);
+            Vec3 seen = seen(partial);
             Vec3 expected = new Vec3((now - 1 + partial) * SPEED - 5.0, DECK, 0.8);
             assertEquals(0.0, seen.distanceTo(expected), EXACT, "at " + partial);
         }
@@ -171,11 +172,45 @@ class DeckPlaceTest {
         assertTrue(place.legSwing(1.0F) > place.legSwing(0.0F), "the legs do not swing");
     }
 
+    /** The clips of a dinosaur take their pace from these steps, and the truck's way is in none. */
+    @Test
+    void onlyHisOwnStepsOnTheTruckCount() {
+        place.tell(7, true, -8.0, 0.5, DECK);
+        ride(20);
+        assertEquals(0.0, place.stepAhead(), EXACT);
+        assertEquals(0.0, place.stepLeft(), EXACT);
+        double forward = -8.0;
+        double left = 0.5;
+        for (int tick = 0; tick < 10; tick++) {
+            forward += 0.1;
+            left -= 0.05;
+            place.tell(7, true, forward, left, DECK);
+            ride(1);
+        }
+        assertEquals(0.1, place.stepAhead(), 0.001);
+        assertEquals(-0.05, place.stepLeft(), 0.001);
+    }
+
+    @Test
+    void theLegsOfACalfSwingThreeTimesAsFar() {
+        DeckPlace calf = new DeckPlace();
+        place.startLegs(0.0F, 0.0F, 1.0F);
+        calf.startLegs(0.0F, 0.0F, 3.0F);
+        for (int tick = 0; tick < 5; tick++) {
+            place.tell(7, true, -8.0 + 0.1 * tick, 0.0, DECK);
+            calf.tell(7, true, -8.0 + 0.1 * tick, 0.0, DECK);
+            calf.ride(late(), this, DeckPlaceTest::onTheTruck);
+            ride(1);
+        }
+        assertTrue(place.legSwing(0.5F) > 0.0F, "the legs do not swing");
+        assertEquals(3.0F * place.legSwing(0.5F), calf.legSwing(0.5F), 0.001F);
+    }
+
     private void ride(int ticks) {
         for (int tick = 0; tick < ticks; tick++) {
             Vec3 before = late();
             now++;
-            place.ride(before, this::onTheTruck);
+            place.ride(before, this, DeckPlaceTest::onTheTruck);
             look();
         }
     }
@@ -183,7 +218,7 @@ class DeckPlaceTest {
     /** Draws the frames of one tick and notes the largest step between two. */
     private void look() {
         for (int frame = 1; frame <= FRAMES; frame++) {
-            Vec3 next = place.at((float) (frame / FRAMES), this::onTheTruck);
+            Vec3 next = seen((float) (frame / FRAMES));
             if (!drawn.equals(Vec3.ZERO)) {
                 largestStep = Math.max(largestStep, next.distanceTo(drawn));
             }
@@ -191,8 +226,14 @@ class DeckPlaceTest {
         }
     }
 
-    private Vec3 onTheTruck(double forward, double left, double up, float partialTick) {
-        return new Vec3((now - 1 + partialTick) * SPEED + forward, up, left);
+    private Vec3 seen(float partialTick) {
+        Vector3d at = place.at(partialTick, this, DeckPlaceTest::onTheTruck, new Vector3d());
+        return new Vec3(at.x, at.y, at.z);
+    }
+
+    private void onTheTruck(
+            double forward, double left, double up, float partialTick, Vector3d out) {
+        out.set((now - 1 + partialTick) * SPEED + forward, up, left);
     }
 
     /** Where the game has him. */

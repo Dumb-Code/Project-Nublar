@@ -38,7 +38,7 @@ class DeckPayloadCodecTest {
     void theWordAboutARiderRoundTrips() {
         DeckRiderPayload rider = new DeckRiderPayload(12, 70_000, false, 1.0F, -2.0F, 3.0F);
         DeckRiderPayload read = roundTrip(DeckRiderPayload.STREAM_CODEC, rider);
-        assertEquals(12, read.playerId());
+        assertEquals(12, read.riderId());
         assertEquals(70_000, read.vehicleId());
         assertEquals(rider, read);
     }

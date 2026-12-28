@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.client.model.SkinLooks;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinHoles;
+import net.dumbcode.projectnublar.client.renderer.detail.CarriedAnimals;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderCounts;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -221,6 +222,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
                 reach(animatable.modelBounds(), animatable.scaleFactor() * CULLING_MARGIN)));
         addMaskedPasses(animatable, renderState);
         addPose(animatable, renderState);
+        CarriedAnimals.draw(animatable, renderState, partialTick);
     }
 
     /**
@@ -288,7 +290,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      */
     @Override
     protected AABB getBoundingBoxForCulling(Dinosaur entity) {
-        return cullingBox(entity, entity, super.getBoundingBoxForCulling(entity));
+        return cullingBox(entity, entity,
+                CarriedAnimals.viewBox(entity, super.getBoundingBoxForCulling(entity)));
     }
 
     /**
