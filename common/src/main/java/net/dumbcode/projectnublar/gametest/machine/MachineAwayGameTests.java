@@ -19,11 +19,11 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertEnergy;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertMachineGone;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertProgress;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.fillInput;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.holdsKey;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.savedAndLoaded;
-import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.RETURN;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.TURN;
 import static net.dumbcode.projectnublar.power.api.AwayMember.NO_CLOCK;

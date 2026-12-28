@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.dropsAtEdge;
-import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
 
 import java.util.List;

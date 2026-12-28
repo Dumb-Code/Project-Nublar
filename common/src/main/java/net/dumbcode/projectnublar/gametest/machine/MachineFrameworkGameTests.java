@@ -31,6 +31,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -2901,5 +2902,18 @@ public final class MachineFrameworkGameTests {
         public List<Packet<?>> sent() {
             return this.sent;
         }
+    }
+
+    /** Returns the last loaded block in this row, looking east or west toward the source. */
+    public static BlockPos edgeMaster(ServerLevel level, BlockPos origin, Direction sourceSide) {
+        int x = SectionPos.blockToSectionCoord(origin.getX());
+        int z = SectionPos.blockToSectionCoord(origin.getZ());
+        var chunks = level.getChunkSource();
+        int step = sourceSide == Direction.WEST ? -1 : 1;
+        while (chunks.getChunkNow(x + step, z) != null) {
+            x += step;
+        }
+        int edge = SectionPos.sectionToBlockCoord(x, step > 0 ? 15 : 0);
+        return new BlockPos(edge, level.getMaxY() - 2, origin.getZ());
     }
 }
