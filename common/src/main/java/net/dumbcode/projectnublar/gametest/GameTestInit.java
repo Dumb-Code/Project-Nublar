@@ -1336,6 +1336,51 @@ public final class GameTestInit {
         // F1.15 E4: the push of a placed egg.
         TEST_FUNCTIONS.register("agallimimuspassrecordsitspush",
                 () -> EggPushGameTests::aGallimimusPassRecordsItsPush);
+        // F1.15 E5: an egg lies on its side, and an animal pushes it.
+        TEST_FUNCTIONS.register("acentredgallimimusmovesalyingeggatleastthreetenths",
+                () -> EggPushGameTests::aCentredGallimimusMovesALyingEggAtLeastThreeTenths);
+        TEST_FUNCTIONS.register("aglancingpassmovesitless",
+                () -> EggPushGameTests::aGlancingPassMovesItLess);
+        TEST_FUNCTIONS.register("onetouchonstonesendsitatmostoneblock",
+                () -> EggPushGameTests::oneTouchOnStoneSendsItAtMostOneBlock);
+        TEST_FUNCTIONS.register("oniceonetouchsendsitfarther",
+                () -> EggPushGameTests::onIceOneTouchSendsItFarther);
+        TEST_FUNCTIONS.register("ananimalthatkeepspushingcarriestheeggalong",
+                () -> EggPushGameTests::anAnimalThatKeepsPushingCarriesTheEggAlong);
+        TEST_FUNCTIONS.register("theeggdoesnotpushtheanimalaside",
+                () -> EggPushGameTests::theEggDoesNotPushTheAnimalAside);
+        TEST_FUNCTIONS.register("alosingeggmakesnosoundatitsplacing",
+                () -> PlacedEggGameTests::aLosingEggMakesNoSoundAtItsPlacing);
+        TEST_FUNCTIONS.register("adestroyedlosingegggivesnodropandnosecondcount",
+                () -> PlacedEggGameTests::aDestroyedLosingEggGivesNoDropAndNoSecondCount);
+        TEST_FUNCTIONS.register("anormalclickgivesaneggthatlies",
+                () -> PlacedEggGameTests::aNormalClickGivesAnEggThatLies);
+        TEST_FUNCTIONS.register("asneakclickgivesaneggthatstands",
+                () -> PlacedEggGameTests::aSneakClickGivesAnEggThatStands);
+        TEST_FUNCTIONS.register("astandingeggstartsonthetopofaslabandapath",
+                () -> PlacedEggGameTests::aStandingEggStartsOnTheTopOfASlabAndAPath);
+        TEST_FUNCTIONS.register("astandingeggtipswhenananimaltouchesit",
+                () -> PlacedEggGameTests::aStandingEggTipsWhenAnAnimalTouchesIt);
+        TEST_FUNCTIONS.register("astandingeggtipswhenitfalls",
+                () -> PlacedEggGameTests::aStandingEggTipsWhenItFalls);
+        TEST_FUNCTIONS.register("astandingegginanarrowgapstaysstanding",
+                () -> PlacedEggGameTests::aStandingEggInANarrowGapStaysStanding);
+        TEST_FUNCTIONS.register("aneggthatispushedinitsfirstticktipsonlyintoafreeplace",
+                () -> PlacedEggGameTests::anEggThatIsPushedInItsFirstTickTipsOnlyIntoAFreePlace);
+        TEST_FUNCTIONS.register("aneggisnotplacedwhereitcannotlie",
+                () -> PlacedEggGameTests::anEggIsNotPlacedWhereItCannotLie);
+        TEST_FUNCTIONS.register("saveandloadkeeplyingtiptimeyawandroll",
+                () -> PlacedEggGameTests::saveAndLoadKeepLyingTipTimeYawAndRoll);
+        TEST_FUNCTIONS.register("anoldplacedeggloadsstanding",
+                () -> PlacedEggGameTests::anOldPlacedEggLoadsStanding);
+        TEST_FUNCTIONS.register("aneggatrestmovesonlyineachfourthtick",
+                () -> PlacedEggGameTests::anEggAtRestMovesOnlyInEachFourthTick);
+        TEST_FUNCTIONS.register("alyingeggfallsoffanedge",
+                () -> PlacedEggGameTests::aLyingEggFallsOffAnEdge);
+        TEST_FUNCTIONS.register("alyingeggfallsoffastepofhalfablock",
+                () -> PlacedEggGameTests::aLyingEggFallsOffAStepOfHalfABlock);
+        TEST_FUNCTIONS.register("alyingeggstillhatchesonebaby",
+                () -> PlacedEggGameTests::aLyingEggStillHatchesOneBaby);
         TEST_FUNCTIONS.register("usegivesafullgrownfemaleofthelook",
                 () -> SpawnEggGameTests::useGivesAFullGrownFemaleOfTheLook);
         TEST_FUNCTIONS.register("sneakandusegivesamale",
@@ -2104,6 +2149,13 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aDinosaursTickDoesNotPushASleepingVillager);
         TEST_FUNCTIONS.register("arestendsexactlyatthemaximumofthestamina",
                 () -> BodyRuleGameTests::aRestEndsExactlyAtTheMaximumOfTheStamina);
+        // F1.15 D4: an act lasts as long as its clip.
+        TEST_FUNCTIONS.register("theliedownlastsaslongasitsclip",
+                () -> ClipLengthGameTests::theLieDownLastsAsLongAsItsClip);
+        TEST_FUNCTIONS.register("amodelwithnolengthkeepstodaystime",
+                () -> ClipLengthGameTests::aModelWithNoLengthKeepsTodaysTime);
+        TEST_FUNCTIONS.register("thevariantreachesaclientwithitsmeal",
+                () -> ClipLengthGameTests::theVariantReachesAClientWithItsMeal);
         // F2.1: the prey lists and the clade tags.
         TEST_FUNCTIONS.register("ahungrytyrannosaurushuntsatriceratopsandnotavelociraptor",
                 () -> PreyGameTests::aHungryTyrannosaurusHuntsATriceratopsAndNotAVelociraptor);
@@ -2878,13 +2930,62 @@ public final class GameTestInit {
                 () -> DinosaurRoundTripGameTests::noSavedKeyPathIsMissingFromTheList);
         TEST_FUNCTIONS.register("thesavecontainerismadeonce",
                 () -> DinosaurRoundTripGameTests::theSaveContainerIsMadeOnce);
-        TEST_FUNCTIONS.register("atriceratopsleavingafeederinafourwidepenbacksuntilitisclearthenwalksoff",
-                () -> ReverseGameTests
-                        ::aTriceratopsLeavingAFeederInAFourWidePenBacksUntilItIsClearThenWalksOff);
+        TEST_FUNCTIONS.register("atriceratopsleavingafeederinafourwidepenwalksoff",
+                () -> ReverseGameTests::aTriceratopsLeavingAFeederInAFourWidePenWalksOff);
         TEST_FUNCTIONS.register("withawallbehindititdoesnotback",
                 () -> ReverseGameTests::withAWallBehindItItDoesNotBack);
-        TEST_FUNCTIONS.register("atriceratopsleavingitswaterbackstoo",
-                () -> ReverseGameTests::aTriceratopsLeavingItsWaterBacksToo);
+        TEST_FUNCTIONS.register("atriceratopsleavingitswaterdoesnotback",
+                () -> ReverseGameTests::aTriceratopsLeavingItsWaterDoesNotBack);
+        // F1.15 D5: whole rounds of the drink clip, and a pause between two strolls.
+        TEST_FUNCTIONS.register("thedrinkflagisonforblendplusclip",
+                () -> DrinkGameTests::theDrinkFlagIsOnForBlendPlusClip);
+        TEST_FUNCTIONS.register("thebarrisesattheroundendandnotbefore",
+                () -> DrinkGameTests::theBarRisesAtTheRoundEndAndNotBefore);
+        TEST_FUNCTIONS.register("averythirstyanimaldrinksasecondround",
+                () -> DrinkGameTests::aVeryThirstyAnimalDrinksASecondRound);
+        TEST_FUNCTIONS.register("astoppeddrinkkeepswhatitdrank",
+                () -> DrinkGameTests::aStoppedDrinkKeepsWhatItDrank);
+        TEST_FUNCTIONS.register("itstaysatthewater",
+                () -> DrinkGameTests::itStaysAtTheWater);
+        TEST_FUNCTIONS.register("itdoesnotgobackward",
+                () -> DrinkGameTests::itDoesNotGoBackward);
+        TEST_FUNCTIONS.register("itdoesnotturnbacktoitswater",
+                () -> DrinkGameTests::itDoesNotTurnBackToItsWater);
+        TEST_FUNCTIONS.register("awadinganimaldrinkswhereitstands",
+                () -> DrinkGameTests::aWadingAnimalDrinksWhereItStands);
+        TEST_FUNCTIONS.register("theclipstartsonastandingbody",
+                () -> DrinkGameTests::theClipStartsOnAStandingBody);
+        TEST_FUNCTIONS.register("ananimalthatistakenawayfromitswaterdrinksnomore",
+                () -> DrinkGameTests::anAnimalThatIsTakenAwayFromItsWaterDrinksNoMore);
+        TEST_FUNCTIONS.register("threeofaherddrinkatapoolofoneblock",
+                () -> DrinkGameTests::threeOfAHerdDrinkAtAPoolOfOneBlock);
+        TEST_FUNCTIONS.register("atiredthirstyswimmerdoesnotdrinkbeforeitisonitsfirstbank",
+                () -> SwimEffortGameTests::aTiredThirstySwimmerDoesNotDrinkBeforeItIsOnItsFirstBank);
+        TEST_FUNCTIONS.register("aloneanimalstandsbetweentwostrolls",
+                () -> LingerGameTests::aLoneAnimalStandsBetweenTwoStrolls);
+        // F1.15 D6b: a meal lasts whole rounds of the eat clip.
+        TEST_FUNCTIONS.register("afeedermealtakesonepieceeachthreeseconds",
+                () -> MealGameTests::aFeederMealTakesOnePieceEachThreeSeconds);
+        TEST_FUNCTIONS.register("theeatflagisonforwholerounds",
+                () -> MealGameTests::theEatFlagIsOnForWholeRounds);
+        TEST_FUNCTIONS.register("amealofthreepiecestakesthree",
+                () -> MealGameTests::aMealOfThreePiecesTakesThree);
+        TEST_FUNCTIONS.register("thelastpiecedoesnotcuttheclip",
+                () -> MealGameTests::theLastPieceDoesNotCutTheClip);
+        TEST_FUNCTIONS.register("thegallimimuseatswheatwithnoclip",
+                () -> MealGameTests::theGallimimusEatsWheatWithNoClip);
+        TEST_FUNCTIONS.register("atakensteakfeedsnobody",
+                () -> MealGameTests::aTakenSteakFeedsNobody);
+        TEST_FUNCTIONS.register("abrokenfeederfeedsnobody",
+                () -> MealGameTests::aBrokenFeederFeedsNobody);
+        TEST_FUNCTIONS.register("ananimalpushedoutofreachstopseating",
+                () -> MealGameTests::anAnimalPushedOutOfReachStopsEating);
+        TEST_FUNCTIONS.register("ahitstopsamealandthenextonebeginsanew",
+                () -> MealGameTests::aHitStopsAMealAndTheNextOneBeginsAnew);
+        TEST_FUNCTIONS.register("athirstyanimalendsitsmealbeforeitwalksoff",
+                () -> MealGameTests::aThirstyAnimalEndsItsMealBeforeItWalksOff);
+        TEST_FUNCTIONS.register("itstaysandleavesforward",
+                () -> MealGameTests::itStaysAndLeavesForward);
         TEST_FUNCTIONS.register("ananimalthatleavesfoodonthegrounddoesnotgobacktoit",
                 () -> ReverseGameTests::anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt);
         TEST_FUNCTIONS.register("ananimalthatcannotbackwalksofffromfoodontheground",
@@ -3246,6 +3347,16 @@ public final class GameTestInit {
                 () -> MachineKitGameTests::theKitHoldsNoPartOfTheTestMachine);
         TEST_FUNCTIONS.register("everynublarblockwithablockentityisintherelocationtag",
                 () -> RelocationTagGameTests::everyNublarBlockWithABlockEntityIsInTheRelocationTag);
+        TEST_FUNCTIONS.register("everydinosaurisinthecapturingtag",
+                () -> RelocationTagGameTests::everyDinosaurIsInTheCapturingTag);
+        TEST_FUNCTIONS.register("onlytheownergetsthedeathmessage",
+                () -> DeathMessageGameTests::onlyTheOwnerGetsTheDeathMessage);
+        TEST_FUNCTIONS.register("withthegameruleoffnobodygetsone",
+                () -> DeathMessageGameTests::withTheGameRuleOffNobodyGetsOne);
+        TEST_FUNCTIONS.register("ananimalwithnoownersendsnomessage",
+                () -> DeathMessageGameTests::anAnimalWithNoOwnerSendsNoMessage);
+        TEST_FUNCTIONS.register("adeathofhungersendsonemessagetotheowner",
+                () -> DeathMessageGameTests::aDeathOfHungerSendsOneMessageToTheOwner);
         TEST_FUNCTIONS.register("bothoresareinthecommonoretag",
                 () -> RelocationTagGameTests::bothOresAreInTheCommonOreTag);
         TEST_FUNCTIONS.register("adyedsequencerandeggprinterkeeptheirrendereratrest",

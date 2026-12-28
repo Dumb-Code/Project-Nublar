@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:atriceratopseatsanitemafterastraightwalk",
   "function": "projectnublar:atriceratopseatsanitemafterastraightwalk",
-  "max_ticks": 300,
+  "max_ticks": 360,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

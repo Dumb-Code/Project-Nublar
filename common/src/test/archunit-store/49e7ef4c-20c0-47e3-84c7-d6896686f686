@@ -68,12 +68,10 @@ Package net.dumbcode.projectnublar.data -> net.dumbcode.projectnublar.machine is
 Package net.dumbcode.projectnublar.data -> net.dumbcode.projectnublar.network.s2c is on a cycle
 Package net.dumbcode.projectnublar.data -> net.dumbcode.projectnublar.platform is on a cycle
 Package net.dumbcode.projectnublar.data -> net.dumbcode.projectnublar.worldgen is on a cycle
-Package net.dumbcode.projectnublar.entity -> net.dumbcode.projectnublar.entity.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.api.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.block is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.config is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.data is on a cycle
-Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.entity is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur -> net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social is on a cycle

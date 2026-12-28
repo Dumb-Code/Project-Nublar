@@ -137,6 +137,7 @@
             "net.dumbcode.projectnublar.clientgametest.LooksClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DebugPoseClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DistanceClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.DrinkClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleBuildClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleNightClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleRealLightClientGameTest",
