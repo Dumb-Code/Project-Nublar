@@ -3132,12 +3132,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.
-                        new EatCarcass<>().startCondition(
-                                dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur)),
+                        new EatCarcass<>()
+                                .startCondition(
+                                        dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur))
+                                .stopIf(Dinosaur::seeksBank),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
+                        // No rest and no hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
                         new Rest<Dinosaur>(Dinosaur::lieDownTicks)
-                                .startCondition(HerdNeeds::mayRest)
+                                .startCondition(dinosaur -> !dinosaur.isInterrupted() && HerdNeeds.mayRest(dinosaur))
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true))
                                 // Both flags: a rest that stops before it switches sit -> rest left "sit" on (fix P10).
                                 .whenStopping(dinosaur -> {
@@ -3148,7 +3151,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
-                                .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur),
+                                .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur && !dinosaur.isInterrupted()),
                         new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
