@@ -146,10 +146,10 @@ public final class PreyGameTests {
      * On the GameTest server, removes the dinosaurs and every other animal that an earlier test
      * left within the sight of a hunter: a cow on the pillar of a neighbour test is prey too. Each
      * test here has an environment of its own, so no other test runs now. Removes nothing on any
-     * other server, as {@link HerdGameTests#removeLeftoverDinosaurs}.
+     * other server, as {@link WalkScenes#removeLeftoverDinosaurs}.
      */
     private static void removeLeftovers(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         if (LeftoverDinosaurCleanup.allowedOn(helper.getLevel().getServer().getClass())) {
             helper.getLevel()
                     .getEntitiesOfClass(Mob.class, helper.getBounds().inflate(HUNTER_SIGHT))
@@ -186,7 +186,7 @@ public final class PreyGameTests {
 
     /** The same hunter leaves the Velociraptor alone while it is only hungry. */
     public static void aStarvingTyrannosaurusHuntsAVelociraptor(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         removeLeftovers(helper);
         Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS, 1);
         Dinosaur hunter = loadHunter(helper, HUNGRY);
@@ -202,7 +202,7 @@ public final class PreyGameTests {
      * hunter was ready to hunt.
      */
     public static void aHungryTyrannosaurusDoesNotHuntATyrannosaurus(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         removeLeftovers(helper);
         Dinosaur other =
                 GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
@@ -228,7 +228,7 @@ public final class PreyGameTests {
      */
     public static void aTestPackCladeInNeverAttacksIsNeverHuntedAlsoByAStarvingHunter(
             GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         TestPack pack = new TestPack(helper);
         removeLeftovers(helper);
         Mob pig = spawnPrey(helper, EntityTypes.PIG, PREY_POS);
@@ -543,7 +543,7 @@ public final class PreyGameTests {
 
     /** It rests with food in its stomach, and then its hunger bar is empty. */
     public static void aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         removeLeftovers(helper);
         Dinosaur animal = loadAnimal(helper, EntityInit.TRICERATOPS.get(), HUNGRY, HUNTER_POS);
         helper.startSequence()
@@ -831,7 +831,7 @@ public final class PreyGameTests {
      * from test to test. So the test needs a growth clock environment.
      */
     private static Dinosaur spawnHunter(GameTestHelper helper, BlockPos pos) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(MORNING);
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), pos, 1);
         hunter.setNoAi(false);
@@ -840,7 +840,7 @@ public final class PreyGameTests {
 
     /** An adult Velociraptor with its AI, on a morning and with no other animal near. */
     private static Dinosaur spawnRaptor(GameTestHelper helper, BlockPos pos) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         removeLeftovers(helper);
         helper.setTime(MORNING);
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, 1);
@@ -916,7 +916,7 @@ public final class PreyGameTests {
         tag.putInt(DAY_COUNT_KEY, 0);
         DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, List.of());
         DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, List.of());
-        return HerdGameTests.loadDinosaur(helper, type, tag, pos);
+        return WalkScenes.loadDinosaur(helper, type, tag, pos);
     }
 
     /** An animal with no AI, so it stays in its place. */
@@ -979,8 +979,8 @@ public final class PreyGameTests {
 
     /**
      * An adult Velociraptor that hunts a cow which it cannot catch, on a flat lane 46 blocks long:
-     * the test needs the structure {@link HerdGameTests#TRACK}. The cow has no AI: the test keeps
-     * it 6 blocks ahead until the hunter gives up, and then it stands still.
+     * the test needs the structure {@link WalkScenes#TRACK}. The cow has no AI: the test keeps it 6
+     * blocks ahead until the hunter gives up, and then it stands still.
      */
     private static final class Chase {
         /** How long after the end of the hunt the hunter stands. */
@@ -1021,7 +1021,7 @@ public final class PreyGameTests {
         private long gaveUp;
 
         Chase(GameTestHelper helper, float hunger) {
-            HerdGameTests.requireClockChangeAllowed(helper);
+            WalkScenes.requireClockChangeAllowed(helper);
             removeLeftovers(helper);
             this.helper = helper;
             this.hunter = loadAnimal(helper, EntityInit.VELOCIRAPTOR.get(), hunger, START_POS);
@@ -1393,7 +1393,7 @@ public final class PreyGameTests {
                             data.body(),
                             data.mouth(),
                             data.bodyProfile());
-            SpeciesRegistry.replace(HerdGameTests.withRecord(this.loaded, hunter, changed));
+            SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(this.loaded, hunter, changed));
         }
 
         void restore() {

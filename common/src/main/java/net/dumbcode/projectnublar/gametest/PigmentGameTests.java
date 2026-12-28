@@ -224,7 +224,7 @@ public final class PigmentGameTests {
         SpeciesData.Variant second = new SpeciesData.Variant(SECOND_SET, "badlands", SECOND_SET);
         SpeciesData twoSets = record.withLook(record.look().withVariants(List.of(second)));
         try {
-            SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type, twoSets));
+            SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(loaded, type, twoSets));
             Dinosaur mother =
                     parent(
                             helper,

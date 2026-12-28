@@ -936,8 +936,8 @@ public final class LandPathGameTests {
      * of the world, so each test that calls this has an environment of its own that puts it back.
      */
     static void setMorning(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
     }
 

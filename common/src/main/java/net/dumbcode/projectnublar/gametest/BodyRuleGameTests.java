@@ -1460,7 +1460,7 @@ public final class BodyRuleGameTests {
         tag.putInt("day_count", 0);
         DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
         DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
-        return HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
+        return WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
     }
 
     /** An adult with its AI in the middle of the arena, which runs at a target. */

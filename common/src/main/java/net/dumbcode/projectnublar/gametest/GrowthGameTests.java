@@ -127,6 +127,21 @@ public final class GrowthGameTests {
     /** The ticks in which a Tyrannosaurus grows from 0.25 to 0.75. */
     private static final int HALF_OF_A_TYRANNOSAURUS_TICKS = 540_000;
 
+    /**
+     * scaleFollowsGrowthStage: the T. rex spawned with the scale switch on, and the one with it
+     * off.
+     */
+    private static final BlockPos SCALE_ON_POS = new BlockPos(6, FLOOR_Y, 12);
+
+    private static final BlockPos SCALE_OFF_POS = new BlockPos(18, FLOOR_Y, 12);
+
+    /** Ticks for a new animal's first server tick, which fixes its scale mode and sets its size. */
+    private static final int SCALE_SETTLE_TICKS = 2;
+
+    private static final double SCALE_TOLERANCE = 1.0E-4D;
+
+    private static final double BOX_TOLERANCE = 1.0E-3D;
+
     private GrowthGameTests() {
         throw new AssertionError("No GrowthGameTests instances");
     }
@@ -149,7 +164,7 @@ public final class GrowthGameTests {
         Dinosaur[] animals = new Dinosaur[species.size()];
         for (int i = 0; i < animals.length; i++) {
             BlockPos pos = new BlockPos(5 + 7 * (i % 3), FLOOR_Y, 6 + 10 * (i / 3));
-            animals[i] = HerdGameTests.summon(helper, species.get(i).type(), pos);
+            animals[i] = WalkScenes.summon(helper, species.get(i).type(), pos);
             animals[i].setNoAi(true);
         }
         helper.startSequence()
@@ -582,6 +597,149 @@ public final class GrowthGameTests {
         DinoNeedsUtils.sip(animal, DinoNeedsUtils.getMaxThirst(animal));
     }
 
+    /**
+     * D-g (Review Focus 8, P10): the scale switch {@code size.use_scale_attribute} decides how a
+     * dinosaur's size follows its growth (F2.1). With the switch on (the default), the {@code
+     * SCALE} attribute holds the size against an adult, 0.08 for a hatchling, and the box is the
+     * species' corrected box times it. With the switch off, the attribute stays at 1 and the box is
+     * the same corrected box times {@code getAgeScale()}, which holds the size. The render offset
+     * is in neither. The {@code SIZE} gene is 0, so an adult has a size of 1.
+     *
+     * <p>Steps, {@link #SCALE_SETTLE_TICKS} apart: an adult with the switch on; the same animal as
+     * a hatchling; the switch off and a second adult; that one as a hatchling. The test changes the
+     * switch, so it runs in its own environment, {@code projectnublar:scale_switch}, where no other
+     * test spawns animals. The switch goes back to {@code true}, the default (lead, 2026-10-27), on
+     * every exit: after the last step, when a step or the set-up fails ({@link
+     * #restoringScaleSwitch}), and one tick before the 100-tick limit.
+     */
+    public static void scaleFollowsGrowthStage(GameTestHelper helper) {
+        NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
+        helper.runBeforeTestEnd(() -> NublarConfig.USE_SCALE_ATTRIBUTE.set(true));
+        restoringScaleSwitch(
+                        () -> {
+                            Dinosaur scaled = sizeZeroTyrannosaurus(helper, SCALE_ON_POS);
+                            Dinosaur[] unscaled = new Dinosaur[1];
+                            helper.startSequence()
+                                    .thenExecuteAfter(
+                                            SCALE_SETTLE_TICKS,
+                                            restoringScaleSwitch(() -> {
+                                                checkScaled(helper, scaled, 1D, "adult");
+                                                scaled.setGrowthFraction(0D);
+                                                checkScaled(
+                                                        helper,
+                                                        scaled,
+                                                        HATCHLING_SIZE,
+                                                        "hatchling");
+                                            }))
+                                    .thenExecuteAfter(
+                                            SCALE_SETTLE_TICKS,
+                                            restoringScaleSwitch(() -> {
+                                                checkScaled(
+                                                        helper,
+                                                        scaled,
+                                                        HATCHLING_SIZE,
+                                                        "hatchling two ticks later");
+                                                NublarConfig.USE_SCALE_ATTRIBUTE.set(false);
+                                                unscaled[0] =
+                                                        sizeZeroTyrannosaurus(
+                                                                helper, SCALE_OFF_POS);
+                                            }))
+                                    .thenExecuteAfter(
+                                            SCALE_SETTLE_TICKS,
+                                            restoringScaleSwitch(() -> {
+                                                checkUnscaled(helper, unscaled[0], 1D, "adult");
+                                                unscaled[0].setGrowthFraction(0D);
+                                                checkUnscaled(
+                                                        helper,
+                                                        unscaled[0],
+                                                        HATCHLING_SIZE,
+                                                        "hatchling");
+                                                NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
+                                            }))
+                                    .thenSucceed();
+                        })
+                .run();
+    }
+
+    /**
+     * Switch on: the attribute is the size against an adult and the box the corrected box times it.
+     */
+    private static void checkScaled(
+            GameTestHelper helper, Dinosaur animal, double size, String who) {
+        assertNear(
+                helper,
+                animal.getAttribute(Attributes.SCALE).getBaseValue(),
+                size,
+                SCALE_TOLERANCE,
+                "the " + who + "'s scale attribute (switch on)");
+        checkBox(helper, animal, animal.correctedBaseBox(), size, who + " (switch on)");
+    }
+
+    /**
+     * Switch off: the attribute stays 1, and the box is the same corrected box times the size
+     * against an adult.
+     */
+    private static void checkUnscaled(
+            GameTestHelper helper, Dinosaur animal, double size, String who) {
+        assertNear(
+                helper,
+                animal.getAttribute(Attributes.SCALE).getBaseValue(),
+                1D,
+                SCALE_TOLERANCE,
+                "the " + who + "'s scale attribute (switch off)");
+        assertNear(
+                helper,
+                animal.getAgeScale(),
+                size,
+                SCALE_TOLERANCE,
+                "the " + who + "'s age scale (switch off)");
+        checkBox(helper, animal, animal.correctedBaseBox(), size, who + " (switch off)");
+    }
+
+    private static void checkBox(
+            GameTestHelper helper,
+            Dinosaur animal,
+            EntityDimensions adult,
+            double size,
+            String who) {
+        assertNear(
+                helper,
+                animal.getBbWidth(),
+                adult.width() * size,
+                BOX_TOLERANCE,
+                "the width of the " + who);
+        assertNear(
+                helper,
+                animal.getBbHeight(),
+                adult.height() * size,
+                BOX_TOLERANCE,
+                "the height of the " + who);
+    }
+
+    /**
+     * Wraps a scale-test step: when it throws (a failed assertion ends the test), the scale switch
+     * goes back to its default first, so a failed run does not leave it off for the tests after it.
+     */
+    private static Runnable restoringScaleSwitch(Runnable step) {
+        return () -> {
+            try {
+                step.run();
+            } catch (RuntimeException e) {
+                NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
+                throw e;
+            }
+        };
+    }
+
+    /** An adult T. rex of {@link WalkScenes#hatch}, with its {@code SIZE} gene set to 0. */
+    private static Dinosaur sizeZeroTyrannosaurus(GameTestHelper helper, BlockPos pos) {
+        Dinosaur animal = WalkScenes.hatch(helper, EntityInit.TYRANNOSAURUS_REX.get(), pos);
+        DinoData data = animal.getDinoData().copy();
+        data.setGeneValue(GeneInit.SIZE.get(), 0D);
+        animal.setDinoData(data);
+        return animal;
+    }
+
     // Age.
 
     /** With {@code growth.enabled} off, 270,000 ticks change nothing on a Tyrannosaurus. */
@@ -854,7 +1012,7 @@ public final class GrowthGameTests {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean(keys.get(stage - 1), true);
             Dinosaur loaded =
-                    HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
+                    WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
             SynchedEntityData values = loaded.getEntityData();
             String what = " of an animal saved with " + keys.get(stage - 1);
             helper.assertValueEqual(values.get(Dinosaur.BABY_DATA_ID), stage == 1, "baby" + what);
@@ -1045,7 +1203,7 @@ public final class GrowthGameTests {
         CompoundTag tag = new CompoundTag();
         tag.putFloat("Health", WOUNDED_HEALTH);
         Dinosaur animal =
-                HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
+                WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
         helper.startSequence()
                 .thenExecuteAfter(
                         SETTLE_TICKS,
@@ -1629,8 +1787,8 @@ public final class GrowthGameTests {
         CompoundTag baby = new CompoundTag();
         baby.putInt("Age", -1);
 
-        Dinosaur summoned = HerdGameTests.summon(helper, type, MIDDLE);
-        Dinosaur summonedBaby = HerdGameTests.loadDinosaur(helper, type, baby, MIDDLE.east(4));
+        Dinosaur summoned = WalkScenes.summon(helper, type, MIDDLE);
+        Dinosaur summonedBaby = WalkScenes.loadDinosaur(helper, type, baby, MIDDLE.east(4));
         Dinosaur fromEgg = useSpawnEgg(helper, type, new CompoundTag(), MIDDLE.west(4));
         Dinosaur babyFromEgg = useSpawnEgg(helper, type, baby, MIDDLE.south(4));
 
@@ -1693,7 +1851,7 @@ public final class GrowthGameTests {
             GameTestHelper helper) {
         BlockPos roof = MIDDLE.above(3);
         placeRoof(helper, roof, Blocks.STONE.defaultBlockState());
-        Dinosaur animal = HerdGameTests.summon(helper, EntityInit.BRACHIOSAURUS.get(), MIDDLE);
+        Dinosaur animal = WalkScenes.summon(helper, EntityInit.BRACHIOSAURUS.get(), MIDDLE);
         animal.setNoAi(true);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -2073,7 +2231,7 @@ public final class GrowthGameTests {
 
     static Dinosaur load(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, CompoundTag saved) {
-        return HerdGameTests.loadDinosaur(helper, type, saved, MIDDLE);
+        return WalkScenes.loadDinosaur(helper, type, saved, MIDDLE);
     }
 
     // Checks.
@@ -2138,7 +2296,7 @@ public final class GrowthGameTests {
         }
 
         void setMaximum(double maxHealth) {
-            set(HerdGameTests.withMaxHealth(this.loaded.get(this.type), maxHealth));
+            set(HealingGameTests.withMaxHealth(this.loaded.get(this.type), maxHealth));
         }
 
         void setGrowthDays(int growthDays) {
@@ -2235,11 +2393,11 @@ public final class GrowthGameTests {
         }
 
         private void set(SpeciesData record) {
-            SpeciesRegistry.replace(HerdGameTests.withRecord(this.loaded, this.type, record));
+            SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(this.loaded, this.type, record));
         }
 
         Runnable step(Runnable step) {
-            return HerdGameTests.restoringSpecies(this.loaded, step);
+            return SpeciesRecordSwap.restoringSpecies(this.loaded, step);
         }
 
         Runnable lastStep(Runnable step) {

@@ -306,30 +306,26 @@ public final class SpeciesSpeedGameTests {
                 .thenSucceed();
     }
 
-    /** The walk target is the one that a granted fallback path of a grazing follower sets. */
-    public static void aSlowFollowerOnAFallbackPathMovesAtItsFloor(GameTestHelper helper) {
+    /** The walk target is one of the slowest pace that the animals have. */
+    public static void aSlowBrachiosaurusOnAWalkMovesAtItsFloor(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        List<Dinosaur> herd = herdOfThree(helper, EntityInit.BRACHIOSAURUS.get());
-        DinoGroup group = groupOf(helper, herd);
-        Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
-        Dinosaur follower = herd.getFirst() == leader ? herd.getLast() : herd.getFirst();
-        BlockPos goal = BlockPos.containing(helper.relativeVec(follower.position())).east(16);
+        BlockPos start = new BlockPos(HERD_X, FLOOR_Y, 12);
+        Dinosaur animal = awake(helper, EntityInit.BRACHIOSAURUS.get(), start, 1);
+        WalkScenes.staysAlone(animal);
+        BabyGameTests.stopStrolls(animal);
         Stride stride = new Stride();
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            group.pinGraze(true);
-                            sendAtSlowPace(helper, follower, goal);
-                        })
+                        () -> sendAtSlowPace(helper, animal, start.east(16)))
                 .thenWaitUntil(() -> {
-                    herd.forEach(SpeciesSpeedGameTests::keepFresh);
-                    if (!follower.getNavigation().isInProgress()) {
+                    keepFresh(animal);
+                    if (!animal.getNavigation().isInProgress()) {
                         stride.restart();
                     }
-                    assertSteadyFloor(helper, stride.record(follower), "the follower");
+                    assertSteadyFloor(helper, stride.record(animal), "the animal");
                 })
-                .thenExecute(() -> herd.forEach(Dinosaur::discard))
+                .thenExecute(animal::discard)
                 .thenSucceed();
     }
 

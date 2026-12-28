@@ -80,7 +80,7 @@ public final class StuckGameTests {
      * ({@link Held#assertStuckInTime}).
      */
     public static void anAnimalHeldForSixtyTicksStartsTheLadder(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (EntityType<? extends Dinosaur> type :
                 List.of(
@@ -117,7 +117,7 @@ public final class StuckGameTests {
      * (160 ticks). Then a wall stands there in place of the mate, and that holds it.
      */
     public static void aMemberWaitingBehindAMateDoesNot(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         fill(helper, 3, 20, MIDDLE - 1, MIDDLE - 1, Blocks.STONE);
         fill(helper, 3, 20, MIDDLE + 1, MIDDLE + 1, Blocks.STONE);
         // Both ends are closed, so there is no way round the wall.
@@ -177,7 +177,7 @@ public final class StuckGameTests {
     public static void
             aTriceratopsThatDrinksForTheWholeClipWithAWalkTargetTenBlocksAwayNeverStartsTheLadder(
                     GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Held held = triceratopsAtAWall(helper);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -204,7 +204,7 @@ public final class StuckGameTests {
     /** The wall goes from one side of the arena to the other. */
     public static void theSameAnimalBehindABlockItCannotPassStartsItAtSixtyCountedTicks(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Held held = triceratopsAtAWall(helper);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -226,7 +226,7 @@ public final class StuckGameTests {
      * for longer than the 60 ticks. As soon as it has no point any more, it is stuck in time.
      */
     public static void anAnimalThatStepTurnsIsNotStuck(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         fill(helper, 3, 20, MIDDLE - 3, MIDDLE - 3, Blocks.STONE);
         fill(helper, 3, 20, MIDDLE + 3, MIDDLE + 3, Blocks.STONE);
         Held held =
@@ -274,7 +274,7 @@ public final class StuckGameTests {
      * 1.67 blocks in 60 ticks.
      */
     public static void aTriceratopsAtItsSlowestWalkIsNotStuck(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int startX = 5;
         int goalX = 16;
         Held held =
@@ -307,7 +307,7 @@ public final class StuckGameTests {
      * animals walk side by side. Each stays where it stopped.
      */
     public static void aTriceratopsThatStoppedBeforeItsTargetStartsNoLadder(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (int round = 0; round < 5; round++) {
             List<Held> resting = new ArrayList<>();
@@ -371,7 +371,7 @@ public final class StuckGameTests {
 
     /** No block holds an animal that a lead holds. Without the lead it is stuck in time. */
     public static void anAnimalOnALeadIsNotStuck(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Held held = triceratopsAtAWall(helper);
         Mob holder = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(8, FLOOR_Y, MIDDLE));
         held.animal.setLeashedTo(holder, true);
@@ -396,7 +396,7 @@ public final class StuckGameTests {
 
     /** Nor does one that carries somebody. Without its rider it is stuck in time. */
     public static void anAnimalWithARiderIsNotStuck(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Held held = triceratopsAtAWall(helper);
         // An armour stand steers nothing, so the animal walks as it wants.
         ArmorStand rider = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(8, FLOOR_Y, MIDDLE));
@@ -427,7 +427,7 @@ public final class StuckGameTests {
     /** One lane has a cactus on its fourth block. 4 animals, one after the other. */
     public static void aStuckVelociraptorWithTwoEqualLanesNeverTakesTheCactusLane(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeLanes(helper, Direction.WEST, Direction.EAST);
         BlockPos cactus = new BlockPos(MIDDLE - 4, FLOOR_Y, MIDDLE);
         // With no look at its neighbours: a cactus breaks beside a block.
@@ -453,7 +453,7 @@ public final class StuckGameTests {
 
     /** 3 equal lanes: ten times the same one comes up by chance once in 20,000 runs. */
     public static void overTenEpisodesItDoesNotTakeTheSameLaneEveryTime(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeLanes(helper, Direction.WEST, Direction.EAST, Direction.SOUTH);
         Set<Direction> taken = EnumSet.noneOf(Direction.class);
         ChunkLoadWatch.guard(helper);
@@ -576,7 +576,7 @@ public final class StuckGameTests {
      * The sequence goes on when its run has begun.
      */
     private static Held addRunToTheEast(GameTestHelper helper, GameTestSequence sequence) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeLanes(helper, Direction.EAST);
         Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
         ChunkLoadWatch.guard(helper);
@@ -608,7 +608,7 @@ public final class StuckGameTests {
      * sets it on the edge, and from there it walks to its goal.
      */
     public static void aStuckAnimalReachesTheSnapRungAndContinues(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         List<AABB> solids = new ArrayList<>();
         for (BlockPos pos :
                 BlockPos.betweenClosed(
@@ -656,7 +656,7 @@ public final class StuckGameTests {
      * not set the Dilophosaurus into it. When it is gone, the next snap does.
      */
     public static void aSnapSetsNoAnimalIntoAnotherOne(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         fill(helper, MIDDLE - 1, MIDDLE + 1, MIDDLE - 1, MIDDLE + 1, Blocks.STONE);
         fill(helper, MIDDLE, MIDDLE, MIDDLE, MIDDLE, Blocks.AIR);
         for (int z = MIDDLE - 1; z <= MIDDLE + 1; z++) {
@@ -696,7 +696,7 @@ public final class StuckGameTests {
      */
     public static void aStuckRaptorWithFreeSpotsOnlyOutsideItsFenceStaysInside(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (Pen pen : Pen.values()) {
             Held[] held = new Held[1];
@@ -722,7 +722,7 @@ public final class StuckGameTests {
 
     /** The same pens with no post: the middle of the pen is free. Only the snap sets it there. */
     public static void withOneFreeSpotInsideItGoesThere(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Vec3 middle = new Vec3(MIDDLE + 0.5, FLOOR_Y, MIDDLE + 0.5);
         GameTestSequence sequence = helper.startSequence();
         for (Pen pen : Pen.values()) {
@@ -755,7 +755,7 @@ public final class StuckGameTests {
      * block onto whose middle it is set, into the column of a fence.
      */
     public static void aWideAnimalBetweenTwoFencesIsSetOnTheMiddleOfABlock(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         for (BlockPos pos :
                 BlockPos.betweenClosed(
                         new BlockPos(MIDDLE - 2, FLOOR_Y, MIDDLE - 2),
@@ -817,7 +817,7 @@ public final class StuckGameTests {
      */
     private static void staysInAnElectricPen(
             GameTestHelper helper, Block post, double sizeRatio, double wireBlocks) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         BlockPos first = new BlockPos(MIDDLE - 1, FLOOR_Y, MIDDLE - 1);
         placeWires(
                 helper, post, first, first.east(2), first.offset(2, 0, 2), first.south(2), first);

@@ -1,20 +1,30 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.TypedEntityData;
 
 /**
  * GameTests of the natural heal (F1.5b Task 15, D922): a hurt animal that is left alone heals 1
@@ -28,10 +38,13 @@ import net.minecraft.world.entity.EntityType;
  *   <li>{@code ananimalwithnoaistillheals}
  * </ul>
  *
- * <p>Both tests replace the static species records, so they run only on the GameTest server ({@link
- * SpeciesRecordSwap}), each in an environment of its own, and they put the loaded records back on
- * every exit: after the last step, when the set-up or a step fails, and one tick before the time
- * limit. {@code runBeforeTestEnd} alone would miss an early success.
+ * <p>Both of these tests replace the static species records, so they run only on the GameTest
+ * server ({@link SpeciesRecordSwap}), each in an environment of its own, and they put the loaded
+ * records back on every exit: after the last step, when the set-up or a step fails, and one tick
+ * before the time limit. {@code runBeforeTestEnd} alone would miss an early success.
+ *
+ * <p>The other tests here hold the health at a spawn, at a load, after a new species record and
+ * after a kill before the first tick. Those that replace the records follow the same rule.
  */
 public final class HealingGameTests {
     /** The test record's rate: ticks for 1 health point. */
@@ -60,7 +73,7 @@ public final class HealingGameTests {
     /** A genome of its own species only. */
     private static final double FULL_SHARE = 100D;
 
-    /** First walkable layer of the herd arena ({@code HerdGameTests.FLOOR_Y}). */
+    /** First walkable layer of the herd arena ({@code WalkScenes.FLOOR_Y}). */
     private static final int FLOOR_Y = 1;
 
     private static final BlockPos PLAIN_POS = new BlockPos(6, FLOOR_Y, 12);
@@ -68,6 +81,75 @@ public final class HealingGameTests {
     private static final BlockPos FASTER_POS = new BlockPos(12, FLOOR_Y, 12);
 
     private static final BlockPos NO_RATE_POS = new BlockPos(18, FLOOR_Y, 12);
+
+    // Health at a spawn, a load and a new record.
+
+    /** Ticks for a new animal's first server tick, which applies its species stats, to have run. */
+    private static final int SPECIES_SETTLE_TICKS = 2;
+
+    private static final double HEALTH_TOLERANCE = 1.0E-4D;
+
+    /** The species tests' one animal: the middle of the arena. */
+    static final BlockPos SPECIES_POS = new BlockPos(12, FLOOR_Y, 12);
+
+    /** speciesChangeReachesALivingAnimal: the Velociraptor's first new {@code max_health}. */
+    private static final double RAISED_MAX_HEALTH = 60D;
+
+    /** speciesChangeReachesALivingAnimal: its second, below the animal's health. */
+    private static final double LOWERED_MAX_HEALTH = 20D;
+
+    /** The {@code max_health} of {@code SpeciesData.FALLBACK}. */
+    private static final double FALLBACK_MAX_HEALTH = 200D;
+
+    /** loadedDinosaurKeepsItsSavedHealth: the saved health, below the Velociraptor's 35. */
+    private static final float SAVED_HEALTH = 10F;
+
+    /** loadedDinosaurKeepsItsSavedHealth: the saved stamina, above the Velociraptor's energy. */
+    private static final float SAVED_STAMINA = 300F;
+
+    /** loadedDinosaurKeepsItsSavedHealth: the saved stamina of the starving animal. */
+    private static final float STARVING_STAMINA = 100F;
+
+    /** loadedDinosaurKeepsItsSavedHealth: the saved thirst of the starving animal, in percent. */
+    private static final float STARVING_THIRST_PERCENT = 50F;
+
+    static final float WHOLE_PERCENT = 100F;
+
+    /** loadedDinosaurKeepsItsSavedHealth: a health above 20, vanilla's default maximum. */
+    private static final float GIVEN_HEALTH = 30F;
+
+    /** loadedDinosaurKeepsItsSavedHealth: a health above the Velociraptor's maximum, 35. */
+    private static final float OVER_MAX_HEALTH = 500F;
+
+    /** loadedDinosaurKeepsItsSavedHealth: the shipped Velociraptor file's {@code max_health}. */
+    private static final double VELOCIRAPTOR_MAX_HEALTH = 35D;
+
+    /**
+     * A filled bar is at least this share of its maximum when the test checks it, in any world. In
+     * a world past its first day the first tick runs a new day, which takes one hunger and one
+     * thirst tick; a forced new day takes one more, and a time that falls due in the test's few
+     * ticks one more. A bar that was not filled stays at 0.
+     */
+    static final float FILLED_FRACTION = 0.3F;
+
+    /** The save key of a dinosaur's stamina bar ({@code Dinosaur.addAdditionalSaveData}). */
+    private static final String STAMINA_BAR_KEY = "stamina_bar";
+
+    /** The save key of a dinosaur's hunger bar ({@code Dinosaur.addAdditionalSaveData}). */
+    static final String HUNGER_BAR_KEY = "hunger_bar";
+
+    /** The save keys of a dinosaur's thirst bar ({@code Dinosaur.addAdditionalSaveData}). */
+    private static final String THIRST_BAR_KEY = "thirst_bar";
+
+    private static final BlockPos SAVED_HEALTH_POS = new BlockPos(8, FLOOR_Y, 12);
+
+    private static final BlockPos NO_SAVED_HEALTH_POS = new BlockPos(16, FLOOR_Y, 12);
+
+    private static final BlockPos GIVEN_HEALTH_POS = new BlockPos(8, FLOOR_Y, 6);
+
+    private static final BlockPos OVER_MAX_HEALTH_POS = new BlockPos(16, FLOOR_Y, 6);
+
+    private static final BlockPos STARVING_POS = new BlockPos(12, FLOOR_Y, 18);
 
     private HealingGameTests() {
         throw new AssertionError("No HealingGameTests instances");
@@ -281,4 +363,396 @@ public final class HealingGameTests {
             }
         };
     }
+
+    // Health at a spawn, a load and a new record.
+
+    /**
+     * A dinosaur spawned through its entity type alone, as {@code /summon} does, takes the stats of
+     * its species file on its first server tick and starts at full health (engineering backlog
+     * M0.B00 "Species data"). The expected maximum health is the {@code max_health} of each shipped
+     * species file. The test reads the loaded records, so it runs in an environment of its own,
+     * apart from the tests that replace them.
+     */
+    public static void summonedDinosaurTakesSpeciesStats(GameTestHelper helper) {
+        List<ExpectedMaxHealth> expected =
+                List.of(
+                        new ExpectedMaxHealth(EntityInit.TYRANNOSAURUS_REX.get(), 155D),
+                        new ExpectedMaxHealth(EntityInit.VELOCIRAPTOR.get(), 35D),
+                        new ExpectedMaxHealth(EntityInit.DILOPHOSAURUS.get(), 40D),
+                        new ExpectedMaxHealth(EntityInit.GALLIMIMUS.get(), 40D),
+                        new ExpectedMaxHealth(EntityInit.TRICERATOPS.get(), 140D),
+                        new ExpectedMaxHealth(EntityInit.BRACHIOSAURUS.get(), 300D));
+        List<Dinosaur> animals = new ArrayList<>(expected.size());
+        for (int i = 0; i < expected.size(); i++) {
+            // Two rows of three, 8 blocks apart in the 24 x 24 arena.
+            BlockPos pos = new BlockPos(4 + 8 * (i % 3), FLOOR_Y, 6 + 12 * (i / 3));
+            animals.add(helper.spawn(expected.get(i).type(), pos));
+        }
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SPECIES_SETTLE_TICKS,
+                        () -> {
+                            for (int i = 0; i < expected.size(); i++) {
+                                Dinosaur animal = animals.get(i);
+                                String name = EntityType.getKey(animal.getType()).getPath();
+                                GrowthGameTests.assertNear(
+                                        helper,
+                                        animal.getMaxHealth(),
+                                        expected.get(i).maxHealth(),
+                                        HEALTH_TOLERANCE,
+                                        "the " + name + "'s max health");
+                                GrowthGameTests.assertNear(
+                                        helper,
+                                        animal.getHealth(),
+                                        animal.getMaxHealth(),
+                                        HEALTH_TOLERANCE,
+                                        "the new " + name + "'s health");
+                            }
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A dinosaur spawned from an item that carries entity data (a spawn egg: every 26.2 spawn egg
+     * has {@code ENTITY_DATA}) starts at full health. Vanilla saves the fresh animal, merges the
+     * item's data in and loads the result, so the animal is loaded with the default health 20; its
+     * first tick must still raise it to the species maximum. The item is a plain stick with the
+     * component, which spawns through the same {@code EntityType.spawn} call as {@code
+     * SpawnEggItem} and has no look and no sex of its own ({@link SpawnEggGameTests}).
+     */
+    public static void spawnEggDinosaurStartsAtFullHealth(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        ItemStack egg = new ItemStack(Items.STICK);
+        egg.set(DataComponents.ENTITY_DATA, TypedEntityData.of(type, new CompoundTag()));
+        Dinosaur animal =
+                type.spawn(
+                        helper.getLevel(),
+                        egg,
+                        null,
+                        helper.absolutePos(SPECIES_POS),
+                        EntitySpawnReason.SPAWN_ITEM_USE,
+                        false,
+                        false);
+        helper.assertTrue(animal != null, "the item spawned no Velociraptor");
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SPECIES_SETTLE_TICKS,
+                        () ->
+                                GrowthGameTests.assertNear(
+                                        helper,
+                                        animal.getHealth(),
+                                        animal.getMaxHealth(),
+                                        HEALTH_TOLERANCE,
+                                        "the spawn-egg animal's health"))
+                .thenSucceed();
+    }
+
+    /**
+     * A dinosaur loaded from saved data with {@code Health} 10 keeps that health, and its saved
+     * stamina 300 is cut to the species' {@code energy}, the new maximum; its hunger and thirst,
+     * which the data does not hold, start full. One loaded without a saved health starts at full
+     * health. A health of 30, above vanilla's default maximum of 20, stays 30; a health of 500
+     * becomes the Velociraptor's maximum, 35. A starving animal whose data holds every bar keeps
+     * them, its hunger at 0 too. All go through the vanilla load path ({@code
+     * EntityType.loadEntityRecursive}), as a chunk load or {@code /summon} with data does.
+     */
+    public static void loadedDinosaurKeepsItsSavedHealth(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        CompoundTag saved = new CompoundTag();
+        saved.putFloat(LivingEntity.TAG_HEALTH, SAVED_HEALTH);
+        saved.putFloat(STAMINA_BAR_KEY, SAVED_STAMINA);
+        Dinosaur loaded = WalkScenes.loadDinosaur(helper, type, saved, SAVED_HEALTH_POS);
+        Dinosaur unsaved =
+                WalkScenes.loadDinosaur(helper, type, new CompoundTag(), NO_SAVED_HEALTH_POS);
+        Dinosaur given =
+                WalkScenes.loadDinosaur(helper, type, healthOnly(GIVEN_HEALTH), GIVEN_HEALTH_POS);
+        Dinosaur overMax =
+                WalkScenes.loadDinosaur(
+                        helper, type, healthOnly(OVER_MAX_HEALTH), OVER_MAX_HEALTH_POS);
+        Dinosaur starving = loadStarving(helper, type);
+        double energy = SpeciesRegistry.get(type).stats().energy();
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SPECIES_SETTLE_TICKS,
+                        () -> {
+                            GrowthGameTests.assertNear(
+                                    helper,
+                                    loaded.getHealth(),
+                                    SAVED_HEALTH,
+                                    HEALTH_TOLERANCE,
+                                    "the loaded animal's health");
+                            GrowthGameTests.assertNear(
+                                    helper,
+                                    DinoNeedsUtils.getCurrentStamina(loaded),
+                                    energy,
+                                    HEALTH_TOLERANCE,
+                                    "the loaded animal's stamina");
+                            checkFilled(helper, loaded, "the loaded animal");
+                            GrowthGameTests.assertNear(
+                                    helper,
+                                    unsaved.getHealth(),
+                                    unsaved.getMaxHealth(),
+                                    HEALTH_TOLERANCE,
+                                    "the health of an animal loaded without one");
+                            GrowthGameTests.assertNear(
+                                    helper,
+                                    given.getHealth(),
+                                    GIVEN_HEALTH,
+                                    HEALTH_TOLERANCE,
+                                    "the health given above vanilla's default maximum");
+                            // The file's value, not getMaxHealth(): a wrong maximum must fail here.
+                            GrowthGameTests.assertNear(
+                                    helper,
+                                    overMax.getHealth(),
+                                    VELOCIRAPTOR_MAX_HEALTH,
+                                    HEALTH_TOLERANCE,
+                                    "the health given above the species maximum");
+                            checkKeepsItsBars(helper, starving);
+                        })
+                .thenSucceed();
+    }
+
+    /** loadedDinosaurKeepsItsSavedHealth: loads an animal whose data holds each bar. */
+    private static Dinosaur loadStarving(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type) {
+        CompoundTag data = healthOnly(SAVED_HEALTH);
+        data.putFloat(HUNGER_BAR_KEY, 0F);
+        data.putFloat(THIRST_BAR_KEY, STARVING_THIRST_PERCENT);
+        data.putFloat(STAMINA_BAR_KEY, STARVING_STAMINA);
+        return WalkScenes.loadDinosaur(helper, type, data, STARVING_POS);
+    }
+
+    /** loadedDinosaurKeepsItsSavedHealth: the bars in the data of the starving animal stay low. */
+    private static void checkKeepsItsBars(GameTestHelper helper, Dinosaur starving) {
+        helper.assertTrue(
+                DinoNeedsUtils.getCurrentHunger(starving) == 0F,
+                "the saved hunger of 0 was filled");
+        helper.assertTrue(
+                DinoNeedsUtils.getCurrentThirst(starving)
+                        <= STARVING_THIRST_PERCENT
+                                / WHOLE_PERCENT
+                                * DinoNeedsUtils.getMaxThirst(starving),
+                "the saved thirst was filled");
+    }
+
+    /** Saved data that holds only a health. */
+    private static CompoundTag healthOnly(float health) {
+        CompoundTag data = new CompoundTag();
+        data.putFloat(LivingEntity.TAG_HEALTH, health);
+        return data;
+    }
+
+    /** The hunger and thirst bars, which the animal's data did not hold, were filled. */
+    private static void checkFilled(GameTestHelper helper, Dinosaur animal, String who) {
+        float hunger = DinoNeedsUtils.getCurrentHunger(animal);
+        float thirst = DinoNeedsUtils.getCurrentThirst(animal);
+        helper.assertTrue(
+                hunger >= DinoNeedsUtils.getMaxHunger(animal) * FILLED_FRACTION,
+                who + "'s hunger is not full: " + hunger);
+        helper.assertTrue(
+                thirst >= DinoNeedsUtils.getMaxThirst(animal) * FILLED_FRACTION,
+                who + "'s thirst is not full: " + thirst);
+    }
+
+    /**
+     * A dinosaur killed before its first server tick stays dead. One is loaded from data that holds
+     * {@code Health} 10, as {@code /summon} with {@code {Health:10f}} loads it ({@link
+     * WalkScenes#loadDinosaur}); the other is made as {@code /summon} without data makes it ({@link
+     * WalkScenes#summon}), a fresh spawn that its first tick sets to full health. Both are killed
+     * as {@code /kill} kills them, in the tick they were made in. Their first tick must not set a
+     * health: after it, each is not alive and has health 0.
+     */
+    public static void killedBeforeItsFirstTickStaysDead(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur loaded =
+                WalkScenes.loadDinosaur(helper, type, healthOnly(SAVED_HEALTH), SAVED_HEALTH_POS);
+        Dinosaur summoned = WalkScenes.summon(helper, type, NO_SAVED_HEALTH_POS);
+        loaded.kill(helper.getLevel());
+        summoned.kill(helper.getLevel());
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SPECIES_SETTLE_TICKS,
+                        () -> {
+                            checkStaysDead(helper, loaded, "the loaded Velociraptor");
+                            checkStaysDead(helper, summoned, "the summoned Velociraptor");
+                        })
+                .thenSucceed();
+    }
+
+    /** killedBeforeItsFirstTickStaysDead: the animal is not alive and has health 0. */
+    private static void checkStaysDead(GameTestHelper helper, Dinosaur animal, String who) {
+        helper.assertFalse(animal.isAlive(), who + " killed before its first tick is alive");
+        helper.assertTrue(
+                animal.getHealth() == 0F,
+                who + " killed before its first tick has health " + animal.getHealth());
+    }
+
+    /**
+     * A new species record reaches a living animal in its next growth pass, as after a data pack
+     * reload: a Velociraptor's maximum health follows its record up to {@link #RAISED_MAX_HEALTH},
+     * then down to {@link #LOWERED_MAX_HEALTH}, its health is cut to the new maximum, and it lives.
+     * The test replaces the static species records, so it runs in an environment of its own, and it
+     * puts the loaded records back on every exit: after the last step, when the set-up or a step
+     * fails ({@link SpeciesRecordSwap#restoringSpecies}), and one tick before the time limit.
+     *
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link SpeciesRecordSwap}).
+     */
+    public static void speciesChangeReachesALivingAnimal(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        try {
+            Dinosaur raptor = helper.spawn(type, SPECIES_POS);
+            SpeciesData record = SpeciesRegistry.get(type);
+            Map<EntityType<?>, SpeciesData> raised =
+                    SpeciesRecordSwap.withRecord(
+                            loaded, type, withMaxHealth(record, RAISED_MAX_HEALTH));
+            Map<EntityType<?>, SpeciesData> lowered =
+                    SpeciesRecordSwap.withRecord(
+                            loaded, type, withMaxHealth(record, LOWERED_MAX_HEALTH));
+            helper.startSequence()
+                    .thenExecuteAfter(
+                            SPECIES_SETTLE_TICKS,
+                            SpeciesRecordSwap.restoringSpecies(
+                                    loaded, () -> SpeciesRegistry.replace(raised)))
+                    .thenExecuteAfter(
+                            GrowthCurve.PASS_TICKS,
+                            SpeciesRecordSwap.restoringSpecies(
+                                    loaded, () -> checkRaisedThenLower(helper, raptor, lowered)))
+                    .thenExecuteAfter(
+                            GrowthCurve.PASS_TICKS,
+                            SpeciesRecordSwap.restoringSpecies(
+                                    loaded, () -> checkLoweredThenRestore(helper, raptor, loaded)))
+                    .thenSucceed();
+        } catch (RuntimeException e) {
+            // An Error skips this restore; runBeforeTestEnd still restores at the time limit.
+            SpeciesRegistry.replace(loaded);
+            throw e;
+        }
+    }
+
+    /** speciesChangeReachesALivingAnimal: the raise reached the animal; the record goes down. */
+    private static void checkRaisedThenLower(
+            GameTestHelper helper, Dinosaur raptor, Map<EntityType<?>, SpeciesData> lowered) {
+        GrowthGameTests.assertNear(
+                helper,
+                raptor.getMaxHealth(),
+                RAISED_MAX_HEALTH,
+                HEALTH_TOLERANCE,
+                "the max health after the raise");
+        SpeciesRegistry.replace(lowered);
+    }
+
+    /** speciesChangeReachesALivingAnimal: the cut reached the animal, which lives; restore. */
+    private static void checkLoweredThenRestore(
+            GameTestHelper helper, Dinosaur raptor, Map<EntityType<?>, SpeciesData> loaded) {
+        GrowthGameTests.assertNear(
+                helper,
+                raptor.getMaxHealth(),
+                LOWERED_MAX_HEALTH,
+                HEALTH_TOLERANCE,
+                "the max health after the cut");
+        GrowthGameTests.assertNear(
+                helper,
+                raptor.getHealth(),
+                LOWERED_MAX_HEALTH,
+                HEALTH_TOLERANCE,
+                "the health after the cut");
+        helper.assertTrue(raptor.isAlive(), "the Velociraptor died when its max health went down");
+        SpeciesRegistry.replace(loaded);
+    }
+
+    /**
+     * A dinosaur whose species has no record lives on the fallback record: with the Velociraptor
+     * record left out, a new Velociraptor is alive after its first ticks with the fallback's
+     * maximum health, 200. The test replaces the static species records and puts them back as
+     * {@link #speciesChangeReachesALivingAnimal} does.
+     *
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link SpeciesRecordSwap}).
+     */
+    public static void aSpeciesWithNoRecordUsesTheFallback(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        try {
+            Map<EntityType<?>, SpeciesData> withoutRaptor = new HashMap<>(loaded);
+            withoutRaptor.remove(type);
+            SpeciesRegistry.replace(withoutRaptor);
+            Dinosaur raptor = helper.spawn(type, SPECIES_POS);
+            helper.startSequence()
+                    .thenExecuteAfter(
+                            SPECIES_SETTLE_TICKS,
+                            SpeciesRecordSwap.restoringSpecies(
+                                    loaded, () -> checkFallbackThenRestore(helper, raptor, loaded)))
+                    .thenSucceed();
+        } catch (RuntimeException e) {
+            // An Error skips this restore; runBeforeTestEnd still restores at the time limit.
+            SpeciesRegistry.replace(loaded);
+            throw e;
+        }
+    }
+
+    /** aSpeciesWithNoRecordUsesTheFallback: the animal lives on the fallback; restore. */
+    private static void checkFallbackThenRestore(
+            GameTestHelper helper, Dinosaur raptor, Map<EntityType<?>, SpeciesData> loaded) {
+        helper.assertTrue(raptor.isAlive(), "the Velociraptor without a record died");
+        GrowthGameTests.assertNear(
+                helper,
+                raptor.getMaxHealth(),
+                FALLBACK_MAX_HEALTH,
+                HEALTH_TOLERANCE,
+                "the max health without a record");
+        SpeciesRegistry.replace(loaded);
+    }
+
+    /** {@code data} with its {@code stats.max_health} set to {@code maxHealth}. */
+    static SpeciesData withMaxHealth(SpeciesData data, double maxHealth) {
+        SpeciesData.Stats stats = data.stats();
+        SpeciesData.Stats changed =
+                new SpeciesData.Stats(
+                        maxHealth,
+                        stats.healthRegenTicksPerHalfHeart(),
+                        stats.attackDamage(),
+                        stats.defense(),
+                        stats.speed(),
+                        stats.energy(),
+                        stats.hunger(),
+                        stats.thirst(),
+                        stats.drinkSecondsToFull(),
+                        stats.stayAfterDrinkTicks(),
+                        stats.stayAfterMealTicks());
+        return new SpeciesData(
+                data.entityType(),
+                data.clade(),
+                changed,
+                data.group(),
+                data.breeding(),
+                data.growth(),
+                data.behaviour(),
+                data.diet(),
+                data.fossil(),
+                data.movement(),
+                data.look(),
+                data.carriedOver(),
+                data.body(),
+                data.mouth(),
+                data.bodyProfile());
+    }
+
+    /**
+     * summonedDinosaurTakesSpeciesStats: one species and the {@code max_health} of its shipped
+     * file.
+     *
+     * @param type the species' entity type
+     * @param maxHealth the expected maximum health
+     */
+    private record ExpectedMaxHealth(EntityType<? extends Dinosaur> type, double maxHealth) {}
 }

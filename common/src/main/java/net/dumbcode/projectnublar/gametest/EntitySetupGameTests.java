@@ -100,7 +100,7 @@ public final class EntitySetupGameTests {
                             SpeciesData changed =
                                     withTrackingRange(loaded.get(brachiosaurus), PACK_RANGE_CHUNKS);
                             SpeciesRegistry.replace(
-                                    HerdGameTests.withRecord(loaded, brachiosaurus, changed));
+                                    SpeciesRecordSwap.withRecord(loaded, brachiosaurus, changed));
 
                             checkTrackedRange(helper, brachiosaurus, 192);
                             checkTrackedRange(

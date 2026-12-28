@@ -77,7 +77,7 @@ public final class TurnGameTests {
      */
     public static void anAdultTriceratopsTurnsRoundInADeadEndFiveWideAndBacksOutOfOneThreeWide(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int lastX = 8;
         Lane wide = new Lane(helper, 3, 7, lastX);
         Lane narrow = new Lane(helper, 13, 15, lastX);
@@ -115,7 +115,7 @@ public final class TurnGameTests {
      */
     public static void aTriceratopsThatPausesInALaneThreeWideBacksOutBeforeItTurns(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int lastX = 10;
         Lane narrow = new Lane(helper, 13, 15, lastX);
         Turner turner = narrow.animal(EntityInit.TRICERATOPS.get(), 1);
@@ -186,7 +186,7 @@ public final class TurnGameTests {
 
     /** Half the animal needs half the room: 1 block on each side in the lane 3 wide. */
     public static void aHalfSizeOneTurnsInTheOneThreeWide(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Lane narrow = new Lane(helper, 13, 15, 8);
         Turner young = narrow.animal(EntityInit.TRICERATOPS.get(), 0.5);
         ChunkLoadWatch.guard(helper);
@@ -213,7 +213,7 @@ public final class TurnGameTests {
      * the shorter way round is on that side.
      */
     public static void aSinglePostInsideTheTurnMakesTheAdultBackOut(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int lastX = 13;
         Lane withPost = new Lane(helper, 3, 7, lastX);
         Lane free = new Lane(helper, 13, 17, lastX);
@@ -246,7 +246,7 @@ public final class TurnGameTests {
     /** A closed pen 9 blocks wide; its trunk needs 6.15 for the turn. */
     public static void aBrachiosaurusThatTurnsRoundInAPenStepsThroughTheTurn(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int lastX = 20;
         Lane pen = new Lane(helper, 8, 16, lastX);
         pen.fill(lastX, lastX, 8, 16);
@@ -272,7 +272,7 @@ public final class TurnGameTests {
      * tick it went back and forward 62 times.
      */
     public static void aTriceratopsWithAWallRightBehindItTurnsWithNoShuffle(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Lane narrow = new Lane(helper, 13, 15, 8);
         narrow.fill(7, 7, 13, 15);
         Turner turner = narrow.animal(EntityInit.TRICERATOPS.get(), 1);
@@ -298,7 +298,7 @@ public final class TurnGameTests {
      * goes on from there: the body never swings back to its old direction first.
      */
     public static void aTurnOnTheSpotBeginsFromTheWayThatTheBodyFaces(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Lane wide = new Lane(helper, 3, 7, 13);
         Turner turner = wide.animal(EntityInit.TRICERATOPS.get(), 1);
         ChunkLoadWatch.guard(helper);
@@ -332,7 +332,7 @@ public final class TurnGameTests {
      */
     public static void anAdultBrachiosaurusReadsTightGroundInAPenAndNotInTheOpen(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         double middle = LandPathGameTests.MIDDLE_ROW + 0.5;
         Vec3 start = new Vec3(middle, FLOOR_Y, middle);
         Turner[] turner = new Turner[1];
@@ -368,7 +368,7 @@ public final class TurnGameTests {
      * needs the turn intent, by which the clients move the legs, or a walk.
      */
     public static void noSpeciesTurnsWithStillLegs(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         addStillLegsCheck(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 3, 60);
         addStillLegsCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 3, 60);
@@ -459,7 +459,7 @@ public final class TurnGameTests {
      * is at its side. The guard takes its speed and not its turn, and the turn has steps.
      */
     public static void anAnimalHeldAtAWallStillTurnsToItsNextPoint(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         for (int up = 0; up < WALL_BLOCKS; up++) {
             LandPathGameTests.fillLine(
                     helper,
@@ -520,7 +520,7 @@ public final class TurnGameTests {
     public static void
             atFullRunOnAQuarterCircleATyrannosaurusHasARadiusOfFourToSixBlocksAndARaptorOfOneAndAHalfToThree(
                     GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         addQuarterCircle(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 6.5 / 20, 4, 6);
         addQuarterCircle(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 7.5 / 20, 1.5, 3);
@@ -576,7 +576,7 @@ public final class TurnGameTests {
      * two small ones have a tight one.
      */
     public static void atWalkingPaceNoSpeciesSpinsOnTheSpot(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         addCurveCheck(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 1, 10.1, 0.9);
         addCurveCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 1, 7.5, 1.6);

@@ -319,7 +319,7 @@ public final class CarcassChoiceGameTests {
      * alone for a while. It eats, which proves that the place is in its reach.
      */
     public static void aVelociraptorEatsNoCarcassThroughAWallOrAFence(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (Block barrier : List.of(Blocks.STONE, Blocks.OAK_FENCE)) {
             CarcassEntity[] carcass = new CarcassEntity[1];
@@ -351,7 +351,7 @@ public final class CarcassChoiceGameTests {
 
     /** The wall is 5 blocks long, and the raptor and the carcass are at its middle. */
     public static void aVelociraptorWalksRoundAWallToACarcass(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         BlockPos.betweenClosed(BARRIER.north(2), BARRIER.south(2).above(BARRIER_HEIGHT - 1))
                 .forEach(pos -> helper.setBlock(pos, Blocks.STONE));
         CarcassEntity carcass = carcassAt(helper, EAST_OF_BARRIER);
@@ -374,7 +374,7 @@ public final class CarcassChoiceGameTests {
      * The walk of each to the carcass begins in the tick of its first search.
      */
     public static void fortyVelociraptorsDoNotLookForACarcassInOneTick(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         CarcassEntity carcass = carcassAt(helper, GrowthGameTests.MIDDLE);
         List<Dinosaur> waiting = new ArrayList<>();
         for (int row : HERD_ROWS) {
@@ -404,7 +404,7 @@ public final class CarcassChoiceGameTests {
      * on the east bank behind it. It is not grown, because an adult hunts and seeks no bank then.
      */
     public static void aTiredHungrySwimmerGoesToTheBankBeforeACarcass(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         SwimLake lake = SwimLake.pit(helper, 6, 17, 1, 22, 4);
         CarcassEntity carcass = carcassAt(helper, new BlockPos(20, 1, 12));
         Dinosaur raptor = lake.dinosaur(EntityInit.VELOCIRAPTOR.get(), NOT_GROWN, 10, 12);
@@ -436,7 +436,7 @@ public final class CarcassChoiceGameTests {
 
     /** As when a data pack takes the meat out of its diet: the second bite does not come. */
     public static void aMealEndsWhenTheDietHasNoMeatAnyMore(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         CarcassEntity carcass = carcassAt(helper, GrowthGameTests.MIDDLE);
         DietRaptor raptor = new DietRaptor(helper.getLevel());
         GrowthGameTests.place(
@@ -512,7 +512,7 @@ public final class CarcassChoiceGameTests {
         tag.putInt("day_count", 0);
         DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
         DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
-        return HerdGameTests.loadDinosaur(
+        return WalkScenes.loadDinosaur(
                 helper, EntityInit.VELOCIRAPTOR.get(), tag, GrowthGameTests.MIDDLE);
     }
 

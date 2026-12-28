@@ -402,8 +402,8 @@ public final class MealGameTests {
 
     /** Sets the morning and places an empty feeder. */
     private static PlacedBlocks prepare(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         PlacedBlocks blocks = new PlacedBlocks(helper).meatFeeder(FEEDER);
         feeder(helper).clearContent();
         feeder(helper).dispenseFood();

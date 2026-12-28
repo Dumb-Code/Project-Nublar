@@ -593,7 +593,7 @@ public final class GapGameTests {
     public static void
             theFrontOneOfTwoThatBackOutOfALaneWaitsForTheOneBehindItAndDoesNotTurnInTheLane(
                     GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int lastX = 12;
         int row = 14;
         AABB end = wall(helper, 2, 2, row - 1, row + 1);
@@ -708,7 +708,7 @@ public final class GapGameTests {
             List<AABB> solids = new ArrayList<>();
             int lastX = WALL_END - 1;
             solids.add(wall(helper, WALL_X, lastX, 0, GAP_Z - 1));
-            solids.add(wall(helper, WALL_X, lastX, GAP_END, HerdScenes.FIELD_BLOCKS - 1));
+            solids.add(wall(helper, WALL_X, lastX, GAP_END, WalkScenes.FIELD_BLOCKS - 1));
             AABB gap = new AABB(WALL_X, FLOOR_Y, GAP_Z, WALL_END, FLOOR_Y + WALL_HEIGHT, GAP_END);
             solids.addAll(opening.build(helper, gap));
             this.verdict = WalkVerdict.of(helper, solids);
@@ -833,7 +833,7 @@ public final class GapGameTests {
         void start() {
             this.join();
             Dinosaur leader = this.animals.getFirst();
-            double x = this.isWest ? HerdScenes.FIELD_BLOCKS - 6 : 6;
+            double x = this.isWest ? WalkScenes.FIELD_BLOCKS - 6 : 6;
             this.helper.assertTrue(
                     LeaderJourney.beginRoam(
                             leader, this.helper.absoluteVec(new Vec3(x, FLOOR_Y, MIDDLE_Z))),

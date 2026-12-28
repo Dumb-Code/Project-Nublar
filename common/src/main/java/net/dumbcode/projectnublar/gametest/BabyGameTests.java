@@ -540,7 +540,7 @@ public final class BabyGameTests {
         DinosaurSaveGameTests.putTimes(
                 saved, "hunger_times", List.of(1_100L, 1_200L, 1_300L, 1_400L));
         DinosaurSaveGameTests.putTimes(saved, "thirst_times", List.of());
-        return HerdGameTests.loadDinosaur(helper, type, saved, pos);
+        return WalkScenes.loadDinosaur(helper, type, saved, pos);
     }
 
     /**
@@ -698,8 +698,8 @@ public final class BabyGameTests {
 
     /** An empty arena in the morning; only on the GameTest server. */
     static void prepare(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
     }
 

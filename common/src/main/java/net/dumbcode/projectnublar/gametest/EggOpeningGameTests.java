@@ -201,7 +201,7 @@ public final class EggOpeningGameTests {
      * as soon as it is out of the egg, and an animal that lies down takes no step.
      */
     public static void theBabyStandsStillDuringTheOpeningAndWalksAfter(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(MORNING_DAY_TIME);
         Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
         Vec3 start = baby.position();
@@ -307,7 +307,7 @@ public final class EggOpeningGameTests {
         var saved = DinosaurSaveGameTests.save(helper, baby);
         baby.discard();
         Dinosaur loaded =
-                HerdGameTests.loadDinosaur(
+                WalkScenes.loadDinosaur(
                         helper, EntityInit.VELOCIRAPTOR.get(), saved, GenomeGameTests.ANIMAL_POS);
         helper.assertValueEqual(helper.getLevel().getEntity(baby.getUUID()), loaded, "loaded baby");
         helper.assertTrue(loaded.isBaby() && loaded.isDinoBaby(), "lost baby state");

@@ -21,7 +21,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  * the loaded table back on every exit.
  */
 public final class EmptyGeneTableGameTests {
-    /** First walkable layer of the herd arena ({@code HerdGameTests.FLOOR_Y}). */
+    /** First walkable layer of the herd arena ({@code WalkScenes.FLOOR_Y}). */
     private static final int FLOOR_Y = 1;
 
     private static final BlockPos ANIMAL_POS = new BlockPos(12, FLOOR_Y, 12);

@@ -36,13 +36,13 @@ public final class HerdScenes {
      * Template {@code data/projectnublar/structure/herd_field.nbt}: flat open ground of {@link
      * #FIELD_BLOCKS} by {@link #FIELD_BLOCKS}. Public for {@code ModGameTestProvider}.
      */
-    public static final String FIELD = "herd_field";
+    public static final String FIELD = WalkScenes.FIELD;
 
     /**
      * The side of {@link #FIELD}: twice the herd radius of 50 Gallimimus at the default area scale
      * (42.5 blocks), and the ground on which they start (22 blocks), rounded up to whole chunks.
      */
-    static final int FIELD_BLOCKS = 112;
+    static final int FIELD_BLOCKS = WalkScenes.FIELD_BLOCKS;
 
     private HerdScenes() {
         throw new AssertionError("no instances");

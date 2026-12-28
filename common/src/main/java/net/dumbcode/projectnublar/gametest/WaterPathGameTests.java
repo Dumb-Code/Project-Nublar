@@ -524,6 +524,34 @@ public final class WaterPathGameTests {
         helper.assertTrue(path != null && !path.canReach(), "the search did not fail: " + path);
     }
 
+    /** The same streams, and no need: it walks as in a wander, after an old walk to food. */
+    public static void aWanderWalkDoesNotRetry(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        fillStreams(helper);
+        LoggingRaptor wanderer = LoggingRaptor.spawn(helper, BEFORE_STREAMS.north(6));
+        wanderer.setNoAi(false);
+        wanderer.removeFreeWill();
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            NeedWalkNavigation.name(wanderer, wanderer.blockPosition());
+                            BlockPos goal = BEHIND_STREAMS.north(6);
+                            Path path = LandPathGameTests.findPath(helper, wanderer, goal);
+                            helper.assertFalse(path.canReach(), "there is a way with the toll");
+                        })
+                .thenWaitUntil(() -> {
+                    Vec3 place = place(helper, wanderer);
+                    helper.assertTrue(place.x > STREAMS[0] + 1, "it is only at " + place);
+                })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(wanderer.retries(), 0, "the second searches");
+                    end(helper, wanderer);
+                })
+                .thenSucceed();
+    }
+
     /**
      * The same streams, and no need: one animal walks as in a wander, after an old walk to food at
      * another place; the other one leads its herd over the streams.
@@ -886,24 +914,21 @@ public final class WaterPathGameTests {
     }
 
     /**
-     * The clearance box of a Triceratops in a herd is 0.8 blocks wider than its body, so it has no
-     * room beside a bank. The animal swims to the bank and climbs out.
+     * The clearance box of a Triceratops was 0.8 blocks wider than its body, so it had no room
+     * beside a bank. The animal swims to the bank and climbs out.
      */
-    public static void aHerdMemberFindsItsWayOutOfDeepWater(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+    public static void aTriceratopsFindsItsWayOutOfDeepWater(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
         fillWater(helper, 4, 12, 6, 18, DEEP);
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
         BlockPos start = new BlockPos(9, WATER_Y - 1, MIDDLE_ROW);
-        Dinosaur member = LandPathGameTests.walker(helper, type, start, 1);
-        Dinosaur other = LandPathGameTests.walker(helper, type, new BlockPos(18, FLOOR_Y, 18), 1);
-        formHerd(helper, List.of(member, other));
-        Route route = new Route(helper, member);
+        Dinosaur animal = LandPathGameTests.walker(helper, type, start, 1);
+        Route route = new Route(helper, animal);
         walkTo(helper, route, new BlockPos(16, FLOOR_Y, MIDDLE_ROW))
                 .thenExecute(() -> {
-                    helper.assertTrue(GroupManager.groupOf(member) != null, "it has no herd");
                     helper.assertValueEqual(
                             route.modes, EnumSet.of(Mode.LAND, Mode.SWIM), "how it went");
-                    end(helper, member, other);
+                    end(helper, animal);
                 })
                 .thenSucceed();
     }
@@ -1151,24 +1176,20 @@ public final class WaterPathGameTests {
                 .thenSucceed();
     }
 
-    /** Only a herd member has the exact test of its box on each place of a path. */
-    public static void aHerdMemberWadesThroughLilyPadsAndIsNotStopped(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+    /** The pads lie on each block of the water, and it wades through them as if they were none. */
+    public static void aGallimimusWadesThroughLilyPadsAndIsNotStopped(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
         fillWater(helper, 9, 14, FIRST_ROW, LAST_ROW, 1);
         fill(helper, 9, 14, FLOOR_Y, FLOOR_Y, FIRST_ROW, LAST_ROW, Blocks.LILY_PAD);
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        Dinosaur member = LandPathGameTests.walker(helper, type, LandPathGameTests.START, 1);
-        Dinosaur other =
-                LandPathGameTests.walker(helper, type, LandPathGameTests.START.south(4), 1);
-        formHerd(helper, List.of(member, other));
-        Route route = new Route(helper, member);
+        Dinosaur animal = LandPathGameTests.walker(helper, type, LandPathGameTests.START, 1);
+        Route route = new Route(helper, animal);
         walkTo(helper, route, new BlockPos(18, FLOOR_Y, MIDDLE_ROW))
                 .thenExecute(() -> {
-                    helper.assertTrue(GroupManager.groupOf(member) != null, "it has no herd");
                     helper.assertValueEqual(
                             route.modes, EnumSet.of(Mode.LAND, Mode.WADE), "how it went");
                     helper.assertTrue(route.lowestY < FLOOR_Y - 0.9, "it walked on the pads");
-                    end(helper, member, other);
+                    end(helper, animal);
                 })
                 .thenSucceed();
     }

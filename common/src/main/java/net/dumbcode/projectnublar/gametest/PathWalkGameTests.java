@@ -90,7 +90,7 @@ public final class PathWalkGameTests {
      * places only, and this test is not about its reach.
      */
     public static void aDinosaurOfWholeNumberWidthAdvancesThroughEveryNode(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         List<EntityType<? extends Dinosaur>> types =
                 List.of(
                         EntityInit.DILOPHOSAURUS.get(),
@@ -256,7 +256,7 @@ public final class PathWalkGameTests {
     /** On the path of slabs. */
     public static void aTriceratopsClimbsASlabPathOneSlabAtATimeAndDoesNotStall(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Walk walk = new Walk(helper, EntityInit.TRICERATOPS.get(), placeSlabPath(helper));
         walk.place(new Vec3(4, FLOOR_Y, ROW + 1), EAST);
         ChunkLoadWatch.guard(helper);
@@ -288,7 +288,7 @@ public final class PathWalkGameTests {
     public static void
             withItsFirstPointBehindItAnAnimalMakesNoMoveAwayFromTheGoalInTheFirstTenTicks(
                     GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         Vec3 onNode = new Vec3(ROW, FLOOR_Y, ROW + 1);
         addFirstTicks(
@@ -370,7 +370,7 @@ public final class PathWalkGameTests {
      */
     public static void onOpenGroundATriceratopsWalksAStraightLineToALaterNode(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Vec3 start = new Vec3(4, FLOOR_Y, 5);
         Walk walk = new Walk(helper, EntityInit.TRICERATOPS.get(), List.of());
         walk.place(start, (float) Math.toDegrees(Math.atan2(6, 13)) - 90);
@@ -409,7 +409,7 @@ public final class PathWalkGameTests {
      * close past its corner, and the body never touches it.
      */
     public static void theShortcutDoesNotCutACornerIntoATrunk(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         for (int up = 0; up < WALL_BLOCKS; up++) {
             helper.setBlock(new BlockPos(WALL_X, FLOOR_Y + up, ROW), Blocks.OAK_LOG);
         }
@@ -447,7 +447,7 @@ public final class PathWalkGameTests {
      * field: behind a fence, below a rim of 4 blocks, and of lava.
      */
     public static void theShortcutIsRefusedAcrossAFenceARimAndLava(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         Field field = new Field(helper);
         field.addWalk(sequence, "the fence", 0, 0.375, () -> field.placeFence(Blocks.OAK_FENCE));
@@ -556,7 +556,7 @@ public final class PathWalkGameTests {
      */
     public static void aGallimimusGoesRoundAPillarThatIsSetOnItsStraightWayToAJump(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int fenceX = 17;
         LandPathGameTests.fillLine(helper, fenceX, FLOOR_Y, Blocks.OAK_FENCE.defaultBlockState());
         BlockPos pillar = new BlockPos(WALL_X, FLOOR_Y, ROW);
@@ -638,7 +638,7 @@ public final class PathWalkGameTests {
      * tells nobody of a fire, because it has no shape.
      */
     public static void aFireInALaneStopsAnAnimalThatTakesNoStraightWay(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int lastX = 20;
         for (int row : new int[] {ROW - 1, ROW + 1}) {
             WaterPathGameTests.fill(helper, 3, lastX, FLOOR_Y, FLOOR_Y + 2, row, row, Blocks.STONE);
@@ -677,7 +677,7 @@ public final class PathWalkGameTests {
 
     /** A lane with one step. The fire comes onto the first block behind it during the walk. */
     private static void stopsBeforeAFireOnAStep(GameTestHelper helper, int feetY, int behindY) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int stepX = 15;
         int lastX = 21;
         for (int row : new int[] {ROW - 1, ROW + 1}) {
@@ -714,7 +714,7 @@ public final class PathWalkGameTests {
      * farther than its glide takes it: a rail does it no harm, so it does not run on to get away.
      */
     public static void aRunnerOnRailsThatLosesItsGoalDoesNotRollIntoAFire(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Walk walk = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), List.of());
         walk.place(new Vec3(3, FLOOR_Y, ROW + 0.5), EAST);
         ChunkLoadWatch.guard(helper);
@@ -761,7 +761,7 @@ public final class PathWalkGameTests {
      * gets a path round it. Its first aim on the new path leads past the rock too.
      */
     public static void theFirstAimOnANewPathLeadsPastABlockThatJustCame(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), List.of());
         walk.place(new Vec3(5.5, FLOOR_Y, ROW + 0.5), EAST);
         BlockPos goal = new BlockPos(20, FLOOR_Y, ROW);
@@ -808,7 +808,7 @@ public final class PathWalkGameTests {
      * @return the walk; its sequence goes on after the hazard is set
      */
     private static Walk addHazardBeforeRunner(GameTestHelper helper, IntConsumer hazard) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Walk walk = new Walk(helper, EntityInit.VELOCIRAPTOR.get(), List.of());
         walk.place(new Vec3(3.5, FLOOR_Y, ROW + 0.5), EAST);
         ChunkLoadWatch.guard(helper);
@@ -846,7 +846,7 @@ public final class PathWalkGameTests {
      * room before the wall, so it must stop to turn.
      */
     public static void aRunnerThatMustTurnRightBeforeAWallDoesNotTouchIt(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Walk walk = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), List.of());
         walk.place(new Vec3(3, FLOOR_Y, ROW + 5), EAST);
         BlockPos goal = new BlockPos(9, FLOOR_Y, 3);
@@ -882,7 +882,7 @@ public final class PathWalkGameTests {
      * rise, and the block behind its end is no wall: a runner steps onto it at its run.
      */
     public static void aRunningVelociraptorKeepsItsSpeedUpAStair(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int firstX = 9;
         int rises = 3;
         for (int x = firstX; x <= LAST_ROW; x++) {
@@ -921,7 +921,7 @@ public final class PathWalkGameTests {
      */
     public static void anAnimalWithAWideCurveTurnsOffBeforeAWallAndDoesNotTouchIt(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         for (int up = 0; up < 3; up++) {
             LandPathGameTests.fillLine(
                     helper, WALL_X, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
@@ -961,7 +961,7 @@ public final class PathWalkGameTests {
      */
     public static void aBrachiosaurusBesideALongWallDoesNotWalkBackwardToAGoalBehindIt(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         int wallRow = ROW - 4;
         for (int x = FIRST_ROW; x <= LAST_ROW; x++) {
             for (int up = 0; up < 3; up++) {
@@ -995,7 +995,7 @@ public final class PathWalkGameTests {
      */
     public static void aBrachiosaurusThatTurnsAtTheEndOfAWallComesToItsGoalBesideIt(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         for (int x = WALL_X - 4; x <= WALL_X + 6; x++) {
             for (int up = 0; up < 3; up++) {
                 helper.setBlock(new BlockPos(x, FLOOR_Y + up, ROW + 2), Blocks.STONE);
@@ -1029,7 +1029,7 @@ public final class PathWalkGameTests {
      */
     public static void aGallimimusAimsSquareThroughAnOpenGateFromThreeBlocksBefore(
             GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         Walk[] walk = new Walk[1];
         List<Vec3> aimsAtMiddle = new ArrayList<>();
         GameTestSequence sequence = helper.startSequence();
@@ -1069,7 +1069,7 @@ public final class PathWalkGameTests {
 
     /** Behind the double gate the animal goes back to the row of its path. */
     public static void theAimEndsOneBlockPastTheGate(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeGate(helper, 2, true);
         Walk walk = gateWalker(helper, ROW + 0.5);
         Vec3[] lastAimed = new Vec3[1];
@@ -1100,14 +1100,14 @@ public final class PathWalkGameTests {
      * of both it goes past that place half a block beside it. Its walk ends there.
      */
     public static void aWalkThatEndsInAnOpenDoubleGateEndsThere(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeGate(helper, 2, true);
         endsInThePassage(helper, EntityInit.GALLIMIMUS.get());
     }
 
     /** As with the gate, but the search itself marks the doors. */
     public static void aWalkThatEndsInAnOpenDoubleDoorEndsThere(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeWall(helper, ROW, 2);
         placeOpenDoor(helper, ROW, DoorHingeSide.LEFT);
         placeOpenDoor(helper, ROW + 1, DoorHingeSide.RIGHT);
@@ -1174,7 +1174,7 @@ public final class PathWalkGameTests {
      * animal stops before the gate and does not touch it.
      */
     public static void aClosedGateChangesNothingAndStaysClosed(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeGate(helper, 2, false);
         Walk walk = gateWalker(helper, ROW + 0.5);
         BlockPos goal = new BlockPos(18, FLOOR_Y, ROW);

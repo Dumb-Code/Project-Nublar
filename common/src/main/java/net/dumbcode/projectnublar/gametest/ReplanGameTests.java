@@ -120,6 +120,16 @@ public final class ReplanGameTests {
     private static final BlockPos WEST = new BlockPos(3, FLOOR_Y, 12);
     private static final BlockPos EAST = new BlockPos(20, FLOOR_Y, 12);
 
+    // A fence row across open ground, which appears ahead of six routes from north to south.
+
+    private static final int ROW_FIRST_X = 40;
+    private static final int ROW_LAST_X = 69;
+    private static final int ROW_Z = 50;
+    private static final int BLOCKS_TO_ROW = 30;
+
+    /** A guess: just behind the row, and within the 35 blocks that a search reaches. */
+    private static final int ROUTE_BLOCKS = BLOCKS_TO_ROW + 4;
+
     private ReplanGameTests() {
         throw new AssertionError("No ReplanGameTests instances");
     }
@@ -771,60 +781,84 @@ public final class ReplanGameTests {
         helper.succeed();
     }
 
-    // Herds and gates.
+    // A fence row.
 
     /**
-     * Eight members of a herd cross the arena, each on a way of its own. A fence row 30 blocks long
-     * appears across the ways of five of them. It is higher than they jump.
+     * Six animals, each on a way of its own, cross open ground. A fence row 30 blocks long, higher
+     * than they jump, appears 30 blocks ahead of them. Five of the ways come within 8 blocks of it:
+     * two lead through it near its ends, and three past an end, 6, 3 and 7 blocks away. The sixth
+     * passes it 12 blocks away. Only four searches run in a tick, those of the test and the new
+     * ones after the row alike: the fifth new one waits a tick.
+     *
+     * <p>No way leads through the middle of the row: a search looks at 200 places at most, and
+     * behind the row it finds no way round from there.
      */
-    public static void
-            aThirtyBlockFenceRowAcrossAHerdRouteGivesOneReplacementPathToEachMemberThatPassesWithinEightBlocksAndNoneToTheOthers(
-                    GameTestHelper helper) {
-        List<Walker> passing = new ArrayList<>();
-        List<Walker> others = new ArrayList<>();
-        for (int x : new int[] {6, 9, 27, 30, 33, 46, 49, 52}) {
-            Walker member =
-                    new Walker(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(x, FLOOR_Y, 3));
-            (x <= 34 ? passing : others).add(member);
-        }
-        List<Walker> herd = new ArrayList<>(passing);
-        herd.addAll(others);
+    public static void sixRoutesAndAFenceRowReplaceOnlyTheRoutesNearIt(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        List<Walker> near = routesAt(helper, 34, 42, 67, 72, 76);
+        List<Walker> far = routesAt(helper, 28);
+        List<Walker> all = new ArrayList<>(near);
+        all.addAll(far);
         begin(helper);
         helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> formHerd(helper, herd))
-                .thenIdle(SETTLE_TICKS)
+                .thenIdle(STAND_TICKS)
                 .thenExecuteFor(
                         4,
                         () -> {
-                            for (Walker member : herd) {
-                                member.askUntilServed(member.start.south(17));
+                            for (Walker walker : all) {
+                                walker.askUntilServed(walker.start.south(ROUTE_BLOCKS));
                             }
                         })
                 .thenExecute(() -> {
-                    herd.forEach(member -> member.assertRan(Map.of(Outcome.FOUND, 1)));
-                    fill(helper, 5, 34, 3, 12, 12, Blocks.OAK_FENCE);
-                    herd.forEach(Walker::assertKeepsPath);
+                    all.forEach(walker -> walker.assertRan(Map.of(Outcome.FOUND, 1)));
+                    fill(helper, ROW_FIRST_X, ROW_LAST_X, 3, ROW_Z, ROW_Z, Blocks.OAK_FENCE);
+                    all.forEach(Walker::assertKeepsPath);
                 })
                 .thenExecuteAfter(
                         4,
                         () -> {
-                            passing.forEach(member -> member.assertRan(Map.of(Outcome.FOUND, 2)));
-                            others.forEach(member -> member.assertRan(Map.of(Outcome.FOUND, 1)));
-                            for (Walker member : passing) {
-                                member.assertNewPathTo(member.start.south(17));
+                            assertReplaced(near, far);
+                            for (Walker walker : near) {
+                                walker.assertNewPathTo(walker.start.south(ROUTE_BLOCKS));
                             }
+                            far.forEach(Walker::assertKeepsPath);
                             helper.assertValueEqual(
-                                    searchesPerTick(passing), List.of(4, 1, 4, 1), "per tick");
+                                    searchesPerTick(all),
+                                    List.of(PLACES, 2, PLACES, 1),
+                                    "per tick");
                         })
                 .thenWaitUntil(() -> {
-                    for (Walker member : herd) {
-                        double z = LandPathGameTests.relative(helper, member.animal).z;
-                        helper.assertTrue(z > 14, member.animal + " is only at z " + z);
+                    for (Walker walker : all) {
+                        double z = LandPathGameTests.relative(helper, walker.animal).z;
+                        helper.assertTrue(z > ROW_Z + 2, walker.animal + " is only at z " + z);
                     }
                 })
-                .thenExecute(() -> end(herd.toArray(Walker[]::new)))
+                .thenExecute(() -> {
+                    assertReplaced(near, far);
+                    end(all.toArray(Walker[]::new));
+                })
                 .thenSucceed();
     }
+
+    /** Spawns one Gallimimus in each of these columns, all in the row where the routes start. */
+    private static List<Walker> routesAt(GameTestHelper helper, int... columns) {
+        List<Walker> walkers = new ArrayList<>(columns.length);
+        for (int x : columns) {
+            BlockPos start = floor(x, ROW_Z - BLOCKS_TO_ROW);
+            walkers.add(new Walker(helper, EntityInit.GALLIMIMUS.get(), start));
+        }
+        return walkers;
+    }
+
+    /**
+     * Checks that each near route had its first path and one new one, and each far one the first.
+     */
+    private static void assertReplaced(List<Walker> near, List<Walker> far) {
+        near.forEach(walker -> walker.assertRan(Map.of(Outcome.FOUND, 2)));
+        far.forEach(walker -> walker.assertRan(Map.of(Outcome.FOUND, 1)));
+    }
+
+    // Herds and gates.
 
     /**
      * A follower walks on a path that it asked to get back to its herd. Such paths of one member

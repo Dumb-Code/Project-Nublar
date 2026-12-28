@@ -17,8 +17,8 @@ public final class LingerGameTests {
 
     /** It is full, so it has no reason for a walk but a stroll. */
     public static void aLoneAnimalStandsBetweenTwoStrolls(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(DrinkGameTests.MORNING);
         Dinosaur animal =
                 DrinkGameTests.load(

@@ -64,7 +64,7 @@ import java.util.List;
  * are machines of the framework: their own tests are in {@code ProcessorGameTests} and
  * {@code SequencerGameTests}, and the chain places them through {@code ProcessorFixtures.place}
  * and {@code SequencerGameTests.placeAssembled}. Every test uses the herd arena template
- * ({@code HerdGameTests.ARENA}) and {@code minecraft:default}, except {@code machinechainsmoke},
+ * ({@code WalkScenes.ARENA}) and {@code minecraft:default}, except {@code machinechainsmoke},
  * which runs in its own {@code projectnublar:machinechainsmoke} environment.
  * {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test
  * instances. Run one test with {@code /test run projectnublar:<name>}, where the name is the
@@ -85,7 +85,7 @@ import java.util.List;
  */
 public final class MachineGameTests {
 
-    /** First layer above the arena floor (see {@code HerdGameTests.FLOOR_Y}): template y=0 is relative y=0. */
+    /** First layer above the arena floor (see {@code WalkScenes.FLOOR_Y}): template y=0 is relative y=0. */
     private static final int FLOOR_Y = 1;
     /**
      * Master cell of the chain test's Sequencer. Facing north, its cells extend west (columns),

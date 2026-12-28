@@ -766,7 +766,7 @@ public final class SkinSetGameTests {
      * ticks. The animals come one after the other, so that none of them hunts.
      */
     public static void anAnimalGetsUpForAsLongAsTheClipOfItsModel(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         thenOneGetsUp(helper, sequence, EntityInit.BRACHIOSAURUS.get(), "sorna", 150);
         thenOneGetsUp(helper, sequence, EntityInit.VELOCIRAPTOR.get(), "sorna", 69);
@@ -952,11 +952,11 @@ public final class SkinSetGameTests {
                     new SpeciesData.Variant(SET, SET, List.of(), model, 1, values);
             SpeciesData species = this.loaded.get(type);
             SpeciesData changed = species.withLook(species.look().withVariants(List.of(set)));
-            SpeciesRegistry.replace(HerdGameTests.withRecord(this.loaded, type, changed));
+            SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(this.loaded, type, changed));
         }
 
         Runnable step(Runnable step) {
-            return HerdGameTests.restoringSpecies(this.loaded, step);
+            return SpeciesRecordSwap.restoringSpecies(this.loaded, step);
         }
 
         Runnable lastStep(Runnable step) {

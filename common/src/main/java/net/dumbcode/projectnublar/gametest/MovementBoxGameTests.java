@@ -5,10 +5,8 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -764,7 +762,7 @@ public final class MovementBoxGameTests {
      * 2.5; the limit is 2.6. The two stand one behind the other, 8 blocks apart and half a block
      * out of line: 6.387 blocks from trunk to trunk.
      */
-    public static void aGallimimusHerdHasTheDistancesOfItsMovementBox(GameTestHelper helper) {
+    public static void aGallimimusHasTheDistancesOfItsMovementBox(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         for (int up = 0; up < 4; up++) {
             for (int x = 2; x <= 21; x++) {
@@ -789,26 +787,10 @@ public final class MovementBoxGameTests {
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
                         () -> {
-                            for (Dinosaur animal : List.of(open, tight)) {
-                                new JoinGroup<Dinosaur>()
-                                        .tryStart(
-                                                helper.getLevel(),
-                                                animal,
-                                                helper.getLevel().getGameTime());
-                            }
-                        })
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    GroupManager.groupOf(open) != null
-                                            && GroupManager.groupOf(open)
-                                                    == GroupManager.groupOf(tight),
-                                    "the two are no herd");
                             helper.assertFalse(
                                     isOnTightGround(open), "3.0 blocks of room is tight");
                             helper.assertTrue(isOnTightGround(tight), "2.5 blocks of room is open");
-                            // The two have begun to turn to each other, as animals of a new herd.
+                            // The gap counts the headings, so both look straight along the way.
                             faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
                             faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
                             double spare = HerdSpacing.spareGapOf(open, tight);

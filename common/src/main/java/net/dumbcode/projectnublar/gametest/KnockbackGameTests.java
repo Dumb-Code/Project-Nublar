@@ -228,7 +228,7 @@ public final class KnockbackGameTests {
         helper.startSequence()
                 .thenExecuteAfter(
                         2 * GrowthCurve.PASS_TICKS,
-                        HerdGameTests.restoringSpecies(
+                        SpeciesRecordSwap.restoringSpecies(
                                 loaded,
                                 () -> {
                                     checkMass(helper, adult, 425, 0.65);

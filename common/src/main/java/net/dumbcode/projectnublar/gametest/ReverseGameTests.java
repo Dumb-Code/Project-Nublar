@@ -18,7 +18,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ReverseLimits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove.Trigger;
@@ -325,44 +324,41 @@ public final class ReverseGameTests {
     }
 
     /**
-     * Four Triceratops of one herd eat from one feeder at the same time, one on each side, and a
-     * Gallimimus waits half a block behind one of them. Each backs when its meal is over. None
-     * backs into another one, no reverse lasts, and each of the four finds a way out.
+     * Four Triceratops eat from one feeder at the same time, one on each side, and a Gallimimus
+     * waits half a block behind one of them. Each backs when its meal is over. None backs into
+     * another one, no reverse lasts, and each of the four finds a way out.
      */
-    public static void aHerdAtOneFeederBacksIntoNobody(GameTestHelper helper) {
+    public static void fourAtOneFeederBackIntoNobody(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
         BlockPos feeder = new BlockPos(ROW, FLOOR_Y, ROW);
         scene.feeder(feeder);
-        List<Dinosaur> herd = new ArrayList<>();
+        List<Dinosaur> eaters = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             Dinosaur animal =
                     GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), feeder, 1);
             Vec3 at = Vec3.atBottomCenterOf(feeder).relative(side, 1.5);
             scene.place(animal, at, side.getOpposite().toYRot());
             animal.setNoAi(false);
+            WalkScenes.staysAlone(animal);
             scene.add(animal);
-            herd.add(animal);
+            eaters.add(animal);
         }
-        Dinosaur first = herd.getFirst();
+        Dinosaur first = eaters.getFirst();
         Direction away = Direction.fromYRot(first.getYRot()).getOpposite();
-        // Another species: the herd would take one of its own that never moves as its leader.
         Dinosaur next = GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), feeder, 1);
         scene.add(next);
         Vec3 behind = LandPathGameTests.relative(helper, first).relative(away, first.getBbWidth());
         scene.place(next, behind.relative(away, 0.5), away.getOpposite().toYRot());
 
-        List<Dinosaur> all = new ArrayList<>(herd);
+        List<Dinosaur> all = new ArrayList<>(eaters);
         all.add(next);
         List<ReverseWatch> watches = new ArrayList<>();
-        for (Dinosaur animal : herd) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), animal, helper.getLevel().getGameTime());
-            helper.assertTrue(animal.hasGroup(), "it has no herd");
+        for (Dinosaur animal : eaters) {
             scene.makeHungry(animal);
             scene.showFeeder(animal, feeder);
             watches.add(scene.watch(animal));
         }
-        List<Dinosaur> atFood = new ArrayList<>(herd);
+        List<Dinosaur> atFood = new ArrayList<>(eaters);
         helper.onEachTick(() -> {
             watches.forEach(watch -> watch.assertBacksIntoNobody(helper, all));
             atFood.removeIf(animal -> {
@@ -378,7 +374,7 @@ public final class ReverseGameTests {
         });
         helper.startSequence()
                 .thenWaitUntil(() -> watches.forEach(watch -> assertBackedOnce(helper, watch)))
-                .thenExecute(() -> herd.forEach(animal -> assertFindsWayOut(helper, animal)))
+                .thenExecute(() -> eaters.forEach(animal -> assertFindsWayOut(helper, animal)))
                 .thenExecute(scene::end)
                 .thenSucceed();
     }

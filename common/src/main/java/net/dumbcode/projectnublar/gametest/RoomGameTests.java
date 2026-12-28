@@ -44,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
  * and that a herd makes its journeys inside it. Run a test with {@code /test run
  * projectnublar:<name>}, where the name is the method name in lower case.
  *
- * <p>The pens of the herds stand in the middle of {@link HerdScenes#FIELD} (112 by 112, flat, under
+ * <p>The pens of the herds stand in the middle of {@link WalkScenes#FIELD} (112 by 112, flat, under
  * the open sky), so there is much more ground outside. Most have an oak fence: an adult Gallimimus
  * and an adult Velociraptor can jump it, and nothing but the rule keeps them in. Vanilla closes the
  * arena with barriers, so also the ground outside is no open land: it reads closed, or unknown when
@@ -298,7 +298,7 @@ public final class RoomGameTests {
         LandPathGameTests.setMorning(helper);
         RoomScenes.addStorey(helper);
         int fence = 86;
-        for (int i = fence; i < HerdScenes.FIELD_BLOCKS; i++) {
+        for (int i = fence; i < WalkScenes.FIELD_BLOCKS; i++) {
             helper.setBlock(new BlockPos(fence, FLOOR_Y, i), Blocks.OAK_FENCE);
             helper.setBlock(new BlockPos(i, FLOOR_Y, fence), Blocks.OAK_FENCE);
         }
@@ -373,7 +373,7 @@ public final class RoomGameTests {
     public static void aFollowerThatWaitsForItsPathGetsNoJumpWhenTheGroundHasChanged(
             GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        for (int x = 0; x < HerdScenes.FIELD_BLOCKS; x++) {
+        for (int x = 0; x < WalkScenes.FIELD_BLOCKS; x++) {
             helper.setBlock(new BlockPos(x, FLOOR_Y, MIDDLE + 10), Blocks.OAK_FENCE);
         }
         Pen start = new Pen(helper, 24, MIDDLE, 8);
@@ -847,36 +847,39 @@ public final class RoomGameTests {
     }
 
     /**
-     * The first one of a herd to ask hangs in the air, as one whose land stopped to tick while it
-     * fell. Its mate on the ground gets the measure all the same.
+     * The first animal to ask hangs in the air, as one whose land stopped to tick while it fell.
+     * The other one on the ground of the pen gets the measure all the same.
      */
     public static void anAnimalInTheAirDoesNotKeepItsMateFromAMeasure(GameTestHelper helper) {
-        Pen pen = new Pen(helper, ROW, ROW, 7);
-        pen.build(Blocks.OAK_FENCE);
-        Herd herd = new Herd(helper, EntityInit.GALLIMIMUS.get(), 2, pen);
-        herd.animals().forEach(Dinosaur::removeFreeWill);
-        Dinosaur floating = herd.follower(0);
+        new Pen(helper, ROW, ROW, 7).build(Blocks.OAK_FENCE);
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        Dinosaur mate = LandPathGameTests.walker(helper, type, new BlockPos(ROW, FLOOR_Y, ROW), 1);
+        Dinosaur floating =
+                LandPathGameTests.walker(helper, type, new BlockPos(ROW + 2, FLOOR_Y, ROW), 1);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
-                .thenWaitUntil(herd::join)
-                .thenExecute(() -> {
-                    floating.setNoAi(true);
-                    floating.setPos(floating.position().add(0, 3, 0));
-                    floating.setOnGround(false);
-                    helper.assertTrue(
-                            RoomRecords.recordFor(floating) == null, "its ground is known already");
-                })
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            floating.setNoAi(true);
+                            floating.setPos(floating.position().add(0, 3, 0));
+                            floating.setOnGround(false);
+                            helper.assertTrue(
+                                    RoomRecords.recordFor(floating) == null,
+                                    "its ground is known already");
+                        })
                 .thenExecuteAfter(
                         5,
                         () ->
                                 helper.assertTrue(
                                         RoomRecords.isMeasureQueued(floating),
                                         "the one in the air asks for nothing"))
-                .thenExecuteFor(20, () -> RoomRecords.recordFor(herd.leader()))
+                .thenExecuteFor(20, () -> RoomRecords.recordFor(mate))
                 .thenExecute(() -> {
                     helper.assertFalse(floating.onGround(), "it has come down");
-                    RoomScenes.assertClosed(helper, herd.leader(), SMALL_PEN);
-                    herd.end();
+                    RoomScenes.assertClosed(helper, mate, SMALL_PEN);
+                    floating.discard();
+                    mate.discard();
                 })
                 .thenSucceed();
     }

@@ -245,7 +245,7 @@ public final class GenomeHatchGameTests {
         SpeciesData.Variant set = new SpeciesData.Variant(LOOK_SET, "badlands", LOOK_SET);
         SpeciesData twoSets = record.withLook(record.look().withVariants(List.of(set)));
         try {
-            SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type, twoSets));
+            SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(loaded, type, twoSets));
             Dinosaur animal = GenomeGameTests.hatch(helper, type, genome -> {});
             animal.setDinoData(
                     withPigmentLook(
@@ -608,8 +608,7 @@ public final class GenomeHatchGameTests {
         saved.remove(Entity.TAG_UUID);
         old.discard();
 
-        Dinosaur loaded =
-                HerdGameTests.loadDinosaur(helper, type, saved, GenomeGameTests.ANIMAL_POS);
+        Dinosaur loaded = WalkScenes.loadDinosaur(helper, type, saved, GenomeGameTests.ANIMAL_POS);
 
         helper.startSequence()
                 .thenExecuteAfter(
@@ -698,8 +697,7 @@ public final class GenomeHatchGameTests {
         // The level refuses a second entity with a UUID that it knows.
         saved.store(Entity.TAG_UUID, UUIDUtil.CODEC, id);
         animal.discard();
-        Dinosaur loaded =
-                HerdGameTests.loadDinosaur(helper, type, saved, GenomeGameTests.ANIMAL_POS);
+        Dinosaur loaded = WalkScenes.loadDinosaur(helper, type, saved, GenomeGameTests.ANIMAL_POS);
         helper.assertValueEqual(loaded.getUUID(), id, "the id of the loaded animal");
         return loaded;
     }

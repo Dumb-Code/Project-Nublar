@@ -98,7 +98,7 @@ public final class GenomeGameTests {
     /** The speed increase in percent shared by the genome and Sequencer edit tests. */
     public static final int SPEED_EDIT = 30;
 
-    /** First walkable layer of the herd arena ({@code HerdGameTests.FLOOR_Y}). */
+    /** First walkable layer of the herd arena ({@code WalkScenes.FLOOR_Y}). */
     private static final int FLOOR_Y = 1;
 
     static final BlockPos ANIMAL_POS = new BlockPos(12, FLOOR_Y, 12);
@@ -284,7 +284,7 @@ public final class GenomeGameTests {
      * A data pack reload rebuilds an animal's stats once: after the species records are replaced (a
      * new generation, as a reload makes), the animal has new gene factors after its next growth
      * pass and keeps them on the ticks after, and its edit still holds. The test puts the loaded
-     * records back as {@code HerdGameTests.speciesChangeReachesALivingAnimal} does.
+     * records back as {@code HealingGameTests.speciesChangeReachesALivingAnimal} does.
      */
     public static void aReloadRebuildsOnce(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
@@ -456,7 +456,7 @@ public final class GenomeGameTests {
     public static void aHerdSizeEditChangesTheGroupCapacity(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
         HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HERD_SIZE_MAX);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = new ArrayList<>();
         for (int row = 0; row < HERD_ROWS; row++) {
             for (int column = 0; column < HERD_COLUMNS; column++) {
@@ -524,7 +524,7 @@ public final class GenomeGameTests {
      * one of the two gives it room for 6, so its fifth animal would join.
      */
     public static void aPackSizeEditChangesAVelociraptorPackCapacity(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         checkSmallGroupRoom(helper, EntityInit.VELOCIRAPTOR.get());
         checkSmallGroupRoom(helper, EntityInit.TRICERATOPS.get());
         helper.succeed();
@@ -678,8 +678,8 @@ public final class GenomeGameTests {
      * edit, lifts a Velociraptor's feet above the top of a 3-block low-security post and keeps them
      * below the top of an 8-block high-security post (D575: at most 4 blocks). The animal jumps
      * beside the posts, not over them. It runs in the 11-block-high forest template ({@code
-     * HerdGameTests.FOREST}), whose x 2 to 22, z 8 to 16 is open: the arena's barrier roof, 5
-     * blocks up, would stop the jump of a 2-block-high animal at 2 blocks.
+     * WalkScenes.FOREST}), whose x 2 to 22, z 8 to 16 is open: the arena's barrier roof, 5 blocks
+     * up, would stop the jump of a 2-block-high animal at 2 blocks.
      */
     public static void theMaximumJumpEditClearsTheLowPostAndNotTheHighPost(GameTestHelper helper) {
         int lowTop = placePost(helper, LOW_POST, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());

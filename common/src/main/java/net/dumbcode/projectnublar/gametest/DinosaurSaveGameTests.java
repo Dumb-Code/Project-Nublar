@@ -25,7 +25,7 @@ import java.util.List;
  * the animal; the lead's answer 2 of 2026-11-30: the day's hunger and thirst times are saved
  * too). Each test saves a living animal as vanilla saves it
  * ({@link #save}) and loads copies of that data as a chunk load does
- * ({@code HerdGameTests.loadDinosaur}). Each runs in an empty environment of its own
+ * ({@code WalkScenes.loadDinosaur}). Each runs in an empty environment of its own
  * ({@code ModGameTestProvider}, a species test). Run a test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  * <ul>
@@ -39,12 +39,12 @@ import java.util.List;
  * </ul>
  * The tests that set the world's clock run only on the GameTest server: with {@code /test run}
  * in a normal world they fail at once and change nothing
- * ({@code HerdGameTests.requireClockChangeAllowed}). They are all but
+ * ({@code WalkScenes.requireClockChangeAllowed}). They are all but
  * {@code starveddinosaurstaysdeadaftersaveandload}.
  */
 public final class DinosaurSaveGameTests {
 
-    /** First walkable layer of the herd arena ({@code HerdGameTests.FLOOR_Y}). */
+    /** First walkable layer of the herd arena ({@code WalkScenes.FLOOR_Y}). */
     private static final int FLOOR_Y = 1;
     /**
      * A morning day time, as the herd tests set it: the test sets the clock itself, so no dawn
@@ -150,11 +150,11 @@ public final class DinosaurSaveGameTests {
      * fails on any world day.
      */
     public static void dayCountSurvivesSaveAndLoad(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_EVENING);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur original = HerdGameTests.summon(helper, type, SAVED_POS);
+        Dinosaur original = WalkScenes.summon(helper, type, SAVED_POS);
         Copies[] copies = new Copies[1];
 
         helper.startSequence()
@@ -187,9 +187,9 @@ public final class DinosaurSaveGameTests {
         CompoundTag daysBefore = copyOf(saved);
         daysBefore.putInt(DAY_COUNT_KEY, today - THREE_DAYS);
         return new Copies(
-                HerdGameTests.loadDinosaur(helper, type, copyOf(saved), SAME_DAY_POS),
-                HerdGameTests.loadDinosaur(helper, type, dayBefore, DAY_BEFORE_POS),
-                HerdGameTests.loadDinosaur(helper, type, daysBefore, DAYS_BEFORE_POS),
+                WalkScenes.loadDinosaur(helper, type, copyOf(saved), SAME_DAY_POS),
+                WalkScenes.loadDinosaur(helper, type, dayBefore, DAY_BEFORE_POS),
+                WalkScenes.loadDinosaur(helper, type, daysBefore, DAYS_BEFORE_POS),
                 saved.getFloatOr(HUNGER_BAR_KEY, 0F));
     }
 
@@ -209,8 +209,8 @@ public final class DinosaurSaveGameTests {
      */
     public static void starvedDinosaurStaysDeadAfterSaveAndLoad(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur starved = HerdGameTests.summon(helper, type, SAVED_POS);
-        Dinosaur parched = HerdGameTests.summon(helper, type, PARCHED_POS);
+        Dinosaur starved = WalkScenes.summon(helper, type, SAVED_POS);
+        Dinosaur parched = WalkScenes.summon(helper, type, PARCHED_POS);
         Dinosaur[] loaded = new Dinosaur[1];
 
         helper.startSequence()
@@ -224,7 +224,7 @@ public final class DinosaurSaveGameTests {
                 .thenExecute(() -> {
                     CompoundTag saved = save(helper, starved);
                     starved.discard();
-                    loaded[0] = HerdGameTests.loadDinosaur(helper, type, copyOf(saved),
+                    loaded[0] = WalkScenes.loadDinosaur(helper, type, copyOf(saved),
                             SAVED_POS);
                 })
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
@@ -263,11 +263,11 @@ public final class DinosaurSaveGameTests {
      * </ul>
      */
     public static void needTimesSurviveSaveAndLoad(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_MORNING);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur original = HerdGameTests.summon(helper, type, SAVED_POS);
+        Dinosaur original = WalkScenes.summon(helper, type, SAVED_POS);
         NeedCopies[] copies = new NeedCopies[1];
 
         helper.startSequence()
@@ -295,11 +295,11 @@ public final class DinosaurSaveGameTests {
     private static NeedCopies loadNeedCopies(GameTestHelper helper, CompoundTag bare, int today) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         return new NeedCopies(
-                HerdGameTests.loadDinosaur(helper, type, keptTag(bare, today), KEPT_POS),
-                HerdGameTests.loadDinosaur(helper, type,
+                WalkScenes.loadDinosaur(helper, type, keptTag(bare, today), KEPT_POS),
+                WalkScenes.loadDinosaur(helper, type,
                         savedYesterdayTag(bare, today - ONE_DAY), SAVED_YESTERDAY_POS),
-                HerdGameTests.loadDinosaur(helper, type, bare.copy(), SAVED_BEFORE_THIS_FIX_POS),
-                HerdGameTests.loadDinosaur(helper, type, badValuesTag(bare, today),
+                WalkScenes.loadDinosaur(helper, type, bare.copy(), SAVED_BEFORE_THIS_FIX_POS),
+                WalkScenes.loadDinosaur(helper, type, badValuesTag(bare, today),
                         BAD_VALUES_POS),
                 reloadBeforeFirstTick(helper, keptTag(bare, today)));
     }
@@ -311,12 +311,12 @@ public final class DinosaurSaveGameTests {
      */
     private static Dinosaur reloadBeforeFirstTick(GameTestHelper helper, CompoundTag tag) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur unticked = HerdGameTests.loadDinosaur(helper, type, tag,
+        Dinosaur unticked = WalkScenes.loadDinosaur(helper, type, tag,
                 RELOADED_BEFORE_FIRST_TICK_POS);
         CompoundTag saved = save(helper, unticked);
         unticked.discard();
         checkKeptSave(helper, saved, "the copy saved before its first tick");
-        return HerdGameTests.loadDinosaur(helper, type, copyOf(saved),
+        return WalkScenes.loadDinosaur(helper, type, copyOf(saved),
                 RELOADED_BEFORE_FIRST_TICK_POS);
     }
 
@@ -405,10 +405,10 @@ public final class DinosaurSaveGameTests {
      * </ul>
      */
     public static void thirstyDinosaurStaysThirstyAfterSaveAndLoad(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_MORNING);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur original = HerdGameTests.summon(helper, type, SAVED_POS);
+        Dinosaur original = WalkScenes.summon(helper, type, SAVED_POS);
         ThirstCopies[] copies = new ThirstCopies[1];
 
         helper.startSequence()
@@ -454,8 +454,8 @@ public final class DinosaurSaveGameTests {
         CompoundTag watered = saved.copy();
         watered.putFloat(THIRST_BAR_KEY, 0.8F * maxThirst);
         return new ThirstCopies(
-                HerdGameTests.loadDinosaur(helper, type, thirsty, THIRSTY_POS), savedThirst,
-                HerdGameTests.loadDinosaur(helper, type, watered, WATERED_POS));
+                WalkScenes.loadDinosaur(helper, type, thirsty, THIRSTY_POS), savedThirst,
+                WalkScenes.loadDinosaur(helper, type, watered, WATERED_POS));
     }
 
     /**
@@ -476,20 +476,20 @@ public final class DinosaurSaveGameTests {
      * a summoned one saved bars of 0.
      */
     public static void aSaveBeforeTheFirstTickKeepsFullBars(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(MORNING_DAY_TIME);
         EntityType<? extends Dinosaur> raptor = EntityInit.VELOCIRAPTOR.get();
         EntityType<? extends Dinosaur> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
         List<Loaded> loaded = List.of(
                 reloadUnticked(helper, raptor, GrowthGameTests.spawn(helper, raptor, 1),
                         RAPTOR_BARS, SAME_DAY_POS),
-                reloadUnticked(helper, raptor, HerdGameTests.summon(helper, raptor, SAVED_POS),
+                reloadUnticked(helper, raptor, WalkScenes.summon(helper, raptor, SAVED_POS),
                         RAPTOR_BARS, STARVING_POS),
                 reloadUnticked(helper, brachiosaurus,
                         GrowthGameTests.spawn(helper, brachiosaurus, 0), BRACHIOSAURUS_BARS,
                         DAY_BEFORE_POS),
                 reloadUnticked(helper, brachiosaurus,
-                        HerdGameTests.summon(helper, brachiosaurus, SAVED_POS),
+                        WalkScenes.summon(helper, brachiosaurus, SAVED_POS),
                         BRACHIOSAURUS_BARS, DAYS_BEFORE_POS));
 
         helper.startSequence()
@@ -506,7 +506,7 @@ public final class DinosaurSaveGameTests {
                 "the bars in the save before the first tick");
         helper.assertValueEqual(Bars.savedIn(saved, HUNGER_MAX_KEY, THIRST_MAX_KEY), full,
                 "the maxima in the save before the first tick");
-        return new Loaded(HerdGameTests.loadDinosaur(helper, type, copyOf(saved), pos), full);
+        return new Loaded(WalkScenes.loadDinosaur(helper, type, copyOf(saved), pos), full);
     }
 
     /**
@@ -515,15 +515,15 @@ public final class DinosaurSaveGameTests {
      * at the load and after the first tick. Its next save names the maxima, and loads the same.
      */
     public static void anOldSaveKeepsItsShare(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(MORNING_DAY_TIME);
         CompoundTag old = new CompoundTag();
         old.putFloat(HUNGER_BAR_KEY, 50F);
         old.putFloat(THIRST_BAR_KEY, 25F);
         List<Loaded> loaded = List.of(
-                new Loaded(HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
+                new Loaded(WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
                         old.copy(), SAME_DAY_POS), new Bars(13.5F, 5.75F)),
-                new Loaded(HerdGameTests.loadDinosaur(helper, EntityInit.BRACHIOSAURUS.get(),
+                new Loaded(WalkScenes.loadDinosaur(helper, EntityInit.BRACHIOSAURUS.get(),
                         old.copy(), DAYS_BEFORE_POS), new Bars(80F, 35F)));
         checkBars(helper, loaded);
 
@@ -534,7 +534,7 @@ public final class DinosaurSaveGameTests {
                     helper.assertValueEqual(Bars.savedIn(next, HUNGER_MAX_KEY, THIRST_MAX_KEY),
                             RAPTOR_BARS, "the maxima in the next save");
                     checkBars(helper, List.of(new Loaded(
-                            HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
+                            WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(),
                                     copyOf(next), SAVED_POS),
                             loaded.getFirst().expected())));
                 })
@@ -543,7 +543,7 @@ public final class DinosaurSaveGameTests {
 
     /** The bars of a save of today come back to the last digit, also after a second save. */
     public static void aSaveOfTodayRoundTrips(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
         helper.setTime(MORNING_DAY_TIME);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur original = GrowthGameTests.spawn(helper, type, 1);
@@ -553,7 +553,7 @@ public final class DinosaurSaveGameTests {
         DinoNeedsUtils.setCurrentThirst(original, bars.thirst());
         CompoundTag saved = save(helper, original);
         original.discard();
-        Dinosaur once = HerdGameTests.loadDinosaur(helper, type, copyOf(saved), SAVED_POS);
+        Dinosaur once = WalkScenes.loadDinosaur(helper, type, copyOf(saved), SAVED_POS);
         checkBars(helper, List.of(new Loaded(once, bars)));
 
         helper.startSequence()
@@ -562,7 +562,7 @@ public final class DinosaurSaveGameTests {
                     CompoundTag again = save(helper, once);
                     once.discard();
                     checkBars(helper, List.of(new Loaded(
-                            HerdGameTests.loadDinosaur(helper, type, copyOf(again), SAVED_POS),
+                            WalkScenes.loadDinosaur(helper, type, copyOf(again), SAVED_POS),
                             bars)));
                 })
                 .thenSucceed();

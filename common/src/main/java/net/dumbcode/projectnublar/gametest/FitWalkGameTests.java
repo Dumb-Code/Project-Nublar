@@ -243,7 +243,7 @@ public final class FitWalkGameTests {
         private @Nullable Walk walk;
 
         Scene(GameTestHelper helper) {
-            HerdGameTests.removeLeftoverDinosaurs(helper);
+            WalkScenes.removeLeftoverDinosaurs(helper);
             this.helper = helper;
             this.sequence = helper.startSequence();
             helper.runBeforeTestEnd(this::clear);

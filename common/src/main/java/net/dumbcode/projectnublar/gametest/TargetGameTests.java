@@ -526,9 +526,9 @@ public final class TargetGameTests {
         prepareMorning(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         Dinosaur hunter = loadHunter(helper, type, HUNGRY);
-        Dinosaur sister = HerdGameTests.summon(helper, type, HUNTER_POS.north(6));
+        Dinosaur sister = WalkScenes.summon(helper, type, HUNTER_POS.north(6));
         sister.setNoAi(true);
-        Dinosaur stranger = HerdGameTests.summon(helper, type, PREY_POS);
+        Dinosaur stranger = WalkScenes.summon(helper, type, PREY_POS);
         stranger.setNoAi(true);
         UUID family = UUID.randomUUID();
         hunter.setDinoFamilyUuid(family);
@@ -552,9 +552,8 @@ public final class TargetGameTests {
     public static void aHungrySummonedTyrannosaurusHuntsASummonedTriceratops(
             GameTestHelper helper) {
         prepareMorning(helper);
-        Dinosaur hunter =
-                HerdGameTests.summon(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
-        Dinosaur prey = HerdGameTests.summon(helper, EntityInit.TRICERATOPS.get(), PREY_POS);
+        Dinosaur hunter = WalkScenes.summon(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
+        Dinosaur prey = WalkScenes.summon(helper, EntityInit.TRICERATOPS.get(), PREY_POS);
         prey.setNoAi(true);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -573,7 +572,7 @@ public final class TargetGameTests {
             GameTestHelper helper) {
         prepareMorning(helper);
         Dinosaur hunter = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
-        Dinosaur other = HerdGameTests.summon(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS);
+        Dinosaur other = WalkScenes.summon(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS);
         GameTestSequence sequence =
                 helper.startSequence()
                         .thenExecuteAfter(
@@ -864,7 +863,7 @@ public final class TargetGameTests {
      * attack on the fence: the attack pose ends with it, and the fence stays whole.
      */
     public static void aHunterThatLosesItsPreyAtAFenceEndsItsAttackPose(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeElectricFence(helper);
         Mob cow = spawnStillCow(helper, WIRE_POS.east(5));
         Dinosaur[] hunter = new Dinosaur[1];
@@ -919,7 +918,7 @@ public final class TargetGameTests {
      * beside a fence the wish to break it.
      */
     public static void aHuntThatDoesNotStartLeavesNoWishToBreakAFence(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         placeElectricFence(helper);
         Mob cow = spawnStillCow(helper, HUNTER_POS.east(3));
         Dinosaur[] hunter = new Dinosaur[1];
@@ -1072,8 +1071,8 @@ public final class TargetGameTests {
      * from 6,000 to 8,500, and the clock of the test world goes on from test to test.
      */
     private static void prepareMorning(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
     }
 
@@ -1127,7 +1126,7 @@ public final class TargetGameTests {
         tag.putInt("day_count", day);
         DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
         DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
-        return HerdGameTests.loadDinosaur(helper, type, tag, pos);
+        return WalkScenes.loadDinosaur(helper, type, tag, pos);
     }
 
     private static void makeHungry(Dinosaur animal) {

@@ -122,7 +122,7 @@ public final class PlacedEggGameTests {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
         try {
             SpeciesRegistry.replace(
-                    HerdGameTests.withRecord(loaded, rex, largeEgg(loaded.get(rex))));
+                    SpeciesRecordSwap.withRecord(loaded, rex, largeEgg(loaded.get(rex))));
             ItemStack stack = eggOf(DefaultBase.cleanGenome(rex));
             PlacedEggEntity placed = EggTestSupport.standEgg(helper, stack);
             helper.assertValueEqual(stack.getCount(), 0, "egg left after placement");

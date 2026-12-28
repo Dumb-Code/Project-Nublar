@@ -903,7 +903,7 @@ public final class CarcassGameTests {
                 CompoundTag saved = GrowthGameTests.save(helper, animal);
                 animal.discard();
                 GrowthGameTests.skipTicks(helper, GrowthCurve.TICKS_PER_DAY);
-                animal = HerdGameTests.loadDinosaur(helper, type, saved, pos);
+                animal = WalkScenes.loadDinosaur(helper, type, saved, pos);
             }
             return new Fallen(animal, fraction, pool);
         }
@@ -1304,8 +1304,8 @@ public final class CarcassGameTests {
      * has an environment of its own.
      */
     static void prepareMeatEaters(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
     }
 

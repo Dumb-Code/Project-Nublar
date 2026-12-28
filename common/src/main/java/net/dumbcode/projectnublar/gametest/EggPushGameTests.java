@@ -72,7 +72,7 @@ public final class EggPushGameTests {
      * way of the egg: it fails only when a body that must touch the egg does not, or the reverse.
      */
     public static void aGallimimusPassRecordsItsPush(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (double sideOffset : SIDE_OFFSETS) {
             for (int run = 1; run <= RUNS; run++) {
@@ -98,7 +98,7 @@ public final class EggPushGameTests {
 
     /** On the line through the egg and 0.3 blocks beside it, as in the table of E4. */
     public static void aCentredGallimimusMovesALyingEggAtLeastThreeTenths(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (double sideOffset : new double[] {0, 0.3}) {
             addPass(
@@ -120,7 +120,7 @@ public final class EggPushGameTests {
 
     /** A touch in the outer part of the egg pushes it aside, out of the way of the animal. */
     public static void aGlancingPassMovesItLess(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         double[] centred = new double[1];
         addPass(helper, sequence, 0, pass -> centred[0] = pass.eggWay());
@@ -140,7 +140,7 @@ public final class EggPushGameTests {
 
     /** The animal is gone in the tick of the first contact, so the egg rolls on alone. */
     public static void oneTouchOnStoneSendsItAtMostOneBlock(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         addTouch(
                 helper,
@@ -155,7 +155,7 @@ public final class EggPushGameTests {
 
     /** How far it goes on ice has no limit here. */
     public static void onIceOneTouchSendsItFarther(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         double[] onStone = new double[1];
         addTouch(helper, sequence, Blocks.STONE, way -> onStone[0] = way);
@@ -172,7 +172,7 @@ public final class EggPushGameTests {
 
     /** The egg goes ahead for as long as the animal walks, and both stop together. */
     public static void anAnimalThatKeepsPushingCarriesTheEggAlong(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         BlockPos start = START.west(2);
         // The animal stops a little before its goal.
         Walk walk = new Walk(start, start.east(3 + CARRY_BLOCKS), 2, 0);
@@ -198,7 +198,7 @@ public final class EggPushGameTests {
 
     /** With the egg on its line or beside it, the animal walks as with no egg there. */
     public static void theEggDoesNotPushTheAnimalAside(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         Pass[] free = new Pass[1];
         addPass(

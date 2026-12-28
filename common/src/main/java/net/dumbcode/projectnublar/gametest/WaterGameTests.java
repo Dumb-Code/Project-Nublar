@@ -270,11 +270,12 @@ public final class WaterGameTests {
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
         Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
         helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
-        HerdGameTests.restoringSpecies(
+        SpeciesRecordSwap.restoringSpecies(
                         loaded,
                         () -> {
                             SpeciesData high = withWaterline(loaded.get(type), 0.35);
-                            SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type, high));
+                            SpeciesRegistry.replace(
+                                    SpeciesRecordSwap.withRecord(loaded, type, high));
                             settleAtOwnLines(helper, loaded);
                         })
                 .run();
@@ -289,7 +290,7 @@ public final class WaterGameTests {
         helper.startSequence()
                 .thenExecuteAfter(
                         WATCH_TICKS,
-                        HerdGameTests.restoringSpecies(
+                        SpeciesRecordSwap.restoringSpecies(
                                 loaded,
                                 () -> {
                                     double high = tank.surface() - 0.35 * 3.3;

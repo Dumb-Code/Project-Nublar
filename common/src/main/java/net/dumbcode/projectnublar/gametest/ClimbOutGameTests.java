@@ -356,30 +356,21 @@ public final class ClimbOutGameTests {
                 .thenSucceed();
     }
 
-    /** The guard of a herd member holds a narrow body before its last place in the water. */
-    public static void aHerdMemberWithAPathOverTheBankClimbsOut(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+    /** Its path leads over the bank, and the climb takes its narrow body up. */
+    public static void aVelociraptorWithAPathOverTheBankClimbsOut(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
         POND.dig(helper, WATER_Y);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur member = LandPathGameTests.walker(helper, type, MIDDLE, 1);
-        Dinosaur other = LandPathGameTests.walker(helper, type, new BlockPos(4, FLOOR_Y, 4), 1);
-        for (Dinosaur animal : List.of(member, other)) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), animal, helper.getLevel().getGameTime());
-        }
+        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE, 1);
         BlockPos goal = EAST_LEDGE.east(4);
         helper.startSequence()
-                .thenWaitUntil(() -> assertSwims(helper, member))
+                .thenWaitUntil(() -> assertSwims(helper, animal))
                 .thenExecute(() -> {
-                    helper.assertTrue(GroupManager.groupOf(member) != null, "it has no herd");
-                    Path path = LandPathGameTests.findPath(helper, member, goal);
+                    Path path = LandPathGameTests.findPath(helper, animal, goal);
                     helper.assertTrue(path.canReach(), "no way over the bank");
                 })
-                .thenWaitUntil(() -> assertStandsNear(helper, member, goal))
-                .thenExecute(() -> {
-                    other.discard();
-                    end(helper, member);
-                })
+                .thenWaitUntil(() -> assertStandsNear(helper, animal, goal))
+                .thenExecute(() -> end(helper, animal))
                 .thenSucceed();
     }
 
@@ -494,27 +485,24 @@ public final class ClimbOutGameTests {
                 .thenSucceed();
     }
 
-    /** The mate stands at the edge of the ledge, where an animal stops after its climb. */
-    public static void aHerdMateOnTheLedgeDoesNotKeepASwimmerInTheWater(GameTestHelper helper) {
+    /** The other one stands at the edge of the ledge, where an animal stops after its climb. */
+    public static void anotherAnimalOnTheLedgeDoesNotKeepASwimmerInTheWater(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
         POND.dig(helper, WATER_Y);
         raiseBank(helper);
         EAST_LOW_PLACE.clear(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur mate = LandPathGameTests.walker(helper, type, EAST_LEDGE.south(), 1);
-        mate.setPos(mate.position().subtract(1 - BANK_GAP, 0, 0));
+        Dinosaur other = LandPathGameTests.walker(helper, type, EAST_LEDGE.south(), 1);
+        other.setPos(other.position().subtract(1 - BANK_GAP, 0, 0));
         Dinosaur swimmer = GrowthGameTests.spawn(helper, type, MIDDLE.offset(-2, 0, 1), 1);
         swimmer.setNoAi(false);
-        for (Dinosaur animal : List.of(mate, swimmer)) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), animal, helper.getLevel().getGameTime());
-        }
+        WalkScenes.staysAlone(other);
+        WalkScenes.staysAlone(swimmer);
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, swimmer))
                 .thenWaitUntil(() -> assertOnBank(helper, swimmer))
                 .thenExecute(() -> {
-                    helper.assertTrue(GroupManager.groupOf(swimmer) != null, "it has no herd");
-                    mate.discard();
+                    other.discard();
                     end(helper, swimmer);
                 })
                 .thenSucceed();
@@ -573,6 +561,7 @@ public final class ClimbOutGameTests {
             BlockPos pos = MIDDLE.offset(-2 + i % 2 * 2, 0, -2 + i / 2 * 2);
             Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), pos, 1);
             animal.setNoAi(false);
+            WalkScenes.staysAlone(animal);
             helper.runBeforeTestEnd(animal::discard);
             inWater.add(animal);
         }
@@ -588,39 +577,26 @@ public final class ClimbOutGameTests {
                 .thenSucceed();
     }
 
-    /**
-     * On its way along the high bank its body has room in the water, and the wider box of a herd
-     * member has not.
-     */
-    public static void aHerdTriceratopsOnAPathAlongAHighBankClimbsOut(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+    /** On its way along the high bank its body has room in the water. */
+    public static void aTriceratopsOnAPathAlongAHighBankClimbsOut(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
         POND.dig(helper, WATER_Y);
         raiseBank(helper);
         EAST_LOW_PLACE.clear(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur member = LandPathGameTests.walker(helper, type, MIDDLE.north(2), 1);
-        Dinosaur other = LandPathGameTests.walker(helper, type, new BlockPos(3, FLOOR_Y, 3), 1);
-        for (Dinosaur animal : List.of(member, other)) {
-            new JoinGroup<Dinosaur>()
-                    .tryStart(helper.getLevel(), animal, helper.getLevel().getGameTime());
-        }
+        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE.north(2), 1);
         BlockPos goal = new BlockPos(20, FLOOR_Y, 12);
         helper.startSequence()
-                .thenWaitUntil(() -> assertSwims(helper, member))
-                .thenExecute(() ->
-                        helper.assertTrue(GroupManager.groupOf(member) != null, "it has no herd"))
+                .thenWaitUntil(() -> assertSwims(helper, animal))
                 .thenWaitUntil(() -> {
                     // Vanilla ends a walk that takes too long, and an animal with a brain plans
                     // again.
-                    if (member.getNavigation().isDone()) {
-                        LandPathGameTests.findPath(helper, member, goal);
+                    if (animal.getNavigation().isDone()) {
+                        LandPathGameTests.findPath(helper, animal, goal);
                     }
-                    assertStandsNear(helper, member, goal);
+                    assertStandsNear(helper, animal, goal);
                 })
-                .thenExecute(() -> {
-                    other.discard();
-                    end(helper, member);
-                })
+                .thenExecute(() -> end(helper, animal))
                 .thenSucceed();
     }
 
@@ -671,7 +647,7 @@ public final class ClimbOutGameTests {
      * step of an adult Brachiosaurus is 2.5 blocks.
      */
     public static void aHerdMemberBrachiosaurusGoesUpATwoBlockBank(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         for (int x = LandPathGameTests.BANK_X; x <= 22; x++) {
             for (int up = 0; up < 2; up++) {
                 LandPathGameTests.fillLine(

@@ -131,3 +131,11 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - 6 of 7 findings closed. Left: a gate more than 16 places ahead got no line-up; a request that moved a little and then stands was not reached. Both are in fix round 2. A falling body counts as at its height: a contract of `Route.isAtHeight` that W10 builds.
 - Ruling: 16 places for all species. 32 places or 5 x the radius bring no more arrivals (3,080 walks) and more standing.
 - For W10: a steady push in a bend can keep an animal from its end; the clock of the order has to end that.
+
+### W1 (tag high), done 2026-12-28
+
+- Builder: Opus, medium. Reviewer: a fresh Opus, high. 6 findings, all accepted: 4 in the test ledger (a kept rule would have lost its only test in W3: the bond of a young ends with a change of dimension), 2 in tests (the fence row did not prove the budget any more; the room test holds half of its old rule, a herd rule).
+- Joined with F1.15's second part by hand: `DinosaurNeedGameTests`, `DinosaurSaveGameTests`, `HerdGameTests`.
+- 7,323 unit tests, 0 failed. 900 server GameTests on Fabric (the classes that W1 changed): 17 fail, and the same 17 fail on 885d908de without W1. F1.15 has the list. Left out: 7 that F1.15 names as failing.
+- NeoForge GameTests: not run for W1, they come with W3.
+- W3 has started in a worktree of its own (Opus, xhigh). W2 is built and in review.

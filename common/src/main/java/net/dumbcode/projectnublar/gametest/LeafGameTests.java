@@ -260,7 +260,7 @@ public final class LeafGameTests {
         helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
         SpeciesData solid = withLeaves(loaded.get(type), new LeafRule(LeafRule.Mode.SOLID, 0));
-        SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type, solid));
+        SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(loaded, type, solid));
 
         fillLeaves(helper, LINE_X, LINE_X, FLOOR_Y, TOP_Y);
         Dinosaur animal = LandPathGameTests.walker(helper, type, START, 1);
@@ -290,7 +290,7 @@ public final class LeafGameTests {
     }
 
     private static Runnable restoring(Map<EntityType<?>, SpeciesData> loaded, Runnable step) {
-        return HerdGameTests.restoringSpecies(loaded, step);
+        return SpeciesRecordSwap.restoringSpecies(loaded, step);
     }
 
     /**
@@ -360,7 +360,7 @@ public final class LeafGameTests {
     public static void withTheRuleOnAndOffACowAndAZombieGetTheSamePathNodesAndBothArrive(
             GameTestHelper helper) {
         WorldStateTestEnvironment.require(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         buildFenceCorner(helper);
         buildDoorWall(helper);
         ChunkLoadWatch.guard(helper);
@@ -392,7 +392,7 @@ public final class LeafGameTests {
      * and is hurt, so the blast did happen.
      */
     public static void anExplosionBesideLeavesRunsNoDinosaurBranch(GameTestHelper helper) {
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         fillLeaves(helper, LINE_X, LINE_X, FLOOR_Y, TOP_Y);
         Cow behindLeaves =
                 helper.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(LINE_X + 1, FLOOR_Y, 12));

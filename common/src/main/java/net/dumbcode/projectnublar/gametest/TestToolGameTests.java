@@ -155,7 +155,7 @@ public final class TestToolGameTests {
      * inside fails. An animal that the verdict watches is checked on every tick.
      */
     public static void theWalkVerdictFailsForABodyInsideAFixtureBlock(GameTestHelper helper) {
-        Dinosaur raptor = HerdGameTests.hatch(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 0D);
+        Dinosaur raptor = WalkScenes.hatch(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE);
         raptor.setNoAi(true);
         WalkVerdict verdict = verdict(helper);
 
@@ -186,7 +186,7 @@ public final class TestToolGameTests {
      * step, which does not count as walked; the next one fails again.
      */
     public static void theWalkVerdictFailsForAStepThatNoAnimalTakes(GameTestHelper helper) {
-        Dinosaur raptor = HerdGameTests.hatch(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 0D);
+        Dinosaur raptor = WalkScenes.hatch(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE);
         raptor.setNoAi(true);
         Vec3 before = Vec3.atBottomCenterOf(SOLID.west());
         Vec3 behind = Vec3.atBottomCenterOf(SOLID.east());
@@ -231,8 +231,8 @@ public final class TestToolGameTests {
     /** A dead animal and one that is gone keep their last box, which lies free: both fail. */
     public static void theWalkVerdictFailsForADeadAndForARemovedAnimal(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur killed = HerdGameTests.hatch(helper, type, MIDDLE, 0D);
-        Dinosaur removed = HerdGameTests.hatch(helper, type, MIDDLE.west(4), 0D);
+        Dinosaur killed = WalkScenes.hatch(helper, type, MIDDLE);
+        Dinosaur removed = WalkScenes.hatch(helper, type, MIDDLE.west(4));
         WalkVerdict verdict = verdict(helper);
         verdict.check(killed);
         verdict.check(removed);
@@ -250,7 +250,7 @@ public final class TestToolGameTests {
      * the watch itself: vanilla runs a watch and the end of a test in no fixed order.
      */
     public static void theEndOfATestIsNoLossOfAWatchedAnimal(GameTestHelper helper) {
-        Dinosaur raptor = HerdGameTests.hatch(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE, 0D);
+        Dinosaur raptor = WalkScenes.hatch(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE);
         WalkVerdict verdict = verdict(helper);
         verdict.tick(raptor);
         raptor.discard();
@@ -417,7 +417,7 @@ public final class TestToolGameTests {
      */
     public static void aDinosaurAtTheEdgeOfTheLoadedLandScansForFeedersAndLoadsNoChunk(
             GameTestHelper helper) {
-        Dinosaur animal = HerdGameTests.hatch(helper, EntityInit.GALLIMIMUS.get(), MIDDLE, 0D);
+        Dinosaur animal = WalkScenes.hatch(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
         animal.setNoAi(true);
         helper.startSequence()
                 .thenWaitUntil(() -> {
@@ -458,7 +458,7 @@ public final class TestToolGameTests {
     public static void aFeederInLoadedLandIsStillFound(GameTestHelper helper) {
         BlockPos feeder = MIDDLE.east(6);
         Meal.placeFeeder(helper, feeder, Items.WHEAT);
-        Dinosaur animal = HerdGameTests.hatch(helper, EntityInit.GALLIMIMUS.get(), MIDDLE, 0D);
+        Dinosaur animal = WalkScenes.hatch(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
         helper.startSequence()
                 .thenWaitUntil(() -> assertKnows(helper, animal, helper.absolutePos(feeder)))
                 .thenSucceed();
@@ -494,10 +494,10 @@ public final class TestToolGameTests {
         Vec3 straightStart = new Vec3(3.5, FLOOR_Y, 3.5);
         Vec3 cornerStart = new Vec3(3.5, FLOOR_Y, 10.5);
         List<Dinosaur> animals =
-                HerdScenes.hatch(
-                        helper,
-                        type,
-                        List.of(straightStart, cornerStart, new Vec3(18.5, FLOOR_Y, 20.5)));
+                List.of(
+                        WalkScenes.hatch(helper, type, straightStart),
+                        WalkScenes.hatch(helper, type, cornerStart),
+                        WalkScenes.hatch(helper, type, new Vec3(18.5, FLOOR_Y, 20.5)));
         Dinosaur held = animals.get(2);
         held.getMoveControl().setWantedPosition(held.getX() + 4, held.getY(), held.getZ(), 1);
 
@@ -541,7 +541,7 @@ public final class TestToolGameTests {
     public static void aHerdSceneOfFiftyIsOneHerdOfFifty(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
         HerdScenes.swapCapacity(helper, type, FIFTY);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals =
                 HerdScenes.hatch(
                         helper,

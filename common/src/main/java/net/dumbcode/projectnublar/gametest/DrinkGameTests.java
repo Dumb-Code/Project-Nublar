@@ -319,8 +319,8 @@ public final class DrinkGameTests {
      * bodies glide a little, as after a walk.
      */
     public static void threeOfAHerdDrinkAtAPoolOfOneBlock(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
         PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
         List<Dinosaur> herd =
@@ -497,8 +497,8 @@ public final class DrinkGameTests {
     }
 
     private static List<Drinker> drinkers(GameTestHelper helper) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         List<Drinker> drinkers =
                 SPECIES.stream().map(numbers -> new Drinker(helper, numbers)).toList();
         helper.onEachTick(() -> drinkers.forEach(Drinker::watch));
@@ -613,8 +613,8 @@ public final class DrinkGameTests {
             EntityType<? extends Dinosaur> type,
             Block fluid,
             float thirstPercent) {
-        HerdGameTests.requireClockChangeAllowed(helper);
-        HerdGameTests.removeLeftoverDinosaurs(helper);
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING);
         // The floor is one block thick; without a bed the fluid runs out below the arena.
         helper.setBlock(POOL.below(), Blocks.STONE);
@@ -644,7 +644,7 @@ public final class DrinkGameTests {
         tag.putFloat(THIRST_BAR_KEY, thirstPercent);
         DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, List.of());
         DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, List.of());
-        return HerdGameTests.loadDinosaur(helper, type, tag, pos);
+        return WalkScenes.loadDinosaur(helper, type, tag, pos);
     }
 
     /** {@link #checkIgnoresLava} for an animal that has drunk nothing yet. */

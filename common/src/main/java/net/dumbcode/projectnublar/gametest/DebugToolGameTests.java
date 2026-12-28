@@ -1367,7 +1367,7 @@ public final class DebugToolGameTests {
         DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
         DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
         Dinosaur animal =
-                HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
+                WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
         animal.setNoAi(true);
         CompoundTag[] before = new CompoundTag[1];
         float[] health = new float[1];

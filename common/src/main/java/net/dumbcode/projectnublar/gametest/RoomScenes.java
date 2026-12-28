@@ -80,7 +80,7 @@ final class RoomScenes {
         int height = 4;
         int west = 14;
         for (int z = 2; z <= 69; z++) {
-            for (int x = west; x < HerdScenes.FIELD_BLOCKS - 2; x++) {
+            for (int x = west; x < WalkScenes.FIELD_BLOCKS - 2; x++) {
                 helper.setBlock(new BlockPos(x, FLOOR_Y + height - 1, z), Blocks.STONE);
             }
             for (int step = 1; step < height; step++) {
@@ -386,9 +386,8 @@ final class RoomScenes {
             }
             helper.runBeforeTestEnd(this::end);
             this.animal =
-                    HerdGameTests.hatch(
-                            helper, EntityInit.GALLIMIMUS.get(), new BlockPos(12, FLOOR_Y, 12), 0);
-            this.animal.setAlone(true);
+                    WalkScenes.hatch(
+                            helper, EntityInit.GALLIMIMUS.get(), new BlockPos(12, FLOOR_Y, 12));
             this.animal.setPos(Vec3.atBottomCenterOf(this.first.offset(8, 1, -4)));
             this.animal.removeFreeWill();
         }
@@ -519,7 +518,8 @@ final class RoomScenes {
             GameTestHelper helper, EntityType<? extends Dinosaur> type, double adultStepBlocks) {
         SpeciesRecordSwap.require(helper);
         SpeciesData record = withStep(SpeciesRegistry.get(type), adultStepBlocks);
-        SpeciesRegistry.replace(HerdGameTests.withRecord(SpeciesRegistry.records(), type, record));
+        SpeciesRegistry.replace(
+                SpeciesRecordSwap.withRecord(SpeciesRegistry.records(), type, record));
     }
 
     private static SpeciesData withStep(SpeciesData data, double adultStepBlocks) {
