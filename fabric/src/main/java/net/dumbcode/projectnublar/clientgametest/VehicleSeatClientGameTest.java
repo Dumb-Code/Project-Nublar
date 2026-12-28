@@ -7,7 +7,9 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.part;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
@@ -15,6 +17,8 @@ import net.dumbcode.projectnublar.client.vehicle.VehicleView;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSeats;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -31,7 +35,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>In code: both arms are on the wheel with empty hands; the needle of all four models is drawn
  * in every frame and turns with the speed; the disc shows the speed of the car, and neither a
- * passenger nor a driver with the setting off has one.
+ * passenger nor a driver with the setting off has one. In each Jeep the right door opens for a
+ * guest who gets in on the right, while the left one stays shut (F1.15).
  *
  * <p>Each file is a sheet of cells with a white gap between them. The game's own line "Press ... to
  * Dismount" may lie on the steering wheel and the dials for the first seconds: note it, it is no
@@ -57,6 +62,18 @@ import org.jetbrains.annotations.Nullable;
  *       list of the keys and a dark round disc with the number 0. The truck at top speed: the disc
  *       shows 20, and the list is gone. The slow Jeep from outside: the disc stands at the same
  *       place, with one digit in its middle.
+ *   <li>{@code f115_jeep_door_open}: three cells from ahead of the Jeep: with roll bars, with the
+ *       soft top, open. In each cell the right door, at the left of the picture, stands open and
+ *       points outward, with its mirror on it; the left door is shut. The guest sits on the right
+ *       seat. The driver is the player who looks, so the game does not draw him.
+ *   <li>{@code f115_jeep_door_inside}: the same three Jeeps in the same tick, from the right and
+ *       behind. Behind the open door are the floor, the sill, the seat and the guest, with no hole
+ *       in the body. The red rear end of the sill stays on the body. Under the soft top the canvas
+ *       side stays where it is.
+ *   <li>{@code f115_jeep_doors_shut}: six cells of the parked Jeep with roll bars: from ahead, from
+ *       behind, from its left, from its right, from above and from below. The Jeep looks as in
+ *       {@code f43_build} and has no gap, no line and no flicker at the edge of a door or at the
+ *       cut in the sill.
  * </ul>
  */
 public final class VehicleSeatClientGameTest implements FabricClientGameTest {
@@ -68,6 +85,20 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
 
     /** From rest to top speed the needle goes over 80 % of a dial of 240 degrees. */
     private static final double NEEDLE_TURN = 192;
+
+    /** With shut doors a Jeep is widest at its mirrors: 1.5 blocks from its middle. */
+    private static final double SHUT_REACH = 1.6;
+
+    /** An open door ends 2.29 blocks from the middle of a Jeep. */
+    private static final double OPEN_REACH = 2.25;
+
+    /** A door takes 4 ticks to open and stays open for 17. */
+    private static final int DOOR_LIMIT_TICKS = 40;
+
+    private static final int DOOR_FIELD_OF_VIEW = 50;
+
+    /** So high above the field the parked Jeep stands on barriers, which nobody sees. */
+    private static final int BLOCKS_ABOVE_THE_FIELD = 8;
 
     /** One model with its name in the pictures. */
     private record Model(String name, VehicleKind kind, int variation) {}
@@ -137,6 +168,10 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                 }
                 part(scene, "the speed disc", () -> theDiscShowsTheSpeed(scene, sheets.hud));
                 scene.part("the sheets", () -> sheets.save(scene));
+            }
+            try (Restore _ = scene.fieldOfView(DOOR_FIELD_OF_VIEW)) {
+                part(scene, "an open door", () -> theDoorOfTheGuestSwingsOpen(scene));
+                part(scene, "shut doors", () -> theParkedJeepFromSixSides(scene));
             }
             scene.report();
         } finally {
@@ -243,6 +278,114 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
 
     private static double between(Vec3 a, Vec3 b) {
         return Math.toDegrees(Math.acos(Math.clamp(a.normalize().dot(b.normalize()), -1, 1)));
+    }
+
+    // ---- The doors of the Jeep ----
+
+    /** A guest gets in beside the driver, as with a click on the Jeep. */
+    private static void theDoorOfTheGuestSwingsOpen(VehicleScene scene) {
+        List<Model> jeeps =
+                MODELS.stream().filter(model -> model.kind == VehicleKind.JEEP).toList();
+        List<String> names = jeeps.stream().map(Model::name).toList();
+        JudgeSheet ahead = new JudgeSheet("f115_jeep_door_open", names.size(), names);
+        JudgeSheet inside = new JudgeSheet("f115_jeep_door_inside", names.size(), names);
+        VehicleGuest guest = VehicleRun.guest(scene, "Passenger", onField(0, 6));
+        for (Model model : jeeps) {
+            UUID id = parked(scene, model.kind, model.variation, onField(0, 0), EAST);
+            try (VehicleRun run = new VehicleRun(scene, id, model.name + " with its doors")) {
+                run.ticks(1, now -> requireDoors(run, now, false));
+                scene.change(level -> VehicleSeats.board(VehicleScene.vehicle(level, id), guest));
+                run.until(
+                        "the right door is open",
+                        DOOR_LIMIT_TICKS,
+                        now -> reach(now, false) > OPEN_REACH);
+                run.ticks(
+                        1,
+                        now -> {
+                            requireDoors(run, now, true);
+                            VehicleEntity car = now.car();
+                            run.pictureFrom(
+                                    now.client(),
+                                    ahead.cell(model.name),
+                                    VehicleRun.beside(car, 6.5, 0, 2.4),
+                                    VehicleRun.beside(car, 0, -0.3, 1.1));
+                            run.pictureFrom(
+                                    now.client(),
+                                    inside.cell(model.name),
+                                    VehicleRun.beside(car, -2.6, -4.4, 2.2),
+                                    VehicleRun.beside(car, -0.2, -0.9, 1.1));
+                        });
+                run.until(
+                        "the right door is shut",
+                        DOOR_LIMIT_TICKS,
+                        now -> reach(now, false) < SHUT_REACH);
+            }
+            leave(scene, id);
+            scene.change(level -> guest.setPos(onField(0, 6)));
+        }
+        ahead.save(scene);
+        inside.save(scene);
+    }
+
+    /** Requires a shut left door, and the right one open or shut. Client thread. */
+    private static void requireDoors(VehicleRun run, VehicleRun.Moment now, boolean rightIsOpen) {
+        double left = reach(now, true);
+        double right = reach(now, false);
+        run.check(left < SHUT_REACH, now.tick(), "the left door stands out to " + left);
+        run.check(
+                rightIsOpen ? right > OPEN_REACH : right < SHUT_REACH,
+                now.tick(),
+                "the right door stands out to " + right);
+    }
+
+    /** Returns how far the drawn model reaches to one side of its middle. Client thread. */
+    private static double reach(VehicleRun.Moment now, boolean left) {
+        DrawnVehicle.Pass model =
+                DrawnVehicle.of(now.client(), now.car(), VehicleRun.END_OF_TICK).model();
+        double farthest = 0;
+        for (int corner = 0; corner < model.size(); corner++) {
+            double place = model.left(corner);
+            farthest = Math.max(farthest, left ? place : -place);
+        }
+        return farthest;
+    }
+
+    /** The Jeep stands in the air, so that a camera can look at it from below. */
+    private static void theParkedJeepFromSixSides(VehicleScene scene) {
+        int up = VehicleScene.GROUND_Y + BLOCKS_ABOVE_THE_FIELD;
+        scene.box(Blocks.BARRIER.defaultBlockState(), -4, up - 1, -4, 4, up - 1, 4);
+        scene.stand(onField(0, 10), onField(0, 0));
+        Vec3 at = onField(0, 0).add(0, BLOCKS_ABOVE_THE_FIELD, 0);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, at, EAST, 1);
+
+        // The Jeep reaches 0.3 farther behind its place than ahead of it.
+        VehicleSpec.Point middle = new VehicleSpec.Point(-0.15, 0, 1.2);
+        Map<String, VehicleSpec.Point> eyes = new LinkedHashMap<>();
+        eyes.put("ahead", new VehicleSpec.Point(8, 0, 1.2));
+        eyes.put("behind", new VehicleSpec.Point(-8.6, 0, 1.2));
+        eyes.put("left", new VehicleSpec.Point(-0.15, 8.6, 1.2));
+        eyes.put("right", new VehicleSpec.Point(-0.15, -8.6, 1.2));
+        eyes.put("above", new VehicleSpec.Point(-0.15, 0, 10));
+        eyes.put("below", new VehicleSpec.Point(-0.15, 0, -7.4));
+        JudgeSheet sheet = new JudgeSheet("f115_jeep_doors_shut", 2, List.copyOf(eyes.keySet()));
+        try (VehicleRun run = new VehicleRun(scene, id, "parked jeep")) {
+            run.ticks(3, now -> {});
+            run.ticks(
+                    1,
+                    now -> {
+                        requireDoors(run, now, false);
+                        eyes.forEach((side, eye) ->
+                                run.pictureFrom(
+                                        now.client(),
+                                        sheet.cell(side),
+                                        VehicleRun.inWorld(now.car(), eye, VehicleRun.END_OF_TICK),
+                                        VehicleRun.inWorld(
+                                                now.car(), middle, VehicleRun.END_OF_TICK)));
+                    });
+        }
+        sheet.save(scene);
+        scene.discard(id);
+        scene.box(Blocks.AIR.defaultBlockState(), -4, up - 1, -4, 4, up - 1, 4);
     }
 
     // ---- The speed disc ----

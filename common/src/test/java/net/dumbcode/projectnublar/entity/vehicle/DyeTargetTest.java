@@ -324,10 +324,7 @@ class DyeTargetTest {
         ModelFaces model = ModelFaces.of(name);
         BufferedImage mask = ModelFaces.image(name + "_dye_number");
         List<Vec3> places = new ArrayList<>();
-        for (ModelFaces.Face face : model.faces()) {
-            if (!face.bone().equals("body")) {
-                continue;
-            }
+        for (ModelFaces.Face face : model.bodyFaces()) {
             // Two opposite corners of the face on the texture.
             Vec2 from = face.uv().get(0);
             Vec2 to = face.uv().get(2);
