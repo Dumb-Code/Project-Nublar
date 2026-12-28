@@ -171,8 +171,7 @@ public final class DebugSpawnCommand {
         }
         animal.snapTo(place.x, place.y, place.z, 0, 0);
         Gender sex = gender != null ? gender : genderOf(genome, level.getRandom());
-        animal.prepareSpawn(
-                CloneRoll.averageOfSex(animal.getSpeciesData(), genome, sex), ADULT);
+        animal.prepareSpawn(CloneRoll.averageOfSex(animal.getSpeciesData(), genome, sex), ADULT);
         double sizeRatio = BodyMass.sizeRatio(animal);
         if (!BodyRoom.hasRoom(animal, sizeRatio, place)) {
             EntityDimensions body = BodyRoom.standingBox(animal, sizeRatio);

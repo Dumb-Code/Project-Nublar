@@ -2192,12 +2192,52 @@ public final class GameTestInit {
                 () -> DebugToolGameTests::spawnWithGrowthOffIsStillAnAdult);
         TEST_FUNCTIONS.register("eachbadtaggivesnoentityandnamesitsfield",
                 () -> DebugToolGameTests::eachBadTagGivesNoEntityAndNamesItsField);
+        TEST_FUNCTIONS.register("apigmentconditionunderthewronggeneisrefused",
+                () -> DebugToolGameTests::aPigmentConditionUnderTheWrongGeneIsRefused);
+        TEST_FUNCTIONS.register("apigmentconditionunderitsowngenespawns",
+                () -> DebugToolGameTests::aPigmentConditionUnderItsOwnGeneSpawns);
+        TEST_FUNCTIONS.register("thedatamergelinemakesananimalhungry",
+                () -> DebugToolGameTests::theDataMergeLineMakesAnAnimalHungry);
         TEST_FUNCTIONS.register("spawnunderalowroofgivesanerrorandnoentity",
                 () -> DebugToolGameTests::spawnUnderALowRoofGivesAnErrorAndNoEntity);
         TEST_FUNCTIONS.register("spawnunderaroofofthirteenblocksstands",
                 () -> DebugToolGameTests::spawnUnderARoofOfThirteenBlocksStands);
         TEST_FUNCTIONS.register("atyrannosauruswithasizegeneofplus20needsitsrealheight",
                 () -> DebugToolGameTests::aTyrannosaurusWithASizeGeneOfPlus20NeedsItsRealHeight);
+        TEST_FUNCTIONS.register("aspawnedfemaledilophosaurusistenpercenttaller",
+                () -> DebugToolGameTests::aSpawnedFemaleDilophosaurusIsTenPercentTaller);
+        TEST_FUNCTIONS.register("theotherspeciesareequal",
+                () -> DebugToolGameTests::theOtherSpeciesAreEqual);
+        TEST_FUNCTIONS.register("thesizestaysafterareloadandaftergrowth",
+                () -> DebugToolGameTests::theSizeStaysAfterAReloadAndAfterGrowth);
+        TEST_FUNCTIONS.register("theroomtestusestherealsize",
+                () -> DebugToolGameTests::theRoomTestUsesTheRealSize);
+        TEST_FUNCTIONS.register("alosingeggliesstillforgood",
+                () -> PlacedEggGameTests::aLosingEggLiesStillForGood);
+        TEST_FUNCTIONS.register("alosingeggisdecidedinthetickofitsplacing",
+                () -> PlacedEggGameTests::aLosingEggIsDecidedInTheTickOfItsPlacing);
+        TEST_FUNCTIONS.register("ahitonalosingegggivesonecrackedegg",
+                () -> PlacedEggGameTests::aHitOnALosingEggGivesOneCrackedEgg);
+        TEST_FUNCTIONS.register("alosingeggcountsonceonitsdrive",
+                () -> PlacedEggGameTests::aLosingEggCountsOnceOnItsDrive);
+        TEST_FUNCTIONS.register("awinnerthatispickedupissuretohatch",
+                () -> PlacedEggGameTests::aWinnerThatIsPickedUpIsSureToHatch);
+        TEST_FUNCTIONS.register("acreativeeggwithafailingidhatches",
+                () -> PlacedEggGameTests::aCreativeEggWithAFailingIdHatches);
+        TEST_FUNCTIONS.register("anoldbrokeneggloadsbrokenandisnotcountedagain",
+                () -> PlacedEggGameTests::anOldBrokenEggLoadsBrokenAndIsNotCountedAgain);
+        TEST_FUNCTIONS.register("anoldeggwithnooutcomedecidesatitsfirsttick",
+                () -> PlacedEggGameTests::anOldEggWithNoOutcomeDecidesAtItsFirstTick);
+        TEST_FUNCTIONS.register("aneggwithnospeciesrecordwaitsandthendecides",
+                () -> PlacedEggGameTests::anEggWithNoSpeciesRecordWaitsAndThenDecides);
+        TEST_FUNCTIONS.register("awinnerhatchesthesamebabyasbefore",
+                () -> PlacedEggGameTests::aWinnerHatchesTheSameBabyAsBefore);
+        TEST_FUNCTIONS.register("asureeggignoresafailingriskroll",
+                () -> IncubatorRunGameTests::aSureEggIgnoresAFailingRiskRoll);
+        TEST_FUNCTIONS.register("asureeggdiesafterfiveminuteswithnopower",
+                () -> IncubatorRunGameTests::aSureEggDiesAfterFiveMinutesWithNoPower);
+        TEST_FUNCTIONS.register("aneggfromthetabgoesonthebed",
+                () -> IncubatorGameTests::anEggFromTheTabGoesOnTheBed);
         TEST_FUNCTIONS.register("presetreadsthewatchedanimalfirst",
                 () -> DebugToolGameTests::presetReadsTheWatchedAnimalFirst);
         TEST_FUNCTIONS.register("andtheanimalinsightwithnowatch",

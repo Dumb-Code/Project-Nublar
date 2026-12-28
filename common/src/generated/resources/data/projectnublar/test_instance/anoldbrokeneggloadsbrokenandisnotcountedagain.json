@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anoldbrokeneggloadsbrokenandisnotcountedagain",
+  "function": "projectnublar:anoldbrokeneggloadsbrokenandisnotcountedagain",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

@@ -572,8 +572,7 @@ class CloneRollTest {
         assertEquals(Gender.MALE, male.gender());
         assertEquals(piebald, male.pigment());
         PigmentLook look =
-                new PigmentLook(
-                        PigmentRoll.fixedLook(piebald), Optional.empty(), Optional.empty());
+                new PigmentLook(PigmentRoll.fixedLook(piebald), Optional.empty(), Optional.empty());
         assertEquals(
                 new CloneVariation(
                         Map.of(),

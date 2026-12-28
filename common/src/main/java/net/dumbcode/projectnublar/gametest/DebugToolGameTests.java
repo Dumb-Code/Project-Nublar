@@ -87,13 +87,12 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of the Debug Stick (F2.1, F2.2), of {@code /projectnublar debug spawn}, {@code
- * watch}, {@code preset} (F2.1) and {@code route} (F2.2), and of the {@code /data merge} line of
- * the playtest checklist (F1.15). Run a test with {@code /test run
- * projectnublar:<name>}, where the name is the method name in lower case. The preset tests replace
- * the species records in one tick and put them back, so each has an environment of its own; the
- * test with growth off needs {@code growth.enabled} at false for its batch. The room tests need an
- * open sky.
+ * GameTests of the Debug Stick (F2.1, F2.2), of {@code /projectnublar debug spawn}, {@code watch},
+ * {@code preset} (F2.1) and {@code route} (F2.2), and of the {@code /data merge} line of the
+ * playtest checklist (F1.15). Run a test with {@code /test run projectnublar:<name>}, where the
+ * name is the method name in lower case. The preset tests replace the species records in one tick
+ * and put them back, so each has an environment of its own; the test with growth off needs {@code
+ * growth.enabled} at false for its batch. The room tests need an open sky.
  *
  * <p>The tests of the path, the spacing and the pins have an environment each, because they watch
  * that no chunk loads, switch the spacing of all herds or fill the pins of the level.
@@ -1109,11 +1108,9 @@ public final class DebugToolGameTests {
      */
     public static void aPigmentConditionUnderTheWrongGeneIsRefused(GameTestHelper helper) {
         assertWrongGene(helper, "cells:{first:\"melanistic\"}", "melanistic", "dark");
-        assertWrongGene(
-                helper, "dark:{first:\"albino\",second:\"piebald\"}", "piebald", "cells");
+        assertWrongGene(helper, "dark:{first:\"albino\",second:\"piebald\"}", "piebald", "cells");
         assertWrongGene(helper, "skin:{first:\"xanthic\"}", "xanthic", "yellow");
-        assertWrongGene(
-                helper, "first:\"melanistic\",second:\"melanistic\"", "melanistic", "dark");
+        assertWrongGene(helper, "first:\"melanistic\",second:\"melanistic\"", "melanistic", "dark");
         helper.succeed();
     }
 
