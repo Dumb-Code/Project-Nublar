@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -586,40 +587,53 @@ public final class VehicleWinch {
     // ---- The bank ----
 
     /**
-     * Returns whether a vehicle stands in a hole or before a bank, and the thing that holds its
-     * hook stands on top. Both sides ask it when the hook is near.
+     * Returns whether a vehicle stands in a hole or before a bank on which its hook is: on the bank
+     * itself, or on a trunk or a post that stands there. It is none when the vehicle can drive up
+     * to it, and a pillar or a thin wall is none. Both sides ask it when the hook is near.
      *
      * @param vehicle the vehicle with the winch
      */
     static boolean isBelowTheBankOfItsHook(VehicleEntity vehicle) {
-        BlockPos block = vehicle.winchBlock();
-        return block != null && bankUnder(vehicle, block) > vehicle.getY() + CLIMBS;
+        BlockPos hooked = vehicle.winchBlock();
+        if (hooked == null) {
+            return false;
+        }
+        Level level = vehicle.level();
+        BlockGetter chunk = VehicleTerrain.chunkAt(level, hooked.getX(), hooked.getZ());
+        double drivable = vehicle.getY() + CLIMBS;
+        BlockPos.MutableBlockPos cell = hooked.mutable();
+        // From the hooked block down: a trunk is too thin, but it stands on the bank.
+        for (int y = hooked.getY(); chunk != null && y >= Mth.floor(vehicle.getY()); y--) {
+            cell.setY(y);
+            double top = topOf(chunk, cell);
+            if (top > 0.0 && y + top <= drivable) {
+                return false;
+            }
+            if (top > 0.0 && isDeep(vehicle, hooked, y + top, drivable)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /**
-     * Returns the height of the bank on which a trunk or a post stands, or negative infinity for
-     * one on ground that the vehicle can drive on, and for one on a pillar or on a thin wall.
-     */
-    private static double bankUnder(VehicleEntity vehicle, BlockPos anchor) {
-        Level level = vehicle.level();
-        double top = groundUnder(level, anchor, vehicle.getY());
-        if (top <= vehicle.getY() + CLIMBS) {
-            return Double.NEGATIVE_INFINITY;
-        }
-        Vec3 middle = Vec3.atCenterOf(anchor);
+    /** Returns whether the ground at a hook goes on so far that a vehicle can stand on it. */
+    private static boolean isDeep(
+            VehicleEntity vehicle, BlockPos hooked, double bank, double drivable) {
+        Vec3 middle = Vec3.atCenterOf(hooked);
         Vec3 way = middle.subtract(vehicle.position()).horizontal().normalize();
+        Level level = vehicle.level();
         int deep =
                 1
-                        + groundAlong(level, middle, way, top)
-                        + groundAlong(level, middle, way.reverse(), top);
-        return deep >= SHALLOWEST_BANK ? top : Double.NEGATIVE_INFINITY;
+                        + groundAlong(level, middle, way, bank, drivable)
+                        + groundAlong(level, middle, way.reverse(), bank, drivable);
+        return deep >= SHALLOWEST_BANK;
     }
 
     /** Returns how many blocks the bank goes on from a place, up to the depth that is enough. */
-    private static int groundAlong(Level level, Vec3 from, Vec3 way, double bank) {
+    private static int groundAlong(Level level, Vec3 from, Vec3 way, double bank, double drivable) {
         int blocks = 0;
         Vec3 next = from.add(way);
-        while (blocks < SHALLOWEST_BANK - 1 && hasGround(level, next.x, next.z, bank)) {
+        while (blocks < SHALLOWEST_BANK - 1 && hasGround(level, next.x, next.z, bank, drivable)) {
             blocks++;
             next = next.add(way);
         }
@@ -627,31 +641,20 @@ public final class VehicleWinch {
     }
 
     /**
-     * Returns the height of the ground on which a trunk or a post stands, or negative infinity when
-     * that is not above a height.
+     * Returns whether a column has ground about as high as a bank, or is not loaded. Leaves are no
+     * ground: around a trunk on flat ground they would look like a bank.
+     *
+     * @param drivable up to this height the vehicle can drive, so such ground is no bank
      */
-    private static double groundUnder(Level level, BlockPos anchor, double lowest) {
-        BlockGetter chunk = VehicleTerrain.chunkAt(level, anchor.getX(), anchor.getZ());
-        BlockPos.MutableBlockPos cell = anchor.mutable();
-        for (int y = anchor.getY() - 1; chunk != null && y >= Mth.floor(lowest); y--) {
-            cell.setY(y);
-            double top = topOf(chunk, cell);
-            if (top > 0.0 && !chunk.getBlockState(cell).is(VehicleInit.WINCH_ANCHOR)) {
-                return y + top;
-            }
-        }
-        return Double.NEGATIVE_INFINITY;
-    }
-
-    /** Returns whether a column has ground about as high as a bank, or is not loaded. */
-    private static boolean hasGround(Level level, double x, double z, double bank) {
+    private static boolean hasGround(
+            Level level, double x, double z, double bank, double drivable) {
         BlockGetter chunk = VehicleTerrain.chunkAt(level, Mth.floor(x), Mth.floor(z));
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         for (int y = Mth.floor(bank + CLIMBS); chunk != null && y > bank - 2.0 * CLIMBS; y--) {
             cell.set(Mth.floor(x), y, Mth.floor(z));
             double top = topOf(chunk, cell);
-            if (top > 0.0) {
-                return y + top >= bank - CLIMBS;
+            if (top > 0.0 && !chunk.getBlockState(cell).is(BlockTags.LEAVES)) {
+                return y + top > drivable && Math.abs(y + top - bank) <= CLIMBS;
             }
         }
         return chunk == null;

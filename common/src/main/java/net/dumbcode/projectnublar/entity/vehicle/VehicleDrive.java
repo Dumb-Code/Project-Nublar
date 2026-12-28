@@ -432,7 +432,10 @@ public final class VehicleDrive {
                     car,
                     input,
                     new WinchRule.Cable(
-                            cable.x, cable.z, spec.winchPoint().forward() - spec.rearPoint()),
+                            cable.x,
+                            cable.z,
+                            cable.y,
+                            spec.winchPoint().forward() - spec.rearPoint()),
                     vehicle.getY(),
                     handling.extras());
         }

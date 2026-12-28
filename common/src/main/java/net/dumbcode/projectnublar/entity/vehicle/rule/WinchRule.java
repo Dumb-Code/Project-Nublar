@@ -19,7 +19,8 @@ public final class WinchRule {
     private static final double STRETCH = 4.0;
 
     /**
-     * A car on its cable hangs no higher than this above the ground that it stood on, in blocks.
+     * So high above the ground that it stood on a car on its cable can rise whatever the height of
+     * its hook, in blocks. To a higher hook it rises until its winch is as high ({@link #highest}).
      */
     public static final double MOST_RISE = 3.0;
 
@@ -172,9 +173,10 @@ public final class WinchRule {
      *
      * @param wayX the way from the winch to the hook, in blocks to the east
      * @param wayZ the way from the winch to the hook, in blocks to the south
+     * @param up how much higher the hook is than the winch, in blocks; any sign
      * @param lever the way from the rear point of the car to its winch, in blocks
      */
-    public record Cable(double wayX, double wayZ, double lever) {}
+    public record Cable(double wayX, double wayZ, double up, double lever) {}
 
     // ---- The hook ----
 
@@ -355,20 +357,35 @@ public final class WinchRule {
         car.rearWheelTravel += more;
 
         if (winch.lifted) {
-            lift(winch, car, holds, height, values.winchLiftSpeed() * DT);
+            double room = highest(winch.ground, height + cable.up()) - height;
+            lift(winch, car, holds, room, values.winchLiftSpeed() * DT);
         }
     }
 
-    /** A car on its cable rises while the bank stops it, and does not fall. */
+    /**
+     * Returns the greatest height of a car on its cable, in the coordinates of the world. The car
+     * model and the guard of the server both ask it.
+     *
+     * @param ground the height of the ground that it stood on last
+     * @param atTheHook the height of the car when its winch is as high as its hook
+     */
+    public static double highest(double ground, double atTheHook) {
+        return Math.max(ground + MOST_RISE, atTheHook);
+    }
+
+    /**
+     * A car on its cable rises while the bank stops it, and does not fall.
+     *
+     * @param room how much higher it can get, in blocks
+     */
     private static void lift(
-            State winch, CarState car, boolean holds, double height, double liftSpeed) {
+            State winch, CarState car, boolean holds, double room, double liftSpeed) {
         if (car.verticalSpeed < -CATCH) {
             // The gas is back while the car falls. The cable catches it, but not in one blow.
             car.verticalSpeed += CATCH;
             winch.rise = 0.0;
             return;
         }
-        double room = winch.ground + MOST_RISE - height;
         boolean rises = winch.atBank && !holds && room > 0.0;
         winch.rise =
                 rises

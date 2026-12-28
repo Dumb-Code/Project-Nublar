@@ -889,9 +889,14 @@ public final class VehicleHookGameTests {
 
     /** Puts the hook of a Jeep on a block by the hand of a player who then goes away. */
     static void putOn(GameTestHelper helper, VehicleEntity jeep, BlockPos block) {
+        putOn(helper, jeep, block, Vec3.atCenterOf(helper.absolutePos(block)));
+    }
+
+    /** As {@link #putOn(GameTestHelper, VehicleEntity, BlockPos)}, at a point in the level. */
+    static void putOn(GameTestHelper helper, VehicleEntity jeep, BlockPos block, Vec3 point) {
         ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
         take(helper, jeep, player);
-        clickBlock(helper, player, block);
+        clickBlock(helper, player, block, point);
         assertHookedOn(helper, jeep, block);
         player.discard();
     }

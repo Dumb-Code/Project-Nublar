@@ -293,9 +293,6 @@ public final class VehicleInit {
     /** The plants that a driven vehicle breaks in addition to leaves. */
     public static final TagKey<Block> VEHICLE_BREAKABLE = blockTag("vehicle_breakable");
 
-    /** The blocks that hold the hook of the winch. */
-    public static final TagKey<Block> WINCH_ANCHOR = blockTag("winch_anchor");
-
     /** The animals that push a parked truck away. */
     public static final TagKey<EntityType<?>> MOVES_PARKED_TRUCK =
             TagKey.create(Registries.ENTITY_TYPE, Constants.modLoc("moves_parked_truck"));

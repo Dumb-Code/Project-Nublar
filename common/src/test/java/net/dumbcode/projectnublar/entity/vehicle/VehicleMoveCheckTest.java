@@ -42,4 +42,24 @@ class VehicleMoveCheckTest {
         }
         assertFalse(state.looksForAnEdge(false), "it has looked at this place just now");
     }
+
+    /** The last ground is at height 0, so 3 blocks are the least that a cable can lift. */
+    @Test
+    void aCableHoldsACarUpToTheHeightOfItsHook() {
+        VehicleMoveCheck.State state = new VehicleMoveCheck.State();
+        assertFalse(state.canHang(1.0, 3.0), "with no pull");
+        state.pullsUpTo(1.0);
+        assertTrue(state.canHang(3.25, 3.0));
+        assertFalse(state.canHang(3.3, 3.0));
+        state.pullsUpTo(5.0);
+        assertTrue(state.canHang(5.25, 3.0));
+        assertFalse(state.canHang(5.3, 3.0));
+    }
+
+    @Test
+    void aVehicleWithNoCableSpeedCannotHang() {
+        VehicleMoveCheck.State state = new VehicleMoveCheck.State();
+        state.pullsUpTo(5.0);
+        assertFalse(state.canHang(1.0, 0.0));
+    }
 }
