@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu.ColourButton;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,18 +32,20 @@ class ColourButtonPayloadTest {
     @Test
     void eachButtonRoundTripsWithTheShownDinosaur() {
         for (ColourButton button : ColourButton.values()) {
-            ColourButtonPayload payload =
-                    new ColourButtonPayload(MENU_ID, button, EntityTypes.HORSE);
-            RegistryFriendlyByteBuf buf = newBuffer();
+            for (Gender sex : Gender.values()) {
+                ColourButtonPayload payload =
+                        new ColourButtonPayload(MENU_ID, button, EntityTypes.HORSE, sex);
+                RegistryFriendlyByteBuf buf = newBuffer();
 
-            ColourButtonPayload.STREAM_CODEC.encode(buf, payload);
+                ColourButtonPayload.STREAM_CODEC.encode(buf, payload);
 
-            assertEquals(payload, ColourButtonPayload.STREAM_CODEC.decode(buf));
-            assertEquals(0, buf.readableBytes(), "the decoder left bytes of " + button);
+                assertEquals(payload, ColourButtonPayload.STREAM_CODEC.decode(buf));
+                assertEquals(0, buf.readableBytes(), "the decoder left bytes of " + button);
+            }
         }
     }
 
-    /** The menu id, the button's id, then the dinosaur: 0 is Natural, 1 Random, 2 Reset. */
+    /** The menu id, the button's id (0 Natural, 1 Random, 2 Reset), the dinosaur, then its sex. */
     @Test
     void theButtonsKeepTheirIds() {
         assertEquals(ColourButton.NATURAL, decode(0).button());
@@ -57,6 +60,7 @@ class ColourButtonPayloadTest {
         buf.writeVarInt(MENU_ID);
         buf.writeVarInt(buttonId);
         EntityType.STREAM_CODEC.encode(buf, EntityTypes.HORSE);
+        buf.writeBoolean(true);
         return ColourButtonPayload.STREAM_CODEC.decode(buf);
     }
 

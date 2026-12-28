@@ -6,6 +6,7 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.container.CloneDisplaySlot;
 import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.machine.MachineMenu;
@@ -104,7 +105,8 @@ public final class SequencerMenu extends MachineMenu {
      * What the server does at a press of a colour button: nothing until the loader's set-up sets it
      * ({@link #setColourButtons}). Set once at set-up, read on the server thread.
      */
-    private static ColourButtons colourButtons = (player, menu, sequencer, button, shown) -> {};
+    private static ColourButtons colourButtons =
+            (player, menu, sequencer, button, shown, shownSex) -> {};
 
     /**
      * What sends a player the Edit tab's view: nothing until the loader's set-up sets it ({@link
@@ -335,9 +337,11 @@ public final class SequencerMenu extends MachineMenu {
      * @param button the colour button
      * @param shown the dinosaur that the player's Edit tab shows, which the Sequencer allows
      *     ({@link SequencerBlockEntity#checkShown})
+     * @param shownSex the sex that the preview of the tab draws
      */
-    public void pressColourButton(ServerPlayer player, ColourButton button, EntityType<?> shown) {
-        colourButtons.press(player, this, this.sequencer, button, shown);
+    public void pressColourButton(
+            ServerPlayer player, ColourButton button, EntityType<?> shown, Gender shownSex) {
+        colourButtons.press(player, this, this.sequencer, button, shown, shownSex);
     }
 
     /** Sends everything to the client as the framework does, then the Edit tab's view. */
@@ -414,12 +418,14 @@ public final class SequencerMenu extends MachineMenu {
          * @param sequencer the Sequencer of the menu
          * @param button the colour button
          * @param shown the dinosaur that the player's Edit tab shows
+         * @param shownSex the sex that the preview of the tab draws
          */
         void press(
                 ServerPlayer player,
                 SequencerMenu menu,
                 SequencerBlockEntity sequencer,
                 ColourButton button,
-                EntityType<?> shown);
+                EntityType<?> shown,
+                Gender shownSex);
     }
 }
