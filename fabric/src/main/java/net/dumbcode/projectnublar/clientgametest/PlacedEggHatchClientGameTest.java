@@ -98,6 +98,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
 
     private static final float WALK_SPEED = 0.8F;
     private static final double WALK_BLOCKS = 4;
+    private static final float EAST = -90;
     private static final int WALK_TIMEOUT_TICKS = 300;
     private static final double MIN_PUSH_BLOCKS = 0.3;
     private static final int SLIDE_TICKS = 20;
@@ -239,7 +240,10 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.picture(picture);
     }
 
-    /** P10: a walking Gallimimus moves the egg, and the egg stays on the floor with no jitter. */
+    /**
+     * P10: a Gallimimus that walks straight at the egg moves it, and the egg stays on the floor
+     * with no jitter.
+     */
     private static void push(EggScene scene) {
         Egg egg = scene.place(Species.VELOCIRAPTOR, SPOT);
         scene.input.gameMode(GameType.SPECTATOR);
@@ -249,7 +253,6 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
                         new EggPushGameTests.Pass(
                                 spawnWalker(level), EggScene.egg(level, egg.id())));
         UUID walker = pass.animalId();
-        scene.context.waitFor(client -> client.level.getEntity(walker) instanceof Dinosaur);
         WalkTarget goal = new WalkTarget(SPOT.add(WALK_BLOCKS, 0, 0), WALK_SPEED, 0);
 
         List<Vec3> path = new ArrayList<>();
@@ -264,6 +267,8 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
             scene.context.waitTick();
             path.add(clientPosition(scene, egg));
             if (!shown && path.getLast().distanceTo(SPOT) >= MIN_PUSH_BLOCKS) {
+                ClientGameTestScreenshots.requireEntityInView(
+                        scene.context, walker, "f19_p10_push");
                 scene.picture("f19_p10_push");
                 shown = true;
             }
@@ -295,11 +300,19 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.clear();
     }
 
+    /**
+     * Spawns the animal with its whole body toward the egg, so that its walk is a straight line
+     * through the egg. A spawn gives a random heading, and from that the animal comes in a curve
+     * and only brushes the egg. It must walk from its first tick: later its heading turns slowly.
+     */
     private static Dinosaur spawnWalker(ServerLevel level) {
         var type = EntityInit.GALLIMIMUS.get();
         Dinosaur animal =
                 type.spawn(level, FLOOR.above().west((int) WALK_BLOCKS), EntitySpawnReason.COMMAND);
         require(animal != null, "No Gallimimus spawned");
+        animal.snapTo(SPOT.subtract(WALK_BLOCKS, 0, 0), EAST, 0F);
+        animal.setYBodyRot(EAST);
+        animal.setYHeadRot(EAST);
         animal.setDinoData(DefaultBase.cleanGenome(type));
         animal.setStartingNeeds(
                 DinoNeedsUtils.getMaxHunger(animal),
