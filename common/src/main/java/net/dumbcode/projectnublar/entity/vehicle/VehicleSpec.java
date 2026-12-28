@@ -152,7 +152,8 @@ public final class VehicleSpec {
 
     /**
      * Where lamps, smoke and cable come out, the tyre tread, what the outside view looks at, and
-     * how much lower each seat is under the closed roof.
+     * how much lower each seat is under the closed roof. {@code roofLamps} has one list for each
+     * variation.
      */
     private record Fittings(
             Point headlight,
@@ -162,9 +163,17 @@ public final class VehicleSpec {
             double tyreWidth,
             double treadLength,
             Point viewTarget,
-            List<Double> closedSeatDrops) {}
+            List<Double> closedSeatDrops,
+            List<List<Point>> roofLamps) {}
 
     private static VehicleSpec jeep() {
+        // On the frame of the windscreen; the open Jeep has none.
+        List<Point> roofLamps =
+                List.of(
+                        new Point(0.10, 0.66, 2.76),
+                        new Point(0.10, 0.24, 2.76),
+                        new Point(0.10, -0.24, 2.76),
+                        new Point(0.10, -0.66, 2.76));
         return new VehicleSpec(
                 1.4,
                 new Outline(2.80, -3.09, 5.89, 2.97, 2.80, List.of(2.85, 2.85, 2.65), 0.8F, 1.75F),
@@ -194,7 +203,8 @@ public final class VehicleSpec {
                         0.919,
                         new Point(0.0, 0.0, 1.57),
                         // Higher up, the hair of the two rear riders would lie on the canvas.
-                        List.of(0.02, 0.02, 0.06, 0.06)));
+                        List.of(0.02, 0.02, 0.06, 0.06),
+                        List.of(roofLamps, roofLamps, List.of())));
     }
 
     private static VehicleSpec truck() {
@@ -232,7 +242,8 @@ public final class VehicleSpec {
                         0.5625,
                         0.5625,
                         new Point(-4.16, 0.0, 2.35),
-                        List.of(0.0, 0.0)));
+                        List.of(0.0, 0.0),
+                        List.of(List.of())));
     }
 
     /**
@@ -529,6 +540,16 @@ public final class VehicleSpec {
     /** Returns the left headlight; the right one has the opposite {@code left}. */
     public Point headlight() {
         return fittings.headlight();
+    }
+
+    /**
+     * Returns the middle of each lamp on the roof, on the face that shines, from the left to the
+     * right. They shine with the headlights.
+     *
+     * @param variation the variation, from 1
+     */
+    public List<Point> roofLamps(int variation) {
+        return fittings.roofLamps().get(Objects.checkIndex(variation - 1, assembly.variations()));
     }
 
     /** Returns the middle of each rear lamp, on the face that shines. */

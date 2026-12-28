@@ -7,11 +7,14 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.part;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
 
+import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.event.entity.CompileEntityRenderStateEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.client.vehicle.VehicleView;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -24,6 +27,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +43,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>In code: both arms are on the wheel with empty hands; the needle of all four models is drawn
  * in every frame and turns with the speed; the disc shows the speed of the car, and neither a
  * passenger nor a driver with the setting off has one. In each Jeep the right door opens for a
- * guest who gets in on the right, while the left one stays shut (F1.15).
+ * guest who gets in on the right, while the left one stays shut (F1.15). At night a Jeep with roll
+ * bars or a soft top draws six beams, the open Jeep and the truck draw two, and none is left when
+ * the lights go off (F1.15).
  *
  * <p>Each file is a sheet of cells with a white gap between them. The game's own line "Press ... to
  * Dismount" may lie on the steering wheel and the dials for the first seconds: note it, it is no
@@ -62,6 +71,21 @@ import org.jetbrains.annotations.Nullable;
  *       list of the keys and a dark round disc with the number 0. The truck at top speed: the disc
  *       shows 20, and the list is gone. The slow Jeep from outside: the disc stands at the same
  *       place, with one digit in its middle.
+ *   <li>{@code f115_seat_arms}: eight cells of the parked vehicle, the lower middle of the driver's
+ *       view: one line for the Jeep with roll bars, one for the truck. In each line from left to
+ *       right: a skin with wide arms, wheel straight; the same at full lock to the left; a skin
+ *       with slim arms, wheel straight; the same at full lock. The accepted look is "Halfway" in
+ *       {@code docs/mockups/f1.15/ghosts-and-arms/shots/jeep_roll_bar-arms.png} and {@code
+ *       truck_fmtv-arms.png}. The arms are as thick as there, and at full lock as thick as with a
+ *       straight wheel. A slim arm is a quarter narrower on its broad side. Each hand still lies on
+ *       the rim, in the Jeep no arm covers the needle, and the skin is not torn or stretched.
+ *   <li>{@code f115_roof_beams}: eight whole pictures at night with the lights on. The Jeep with
+ *       roll bars from its left side and from ahead, then the Jeep with the soft top in the same
+ *       two views: from each of the four lamps on the frame of the windscreen goes a faint warm
+ *       beam, as from the two headlights, and it begins at the lamp. Then the open Jeep and the
+ *       truck from the side: only the headlights have beams. Then the driver's view in the first
+ *       two Jeeps: the road ahead can be seen, and no hard edge of a beam stands in the view. The
+ *       light on the road is that of the two headlights only.
  *   <li>{@code f115_jeep_door_open}: three cells from ahead of the Jeep: with roll bars, with the
  *       soft top, open. In each cell the right door, at the left of the picture, stands open and
  *       points outward, with its mirror on it; the left door is shut. The guest sits on the right
@@ -85,6 +109,16 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
 
     /** From rest to top speed the needle goes over 80 % of a dial of 240 degrees. */
     private static final double NEEDLE_TURN = 192;
+
+    /** The steering wheel goes from one end to the other in less than half of this. */
+    private static final int LOCK_LIMIT_TICKS = 40;
+
+    /** {@code DriverHandsLayer} keeps the driver's skin under this name. */
+    private static final DataTicket<PlayerSkin> SKIN =
+            DataTicket.create("projectnublar_driver_skin", PlayerSkin.class);
+
+    /** The skin that the arms on the wheel show, or null for the player's own. Client thread. */
+    private static @Nullable PlayerSkin shownSkin;
 
     /** With shut doors a Jeep is widest at its mirrors: 1.5 blocks from its middle. */
     private static final double SHUT_REACH = 1.6;
@@ -166,12 +200,15 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                             model.name + ": the driver's view",
                             () -> theDriverSeesHisHandsAndTheNeedle(scene, model, sheets));
                 }
+                part(scene, "the arms", () -> theArmsAreAsThickAsApproved(scene));
                 part(scene, "the speed disc", () -> theDiscShowsTheSpeed(scene, sheets.hud));
                 scene.part("the sheets", () -> sheets.save(scene));
             }
             try (Restore _ = scene.fieldOfView(DOOR_FIELD_OF_VIEW)) {
                 part(scene, "an open door", () -> theDoorOfTheGuestSwingsOpen(scene));
                 part(scene, "shut doors", () -> theParkedJeepFromSixSides(scene));
+                scene.input.command("time set midnight");
+                part(scene, "the roof beams", () -> theRoofLampsThrowBeams(scene));
             }
             scene.report();
         } finally {
@@ -278,6 +315,132 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
 
     private static double between(Vec3 a, Vec3 b) {
         return Math.toDegrees(Math.acos(Math.clamp(a.normalize().dot(b.normalize()), -1, 1)));
+    }
+
+    // ---- The arms ----
+
+    /** The player of a test has one skin, so the other one goes into the frame before it draws. */
+    private static void theArmsAreAsThickAsApproved(VehicleScene scene) {
+        CompileEntityRenderStateEvent.EVENT.register(event -> {
+            var state = event.getRenderState();
+            if (shownSkin != null && state.getGeckolibData(SKIN) != null) {
+                state.addGeckolibData(SKIN, shownSkin);
+            }
+        });
+        List<Model> models =
+                MODELS.stream()
+                        .filter(model -> List.of("roll_bar", "truck").contains(model.name))
+                        .toList();
+        List<String> cells =
+                models.stream()
+                        .flatMap(model ->
+                                Stream.of("_wide", "_wide_lock", "_slim", "_slim_lock")
+                                        .map(model.name::concat))
+                        .toList();
+        JudgeSheet sheet =
+                new JudgeSheet("f115_seat_arms", 4, cells)
+                        .aim(VehicleScene.PICTURE_WIDTH / 2, VehicleScene.PICTURE_HEIGHT);
+        try {
+            for (Model model : models) {
+                UUID id = parked(scene, model.kind, model.variation, onField(0, 0), EAST);
+                try (VehicleRun run = new VehicleRun(scene, id, model.name + ", the arms")) {
+                    run.ticks(12, now -> {});
+                    for (PlayerModelType type :
+                            List.of(PlayerModelType.WIDE, PlayerModelType.SLIM)) {
+                        armsAtBothPlaces(run, type, sheet, model.name);
+                    }
+                }
+                leave(scene, id);
+            }
+        } finally {
+            scene.context.runOnClient(_ -> shownSkin = null);
+        }
+        sheet.save(scene);
+    }
+
+    private static void armsAtBothPlaces(
+            VehicleRun run, PlayerModelType type, JudgeSheet sheet, String model) {
+        String cell = model + "_" + type.getSerializedName();
+        run.scene.context.runOnClient(_ -> shownSkin = skinOf(type));
+        run.ticks(1, now -> armsPicture(run, now, sheet, cell));
+        run.scene.hold(VehicleKeys.LEFT);
+        run.until("full lock", LOCK_LIMIT_TICKS, now -> now.car().car().lock == 1);
+        run.ticks(1, now -> armsPicture(run, now, sheet, cell + "_lock"));
+        run.scene.release(VehicleKeys.LEFT);
+        run.until("a straight wheel", LOCK_LIMIT_TICKS, now -> now.car().car().lock == 0);
+        run.ticks(1, now -> {});
+    }
+
+    private static void armsPicture(
+            VehicleRun run, VehicleRun.Moment now, JudgeSheet sheet, String cell) {
+        requireHandsOnTheWheel(run, now, 2);
+        run.picture(now.client(), sheet.cell(cell), VehicleRun.END_OF_TICK);
+    }
+
+    /** Returns the skin of the game that the approved pictures of the arms show. */
+    private static PlayerSkin skinOf(PlayerModelType type) {
+        Identifier file =
+                Identifier.withDefaultNamespace(
+                        "entity/player/" + type.getSerializedName() + "/efe");
+        return PlayerSkin.insecure(new ClientAsset.ResourceTexture(file), null, null, type);
+    }
+
+    // ---- The beams of the roof lamps ----
+
+    private static void theRoofLampsThrowBeams(VehicleScene scene) {
+        List<String> cells =
+                List.of(
+                        "roll_bar_side",
+                        "roll_bar_ahead",
+                        "soft_top_side",
+                        "soft_top_ahead",
+                        "open_side",
+                        "truck_side",
+                        "roll_bar_driver",
+                        "soft_top_driver");
+        JudgeSheet sheet = JudgeSheet.whole("f115_roof_beams", 2, cells);
+        for (Model model : MODELS) {
+            UUID id = parked(scene, model.kind, model.variation, onField(0, 0), EAST);
+            NightRoads.awaitLights(scene, id, true);
+            int roofLamps = model.kind.spec().roofLamps(model.variation).size();
+            try (VehicleRun run = new VehicleRun(scene, id, model.name + " at night")) {
+                run.ticks(
+                        1,
+                        now -> {
+                            requireBeams(run, now, 2 + roofLamps);
+                            VehicleEntity car = now.car();
+                            run.pictureFrom(
+                                    now.client(),
+                                    sheet.cell(model.name + "_side"),
+                                    VehicleRun.beside(car, 9, 15, 3),
+                                    VehicleRun.beside(car, 9, 0, 2));
+                            if (roofLamps > 0) {
+                                run.pictureFrom(
+                                        now.client(),
+                                        sheet.cell(model.name + "_ahead"),
+                                        VehicleRun.beside(car, 8, 4, 3.4),
+                                        VehicleRun.beside(car, 0, 0, 2));
+                                run.picture(
+                                        now.client(),
+                                        sheet.cell(model.name + "_driver"),
+                                        VehicleRun.END_OF_TICK);
+                            }
+                        });
+                scene.context.getInput().pressKey(VehicleKeys.LIGHTS);
+                NightRoads.awaitLights(scene, id, false);
+                run.ticks(1, now -> requireBeams(run, now, 0));
+            }
+            leave(scene, id);
+        }
+        sheet.save(scene);
+    }
+
+    private static void requireBeams(VehicleRun run, VehicleRun.Moment now, int beams) {
+        int drawn =
+                DrawnVehicle.of(now.client(), now.car(), VehicleRun.END_OF_TICK)
+                        .passes("vehicle_beam")
+                        .size();
+        run.check(drawn == beams, now.tick(), drawn + " beams hang in the air, not " + beams);
     }
 
     // ---- The doors of the Jeep ----

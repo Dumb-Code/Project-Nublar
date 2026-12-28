@@ -8,15 +8,21 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.vehicle.VehicleBonesTest.Drawing;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Where the beams of the headlights hang in the air, and how strong they are. */
+/** Where the beams of the lamps hang in the air, and how strong they are. */
 class BeamLayerTest {
     private static final double CLOSE = 0.02;
     private static final int LEFT = 1;
@@ -69,6 +75,40 @@ class BeamLayerTest {
         Vector3f lamp = jeep.place(LEFT, 0.0F);
         assertTrue(lamp.y > 1.43 + 0.08, "the lamp stands at " + lamp.y);
         assertPlace(0.0, 0.0, 22.0, jeep.place(LEFT, 22.0F).sub(lamp));
+    }
+
+    @Test
+    void theRollBarAndTheSoftTopJeepDrawSixBeamsAndTheOpenJeepAndTheTruckTwo() throws IOException {
+        assertEquals(6, lamps(VehicleKind.JEEP, "jeep_roll_bar", 1).size());
+        assertEquals(6, lamps(VehicleKind.JEEP, "jeep_soft_top", 2).size());
+        assertEquals(2, lamps(VehicleKind.JEEP, "jeep_open", 3).size());
+        assertEquals(2, lamps(VehicleKind.TRUCK, "truck_fmtv", 1).size());
+    }
+
+    /** The roof lamps stand on the frame of the windscreen: 0.10 ahead of the Jeep's place. */
+    @Test
+    void aRoofBeamStartsAtItsLamp() throws IOException {
+        for (var jeep : Map.of(1, "jeep_roll_bar", 2, "jeep_soft_top").entrySet()) {
+            List<Vector3f> lamps = lamps(VehicleKind.JEEP, jeep.getValue(), jeep.getKey());
+            assertPlace(0.66, 2.76, 0.10, lamps.get(2));
+            assertPlace(0.24, 2.76, 0.10, lamps.get(3));
+            assertPlace(-0.24, 2.76, 0.10, lamps.get(4));
+            assertPlace(-0.66, 2.76, 0.10, lamps.get(5));
+        }
+    }
+
+    /** Lights that are off leave the frame with no strength for the beams. */
+    @Test
+    void noRoofBeamWithTheLightsOff() throws IOException {
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        BeamLayer layer = new BeamLayer(jeep.renderer, VehicleBones.of(VehicleKind.JEEP));
+        EntityRenderState frame = VehicleBonesTest.frame(0b11_1111);
+        List<String> bones = new ArrayList<>();
+        layer.addPerBoneRender(jeep.pass(frame), (bone, _) -> bones.add(bone.name()));
+        assertEquals(List.of(), bones);
+        frame.addGeckolibData(BeamLayer.ALPHA, 16);
+        layer.addPerBoneRender(jeep.pass(frame), (bone, _) -> bones.add(bone.name()));
+        assertEquals(List.of("body"), bones);
     }
 
     @Test
@@ -131,6 +171,35 @@ class BeamLayerTest {
         return motion;
     }
 
+    /** Draws the beams of a finished vehicle in the order of GeckoLib; returns their beginnings. */
+    private static List<Vector3f> lamps(VehicleKind kind, String file, int variation)
+            throws IOException {
+        Drawing drawing = new Drawing(kind, file);
+        BeamLayer layer = new BeamLayer(drawing.renderer, VehicleBones.of(kind));
+        EntityRenderState frame = VehicleBonesTest.frame(0b11_1111_1111);
+        frame.addGeckolibData(VehicleRenderKeys.VARIATION, variation);
+        frame.addGeckolibData(BeamLayer.ALPHA, 16);
+        // The game's own picture of a beam needs a window.
+        var picture = RenderTypes.eyes(Identifier.withDefaultNamespace("beam"));
+        var pass = drawing.pass(frame);
+        pass.addPerBoneRender(
+                pass.model().getBone(VehicleBones.BODY).orElseThrow(),
+                (drawn, body, tasks) -> layer.submitBeams(drawn, body, tasks, picture));
+        pass.captureModelRenderPose();
+        SubmitNodeStorage tasks = new SubmitNodeStorage();
+        drawing.renderer.submitPerBoneRenderTasks(pass, tasks);
+
+        List<Vector3f> lamps = new ArrayList<>();
+        tasks.drainPhases(phase ->
+                phase.sortInto((submit, _) ->
+                        lamps.add(
+                                ((CustomFeatureRenderer.Submit) submit)
+                                        .pose()
+                                        .pose()
+                                        .transformPosition(new Vector3f()))));
+        return lamps;
+    }
+
     private static void assertPlace(double left, double up, double ahead, Vector3f place) {
         assertEquals(left, place.x, CLOSE, "left");
         assertEquals(up, place.y, CLOSE, "up");
@@ -152,11 +221,15 @@ class BeamLayerTest {
             drawing.draw(frame);
         }
 
-        /** Returns the middle of a beam at a way from its lamp, without its sinking. */
+        /** Returns the middle of a headlight beam at a way from its lamp, without its sinking. */
         private Vector3f place(int side, float blocks) {
             PoseStack poses = new PoseStack();
             poses.last().pose().set(drawing.pose("body"));
-            layer.putAtTheLamp(poses, pose, side);
+            VehicleSpec.Point lamp = drawing.kind.spec().headlight();
+            layer.putAtTheLamp(
+                    poses,
+                    pose,
+                    new VehicleSpec.Point(lamp.forward(), side * lamp.left(), lamp.up()));
             return poses.last().pose().transformPosition(0.0F, 0.0F, -blocks, new Vector3f());
         }
     }

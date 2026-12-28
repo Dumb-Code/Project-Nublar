@@ -19,7 +19,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 /**
  * The cubes that each pass of a vehicle draws. The body has all faces. A dye mask and the glow of a
  * lamp have only the faces that their texture paints: the headlights of a Jeep are on 7 of its
- * 1,290 faces, and at night each vehicle has two or three such passes.
+ * 1,302 faces, and at night each vehicle has two or three such passes.
  *
  * <p>Client render thread only.
  */

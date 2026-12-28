@@ -34,8 +34,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The faint beam that hangs in the air before each headlight. It is two crossed strips that get
- * wider and weaker with the way, and it shows more in rain, snow and the smoke of a drift.
+ * The faint beam that hangs in the air before each headlight and each lamp on the roof. It is two
+ * crossed strips that get wider and weaker with the way, and it shows more in rain, snow and the
+ * smoke of a drift.
  *
  * <p>Client render thread only.
  */
@@ -71,6 +72,10 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
     private static @Nullable RenderType picture;
 
     private final VehicleBones bones;
+
+    /** The left headlight and the right one. */
+    private final List<VehicleSpec.Point> headlights;
+
     private final PerBoneRender<EntityRenderState> submit = this::submitBeams;
 
     // Reused in each frame.
@@ -86,6 +91,8 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
     BeamLayer(GeoRenderer<VehicleEntity, Void, EntityRenderState> renderer, VehicleBones bones) {
         super(renderer);
         this.bones = bones;
+        VehicleSpec.Point left = bones.spec().headlight();
+        headlights = List.of(left, new VehicleSpec.Point(left.forward(), -left.left(), left.up()));
     }
 
     @Override
@@ -129,14 +136,34 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
         if (picture == null) {
             picture = Picture.make();
         }
+        submitBeams(pass, body, tasks, picture);
+    }
+
+    /** Submits one beam for each lamp of the vehicle that shines ahead. */
+    void submitBeams(
+            RenderPassInfo<EntityRenderState> pass,
+            GeoBone body,
+            SubmitNodeCollector tasks,
+            RenderType type) {
         PoseStack poses = pass.poseStack();
         // The pose stands at the pivot of the body; a lamp counts from the origin of the file.
         body.translateAwayFromPivotPoint(poses);
+        submitAtEach(pass, headlights, tasks, type);
+        int variation = pass.getGeckolibData(VehicleRenderKeys.VARIATION);
+        submitAtEach(pass, bones.spec().roofLamps(variation), tasks, type);
+    }
+
+    private void submitAtEach(
+            RenderPassInfo<EntityRenderState> pass,
+            List<VehicleSpec.Point> lamps,
+            SubmitNodeCollector tasks,
+            RenderType type) {
+        PoseStack poses = pass.poseStack();
         BodyMotion.Pose pose = pass.getGeckolibData(VehicleRenderKeys.BODY_POSE);
-        for (int side = -1; side <= 1; side += 2) {
+        for (int i = 0; i < lamps.size(); i++) {
             poses.pushPose();
-            putAtTheLamp(poses, pose, side);
-            tasks.submitCustomGeometry(poses, picture, STRIPS.get(pass.getGeckolibData(ALPHA)));
+            putAtTheLamp(poses, pose, lamps.get(i));
+            tasks.submitCustomGeometry(poses, type, STRIPS.get(pass.getGeckolibData(ALPHA)));
             poses.popPose();
         }
     }
@@ -146,16 +173,14 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
      * pose counts blocks of the game. The lamp moves with the body on its springs, but the beam
      * only tilts with the ground: the shake of the engine would else swing its far end about.
      *
-     * @param side 1 for the left lamp, −1 for the right one
+     * @param place the lamp, in the frame of the vehicle
      */
-    void putAtTheLamp(PoseStack poses, BodyMotion.Pose pose, int side) {
-        VehicleSpec spec = bones.spec();
-        VehicleSpec.Point place = spec.headlight();
-        bones.inFile(place.forward(), side * place.left(), place.up(), lamp);
+    void putAtTheLamp(PoseStack poses, BodyMotion.Pose pose, VehicleSpec.Point place) {
+        bones.inFile(place.forward(), place.left(), place.up(), lamp);
         poses.translate(lamp.x, lamp.y, lamp.z);
         Vector3f springs = pose.springAngles();
         poses.mulPose(turn.rotationZYX(springs.z, springs.y, springs.x).conjugate());
-        float scale = 1.0F / (float) spec.scale();
+        float scale = 1.0F / (float) bones.spec().scale();
         poses.scale(scale, scale, scale);
     }
 
