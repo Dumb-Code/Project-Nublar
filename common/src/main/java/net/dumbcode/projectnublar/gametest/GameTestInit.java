@@ -1417,6 +1417,14 @@ public final class GameTestInit {
                 () -> EggOpeningGameTests::theWayIsTheSameAfterAReload);
         TEST_FUNCTIONS.register("alyingegghatchesatawall",
                 () -> EggOpeningGameTests::aLyingEggHatchesAtAWall);
+        TEST_FUNCTIONS.register("alyingegghatchesinaholeofoneblock",
+                () -> EggOpeningGameTests::aLyingEggHatchesInAHoleOfOneBlock);
+        TEST_FUNCTIONS.register("ababystaysonitssideofafenceandapane",
+                () -> EggOpeningGameTests::aBabyStaysOnItsSideOfAFenceAndAPane);
+        TEST_FUNCTIONS.register("ababystopsatanedgeandatalowerstep",
+                () -> EggOpeningGameTests::aBabyStopsAtAnEdgeAndAtALowerStep);
+        TEST_FUNCTIONS.register("ababystopsatacarpet",
+                () -> EggOpeningGameTests::aBabyStopsAtACarpet);
         TEST_FUNCTIONS.register("astandingeggopensasbefore",
                 () -> EggOpeningGameTests::aStandingEggOpensAsBefore);
         TEST_FUNCTIONS.register("asaveinmidcrawlloadsababyontheground",
