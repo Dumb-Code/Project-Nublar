@@ -303,8 +303,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             double byW = wayOfCar(scene, jeep, GLFW.GLFW_KEY_W);
             scene.check(byW < 0.01, "W still drives the Jeep: it went " + byW);
             double byGas = wayOfCar(scene, jeep, GLFW.GLFW_KEY_UP);
-            // From rest 12.1 blocks per second after 20 ticks.
-            scene.check(byGas > 4, "The new gas key moved the Jeep by only " + byGas);
+            // The Jeep pulls away in 8 seconds: about 3.4 blocks in the first 20 ticks.
+            scene.check(byGas > 2.5, "The new gas key moved the Jeep by only " + byGas);
             stop(scene, jeep, "the Jeep with another gas key");
         } finally {
             bind(scene, VehicleKeys.GAS, InputConstants.KEY_W);
