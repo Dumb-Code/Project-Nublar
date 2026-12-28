@@ -461,7 +461,7 @@ public class ModLangProvider extends LanguageProvider {
         add("itemGroup.projectnublar.vehicles", "Project Nublar: Vehicles");
         addEntityType(VehicleInit.JEEP, "Jeep");
         addEntityType(VehicleInit.TRUCK, "FMTV Truck");
-        addEntityType(VehicleInit.SECTION, "Vehicle Section");
+        addEntityType(VehicleInit.SECTION, "Vehicle");
         addItem(VehicleInit.WHEEL, "Vehicle Wheel");
         addItem(VehicleInit.SEATS, "Vehicle Seats");
         addItem(VehicleInit.JEEP_BODY, "Jeep Body");
@@ -684,6 +684,10 @@ public class ModLangProvider extends LanguageProvider {
             addBlock(entry, "Fossil Processor");
             return;
         }
+        if (entry.get() == BlockInit.SEQUENCER.partBlock().get()) {
+            addBlock(entry, "Sequencer");
+            return;
+        }
         if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
             addBlock(entry, "Amber Ore");
             return;
@@ -731,6 +735,10 @@ public class ModLangProvider extends LanguageProvider {
         }
         if (entry.getId().equals(EntityInit.EGG_SHELL.getId())) {
             addEntityType(entry, "Egg Shell");
+            return;
+        }
+        if (entry.getId().equals(EntityInit.DINOSAUR_PART.getId())) {
+            addEntityType(entry, "Dinosaur");
             return;
         }
         String fullName = FULL_SPECIES_NAMES.get(entry.getId().getPath());
@@ -1020,7 +1028,7 @@ public class ModLangProvider extends LanguageProvider {
     private void addMachineFramework() {
         MachineRegistration<?> testMachine = TestMachineInit.MACHINE;
         addBlock(testMachine.block(), "Test Machine");
-        addBlock(testMachine.partBlock(), "Test Machine Part");
+        addBlock(testMachine.partBlock(), "Test Machine");
         addItem(testMachine.partItems().get(TestMachine.BASE), "Test Machine Base");
         addItem(testMachine.partItems().get(TestMachine.TOP), "Test Machine Top");
         itemLang(ItemInit.NETHERITE_TANK_UPGRADE);
