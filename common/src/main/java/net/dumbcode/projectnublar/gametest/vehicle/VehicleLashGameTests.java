@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -20,6 +21,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -52,6 +55,14 @@ public final class VehicleLashGameTests {
     private static final int TWO_TRIES = 50;
 
     private static final double EXACT = 1.0E-3;
+
+    /** While the truck drives the Jeep stays this near to its place on the deck. */
+    private static final double RIDES_WITHIN = 0.05;
+
+    private static final float TURNS_WITHIN = 1.0F;
+
+    /** The row of blocks across the track in which the gate is. */
+    private static final int GATE = 40;
 
     private static final BlockPos BESIDE = new BlockPos(16, 1, 5);
     private static final BlockPos BESIDE_TOO = new BlockPos(20, 1, 5);
@@ -193,6 +204,227 @@ public final class VehicleLashGameTests {
                 .thenExecute(() -> {
                     assertNeverSetBack(helper, driver);
                     helper.assertTrue(jeep.driver() == driver.player(), "he is out of it");
+                })
+                .thenSucceed();
+    }
+
+    // ---- The truck drives with it ----
+
+    /** A driver's client moves the truck: it turns by about 85 degrees and then it stops. */
+    public static void aParkedJeepRidesAlongThroughATurnAndABrake(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleEntity truck =
+                VehicleTerrainGameTests.vehicle(helper, VehicleKind.TRUCK, 12.5, FLOOR, 21.0, EAST);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecuteFor(
+                        100,
+                        () -> {
+                            assertRidesAlong(helper, jeep, truck);
+                            driver.rollAt(3.3);
+                            driver.honestTicks(CarInput.LEFT, 1);
+                            assertRidesAlong(helper, jeep, truck);
+                        })
+                .thenExecute(() -> {
+                    float turned = Mth.degreesDifference(EAST, truck.getYRot());
+                    helper.assertTrue(turned < -80.0F, "the truck turned by only " + turned);
+                })
+                .thenExecuteFor(
+                        100,
+                        () -> {
+                            driver.honestTicks(CarInput.HANDBRAKE, 1);
+                            assertRidesAlong(helper, jeep, truck);
+                        })
+                .thenExecute(() -> {
+                    assertNeverSetBack(helper, driver);
+                    assertLashed(helper, jeep, truck);
+                })
+                .thenSucceed();
+    }
+
+    /** His client has not heard of the lashing yet and still sends the old place of the Jeep. */
+    public static void itsDriverRidesAlongAndIsNeverSetBack(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleEntity truck = truck(helper, 14.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        VehicleTestRig.mockDriver(helper, truck);
+        Vec3 start = jeep.position();
+        Vec3[] seat = new Vec3[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            seat[0] = driver.player().position().subtract(jeep.position());
+                            VehicleTestRig.hold(truck, CarInput.GAS);
+                        })
+                .thenWaitUntil(() -> {
+                    driver.move(start.x, start.y, start.z, EAST, 0.0F, true);
+                    assertRidesAlong(helper, jeep, truck);
+                    Vec3 place = driver.player().position().subtract(jeep.position());
+                    double off = place.distanceTo(seat[0]);
+                    helper.assertTrue(off < RIDES_WITHIN, "he is " + off + " off his seat");
+                    assertFarther(helper, truck, 40.0);
+                })
+                .thenExecute(() -> {
+                    VehicleTestRig.hold(truck, CarInput.HANDBRAKE);
+                    helper.assertTrue(jeep.driver() == driver.player(), "he is out of it");
+                    assertNeverSetBack(helper, driver);
+                })
+                .thenSucceed();
+    }
+
+    /** One stands behind the Jeep and one on its hood: each has one mover. */
+    public static void animalsOnTheDeckAndOnTheLashedJeepRideAlong(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleEntity truck =
+                VehicleTerrainGameTests.vehicle(helper, VehicleKind.TRUCK, 12.5, FLOOR, 19.5, EAST);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        Vec3 behind = new Vec3(-9.75, DECK, -0.5);
+        Vec3 onTheHood = new Vec3(1.9, 1.75, 0.3);
+        Mob first = onTop(helper, truck, behind);
+        Mob second = onTop(helper, jeep, onTheHood);
+        Runnable check =
+                () -> {
+                    assertRidesAlong(helper, jeep, truck);
+                    VehicleDeckAnimalGameTests.assertRides(helper, truck, first, behind);
+                    VehicleDeckAnimalGameTests.assertRides(helper, jeep, second, onTheHood);
+                };
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    VehicleTestRig.mockDriver(helper, truck);
+                    VehicleTestRig.hold(truck, CarInput.GAS);
+                })
+                .thenExecuteFor(30, check)
+                .thenExecute(() -> VehicleTestRig.hold(truck, CarInput.GAS | CarInput.LEFT))
+                .thenExecuteFor(20, check)
+                .thenExecute(() -> VehicleTestRig.hold(truck, CarInput.HANDBRAKE))
+                .thenExecuteFor(40, check)
+                .thenExecute(() -> {
+                    float turned = Mth.degreesDifference(EAST, truck.getYRot());
+                    helper.assertTrue(turned < -10.0F, "the truck turned by only " + turned);
+                })
+                .thenSucceed();
+    }
+
+    private static Mob onTop(GameTestHelper helper, VehicleEntity vehicle, Vec3 point) {
+        return VehicleDeckAnimalGameTests.onTop(helper, EntityTypes.CHICKEN, vehicle, point);
+    }
+
+    /**
+     * The cab is 3.81 high and passes the low gate. The load is 4.79 high and stops at it: the part
+     * of the truck that is so high begins 2.37 behind the truck's place.
+     */
+    public static void aLoadedTruckStopsAtAGateFourBlocksHighAndPassesOneOfFive(
+            GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        gate(helper, 4);
+        VehicleEntity truck = truck(helper, 20.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    VehicleTestRig.mockDriver(helper, truck);
+                    VehicleTestRig.hold(truck, CarInput.GAS);
+                })
+                .thenExecuteAfter(
+                        150,
+                        () -> {
+                            double x = VehicleTerrainGameTests.place(helper, truck).x;
+                            helper.assertTrue(
+                                    x > GATE + 2.3 && x < GATE + 2.4, "the truck stands at " + x);
+                            assertRidesAlong(helper, jeep, truck);
+                            gate(helper, 5);
+                        })
+                .thenWaitUntil(() -> assertFarther(helper, truck, GATE + 11.0))
+                .thenExecute(() -> {
+                    VehicleTestRig.hold(truck, CarInput.HANDBRAKE);
+                    assertLashed(helper, jeep, truck);
+                    assertRidesAlong(helper, jeep, truck);
+                })
+                .thenSucceed();
+    }
+
+    /** Lays one beam across the track, so many blocks above the road, in place of the last one. */
+    private static void gate(GameTestHelper helper, int height) {
+        VehicleTerrainGameTests.fill(helper, GATE, 1, 1, GATE, 7, 22, Blocks.AIR);
+        VehicleTerrainGameTests.fill(
+                helper, GATE, 1 + height, 1, GATE, 1 + height, 22, Blocks.STONE);
+    }
+
+    /** Before V21 the Jeep on the deck held the truck down: it stopped at the ledge. */
+    public static void aLoadedTruckClimbsALedgeOfOneBlock(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 28, 1, 1, 62, 1, 22, Blocks.STONE);
+        VehicleEntity truck = truck(helper, 16.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    VehicleTestRig.mockDriver(helper, truck);
+                    VehicleTestRig.hold(truck, CarInput.GAS);
+                })
+                .thenWaitUntil(() -> {
+                    assertRidesAlong(helper, jeep, truck);
+                    assertFarther(helper, truck, 42.0);
+                })
+                .thenExecute(() -> {
+                    VehicleTestRig.hold(truck, CarInput.HANDBRAKE);
+                    VehicleTerrainGameTests.assertHeight(helper, truck, FLOOR + 1.0);
+                    VehicleTerrainGameTests.assertHeight(helper, jeep, FLOOR + 1.0 + DECK);
+                })
+                .thenSucceed();
+    }
+
+    /** Over a ledge of one block and to a stop. */
+    public static void anHonestTruckDriverWithALoadIsNeverSetBack(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 28, 1, 1, 62, 1, 22, Blocks.STONE);
+        VehicleEntity truck = truck(helper, 16.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenWaitUntil(() -> {
+                    driver.honestTicks(CarInput.GAS, 1);
+                    assertRidesAlong(helper, jeep, truck);
+                    assertFarther(helper, truck, 42.0);
+                })
+                .thenExecuteFor(40, () -> driver.honestTicks(CarInput.HANDBRAKE, 1))
+                .thenExecute(() -> {
+                    VehicleTerrainGameTests.assertHeight(helper, truck, FLOOR + 1.0);
+                    assertRidesAlong(helper, jeep, truck);
+                    assertNeverSetBack(helper, driver);
+                })
+                .thenSucceed();
+    }
+
+    /** A changed client leaves its load out: the cab is through the gate, and the Jeep follows. */
+    public static void aLoadedTruckThatIsSentThroughALowGateIsSetBack(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        gate(helper, 4);
+        double start = GATE + 2.3;
+        VehicleEntity truck = truck(helper, start);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecuteFor(
+                        20,
+                        () -> {
+                            Vec3 to = truck.position().add(0.3, 0.0, 0.0);
+                            driver.move(to.x, to.y, to.z, truck.getYRot(), 0.0F, true);
+                        })
+                .thenExecute(() -> {
+                    double x = VehicleTerrainGameTests.place(helper, truck).x;
+                    helper.assertTrue(x < start + 0.1, "the truck came to " + x);
+                    helper.assertTrue(
+                            !driver.sentPayloads(VehicleCorrectionPayload.class).isEmpty(),
+                            "it was never set back");
                 })
                 .thenSucceed();
     }
@@ -383,6 +615,12 @@ public final class VehicleLashGameTests {
         assertOnItsPlace(helper, jeep, truck, EXACT, 0.01F);
     }
 
+    /** The same while the truck drives. */
+    private static void assertRidesAlong(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity truck) {
+        assertOnItsPlace(helper, jeep, truck, RIDES_WITHIN, TURNS_WITHIN);
+    }
+
     private static void assertOnItsPlace(
             GameTestHelper helper,
             VehicleEntity jeep,
@@ -399,6 +637,12 @@ public final class VehicleLashGameTests {
         Vec3 middle = new Vec3(shape.forward(), shape.bottom(), shape.left());
         double bodyOff = section.position().distanceTo(VehicleDeckGameTests.on(jeep, middle));
         helper.assertTrue(bodyOff <= EXACT, "its solid body is " + bodyOff + " behind it");
+    }
+
+    /** Fails until a vehicle that drives to the east is past a place. */
+    private static void assertFarther(GameTestHelper helper, VehicleEntity vehicle, double x) {
+        double at = VehicleTerrainGameTests.place(helper, vehicle).x;
+        helper.assertTrue(at > x, "it is only at " + at);
     }
 
     private static void assertTold(

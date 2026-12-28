@@ -111,7 +111,8 @@ public final class VehicleContacts {
     /**
      * Returns whether an entity stops a driven vehicle as a wall does: the body of another vehicle,
      * and a living animal that is too heavy to be pushed. The riders never stop their own vehicle,
-     * and neither does an animal on its deck: the truck could not climb with it.
+     * and neither does an animal on its deck: the truck could not climb with it. Nor does a vehicle
+     * that is fixed on its deck ({@link VehicleLashing}), with whoever is in it and on it.
      *
      * @param vehicle the vehicle that moves
      * @param other the entity in its way
@@ -119,13 +120,23 @@ public final class VehicleContacts {
     public static boolean stopsAt(VehicleEntity vehicle, Entity other) {
         if (other instanceof VehicleSectionEntity section) {
             VehicleEntity parent = section.parent();
-            return parent != null && parent != vehicle;
+            return parent != null && parent != vehicle && VehicleLashing.carrier(parent) != vehicle;
         }
         return other instanceof LivingEntity creature
                 && creature.isAlive()
-                && !vehicle.isPassengerOfSameVehicle(creature)
                 && isWall(creature)
-                && !VehicleDeck.standsOn(creature, vehicle);
+                && !goesAlong(vehicle, creature);
+    }
+
+    /** Whether a creature is in or on a vehicle, or in or on the one that is fixed on its deck. */
+    private static boolean goesAlong(VehicleEntity vehicle, LivingEntity creature) {
+        if (vehicle.isPassengerOfSameVehicle(creature) || VehicleDeck.standsOn(creature, vehicle)) {
+            return true;
+        }
+        VehicleEntity load = VehicleLashing.load(vehicle);
+        return load != null
+                && (load.isPassengerOfSameVehicle(creature)
+                        || VehicleDeck.standsOn(creature, load));
     }
 
     /**

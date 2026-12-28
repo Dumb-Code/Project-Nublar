@@ -3,7 +3,9 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.DeckCarry;
+import net.dumbcode.projectnublar.entity.vehicle.rule.Footprint;
 import net.dumbcode.projectnublar.entity.vehicle.rule.LashRule;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -366,6 +368,70 @@ public final class VehicleLashing {
         }
     }
 
+    /**
+     * What the world meets of a vehicle with a load on its deck. Lengths are blocks from the place
+     * of the vehicle below.
+     *
+     * @param empty its outline with no load
+     * @param place where the load stands on it
+     * @param top the top of the load
+     * @param outline its outline with the load: under the load it is as high as {@code top}
+     * @param front the front end of the part that is so high, ahead of the place
+     * @param rear the rear end of that part, ahead of the place too; mostly below 0
+     */
+    record Loaded(
+            CarSpace.Outline empty,
+            LashRule.Place place,
+            double top,
+            CarSpace.Outline outline,
+            double front,
+            double rear) {
+        private static Loaded of(CarSpace.Outline empty, VehicleEntity load, double top) {
+            VehicleSpec spec = load.spec();
+            LashRule.Place place = load.lashing.place;
+            double sin = Math.sin(Math.toRadians(place.yaw()));
+            double cos = Math.cos(Math.toRadians(place.yaw()));
+            double middle = place.forward() + cos * (spec.nose() + spec.tail()) / 2.0;
+            // A box counts that the load covers with a part only.
+            double reach =
+                    (Math.abs(cos) * spec.length() + Math.abs(sin) * spec.bodyWidth()) / 2.0
+                            + Footprint.BOX_SIZE;
+            CarSpace.Outline own = VehicleMover.outline(load.kind(), load.coversRiders());
+            return new Loaded(
+                    empty,
+                    place,
+                    top,
+                    empty.withLoad(own, place, top),
+                    middle + reach,
+                    middle - reach);
+        }
+    }
+
+    /**
+     * Returns what the world meets of a vehicle that carries another one, or null when it carries
+     * none. The load counts with its whole height, also the roll bar and the heads in an open Jeep.
+     * Both sides may ask at any time: it is worked out anew only when something has changed.
+     *
+     * @param carrier the vehicle below
+     */
+    static @Nullable Loaded loaded(VehicleEntity carrier) {
+        VehicleEntity load = load(carrier);
+        if (load == null) {
+            return null;
+        }
+        State state = carrier.lashing;
+        CarSpace.Outline empty = VehicleMover.outline(carrier.kind(), carrier.coversRiders());
+        double top = load.lashing.place.up() + load.spec().height(load.variation());
+        Loaded last = state.loaded;
+        if (last == null
+                || last.empty != empty
+                || last.top != top
+                || !last.place.equals(load.lashing.place)) {
+            state.loaded = Loaded.of(empty, load, top);
+        }
+        return state.loaded;
+    }
+
     // ---- The save file ----
 
     /** Returns the vehicle on which a vehicle is fixed, for the save file, or null. */
@@ -417,6 +483,9 @@ public final class VehicleLashing {
 
         /** The entity id of its load, or 0. The load itself says whether that is still true. */
         private int loadId;
+
+        /** The last answer of {@link #loaded}. */
+        private @Nullable Loaded loaded;
 
         // For a vehicle that is not lashed.
 

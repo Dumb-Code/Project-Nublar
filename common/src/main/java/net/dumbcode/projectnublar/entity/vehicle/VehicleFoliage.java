@@ -201,6 +201,9 @@ public final class VehicleFoliage {
         /** Whether it looks for lily pads and not for leaves. */
         private boolean forCovers;
 
+        /** The vehicle on the deck: this one meets the leaves up to the top of that one. */
+        private VehicleLashing.@Nullable Loaded loaded;
+
         /** The way by which each section is grown to the front, in blocks. */
         private double ahead;
 
@@ -217,6 +220,7 @@ public final class VehicleFoliage {
         private void search(VehicleEntity vehicle, double wayAhead, int enough, boolean covers) {
             found = 0;
             forCovers = covers;
+            loaded = VehicleLashing.loaded(vehicle);
             most = enough;
             ahead = wayAhead;
             VehicleSpec spec = vehicle.spec();
@@ -258,12 +262,12 @@ public final class VehicleFoliage {
          * @param farthest how far to look, in blocks
          * @return the way in blocks, or infinity
          */
-        private static double wayToTheWall(VehicleEntity vehicle, double farthest) {
+        private double wayToTheWall(VehicleEntity vehicle, double farthest) {
             VehicleSpec spec = vehicle.spec();
             float yaw = vehicle.getYRot();
             double aheadX = VehicleSpec.offsetX(1.0, 0.0, yaw);
             double aheadZ = VehicleSpec.offsetZ(1.0, 0.0, yaw);
-            double height = 0.0;
+            double height = loaded == null ? 0.0 : loaded.top();
             for (int i = 0; i < spec.sections().size(); i++) {
                 height = Math.max(height, spec.sections().get(i).top(vehicle.coversRiders()));
             }
@@ -304,6 +308,11 @@ public final class VehicleFoliage {
                     bottom = Math.min(bottom, section.bottom(true));
                     top = Math.max(top, section.top(vehicle.coversRiders()));
                 }
+            }
+            if (loaded != null
+                    && forward + half > loaded.rear()
+                    && forward - half < loaded.front() + ahead) {
+                top = Math.max(top, loaded.top());
             }
 
             Level level = vehicle.level();

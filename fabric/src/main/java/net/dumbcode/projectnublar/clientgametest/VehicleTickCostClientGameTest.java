@@ -37,6 +37,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li><b>tenTrucksCarryFortyCows</b> (V19): each truck drives in a circle, with four cows on its
  *       deck. Before that the same cows stand on the ground inside the circles. At most 0.5 ms more
  *       than with no load (a guess).
+ *   <li><b>tenLoadedTrucksDrive</b> (V21): the same trucks drive with a Jeep fixed on each deck.
+ *       Before that the ten Jeeps stand parked inside the circles. At most 0.5 ms more (a guess).
  * </ul>
  *
  * <p>Opt-in, as it takes long: the test runs only when the selection names it.
@@ -78,6 +80,12 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
 
     private static final double DECK = 1.94;
 
+    /** The middle of a Jeep on the deck, in blocks ahead of the place of the truck. */
+    private static final double JEEP_ON_THE_DECK = -6.0;
+
+    /** A Jeep that stands on the deck is fixed there after a second. */
+    private static final int LASH_TICKS = 50;
+
     private static final double LEAST_WAY = 8.0;
     private static final int GROUND = VehicleScene.GROUND_Y;
 
@@ -89,6 +97,7 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
         try (TestSingleplayerContext world = VehicleScene.createWorld(context);
                 VehicleScene scene = new VehicleScene(context, world)) {
             scene.part("tenTrucksCarryFortyCows", () -> tenTrucksCarryFortyCows(scene));
+            scene.part("tenLoadedTrucksDrive", () -> tenLoadedTrucksDrive(scene));
             scene.stand(new Vec3(-6, GROUND, 0), new Vec3(0, GROUND, 0));
             scene.floor(Blocks.STONE, -8, -8, COLUMNS * COLUMN_STEP + 8, 2 * ROW_STEP + 8);
             scene.part("twentyJeepsReelOnTheirCables", () -> twentyJeepsReelOnTheirCables(scene));
@@ -96,27 +105,41 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
         }
     }
 
-    private static void tenTrucksCarryFortyCows(VehicleScene scene) {
+    /** Lays the ground for the circles of the trucks. */
+    private static void layCircles(VehicleScene scene) {
         // Between four circles, from where he sees every truck and none drives over him.
         double middle = 1.5 * CIRCLE_STEP;
         scene.stand(new Vec3(middle, GROUND, middle), new Vec3(0, GROUND, 0));
         scene.floor(Blocks.STONE, -16, -16, TRUCK_COLUMNS * CIRCLE_STEP, 3 * CIRCLE_STEP);
+    }
+
+    /** Returns the middle of the circle of a truck. */
+    private static Vec3 circle(int truck) {
+        return new Vec3(
+                truck % TRUCK_COLUMNS * CIRCLE_STEP, GROUND, truck / TRUCK_COLUMNS * CIRCLE_STEP);
+    }
+
+    /** Puts the next truck on its circle, with a driver who drives round and round. */
+    private static void addTruck(
+            VehicleScene scene, List<UUID> trucks, List<VehicleGuest> drivers) {
+        int i = trucks.size();
+        Vec3 start = circle(i).add(-CIRCLE_EAST, 0, CIRCLE_NORTH);
+        trucks.add(scene.place(VehicleKind.TRUCK, start, 0, 1));
+        drivers.add(scene.guest("Trucker" + i, circle(i)));
+        scene.seat(trucks.get(i), 0, drivers.get(i));
+        scene.guestKeys(trucks.get(i), CarInput.GAS | CarInput.LEFT);
+    }
+
+    private static void tenTrucksCarryFortyCows(VehicleScene scene) {
+        layCircles(scene);
         List<UUID> trucks = new ArrayList<>();
         List<VehicleGuest> drivers = new ArrayList<>();
         List<UUID> cows = new ArrayList<>();
         double speed = setDecimal(scene, VehicleKind.TRUCK, "top_speed", SLOW_TRUCK);
         try {
             for (int i = 0; i < TRUCKS; i++) {
-                Vec3 circle =
-                        new Vec3(
-                                i % TRUCK_COLUMNS * CIRCLE_STEP,
-                                GROUND,
-                                i / TRUCK_COLUMNS * CIRCLE_STEP);
-                Vec3 start = circle.add(-CIRCLE_EAST, 0, CIRCLE_NORTH);
-                trucks.add(scene.place(VehicleKind.TRUCK, start, 0, 1));
-                drivers.add(scene.guest("Trucker" + i, circle));
-                scene.seat(trucks.get(i), 0, drivers.get(i));
-                scene.guestKeys(trucks.get(i), CarInput.GAS | CarInput.LEFT);
+                addTruck(scene, trucks, drivers);
+                Vec3 circle = circle(i);
                 scene.change(level -> cows.addAll(fourCows(level, circle)));
             }
             scene.context.waitTicks(WARM_UP_TICKS);
@@ -182,6 +205,65 @@ public final class VehicleTickCostClientGameTest implements FabricClientGameTest
                 truck.getX() + VehicleSpec.offsetX(forward, 0, yaw),
                 truck.getY() + DECK,
                 truck.getZ() + VehicleSpec.offsetZ(forward, 0, yaw));
+    }
+
+    private static void tenLoadedTrucksDrive(VehicleScene scene) {
+        layCircles(scene);
+        List<UUID> trucks = new ArrayList<>();
+        List<VehicleGuest> drivers = new ArrayList<>();
+        List<UUID> jeeps = new ArrayList<>();
+        double speed = setDecimal(scene, VehicleKind.TRUCK, "top_speed", SLOW_TRUCK);
+        try {
+            for (int i = 0; i < TRUCKS; i++) {
+                addTruck(scene, trucks, drivers);
+                jeeps.add(scene.place(VehicleKind.JEEP, circle(i), 0, 1));
+            }
+            scene.context.waitTicks(WARM_UP_TICKS);
+            time(scene, "10 trucks drive with no load, 10 Jeeps stand parked");
+
+            trucks.forEach(id -> scene.guestKeys(id, CarInput.HANDBRAKE));
+            scene.context.waitTicks(START_TICKS);
+            scene.change(level -> {
+                for (int i = 0; i < TRUCKS; i++) {
+                    putOnTheDeck(
+                            VehicleScene.vehicle(level, jeeps.get(i)),
+                            VehicleScene.vehicle(level, trucks.get(i)));
+                }
+            });
+            scene.context.waitTicks(LASH_TICKS);
+            trucks.forEach(id -> scene.guestKeys(id, CarInput.GAS | CarInput.LEFT));
+            scene.context.waitTicks(LASH_TICKS);
+            time(scene, "10 trucks drive with a Jeep each");
+            checkThatAllCarry(scene, trucks, jeeps);
+        } finally {
+            setDecimal(scene, VehicleKind.TRUCK, "top_speed", speed);
+            jeeps.forEach(scene::discard);
+            trucks.forEach(scene::discard);
+            drivers.forEach(scene::sendHome);
+        }
+    }
+
+    private static void checkThatAllCarry(VehicleScene scene, List<UUID> trucks, List<UUID> jeeps) {
+        for (int i = 0; i < TRUCKS; i++) {
+            int carrier = scene.onServer(jeeps.get(i), VehicleEntity::carriedById);
+            boolean carries =
+                    scene.onServer(
+                            trucks.get(i),
+                            truck ->
+                                    truck.getId() == carrier && truck.car().speed > SLOW_TRUCK / 2);
+            scene.check(carries, "Truck " + i + " does not drive with its Jeep");
+        }
+    }
+
+    /** Puts a Jeep on the deck of a truck; it looks the same way. Server thread only. */
+    private static void putOnTheDeck(VehicleEntity jeep, VehicleEntity truck) {
+        float yaw = truck.getYRot();
+        jeep.snapTo(
+                truck.getX() + VehicleSpec.offsetX(JEEP_ON_THE_DECK, 0, yaw),
+                truck.getY() + DECK,
+                truck.getZ() + VehicleSpec.offsetZ(JEEP_ON_THE_DECK, 0, yaw),
+                yaw,
+                0);
     }
 
     private static void twentyJeepsReelOnTheirCables(VehicleScene scene) {

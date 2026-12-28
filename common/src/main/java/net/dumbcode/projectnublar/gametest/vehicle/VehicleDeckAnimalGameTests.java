@@ -458,7 +458,7 @@ public final class VehicleDeckAnimalGameTests {
     }
 
     /** Puts an animal that does nothing by itself on top of a vehicle. */
-    private static <T extends Mob> T onTop(
+    static <T extends Mob> T onTop(
             GameTestHelper helper, EntityType<T> type, VehicleEntity vehicle, Vec3 point) {
         T animal = helper.spawnWithNoFreeWill(type, BESIDE);
         stand(animal, vehicle, point);
@@ -490,7 +490,7 @@ public final class VehicleDeckAnimalGameTests {
         entity.setOnGround(true);
     }
 
-    private static void assertRides(
+    static void assertRides(
             GameTestHelper helper, VehicleEntity vehicle, Entity animal, Vec3 point) {
         Vec3 off = animal.position().subtract(VehicleDeckGameTests.on(vehicle, point));
         helper.assertTrue(
