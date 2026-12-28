@@ -20,18 +20,15 @@ import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Intersectionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The speed of the driver: the number in the disc, and the instruments on the dashboard. */
+/** The speed of the driver: who reads it, and the instruments on the dashboard. */
 class SpeedDisplayTest {
     private static final double CLOSE = 0.001;
     private static final int LIGHT = 0x00F0_00A0;
-    private static final int RIM = 0xFFB7BDC2;
-    private static final int INSIDE = 0xD913161B;
 
     @BeforeAll
     static void bootstrap() {
@@ -40,13 +37,20 @@ class SpeedDisplayTest {
 
     @Test
     void theNumberIsTheSpeedInWholeBlocksPerSecond() {
-        assertEquals(0, VehicleHud.wholeSpeed(0.0));
-        assertEquals(0, VehicleHud.wholeSpeed(0.49));
-        assertEquals(1, VehicleHud.wholeSpeed(0.51));
-        assertEquals(27, VehicleHud.wholeSpeed(27.4));
-        assertEquals(28, VehicleHud.wholeSpeed(27.6));
-        assertEquals(35, VehicleHud.wholeSpeed(35.0));
-        assertEquals(9, VehicleHud.wholeSpeed(-9.33), "in reverse");
+        assertEquals(0, shownSpeed(0.0));
+        assertEquals(0, shownSpeed(0.49));
+        assertEquals(1, shownSpeed(0.51));
+        assertEquals(27, shownSpeed(27.4));
+        assertEquals(28, shownSpeed(27.6));
+        assertEquals(35, shownSpeed(35.0));
+        assertEquals(9, shownSpeed(-9.33), "in reverse");
+    }
+
+    private static int shownSpeed(double blocksPerSecond) {
+        Dashboard.Car car = new Dashboard.Car();
+        car.topSpeed = 28.0;
+        car.speed = blocksPerSecond;
+        return Dashboard.of(car, new Dashboard()).speed;
     }
 
     @Test
@@ -57,54 +61,6 @@ class SpeedDisplayTest {
         assertFalse(VehicleHud.showsSpeed(3, true));
         assertFalse(VehicleHud.showsSpeed(-1, true), "his seat is not known yet");
         assertFalse(VehicleHud.showsSpeed(0, false));
-    }
-
-    // ---- The disc ----
-
-    /** Row by row: how far the disc reaches from its middle, and how far its dark inside does. */
-    @Test
-    void theDiscHasARadiusOfTwentyPixelsAndAClosedRim() {
-        int[] outer = {
-            20, 20, 20, 20, 20, 20, 20, 19, 19, 18, 18, 17, 17, 16, 15, 14, 13, 11, 10, 8, 4
-        };
-        int[] inner = {
-            19, 19, 19, 19, 19, 19, 19, 18, 18, 17, 17, 16, 16, 15, 14, 13, 11, 10, 8, 4, -1
-        };
-        int[][] pixels = new int[43][43];
-        for (VehicleHud.Strip strip : VehicleHud.disc()) {
-            for (int y = strip.top(); y < strip.bottom(); y++) {
-                for (int x = strip.left(); x < strip.right(); x++) {
-                    assertEquals(0, pixels[y + 21][x + 21], "drawn twice: " + x + ", " + y);
-                    pixels[y + 21][x + 21] = strip.colour();
-                }
-            }
-        }
-        for (int y = -21; y <= 21; y++) {
-            for (int x = -21; x <= 21; x++) {
-                int row = Math.abs(y);
-                int column = Math.abs(x);
-                int wanted = row > 20 || column > outer[row] ? 0 : RIM;
-                if (row <= 20 && column <= inner[row]) {
-                    wanted = INSIDE;
-                }
-                assertEquals(wanted, pixels[y + 21][x + 21], x + ", " + y);
-            }
-        }
-    }
-
-    /** The slot for the other hand of a left-handed player ends 120 pixels right of the middle. */
-    @Test
-    void theDiscLeavesTheHotbarFreeAlsoInANarrowWindow() {
-        assertEquals(0, VehicleHud.lift(320, HumanoidArm.RIGHT));
-        assertEquals(0, VehicleHud.lift(427, HumanoidArm.RIGHT));
-        assertEquals(0, VehicleHud.lift(427, HumanoidArm.LEFT));
-        assertEquals(19, VehicleHud.lift(320, HumanoidArm.LEFT));
-        assertEquals(19, VehicleHud.lift(330, HumanoidArm.LEFT), "it would meet by one pixel");
-        assertEquals(0, VehicleHud.lift(331, HumanoidArm.LEFT));
-
-        // From the lower edge: the hotbar takes 23 pixels, and the disc begins above 26 − 21 + 19.
-        assertEquals(26, VehicleHud.DISC_INSET);
-        assertEquals(20, VehicleHud.DISC_RADIUS);
     }
 
     // ---- The instruments inside ----

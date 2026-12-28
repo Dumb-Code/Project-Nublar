@@ -108,6 +108,11 @@ class DashboardTest {
         assertCable(7.0, "cable", 7);
         assertCable(9.2, "cable_long", 10);
         assertCable(11.5, "cable_long", 12);
+        var narrow =
+                assertInstanceOf(
+                        TranslatableContents.class, dashboard.shortMessageText().getContents());
+        assertEquals(WORDS + "cable_short", narrow.getKey());
+        assertEquals(List.of(12, 24), List.of(narrow.getArgs()));
     }
 
     private void assertCable(double length, String words, int blocks) {
@@ -130,5 +135,53 @@ class DashboardTest {
         assertEquals(1.0, at(28.0).revs, 1.0E-9);
         assertEquals(1.0, at(35.0).revs, 1.0E-9);
         assertEquals(2800, dashboard.rpm);
+    }
+
+    // ---- The needle on the screen: the scales of the page, in degrees from straight up ----
+
+    private double jeepAngle(double speed) {
+        return -120.0 + 240.0 * at(speed).speedOn(35);
+    }
+
+    private double truckAngle(double speed) {
+        car.topSpeed = 20.0;
+        return -135.0 + 210.0 * at(speed).speedOn(25);
+    }
+
+    @Test
+    void theJeepNeedleGoesFromMinus120AtRestTo72AtTopSpeedAnd120AtThirtyFive() {
+        assertEquals(-120.0, jeepAngle(0.0), 1.0E-9);
+        assertEquals(72.0, jeepAngle(28.0), 1.0E-9);
+        assertEquals(120.0, jeepAngle(35.0), 1.0E-9);
+    }
+
+    @Test
+    void theTruckNeedleGoesFromMinus135AtRestTo33AtTopSpeedAnd75AtTwentyFive() {
+        assertEquals(-135.0, truckAngle(0.0), 1.0E-9);
+        assertEquals(33.0, truckAngle(20.0), 1.0E-9);
+        assertEquals(75.0, truckAngle(25.0), 1.0E-9);
+    }
+
+    @Test
+    void inReverseTheNeedleShowsTheSpeedAndTheLetterIsR() {
+        assertEquals(jeepAngle(9.0), jeepAngle(-9.0), 1.0E-9);
+        assertEquals("R", dashboard.gear.letter());
+    }
+
+    @Test
+    void aSpeedAboveOneAndAQuarterTimesTheTopStaysAtTheEndOfTheBand() {
+        assertEquals(120.0, jeepAngle(50.0), 1.0E-9);
+        car.topSpeed = 44.0;
+        assertEquals(55, at(60.0).speed);
+        assertEquals(1.0, dashboard.speedOn(35), "a server can make the Jeep faster than its dial");
+        assertEquals(75.0, truckAngle(50.0), 1.0E-9);
+    }
+
+    @Test
+    void inAStallSpeedAndRevsAreZero() {
+        car.gas = true;
+        car.stalled = true;
+        assertEquals(-120.0, jeepAngle(20.0), 1.0E-9);
+        assertEquals(0.0, dashboard.revs);
     }
 }

@@ -155,6 +155,16 @@ final class Dashboard {
         return car.song != null ? Message.SONG : Message.NONE;
     }
 
+    /**
+     * Returns the place of a needle on a printed scale, 0 to 1. A faster vehicle leaves it at the
+     * end.
+     *
+     * @param end the speed at the end of the scale, in blocks per second; the scale begins at 0
+     */
+    double speedOn(int end) {
+        return Math.min(1.0, (double) speed / end);
+    }
+
     /** Returns the text of the message, or null when there is none. It is made anew each time. */
     @Nullable
     Component messageText() {
@@ -169,6 +179,18 @@ final class Dashboard {
                             longestCable);
             case SONG -> song;
             case NONE -> null;
+        };
+    }
+
+    /** As {@link #messageText}, in the words for a narrow window. */
+    @Nullable
+    Component shortMessageText() {
+        return switch (message) {
+            case STALL -> Component.translatable("gui.projectnublar.vehicle.stalled_short");
+            case WINCH ->
+                    Component.translatable(
+                            "gui.projectnublar.vehicle.cable_short", cable, longestCable);
+            case SONG, NONE -> messageText();
         };
     }
 
@@ -191,10 +213,7 @@ final class Dashboard {
         boolean driftAllowed;
         Winch winch = Winch.OFF;
 
-        /**
-         * The length of the cable in blocks. {@link #read} fills neither this nor the longest one:
-         * no instrument shows them yet, and to work them out in each frame makes new objects.
-         */
+        /** The length of the cable in blocks; NaN while the hook is on the bumper. */
         double cable;
 
         double longestCable;
@@ -222,6 +241,8 @@ final class Dashboard {
             drift = chargeOf(vehicle);
             driftAllowed = vehicle.kind().handling().drift().enabled();
             winch = winchOf(vehicle);
+            cable = VehicleWinch.cableLength(vehicle);
+            longestCable = vehicle.kind().handling().extras().winchRange();
             stalled = isStalled();
             readSong(vehicle);
         }

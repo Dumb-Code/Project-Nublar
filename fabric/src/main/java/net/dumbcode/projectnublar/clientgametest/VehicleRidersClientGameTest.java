@@ -87,9 +87,9 @@ import org.lwjgl.glfw.GLFW;
  *   <li>{@code f43_riders_truck}: two players in the cab of the truck, seen through the windshield,
  *       side by side.
  *   <li>{@code f43_riders_keys}: two whole pictures of a parked Jeep. Left, the driver: at the
- *       right a list of eight lines, one of them "Horn [N]", well above the speed disc. Right, a
- *       passenger: a list of five lines with no handbrake, no horn and no winch, and no speed disc.
- *       No line is cut by the edge.
+ *       right a list of eight lines, one of them "Horn [N]", well above the gauge. Right, a
+ *       passenger: a list of five lines with no handbrake, no horn and no winch, and no gauge. No
+ *       line is cut by the edge.
  *   <li>{@code f43_riders_narrow_list}: the driver's list in a small window, just after getting in.
  *       It stands in the left half of the window. The game's own line "Press ... to Dismount"
  *       stands below the list and does not touch it. Later ({@code f43_riders_narrow_list_later})
