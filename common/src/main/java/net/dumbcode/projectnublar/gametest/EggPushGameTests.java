@@ -294,6 +294,8 @@ public final class EggPushGameTests {
                     helper.assertTrue(pass[0].hasTouched(), "no contact");
                 })
                 .thenExecute(() -> pass[0].animal.discard())
+                // The egg ticks before the animal, so the push moves it in the next tick.
+                .thenIdle(1)
                 .thenWaitUntil(() -> {
                     pass[0].tick();
                     helper.assertTrue(pass[0].eggRests(), "the egg does not rest");
@@ -412,6 +414,10 @@ public final class EggPushGameTests {
                 this.lineZ = this.lastAnimal.z;
                 // A push can part the two boxes in the tick in which they meet.
                 this.touched = overlaps || moved;
+                if (this.touched) {
+                    // The egg lay still until now. That is not its rest after the push.
+                    this.restTicks = 0;
+                }
             }
 
             double speed = place.subtract(this.lastAnimal).horizontalDistance();

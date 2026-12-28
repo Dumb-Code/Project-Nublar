@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
@@ -627,7 +628,9 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     private boolean fitsAt(int px, int py) {
         int moved = dragging ? press.place() : NO_PLACE;
         ItemStack egg = dragging ? menu.getSlot(moved).getItem() : menu.getCarried();
-        return spotCheck.fits(px, py, shapeOf(egg), others, collectOthers(moved));
+        int count = collectOthers(moved);
+        ArmEvent move = menu.incubator().armEvent();
+        return spotCheck.fits(px, py, shapeOf(egg), others, count, move, moved);
     }
 
     /** Writes the spots of the bed into {@link #others} with no gap and returns their count. */

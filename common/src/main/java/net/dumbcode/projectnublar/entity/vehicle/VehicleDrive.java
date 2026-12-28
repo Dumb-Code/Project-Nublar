@@ -411,13 +411,9 @@ public final class VehicleDrive {
             VehicleTerrain.ground(vehicle, ground);
             car.deepWater = VehicleTerrain.isInDeepWater(vehicle);
         }
+        car.brakeGrip = ground.brake;
         Vec3 hook = hook(vehicle);
         Vec3 from = hook == null ? null : VehicleWinch.outlet(vehicle);
-        if (from != null && VehicleWinch.hasPassed(vehicle, from, hook)) {
-            // The server takes the hook off. Until that is known here the cable is loose.
-            WinchRule.passed(car.winch);
-            from = null;
-        }
         double flat = from == null ? Double.NaN : hook.subtract(from).horizontalDistance();
         boolean isBelow =
                 flat <= WinchRule.SHORTEST && VehicleWinch.isBelowTheBankOfItsHook(vehicle);
@@ -515,6 +511,13 @@ public final class VehicleDrive {
         }
         return VehicleSpec.forwardOf(state.drawnX, state.drawnZ, vehicle.getYRot())
                 * TICKS_PER_SECOND;
+    }
+
+    /** Returns whether a vehicle stands still, as this side knows it: it does not roll or fall. */
+    static boolean isStanding(VehicleEntity vehicle) {
+        return vehicle.drive.followed
+                ? speedHere(vehicle) == 0.0 && !isInTheAir(vehicle)
+                : CarModel.isAtRest(vehicle.car());
     }
 
     /** Returns whether a vehicle flies, as this side knows it. */

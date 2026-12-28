@@ -120,6 +120,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3fc> WINCH_OFFSET =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Integer> WINCH_HOLDER =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> DISC =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Byte> RADIO_START =
@@ -221,6 +223,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         entityData.define(WINCH_BLOCK, Optional.empty());
         entityData.define(WINCH_ENTITY, 0);
         entityData.define(WINCH_OFFSET, new Vector3f());
+        entityData.define(WINCH_HOLDER, 0);
         entityData.define(DISC, ItemStack.EMPTY);
         entityData.define(RADIO_START, (byte) 0);
     }
@@ -247,7 +250,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return entityData.get(PARTS);
     }
 
-    /** Returns whether every part is on, so that the vehicle can be driven. */
+    /** Returns whether the vehicle can be driven: every part but the doors must be on. */
     public boolean isComplete() {
         return spec().isComplete(parts());
     }
@@ -425,28 +428,44 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return entityData.get(WINCH_ENTITY);
     }
 
-    /** Returns the hook's place on that vehicle, in that vehicle's frame: forward, left, up. */
+    /**
+     * Returns the hook's place on what holds it: on a vehicle in that vehicle's frame, forward,
+     * left, up; on a block from its lowest corner, along the axes of the world.
+     */
     public Vector3fc winchOffset() {
         return entityData.get(WINCH_OFFSET);
     }
 
-    /** Hooks the winch onto a block. */
-    void hookWinch(BlockPos block) {
-        entityData.set(WINCH_ENTITY, 0);
+    /** Returns the entity id of the player who carries the winch hook; 0 = nobody. */
+    public int winchHolderId() {
+        return entityData.get(WINCH_HOLDER);
+    }
+
+    /** Hooks the winch onto a block, at a place seen from the lowest corner of the block. */
+    void hookWinch(BlockPos block, Vector3fc offset) {
+        unhookWinch();
+        entityData.set(WINCH_OFFSET, new Vector3f(offset));
         entityData.set(WINCH_BLOCK, Optional.of(block.immutable()));
     }
 
     /** Hooks the winch onto another vehicle, at a place in that vehicle's frame. */
     void hookWinch(VehicleEntity anchor, Vector3fc offset) {
-        entityData.set(WINCH_BLOCK, Optional.empty());
+        unhookWinch();
         entityData.set(WINCH_OFFSET, new Vector3f(offset));
         entityData.set(WINCH_ENTITY, anchor.getId());
     }
 
-    /** Lets the winch go. */
+    /** Gives the winch hook into the hand of a player. */
+    void giveHook(Player player) {
+        unhookWinch();
+        entityData.set(WINCH_HOLDER, player.getId());
+    }
+
+    /** Puts the winch hook back on the bumper. */
     void unhookWinch() {
         entityData.set(WINCH_BLOCK, Optional.empty());
         entityData.set(WINCH_ENTITY, 0);
+        entityData.set(WINCH_HOLDER, 0);
     }
 
     /** Returns the music disc in the car radio; nobody may change this stack. */
@@ -667,6 +686,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
         if (!level().isClientSide()) {
+            VehicleWinch.comeLoose(this);
             riders.dot.hide(this);
             sections.discard();
         }

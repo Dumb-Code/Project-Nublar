@@ -37,6 +37,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     private static final int NO_WAY_COOLDOWN_TICKS = 40;
 
     protected BlockPos target = null;
+    private final WalkTry walkTry = new WalkTry();
 
     /**
      * Makes the behaviour with its wait: without it, an animal at water behind a wall plans a path
@@ -74,14 +75,23 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
         this.target = WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
-        return this.target != null;
+        if (this.target == null) {
+            return false;
+        }
+        if (this.walkTry.hasFailed(entity, this.target) && !Drink.inReach(entity, this.target)) {
+            entity.failedGoals().addWater(level, this.target, level.getGameTime());
+            // The sensor's next scan finds another water.
+            BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+            return false;
+        }
+        return this.walkTry.mayWalk(entity);
     }
 
     @Override
     protected void start(E entity) {
-        BrainUtil.setMemory(
+        this.walkTry.walk(
                 entity,
-                MemoryModuleType.WALK_TARGET,
+                this.target,
                 new WalkTarget(
                         this.target,
                         this.speedMod.apply(entity, this.target),
@@ -109,6 +119,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
     @Override
     protected void stop(E entity) {
+        this.walkTry.note(entity);
         this.target = null;
     }
 

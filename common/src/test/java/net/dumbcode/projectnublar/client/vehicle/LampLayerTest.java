@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 /** Which lamps of a vehicle glow, and how bright. */
 class LampLayerTest {
-    private static final int TRUCK_ALL = 0b11_1111_1111;
+    private static final int TRUCK_ALL = 0b1111_1111_1111;
     private static final int LIGHTS = 1;
     private static final int BRAKES = 2;
     private static final int REVERSE = 4;

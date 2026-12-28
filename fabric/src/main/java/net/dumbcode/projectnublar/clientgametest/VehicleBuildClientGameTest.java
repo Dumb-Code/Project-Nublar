@@ -47,9 +47,14 @@ import org.lwjgl.glfw.GLFW;
  *       {@code docs/mockups/f4.3/vehicles/shots/building-seats-A.png}: the same side, seats and
  *       see-through wheel. The page has no wheel at the rear left, and it draws the body 0.15 block
  *       higher; both are allowed.
- *   <li>{@code f43_build_06_finished}: the finished Jeep with a grey roll bar in front, a brown
- *       hoop behind and teal seats. The two left wheels stand on the stone; the body hides the
- *       others.
+ *   <li>{@code f115_build_jeep_no_doors}: the Jeep of 06, but both door openings are open: no door
+ *       panel and no mirror on either side. The teal seats show through the left opening.
+ *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door with its
+ *       mirror in the left opening, flush with the side of the body. The right side has no door and
+ *       no see-through part.
+ *   <li>{@code f43_build_06_finished}: the finished Jeep with two doors and two mirrors, a grey
+ *       roll bar in front, a brown hoop behind and teal seats. The two left wheels stand on the
+ *       stone; the body hides the others.
  *   <li>{@code f43_build_07_soft_top}: the same Jeep with a closed canvas roof and closed sides,
  *       which have clear windows.
  *   <li>{@code f43_build_08_open}: the same Jeep with no roof, no roll bar and no hoop.
@@ -72,12 +77,16 @@ import org.lwjgl.glfw.GLFW;
  * <ul>
  *   <li>{@code f43_build_12_chassis}: a long chassis with no cab, no deck and no wheel, its lowest
  *       part on the stone.
- *   <li>{@code f43_build_13_ghost_cab}: seen from the left side, a see-through cab with doors at
+ *   <li>{@code f43_build_13_ghost_cab}: seen from the left side, a see-through cab with no doors at
  *       the front end of the chassis. The three left wheels of the chassis are solid.
  *   <li>{@code f43_build_14_ghost_deck}: a solid cab, and behind it a see-through flat deck.
- *   <li>{@code f43_build_15_truck}: the finished blue-grey truck: cab, deck, the three left wheels
- *       on the stone, the exhaust stack behind the cab, no see-through part. The body hides the
- *       right wheels.
+ *   <li>{@code f115_build_truck_no_doors}: the truck of 15, but both door openings of the cab are
+ *       open: no door panel, no side window and no mirror on either side.
+ *   <li>{@code f115_build_truck_ghost_door}: seen from the left side, one see-through door with its
+ *       window frame and mirror in the left opening of the cab.
+ *   <li>{@code f43_build_15_truck}: the finished blue-grey truck: cab with two doors, deck, the
+ *       three left wheels on the stone, the exhaust stack behind the cab, no see-through part. The
+ *       body hides the right wheels.
  *   <li>{@code f43_build_16_truck_dyed}: as in {@code dye-truck.png} beside the page's picture: the
  *       cab and the deck are orange with darker patches of camouflage, and so are the cross beam
  *       under the deck, the bracket at the rear and the box behind the cab. Tyres, axles, glass,
@@ -196,6 +205,12 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         jeep.addWheel(1, 0.6, null);
 
         jeep.add(VehicleInit.SEATS.get(), new VehicleSpec.Point(-0.4, 1.4, 1.2), 5, null);
+        jeep.pictureFromFront("f115_build_jeep_no_doors");
+        VehicleSpec.Point door = new VehicleSpec.Point(-0.3, 1.1, 1.2);
+        Shot doorShot =
+                new Shot("f115_build_jeep_ghost_door", new VehicleSpec.Point(0.6, 4.6, 2.4));
+        jeep.addDoor(VehicleInit.JEEP_DOOR.get(), true, door, doorShot);
+        jeep.addDoor(VehicleInit.JEEP_DOOR.get(), false, door, null);
         jeep.checkFinished();
         jeep.pictureFromFront("f43_build_06_finished");
     }
@@ -212,7 +227,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
                                             .entityType()
                                             .create(level, EntitySpawnReason.COMMAND);
                             made.snapTo(-14, VehicleScene.GROUND_Y, 14, 0, 0);
-                            for (int bit : new int[] {2, 3, 4, 5}) {
+                            for (int bit : new int[] {2, 3, 4, 5, 6, 7}) {
                                 made.addPart(bit);
                             }
                             level.addFreshEntity(made);
@@ -245,7 +260,9 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         jeep.pictureFromFront("f43_build_08_open");
         jeep.clickWrench();
         jeep.checkRoof(1, "jeep_roll_bar.png");
-        scene.check(jeep.parts() == 0b11_1111, "The Wrench changed the parts: " + jeep.parts());
+        scene.check(
+                jeep.parts() == VehicleSpec.JEEP.allParts(),
+                "The Wrench changed the parts: " + jeep.parts());
     }
 
     private static void dyeJeep(VehicleWorkshop jeep) {
@@ -388,6 +405,12 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
                 "The see-through deck is not behind the cab, but at "
                         + VehicleWorkshop.mean(deck, 0));
         truck.add(VehicleInit.SEATS.get(), besideCab, 9, null);
+        truck.pictureFromFront("f115_build_truck_no_doors");
+        VehicleSpec.Point door = new VehicleSpec.Point(0.3, 1.6, 2.6);
+        Shot doorShot =
+                new Shot("f115_build_truck_ghost_door", new VehicleSpec.Point(1.6, 6.4, 3.2));
+        truck.addDoor(VehicleInit.TRUCK_DOOR.get(), true, door, doorShot);
+        truck.addDoor(VehicleInit.TRUCK_DOOR.get(), false, door, null);
         truck.checkFinished();
         truck.pictureFromFront("f43_build_15_truck");
     }

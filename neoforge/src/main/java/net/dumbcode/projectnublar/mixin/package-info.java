@@ -17,6 +17,9 @@
  * holds the wheel ({@code AvatarRendererMixin}, {@code LivingEntityRendererMixin}, {@code
  * HumanoidModelMixin}), and his upright figure in the inventory ({@code InventoryScreenMixin}).
  *
+ * <p>{@code LocalPlayerAimMixin} lets the crosshair find a park vehicle where it is drawn, on a
+ * slope and on a wheel, and {@code MinecraftAimMixin} sends the click there.
+ *
  * <p>{@code VehicleLightPacketMixin} keeps the light blocks of the server apart from those of the
  * headlights.
  */

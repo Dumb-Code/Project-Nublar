@@ -252,7 +252,7 @@ public final class VehicleStateGameTests {
         double[] leftAt = new double[1];
         helper.startSequence()
                 .thenIdle(2)
-                .thenExecuteFor(20, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecuteFor(40, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecute(() -> {
                     leftAt[0] = VehicleDriveGameTests.place(helper, jeep).x;
                     helper.assertTrue(leftAt[0] > 14.0, "he drove only to x " + leftAt[0]);
@@ -329,7 +329,7 @@ public final class VehicleStateGameTests {
                                 && (flags & VehicleEntity.DRIVER_BITS) == bits);
     }
 
-    private static void assertSees(
+    static void assertSees(
             GameTestHelper helper, VehicleTestRig.Connected observer, VehicleEntity vehicle) {
         helper.assertTrue(
                 observer.sent().stream()
@@ -358,7 +358,7 @@ public final class VehicleStateGameTests {
     }
 
     /** Checks the ids of all events of a vehicle that a player got, the oldest first. */
-    private static void assertEvents(
+    static void assertEvents(
             GameTestHelper helper,
             VehicleTestRig.Connected player,
             VehicleEntity vehicle,

@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
 /** The installed printer parts and the egg on the moving platform. Client render thread only. */
@@ -49,8 +50,8 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
         itemModelResolver = context.itemModelResolver();
     }
 
-    static int bodyColour(MachineDye dye, boolean darkTexture) {
-        return MachineDyeTint.bodyTint(dye.body(), darkTexture, UNLIT_SHADE);
+    static int bodyColour(@Nullable DyeColor dye, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(dye, darkTexture, UNLIT_SHADE);
     }
 
     static int windowColour(MachineDye dye) {
@@ -65,8 +66,8 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
 
     /** Darkens the body dye with the shell. */
     @Override
-    protected int tintColour(EggPrinterBlockEntity machine, boolean darkTexture) {
-        return bodyColour(machine.dye(), darkTexture);
+    protected int tintColour(DyeColor dye, boolean darkTexture) {
+        return bodyColour(dye, darkTexture);
     }
 
     /** Selects the clear parts of the three panes. */
@@ -84,13 +85,18 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     /** Changes the shade of lights that would blend into the dyed shell. */
     @Override
     protected List<Identifier> shadeOverlays(EggPrinterBlockEntity machine, boolean darkTexture) {
-        return EggPrinterShades.overlays(machine.dye().body(), darkTexture);
+        return EggPrinterShades.overlays(shellPaint(machine), darkTexture);
+    }
+
+    /** Returns the dye around the lights: that of the Body. Only a green lamp is on the base. */
+    private static @Nullable DyeColor shellPaint(EggPrinterBlockEntity machine) {
+        return machine.dye().body(EggPrinterMachine.BODY);
     }
 
     /** Gives every light one glow in the colour of its overlay. */
     @Override
     protected Identifier glowMask(EggPrinterBlockEntity machine) {
-        return EggPrinterShades.glowMask(machine.dye().body());
+        return EggPrinterShades.glowMask(shellPaint(machine));
     }
 
     @Override
@@ -99,9 +105,10 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     }
 
     @Override
-    protected void addHiddenBones(EggPrinterBlockEntity machine, Set<String> hidden) {
+    protected void addHiddenBones(
+            EggPrinterBlockEntity machine, int partsMask, Set<String> hidden) {
         hidden.add("Egg");
-        if ((machine.partsMask() & (1 << EggPrinterMachine.BODY)) == 0) {
+        if ((partsMask & (1 << EggPrinterMachine.BODY)) == 0) {
             hidden.add("Door");
         }
     }
@@ -119,7 +126,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
                 machine.isPowered(),
                 machine.eggShow(),
                 machine.clock(EggPrinterMachine.PRINT_TASK),
-                machine.dye().body(),
+                shellPaint(machine),
                 gameTime,
                 part);
     }

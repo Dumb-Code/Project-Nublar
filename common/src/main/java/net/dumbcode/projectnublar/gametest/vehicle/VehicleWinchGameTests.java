@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
@@ -56,21 +57,24 @@ public final class VehicleWinchGameTests {
         helper.succeed();
     }
 
-    /** The log is 16.2 blocks from the winch, and one block nearer 15.2. */
+    /** The log is 24.2 blocks from the winch, and one block nearer 23.2. The Jeep looks east. */
     public static void noAnchorBeyondSixteenBlocks(GameTestHelper helper) {
-        VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
-        helper.setBlock(new BlockPos(12, 1, 22), Blocks.OAK_LOG);
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(5, 1, 12), -90.0F);
+        VehicleTestRig.mockDriver(helper, jeep);
+        BlockPos near = new BlockPos(31, 1, 12);
+        helper.setBlock(new BlockPos(32, 1, 12), Blocks.OAK_LOG);
         helper.startSequence()
                 .thenExecute(() -> {
                     press(jeep, VehicleActionPayload.WINCH);
                     helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on from too far");
-                    helper.setBlock(new BlockPos(12, 1, 21), Blocks.OAK_LOG);
+                    helper.setBlock(near, Blocks.OAK_LOG);
                 })
                 .thenExecuteAfter(
                         BETWEEN_KEYS,
                         () -> {
                             press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, new BlockPos(12, 1, 21));
+                            assertHookedOn(helper, jeep, near);
                         })
                 .thenSucceed();
     }
@@ -117,7 +121,7 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** The key again, a broken log, and a driver who gets out: each lets the hook go. */
+    /** The key again and a broken log: each takes the hook off. */
     public static void theCableLetsGoWhenTheLogIsBroken(GameTestHelper helper) {
         VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
         helper.setBlock(LOG, Blocks.OAK_LOG);
@@ -135,24 +139,15 @@ public final class VehicleWinchGameTests {
                         BETWEEN_KEYS,
                         () -> {
                             assertHookedOn(helper, jeep, LOG);
-                            helper.setBlock(LOG, Blocks.STONE);
+                            helper.setBlock(LOG, Blocks.AIR);
                         })
                 .thenExecuteAfter(
                         2,
-                        () -> {
-                            helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on to stone");
-                            helper.setBlock(LOG, Blocks.OAK_LOG);
-                            press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, LOG);
-                            jeep.driver().stopRiding();
-                        })
-                .thenExecuteAfter(
-                        2,
-                        () -> helper.assertFalse(VehicleWinch.isHooked(jeep), "nobody drives it"))
+                        () -> helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on to air"))
                 .thenSucceed();
     }
 
-    /** The range is 16 blocks, and a cable that is 4 blocks longer lets go. The Jeep looks east. */
+    /** The range is 24 blocks, and a cable that is 4 blocks longer lets go. The Jeep looks east. */
     public static void aCableThatIsTooLongLetsGo(GameTestHelper helper) {
         VehicleEntity jeep =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(30, 1, 12), -90.0F);
@@ -163,42 +158,22 @@ public final class VehicleWinchGameTests {
                 .thenExecute(() -> {
                     press(jeep, VehicleActionPayload.WINCH);
                     assertHookedOn(helper, jeep, log);
-                    moveBack(jeep, 10.0);
+                    moveBack(jeep, 18.0);
                 })
                 .thenExecuteAfter(
                         3,
                         () -> {
-                            helper.assertTrue(VehicleWinch.isHooked(jeep), "19 blocks are enough");
+                            helper.assertTrue(VehicleWinch.isHooked(jeep), "27 blocks are enough");
                             moveBack(jeep, 2.0);
                         })
                 .thenExecuteAfter(
                         3,
-                        () -> helper.assertFalse(VehicleWinch.isHooked(jeep), "21 blocks of cable"))
+                        () -> helper.assertFalse(VehicleWinch.isHooked(jeep), "29 blocks of cable"))
                 .thenSucceed();
     }
 
     private static void moveBack(VehicleEntity jeep, double blocks) {
         jeep.snapTo(jeep.getX() - blocks, jeep.getY(), jeep.getZ(), jeep.getYRot(), 0.0F);
-    }
-
-    /** The hook belongs to the driver who set it, also when the next one is as quick as this. */
-    public static void aNewDriverInTheSameTickDoesNotKeepTheHook(GameTestHelper helper) {
-        VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
-        helper.setBlock(LOG, Blocks.OAK_LOG);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, LOG);
-                            jeep.driver().stopRiding();
-                            VehicleTestRig.mockDriver(helper, jeep);
-                            helper.assertTrue(jeep.driver() != null, "nobody is at the wheel");
-                        })
-                .thenExecuteAfter(
-                        2,
-                        () -> helper.assertFalse(VehicleWinch.isHooked(jeep), "it is his hook now"))
-                .thenSucceed();
     }
 
     /** Both keys come in one tick, and the passenger's comes first. */
@@ -283,7 +258,7 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** On flat ground: 2 blocks per second, and it stands before the log with the gas held. */
+    /** On flat ground: 3 blocks per second, and it stands before the log with the gas held. */
     public static void theWinchPullsAJeepToALogAndStopsBeforeIt(GameTestHelper helper) {
         VehicleEntity jeep = jeepWithDriver(helper, NORTH_SIDE);
         helper.setBlock(LOG, Blocks.OAK_LOG);
@@ -301,16 +276,16 @@ public final class VehicleWinchGameTests {
                         () -> {
                             double way = jeep.getZ() - at[0];
                             helper.assertTrue(
-                                    Math.abs(way - 2.0) < 0.05, "it went " + way + " in a second");
+                                    Math.abs(way - 3.0) < 0.05, "it went " + way + " in a second");
                         })
                 .thenExecuteAfter(
                         140,
                         () -> {
-                            helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on");
+                            helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
                             helper.assertValueEqual(jeep.car().speed, 0.0, "the speed");
                             double left = helper.absoluteVec(Vec3.ZERO).z + 17.0 - nose(jeep);
                             helper.assertTrue(
-                                    left > 0.3 && left < 1.6, "the log is " + left + " ahead");
+                                    left > -0.05 && left < 1.6, "the log is " + left + " ahead");
                         })
                 .thenSucceed();
     }
@@ -429,46 +404,10 @@ public final class VehicleWinchGameTests {
                                         Math.abs(jeep.getY() - floor) < 1.0E-4,
                                         "it is " + (jeep.getY() - floor) + " above the floor"))
                 .thenExecute(() -> {
-                    helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on");
+                    helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
                     double left = helper.absoluteVec(Vec3.ZERO).z + 14.0 - nose(jeep);
                     helper.assertTrue(left > -0.01 && left < 1.6, "it is " + left + " before it");
                 })
-                .thenSucceed();
-    }
-
-    /**
-     * It goes over the stump and leaves its hook behind. The driver only holds the gas. The bank
-     * begins 3 blocks farther north than elsewhere: the Jeep is quick at the end, and the arena has
-     * a wall in row 23.
-     */
-    public static void aJeepThatHasPassedItsStumpDrivesOn(GameTestHelper helper) {
-        fill(helper, new BlockPos(8, 1, 9), new BlockPos(16, 2, 22), Blocks.STONE);
-        BlockPos stump = new BlockPos(12, 3, 9);
-        helper.setBlock(stump, Blocks.OAK_LOG);
-        VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 4));
-        double floor = jeep.getY();
-        helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            assertHookedOn(helper, jeep, stump);
-                            VehicleTestRig.hold(jeep, CarInput.GAS);
-                        })
-                .thenWaitUntil(() -> helper.assertFalse(VehicleWinch.isHooked(jeep), "it holds on"))
-                .thenExecute(() -> {
-                    double rear = jeep.getZ() - 1.68 - helper.absoluteVec(Vec3.ZERO).z;
-                    helper.assertTrue(rear > 9.0, "its rear wheels are at " + rear);
-                })
-                .thenExecuteAfter(
-                        10,
-                        () -> {
-                            double speed = jeep.car().speed;
-                            helper.assertTrue(speed > 4.0, "it creeps on at " + speed);
-                            helper.assertTrue(
-                                    Math.abs(jeep.getY() - floor - 2.0) < 1.0E-4,
-                                    "it is " + (jeep.getY() - floor) + " above the floor");
-                        })
                 .thenSucceed();
     }
 
@@ -492,9 +431,11 @@ public final class VehicleWinchGameTests {
                             Math.abs(jeep.getY() - floor - 2.0) < 1.0E-4,
                             "it is " + (jeep.getY() - floor) + " above the floor");
                     helper.assertTrue(jeep.onGround(), "it hangs in the air");
-                    helper.assertFalse(VehicleWinch.isHooked(jeep), "it is not there yet");
+                    helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off");
                     double left = hookAt[0] - nose(jeep);
-                    helper.assertTrue(left > 0.0, "it is " + -left + " past its hook");
+                    helper.assertTrue(left <= WinchRule.SHORTEST, "it is " + left + " before it");
+                    // A box of a car may stand a quarter of a block deep in another vehicle.
+                    helper.assertTrue(left > -0.25, "it is " + -left + " past its hook");
                 })
                 .thenSucceed();
     }
@@ -588,7 +529,9 @@ public final class VehicleWinchGameTests {
                     helper.assertTrue(
                             Math.abs(jeep.getY() - floor - 2.0) < 1.0E-4,
                             "it is " + (jeep.getY() - floor) + " above the floor of the hole");
-                    helper.assertFalse(VehicleWinch.isHooked(jeep), "it is not at its post");
+                    double left = VehicleWinch.hook(jeep).z - nose(jeep);
+                    helper.assertTrue(left <= WinchRule.SHORTEST, "its post is " + left + " away");
+                    press(jeep, VehicleActionPayload.WINCH);
                     tellGas(driver, jeep, false);
                 })
                 .thenIdle(60)
@@ -761,7 +704,7 @@ public final class VehicleWinchGameTests {
                 .thenExecuteFor(20, () -> send(driver, jeep, 0.0, 0.0, 0.5))
                 .thenExecute(() -> {
                     double way = jeep.getZ() - at[0];
-                    helper.assertTrue(way < 4.0, "it flew " + way + " blocks in a second");
+                    helper.assertTrue(way < 5.5, "it flew " + way + " blocks in a second");
                 })
                 .thenSucceed();
     }

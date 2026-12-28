@@ -377,6 +377,19 @@ public class MachineBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
+    /**
+     * Returns true when a click of a player who does not sneak leaves this machine alone and goes
+     * on to a held item that starts a new build ({@link #useOnMaster}). Else the machine opens its
+     * menu, or names the part that it needs next.
+     *
+     * @param player      the player, with an item that starts a build in the hand that clicks
+     * @param masterState the master's block state
+     */
+    public boolean passesFirstPiece(Player player, BlockState masterState) {
+        return isPartItem(player.getMainHandItem())
+                || !isAssembled(masterState) && canPlaceNow(player.getOffhandItem(), masterState);
+    }
+
     private boolean isPartItem(ItemStack stack) {
         return stack.getItem() instanceof MachinePartItem item && item.machine() == this;
     }
@@ -515,8 +528,8 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Returns one item per placed part. The base carries the paint and the glass part carries
-     * the window colour. A loot query without the master gives plain parts.
+     * Returns one item per placed part. Each painted part carries its own paint and the glass part
+     * carries the window colour too. A loot query without the master gives plain parts.
      */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
@@ -539,9 +552,11 @@ public class MachineBlock extends BaseEntityBlock {
                 continue;
             }
             ItemStack stack = new ItemStack(items.get(part).get());
-            if (part == 0 && dye.body() != null) {
-                stack.set(MachinePartItem.BODY_DYE, dye.body());
-            } else if (part == this.definition.glassPart() && dye.glass() != null) {
+            // A null colour leaves the stack plain, so it stacks with the plain parts.
+            if (this.definition.parts().get(part).painted()) {
+                stack.set(MachinePartItem.BODY_DYE, dye.body(part));
+            }
+            if (part == this.definition.glassPart()) {
                 stack.set(MachinePartItem.GLASS_DYE, dye.glass());
             }
             drops.add(stack);
@@ -602,7 +617,7 @@ public class MachineBlock extends BaseEntityBlock {
      * @param newPartsMask the parts mask with the new part
      * @return true when the added space holds no such entity
      */
-    boolean isUnobstructed(Level level, BlockPos masterPos, BlockState masterState,
+    public boolean isUnobstructed(Level level, BlockPos masterPos, BlockState masterState,
             int newPartsMask) {
         Direction facing = masterState.getValue(FACING);
         // Cell 0's shape is the whole machine's shape, relative to the master cell.

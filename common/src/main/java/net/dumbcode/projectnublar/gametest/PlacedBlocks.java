@@ -7,11 +7,14 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 /**
  * The food and water that a GameTest places, which it takes away again at its end. The arenas stay
@@ -26,6 +29,9 @@ final class PlacedBlocks {
     private static final int REMOVE_FLAGS =
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
+    /** The fence blocks of a pen, one on the other. */
+    private static final int PEN_HEIGHT = 5;
+
     private final GameTestHelper helper;
 
     /** What was at each place before the test. */
@@ -36,16 +42,28 @@ final class PlacedBlocks {
         helper.runBeforeTestEnd(this::remove);
     }
 
-    /** A meat feeder with a stack of beef. */
+    /** A meat feeder with a stack of beef and its lid shut. */
     PlacedBlocks meatFeeder(BlockPos pos) {
+        return feeder(pos, Items.BEEF, false);
+    }
+
+    /** A meat feeder with a stack of this food and its lid open. */
+    PlacedBlocks openFeeder(BlockPos pos, Item food) {
+        return feeder(pos, food, true);
+    }
+
+    private PlacedBlocks feeder(BlockPos pos, Item food, boolean isOpen) {
         set(pos, BlockInit.CARNIVORE_FEEDER_ONE.get());
         guarded(
                         () -> {
                             DinosaurFeederBlockEntity feeder =
                                     helper.getBlockEntity(pos, DinosaurFeederBlockEntity.class);
                             helper.assertTrue(
-                                    feeder.fill(new ItemStack(Items.BEEF, 64)),
-                                    "the feeder took no beef");
+                                    feeder.fill(new ItemStack(food, 64)),
+                                    "the feeder took no " + food);
+                            if (isOpen) {
+                                feeder.dispenseFood();
+                            }
                         })
                 .run();
         return this;
@@ -77,9 +95,66 @@ final class PlacedBlocks {
         return this;
     }
 
+    /** A closed pen of oak fences round a place, higher than any animal jumps. */
+    PlacedBlocks fencePen(BlockPos middle, int radius) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        middle.offset(-radius, 0, -radius),
+                        middle.offset(radius, PEN_HEIGHT - 1, radius))) {
+            int fromMiddle =
+                    Math.max(
+                            Math.abs(pos.getX() - middle.getX()),
+                            Math.abs(pos.getZ() - middle.getZ()));
+            if (fromMiddle == radius) {
+                set(pos, Blocks.OAK_FENCE);
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Stone in place of the grass blocks of the whole floor, also below the walls. A plant eater
+     * finds no food on it.
+     */
+    PlacedBlocks stoneFloor() {
+        return floor(Blocks.STONE);
+    }
+
+    /** One block in place of the whole floor. */
+    PlacedBlocks floor(Block block) {
+        AABB arena = helper.getRelativeBounds();
+        int floorY = BabyGameTests.FLOOR_Y - 1;
+        return fill(
+                new BlockPos(0, floorY, 0),
+                BlockPos.containing(arena.maxX - 1, floorY, arena.maxZ - 1),
+                block);
+    }
+
+    /** A box of one block. */
+    PlacedBlocks fill(BlockPos from, BlockPos to, Block block) {
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            set(pos, block);
+        }
+        return this;
+    }
+
+    /** A box of oak leaves that stay with no log near them. */
+    PlacedBlocks leaves(BlockPos from, BlockPos to) {
+        BlockState leaves =
+                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            set(pos, leaves);
+        }
+        return this;
+    }
+
     private void set(BlockPos pos, Block block) {
+        set(pos, block.defaultBlockState());
+    }
+
+    private void set(BlockPos pos, BlockState state) {
         before.putIfAbsent(pos.immutable(), helper.getBlockState(pos));
-        helper.setBlock(pos, block);
+        helper.setBlock(pos, state);
     }
 
     /** Puts back what was there. Again it does nothing. */

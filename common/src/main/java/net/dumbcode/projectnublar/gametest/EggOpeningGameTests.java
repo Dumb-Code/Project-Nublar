@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -35,6 +37,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -49,8 +52,11 @@ public final class EggOpeningGameTests {
     private static final double PLAYER_DISTANCE = 2;
     private static final double NEIGHBOUR_BLOCKS = 0.3;
 
-    /** The block into which the hatchling crawls when the top of its egg points to the north. */
-    private static final BlockPos EXIT = GenomeGameTests.ANIMAL_POS.north();
+    /** The block beside the egg to which the top of a lying one points. */
+    private static final BlockPos AHEAD = GenomeGameTests.ANIMAL_POS.west();
+
+    /** From a wall to the middle of a lying Velociraptor egg that touches it, and a bit more. */
+    private static final double PUSHED_BLOCKS = 0.35;
 
     /** The heading of the lying eggs, which a spawn packet keeps exactly, and their roll. */
     private static final float WEST_YAW = Direction.getYRot(Direction.WEST);
@@ -183,10 +189,10 @@ public final class EggOpeningGameTests {
         assertNoShell(helper);
 
         PlacedEggEntity blocked = EggTestSupport.placeWithOutcome(helper, egg(), true);
-        helper.setBlock(EXIT, Blocks.STONE);
+        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.STONE);
         helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
         assertNoShell(helper);
-        helper.setBlock(EXIT, Blocks.AIR);
+        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.AIR);
         helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.HATCHED, "clear hatch");
         onlyShell(helper);
         helper.succeed();
@@ -438,7 +444,12 @@ public final class EggOpeningGameTests {
         Vector3f start = baby.eggClimbPose(0).getTranslation(new Vector3f());
         helper.assertTrue(
                 Math.abs(ahead.x + start.x) < 0.2 && start.y > 0, "start of the crawl " + start);
-        helper.runAfterDelay(EggOpening.OPEN_TICKS - 1, () -> checkCrawlEnd(helper, baby, exit));
+        helper.runAfterDelay(
+                EggOpening.OPEN_TICKS - 1,
+                () -> {
+                    checkCrawlEnd(helper, baby, exit);
+                    helper.succeed();
+                });
     }
 
     private static void checkCrawlEnd(GameTestHelper helper, Dinosaur baby, Vec3 exit) {
@@ -448,7 +459,6 @@ public final class EggOpeningGameTests {
         Vector3f left = baby.eggClimbPose(0.99F).getTranslation(new Vector3f());
         GenomeGameTests.assertNear(helper, left.length(), 0, "rest of the crawl");
         helper.assertTrue(baby.eggClimbPose(1) == null, "the crawl did not end");
-        helper.succeed();
     }
 
     /** The way hangs on the id of the egg, which is in its save. */
@@ -465,21 +475,85 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
-    /** A block ahead of the egg leaves room for the egg and not for the baby's last step. */
-    public static void aBabyWithNoRoomAtItsEndPlaceWaits(GameTestHelper helper) {
-        BlockPos ahead = GenomeGameTests.ANIMAL_POS.west();
-        for (LyingEgg.Opening way : LyingEgg.Opening.values()) {
-            PlacedEggEntity egg = lyingEgg(helper, middle(helper), way);
-            helper.setBlock(ahead, Blocks.STONE);
-            helper.assertTrue(helper.getLevel().noCollision(egg), "the block cuts the egg");
-            helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, way + " blocked");
-            helper.assertTrue(egg.isAlive(), "the blocked egg is gone");
-            assertNoShell(helper);
+    /** An egg that an animal pushed against a wall opens there. Its baby stops at the wall. */
+    public static void aLyingEggHatchesAtAWall(GameTestHelper helper) {
+        helper.setBlock(AHEAD, Blocks.STONE);
+        checkShortWays(
+                helper, List.of(middle(helper).add(-0.5 + PUSHED_BLOCKS, 0, 0)), PUSHED_BLOCKS);
+    }
 
-            helper.setBlock(ahead, Blocks.AIR);
-            shellOf(helper, egg).discard();
+    /** In a hole of one block the baby has the floor of the hole for its crawl. */
+    public static void aLyingEggHatchesInAHoleOfOneBlock(GameTestHelper helper) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(GenomeGameTests.ANIMAL_POS.relative(side), Blocks.STONE);
         }
-        helper.succeed();
+        checkShortWays(helper, List.of(middle(helper)), 0.5);
+    }
+
+    /** With its egg against a fence or a pane, the end of the free way is on the other side. */
+    public static void aBabyStaysOnItsSideOfAFenceAndAPane(GameTestHelper helper) {
+        helper.setBlock(AHEAD, Blocks.OAK_FENCE);
+        helper.setBlock(
+                AHEAD.south(ROW_BLOCKS),
+                Blocks.GLASS_PANE
+                        .defaultBlockState()
+                        .setValue(CrossCollisionBlock.NORTH, true)
+                        .setValue(CrossCollisionBlock.SOUTH, true));
+        // The post of the fence is 4 pixels thick and the pane 2.
+        Vec3 fence = middle(helper).add(-1 + 2.0 / 16, 0, 0);
+        Vec3 pane = middle(helper).add(-1 + 1.0 / 16, 0, ROW_BLOCKS);
+        checkShortWays(
+                helper,
+                List.of(fence.add(PUSHED_BLOCKS, 0, 0), pane.add(PUSHED_BLOCKS, 0, 0)),
+                PUSHED_BLOCKS);
+    }
+
+    /** One egg lies on a block, the other beside a path, which is a pixel lower. No baby falls. */
+    public static void aBabyStopsAtAnEdgeAndAtALowerStep(GameTestHelper helper) {
+        BlockPos second = GenomeGameTests.ANIMAL_POS.south(ROW_BLOCKS);
+        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.STONE);
+        helper.setBlock(second, Blocks.STONE);
+        helper.setBlock(second.west(), Blocks.DIRT_PATH);
+        Vec3 top = middle(helper).add(0, 1, 0);
+        checkShortWays(helper, List.of(top, top.add(0, 0, ROW_BLOCKS)), 0.5);
+    }
+
+    /** The baby takes no step up, not even one of a pixel. */
+    public static void aBabyStopsAtACarpet(GameTestHelper helper) {
+        helper.setBlock(AHEAD, Blocks.MOSS_CARPET);
+        checkShortWays(helper, List.of(middle(helper)), 0.5);
+    }
+
+    /**
+     * Opens an egg of each way at each place. The babies crawl as far as the way is free and flat
+     * and stand there when they are out.
+     *
+     * @param end how far ahead of each egg that way ends, in blocks
+     */
+    private static void checkShortWays(GameTestHelper helper, List<Vec3> places, double end) {
+        Map<Dinosaur, Vec3> babies = new HashMap<>();
+        for (Vec3 place : places) {
+            for (LyingEgg.Opening way : LyingEgg.Opening.values()) {
+                PlacedEggEntity egg = lyingEgg(helper, place, way);
+                helper.assertTrue(helper.getLevel().noCollision(egg), "a block cuts the egg");
+                Dinosaur baby = EggTestSupport.hatch(helper, egg);
+                Vec3 ahead = baby.position().subtract(place);
+                helper.assertTrue(
+                        -ahead.x > end - 0.1 && -ahead.x < end + baby.getBbWidth() / 2,
+                        "way of the baby " + ahead + " to " + end);
+                GenomeGameTests.assertNear(helper, ahead.y, 0, "height of the baby");
+                helper.assertTrue(
+                        helper.getLevel().noCollision(baby, baby.bodyBoxInWorld()),
+                        "the baby is in a block");
+                babies.put(baby, baby.position());
+            }
+        }
+        helper.runAfterDelay(
+                EggOpening.OPEN_TICKS - 1,
+                () -> {
+                    babies.forEach((baby, exit) -> checkCrawlEnd(helper, baby, exit));
+                    helper.succeed();
+                });
     }
 
     /** An egg that nothing touched opens upright round its baby. */

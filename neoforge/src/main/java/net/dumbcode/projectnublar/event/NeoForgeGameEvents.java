@@ -185,6 +185,20 @@ public final class NeoForgeGameEvents {
         }
     }
 
+    /**
+     * Gives a click on a block to the winch hook that the player carries (see {@link
+     * VehicleHooks#useBlock}).
+     *
+     * @param event the player's right click on a block
+     */
+    @SubscribeEvent
+    public static void useWinchHook(PlayerInteractEvent.RightClickBlock event) {
+        if (VehicleHooks.useBlock(event.getEntity(), event.getHitVec())) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+        }
+    }
+
     /** Routes a permitted server-side pickup through pouches before normal inventory insertion. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void collectFossils(ItemEntityPickupEvent.Pre event) {

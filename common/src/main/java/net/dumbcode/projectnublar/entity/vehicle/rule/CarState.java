@@ -173,6 +173,12 @@ public final class CarState {
     /** Whether the car is so deep in water that it sinks slowly and has no flight. */
     public boolean deepWater;
 
+    /**
+     * The share of the brake that the ground leaves; below 1 the car is on ice. The caller sets it
+     * before each step, as {@code GroundKind.Factors} has it.
+     */
+    public double brakeGrip = 1.0;
+
     /** Whether the brake or the handbrake slowed the car in the last step. */
     public boolean braking;
 
@@ -265,6 +271,7 @@ public final class CarState {
         unheldTicks = other.unheldTicks;
         landingSpeed = other.landingSpeed;
         deepWater = other.deepWater;
+        brakeGrip = other.brakeGrip;
         braking = other.braking;
         hardBrake = other.hardBrake;
         wheelsLocked = other.wheelsLocked;

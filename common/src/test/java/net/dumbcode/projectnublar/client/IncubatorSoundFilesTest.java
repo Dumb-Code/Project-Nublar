@@ -8,11 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import net.dumbcode.projectnublar.RepositoryFiles;
@@ -35,22 +38,43 @@ final class IncubatorSoundFilesTest {
                     new Event(IncubatorSounds.EGG_PLACED_ID, "egg_placed", "Egg placed"),
                     new Event(IncubatorSounds.EGG_DONE_ID, "egg_done", "Egg is ready"),
                     new Event(IncubatorSounds.EGG_DIES_ID, "egg_dies", "Egg dies"),
-                    new Event(IncubatorSounds.ARM_MOVE_ID, "arm_move", "Incubator arm moves"),
+                    new Event(IncubatorSounds.ARM_SWING_ID, "arm_swing", "Incubator arm swings"),
+                    new Event(IncubatorSounds.ARM_REACH_ID, "arm_reach", "Incubator arm reaches"),
+                    new Event(IncubatorSounds.ARM_GRIP_ID, "arm_grip", "Incubator claw moves"),
+                    new Event(IncubatorSounds.ARM_TURN_ID, "arm_turn", "Incubator arm turns egg"),
                     new Event(IncubatorSounds.LID_OPEN_ID, "lid_open", "Incubator lid opens"),
                     new Event(IncubatorSounds.LID_CLOSE_ID, "lid_close", "Incubator lid closes"),
                     new Event(
                             IncubatorSounds.POWER_DOWN_ID, "power_down", "Incubator powers down"));
 
-    /** An event with the name that its entry, its subtitle key and its files have. */
+    /**
+     * The ticks from each event of the arm to the next sound of the arm, where they are fewest: the
+     * swing to the reach, the fold to the swing back, the grip to the turn, the turn to the
+     * release.
+     */
+    private static final Map<String, Integer> ARM_GAP_TICKS =
+            Map.of("arm_swing", 35, "arm_reach", 20, "arm_grip", 10, "arm_turn", 50);
+
+    private static final int TICKS_PER_SECOND = 20;
+
+    /** An event with the name that its entry and its subtitle key have. */
     private record Event(Identifier id, String name, String subtitle) {
-        /** Returns the names of the event's sound files: only the hum has two. */
+        /**
+         * Returns the names of the event's sound files. The hum has two. The swing of the arm has
+         * the one file of the arm, and the other three moves have none until the lead picks them.
+         */
         List<String> files() {
-            return name.equals("hum") ? List.of("hum_1", "hum_2") : List.of(name);
+            return switch (name) {
+                case "hum" -> List.of("hum_1", "hum_2");
+                case "arm_swing" -> List.of("arm_move");
+                case "arm_reach", "arm_grip", "arm_turn" -> List.of();
+                default -> List.of(name);
+            };
         }
     }
 
     @Test
-    void eachOfTheNineEventsHasItsOwnEntry() throws IOException {
+    void eachOfTheTwelveEventsHasItsOwnEntry() throws IOException {
         var sounds = read(ASSETS.resolve("sounds.json"));
         var lang = read(LANG);
         Set<String> expected = new TreeSet<>();
@@ -68,11 +92,11 @@ final class IncubatorSoundFilesTest {
         }
         Set<String> entries = new TreeSet<>(sounds.keySet());
         entries.removeIf(key -> !key.startsWith(PREFIX));
-        assertEquals(9, entries.size());
+        assertEquals(12, entries.size());
         assertEquals(expected, entries);
     }
 
-    /** Each entry lists the files of its own name, so none is empty and none shares a file. */
+    /** Each entry lists the files of its event and no other. */
     @Test
     void eachEntryNamesFilesThatExist() throws IOException {
         var sounds = read(ASSETS.resolve("sounds.json"));
@@ -113,6 +137,33 @@ final class IncubatorSoundFilesTest {
                 assertEquals(1, Byte.toUnsignedInt(bytes[channels]), name);
             }
         }
+    }
+
+    /** No sound of the arm plays into the next one. */
+    @Test
+    void aTemporaryFileFitsTheShortestUseOfItsEvent() throws IOException {
+        for (Event event : EVENTS) {
+            Integer gapTicks = ARM_GAP_TICKS.get(event.name());
+            if (gapTicks == null) {
+                continue;
+            }
+            for (String name : event.files()) {
+                double ticks = seconds(soundFile(name)) * TICKS_PER_SECOND;
+                assertTrue(ticks > 0 && ticks <= gapTicks, name + " has " + ticks + " ticks");
+            }
+        }
+    }
+
+    /** Reads the length from the sample rate and from the sample count of the last Ogg page. */
+    private static double seconds(Path file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        String text = new String(bytes, StandardCharsets.ISO_8859_1);
+        var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        // The rate follows the header's name, the version and the channels.
+        int sampleRate = buffer.getInt(text.indexOf("\u0001vorbis") + 12);
+        // The count follows the page's name, the version and the type.
+        long samples = buffer.getLong(text.lastIndexOf("OggS") + 6);
+        return (double) samples / sampleRate;
     }
 
     @Test

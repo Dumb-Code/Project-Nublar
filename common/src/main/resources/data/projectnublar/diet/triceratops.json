@@ -2,6 +2,13 @@
   "valid_food_items": {
     "item.minecraft.wheat": 10.0,
     "item.minecraft.apple": 10.0
+    },
+  "food_blocks": [
+    {
+      "_basis": "F1.15, start values for the playtest. It grazes low plants (feature specs). points: of a bar of 67, so three plants take it from 74 % to above 90 %. reach_blocks: from the ground to 1.5 blocks above the feet of an adult.",
+      "tag": "projectnublar:diet/triceratops",
+      "points": 4.0,
+      "reach_blocks": [0.0, 1.5]
     }
-
+  ]
 }

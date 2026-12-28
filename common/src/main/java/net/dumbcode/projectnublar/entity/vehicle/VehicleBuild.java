@@ -75,7 +75,7 @@ public final class VehicleBuild {
                         vehicle.getYRot());
     }
 
-    /** Returns the item of a part. All wheels are the same item. */
+    /** Returns the item of a part. All wheels are the same item, and so are the two doors. */
     static Item partItem(VehicleKind kind, int bit) {
         VehicleSpec spec = kind.spec();
         if (bit == VehicleSpec.BODY) {
@@ -83,6 +83,12 @@ public final class VehicleBuild {
         }
         if (bit == spec.seatsBit()) {
             return VehicleInit.SEATS.get();
+        }
+        if (bit == spec.doorBit(true) || bit == spec.doorBit(false)) {
+            return switch (kind) {
+                case JEEP -> VehicleInit.JEEP_DOOR.get();
+                case TRUCK -> VehicleInit.TRUCK_DOOR.get();
+            };
         }
         if (bit == spec.cabBit()) {
             return VehicleInit.TRUCK_CAB.get();

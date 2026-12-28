@@ -3,10 +3,13 @@ package net.dumbcode.projectnublar.incubator.rule;
 import static net.dumbcode.projectnublar.incubator.rule.ArmGeometry.CARRY_Y;
 import static net.dumbcode.projectnublar.incubator.rule.ArmGeometry.CLEAR_PX;
 import static net.dumbcode.projectnublar.incubator.rule.ArmGeometry.PITCH_MAX;
+import static net.dumbcode.projectnublar.incubator.rule.ArmGeometry.PITCH_MIN;
+import static net.dumbcode.projectnublar.incubator.rule.ArmGeometry.YAW_OFFSET_MAX;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.DoubleSupplier;
 import net.dumbcode.projectnublar.incubator.rule.ArmSolver.LyingEgg;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,14 +18,28 @@ import org.jetbrains.annotations.Nullable;
  * thread has its own work space, so the server and the screen can ask at the same time.
  *
  * <p>An array of eggs holds the eggs of the bed in its first {@code count} places, with no gap and
- * with nine eggs at most.
+ * with {@link #MOST_EGGS} at most.
  */
 public final class ArmClearance {
-    /** The random directions that the server tries before the fixed scan. */
+    /**
+     * The random directions that the server tries for an egg that the player or the arm lays down.
+     */
     public static final int RANDOM_TRIES = 24;
 
     /** The directions of the fixed scan. */
     public static final int SCAN_DIRECTIONS = 108;
+
+    /** The steps of the longest way to a new direction: 120 degrees of yaw and 55 of pitch. */
+    private static final int MOST_WAY_SPOTS = 9;
+
+    /** The eggs of a full bed, with each spot on the way of the one that the arm turns. */
+    public static final int MOST_EGGS = IncubatorRules.EGG_PLACES - 1 + MOST_WAY_SPOTS;
+
+    /** The cosine of the smallest angle between the old and the new direction: 20 degrees. */
+    private static final double LEAST_TURN_COSINE = Math.cos(Math.toRadians(20));
+
+    /** The quarter turns after which the fingers open as the fit rule tests them. */
+    private static final int HALF_TURN = 2;
 
     /** The cubes of the arm that {@link #placeArm} places. */
     static final int ARM_CUBES = 9;
@@ -189,6 +206,40 @@ public final class ArmClearance {
     }
 
     /**
+     * Returns a turn with the end that random draws give it: a new direction of the egg, or the old
+     * one when no try fits, and one, two or three quarter turns about its long axis. After an odd
+     * number of them the fingers open level. Where that has no room, the egg gets half a turn.
+     *
+     * @param turn the turn of the egg
+     * @param egg where the egg lies
+     * @param others the other eggs of the bed
+     * @param draws gives random numbers from 0 to 1: one for the pitch and one for the yaw of each
+     *     try, then one for the quarter turns
+     */
+    public static ArmEvent withDrawnEnd(
+            ArmEvent turn, EggSpot egg, EggSpot[] others, int count, DoubleSupplier draws) {
+        WorkSpace work = WORK_SPACES.get();
+        work.placeBed(others, count, EGG_TURNS);
+        EggSpot next = null;
+        for (int i = 0; i < RANDOM_TRIES && next == null; i++) {
+            EggSpot tried = drawDirection(egg, draws);
+            next = work.turnFits(egg, tried, others, count) ? tried : null;
+        }
+        int quarterTurns = 1 + (int) (3 * draws.getAsDouble());
+        work.asked.set(next == null ? egg : next);
+        if (quarterTurns != HALF_TURN && !work.canOpenLevel(others, count)) {
+            quarterTurns = HALF_TURN;
+        }
+        return turn.endingAt(next, quarterTurns);
+    }
+
+    private static EggSpot drawDirection(EggSpot egg, DoubleSupplier draws) {
+        double pitch = PITCH_MIN + draws.getAsDouble() * (PITCH_MAX - PITCH_MIN);
+        double yawOffset = (2 * draws.getAsDouble() - 1) * YAW_OFFSET_MAX;
+        return EggSpot.of(egg.x(), egg.z(), (float) pitch, (float) yawOffset, egg.shape());
+    }
+
+    /**
      * Returns whether a solved pose of the arm cuts neither the machine nor an egg. A pose that
      * only comes closer than the room of the fit rule is clear.
      *
@@ -220,9 +271,7 @@ public final class ArmClearance {
      */
     private static void setFitPose(LyingEgg egg, int pose, ArmFrame out) {
         ArmSolver.setGrip(egg, out);
-        if (pose < OPEN_POSES) {
-            out.claw = ArmTimeline.CLAW_OPEN;
-        }
+        out.claw = pose < OPEN_POSES ? ArmTimeline.CLAW_OPEN : EggShapes.fitDegrees(egg.shape);
         if (pose < 6) {
             int quarters = 3 - pose / 2;
             out.y = CARRY_Y + (out.y - CARRY_Y) * quarters / 4;
@@ -682,10 +731,10 @@ public final class ArmClearance {
         private final Boxes egg = new Boxes(EGG_TURNS * EGG_BOXES);
 
         /** The eggs of the bed, each at rest and at each turn. */
-        private final Boxes bed = new Boxes(IncubatorRules.EGG_PLACES * EGG_TURNS * EGG_BOXES);
+        private final Boxes bed = new Boxes(MOST_EGGS * EGG_TURNS * EGG_BOXES);
 
         /** The arm at each egg of the bed, placed when the first question needs it. */
-        private final Boxes bedArms = new Boxes(IncubatorRules.EGG_PLACES * FIT_POSES * ARM_CUBES);
+        private final Boxes bedArms = new Boxes(MOST_EGGS * FIT_POSES * ARM_CUBES);
 
         private boolean bedArmsPlaced;
 
@@ -706,6 +755,41 @@ public final class ArmClearance {
             return eggFits(others, count)
                     && armFits(others, count, clearPx)
                     && clearOfBedArms(others, count, clearPx);
+        }
+
+        /**
+         * Returns whether the arm can swing an egg to a new direction beside the placed bed: the
+         * new one fits, it is no small turn, and the egg and the arm are clear on the whole way.
+         */
+        private boolean turnFits(EggSpot from, EggSpot to, EggSpot[] others, int count) {
+            double cosine =
+                    from.dirX() * to.dirX() + from.dirY() * to.dirY() + from.dirZ() * to.dirZ();
+            asked.set(to);
+            if (cosine > LEAST_TURN_COSINE || !fits(others, count, CLEAR_PX)) {
+                return false;
+            }
+            HandPose grip = ArmSolver.grip(from);
+            int steps = ArmSolver.stepsBetween(grip, to);
+            for (int step = 1; step < steps; step++) {
+                asked.set(ArmSolver.between(grip, to, (double) step / steps));
+                if (!eggFits(others, count) || !armFits(others, count, CLEAR_PX)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Returns whether the claw has room to let go of the asked egg with its fingers level. The
+         * fit rule tests an open claw at an egg only with one finger above the other.
+         */
+        private boolean canOpenLevel(EggSpot[] others, int count) {
+            ArmSolver.setGrip(asked, frame);
+            frame.claw = ArmTimeline.CLAW_OPEN;
+            ArmSolver.solve(frame);
+            placeArm(frame, arm, 0);
+            placeLid(LidLift.LIFT_PX, lid);
+            return armClear(others, count, NO_EGG, CLEAR_PX);
         }
 
         private boolean eggFits(EggSpot[] others, int count) {

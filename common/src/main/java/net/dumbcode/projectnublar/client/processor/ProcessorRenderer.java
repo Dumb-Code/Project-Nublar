@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 
 /**
  * Renders the placed Processor parts and installed tank tiers, including while idle. The glow mask
@@ -49,8 +50,8 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
 
     /** Darkens the dye with the housing when the power goes out. */
     @Override
-    protected int tintColour(ProcessorBlockEntity machine, boolean darkTexture) {
-        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
+    protected int tintColour(DyeColor dye, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(dye, darkTexture, UNLIT_SHADE);
     }
 
     @Override
@@ -97,7 +98,7 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
     }
 
     @Override
-    protected void addHiddenBones(ProcessorBlockEntity machine, Set<String> hidden) {
+    protected void addHiddenBones(ProcessorBlockEntity machine, int partsMask, Set<String> hidden) {
         hidden.addAll(hiddenTankBones(machine.tier(ProcessorMachine.TANK_UPGRADE)));
     }
 

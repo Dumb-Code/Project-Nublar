@@ -488,7 +488,7 @@ class CarModelAirTest {
         // On the bottom it crawls: the gas works again, up to the same speed.
         car.standing = true;
         car.speed = 0.0;
-        for (int tick = 0; tick < 100; tick++) {
+        for (int tick = 0; tick < 200; tick++) {
             CarModel.step(car, GAS, VehicleHandling.JEEP_START, WHEELBASE, share, 1.0, false);
         }
         assertEquals(4.3, car.speed, 0.02);

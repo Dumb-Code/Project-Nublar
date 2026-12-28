@@ -26,7 +26,7 @@ public final class ArmFrame {
     /** The turn of the claw about its long axis in degrees; at 0 the fingers are level. */
     public float roll;
 
-    /** The opening of each finger in degrees; at 0 the claw is closed. */
+    /** The opening of each finger in degrees; at 0 it is straight, and below 0 it leans in. */
     public float claw;
 
     /** The turn of the arm about its upright axis in degrees: 0 at rest, 90 toward the nest. */

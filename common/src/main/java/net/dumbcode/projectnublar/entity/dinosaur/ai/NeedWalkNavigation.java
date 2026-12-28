@@ -17,6 +17,15 @@ public interface NeedWalkNavigation {
      */
     void needWalkGoal(BlockPos spot);
 
+    /** Returns whether the animal goes along a path now on a walk whose goal was named here. */
+    boolean isOnNeedWalk();
+
+    /** Returns {@link #isOnNeedWalk()} of an animal; false for one with another navigation. */
+    static boolean isOnNeedWalk(Mob animal) {
+        return animal.getNavigation() instanceof NeedWalkNavigation navigation
+                && navigation.isOnNeedWalk();
+    }
+
     /** Names the goal to the navigation of an animal, if it is one of these. */
     static void name(Mob animal, BlockPos spot) {
         if (animal.getNavigation() instanceof NeedWalkNavigation navigation) {

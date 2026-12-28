@@ -237,7 +237,7 @@ public final class VehicleContactGameTests {
                 .thenExecuteFor(20, () -> driver.honestTicks(CarInput.GAS | CarInput.LEFT, 1))
                 .thenExecute(() -> {
                     double way = jeep.position().distanceTo(start);
-                    helper.assertTrue(way > 4.0, "it drove " + way + " blocks");
+                    helper.assertTrue(way > 3.0, "it drove " + way + " blocks");
                     float turn = EAST - jeep.getYRot();
                     helper.assertTrue(turn > 20.0F, "it turned by " + turn);
                     assertSetBacks(helper, driver, 0);

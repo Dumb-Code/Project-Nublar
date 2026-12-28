@@ -14,7 +14,7 @@ import net.minecraft.world.entity.Entity;
  * <ul>
  *   <li>With its own lights on it is always as bright as the brightest of those light blocks.
  *   <li>With its lights off it gets just as bright when it drives through the light of another
- *       vehicle, and stays so for a second after that.
+ *       vehicle, however slowly, and stays so for a second after that.
  *   <li>When it stands with its lights off, the headlights of another vehicle do not count for it.
  *   <li>Its riders, their hands and the items in them are as bright as the vehicle.
  * </ul>
@@ -90,12 +90,19 @@ public final class BodyLight {
          * @param field the headlights
          * @param vehicleId the entity id of the vehicle
          * @param tick the ticks that the vehicle has lived
+         * @param way how far it moves in this tick, in blocks
          * @param place the block at its eyes
          * @param found the block light in it
          */
-        int onBody(HeadlightField field, int vehicleId, int tick, BlockPos place, int found) {
-            int mostFromCells = field.strongestAt(place);
-            boolean isFromCells = mostFromCells > 0 && found <= mostFromCells;
+        int onBody(
+                HeadlightField field,
+                int vehicleId,
+                int tick,
+                double way,
+                BlockPos place,
+                int found) {
+            // Behind a wall nothing is found, however near the light blocks are.
+            boolean isFromCells = found > 0 && found <= field.strongestAt(place);
             int blocks = probe == NOWHERE ? 0 : LightCells.blocksBetween(place, probe);
             withoutCells =
                     isFromCells && probe != NOWHERE
@@ -104,7 +111,9 @@ public final class BodyLight {
             probe = place.asLong();
 
             boolean hasLights = field.hasLights(vehicleId);
-            if (isFromCells && blocks > 0 && !hasLights) {
+            // A slow vehicle needs more than a second for a block. It has to keep the light too.
+            boolean drives = blocks > 0 || way > 0.0 && tick < beamEnd;
+            if (isFromCells && drives && !hasLights) {
                 beamEnd = tick + BEAM_TICKS;
             }
             drawn =

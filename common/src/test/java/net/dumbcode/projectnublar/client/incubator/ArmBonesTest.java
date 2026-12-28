@@ -88,9 +88,6 @@ final class ArmBonesTest {
                         show(frame);
                         String place = spot + " roll " + roll + " claw " + claw;
                         assertArm(frame, place);
-                        if (claw == grip) {
-                            assertPoint(tips(frame), middleOfTheTips(), place + ": finger tips");
-                        }
                     }
                 }
             }

@@ -2328,7 +2328,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Returns true when the tag, or a compound or a list of compounds in it, holds the key. */
-    private static boolean holdsKey(Tag tag, String key) {
+    static boolean holdsKey(Tag tag, String key) {
         if (tag instanceof CompoundTag compound) {
             if (compound.contains(key)) {
                 return true;

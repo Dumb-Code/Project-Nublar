@@ -130,6 +130,7 @@ public final class VehicleSectionGameTests {
         VehicleEntity jeep =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(5, 1, 12), 0.0F);
         assertBottoms(helper, jeep, 0.5, 0.5);
+        VehicleBuildGameTests.takeDoorsOff(jeep);
         jeep.removeLastPart();
         assertBottoms(helper, jeep, 0.5, 0.5);
         jeep.removeLastPart();
@@ -141,7 +142,7 @@ public final class VehicleSectionGameTests {
         VehicleEntity truck =
                 VehicleTestRig.built(helper, VehicleKind.TRUCK, new BlockPos(17, 1, 14), 0.0F);
         assertBottoms(helper, truck, 0.4, 0.9);
-        for (int part = 9; part >= 7; part--) {
+        for (int part = 11; part >= 7; part--) {
             truck.removeLastPart();
         }
         assertBottoms(helper, truck, 0.4, 0.9);
@@ -162,7 +163,7 @@ public final class VehicleSectionGameTests {
         VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
         Entity chicken = helper.spawnWithNoFreeWill(EntityTypes.CHICKEN, TRUCK_PLACE.north(4));
         helper.assertValueEqual(touching(truck, chicken), 0, "sections in the chicken");
-        for (int part = 9; part >= 6; part--) {
+        for (int part = 11; part >= 6; part--) {
             truck.removeLastPart();
         }
         helper.assertTrue(touching(truck, chicken) > 0, "the chicken still has room");

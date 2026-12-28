@@ -1,6 +1,11 @@
-"""Build the four item masks and three item overlays. Check the lead's 51 pictures.
+"""Build the item masks and item overlays of the lab machines' painted parts. Check the lead's 51
+pictures.
 
-Run python -B tools/machine-looks/make_item_dye.py from the repository root.
+Run python -B tools/machine-looks/make_item_dye.py from the repository root. The overlays of the
+Advanced Generator's parts are made by make_generator_parts.py.
+
+The lead approved the pictures of ROWS. The masks of CUTS and FRONTS and the overlays of the parts
+other than the bases are placeholders for the artist's check.
 """
 
 import json
@@ -24,14 +29,34 @@ SHEET = ROOT / "build/art/f1.14/item-dye.png"
 ROUNDING = 2
 GLASS_ALPHA = 77  # MachineDye.GLASS_ALPHA
 GLASS = "egg_printer_glass_item_mask"
+GEOMETRY = ASSETS / "geckolib/models/block"
+SHELL = "51484a 43383c 5b5556 2b2126 181016"  # the paint of the Incubator in its item pictures
 
 # Sprite, mask, selected colours, approved sheet and top left of its first 80 px cell.
 ROWS = (
     ("sequencer", "sequencer_base_dye_mask", "41bbd7", "item-pictures", 3, 68),
-    ("incubator", "incubator_base_dye_mask", "51484a 43383c 5b5556 2b2126 181016",
-     "item-pictures", 3, 410),
+    ("incubator", "incubator_base_dye_mask", SHELL, "item-pictures", 3, 410),
     ("incubator_lid", "incubator_lid_glass_mask", "c2dce1 ffffff a3a2b6 bbbbc4 828196",
      "incubator-lid", 8, 182),
+)
+# Sprite, mask, selected colours and the sprite's rows with paint. The machine's own dye mask says
+# which: the lamp cap of the lid without the rim, the arm base without the black joint on its top.
+CUTS = (
+    ("incubator_lid", "incubator_lid_dye_mask", SHELL, range(1, 6)),
+    ("incubator_arm_base", "incubator_arm_base_dye_mask", SHELL, range(7, 16)),
+)
+# Sprites that show no paint, the machine and the bone whose front has it.
+FRONTS = (
+    ("sequencer_door", "sequencer_door_dye_mask", "sequencer", "Door"),
+    ("sequencer_computer", "sequencer_computer_dye_mask", "sequencer", "computer"),
+)
+# Item model, its dye mask.
+OVERLAYS = (
+    ("egg_printer_base", "egg_printer_dye_mask"),
+    ("egg_printer_body", "egg_printer_dye_mask"),
+    ("processor_base", "processor_dye_mask"),
+    ("processor_body", "processor_dye_mask"),
+    ("processor_lid", "processor_dye_mask"),
 )
 
 
@@ -40,10 +65,55 @@ def texture(path):
         return image.convert("RGBA")
 
 
-def flat_mask(sprite, colours):
+def save(path, image):
+    """Leave a file with the same pixels as it is: Pillow versions pack the same picture apart."""
+    if not (TEXTURES / (path + ".png")).exists() or texture(path).tobytes() != image.tobytes():
+        image.save(TEXTURES / (path + ".png"), optimize=True)
+        print(path, "written")
+
+
+def flat_mask(sprite, colours, rows=range(16)):
     selected = {ImageColor.getrgb("#" + colour) + (255,) for colour in colours.split()}
-    pixels = [(x, y) for y in range(16) for x in range(16) if sprite.getpixel((x, y)) in selected]
+    pixels = [(x, y) for y in rows for x in range(16) if sprite.getpixel((x, y)) in selected]
     return dye_mask(sprite, pixels)
+
+
+def front(machine, bone):
+    """The dye mask on the north face of the one cube of a bone that has paint there."""
+    geometry = json.loads((GEOMETRY / f"{machine}.geo.json").read_text(encoding="utf-8"))
+    mask = texture(f"block/{machine}_dye_mask")
+    faces = []
+    for entry in geometry["minecraft:geometry"][0]["bones"]:
+        for cube in entry.get("cubes", []) if entry["name"] == bone else []:
+            u, v = cube["uv"]["north"]["uv"]
+            width, height = cube["uv"]["north"]["uv_size"]
+            face = mask.crop((u, v, u + width, v + height))
+            if face.getbbox():
+                faces.append(face)
+    if len(faces) != 1:
+        raise ValueError(f"{len(faces)} painted fronts on the {bone} of the {machine}")
+    return faces[0]
+
+
+def front_mask(sprite, paint):
+    """Lay the painted pixels of a front onto the solid pixels of the smaller sprite."""
+    left, top, right, bottom = sprite.getchannel("A").getbbox()
+    greys = {}
+    for y in range(paint.height):
+        for x in range(paint.width):
+            grey, _, _, alpha = paint.getpixel((x, y))
+            column = left + int((x + 0.5) * (right - left) / paint.width)
+            row = top + int((y + 0.5) * (bottom - top) / paint.height)
+            # The sprite's upper edge is not straight: the paint follows it.
+            while row < bottom and not sprite.getpixel((column, row))[3]:
+                row += 1
+            if alpha and row < bottom:
+                greys.setdefault((column, row), []).append(grey)
+    result = Image.new("RGBA", sprite.size)
+    for place, values in greys.items():
+        grey = round(sum(values) / len(values))
+        result.putpixel(place, (grey, grey, grey, 255))
+    return result
 
 
 def overlay(item, suffix, mask_name, mask):
@@ -131,13 +201,16 @@ def main():
     glass = texture("block/egg_printer_glass_mask")
     glass.putalpha(glass.getchannel("A").point(lambda a: GLASS_ALPHA if a == 255 else a))
     masks["block/" + GLASS] = glass
+    review(rows, masks)
+    for name, target, colours, painted in CUTS:
+        masks["item/" + target] = flat_mask(texture("item/" + name), colours, painted)
+    for name, target, machine, bone in FRONTS:
+        masks["item/" + target] = front_mask(texture("item/" + name), front(machine, bone))
     for path, mask in masks.items():
-        mask.save(TEXTURES / (path + ".png"))
-    for item, mask in (("egg_printer_base", "egg_printer_dye_mask"),
-                       ("processor_base", "processor_dye_mask")):
+        save(path, mask)
+    for item, mask in OVERLAYS:
         overlay(item, "dye", mask, texture("block/" + mask))
     overlay("egg_printer_body", "glass", GLASS, glass)
-    review(rows, masks)
     if differences:
         sys.exit(f"NEEDS_CONTEXT: {differences} pixels differ from the approved pictures")
 

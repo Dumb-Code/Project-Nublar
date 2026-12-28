@@ -79,16 +79,16 @@ class VehicleBonesTest {
     private static final int TRUCK_CAB = 1 << 7;
     private static final int TRUCK_DECK = 1 << 8;
     private static final int TRUCK_SEATS = 1 << 9;
-    private static final int TRUCK_ALL = 0b11_1111_1111;
+    private static final int TRUCK_ALL = 0b1111_1111_1111;
+    private static final int LEFT_DOOR = 1 << 10;
+    private static final int RIGHT_DOOR = 1 << 11;
 
-    /** The bones that hang on the cab, with the cab. */
+    /** The bones that show with the cab. Its doors hang on it too, but each is a part. */
     static final Set<String> CAB =
             Set.of(
                     "cab",
                     "steering_column",
                     "steering_wheel",
-                    "door_left",
-                    "door_right",
                     "speed_dial",
                     "wiper_left",
                     "wiper_blade_left",
@@ -201,6 +201,29 @@ class VehicleBonesTest {
         withCab.add("body");
         withCab.add("spare_wheel");
         assertEquals(withCab, truck.draw(frame(BODY | TRUCK_CAB)));
+    }
+
+    /** The mirror of a Jeep is cubes of the door bone, so it comes and goes with the door. */
+    @Test
+    void aDoorShowsOnlyWithItsOwnPart() throws IOException {
+        for (String file : List.of("jeep_roll_bar", "jeep_soft_top", "jeep_open")) {
+            Drawing jeep = new Drawing(VehicleKind.JEEP, file);
+            assertEquals(Set.of(), doors(jeep.draw(frame(BODY | JEEP_WHEELS | JEEP_SEATS))));
+            assertEquals(Set.of("door_left"), doors(jeep.draw(frame(BODY | 1 << 6))));
+            assertEquals(Set.of("door_right"), doors(jeep.draw(frame(BODY | 1 << 7))));
+        }
+
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        int withCab = BODY | TRUCK_CAB;
+        assertEquals(Set.of("door_left"), doors(truck.draw(frame(withCab | LEFT_DOOR))));
+        assertEquals(Set.of("door_right"), doors(truck.draw(frame(withCab | RIGHT_DOOR))));
+        assertEquals(Set.of("door_left", "door_right"), doors(truck.draw(frame(TRUCK_ALL))));
+    }
+
+    private static Set<String> doors(Set<String> bones) {
+        Set<String> doors = new TreeSet<>(bones);
+        doors.removeIf(name -> !name.startsWith("door_"));
+        return doors;
     }
 
     @Test

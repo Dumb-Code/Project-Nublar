@@ -124,7 +124,7 @@ class TyreMarkParticle extends VehicleParticle {
         if (!TyreMarkRule.isLoose(GroundKind.of(state))) {
             return false;
         }
-        int colour = TyreMarkRule.looseColour(state.getMapColor(blocks, ground).col);
+        int colour = TyreMarkRule.looseColour(state, blocks, ground);
         setColor(ARGB.redFloat(colour), ARGB.greenFloat(colour), ARGB.blueFloat(colour));
         return true;
     }

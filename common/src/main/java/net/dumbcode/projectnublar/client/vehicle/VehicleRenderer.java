@@ -59,7 +59,7 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
     /** Adds what is drawn on top of the model, in this order. */
     private void addLayers(EntityRendererProvider.Context context) {
         withRenderLayer(new VehicleDyeLayer(this, kind));
-        withRenderLayer(new SpeedNeedleLayer(this, kind));
+        withRenderLayer(new SpeedNeedleLayer(this, kind, context.getFont()));
         withRenderLayer(new LampLayer(this, kind));
         withRenderLayer(new BeamLayer(this, bones));
         withRenderLayer(

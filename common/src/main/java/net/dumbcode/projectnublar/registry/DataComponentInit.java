@@ -102,7 +102,7 @@ public class DataComponentInit {
                     .persistent(BuiltInRegistries.ENTITY_TYPE.byNameCodec())
                     .networkSynchronized(ByteBufCodecs.registry(Registries.ENTITY_TYPE)).build());
 
-    /** The body colour on a machine base or generator, absent on plain items. */
+    /** The body colour on a painted machine part or a generator, absent on plain items. */
     public static final DeferredSupplier<DataComponentType<DyeColor>> BODY_DYE =
             COMPONENTS.register("body_dye", () -> MachinePartItem.BODY_DYE);
 

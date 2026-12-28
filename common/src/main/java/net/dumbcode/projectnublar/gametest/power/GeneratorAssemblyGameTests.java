@@ -207,7 +207,7 @@ public final class GeneratorAssemblyGameTests {
         helper.succeed();
     }
 
-    /** Ordinary and sneaking roof clicks fill the sixteen cells shown by PlacementBoxes. */
+    /** Ordinary and sneaking roof clicks fill the sixteen cells that the ghost asks about. */
     public static void aChassisOnTheRoofFillsThePreviewCells(GameTestHelper helper) {
         var lower = AdvancedGeneratorFixtures.place(helper);
         var player = lower.player();

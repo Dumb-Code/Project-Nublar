@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -47,8 +48,9 @@ import net.minecraft.world.phys.Vec3;
  * are in {@link VehicleHitGameTests}, which uses the helpers below that are not private.
  *
  * <p>The part bits: 0 the body; Jeep 1 to 4 the wheels (front left, rear left, front right, rear
- * right), 5 the seats; truck 1 to 6 the wheels (front, middle and rear left, then right), 7 the
- * cab, 8 the deck, 9 the seats.
+ * right), 5 the seats, 6 the left door, 7 the right one; truck 1 to 6 the wheels (front, middle and
+ * rear left, then right), 7 the cab, 8 the deck, 9 the seats, 10 the left door, 11 the right one. A
+ * finished vehicle of the rig has its doors, put on last.
  */
 public final class VehicleBuildGameTests {
     static final BlockPos MIDDLE = new BlockPos(12, 1, 12);
@@ -62,6 +64,7 @@ public final class VehicleBuildGameTests {
     private static final String PART_FIRST = "message.projectnublar.vehicle.part_first";
     private static final String NO_ROOM = "message.projectnublar.vehicle.no_room";
     private static final String NO_PLACE = "message.projectnublar.vehicle.no_place";
+    private static final String WRONG_DOOR = "message.projectnublar.vehicle.wrong_door";
 
     private VehicleBuildGameTests() {
         throw new AssertionError("No instances");
@@ -414,6 +417,111 @@ public final class VehicleBuildGameTests {
         helper.succeed();
     }
 
+    // ---- Doors ----
+
+    /** He gets in with a click, and the Jeep pulls away to the south. */
+    public static void aJeepDrivesWithNoDoor(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        takeDoorsOff(jeep);
+        assertParts(helper, jeep, 0b11_1111);
+        Player player = player(helper, BESIDE);
+        click(player, jeep, 0.0, 0.0);
+        helper.assertValueEqual(jeep.seatOf(player), 0, "seat");
+
+        double start = jeep.getZ();
+        VehicleTestRig.hold(jeep, CarInput.GAS);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(jeep.getZ() > start + 1.0, "it does not drive"))
+                .thenSucceed();
+    }
+
+    /** The Jeep looks to the west and the truck to the south; each right side goes first. */
+    public static void aDoorGoesOnTheClickedSideAndTheSecondOnTheOther(GameTestHelper helper) {
+        Player player = player(helper, BESIDE);
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 90.0F);
+        takeDoorsOff(jeep);
+        hold(player, VehicleInit.JEEP_DOOR.get(), 2);
+        assertPlaced(helper, player, jeep, -0.3, -1.2, 0b1011_1111);
+        // The right side has its door already, so this click means the left one.
+        assertPlaced(helper, player, jeep, -0.3, -1.2, 0b1111_1111);
+        jeep.discard();
+
+        VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
+        takeDoorsOff(truck);
+        hold(player, VehicleInit.TRUCK_DOOR.get(), 2);
+        assertPlaced(helper, player, truck, 0.3, -1.6, 0b1011_1111_1111);
+        assertPlaced(helper, player, truck, 0.3, 1.6, 0b1111_1111_1111);
+        helper.succeed();
+    }
+
+    public static void aThirdDoorSaysNoPlace(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        VehicleTestRig.Connected player = connected(helper);
+        hold(player.player(), VehicleInit.JEEP_DOOR.get(), 1);
+        for (double left : new double[] {1.2, -1.2}) {
+            assertRefused(helper, player.player(), jeep, -0.3, left);
+            assertLastText(helper, player, Component.translatable(NO_PLACE));
+        }
+        helper.succeed();
+    }
+
+    public static void aTruckDoorBeforeTheCabNamesTheCab(GameTestHelper helper) {
+        VehicleEntity truck = body(helper, VehicleKind.TRUCK, TRUCK_PLACE);
+        VehicleTestRig.Connected player = connected(helper);
+        hold(player.player(), VehicleInit.TRUCK_DOOR.get(), 1);
+        assertRefused(helper, player.player(), truck, 0.3, 1.6);
+        assertLastText(
+                helper,
+                player,
+                Component.translatable(
+                        PART_FIRST, Component.translatable("item.projectnublar.truck_cab")));
+
+        truck.addPart(7);
+        assertPlaced(helper, player.player(), truck, 0.3, 1.6, 0b100_1000_0001);
+        helper.succeed();
+    }
+
+    /** The doors went on last, so they come off first; the part after them is the seats. */
+    public static void theWrenchTakesADoorOffAndGivesItsOwnItem(GameTestHelper helper) {
+        Player player = player(helper, BESIDE);
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        takeOff(player, jeep);
+        assertParts(helper, jeep, 0b111_1111);
+        assertDropped(helper, VehicleInit.JEEP_DOOR.get(), 1);
+        takeOff(player, jeep);
+        assertParts(helper, jeep, 0b11_1111);
+        assertDropped(helper, VehicleInit.JEEP_DOOR.get(), 2);
+        jeep.discard();
+
+        VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
+        takeOff(player, truck);
+        takeOff(player, truck);
+        assertParts(helper, truck, 0b11_1111_1111);
+        assertDropped(helper, VehicleInit.TRUCK_DOOR.get(), 2);
+        takeOff(player, truck);
+        assertDropped(helper, VehicleInit.SEATS.get(), 1);
+        helper.assertValueEqual(allDropped(helper), 5, "items in all");
+        helper.succeed();
+    }
+
+    /** Nor does a truck door on a Jeep. The text says so, and he keeps the door. */
+    public static void aJeepDoorOnATruckDoesNothing(GameTestHelper helper) {
+        VehicleTestRig.Connected player = connected(helper);
+        VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
+        takeDoorsOff(truck);
+        hold(player.player(), VehicleInit.JEEP_DOOR.get(), 1);
+        assertRefused(helper, player.player(), truck, 0.3, 1.6);
+        assertLastText(helper, player, Component.translatable(WRONG_DOOR));
+        truck.discard();
+
+        VehicleEntity jeep = body(helper, VehicleKind.JEEP, MIDDLE);
+        hold(player.player(), VehicleInit.TRUCK_DOOR.get(), 1);
+        assertRefused(helper, player.player(), jeep, -0.3, 1.2);
+        assertLastText(helper, player, Component.translatable(WRONG_DOOR));
+        helper.succeed();
+    }
+
     // ---- Wrench ----
 
     public static void threeWrenchClicksGoThroughTheVariationsAndBack(GameTestHelper helper) {
@@ -427,7 +535,7 @@ public final class VehicleBuildGameTests {
         }
         helper.assertValueEqual(jeep.seatOf(player), -1, "the seat of the player outside");
         helper.assertTrue(jeep.driver() == driver, "the driver got out");
-        helper.assertTrue(jeep.isComplete(), "a part came off");
+        assertParts(helper, jeep, 0b1111_1111);
         helper.succeed();
     }
 
@@ -475,7 +583,7 @@ public final class VehicleBuildGameTests {
                 click(player, truck, 0.0, 0.0).consumesAction(),
                 "the click goes on to the other hand, which gets in");
         helper.assertValueEqual(truck.variation(), 1, "variation");
-        assertParts(helper, truck, 0b11_1111_1111);
+        assertParts(helper, truck, 0b1111_1111_1111);
         helper.assertValueEqual(truck.seatOf(player), -1, "seat");
         helper.succeed();
     }
@@ -506,6 +614,7 @@ public final class VehicleBuildGameTests {
     public static void theCabComesOffOnlyAfterTheSeatsAndTheGoodsDropBeforeTheDeck(
             GameTestHelper helper) {
         TruckEntity truck = loadedTruck(helper, TRUCK_PLACE);
+        takeDoorsOff(truck);
         Player player = player(helper, BESIDE);
 
         takeOff(player, truck);
@@ -564,7 +673,7 @@ public final class VehicleBuildGameTests {
         jeep.setRider(1, helper.makeMockPlayer(GameType.SURVIVAL));
         VehicleTestRig.Connected player = connected(helper);
         takeOff(player.player(), jeep);
-        helper.assertTrue(jeep.isComplete(), "a part came off under a rider");
+        assertParts(helper, jeep, 0b1111_1111);
         helper.assertValueEqual(allDropped(helper), 0, "items on the ground");
         assertLastText(
                 helper, player, Component.translatable("message.projectnublar.vehicle.not_empty"));
@@ -576,8 +685,8 @@ public final class VehicleBuildGameTests {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         Player player = player(helper, BESIDE);
         withEntityDrops(helper, false, () -> takeOff(player, jeep));
-        assertParts(helper, jeep, 0b1_1111);
-        assertDropped(helper, VehicleInit.SEATS.get(), 1);
+        assertParts(helper, jeep, 0b111_1111);
+        assertDropped(helper, VehicleInit.JEEP_DOOR.get(), 1);
         helper.assertValueEqual(allDropped(helper), 1, "items in all");
         helper.succeed();
     }
@@ -591,7 +700,7 @@ public final class VehicleBuildGameTests {
         helper.assertTrue(jeep.disc().isEmpty(), "the disc is still in");
         helper.assertValueEqual(dropped(helper, Items.MUSIC_DISC_CAT), 1, "discs");
         takeOff(player, jeep);
-        helper.assertValueEqual(dropped(helper, Items.MUSIC_DISC_CAT), 1, "discs after a wheel");
+        helper.assertValueEqual(dropped(helper, Items.MUSIC_DISC_CAT), 1, "discs after a part");
         helper.succeed();
     }
 
@@ -771,6 +880,12 @@ public final class VehicleBuildGameTests {
         while (vehicle.lastPart() != VehicleSpec.BODY) {
             vehicle.removeLastPart();
         }
+    }
+
+    /** Takes both doors of a finished vehicle off, with no drop: they went on last. */
+    static void takeDoorsOff(VehicleEntity vehicle) {
+        vehicle.removeLastPart();
+        vehicle.removeLastPart();
     }
 
     /** A finished truck with 64 stone, 16 ender pearls and a sword: 81 items. */

@@ -193,6 +193,10 @@ public class ProjectNublarFabric implements ModInitializer {
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
+        // SUCCESS on the client sends the one packet of the click, and nothing else uses the block.
+        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+                VehicleHooks.useBlock(player, hit)
+                        ? InteractionResult.SUCCESS : InteractionResult.PASS);
         // LEAVE fires before the player is saved, so the vehicle that he rides stays in the park.
         ServerPlayerEvents.JOIN.register(VehicleHooks::onJoin);
         ServerPlayerEvents.LEAVE.register(VehicleHooks::onLeave);

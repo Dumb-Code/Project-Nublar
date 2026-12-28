@@ -60,8 +60,13 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     }
 
     private static boolean inReach(Dinosaur dinosaur, BlockPos feeder, double slack) {
-        double reach = REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.bodyBox().width()) - 1) + slack;
+        double reach = reachBlocks(dinosaur) + slack;
         return reaches(dinosaur, feeder, reach * reach);
+    }
+
+    /** The eating reach of an animal, from the side of its body to the centre of the block that it eats from. */
+    static double reachBlocks(Dinosaur dinosaur) {
+        return REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.bodyBox().width()) - 1);
     }
 
     /** Whether the animal stands beside the feeder, so that a walk to it has nothing left to do. */

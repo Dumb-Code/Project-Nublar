@@ -28,6 +28,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -717,13 +718,14 @@ public final class DinosaurNeedGameTests {
      * The hits of an empty bar do not stop the drink or the meal that saves the animal. A
      * Brachiosaurus shows a hit for about 63 ticks, and with both bars empty one comes each 40. It
      * drinks until it is full, in one drink. Then it has no water any more, an empty thirst bar and
-     * food, and it eats until it is full, in one meal.
+     * food, and it eats until it is full, in one meal. No grass grows there.
      */
     public static void aStarvingAnimalDrinksAndEatsUntilItIsFull(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
         WalkScenes.removeLeftoverDinosaurs(helper);
         helper.setTime(DrinkGameTests.MORNING);
-        PlacedBlocks pool = new PlacedBlocks(helper).water(BESIDE_IT.getX(), BESIDE_IT.getZ());
+        PlacedBlocks blocks = new PlacedBlocks(helper).stoneFloor()
+                .water(BESIDE_IT.getX(), BESIDE_IT.getZ());
         Dinosaur animal = DrinkGameTests.load(helper, EntityInit.BRACHIOSAURUS.get(), 0F,
                 AT_ITS_NEEDS_POS);
         Vec3 place = animal.position();
@@ -738,7 +740,7 @@ public final class DinosaurNeedGameTests {
             plays[1] = animal.isEating();
         });
         float[] health = new float[1];
-        pool.startSequence()
+        blocks.startSequence()
                 // The first tick fills a bar that the loaded data does not name.
                 .thenExecuteAfter(SETTLE_TICKS, () -> DinoNeedsUtils.setCurrentHunger(animal, 0F))
                 .thenWaitUntil(() -> helper.assertTrue(DinoNeedsUtils.isThirstFull(animal)
@@ -747,7 +749,7 @@ public final class DinosaurNeedGameTests {
                     helper.assertValueEqual(starts[0], 1, "the drinks");
                     helper.assertTrue(DinoNeedsUtils.starving(animal), "it ate already");
                     health[0] = checkWasHurt(helper, animal, animal.getMaxHealth());
-                    pool.remove();
+                    helper.setBlock(BESIDE_IT.atY(BabyGameTests.FLOOR_Y - 1), Blocks.STONE);
                     DinoNeedsUtils.setCurrentThirst(animal, 0F);
                     helper.spawnItem(Items.WHEAT, Vec3.atBottomCenterOf(BESIDE_IT))
                             .setItem(new ItemStack(Items.WHEAT, 64));

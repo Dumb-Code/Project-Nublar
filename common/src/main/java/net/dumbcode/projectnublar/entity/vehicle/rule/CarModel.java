@@ -113,6 +113,9 @@ public final class CarModel {
     /** A car with a wheelbase above this is a long one, in blocks: the truck, not the Jeep. */
     private static final double LONG_WHEELBASE = 5.0;
 
+    /** The slide of a full turn on ice, as a share of the slide of a drift. */
+    static final double ICE_SLIDE_SHARE = 0.5;
+
     /** A full slide is gone this many ticks after the end of the drift. */
     private static final double SLIDE_END_TICKS = 6.0;
 
@@ -206,6 +209,11 @@ public final class CarModel {
             double groundSpeed,
             double groundGrip,
             boolean behindLeader) {
+        boolean canDrift = handling.drift().enabled();
+        if (!canDrift) {
+            dropDrift(state);
+            state.driftLatch = false;
+        }
         state.oldSpeed = state.speed;
         state.oldHeading = state.heading;
         state.landingSpeed = 0.0;
@@ -228,7 +236,9 @@ public final class CarModel {
             }
         } else {
             burnout(state, input, handling.drift());
-            drift(state, input, handling);
+            if (canDrift) {
+                drift(state, input, handling);
+            }
             // Also when the old boost ran out just now: its bit was on in the last tick.
             state.boostGap &= boosted;
             changeSpeed(state, input, handling, limit);
@@ -698,8 +708,20 @@ public final class CarModel {
         state.lock = nextLock(state.lock, input.steer(), steering);
     }
 
+    /**
+     * Returns whether the handbrake holds a standing car. No other key does anything then: the car
+     * neither pulls away nor reverses, and it stores no burnout.
+     */
+    private static boolean isHeld(CarState state, CarInput input) {
+        return input.handbrake() && state.speed == 0.0;
+    }
+
     /** Counts the burnout, and fires its boost when the brake goes off and the gas stays on. */
     private static void burnout(CarState state, CarInput input, VehicleHandling.Drift values) {
+        if (isHeld(state, input)) {
+            state.burnTicks = 0;
+            return;
+        }
         if (state.burnTicks > 0 && input.gas() && !input.brake()) {
             boost(state, values.driftBoost(), values.burnoutBoostTicks());
         }
@@ -710,6 +732,11 @@ public final class CarModel {
     /** Starts, charges and ends the drift, and fires the boost of a handbrake that is let go. */
     private static void drift(CarState state, CarInput input, VehicleHandling handling) {
         VehicleHandling.Drift values = handling.drift();
+        if (state.speed == 0.0) {
+            // After a counter-steer the charge lives on while Space is held. It must not launch a
+            // car that has come to a stop.
+            dropDrift(state);
+        }
         boolean fast = state.speed > values.driftMinSpeed() * handling.engine().topSpeed();
         if (state.drift != 0 && !fast) {
             state.drift = 0;
@@ -756,17 +783,21 @@ public final class CarModel {
         VehicleHandling.Engine engine = handling.engine();
         double old = state.speed;
         boolean burning = state.burnTicks > 0;
-        state.wheelsLocked =
-                input.handbrake() && state.drift == 0 && input.steer() == 0 && !burning;
+        boolean held = isHeld(state, input);
+        // With the drift on, a steering key frees the wheels of a rolling car for it.
+        boolean freeToDrift = handling.drift().enabled() && input.steer() != 0 && !held;
+        state.wheelsLocked = input.handbrake() && state.drift == 0 && !freeToDrift;
         state.braking =
                 state.wheelsLocked || (input.brake() && old > 0.0) || (input.gas() && old < 0.0);
-        if (!input.brake() || old > 0.0) {
+        if (!input.brake() || old > 0.0 || held) {
             state.reverseHold = 0;
         }
 
         if (state.braking) {
             double strength = state.wheelsLocked ? HANDBRAKE_SHARE : 1.0;
-            state.speed = toward(old, 0.0, strength * engine.braking() * DT);
+            double loss = strength * engine.braking() * state.brakeGrip;
+            // The car rolls out too, so a weak brake on ice never makes its way longer.
+            state.speed = toward(old, 0.0, Math.max(loss, engine.coasting()) * DT);
         } else if (input.brake() && !burning) {
             state.reverseHold++;
             if (state.reverseHold > REVERSE_DELAY_TICKS) {
@@ -825,8 +856,25 @@ public final class CarModel {
         state.heading += state.speed * Math.tan(wheel) / wheelbase * DT;
 
         double fullSlide = Math.toRadians(handling.drift().driftSlide());
-        double slide = state.drift * fullSlide * (steering ? 1.0 : SLIDE_WITHOUT_STEERING);
-        state.slip = toward(state.slip, slide, fullSlide / slideTicks(state.drift, wheelbase));
+        double share =
+                state.drift == 0
+                        ? slideOnIce(state, input, handling)
+                        : state.drift * (steering ? 1.0 : SLIDE_WITHOUT_STEERING);
+        double ticks = share == 0.0 ? SLIDE_END_TICKS : slideTicks(wheelbase);
+        state.slip = toward(state.slip, share * fullSlide, fullSlide / ticks);
+    }
+
+    /**
+     * Returns the slide of a car that turns on ice with no drift, as a share of the slide of a
+     * drift: its tail comes out to the side of a drift on the same key. It grows with the speed up
+     * to the one at which a drift can start. It charges no boost and is no drift for anybody.
+     */
+    private static double slideOnIce(CarState state, CarInput input, VehicleHandling handling) {
+        if (state.brakeGrip >= 1.0 || state.speed <= 0.0) {
+            return 0.0;
+        }
+        double driftSpeed = handling.drift().driftMinSpeed() * handling.engine().topSpeed();
+        return input.steer() * ICE_SLIDE_SHARE * Math.min(1.0, state.speed / driftSpeed);
     }
 
     private static double wheelAngle(
@@ -834,10 +882,7 @@ public final class CarModel {
         return largestWheelAngle(handling.steering(), grip, wheelbase, state.speed);
     }
 
-    private static double slideTicks(int drift, double wheelbase) {
-        if (drift == 0) {
-            return SLIDE_END_TICKS;
-        }
+    private static double slideTicks(double wheelbase) {
         return wheelbase > LONG_WHEELBASE ? LONG_CAR_SLIDE_TICKS : SHORT_CAR_SLIDE_TICKS;
     }
 
@@ -864,11 +909,16 @@ public final class CarModel {
     private static void stop(CarState state) {
         state.speed = 0.0;
         state.skid = 0.0;
+        dropDrift(state);
+        state.hardBrake = false;
+        straighten(state);
+    }
+
+    /** Ends a drift with no boost. */
+    private static void dropDrift(CarState state) {
         state.drift = 0;
         state.charge = 0;
         state.chargeLevel = NO_CHARGE;
-        state.hardBrake = false;
-        straighten(state);
     }
 
     /** Lets a standing car roll off along its nose; the nose does not move. */

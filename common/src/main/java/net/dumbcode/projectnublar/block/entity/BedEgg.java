@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,7 +24,10 @@ final class BedEgg {
     /** Whether the shell has no printer stamp; a dead egg keeps the shell that it had. */
     boolean plain;
 
-    /** The egg's turn about its long axis, in degrees. */
+    /**
+     * The egg's turn about its long axis at rest: 0, 90, 180 or 270 degrees. The boxes of an egg
+     * are the same at all four, so the fit rule holds at each.
+     */
     float spin;
 
     /**
@@ -36,6 +41,29 @@ final class BedEgg {
 
     /** The ticks in a row in which the egg did not incubate. */
     int stall;
+
+    /** Gives the egg one of the four turns about its long axis in which it can rest. */
+    void drawSpin(RandomSource random) {
+        spin = random.nextInt(4) * ArmEvent.QUARTER_TURN;
+    }
+
+    /**
+     * Writes the spots of the bed with no gap.
+     *
+     * @param skippedPlace a place whose egg is left out, or -1
+     * @param spots gets the spots
+     * @return the number of spots
+     */
+    static int writeSpots(BedEgg[] bed, int skippedPlace, EggSpot[] spots) {
+        int count = 0;
+        for (int place = 0; place < bed.length; place++) {
+            EggSpot spot = bed[place].spot;
+            if (spot != null && place != skippedPlace) {
+                spots[count++] = spot;
+            }
+        }
+        return count;
+    }
 
     /** Empties the place. */
     void clear() {

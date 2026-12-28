@@ -272,6 +272,11 @@ final class PathSearch {
         this.needWalk = this.walkTarget();
     }
 
+    /** Returns whether the walk target of the animal is still that of its walk to food or water. */
+    boolean isNeedWalkOn() {
+        return this.needWalk != null && this.walkTarget() == this.needWalk;
+    }
+
     private @Nullable WalkTarget walkTarget() {
         return BrainUtil.getMemory(this.mob, MemoryModuleType.WALK_TARGET);
     }

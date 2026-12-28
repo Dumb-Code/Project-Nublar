@@ -1,0 +1,162 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
+
+import java.util.List;
+import java.util.function.IntBinaryOperator;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ColumnPos;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * One look of a plant eater for a plant that its head reaches: in random columns round it ({@link
+ * #inColumns}), or right beside a plant that it ate ({@link #nextTo}). It reads only blocks at the
+ * heights that the animal reaches ({@link Band}), and no more than its limit in all.
+ */
+final class GrazeScan {
+    /** The columns of one look round the animal. */
+    static final int COLUMNS = 16;
+
+    /** How far away these columns lie, in blocks along each axis. */
+    static final int RANGE_BLOCKS = 12;
+
+    /** The most blocks that a look round the animal reads. */
+    static final int MOST_READS = 200;
+
+    /** How far from an eaten plant the next one is, in blocks along each axis. */
+    static final int NEXT_RANGE_BLOCKS = 2;
+
+    /** The most blocks that a look beside an eaten plant reads. */
+    static final int MOST_NEXT_READS = 64;
+
+    private final BlockGetter level;
+    private final GrazeReads reads;
+    private final Predicate<BlockPos> places;
+    private int readsLeft;
+
+    /**
+     * Starts a look. Ask {@link GrazeReads#hasRoom} for its limit first.
+     *
+     * @param level the blocks
+     * @param reads what counts the blocks that it reads
+     * @param mostReads its limit
+     * @param places whether the animal may take a plant at a place; asked before the block is read,
+     *     with a position that changes after the call
+     */
+    GrazeScan(BlockGetter level, GrazeReads reads, int mostReads, Predicate<BlockPos> places) {
+        this.level = level;
+        this.reads = reads;
+        this.readsLeft = mostReads;
+        this.places = places;
+    }
+
+    /** Returns the plants that an animal eats where they stand; none for a meat eater. */
+    static List<PlantFood> foodsOf(Dinosaur animal) {
+        DinoDietData diet = animal.getDinoDiet();
+        return diet == null ? List.of() : diet.foodBlocks();
+    }
+
+    /**
+     * The heights at which an animal eats a kind of plant: each block of which a part, or the top
+     * face, is in its reach.
+     *
+     * @param lowest the y of the lowest block
+     * @param highest the y of the highest block
+     */
+    record Band(int lowest, int highest) {
+        /**
+         * Returns the heights for an animal.
+         *
+         * @param food the plants
+         * @param feetY the y of its feet
+         * @param growth its growth fraction, 1 for an adult
+         */
+        static Band of(PlantFood food, double feetY, double growth) {
+            double low = feetY + food.reachBlocks().minInclusive() * growth;
+            double high = feetY + food.reachBlocks().maxInclusive() * growth;
+            // The top of a grass block is at the feet.
+            return new Band(Mth.ceil(low) - 1, Mth.ceil(high) - 1);
+        }
+
+        boolean holds(int y) {
+            return y >= this.lowest && y <= this.highest;
+        }
+    }
+
+    /** Returns random columns round a place for one look, each as {@link ColumnPos#asLong}. */
+    static long[] randomColumns(BlockPos middle, RandomSource random) {
+        long[] columns = new long[COLUMNS];
+        for (int i = 0; i < columns.length; i++) {
+            columns[i] =
+                    ColumnPos.asLong(
+                            middle.getX() + Mth.nextInt(random, -RANGE_BLOCKS, RANGE_BLOCKS),
+                            middle.getZ() + Mth.nextInt(random, -RANGE_BLOCKS, RANGE_BLOCKS));
+        }
+        return columns;
+    }
+
+    /**
+     * Returns the first plant in some columns, each read from its top down.
+     *
+     * @param plants whether a block is such a plant
+     * @param band the heights that the animal reaches
+     * @param columns the columns, in the order of the look
+     * @param tops gives the y of the highest block that is not air, by x and z
+     * @return the plant, or null when there is none or the limit is reached
+     */
+    @Nullable
+    BlockPos inColumns(
+            Predicate<BlockState> plants, Band band, long[] columns, IntBinaryOperator tops) {
+        BlockPos.MutableBlockPos place = new BlockPos.MutableBlockPos();
+        for (long column : columns) {
+            int x = ColumnPos.getX(column);
+            int z = ColumnPos.getZ(column);
+            int top = Math.min(band.highest(), tops.applyAsInt(x, z));
+            for (int y = top; y >= band.lowest() && this.readsLeft > 0; y--) {
+                if (this.isPlant(plants, place.set(x, y, z))) {
+                    return place.immutable();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the nearest plant to one that the animal ate, in steps along the axes.
+     *
+     * @param plants whether a block is such a plant
+     * @param band the heights that the animal reaches
+     * @param eaten the plant that it ate
+     * @param ways whether nothing holds a plant back from the animal; asked only for a plant
+     * @return the plant, or null when there is none or the limit is reached
+     */
+    @Nullable
+    BlockPos nextTo(
+            Predicate<BlockState> plants, Band band, BlockPos eaten, Predicate<BlockPos> ways) {
+        for (BlockPos place :
+                BlockPos.withinManhattan(
+                        eaten, NEXT_RANGE_BLOCKS, NEXT_RANGE_BLOCKS, NEXT_RANGE_BLOCKS)) {
+            if (this.readsLeft == 0) {
+                break;
+            }
+            if (band.holds(place.getY()) && this.isPlant(plants, place) && ways.test(place)) {
+                return place.immutable();
+            }
+        }
+        return null;
+    }
+
+    private boolean isPlant(Predicate<BlockState> plants, BlockPos place) {
+        if (!this.places.test(place)) {
+            return false;
+        }
+        this.readsLeft--;
+        return plants.test(this.reads.read(this.level, place));
+    }
+}

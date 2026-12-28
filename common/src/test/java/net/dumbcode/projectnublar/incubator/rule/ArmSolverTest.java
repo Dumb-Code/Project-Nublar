@@ -101,7 +101,7 @@ class ArmSolverTest {
         assertEquals(-0.939_69, hand.dirY(), TOLERANCE);
         assertEquals(-0.086_88, hand.dirZ(), TOLERANCE);
         assertEquals(0, hand.roll(), TOLERANCE);
-        assertEquals(15.99, hand.claw(), TOLERANCE);
+        assertEquals(-8.62, hand.claw(), TOLERANCE);
     }
 
     @Test

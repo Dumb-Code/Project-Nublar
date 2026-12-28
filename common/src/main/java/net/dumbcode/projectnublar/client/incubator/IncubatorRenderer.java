@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
@@ -19,6 +20,7 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -76,8 +78,8 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
 
     /** Darkens the body dye with the housing. */
     @Override
-    protected int tintColour(IncubatorBlockEntity machine, boolean darkTexture) {
-        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
+    protected int tintColour(DyeColor dye, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(dye, darkTexture, UNLIT_SHADE);
     }
 
     /** The dome with no dye, whose pixels the opaque texture leaves out. */
@@ -106,16 +108,21 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
         return IncubatorLooks.glintColour(machine.dye().glass());
     }
 
-    /** Changes the colour of a screen that would blend into the dyed body. */
+    /** Changes the colour of a screen that would blend into the dyed arm base, which holds it. */
     @Override
     protected List<Identifier> shadeOverlays(IncubatorBlockEntity machine, boolean darkTexture) {
-        return IncubatorLooks.overlays(machine.dye().body(), darkTexture);
+        return IncubatorLooks.overlays(screenPaint(machine), darkTexture);
     }
 
     /** Gives the lamp the colour of its bulb. */
     @Override
     protected Identifier glowMask(IncubatorBlockEntity machine) {
-        return IncubatorLooks.glowMask(machine.lampTier(), machine.dye().body());
+        return IncubatorLooks.glowMask(machine.lampTier(), screenPaint(machine));
+    }
+
+    /** Returns the dye around the screen: that of the arm base, or null for its own paint. */
+    static @Nullable DyeColor screenPaint(IncubatorBlockEntity machine) {
+        return machine.dye().body(IncubatorMachine.ARM_BASE);
     }
 
     /** Records whether the leaves of the nest show, even when the arm and lid rest. */

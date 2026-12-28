@@ -75,7 +75,7 @@ final class IncubatorScreens extends ScreenLayer.Picture {
                 machine.powerFlipGameTime(),
                 light,
                 clocks,
-                machine.dye().body(),
+                IncubatorRenderer.screenPaint(machine),
                 gameTime,
                 partialTick);
     }

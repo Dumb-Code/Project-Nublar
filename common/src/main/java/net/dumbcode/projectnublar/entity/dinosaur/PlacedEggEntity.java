@@ -142,6 +142,12 @@ public final class PlacedEggEntity extends Entity {
     /** The floor that carries the egg is no farther below its feet than this, in blocks. */
     private static final double FLOOR_DEPTH = 0.01;
 
+    /**
+     * The way out of a lying egg is tested in steps of at most this many blocks, as vanilla tests
+     * the floor for a player who sneaks. Every fence, pane and door is thicker.
+     */
+    private static final double CRAWL_STEP = 0.05;
+
     /** In degrees: from the x axis to yaw 0, and from the front of a standing shell to its side. */
     private static final float QUARTER_TURN = 90F;
 
@@ -878,7 +884,7 @@ public final class PlacedEggEntity extends Entity {
         baby.prepareHatchling(result.rolled());
         LyingEggOpening lying = isLying() ? opening() : null;
         if (lying != null) {
-            baby.snapTo(exitPlace(baby, lying), getYRot(), 0);
+            baby.snapTo(exitPlace(level, baby, lying), getYRot(), 0);
         }
         LabHatchling.onHatch(baby);
         RaisedToAdult.onHatch(baby, placerId);
@@ -916,14 +922,36 @@ public final class PlacedEggEntity extends Entity {
         return new LyingEggOpening(LyingEgg.opening(getUUID()), entityData.get(ROLL));
     }
 
-    /** Returns where the hatchling of a lying egg stands after its crawl: ahead of the top end. */
-    private Vec3 exitPlace(Dinosaur baby, LyingEggOpening lying) {
+    /**
+     * Returns where the hatchling of a lying egg stands after its crawl: ahead of the top end, or
+     * nearer to the egg where a block is in its way or the floor is lower. With no way at all it
+     * stays at the place of the egg.
+     */
+    private Vec3 exitPlace(ServerLevel level, Dinosaur baby, LyingEggOpening lying) {
         var look = eggAppearance(speciesType, false);
         EntityDimensions bounds = EggOpening.hatchlingBounds(baby.drawnModel(), baby.modelBounds());
         float way =
                 lying.exitBlocks(
                         look.resolvedEggModel(), look.eggScale(), bounds, baby.scaleFactor());
-        return position().add(Vec3.directionFromRotation(0, getYRot()).scale(way));
+        Vec3 ahead = Vec3.directionFromRotation(0, getYRot()).scale(way);
+        int steps = Mth.ceil(way / CRAWL_STEP);
+        Vec3 place = position();
+        for (int step = 0; step <= steps; step++) {
+            Vec3 next = position().add(ahead.scale((double) step / steps));
+            if (!hasRoomAndFloor(level, baby, next)) {
+                break;
+            }
+            place = next;
+        }
+        return place;
+    }
+
+    private static boolean hasRoomAndFloor(ServerLevel level, Dinosaur baby, Vec3 place) {
+        AABB body = baby.bodyBox().makeBoundingBox(place);
+        AABB inFloor =
+                baby.getDimensions(baby.getPose())
+                        .makeBoundingBox(place.subtract(0, FLOOR_DEPTH, 0));
+        return level.noCollision(baby, body) && !level.noCollision(baby, inFloor);
     }
 
     private HatchResult retry(ServerLevel level) {

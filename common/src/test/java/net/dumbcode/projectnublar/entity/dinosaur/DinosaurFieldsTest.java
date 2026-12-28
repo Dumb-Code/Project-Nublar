@@ -63,6 +63,9 @@ class DinosaurFieldsTest {
     private static final String ONE_TURN = "it belongs to the turn of one tick";
     private static final String STEP_TURN =
             "the legs step while the animal turns: its next turn after a load sets it again";
+    private static final String FAILED_GOAL =
+            "after a load the animal tries a food or a water that it could not get to once more, and"
+                    + " finds out again";
     private static final String TEST_COUNT = "a count for tests";
     private static final String CLIENT_ONLY = "a client makes it again for what it draws";
 
@@ -134,6 +137,15 @@ class DinosaurFieldsTest {
     /** The values that a restart drops, each with the reason. */
     private static final List<Row> NOT_SAVED =
             List.of(
+                    // The food and the water that it could not get to, and the plants at its feet.
+                    notSaved("FailedGoals.feeders", FAILED_GOAL),
+                    notSaved("FailedGoals.items", FAILED_GOAL),
+                    notSaved("FailedGoals.plants", FAILED_GOAL),
+                    notSaved("FailedGoals.waters", FAILED_GOAL),
+                    notSaved(
+                            "StandingGraze.isDue",
+                            "a bite that waits for its look is lost, and the next one is due within"
+                                    + " 30 seconds"),
                     // The synced values of the animal.
                     notSaved("Dinosaur.SHOULD_TICK_STAMINA", NEXT_TICK),
                     notSaved("Dinosaur.GROUP_LEADER", NO_WRITER),
@@ -258,6 +270,7 @@ class DinosaurFieldsTest {
                             "Dinosaur.startingNeedsSet",
                             "only the first tick of a new animal reads it"),
                     notSaved("Dinosaur.eggClimbEnd", "a loaded hatchling has no opening to finish"),
+                    notSaved("Dinosaur.eggCrawlWay", "a loaded hatchling has no opening to finish"),
                     notSaved("Dinosaur.lyingEgg", "a loaded hatchling has no opening to finish"),
                     notSaved(
                             "Dinosaur.staminaDrainTick",
@@ -344,7 +357,13 @@ class DinosaurFieldsTest {
 
     /** The objects whose fields have rows of their own, beside the genome, which has a key. */
     private static final Set<String> OWNED =
-            Set.of("Dinosaur.growth", "Dinosaur.needs", "Dinosaur.water", "Dinosaur.saveContainer");
+            Set.of(
+                    "Dinosaur.growth",
+                    "Dinosaur.needs",
+                    "Dinosaur.water",
+                    "Dinosaur.failedGoals",
+                    "Dinosaur.standingGraze",
+                    "Dinosaur.saveContainer");
 
     /** The mod's objects that a field of vanilla holds, so no scan meets them. */
     private static final Map<String, String> HELD_BY_VANILLA =

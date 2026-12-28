@@ -448,13 +448,13 @@ class WiperAndDoorBonesTest {
     // ---- Helpers ----
 
     private static EntityRenderState frame(WiperAndDoorBones bones, float partialTick) {
-        EntityRenderState frame = VehicleBonesTest.frame(0b11_1111_1111);
+        EntityRenderState frame = VehicleBonesTest.frame(0b1111_1111_1111);
         bones.addRenderData(frame, partialTick);
         return frame;
     }
 
     private static EntityRenderState frame(float stroke, float leftDoor, float rightDoor) {
-        EntityRenderState frame = VehicleBonesTest.frame(0b11_1111_1111);
+        EntityRenderState frame = VehicleBonesTest.frame(0b1111_1111_1111);
         frame.addGeckolibData(VehicleRenderKeys.WIPER, stroke);
         frame.addGeckolibData(VehicleRenderKeys.DOORS, new Vector2f(leftDoor, rightDoor));
         return frame;

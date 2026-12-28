@@ -129,6 +129,18 @@ public final class PreyGameTests {
      */
     private static final long MORNING = 1_000L;
 
+    /** A player so far away is in sight, and the hunter has to run to it. */
+    private static final int PLAYER_BLOCKS = 15;
+
+    /** The most ticks from a hungry hunter to its target: three scans of the entity sensor. */
+    private static final int TARGET_TICKS = 60;
+
+    /** The most ticks of the run to the player. */
+    private static final int CHASE_TICKS = 200;
+
+    /** Under this distance the run to the player is over, in blocks. */
+    private static final double NEAR_BLOCKS = 4;
+
     private static final String HUNGER_BAR_KEY = "hunger_bar";
     private static final String DAY_COUNT_KEY = "day_count";
     private static final String HUNGER_TIMES_KEY = "hunger_times";
@@ -413,12 +425,63 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A player stands 15 blocks away. The three parts of a hunt fail with a message each: the
+     * hunter takes the player for its target, runs to it and bites it.
+     */
+    public static void aHungryTyrannosaurusChasesAndBitesAPlayerFifteenBlocksAway(
+            GameTestHelper helper) {
+        removeLeftovers(helper);
+        Dinosaur hunter = spawnHunter(helper, WEST_POS);
+        hunter.setYRot(-90F);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.runBeforeTestEnd(player::discard);
+        Vec3 at = helper.absoluteVec(Vec3.atBottomCenterOf(WEST_POS.east(PLAYER_BLOCKS)));
+        long[] hungrySince = new long[1];
+        long[] targetSince = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            player.snapTo(at.x, at.y, at.z, 90F, 0F);
+                            helper.getLevel().addFreshEntity(player);
+                            DinoNeedsUtils.setCurrentHunger(
+                                    hunter, DinoNeedsUtils.getMaxHunger(hunter) / 2);
+                            hungrySince[0] = helper.getTick();
+                        })
+                .thenWaitUntil(() -> assertHunts(helper, hunter, player))
+                .thenExecute(() -> {
+                    targetSince[0] = helper.getTick();
+                    assertInTime(helper, hungrySince[0], TARGET_TICKS, "it took the player");
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                hunter.distanceTo(player) < NEAR_BLOCKS,
+                                "the hunter is still " + hunter.distanceTo(player) + " away"))
+                .thenExecute(
+                        () -> assertInTime(helper, targetSince[0], CHASE_TICKS, "it came near"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                player.getHealth() < player.getMaxHealth(),
+                                "the hunter has not hurt the player, it is "
+                                        + hunter.distanceTo(player)
+                                        + " away"))
+                .thenExecute(player::discard)
+                .thenSucceed();
+    }
+
+    private static void assertInTime(
+            GameTestHelper helper, long since, int mostTicks, String event) {
+        long ticks = helper.getTick() - since;
+        helper.assertTrue(ticks <= mostTicks, event + " only after " + ticks + " ticks");
+    }
+
     /** It does not eat wheat, and it cannot get away from the feeder in the arena. */
     public static void aFeederWithOnlyWheatDoesNotStopAHunt(GameTestHelper helper) {
         Meal meal = startNearOpenFeeder(helper, Items.WHEAT);
         Mob cow = spawnPrey(helper, EntityTypes.COW, PREY_POS);
         helper.startSequence()
-                .thenWaitUntil(meal::assertKnowsFeeder)
+                .thenIdle(DROP_TICKS)
                 .thenExecute(meal::makeHungry)
                 .thenWaitUntil(() -> assertHunts(helper, meal.animal(), cow))
                 .thenExecute(() -> helper.setBlock(EAST_POS, Blocks.AIR))

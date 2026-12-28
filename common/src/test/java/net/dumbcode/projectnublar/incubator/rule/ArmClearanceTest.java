@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.incubator.rule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance.Boxes;
 import net.dumbcode.projectnublar.incubator.rule.ArmGeometry.Cube;
 import net.dumbcode.projectnublar.incubator.rule.ArmSolver.LyingEgg;
@@ -158,6 +161,39 @@ class ArmClearanceTest {
             }
             assertEquals(19, lowest, TOLERANCE);
         }
+    }
+
+    /** So the fit rule, which knows only eggs at a spin of 0, holds for every egg at rest. */
+    @Test
+    void aShellAtAQuarterTurnHasTheBoxesOfRest() {
+        for (int shape = 0; shape < EggShapes.COUNT; shape++) {
+            EggSpot spot = EggSpot.of(15, 4, 50, 30, shape);
+            for (int box = 0; box < EggShapes.boxCount(shape); box++) {
+                Set<String> atRest = corners(spot, 0, box);
+                assertEquals(8, atRest.size());
+                for (int spin : new int[] {90, 180, 270}) {
+                    assertEquals(
+                            atRest, corners(spot, spin, box), "shape " + shape + " at " + spin);
+                }
+                assertNotEquals(atRest, corners(spot, 45, box));
+            }
+        }
+    }
+
+    /** Returns the eight corners of one box of an egg, to a hundredth of a pixel. */
+    private static Set<String> corners(EggSpot spot, double spin, int box) {
+        Boxes egg = new Boxes(ArmClearance.EGG_BOXES);
+        ArmClearance.placeEgg(spot, spin, egg, 0);
+        Set<String> corners = new TreeSet<>();
+        for (int corner = 0; corner < 8; corner++) {
+            corners.add(
+                    Math.round(100 * egg.corner(box, corner, 0))
+                            + ", "
+                            + Math.round(100 * egg.corner(box, corner, 1))
+                            + ", "
+                            + Math.round(100 * egg.corner(box, corner, 2)));
+        }
+        return corners;
     }
 
     @Test

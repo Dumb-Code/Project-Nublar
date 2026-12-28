@@ -230,6 +230,17 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         return this.parts.stream().mapToInt(MachinePart::requiresMask).toArray();
     }
 
+    /** Returns the parts that take a dye ({@link MachinePart#painted}), one bit per part index. */
+    public int paintedMask() {
+        int mask = 0;
+        for (int part = 0; part < this.parts.size(); part++) {
+            if (this.parts.get(part).painted()) {
+                mask |= 1 << part;
+            }
+        }
+        return mask;
+    }
+
     /** Builds a {@link MachineDefinition}. A builder can build more than one definition. */
     public static final class Builder {
         private final String name;

@@ -529,7 +529,7 @@ public final class VehicleRiderGameTests {
         double[] at = new double[2];
         helper.startSequence()
                 .thenIdle(2)
-                .thenExecuteFor(20, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecuteFor(40, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecute(() -> {
                     driver.player().kill(helper.getLevel());
                     helper.assertFalse(driver.player().isAlive(), "he lives");
@@ -823,6 +823,13 @@ public final class VehicleRiderGameTests {
                         3,
                         () -> {
                             helper.assertFalse(back[0].isPassenger(), "he sits in the Jeep");
+                            assertDot(helper, back[0].sent(), jeep, true);
+                            VehicleBuildGameTests.takeDoorsOff(jeep);
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            // A Jeep with no doors still drives, so its dot stays.
                             assertDot(helper, back[0].sent(), jeep, true);
                             jeep.removeLastPart();
                         })

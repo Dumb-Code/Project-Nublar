@@ -47,30 +47,53 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * F1.14, audit 723: a part of a dyed machine shows its colour in a slot, in the hand, on the ground
- * and in an item frame. The eight items are, from left to right in each picture: the bases of the
- * Sequencer, the Incubator, the Egg Printer and the Fossil Processor, the Incubator Lid, the Egg
- * Printer Body, the Basic Generator and the Chassis of the Advanced Generator.
- *
- * <p>What to look for:
+ * F1.14, audit 723, and F1.15 M2: a part of a dyed machine shows its colour in a slot, in the hand,
+ * on the ground and in an item frame. Each picture shows one group of items, from left to right:
  *
  * <ul>
- *   <li>{@code f114_s5_slots}: the player's inventory. The upper row of the storage has the eight
- *       plain items with no dye on them, the middle row the same items red, the lower row blue. The
+ *   <li>With no ending: the bases of the Sequencer, the Incubator, the Egg Printer and the Fossil
+ *       Processor, the glass of the Incubator Lid and of the Egg Printer Body, the Basic Generator
+ *       and the Chassis of the Advanced Generator.
+ *   <li>{@code _parts}: the door and the computer of the Sequencer, the paint of the Incubator Lid,
+ *       the arm base of the Incubator, the paint of the Egg Printer Body, the body and the lid of
+ *       the Fossil Processor.
+ *   <li>{@code _generator}: the Housing, the Power Rack, the Breaker Unit and the Control Console
+ *       of the Advanced Generator.
+ * </ul>
+ *
+ * <p>What to look for, in each group:
+ *
+ * <ul>
+ *   <li>{@code f114_s5_slots}: the player's inventory. The upper row of the storage has the plain
+ *       items with no dye on them, the middle row the same items red, the lower row blue. The
  *       colour lies on the places that take it on the machine: the stripe of the Sequencer Base,
- *       the pedestal of the Incubator Base, the dome of the lid, the window of the Egg Printer
- *       Body, the shell or the frame of the others. The first two places of the hotbar have an Egg
- *       Printer Body with white and one with black glass: the inside of the body shows through
- *       both.
- *   <li>{@code f114_s5_world}: the eight items red in item frames on a white wall, and the same
- *       items blue on the floor below them. No item is plain, black and purple or missing.
+ *       the pedestal of the Incubator Base, the dome or the lamp cap of the lid, the window or the
+ *       shell of the Egg Printer Body, the shell or the frame of the others. The first two places
+ *       of the hotbar have an Egg Printer Body with white and one with black glass: the inside of
+ *       the body shows through both. The next two have an Incubator Lid and an Egg Printer Body
+ *       with red paint and blue glass.
+ *   <li>{@code f114_s5_world}: the items red in item frames on a white wall, and the same items
+ *       blue on the floor below them. No item is plain, black and purple or missing.
  *   <li>{@code f114_s5_sheet}: three columns, each cut from one chest. From above to below, the
  *       first column has the undyed items and those in white, light gray, gray, black and brown;
  *       the second red, orange, yellow, lime, green and cyan; the third light blue, blue, purple,
  *       magenta and pink. This is the sheet for the lead. {@code f114_s5_sheet.txt} names the rows.
  *   <li>{@code f114_s5_sheet_page_1} to {@code _3}: the whole screens that the columns are cut
- *       from, each a chest with six rows of the eight items over an empty inventory. Each row has
- *       the one colour that the text file names, and the ninth column is empty.
+ *       from, each a chest with six rows of the items over an empty inventory. Each row has the one
+ *       colour that the text file names, and the last columns are empty.
+ * </ul>
+ *
+ * <p>The machines in a second world were built from parts of different colours:
+ *
+ * <ul>
+ *   <li>{@code f115_m2_mixed_front} and {@code f115_m2_mixed_back}: from west to east a blue
+ *       Incubator with a red arm base; an Egg Printer with an orange base and a cyan body, lit; the
+ *       same one without power; an Advanced Generator with a red chassis, a yellow housing, a blue
+ *       power rack, a white breaker unit and a magenta console. Each part has one colour of its
+ *       own, and no paint of one part lies on another.
+ *   <li>{@code f115_m2_red_door_closed}, {@code _half}, {@code _open} and {@code _after}: a blue
+ *       Sequencer with a red door. The red stripes are as bright as the door below them at each
+ *       angle: they do not go dark on the way.
  * </ul>
  *
  * <p>Code checks, on what the game submits for drawing: a plain stack draws no face with a dye
@@ -79,19 +102,52 @@ import org.jetbrains.annotations.Nullable;
  * the blue one, and the white and the black window differ by no more than see-through glass can.
  */
 public final class DyedItemsClientGameTest implements FabricClientGameTest {
-    /** The eight items that keep a colour, in the order of the pictures. */
-    static final List<DyedItem> ITEMS =
-            List.of(
-                    body(BlockInit.SEQUENCER.partItems().get(SequencerMachine.BASE)),
-                    body(BlockInit.INCUBATOR.partItems().get(IncubatorMachine.BASE)),
-                    body(BlockInit.EGG_PRINTER.partItems().get(EggPrinterMachine.BASE)),
-                    body(BlockInit.PROCESSOR_MACHINE.partItems().get(ProcessorMachine.BASE)),
-                    glass(BlockInit.INCUBATOR.partItems().get(IncubatorMachine.LID)),
-                    glass(BlockInit.EGG_PRINTER.partItems().get(EggPrinterMachine.BODY)),
-                    body(() -> BlockInit.BASIC_GENERATOR.get().asItem()),
-                    body(ItemInit.ADVANCED_GENERATOR_CHASSIS));
+    private static final DyedItem INCUBATOR_GLASS =
+            glass(BlockInit.INCUBATOR.partItems().get(IncubatorMachine.LID));
+    private static final DyedItem PRINTER_GLASS =
+            glass(BlockInit.EGG_PRINTER.partItems().get(EggPrinterMachine.BODY));
 
-    private static final DyedItem PRINTER_BODY = ITEMS.get(5);
+    /** The groups of the pictures. A row of an inventory holds one group. */
+    private static final List<Group> GROUPS =
+            List.of(
+                    new Group(
+                            "",
+                            body(BlockInit.SEQUENCER.partItems().get(SequencerMachine.BASE)),
+                            body(BlockInit.INCUBATOR.partItems().get(IncubatorMachine.BASE)),
+                            body(BlockInit.EGG_PRINTER.partItems().get(EggPrinterMachine.BASE)),
+                            body(
+                                    BlockInit.PROCESSOR_MACHINE
+                                            .partItems()
+                                            .get(ProcessorMachine.BASE)),
+                            INCUBATOR_GLASS,
+                            PRINTER_GLASS,
+                            body(() -> BlockInit.BASIC_GENERATOR.get().asItem()),
+                            body(ItemInit.ADVANCED_GENERATOR_CHASSIS)),
+                    new Group(
+                            "_parts",
+                            body(BlockInit.SEQUENCER.partItems().get(SequencerMachine.DOOR)),
+                            body(BlockInit.SEQUENCER.partItems().get(SequencerMachine.COMPUTER)),
+                            body(BlockInit.INCUBATOR.partItems().get(IncubatorMachine.LID)),
+                            body(BlockInit.INCUBATOR.partItems().get(IncubatorMachine.ARM_BASE)),
+                            body(BlockInit.EGG_PRINTER.partItems().get(EggPrinterMachine.BODY)),
+                            body(
+                                    BlockInit.PROCESSOR_MACHINE
+                                            .partItems()
+                                            .get(ProcessorMachine.BODY)),
+                            body(
+                                    BlockInit.PROCESSOR_MACHINE
+                                            .partItems()
+                                            .get(ProcessorMachine.LID))),
+                    new Group(
+                            "_generator",
+                            body(ItemInit.ADVANCED_GENERATOR_HOUSING),
+                            body(ItemInit.ADVANCED_GENERATOR_POWER_RACK),
+                            body(ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT),
+                            body(ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE)));
+
+    /** Every item that keeps a colour. A part with paint and glass is here once for each. */
+    static final List<DyedItem> ITEMS =
+            GROUPS.stream().flatMap(group -> group.items().stream()).toList();
 
     /** A slot, the hand, the ground and an item frame. */
     private static final List<ItemDisplayContext> PLACES =
@@ -110,6 +166,7 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
     private static final int FIRST_STORAGE_SLOT = 9;
     private static final int WHITE_GLASS_SLOT = 0;
     private static final int BLACK_GLASS_SLOT = 1;
+    private static final int TWO_COLOURS_SLOT = 2;
 
     /** The least pixels of an icon that a dye changes: less than the ten texels of the stripe. */
     private static final int MIN_DYED_PIXELS = 60;
@@ -144,13 +201,20 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
             EggScene scene = new EggScene(context, world);
             context.runOnClient(DyedItemsClientGameTest::checkFaces);
             try (Restore _ = scene.processor.window(ProcessorScene.LARGE_ICONS)) {
-                showSlots(scene);
-                showSheet(scene);
+                for (Group group : GROUPS) {
+                    showSlots(scene, group);
+                    showSheet(scene, group);
+                }
             }
             try (Restore _ = scene.processor.window(WORLD_WINDOW);
                     Restore _ = scene.narrowView()) {
-                showWorld(scene);
+                for (Group group : GROUPS) {
+                    showWorld(scene, group);
+                }
             }
+        }
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            MixedDyePictures.take(new EggScene(context, world));
         }
     }
 
@@ -169,30 +233,40 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void showSlots(EggScene scene) {
+    private static void showSlots(EggScene scene, Group group) {
+        List<DyedItem> items = group.items();
         Map<Integer, ItemStack> stacks = new HashMap<>();
-        stacks.put(WHITE_GLASS_SLOT, PRINTER_BODY.stack(DyeColor.WHITE));
-        stacks.put(BLACK_GLASS_SLOT, PRINTER_BODY.stack(DyeColor.BLACK));
-        for (int item = 0; item < ITEMS.size(); item++) {
-            stacks.put(slot(0, item), ITEMS.get(item).stack(null));
-            stacks.put(slot(1, item), ITEMS.get(item).stack(DyeColor.RED));
-            stacks.put(slot(2, item), ITEMS.get(item).stack(DyeColor.BLUE));
+        stacks.put(WHITE_GLASS_SLOT, PRINTER_GLASS.stack(DyeColor.WHITE));
+        stacks.put(BLACK_GLASS_SLOT, PRINTER_GLASS.stack(DyeColor.BLACK));
+        stacks.put(TWO_COLOURS_SLOT, redWithBlueGlass(INCUBATOR_GLASS));
+        stacks.put(TWO_COLOURS_SLOT + 1, redWithBlueGlass(PRINTER_GLASS));
+        for (int item = 0; item < items.size(); item++) {
+            stacks.put(slot(0, item), items.get(item).stack(null));
+            stacks.put(slot(1, item), items.get(item).stack(DyeColor.RED));
+            stacks.put(slot(2, item), items.get(item).stack(DyeColor.BLUE));
         }
         scene.input.gameMode(GameType.SURVIVAL);
         scene.input.give(stacks);
         scene.input.openInventory();
         scene.input.parkMouse();
         scene.context.waitTicks(2);
-        BufferedImage picture = Pictures.read(scene.processor.capture("f114_s5_slots"));
-        for (int item = 0; item < ITEMS.size(); item++) {
+        BufferedImage picture =
+                Pictures.read(scene.processor.capture("f114_s5_slots" + group.ending()));
+        for (int item = 0; item < items.size(); item++) {
             BufferedImage red = icon(scene, picture, slot(1, item));
-            requireChange(ITEMS.get(item), "a plain", red, icon(scene, picture, slot(0, item)));
-            requireChange(ITEMS.get(item), "a blue", red, icon(scene, picture, slot(2, item)));
+            requireChange(items.get(item), "a plain", red, icon(scene, picture, slot(0, item)));
+            requireChange(items.get(item), "a blue", red, icon(scene, picture, slot(2, item)));
         }
         requireSeeThrough(
                 icon(scene, picture, WHITE_GLASS_SLOT), icon(scene, picture, BLACK_GLASS_SLOT));
         scene.input.closeScreen();
         scene.input.give(Map.of());
+    }
+
+    private static ItemStack redWithBlueGlass(DyedItem glass) {
+        ItemStack stack = glass.stack(DyeColor.BLUE);
+        stack.set(DataComponentInit.BODY_DYE.get(), DyeColor.RED);
+        return stack;
     }
 
     private static int slot(int row, int item) {
@@ -250,7 +324,8 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
     }
 
     /** Three chests: the items in the columns, the undyed ones and the 16 dyes in the rows. */
-    private static void showSheet(EggScene scene) {
+    private static void showSheet(EggScene scene, Group group) {
+        String sheet = "f114_s5_sheet" + group.ending();
         scene.input.gameMode(GameType.CREATIVE);
         List<BufferedImage> pages = new ArrayList<>();
         List<String> rows = new ArrayList<>();
@@ -259,7 +334,7 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
             int end = Math.min(first + CHEST_ROWS, PictureSheet.DYE_ORDER.size());
             List<DyeColor> dyes = PictureSheet.DYE_ORDER.subList(first, end);
             int page = pages.size() + 1;
-            last = chest(scene, dyes, "f114_s5_sheet_page_" + page);
+            last = chest(scene, group, dyes, sheet + "_page_" + page);
             pages.add(chestPart(scene, Pictures.read(last)));
             for (DyeColor dye : dyes) {
                 rows.add("column " + page + ": " + PictureSheet.dyeName(dye));
@@ -267,19 +342,18 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
             scene.input.closeScreen();
         }
         require(last != null, "No page");
-        PictureSheet.beside(last, "f114_s5_sheet", pages.toArray(BufferedImage[]::new));
-        PictureSheet.notes(last, "f114_s5_sheet", rows);
+        PictureSheet.beside(last, sheet, pages.toArray(BufferedImage[]::new));
+        PictureSheet.notes(last, sheet, rows);
     }
 
     /** Opens a chest with one row for each dye and saves the picture of its screen. */
-    private static Path chest(EggScene scene, List<DyeColor> dyes, String name) {
+    private static Path chest(EggScene scene, Group group, List<DyeColor> dyes, String name) {
         List<ItemStack> stacks = new ArrayList<>();
         for (DyeColor dye : dyes) {
-            for (DyedItem item : ITEMS) {
-                stacks.add(item.stack(dye));
+            for (int column = 0; column < COLUMNS; column++) {
+                boolean empty = column >= group.items().size();
+                stacks.add(empty ? ItemStack.EMPTY : group.items().get(column).stack(dye));
             }
-            // The ninth column stays empty.
-            stacks.add(ItemStack.EMPTY);
         }
         scene.world
                 .getServer()
@@ -327,26 +401,26 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
     }
 
     /** The red items in item frames on a wall and the blue ones on the floor in front of it. */
-    private static void showWorld(EggScene scene) {
+    private static void showWorld(EggScene scene, Group group) {
         scene.input.command("fill 0 -60 2 9 -56 2 minecraft:white_concrete");
         scene.input.gameMode(GameType.SPECTATOR);
-        scene.world.getServer().runOnServer(server -> hang(server.overworld()));
+        scene.world.getServer().runOnServer(server -> hang(server.overworld(), group.items()));
         scene.look(WORLD_VIEW, EggScene.FRONT);
         // The items fall to the floor.
         scene.context.waitTicks(SETTLE_TICKS);
-        scene.context.waitFor(DyedItemsClientGameTest::showsAll, SYNC_TIMEOUT_TICKS);
-        scene.picture("f114_s5_world");
+        scene.context.waitFor(client -> showsAll(client, group.items()), SYNC_TIMEOUT_TICKS);
+        scene.picture("f114_s5_world" + group.ending());
         scene.clear();
     }
 
-    private static void hang(ServerLevel level) {
-        for (int item = 0; item < ITEMS.size(); item++) {
+    private static void hang(ServerLevel level, List<DyedItem> items) {
+        for (int item = 0; item < items.size(); item++) {
             BlockPos place = new BlockPos(1 + item, FRAME_Y, WALL_Z - 1);
             ItemFrame frame = new ItemFrame(level, place, Direction.NORTH);
-            frame.setItem(ITEMS.get(item).stack(DyeColor.RED), false);
+            frame.setItem(items.get(item).stack(DyeColor.RED), false);
             require(level.addFreshEntity(frame), "No item frame at " + place);
             Vec3 floor = Vec3.atBottomCenterOf(place.atY((int) EggScene.FLOOR_Y)).add(0, 0, -0.5);
-            ItemStack blue = ITEMS.get(item).stack(DyeColor.BLUE);
+            ItemStack blue = items.get(item).stack(DyeColor.BLUE);
             ItemEntity dropped = new ItemEntity(level, floor.x, floor.y, floor.z, blue, 0, 0, 0);
             dropped.setNeverPickUp();
             require(level.addFreshEntity(dropped), "No item at " + floor);
@@ -354,10 +428,10 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
     }
 
     /** Returns true when the client has each red item in a frame and each blue one on the floor. */
-    private static boolean showsAll(Minecraft client) {
+    private static boolean showsAll(Minecraft client, List<DyedItem> items) {
         List<ItemFrame> frames = client.level.getEntitiesOfClass(ItemFrame.class, WORLD_VIEW);
         List<ItemEntity> dropped = client.level.getEntitiesOfClass(ItemEntity.class, WORLD_VIEW);
-        for (DyedItem item : ITEMS) {
+        for (DyedItem item : items) {
             ItemStack red = item.stack(DyeColor.RED);
             ItemStack blue = item.stack(DyeColor.BLUE);
             if (frames.stream().noneMatch(frame -> ItemStack.matches(frame.getItem(), red))
@@ -374,6 +448,18 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
 
     private static DyedItem glass(Supplier<? extends Item> item) {
         return new DyedItem(item, true);
+    }
+
+    /**
+     * The items of one picture.
+     *
+     * @param ending the end of the names of its pictures
+     * @param items at most eight items, as many as the wall in the world has room for
+     */
+    private record Group(String ending, List<DyedItem> items) {
+        Group(String ending, DyedItem... items) {
+            this(ending, List.of(items));
+        }
     }
 
     /**

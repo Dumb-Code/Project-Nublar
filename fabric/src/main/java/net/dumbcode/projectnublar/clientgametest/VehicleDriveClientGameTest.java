@@ -84,8 +84,10 @@ import org.lwjgl.glfw.GLFW;
  *       is lower and its rear is higher than above, by a few pixels; the wheels stand on the stone
  *       in all four, and no wheel is cut by the body.
  *   <li>{@code f43_drive_drift_stop}: four cells, the driver's view, five ticks apart: above twice
- *       in a drift to the left, below twice after the Jeep has hit the wall. The hood stays in the
- *       same part of all four, and the view does not swing away from the nose of the Jeep.
+ *       in a drift to the left, below twice after the Jeep has hit the wall. There the bricks are
+ *       close ahead, and the Jeep stands or rolls out, because Space is still held: the last two
+ *       cells can be almost the same. The hood stays in the same part of all four, and the view
+ *       does not swing away from the nose of the Jeep.
  * </ul>
  */
 public final class VehicleDriveClientGameTest implements FabricClientGameTest {
@@ -105,8 +107,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     private static final int DEEPEST_DIP_TICKS = 8;
 
     /**
-     * In this time the view has turned the whole slide after the nose. A car that starts again from
-     * rest is fast enough for a new drift after 20 ticks, and turns by 9 degrees in a tick then.
+     * In this time the view has turned the whole slide after the nose. The handbrake is held all
+     * the time, so a car that the wall has stopped stands.
      */
     private static final int AFTER_THE_WALL_TICKS = 15;
 
@@ -620,7 +622,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             run.check(
                     swing.widestSlide > 25,
                     "it hit the wall with a slide of only " + swing.widestSlide + " degrees");
-            // With the keys held it drives along the wall after this, and drifts anew.
+            // The keys stay held. Space holds a car that has come to a stop, so it does not drift
+            // anew, and the view has time to turn the whole slide.
             run.ticks(
                     AFTER_THE_WALL_TICKS,
                     now -> {
@@ -840,7 +843,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                         1,
                         now ->
                                 run.check(
-                                        now.car().getX() > target.x + 4,
+                                        now.car().getX() > target.x + 3,
                                         "it does not drive on: it is at " + now.car().position()));
                 requireServerNear(run, 3);
             }

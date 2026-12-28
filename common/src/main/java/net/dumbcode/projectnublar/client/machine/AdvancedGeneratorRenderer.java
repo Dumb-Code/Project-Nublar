@@ -9,6 +9,7 @@ import com.geckolib.renderer.GeoBlockRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -37,6 +38,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,7 +53,8 @@ import org.jetbrains.annotations.Nullable;
  * The Advanced Generator's model, mechanical parts and live displays. Client render thread only.
  */
 public final class AdvancedGeneratorRenderer
-        extends GeoBlockRenderer<AdvancedGeneratorBlockEntity, BlockEntityRenderState> {
+        extends GeoBlockRenderer<AdvancedGeneratorBlockEntity, BlockEntityRenderState>
+        implements PartGhostRenderer<AdvancedGeneratorBlockEntity> {
     private static final Identifier MODEL = Constants.modLoc("block/advanced_generator");
     private static final Identifier LIT = Constants.modLoc("textures/block/advanced_generator.png");
     private static final Identifier DARK =
@@ -70,11 +73,17 @@ public final class AdvancedGeneratorRenderer
             DataTicket.create("projectnublar_advanced_generator_dye", MachineDye.class);
     private static final DataTicket<View> VIEW =
             DataTicket.create("projectnublar_advanced_generator_view", View.class);
+
+    /** The look of a frame that draws only a ghost. */
+    private static final DataTicket<Ghost> GHOST =
+            DataTicket.create("projectnublar_advanced_generator_ghost", Ghost.class);
+
     private static final int HULL_ORDER = 1;
     private static final int LAMP_ORDER = 2;
     private static final int GLOW_ORDER = 3;
     private static final int LAMP_GLOW_ORDER = 4;
     private static final int CRACK_ORDER = LAMP_GLOW_ORDER + 1;
+    private static final int GHOST_ORDER = CRACK_ORDER + 1;
     private static final int WHITE = 0xFFFFFFFF;
     private static final double CENTRE_X = 0.5;
     private static final double CENTRE_Z = -1.5;
@@ -85,6 +94,10 @@ public final class AdvancedGeneratorRenderer
     private final RenderType glow = RenderTypes.entityTranslucentEmissive(GLOW);
     private final RenderType limeGlow = RenderTypes.entityTranslucentEmissive(LIME_GLOW);
     private final MiningCracks cracks = MiningCracks.forGenerator();
+
+    /** The dye passes of the core that submits its layers now. */
+    private final DyePasses dyes = new DyePasses();
+
     private final Map<AdvancedGeneratorBlockEntity, View> views = new WeakHashMap<>();
     private final Set<BakedGeoModel> warnedModels = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -172,6 +185,9 @@ public final class AdvancedGeneratorRenderer
             RenderPassInfo<BlockEntityRenderState> pass,
             OrderedSubmitNodeCollector tasks,
             @Nullable RenderType renderType) {
+        if (pass.getGeckolibData(GHOST) != null) {
+            return;
+        }
         View view = pass.getGeckolibData(VIEW);
         if (renderType == null || view == null || pass.model().isMissingno()) {
             super.submitRenderTasks(pass, tasks, renderType);
@@ -192,11 +208,29 @@ public final class AdvancedGeneratorRenderer
         if (pose == null || pose.model != pass.model()) {
             pose = newPose(pass.model());
             view.pose = pose;
-            view.draws.bind(pose.snapshots);
+            view.draws.bind(pose.snapshots, partBones(pass.model()));
             view.draws.lighting.keepLightWhileTurned(
                     pose.pump == null ? null : pose.pump.getBone());
         }
         pose.update(view.reading, view.seconds, view.parts);
+        Ghost ghost = pass.getGeckolibData(GHOST);
+        if (ghost != null) {
+            pose.hideParts(ghost.standing());
+        }
+    }
+
+    /** Draws only the parts, at rest. An unfinished generator is dark, and so is its ghost. */
+    @Override
+    public void submitPartGhost(
+            AdvancedGeneratorBlockEntity build,
+            Ghost ghost,
+            PoseStack poses,
+            SubmitNodeCollector tasks,
+            CameraRenderState camera) {
+        BlockEntityRenderState state = createRenderState();
+        extractRenderState(build, state, 0, camera.pos, null);
+        state.addGeckolibData(GHOST, ghost);
+        submit(state, poses, tasks, camera);
     }
 
     static boolean lit(int parts, Reading reading) {
@@ -225,6 +259,10 @@ public final class AdvancedGeneratorRenderer
         };
     }
 
+    static PartBones partBones(BakedGeoModel model) {
+        return new PartBones(model, AdvancedGeneratorRenderer::partOf);
+    }
+
     Pose newPose(BakedGeoModel model) {
         Pose pose = new Pose(model);
         if (!pose.missing.isEmpty() && warnedModels.add(model)) {
@@ -242,12 +280,19 @@ public final class AdvancedGeneratorRenderer
         if (view == null || !pass.willRender() || pass.model().isMissingno()) {
             return;
         }
+        Ghost ghost = pass.getGeckolibData(GHOST);
+        if (ghost != null) {
+            RenderType seeThrough = RenderTypes.entityTranslucent(ghost.tint().apply(DARK));
+            view.draws.submit(pass, tasks.order(GHOST_ORDER), seeThrough, ghost.colour());
+            return;
+        }
 
         submitLayers(
                 pass,
                 tasks,
                 view.draws,
                 pass.getOrDefaultGeckolibData(DYE, MachineDye.NONE),
+                view.parts,
                 LIT.equals(pass.getGeckolibData(TEXTURE)));
         RenderType stage = pass.getGeckolibData(MiningCracks.STAGE);
         if (stage != null) {
@@ -256,19 +301,23 @@ public final class AdvancedGeneratorRenderer
         }
     }
 
+    /** Every part has paint, so the mask draws once for each dye among the placed parts. */
     void submitLayers(
             RenderPassInfo<BlockEntityRenderState> pass,
             SubmitNodeCollector tasks,
             PosedDraw.Pool draws,
             MachineDye dye,
+            int placed,
             boolean lit) {
-        boolean lime = dye.body() == DyeColor.LIME;
-        if (dye.body() != null) {
-            int tint = MachineDyeTint.bodyTint(dye.body(), false, 1.0F);
-            draws.submit(pass, tasks.order(HULL_ORDER), hull, tint);
-            if (lime) {
-                draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
-            }
+        dyes.select(dye, placed);
+        for (int i = 0; i < dyes.count(); i++) {
+            int tint = MachineDyeTint.bodyTint(dyes.colour(i), false, 1.0F);
+            draws.submitParts(pass, tasks.order(HULL_ORDER), hull, tint, dyes.parts(i));
+        }
+        // The lamps of the two power ports are on the Housing.
+        boolean lime = dye.body(AdvancedGeneratorParts.HOUSING) == DyeColor.LIME;
+        if (lime) {
+            draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
         }
         if (lit) {
             draws.submit(pass, tasks.order(GLOW_ORDER), glow, WHITE);
@@ -487,6 +536,15 @@ public final class AdvancedGeneratorRenderer
                     if ((parts & requiredParts[i]) != requiredParts[i]) {
                         snapshots.get(i).skipRender(true);
                     }
+                }
+            }
+        }
+
+        /** Hides the bones of some parts and leaves the bones below them that have other parts. */
+        void hideParts(int parts) {
+            for (int i = 0; i < snapshots.size(); i++) {
+                if ((parts & 1 << partOf(snapshots.get(i).getBone())) != 0) {
+                    snapshots.get(i).skipRender(true);
                 }
             }
         }

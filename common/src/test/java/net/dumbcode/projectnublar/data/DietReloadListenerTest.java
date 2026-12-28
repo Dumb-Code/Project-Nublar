@@ -13,12 +13,19 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.profiling.InactiveProfiler;
+import net.minecraft.world.level.block.Block;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -53,16 +60,64 @@ class DietReloadListenerTest {
 
     @Test
     void aShippedDietFileReadsItsFoodsUnderItsFileId() throws IOException {
-        InputStream stream = DietReloadListenerTest.class.getResourceAsStream(
-                "/data/projectnublar/diet/velociraptor.json");
-        assertNotNull(stream, "the Velociraptor diet file is not on the test class path");
-        JsonObject json;
-        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            json = GsonHelper.parse(reader);
-        }
-        DinoDietData diet = DietReloadListener.parseDietData(VELOCIRAPTOR, json);
+        DinoDietData diet = shippedDiet("velociraptor");
         assertEquals(VELOCIRAPTOR.toString(), diet.dietType());
         assertEquals(5.0D, diet.foodMap().get("item.minecraft.beef"), 1e-9);
+    }
+
+    /** The numbers of the plan, F1.15 task D12. */
+    @Test
+    void eachPlantEaterEatsItsPlantsAndNoMeatEaterEatsAny() throws IOException {
+        InclusiveRange<Double> low = new InclusiveRange<>(0.0, 1.5);
+        InclusiveRange<Double> high = new InclusiveRange<>(2.0, 11.0);
+        Map<String, List<PlantFood>> expected =
+                Map.of(
+                        "triceratops",
+                        List.of(new PlantFood(plants("triceratops"), 4, low, 0)),
+                        "gallimimus",
+                        List.of(new PlantFood(plants("gallimimus"), 3, low, 0)),
+                        "brachiosaurus",
+                        List.of(
+                                new PlantFood(plants("brachiosaurus"), 6, high, 0),
+                                new PlantFood(plants("triceratops"), 3, low, 5)),
+                        "velociraptor",
+                        List.of(),
+                        "dilophosaurus",
+                        List.of(),
+                        "tyrannosaurus_rex",
+                        List.of());
+        for (Map.Entry<String, List<PlantFood>> species : expected.entrySet()) {
+            assertEquals(
+                    species.getValue(),
+                    shippedDiet(species.getKey()).foodBlocks(),
+                    species.getKey());
+        }
+    }
+
+    private static TagKey<Block> plants(String species) {
+        return TagKey.create(Registries.BLOCK, Constants.modLoc("diet/" + species));
+    }
+
+    private static DinoDietData shippedDiet(String species) throws IOException {
+        InputStream stream = DietReloadListenerTest.class.getResourceAsStream(
+                "/data/projectnublar/diet/" + species + ".json");
+        assertNotNull(stream, "the diet file of " + species + " is not on the test class path");
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            return DietReloadListener.parseDietData(
+                    Constants.modLoc(species), GsonHelper.parse(reader));
+        }
+    }
+
+    @Test
+    void aPlantWithNoPointsIsAnError() {
+        JsonObject json = JsonParser.parseString(
+                "{\"valid_food_items\": {}, \"food_blocks\": ["
+                        + "{\"tag\": \"minecraft:leaves\", \"reach_blocks\": [0, 1]}]}")
+                .getAsJsonObject();
+        JsonSyntaxException error = assertThrows(JsonSyntaxException.class,
+                () -> DietReloadListener.parseDietData(VELOCIRAPTOR, json));
+        assertTrue(error.getMessage().contains("points"),
+                "the error names the missing key: " + error.getMessage());
     }
 
     /**

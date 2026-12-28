@@ -12,6 +12,8 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.FossilTintSource;
+import net.dumbcode.projectnublar.client.ghost.MachineGhost;
+import net.dumbcode.projectnublar.client.ghost.MachineGhostLayer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
@@ -19,7 +21,6 @@ import net.dumbcode.projectnublar.client.machine.AdvancedGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
-import net.dumbcode.projectnublar.client.machine.PlacementBoxes;
 import net.dumbcode.projectnublar.client.machine.WorkLoops;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SkinReload;
@@ -66,6 +67,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.loader.api.FabricLoader;
@@ -176,9 +178,14 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
             ClientClock.clientTick(minecraft.level, minecraft.isPaused());
             HoverBoxOverlay.clientTick(minecraft);
-            PlacementBoxes.clientTick(minecraft);
+            MachineGhost.tick(minecraft);
             WorkLoops.clientTick(minecraft);
         });
+        LevelRenderEvents.COLLECT_SUBMITS.register(context ->
+                MachineGhostLayer.submit(
+                        context.poseStack(),
+                        context.submitNodeCollector(),
+                        context.levelState().cameraRenderState));
         // The controls screen lists only registered categories; the record that vanilla registers
         // equals MachineKeys.CATEGORY, which the key holds.
         KeyMapping.Category.register(MachineKeys.CATEGORY.id());

@@ -16,6 +16,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.config.ConfigMigration.Rename;
 import net.dumbcode.projectnublar.config.ConfigMigration.Step;
 import net.dumbcode.projectnublar.config.ConfigMigration.TunedDefault;
@@ -32,6 +33,10 @@ class ConfigMigrationTest {
     private static final String SINGLE_ORE = "fossils.ore_rarity.single_ore";
     private static final String SMALL_CLUSTER = "fossils.ore_rarity.small_cluster";
     private static final String SKELETON_CLUSTER = "fossils.ore_rarity.skeleton_cluster";
+    private static final String JEEP_SECONDS = "vehicles.jeep.seconds_to_top_speed";
+    private static final String TRUCK_SECONDS = "vehicles.truck.seconds_to_top_speed";
+    private static final String WINCH_RANGE = "vehicles.jeep.winch_range";
+    private static final String WINCH_SPEED = "vehicles.jeep.winch_speed";
     private static final Step SECOND =
             new Step(
                     2,
@@ -61,6 +66,50 @@ class ConfigMigrationTest {
         assertEquals(0.25675, (double) file.get(SKELETON_CLUSTER), 1.0E-9);
         assertEquals(0.42, (double) file.get(AMBER), 1.0E-9);
         assertEquals(4, file.getInt("config_version"));
+    }
+
+    @Test
+    void anUntouchedV3ServerFileGetsTheFourVehicleDefaults() {
+        CommentedConfig file = version(3);
+        setOldVehicleValues(file);
+        assertEquals(4, ConfigMigration.SERVER.migrate(file).size());
+        assertEquals(8.0, (double) file.get(JEEP_SECONDS), 1.0E-9);
+        assertEquals(10.0, (double) file.get(TRUCK_SECONDS), 1.0E-9);
+        assertEquals(24.0, (double) file.get(WINCH_RANGE), 1.0E-9);
+        assertEquals(3.0, (double) file.get(WINCH_SPEED), 1.0E-9);
+        assertEquals(4, file.getInt("config_version"));
+    }
+
+    @Test
+    void anOwnersVehicleValueStays() {
+        CommentedConfig file = version(3);
+        setOldVehicleValues(file);
+        file.set(JEEP_SECONDS, 5.0);
+        file.set(WINCH_RANGE, 32.0);
+        assertEquals(2, ConfigMigration.SERVER.migrate(file).size());
+        assertEquals(5.0, (double) file.get(JEEP_SECONDS), 1.0E-9);
+        assertEquals(32.0, (double) file.get(WINCH_RANGE), 1.0E-9);
+        assertEquals(10.0, (double) file.get(TRUCK_SECONDS), 1.0E-9);
+    }
+
+    /** The switches need no step: the loader adds a key that the file does not have. */
+    @Test
+    void anOldServerFileGetsBothDriftSwitchesOn() {
+        TestBootstrap.ensure();
+        CommentedConfig file = version(3);
+        setOldVehicleValues(file);
+        ConfigMigration.SERVER.migrate(file);
+        NublarConfig.SERVER_SPEC.correct(file);
+        assertEquals(true, file.get("vehicles.jeep.drift"));
+        assertEquals(true, file.get("vehicles.truck.drift"));
+        assertEquals(8.0, (double) file.get(JEEP_SECONDS), 1.0E-9);
+    }
+
+    private static void setOldVehicleValues(CommentedConfig file) {
+        file.set(JEEP_SECONDS, 4.0);
+        file.set(TRUCK_SECONDS, 6.5);
+        file.set(WINCH_RANGE, 16.0);
+        file.set(WINCH_SPEED, 2.0);
     }
 
     @Test

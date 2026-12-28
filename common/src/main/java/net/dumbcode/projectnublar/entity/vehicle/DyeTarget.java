@@ -26,6 +26,9 @@ import org.jetbrains.annotations.Nullable;
  * DyeTargetTest} holds them against the model files.
  */
 final class DyeTarget {
+    /** The numbers of a place in the frame of the body: forward, left and up. */
+    static final int AXES = 3;
+
     /** A click this close beside the lettering still counts for it, in blocks. */
     private static final double MARGIN = 0.15;
 
@@ -57,9 +60,9 @@ final class DyeTarget {
             return VehiclePaint.Zone.BODY;
         }
 
-        double[] eyeOnBody = inFrame(vehicle, eye.subtract(vehicle.position()));
-        double[] lookOnBody = inFrame(vehicle, look);
-        turnIntoBody(vehicle, eyeOnBody, lookOnBody);
+        double[] eyeOnBody = new double[AXES];
+        double[] lookOnBody = new double[AXES];
+        intoBodyFrame(vehicle, eye, look, eyeOnBody, lookOnBody);
         return switch (DyeAim.first(jeep(vehicle.variation()), eyeOnBody, lookOnBody)) {
             case NUMBER -> VehiclePaint.Zone.NUMBER;
             case SEATS -> VehiclePaint.Zone.SEATS;
@@ -97,9 +100,9 @@ final class DyeTarget {
         if (vehicle.kind() != VehicleKind.JEEP) {
             return Double.POSITIVE_INFINITY;
         }
-        double[] eyeOnBody = inFrame(vehicle, eye.subtract(vehicle.position()));
-        double[] wayOnBody = inFrame(vehicle, way);
-        turnIntoBody(vehicle, eyeOnBody, wayOnBody);
+        double[] eyeOnBody = new double[AXES];
+        double[] wayOnBody = new double[AXES];
+        intoBodyFrame(vehicle, eye, way, eyeOnBody, wayOnBody);
         return DyeAim.distanceToSeat(jeep(vehicle.variation()), eyeOnBody, wayOnBody);
     }
 
@@ -128,18 +131,46 @@ final class DyeTarget {
         return JEEPS.get(variation - 1);
     }
 
-    /** Turns a look ray from the frame of a level vehicle into that of its body on a slope. */
-    private static void turnIntoBody(VehicleEntity vehicle, double[] eye, double[] look) {
+    /**
+     * Turns a look ray from the level into the frame of a vehicle's body, as the ground under its
+     * wheels tilts it now. A place in that frame is forward, left and up from the vehicle's place.
+     *
+     * @param vehicle the vehicle; it stands
+     * @param eye the start of the ray in the level, or any other place
+     * @param way the way of the ray in the level, of any length
+     * @param eyeOut takes the start, three numbers
+     * @param wayOut takes the way, three numbers
+     */
+    static void intoBodyFrame(
+            VehicleEntity vehicle, Vec3 eye, Vec3 way, double[] eyeOut, double[] wayOut) {
         GroundPose pose = new GroundPose(vehicle.spec().wheelCount());
         VehicleTerrain.groundPose(vehicle, pose);
-        DyeAim.turnIntoBody(pose, eye, look);
+        intoBodyFrame(vehicle, pose, eye, way, eyeOut, wayOut);
     }
 
-    private static double[] inFrame(VehicleEntity vehicle, Vec3 way) {
+    /**
+     * Does the same with a pose that the caller has.
+     *
+     * @param pose how the body lies on the ground
+     */
+    static void intoBodyFrame(
+            VehicleEntity vehicle,
+            GroundPose pose,
+            Vec3 eye,
+            Vec3 way,
+            double[] eyeOut,
+            double[] wayOut) {
+        intoFrame(vehicle, eye.subtract(vehicle.position()), eyeOut);
+        intoFrame(vehicle, way, wayOut);
+        DyeAim.turnIntoBody(pose, eyeOut, wayOut);
+    }
+
+    /** Turns a way by the yaw of a vehicle only. */
+    private static void intoFrame(VehicleEntity vehicle, Vec3 way, double[] out) {
         float yaw = vehicle.getYRot();
-        return new double[] {
-            VehicleSpec.forwardOf(way.x, way.z, yaw), VehicleSpec.leftOf(way.x, way.z, yaw), way.y
-        };
+        out[0] = VehicleSpec.forwardOf(way.x, way.z, yaw);
+        out[1] = VehicleSpec.leftOf(way.x, way.z, yaw);
+        out[2] = way.y;
     }
 
     // ---- The areas of the Jeep ----

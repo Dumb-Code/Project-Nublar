@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
@@ -139,6 +140,14 @@ class AdvancedGeneratorRendererTest {
         assertEquals(List.of(redHull, glow), layers(renderer, pass, red, true));
         assertEquals(List.of(limeHull, lamps), layers(renderer, pass, lime, false));
         assertEquals(List.of(limeHull, lamps, glow, lampGlow), layers(renderer, pass, lime, true));
+
+        // The port lamps are on the Housing: only its lime changes them.
+        var limeHousing = red.withBody(AdvancedGeneratorParts.HOUSING, DyeColor.LIME);
+        assertEquals(
+                List.of(redHull, limeHull, lamps, glow, lampGlow),
+                layers(renderer, pass, limeHousing, true));
+        var redHousing = lime.withBody(AdvancedGeneratorParts.HOUSING, DyeColor.RED);
+        assertEquals(List.of(limeHull, redHull, glow), layers(renderer, pass, redHousing, true));
     }
 
     private static List<Layer> layers(
@@ -152,7 +161,9 @@ class AdvancedGeneratorRendererTest {
         var lighting = new BlockFaceLighting(() -> false);
         lighting.sample(level, CORE, level.getBlockState(CORE), 0);
         var tasks = new SubmitNodeStorage();
-        renderer.submitLayers(pass, tasks, new PosedDraw.Pool(lighting), dye, lit);
+        var pool = new PosedDraw.Pool(lighting);
+        pool.bind(List.of(), AdvancedGeneratorRenderer.partBones(pass.model()));
+        renderer.submitLayers(pass, tasks, pool, dye, AdvancedGeneratorParts.FULL_MASK, lit);
         List<Layer> layers = new ArrayList<>();
         for (var draw : drain(tasks)) {
             var buffer = new BlockFaceLightingTest.Recorder();
@@ -169,7 +180,7 @@ class AdvancedGeneratorRendererTest {
         var pose = renderer.newPose(model);
         pose.update(ride(), 0.01, 31);
         var pool = new PosedDraw.Pool(new BlockFaceLighting(() -> false));
-        pool.bind(pose.snapshots);
+        pool.bind(pose.snapshots, AdvancedGeneratorRenderer.partBones(model));
         var pass =
                 new RenderPassInfo<BlockEntityRenderState>(
                         renderer, renderState(), new PoseStack(), model, null, true) {

@@ -25,6 +25,8 @@
         "InventoryScreenMixin",
         "ItemInHandRendererMixin",
         "LivingEntityRendererMixin",
+        "LocalPlayerAimMixin",
+        "MinecraftAimMixin",
         "MinecraftMixin",
         "SectionCompileCountMixin",
         "VehicleLightPacketMixin",

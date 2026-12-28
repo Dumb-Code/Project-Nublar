@@ -43,7 +43,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -909,15 +908,15 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Writes the four levels and the genome of a synthesis run ({@link SynthesisTask#save}), the
      * Edit data, the synthesis switch, the dye colour (by its name; none written when there is
-     * none), the sequencing run's hold and sample ({@link SequenceTask#save}) and the hidden
-     * colours of the Edit data and of the synthesis run.
+     * none) with those of the parts when they differ, the sequencing run's hold and sample
+     * ({@link SequenceTask#save}) and the hidden colours of the Edit data and of the synthesis run.
      */
     @Override
     protected void saveMachine(ValueOutput output) {
         this.synthesis.save(output);
         output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
-        output.storeNullable(MachineDye.BODY_KEY, DyeColor.CODEC, dye().body());
+        dye().saveBody(output);
         this.sequence.save(output);
         this.addedSave.saveInto(added());
         if (this.oldSequencer) {
@@ -935,8 +934,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.synthesis.load(input);
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
-        DyeColor body = input.read(MachineDye.BODY_KEY, DyeColor.CODEC).orElse(null);
-        setDye(new MachineDye(body, null));
+        setDye(MachineDye.loadBody(input));
         this.sequence.load(input);
         this.addedSave = HiddenColours.SavedCompound.load(added());
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();

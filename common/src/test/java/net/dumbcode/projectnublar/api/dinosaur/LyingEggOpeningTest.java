@@ -60,6 +60,9 @@ final class LyingEggOpeningTest {
         {0.152F, 0.094F, 0.151F}
     };
 
+    /** The hatchling of the longest egg goes this far in a tick at most. */
+    private static final float MOST_TICK_BLOCKS = 0.08F;
+
     /** The page turns the whole cap about another point, a third of a pixel beside its middle. */
     private static final float PAGE_TOLERANCE = 0.02F;
 
@@ -156,6 +159,36 @@ final class LyingEggOpeningTest {
                 assertEquals(new BabyPose(1, 0, 0, 0), look.pose(opening, 60));
             }
         }
+    }
+
+    /** It starts in the shell too, walks no farther than its way and is on its feet at the end. */
+    @Test
+    void aHatchlingWithAShortWayWaitsAtItsEndWithNoJump() throws IOException {
+        for (Look look : looks()) {
+            for (LyingEggOpening opening : openings()) {
+                float free = look.exit(opening);
+                for (float exit : List.of(0F, free / 3, free * 2 / 3)) {
+                    String name = look.file() + ", " + opening + ", way " + exit;
+                    BabyPose last = look.pose(opening, 0, exit);
+                    float start = free + look.pose(opening, 0).forward();
+                    assertEquals(start, exit + last.forward(), 0.03F, name);
+                    for (int tick = 1; tick < LyingEgg.OPEN_TICKS; tick++) {
+                        BabyPose pose = look.pose(opening, tick, exit);
+                        assertTrue(pose.forward() <= 0, name + " goes to " + pose.forward());
+                        assertNear(last, pose, name + " at tick " + tick);
+                        last = pose;
+                    }
+                    assertNear(last, new BabyPose(1, 0, 0, 0), name + " at the end");
+                    assertEquals(0, last.forward(), name);
+                }
+            }
+        }
+    }
+
+    private static void assertNear(BabyPose before, BabyPose after, String name) {
+        assertEquals(before.forward(), after.forward(), MOST_TICK_BLOCKS, name);
+        assertEquals(before.up(), after.up(), MOST_TICK_BLOCKS, name);
+        assertEquals(before.scale(), after.scale(), MOST_TICK_BLOCKS, name);
     }
 
     @Test
@@ -334,14 +367,23 @@ final class LyingEggOpeningTest {
                     shipped.eggScale());
         }
 
+        /** Returns how far ahead of the egg the hatchling stands when its way was free. */
+        float exit(LyingEggOpening opening) {
+            return opening.exitBlocks(egg, eggScale, bounds, scale);
+        }
+
         BabyPose pose(LyingEggOpening opening, float ticks) {
-            return opening.baby(ticks, egg, eggScale, bounds, scale);
+            return pose(opening, ticks, exit(opening));
+        }
+
+        BabyPose pose(LyingEggOpening opening, float ticks, float exit) {
+            return opening.baby(ticks, egg, eggScale, bounds, scale, exit);
         }
 
         /** Returns where the pixels of the hatchling are, in blocks from the lying egg. */
         Matrix4f place(LyingEggOpening opening, float ticks) {
             BabyPose pose = pose(opening, ticks);
-            float ahead = opening.exitBlocks(egg, eggScale, bounds, scale) + pose.forward();
+            float ahead = exit(opening) + pose.forward();
             return new Matrix4f()
                     .translation(0, pose.up(), -ahead)
                     .scale(pose.scale() * scale / 16);

@@ -117,9 +117,14 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private void bite(E animal, long now) {
         this.eatPiece(animal);
         if (!DinoNeedsUtils.isHungry(animal) || !this.keepsFoodInReach(animal)) {
-            this.hasHadEnough = true;
-            this.rounds.finish(now);
+            this.finish(now);
         }
+    }
+
+    /** That was the last piece: no more bites, and the round that runs plays to its end. */
+    final void finish(long now) {
+        this.hasHadEnough = true;
+        this.rounds.finish(now);
     }
 
     @Override

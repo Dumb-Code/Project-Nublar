@@ -23,6 +23,9 @@ public final class ArmSolver {
     /** The longest reach from the shoulder, a little short of the two links in one line. */
     private static final double REACH_MAX = 19.9;
 
+    /** The longest step between two directions of an egg that are tested on its way. */
+    private static final double LONGEST_STEP_DEGREES = 15;
+
     /** A direction with a smaller level part has no side of its own. */
     static final double UPRIGHT = 1.0E-6;
 
@@ -108,15 +111,87 @@ public final class ArmSolver {
 
     /** Sets the hand of the frame as {@link #grip} gives it, with no new object. */
     static void setGrip(LyingEgg egg, ArmFrame out) {
-        float along = EggShapes.lengthPx(egg.shape) - GRIP_DEPTH_PX + HAND_PX;
-        out.x = egg.x + egg.dirX * along;
-        out.y = baseY(egg.dirX, egg.dirY, egg.dirZ, egg.shape) + egg.dirY * along;
-        out.z = egg.z + egg.dirZ * along;
-        out.dirX = -egg.dirX;
-        out.dirY = -egg.dirY;
-        out.dirZ = -egg.dirZ;
+        setGrip(egg.x, egg.z, egg.dirX, egg.dirY, egg.dirZ, egg.shape, out);
+    }
+
+    private static void setGrip(
+            float x, float z, float dirX, float dirY, float dirZ, int shape, ArmFrame out) {
+        float along = EggShapes.lengthPx(shape) - GRIP_DEPTH_PX + HAND_PX;
+        out.x = x + dirX * along;
+        out.y = baseY(dirX, dirY, dirZ, shape) + dirY * along;
+        out.z = z + dirZ * along;
+        out.dirX = -dirX;
+        out.dirY = -dirY;
+        out.dirZ = -dirZ;
         out.roll = 0;
-        out.claw = EggShapes.gripDegrees(egg.shape);
+        out.claw = EggShapes.gripDegrees(shape);
+    }
+
+    // The way of an egg to another direction. Its side and its tilt go evenly, the side the short
+    // way. Mixing the two directions as vectors can stand the egg upright.
+
+    /** Returns the side to which an egg leans, in degrees about the upright. */
+    static double sideDegrees(double dirX, double dirZ) {
+        return Math.toDegrees(Math.atan2(-dirX, dirZ));
+    }
+
+    /** Returns the angle of an egg from the upright, in degrees. */
+    static double tiltDegrees(double dirX, double dirY, double dirZ) {
+        return Math.toDegrees(Math.atan2(Math.hypot(dirX, dirZ), dirY));
+    }
+
+    /** Returns the side of the egg in a grip less the one of another egg, the short way round. */
+    static double sideDifference(HandPose from, EggSpot to) {
+        double fromSide = sideDegrees(-from.dirX(), -from.dirZ());
+        return ArmTimeline.shortWay(fromSide - sideDegrees(to.dirX(), to.dirZ()));
+    }
+
+    /** Returns the tilt of the egg in a grip less the one of another egg. */
+    static double tiltDifference(HandPose from, EggSpot to) {
+        double fromTilt = tiltDegrees(-from.dirX(), -from.dirY(), -from.dirZ());
+        return fromTilt - tiltDegrees(to.dirX(), to.dirY(), to.dirZ());
+    }
+
+    /**
+     * Sets the grip of an egg on its way to a new direction, with no new object. Its base centre
+     * stays at the same x and z.
+     *
+     * @param from the grip in the old direction
+     * @param to the egg in the new direction
+     * @param share the share of the way, from 0 to 1
+     */
+    static void setGripBetween(HandPose from, EggSpot to, double share, ArmFrame out) {
+        double left = 1 - share;
+        double side = sideDegrees(to.dirX(), to.dirZ()) + sideDifference(from, to) * left;
+        double tilt =
+                tiltDegrees(to.dirX(), to.dirY(), to.dirZ()) + tiltDifference(from, to) * left;
+        double level = Math.sin(Math.toRadians(tilt));
+        setGrip(
+                to.x(),
+                to.z(),
+                (float) (-Math.sin(Math.toRadians(side)) * level),
+                (float) Math.cos(Math.toRadians(tilt)),
+                (float) (Math.cos(Math.toRadians(side)) * level),
+                to.shape(),
+                out);
+    }
+
+    /**
+     * Returns the egg whose grip {@link #setGripBetween} gives; at the end of the way {@code to}.
+     */
+    static EggSpot between(HandPose from, EggSpot to, double share) {
+        if (share >= 1) {
+            return to;
+        }
+        ArmFrame hand = new ArmFrame();
+        setGripBetween(from, to, share, hand);
+        return new EggSpot(to.x(), to.z(), -hand.dirX, -hand.dirY, -hand.dirZ, to.shape());
+    }
+
+    /** Returns the number of equal steps, of 15 degrees or less, on the way to a new direction. */
+    static int stepsBetween(HandPose from, EggSpot to) {
+        double degrees = Math.hypot(sideDifference(from, to), tiltDifference(from, to));
+        return (int) Math.ceil(degrees / LONGEST_STEP_DEGREES);
     }
 
     /**

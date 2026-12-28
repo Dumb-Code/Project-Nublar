@@ -1181,6 +1181,18 @@ public final class PowerTestInit {
                 "ablockedgeneratorpartnamesnopart",
                 () -> GeneratorAssemblyGameTests::aBlockedGeneratorPartNamesNoPart);
         TEST_FUNCTIONS.register(
+                "thehandthatplacesandthemachineundertheaim",
+                () -> PartToPlaceGameTests::theHandThatPlacesAndTheMachineUnderTheAim);
+        TEST_FUNCTIONS.register(
+                "nofirstpiecewheretheclickopensamenu",
+                () -> PartToPlaceGameTests::noFirstPieceWhereTheClickOpensAMenu);
+        TEST_FUNCTIONS.register(
+                "nofirstpieceonageneratorthattakestheclick",
+                () -> PartToPlaceGameTests::noFirstPieceOnAGeneratorThatTakesTheClick);
+        TEST_FUNCTIONS.register(
+                "apartinadventuremodeneedsitsblock",
+                () -> PartToPlaceGameTests::aPartInAdventureModeNeedsItsBlock);
+        TEST_FUNCTIONS.register(
                 "dyeandspongenamethemissinggeneratorpart",
                 () -> AdvancedGeneratorDyeGameTests::dyeAndSpongeNameTheMissingGeneratorPart);
         TEST_FUNCTIONS.register(

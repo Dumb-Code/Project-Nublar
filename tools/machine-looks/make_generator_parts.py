@@ -1,4 +1,4 @@
-"""Cut the five unpowered Advanced Generator items and the Chassis dye overlay.
+"""Cut the five unpowered Advanced Generator items and their dye overlays.
 
 Run python -B tools/machine-looks/make_generator_parts.py from the repository root.
 """
@@ -68,7 +68,8 @@ def main():
         print(target.name, len(elements), "elements")
 
     mask = "advanced_generator_dye_mask"
-    overlay("advanced_generator_chassis", "dye", mask, texture("block/" + mask))
+    for part in PARTS:
+        overlay(f"advanced_generator_{part}", "dye", mask, texture("block/" + mask))
 
 
 if __name__ == "__main__":

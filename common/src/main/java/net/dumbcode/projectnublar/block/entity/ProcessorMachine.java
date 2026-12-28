@@ -61,15 +61,16 @@ public final class ProcessorMachine {
                     .rows(3)
                     .columns(2)
                     .depth(2)
-                    .part(new MachinePart("base", "base", 0, base()))
-                    .part(new MachinePart("body", "body", 1 << BASE, body()))
-                    .part(new MachinePart("lid", "lid", (1 << BASE) | (1 << BODY), lid()))
+                    .part(new MachinePart("base", "base", 0, base(), true))
+                    .part(new MachinePart("body", "body", 1 << BASE, body(), true))
+                    .part(new MachinePart("lid", "lid", (1 << BASE) | (1 << BODY), lid(), true))
                     .part(
                             new MachinePart(
                                     "tanks",
                                     "tanks",
                                     (1 << BASE) | (1 << BODY) | (1 << LID),
-                                    tanks()))
+                                    tanks(),
+                                    false))
                     .layout(LAYOUT)
                     .upgrade(TANK_SLOT)
                     .upgrade(CHIP_SLOT)

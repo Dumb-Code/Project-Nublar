@@ -95,8 +95,10 @@ public final class TestMachine {
     /** The test machine's definition. */
     public static final MachineDefinition DEFINITION = MachineDefinition.builder(NAME)
             .rows(2)
-            .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1)))
-            .part(new MachinePart("top", "top", 1 << BASE, Shapes.box(0, 1, 0, 1, 2, 1)))
+            .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1),
+                    false))
+            .part(new MachinePart("top", "top", 1 << BASE, Shapes.box(0, 1, 0, 1, 2, 1),
+                    false))
             .layout(LAYOUT)
             .upgrade(CHIP_SLOT)
             .upgrade(TANK_SLOT)

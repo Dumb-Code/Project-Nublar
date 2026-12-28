@@ -30,8 +30,9 @@ import net.minecraft.world.phys.Vec3;
  * Test Machine. The foreground branch runs into the redstone-lamp face of the test consumer.
  *
  * <p>Golden template: the picture compares the conduit, its three endpoints and the Test Machine's
- * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out. The
- * part {@code generator_joint} shows the arm running into the generator with no gap (D555).
+ * status panel, which stays at "No power" and 0 % because the generator has no fuel, and the panel
+ * alone. The hand is left out. The part {@code generator_joint} shows the arm running into the
+ * generator with no gap (D555).
  *
  * <p>{@code f14b_p11_generator_north}: a side-on close-up of the conduit and the north face of the
  * generator, with the arm entering the casing at the centre of the shot. {@code
@@ -51,6 +52,9 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
     // The flight that Scene.view turns on widens the field of view by half the remaining step
     // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
     private static final int FOV_SETTLE_TICKS = 10;
+    // The Test Machine goes dark at the dead line and smokes: its last puff comes at tick 20 and
+    // lives for 100 ticks at most.
+    private static final int SMOKE_TICKS = 125;
     private static final double JOINT_FROM_GENERATOR_CENTRE = 0.45;
     private static final double JOINT_SIDE_DISTANCE = 1.55;
     private static final double CAMERA_TOWARD_CONDUIT = 0.65;
@@ -83,7 +87,7 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
             scene.place(GENERATOR, BlockInit.BASIC_GENERATOR.get());
             scene.machines.assemble(MACHINE);
             scene.view(4.5, -56, -4.5, 4.8, -59.7, 0.4);
-            context.waitTicks(FOV_SETTLE_TICKS);
+            context.waitTicks(SMOKE_TICKS);
             context.runOnClient(ConduitLookClientGameTest::checkScene);
             ClientGameTestScreenshots.captureAndCompare(
                     context, "f111_p11_copper_joins", CONDUIT_SCENE, SCENE_PARTS);

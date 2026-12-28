@@ -14,7 +14,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  * @param dirY the y part of that direction
  * @param dirZ the z part of that direction
  * @param roll the turn of the claw about its long axis in degrees; at 0 the fingers are level
- * @param claw the opening of each finger in degrees; at 0 the claw is closed
+ * @param claw the opening of each finger in degrees; at 0 the fingers are straight, and below 0
+ *     they lean in
  */
 public record HandPose(
         float x, float y, float z, float dirX, float dirY, float dirZ, float roll, float claw) {

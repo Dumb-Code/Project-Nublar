@@ -72,6 +72,11 @@ import net.minecraft.world.phys.Vec3;
  *       egg, then the egg lies at the other end of the bed and turns to its rest there, a little in
  *       each picture, while the arm goes back. It never stands on its tip and never jumps (P26).
  * </ul>
+ *
+ * <p>F1.15 E7 (PT9, {@link IncubatorArmScenes}). What to look for: {@code f115_pt9_<egg>_closed} is
+ * the claw before it moves the egg, {@code f115_pt9_<egg>_spin} is it half way to the new
+ * direction. The camera looks across the claw, with one finger at each side of the egg. The tips of
+ * both fingers touch the shell and do not cut it, which the scene also checks.
  */
 public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGameTest {
     static final WindowSize WINDOW = new WindowSize(1280, 960, 2);
@@ -144,7 +149,23 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         TURN,
 
         /** One due egg. To turn it, the elbow comes as near to the next dome as it may. */
-        WIDE;
+        WIDE,
+
+        // One due egg of each model, which gets a new direction.
+        GRIP_ROUND,
+        GRIP_TALL_3,
+        GRIP_NORMAL,
+        GRIP_VELOCIRAPTOR,
+        GRIP_TYRANNOSAURUS;
+
+        /** The beds with one egg of each model, in the order of {@link EggShapes}. */
+        static final List<Bed> GRIPS =
+                List.of(
+                        GRIP_ROUND,
+                        GRIP_TALL_3,
+                        GRIP_NORMAL,
+                        GRIP_VELOCIRAPTOR,
+                        GRIP_TYRANNOSAURUS);
 
         private static final List<Species> MODELS =
                 List.of(
@@ -159,7 +180,14 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         int count() {
             return switch (this) {
                 case EMPTY, LEAVES -> 0;
-                case SINGLE, WIDE -> 1;
+                case SINGLE,
+                        WIDE,
+                        GRIP_ROUND,
+                        GRIP_TALL_3,
+                        GRIP_NORMAL,
+                        GRIP_VELOCIRAPTOR,
+                        GRIP_TYRANNOSAURUS ->
+                        1;
                 case THREE -> 3;
                 case MIXED, ROUND, TURN -> EGG_PLACES;
             };
@@ -173,7 +201,14 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
             };
         }
 
+        private boolean isGrip() {
+            return GRIPS.contains(this);
+        }
+
         private int shape(int place) {
+            if (isGrip()) {
+                return GRIPS.indexOf(this);
+            }
             return switch (this) {
                 case ROUND -> EggShapes.ROUND;
                 case WIDE -> EggShapes.TALL_3;
@@ -185,6 +220,9 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
             if (this == WIDE) {
                 // ArmClearanceTest: at 52 degrees the arm has no room beside the next dome.
                 return EggSpot.of(10.5F, -2.5F, 53, 0, shape(place));
+            }
+            if (isGrip()) {
+                return EggSpot.of(13.5F, 0, 80, 0, shape(place));
             }
             int i = index(place);
             int yaw = this == ROUND && i == 3 ? 45 : YAW.get(i);
@@ -234,13 +272,20 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
             save.putInt("unfed_ticks", 0);
             machine.loadWithComponents(
                     TagValueInput.create(ProblemReporter.DISCARDING, registries, save));
+            if (isGrip()) {
+                // A pitch of 52.5 degrees and a yaw of 60 to the front, then half a turn.
+                machine.queueArmRolls(new float[] {0.5F, 0, IncubatorFixtures.drawOf(2)});
+            } else {
+                // The pictures of F1.8 and F1.14 show eggs that keep their direction.
+                IncubatorFixtures.halfTurnsInPlace(machine, 2);
+            }
             // A new dye or bedding alone changes no slot and causes no work edge.
             var state = machine.getBlockState();
             level.sendBlockUpdated(machine.getBlockPos(), state, state, Block.UPDATE_CLIENTS);
         }
 
         private int waitTicks(int place) {
-            if (this == WIDE) {
+            if (this == WIDE || isGrip()) {
                 return TURN_DUE - 1;
             }
             if (this != TURN) {

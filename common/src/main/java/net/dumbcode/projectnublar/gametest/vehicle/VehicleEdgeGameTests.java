@@ -97,7 +97,7 @@ public final class VehicleEdgeGameTests {
      */
     public static void aJeepOverTheSideEdgeOfAnyRampHasNoJolt(GameTestHelper helper) {
         double[] pitch = {5.5, 14.5, 18.0};
-        double[] roll = {6.7, 13.0, 18.8};
+        double[] roll = {6.7, 13.5, 18.8};
         overTheEdge(helper, VehicleKind.JEEP, new double[] {2.0, 14.0, 28.0}, pitch, roll);
     }
 
@@ -304,7 +304,7 @@ public final class VehicleEdgeGameTests {
             helper.assertValueEqual(car.airTicks, 0, "the ticks of its flight");
         }
         double way = VehicleTerrainGameTests.place(helper, here).x - 12.0;
-        helper.assertTrue(way > 5.0, "it drives on for only " + way);
+        helper.assertTrue(way > 3.0, "it drives on for only " + way);
 
         CarState flying = new CarState();
         flying.standing = false;

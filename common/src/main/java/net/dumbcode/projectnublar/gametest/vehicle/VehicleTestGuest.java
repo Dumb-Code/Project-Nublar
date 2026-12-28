@@ -3,10 +3,16 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleAim;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -22,8 +28,15 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,6 +53,9 @@ import org.jetbrains.annotations.Nullable;
  */
 final class VehicleTestGuest extends ServerPlayer {
     private static final int LEAVE_AFTER_TICKS = 3;
+
+    /** No vehicle farther away than this is near a player. */
+    private static final double FAR_BLOCKS = 32.0;
 
     private final Listener listener;
     private int ticksWithoutTest;
@@ -80,6 +96,60 @@ final class VehicleTestGuest extends ServerPlayer {
     static void leave(GameTestHelper helper, ServerPlayer player) {
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.assertTrue(player.isRemoved(), "the player is still in the level");
+    }
+
+    /**
+     * Returns what is under the crosshair of a player on his client: what the game finds, corrected
+     * for the vehicles near him ({@link VehicleAim}), as the client does it.
+     *
+     * @param player the player; his eye and his look count
+     */
+    static HitResult pick(Player player) {
+        IntList near = new IntArrayList();
+        AABB around = player.getBoundingBox().inflate(FAR_BLOCKS);
+        for (VehicleEntity vehicle :
+                player.level().getEntitiesOfClass(VehicleEntity.class, around)) {
+            if (VehicleAim.isNear(player, vehicle)) {
+                near.add(vehicle.getId());
+            }
+        }
+        return new VehicleAim().correct(pickOfTheGame(player), player, 1.0F, near);
+    }
+
+    /**
+     * Returns what the game alone finds under the crosshair of a player, as {@code
+     * LocalPlayer.raycastHitResult} does: the first block in the longer one of his two reaches,
+     * then the first entity before it, and nothing when that is beyond the reach for its kind.
+     *
+     * @param player the player; his eye and his look count
+     */
+    static HitResult pickOfTheGame(Player player) {
+        double blockReach = player.blockInteractionRange();
+        double entityReach = player.entityInteractionRange();
+        double farthest = Math.max(blockReach, entityReach);
+        Vec3 eye = player.getEyePosition(1.0F);
+        HitResult block = player.pick(farthest, 1.0F, false);
+        double free = block.getLocation().distanceTo(eye);
+
+        Vec3 way = player.getViewVector(1.0F).scale(free);
+        EntityHitResult entity =
+                ProjectileUtil.getEntityHitResult(
+                        player,
+                        eye,
+                        eye.add(way),
+                        player.getBoundingBox().expandTowards(way).inflate(1.0),
+                        EntitySelector.CAN_BE_PICKED,
+                        free * free);
+        return entity != null
+                ? withinReach(entity, eye, entityReach)
+                : withinReach(block, eye, blockReach);
+    }
+
+    private static HitResult withinReach(HitResult hit, Vec3 eye, double reach) {
+        Vec3 place = hit.getLocation();
+        return place.closerThan(eye, reach)
+                ? hit
+                : BlockHitResult.miss(place, Direction.UP, BlockPos.containing(place));
     }
 
     /** Returns the saved file of a player who has left. */

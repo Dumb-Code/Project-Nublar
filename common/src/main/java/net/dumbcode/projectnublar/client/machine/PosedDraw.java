@@ -20,6 +20,7 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
     private PoseStack.@Nullable Pose masterPose;
     private @Nullable VertexConsumer vertices;
     private int colour;
+    private int parts;
 
     private PosedDraw(Pool pool) {
         this.pool = pool;
@@ -29,15 +30,17 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
     static final class Pool {
         final BlockFaceLighting lighting;
         private BoneSnapshot[] pose = new BoneSnapshot[0];
+        private @Nullable PartBones partBones;
         private @Nullable PosedDraw available;
 
         Pool(BlockFaceLighting lighting) {
             this.lighting = lighting;
         }
 
-        /** Takes the present bones once when the baked model changes. */
-        void bind(List<BoneSnapshot> snapshots) {
+        /** Takes the present bones and their parts once when the baked model changes. */
+        void bind(List<BoneSnapshot> snapshots, PartBones bones) {
             pose = snapshots.toArray(BoneSnapshot[]::new);
+            partBones = bones;
         }
 
         void submit(
@@ -54,6 +57,24 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
                 RenderType type,
                 int colour,
                 PoseStack.@Nullable Pose masterPose) {
+            PosedDraw draw = borrow(pass, colour);
+            draw.masterPose = masterPose;
+            tasks.submitCustomGeometry(pass.poseStack(), type, draw);
+        }
+
+        /** Draws only the bones of these parts, or all for {@link DyePasses#WHOLE_MODEL}. */
+        void submitParts(
+                RenderPassInfo<BlockEntityRenderState> pass,
+                OrderedSubmitNodeCollector tasks,
+                RenderType type,
+                int colour,
+                int parts) {
+            PosedDraw draw = borrow(pass, colour);
+            draw.parts = parts;
+            tasks.submitCustomGeometry(pass.poseStack(), type, draw);
+        }
+
+        private PosedDraw borrow(RenderPassInfo<BlockEntityRenderState> pass, int colour) {
             PosedDraw draw = available;
             if (draw == null) {
                 draw = new PosedDraw(this);
@@ -63,8 +84,9 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
             }
             draw.pass = pass;
             draw.colour = colour;
-            draw.masterPose = masterPose;
-            tasks.submitCustomGeometry(pass.poseStack(), type, draw);
+            draw.parts = DyePasses.WHOLE_MODEL;
+            draw.masterPose = null;
+            return draw;
         }
     }
 
@@ -100,7 +122,13 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
             bone.apply();
         }
         try {
-            renderModel(frame, Objects.requireNonNull(vertices), colour);
+            VertexConsumer target = Objects.requireNonNull(vertices);
+            if (parts == DyePasses.WHOLE_MODEL) {
+                renderModel(frame, target, colour);
+            } else {
+                Objects.requireNonNull(pool.partBones, "no bones bound")
+                        .render(frame, target, parts, colour);
+            }
         } finally {
             for (BoneSnapshot bone : pose) {
                 bone.cleanup();

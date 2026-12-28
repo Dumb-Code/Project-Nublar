@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:standingongrassfeedsslowly",
+  "function": "projectnublar:standingongrassfeedsslowly",
+  "max_ticks": 6100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

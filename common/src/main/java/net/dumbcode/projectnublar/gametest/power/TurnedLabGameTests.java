@@ -781,10 +781,11 @@ public final class TurnedLabGameTests {
         var base = new ItemStack(parts.get(0).get());
         base.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
         var body = new ItemStack(parts.get(3).get());
+        body.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
         body.set(DataComponentInit.GLASS_DYE.get(), DyeColor.RED);
         helper.assertValueEqual(drops.size(), 2, "installed parts");
         helper.assertTrue(ItemStack.matches(drops.get(0), base), "blue base");
-        helper.assertTrue(ItemStack.matches(drops.get(1), body), "red glass body");
+        helper.assertTrue(ItemStack.matches(drops.get(1), body), "blue body with red glass");
         helper.succeed();
     }
 
@@ -795,8 +796,8 @@ public final class TurnedLabGameTests {
         helper.assertValueEqual(drops.size(), 5, "installed parts");
         for (int i = 0; i < 5; i++) {
             var expected = new ItemStack(parts.get(i));
+            expected.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
             if (i == 0) {
-                expected.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
                 expected.set(DataComponents.CUSTOM_NAME, Component.literal(GENERATOR_NAME));
             }
             helper.assertTrue(ItemStack.matches(drops.get(i), expected), "generator part " + i);

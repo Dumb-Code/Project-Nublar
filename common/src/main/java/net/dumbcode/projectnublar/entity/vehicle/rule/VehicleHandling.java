@@ -35,21 +35,21 @@ public record VehicleHandling(
     /** The start values of the Jeep (D1168). */
     public static final VehicleHandling JEEP_START =
             new VehicleHandling(
-                    new Engine(28.0, 4.0, 1.012, 1.0 / 3.0, 20.0, 0.5, 3.0),
+                    new Engine(28.0, 8.0, 1.012, 1.0 / 3.0, 20.0, 0.5, 3.0),
                     new Steering(1.0, 34.0, 20.0),
-                    new Drift(38.0, 0.4, 0.045, 20, 40, 0.25, 20, 40, 20),
+                    new Drift(38.0, 0.4, 0.045, 20, 40, 0.25, 20, 40, 20, true),
                     new Slipstream(6.0, 2.0, 30, 40, 0.15),
                     new Air(0.7, 20.0, 2.2, 1.26, 30.0, 0.5, 1.0, 10.0, 0.5),
                     startGround(),
                     new Hits(0.5, 4.0, 20.0, 4.0, 6.0, 2.0, 1.0, 0.25),
-                    new Extras(16.0, 2.0, 1.0, 6.8));
+                    new Extras(24.0, 3.0, 1.0, 6.8));
 
     /** The start values of the FMTV truck (D1168). */
     public static final VehicleHandling TRUCK_START =
             new VehicleHandling(
-                    new Engine(20.0, 6.5, 1.00001, 1.0 / 3.0, 13.0, 0.5, 3.0),
+                    new Engine(20.0, 10.0, 1.00001, 1.0 / 3.0, 13.0, 0.5, 3.0),
                     new Steering(1.0, 34.0, 11.0),
-                    new Drift(38.0, 0.4, 0.055, 20, 40, 0.25, 20, 40, 20),
+                    new Drift(38.0, 0.4, 0.055, 20, 40, 0.25, 20, 40, 20, true),
                     new Slipstream(6.0, 2.0, 30, 40, 0.15),
                     new Air(0.7, 20.0, 2.2, 1.26, 30.0, 0.5, 1.0, 10.0, 0.5),
                     startGround(),
@@ -210,6 +210,7 @@ public record VehicleHandling(
      * @param driftBoostSmallTicks the length of the small boost
      * @param driftBoostFullTicks the length of the full boost
      * @param burnoutBoostTicks the length of the boost after a burnout start
+     * @param enabled whether the handbrake and a steering key start a drift
      */
     public record Drift(
             double driftSlide,
@@ -220,7 +221,8 @@ public record VehicleHandling(
             double driftBoost,
             int driftBoostSmallTicks,
             int driftBoostFullTicks,
-            int burnoutBoostTicks) {
+            int burnoutBoostTicks,
+            boolean enabled) {
 
         /**
          * Checks the ranges.

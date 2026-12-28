@@ -465,15 +465,26 @@ public class ModLangProvider extends LanguageProvider {
         addItem(VehicleInit.WHEEL, "Vehicle Wheel");
         addItem(VehicleInit.SEATS, "Vehicle Seats");
         addItem(VehicleInit.JEEP_BODY, "Jeep Body");
+        addItem(VehicleInit.JEEP_DOOR, "Jeep Door");
         addItem(VehicleInit.TRUCK_CHASSIS, "FMTV Truck Chassis");
         addItem(VehicleInit.TRUCK_CAB, "FMTV Truck Cab");
+        addItem(VehicleInit.TRUCK_DOOR, "FMTV Truck Door");
         addItem(VehicleInit.TRUCK_DECK, "FMTV Truck Deck");
         addItem(VehicleInit.WRENCH, "Wrench");
 
         add("message.projectnublar.vehicle.no_room", "Not enough room for the vehicle");
         add("message.projectnublar.vehicle.part_first", "Add the %s first");
         add("message.projectnublar.vehicle.no_place", "There is no free place for this part");
+        add("message.projectnublar.vehicle.wrong_door", "This door does not fit");
         add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
+        String winch = "message.projectnublar.vehicle.winch.";
+        add(winch + "stop_first", "Stop the Jeep first");
+        add(winch + "held_by", "%s holds the hook");
+        add(winch + "one_hook", "You hold a hook already");
+        add(winch + "too_far", "Too far: %s of %s blocks");
+        add(winch + "block_gone", "That block is gone");
+        add(winch + "cable_ended", "The cable ended. The hook is back on the Jeep");
+        add(winch + "came_loose", "The hook came loose");
 
         // The second name is the driver, or the vehicle when it rolls with no driver.
         String runOver = "%1$s was run over by %2$s";
@@ -501,6 +512,13 @@ public class ModLangProvider extends LanguageProvider {
         add(key + "roof", "Soft Top");
         // The last line of the key list of a parked vehicle, beside vanilla's own sneak key.
         add("gui.projectnublar.vehicle.get_out", "Get Out");
+        // While the hook of the winch is on a block, these two stand in the place of "Winch".
+        add("gui.projectnublar.vehicle.winch_pull", "Winch pull");
+        add("gui.projectnublar.vehicle.winch_off", "Winch off");
+        // The messages of the dashboard; the second form is for a cable of 10 blocks and more.
+        add("gui.projectnublar.vehicle.stalled", "Engine stalled");
+        add("gui.projectnublar.vehicle.cable", "Winch: %s of %s blocks");
+        add("gui.projectnublar.vehicle.cable_long", "Winch: %s/%s blocks");
     }
 
     /** One subtitle for each of the 27 vehicle sounds. */
@@ -1115,7 +1133,10 @@ public class ModLangProvider extends LanguageProvider {
         add("subtitles.projectnublar.block.incubator.egg_placed", "Egg placed");
         add("subtitles.projectnublar.block.incubator.egg_done", "Egg is ready");
         add("subtitles.projectnublar.block.incubator.egg_dies", "Egg dies");
-        add("subtitles.projectnublar.block.incubator.arm_move", "Incubator arm moves");
+        add("subtitles.projectnublar.block.incubator.arm_swing", "Incubator arm swings");
+        add("subtitles.projectnublar.block.incubator.arm_reach", "Incubator arm reaches");
+        add("subtitles.projectnublar.block.incubator.arm_grip", "Incubator claw moves");
+        add("subtitles.projectnublar.block.incubator.arm_turn", "Incubator arm turns egg");
         add("subtitles.projectnublar.block.incubator.lid_open", "Incubator lid opens");
         add("subtitles.projectnublar.block.incubator.lid_close", "Incubator lid closes");
         add("subtitles.projectnublar.block.incubator.power_down", "Incubator powers down");

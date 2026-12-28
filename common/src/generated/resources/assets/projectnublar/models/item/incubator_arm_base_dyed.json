@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/incubator_arm_base",
+    "layer1": "projectnublar:item/incubator_arm_base_dye_mask"
+  }
+}

@@ -9,14 +9,19 @@ import static net.dumbcode.projectnublar.clientgametest.IncubatorBuildAndTurnCli
 import static net.dumbcode.projectnublar.clientgametest.IncubatorBuildAndTurnClientGameTest.machine;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.IncubatorBuildAndTurnClientGameTest.Bed;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
+import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
+import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
+import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
@@ -32,7 +37,8 @@ import net.minecraft.world.phys.Vec3;
  * The F1.14 lines of the Incubator's arm, for {@link IncubatorBuildAndTurnClientGameTest}, whose
  * Javadoc says what its pictures show: the outline round the screen (P22), two machines beside this
  * one (P23), each tick of a turn (P24), the elbow (P25) and an egg that the player moves while the
- * arm turns it (P26). GameTest thread only.
+ * arm turns it (P26). Then the claw on an egg of each model, for PT9 of F1.15. GameTest thread
+ * only.
  */
 final class IncubatorArmScenes {
     private static final String SCENE = "F1.14 IncubatorBuildAndTurnClientGameTest";
@@ -80,6 +86,31 @@ final class IncubatorArmScenes {
 
     private static final double MIN_WAY_BLOCKS = 0.02;
 
+    /**
+     * Ticks into a first turn: the claw is closed, and the egg is half way to its new direction.
+     */
+    private static final int CLOSED_TICK = 95;
+
+    private static final int HALF_WAY_TICK = 120;
+
+    /** Half the side of the box that the pictures of the claw show, in blocks: 4 model pixels. */
+    private static final double CLAW_VIEW_BLOCKS = 0.25;
+
+    /** The least height of the camera's direction, so that no leaf hides the finger tips. */
+    private static final double CLAW_VIEW_UP = 0.35;
+
+    /** How far a finger tip of the closed claw may be from the egg. One tick earlier it is 0.25. */
+    private static final double MAX_GRIP_GAP_PIXELS = 0.1;
+
+    /**
+     * The tips of the outer faces of the two fingers, by the corner numbers of {@link
+     * ArmClearance#fingerCorners}. The texture draws no other face of a finger.
+     */
+    private static final int[][] FINGER_TIPS = {{0, 2}, {9, 11}};
+
+    private static final int FACE_CORNERS = 4;
+    private static final double PIXELS_PER_BLOCK = 16;
+
     private final EggPrinterScene scene;
 
     private IncubatorArmScenes(EggPrinterScene scene) {
@@ -91,9 +122,11 @@ final class IncubatorArmScenes {
         IncubatorArmScenes scenes = new IncubatorArmScenes(scene);
         scene.placeSource();
         scenes.outlineOfTheScreen();
+        List<int[]> fingerTips = scenes.fingerTipsAtRest();
         scenes.everyTickOfATurn();
         scenes.besideNeighbours();
         scenes.movedEgg();
+        scenes.clawOnEachModel(fingerTips);
     }
 
     /** P22: the crosshair on the screen plate meets an outline that stands before the plate. */
@@ -242,6 +275,115 @@ final class IncubatorArmScenes {
             require(!before.isEmpty(), "The client never showed the egg at " + moved);
             require(way >= MIN_WAY_BLOCKS, "The moved egg did not turn back, it moved " + way);
         }
+    }
+
+    /** Finds the corners at the tip of each drawn finger, for {@link DrawnMachine#box}. */
+    private List<int[]> fingerTipsAtRest() {
+        ArmFrame rest = new ArmFrame();
+        ArmTimeline.pose(ArmEvent.AT_REST, 0, 0, rest);
+        float[] corners = new float[48];
+        ArmClearance.fingerCorners(rest, corners);
+        return this.scene.context.computeOnClient(client -> {
+            DrawnMachine drawn = DrawnMachine.of(client, MASTER);
+            List<int[]> tips = new ArrayList<>();
+            for (int[] tip : FINGER_TIPS) {
+                List<Vec3> ends =
+                        IntStream.of(tip)
+                                .mapToObj(corner -> inBlocks(corners, 3 * corner))
+                                .toList();
+                int[] found = drawn.cornersIn(DrawnMachine.around(ends).inflate(0.01));
+                require(found.length > 0, "The arm at rest has no finger tip at " + ends);
+                tips.add(found);
+            }
+            return tips;
+        });
+    }
+
+    /**
+     * Returns a point of the model in blocks from the corner of the master's block. The machine
+     * faces north, so its model's x and z grow to the west and to the south.
+     */
+    private static Vec3 inBlocks(float[] points, int at) {
+        return new Vec3(
+                0.5 - points[at] / PIXELS_PER_BLOCK,
+                points[at + 1] / PIXELS_PER_BLOCK,
+                0.5 + points[at + 2] / PIXELS_PER_BLOCK);
+    }
+
+    /** PT9: the claw on an egg of each model, before it moves the egg and half way through. */
+    private void clawOnEachModel(List<int[]> fingerTips) {
+        for (Bed bed : Bed.GRIPS) {
+            String egg = bed.name().substring("GRIP_".length()).toLowerCase(Locale.ROOT);
+            this.scene.look(OPEN, FRONT);
+            long start = startTurn(bed);
+            try (Restore _ = this.scene.frames.freeze()) {
+                ArmEvent turn =
+                        this.scene.context.computeOnClient(client -> machine(client).armEvent());
+                require(turn.turnTo() != null, "The egg gets no new direction: " + turn);
+                for (int tick : new int[] {CLOSED_TICK, HALF_WAY_TICK}) {
+                    String moment = tick == CLOSED_TICK ? "_closed" : "_spin";
+                    clawPicture(turn, "f115_pt9_" + egg + moment, start + tick);
+                    requireGrip(egg + moment, start + tick, fingerTips);
+                }
+            }
+        }
+    }
+
+    /** Looks at the finger tips along the axis of the hand that both fingers lie across. */
+    private void clawPicture(ArmEvent turn, String name, long shownTime) {
+        ArmFrame hand = new ArmFrame();
+        ArmTimeline.pose(turn, shownTime, 0, hand);
+        float[] points = new float[12];
+        ArmSolver.points(hand, points);
+        double[] axes = new double[9];
+        ArmSolver.handAxes(hand, axes);
+        Vec3 tips = ORIGIN.add(inBlocks(points, 9));
+        Vec3 across = new Vec3(-axes[3], axes[4], axes[5]);
+        // From the front or from the side away from the arm, where nothing is in the way.
+        Vec3 eye = across.x + across.z > 0 ? across.reverse() : across;
+        this.scene.look(
+                new AABB(tips, tips).inflate(CLAW_VIEW_BLOCKS),
+                new Vec3(eye.x, Math.max(eye.y, CLAW_VIEW_UP), eye.z));
+        this.scene.pictureAt(name, shownTime);
+    }
+
+    /** Checks the drawn claw at a time: the tip of each drawn finger touches the drawn egg. */
+    private void requireGrip(String when, long shownTime, List<int[]> fingerTips) {
+        this.scene.context.runOnClient(client -> {
+            ClientTime.set(client.level, shownTime - 1);
+            DrawnMachine drawn = DrawnMachine.of(client, MASTER);
+            List<Vec3> egg = Pictures.submittedItemCorners(client, MASTER);
+            require(!egg.isEmpty(), when + ": no egg is drawn");
+            for (int[] tip : fingerTips) {
+                double gap = distance(drawn.box(tip).getCenter(), egg) * PIXELS_PER_BLOCK;
+                require(
+                        gap <= MAX_GRIP_GAP_PIXELS,
+                        String.format(
+                                Locale.ROOT,
+                                "%s: a finger tip is %.2f pixels from the egg, at most %.2f",
+                                when,
+                                gap,
+                                MAX_GRIP_GAP_PIXELS));
+            }
+        });
+    }
+
+    /** Returns the distance from a point to the nearest of some rectangles, by their corners. */
+    private static double distance(Vec3 point, List<Vec3> corners) {
+        double nearest = Double.MAX_VALUE;
+        for (int face = 0; face < corners.size(); face += FACE_CORNERS) {
+            Vec3 first = corners.get(face);
+            Vec3 along = corners.get(face + 1).subtract(first);
+            Vec3 across = corners.get(face + 3).subtract(first);
+            Vec3 to = point.subtract(first);
+            Vec3 on = along.scale(share(to, along)).add(across.scale(share(to, across)));
+            nearest = Math.min(nearest, on.distanceTo(to));
+        }
+        return nearest;
+    }
+
+    private static double share(Vec3 to, Vec3 edge) {
+        return Math.clamp(to.dot(edge) / edge.lengthSqr(), 0, 1);
     }
 
     /** Moves the egg to the first place of the pane that takes it, from the far end on. */

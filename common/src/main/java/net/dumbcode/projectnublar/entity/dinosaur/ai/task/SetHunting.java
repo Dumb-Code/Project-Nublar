@@ -52,8 +52,8 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Returns whether the feeder that an animal remembers holds food of its diet. Plants in a feeder do not keep a
-     * meat-eater from its hunt. It loads no chunk.
+     * Returns whether the feeder that an animal remembers is open, holds food of its diet and is not one that it could
+     * not get to. Plants in a feeder do not keep a meat-eater from its hunt. It loads no chunk.
      *
      * @param level the level of the animal
      * @param animal the animal
@@ -61,6 +61,7 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
     public static boolean knowsFeederWithFood(ServerLevel level, Dinosaur animal) {
         BlockPos feeder = BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
         return feeder != null && level.isLoaded(feeder)
+                && !animal.failedGoals().isFailedFeeder(feeder, level.getGameTime())
                 && level.getBlockEntity(feeder) instanceof DinosaurFeederBlockEntity block
                 && block.shouldDisplayFood && block.holdsFoodFor(animal);
     }

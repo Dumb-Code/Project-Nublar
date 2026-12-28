@@ -25,7 +25,10 @@ import net.dumbcode.projectnublar.RepositoryFiles;
 import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.Test;
 
-/** The dye on a machine part changes its picture only when the stack carries that dye. */
+/**
+ * The dye on a machine base or a generator changes its picture only when the stack carries that
+ * dye. {@link PartItemFilesTest} checks the items of all parts.
+ */
 final class MachineDyeItemFilesTest {
     private static final Path ASSETS =
             RepositoryFiles.resolve(Path.of("common/src/main/resources/assets/projectnublar"));
@@ -36,24 +39,32 @@ final class MachineDyeItemFilesTest {
             List.of(
                     "sequencer_base",
                     "incubator_base",
-                    "incubator_lid",
                     "egg_printer_base",
-                    "egg_printer_body",
                     "processor_base",
                     "basic_generator",
                     "advanced_generator_chassis");
-    private static final Set<String> GLASS = Set.of("incubator_lid", "egg_printer_body");
     private static final Map<String, String> SPRITES =
             Map.of(
                     "sequencer_base", "sequencer",
                     "incubator_base", "incubator",
                     "incubator_lid", "incubator_lid");
-    private static final Map<String, String> BLOCK_MASKS =
-            Map.of(
-                    "egg_printer_base", "egg_printer_dye_mask",
-                    "egg_printer_body", "egg_printer_glass_item_mask",
-                    "processor_base", "processor_dye_mask",
-                    "advanced_generator_chassis", "advanced_generator_dye_mask");
+
+    /** The mask model of each 3D item, with the mask in the machine's own block texture. */
+    private static final Map<String, String> OVERLAYS =
+            Map.ofEntries(
+                    Map.entry("egg_printer_base_dye", "egg_printer_dye_mask"),
+                    Map.entry("egg_printer_body_dye", "egg_printer_dye_mask"),
+                    Map.entry("egg_printer_body_glass", "egg_printer_glass_item_mask"),
+                    Map.entry("processor_base_dye", "processor_dye_mask"),
+                    Map.entry("processor_body_dye", "processor_dye_mask"),
+                    Map.entry("processor_lid_dye", "processor_dye_mask"),
+                    Map.entry("advanced_generator_chassis_dye", "advanced_generator_dye_mask"),
+                    Map.entry("advanced_generator_housing_dye", "advanced_generator_dye_mask"),
+                    Map.entry("advanced_generator_power_rack_dye", "advanced_generator_dye_mask"),
+                    Map.entry("advanced_generator_breaker_unit_dye", "advanced_generator_dye_mask"),
+                    Map.entry(
+                            "advanced_generator_control_console_dye",
+                            "advanced_generator_dye_mask"));
 
     private static JsonObject read(Path root, String path) throws IOException {
         return JsonParser.parseString(Files.readString(root.resolve(path + ".json")))
@@ -76,15 +87,13 @@ final class MachineDyeItemFilesTest {
         if (SPRITES.containsKey(item)) {
             return "item/" + item + "_dyed";
         }
-        return switch (item) {
-            case "basic_generator" -> "block/basic_generator_dyeable";
-            case "egg_printer_body" -> "item/egg_printer_body_glass";
-            default -> "item/" + item + "_dye";
-        };
+        return item.equals("basic_generator")
+                ? "block/basic_generator_dyeable"
+                : "item/" + item + "_dye";
     }
 
     private static String flatMask(String item) {
-        return "item/" + item + (GLASS.contains(item) ? "_glass_mask" : "_dye_mask");
+        return "item/" + item + (item.equals("incubator_lid") ? "_glass_mask" : "_dye_mask");
     }
 
     private static void assertPlain(JsonObject model, String path) {
@@ -94,14 +103,12 @@ final class MachineDyeItemFilesTest {
     }
 
     @Test
-    void eachOfTheEightDefinitionsSelectsOnItsComponentWith16CasesAndTodaysModelAsFallback()
-            throws IOException {
+    void eachDefinitionSelectsOnTheBodyDyeWith16CasesAndTodaysModelAsFallback() throws IOException {
         for (String item : ITEMS) {
             JsonObject select = definition(item);
             assertEquals("minecraft:select", select.get("type").getAsString(), item);
             assertEquals("minecraft:component", select.get("property").getAsString(), item);
-            String component = GLASS.contains(item) ? "glass_dye" : "body_dye";
-            assertEquals(MOD + component, select.get("component").getAsString(), item);
+            assertEquals(MOD + "body_dye", select.get("component").getAsString(), item);
             assertPlain(select.getAsJsonObject("fallback"), plain(item));
             assertEquals(16, select.getAsJsonArray("cases").size(), item);
             if (SPRITES.containsKey(item)) {
@@ -132,7 +139,7 @@ final class MachineDyeItemFilesTest {
 
     private static JsonArray tints(String item, JsonObject entry) {
         JsonObject model = entry.getAsJsonObject("model");
-        if (BLOCK_MASKS.containsKey(item)) {
+        if (!SPRITES.containsKey(item) && !item.equals("basic_generator")) {
             assertEquals("minecraft:composite", model.get("type").getAsString(), item);
             JsonArray parts = model.getAsJsonArray("models");
             assertEquals(2, parts.size(), item);
@@ -160,7 +167,7 @@ final class MachineDyeItemFilesTest {
                 if (SPRITES.containsKey(item)) {
                     assertEquals(-1, tints.get(0).getAsJsonObject().get("value").getAsInt(), item);
                 }
-                // Both the powered body and the glass use the full diffuse colour.
+                // The powered body uses the full diffuse colour.
                 int actual = tints.get(tints.size() - 1).getAsJsonObject().get("value").getAsInt();
                 assertEquals(dye.getTextureDiffuseColor(), actual, item + " " + name);
             }
@@ -183,21 +190,9 @@ final class MachineDyeItemFilesTest {
     }
 
     @Test
-    void eachPartItemHasItsModelAndTheChassisTakesTheDye() throws IOException {
+    void theAssembledGeneratorTakesNoDye() throws IOException {
         assertPlain(definition("advanced_generator"), "item/advanced_generator");
         assertFalse(Files.exists(ASSETS.resolve("models/item/advanced_generator_dye.json")));
-        for (String part : List.of("housing", "power_rack", "breaker_unit", "control_console")) {
-            String item = "advanced_generator_" + part;
-            assertPlain(definition(item), plain(item));
-            assertTrue(Files.isRegularFile(ASSETS.resolve("models/" + plain(item) + ".json")));
-        }
-        String chassis = "advanced_generator_chassis";
-        JsonObject select = definition(chassis);
-        assertEquals("projectnublar:body_dye", select.get("component").getAsString());
-        assertPlain(select.getAsJsonObject("fallback"), "item/advanced_generator_chassis");
-        for (var entry : select.getAsJsonArray("cases")) {
-            tints(chassis, entry.getAsJsonObject());
-        }
     }
 
     @Test
@@ -236,10 +231,14 @@ final class MachineDyeItemFilesTest {
                         "2b6ef6da236efdfd33c56d371cf96bcf271417fa759863a991df55dc3f75dca2");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (String item : hashes.keySet()) {
+            JsonObject definition = definition(item);
             JsonObject fallback =
-                    item.equals("advanced_generator")
-                            ? definition(item)
-                            : definition(item).getAsJsonObject("fallback");
+                    switch (definition.get("type").getAsString()) {
+                        case "minecraft:select" -> definition.getAsJsonObject("fallback");
+                        case "minecraft:composite" ->
+                                definition.getAsJsonArray("models").get(0).getAsJsonObject();
+                        default -> definition;
+                    };
             assertNotNull(fallback, item);
             String path = fallback.get("model").getAsString();
             assertEquals(MOD + plain(item), path, item);
@@ -257,11 +256,12 @@ final class MachineDyeItemFilesTest {
     @Test
     void eachDyeModelOfA3dItemHasOnlyFacesWithMaskPixelsATintIndexAndAForcedTranslucentMask()
             throws IOException {
-        for (String item : BLOCK_MASKS.keySet()) {
-            String maskPath = "block/" + BLOCK_MASKS.get(item);
+        for (String item : OVERLAYS.keySet()) {
+            String maskPath = "block/" + OVERLAYS.get(item);
             BufferedImage mask = image(maskPath);
-            JsonObject source = read(ASSETS, "models/" + plain(item));
-            JsonObject overlay = read(ASSETS, "models/" + dyed(item));
+            String part = item.substring(0, item.lastIndexOf('_'));
+            JsonObject source = read(ASSETS, "models/item/" + part);
+            JsonObject overlay = read(ASSETS, "models/item/" + item);
             JsonObject texture = overlay.getAsJsonObject("textures").getAsJsonObject("texture");
             assertEquals(MOD + maskPath, texture.get("sprite").getAsString(), item);
             assertTrue(texture.get("force_translucent").getAsBoolean(), item);

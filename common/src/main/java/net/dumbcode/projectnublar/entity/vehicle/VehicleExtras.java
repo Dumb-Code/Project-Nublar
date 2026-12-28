@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
-import java.util.UUID;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.JukeboxSong;
@@ -32,14 +31,12 @@ public final class VehicleExtras {
     }
 
     /**
-     * Stops the music and lets the hook go. A portal to another level makes a new vehicle, which
-     * has neither of them on.
+     * Stops the music. A portal to another level makes a new vehicle, whose radio is off.
      *
      * @param vehicle the vehicle, at its new place
      */
     static void wentThroughPortal(VehicleEntity vehicle) {
         VehicleRadio.stop(vehicle);
-        VehicleWinch.letGo(vehicle);
     }
 
     /**
@@ -97,9 +94,6 @@ public final class VehicleExtras {
 
     /** What the extras keep for one vehicle, in the field {@code extras} of the vehicle. */
     static final class State {
-        /** The driver who set the hook of the winch; null while it hangs on the car. */
-        @Nullable UUID hookedBy;
-
         /** The song that the radio plays, or null. */
         @Nullable JukeboxSong song;
 

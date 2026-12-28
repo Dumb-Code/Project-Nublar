@@ -21,28 +21,58 @@ class VehicleSpecTest {
     /** A yaw is a float, so a turned place is this exact, in blocks. */
     private static final double TURNED = 1.0E-6;
 
+    /** A save file names a part by its bit, so no bit of a part may ever move. */
     @Test
-    void theJeepHasSixPartsAndTheTruckTen() {
+    void theDoorBitsComeAfterTheSeatsAndNoOldBitMoves() {
         VehicleSpec jeep = VehicleSpec.JEEP;
-        assertEquals(6, jeep.partCount());
+        assertEquals(8, jeep.partCount());
+        assertEquals(0b1111_1111, jeep.allParts());
         assertEquals(4, jeep.wheelCount());
         assertEquals(1, jeep.wheelBit(0));
         assertEquals(4, jeep.wheelBit(3));
         assertEquals(5, jeep.seatsBit());
+        assertEquals(6, jeep.doorBit(true));
+        assertEquals(7, jeep.doorBit(false));
         assertEquals(-1, jeep.cabBit());
         assertEquals(-1, jeep.deckBit());
 
         VehicleSpec truck = VehicleSpec.TRUCK;
-        assertEquals(10, truck.partCount());
+        assertEquals(12, truck.partCount());
+        assertEquals(0b1111_1111_1111, truck.allParts());
         assertEquals(6, truck.wheelCount());
+        assertEquals(1, truck.wheelBit(0));
         assertEquals(6, truck.wheelBit(5));
         assertEquals(7, truck.cabBit());
         assertEquals(8, truck.deckBit());
         assertEquals(9, truck.seatsBit());
+        assertEquals(10, truck.doorBit(true));
+        assertEquals(11, truck.doorBit(false));
+    }
 
+    @Test
+    void aVehicleWithNoDoorIsComplete() {
+        VehicleSpec jeep = VehicleSpec.JEEP;
+        assertEquals(0b11_1111, jeep.requiredParts());
         assertTrue(jeep.isComplete(0b11_1111));
-        assertFalse(jeep.isComplete(0b01_1111), "a Jeep with no seats is not finished");
+        assertTrue(jeep.isComplete(0b1011_1111), "a Jeep with one door");
+        assertTrue(jeep.isComplete(jeep.allParts()));
+        assertFalse(jeep.isComplete(0b1101_1111), "a Jeep with no seats is not finished");
+
+        VehicleSpec truck = VehicleSpec.TRUCK;
+        assertEquals(0b11_1111_1111, truck.requiredParts());
+        assertTrue(truck.isComplete(0b11_1111_1111));
         assertFalse(truck.isComplete(0b11_1111), "a truck needs more parts than a Jeep");
+        assertFalse(truck.isComplete(0b1110_1111_1111), "a truck with no deck is not finished");
+    }
+
+    @Test
+    void aTruckDoorNeedsTheCabAndAJeepDoorTheBody() {
+        for (boolean left : new boolean[] {true, false}) {
+            assertEquals(0b1, VehicleSpec.JEEP.needs(VehicleSpec.JEEP.doorBit(left)));
+            assertEquals(0b1000_0001, VehicleSpec.TRUCK.needs(VehicleSpec.TRUCK.doorBit(left)));
+        }
+        assertEquals(0b1_1111, VehicleSpec.JEEP.needs(5), "the seats need no door");
+        assertEquals(0b1000_0001, VehicleSpec.TRUCK.needs(9), "the seats need no door");
     }
 
     @Test

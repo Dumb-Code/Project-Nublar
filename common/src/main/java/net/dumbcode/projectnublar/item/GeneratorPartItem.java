@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -16,7 +17,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 
-/** A Chassis starts the footprint. Each other part fits onto any cell of that footprint. */
+/**
+ * A Chassis starts the footprint. Each other part fits onto any cell of that footprint and brings
+ * its own paint.
+ */
 public final class GeneratorPartItem extends Item {
     private static final int[] REQUIRES_MASKS = AdvancedGeneratorParts.requiresMasks();
 
@@ -30,6 +34,11 @@ public final class GeneratorPartItem extends Item {
     public GeneratorPartItem(Properties properties, int part) {
         super(properties);
         this.part = Objects.checkIndex(part, AdvancedGeneratorParts.COUNT);
+    }
+
+    /** Returns the index of this part ({@link AdvancedGeneratorParts}). */
+    public int part() {
+        return part;
     }
 
     /** Returns whether this part is already fitted. A Chassis starts a new generator. */
@@ -95,6 +104,8 @@ public final class GeneratorPartItem extends Item {
         }
 
         if (!level.isClientSide()) {
+            var paint = context.getItemInHand().get(DataComponentInit.BODY_DYE.get());
+            AdvancedGeneratorBlock.paintPart(level, core, part, paint);
             AdvancedGeneratorItem.playPlaceSound(level, core, base);
             context.getItemInHand().consume(1, player);
             int updated = placed | (1 << part);

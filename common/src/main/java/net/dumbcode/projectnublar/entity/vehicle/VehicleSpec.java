@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import java.util.List;
 import java.util.Objects;
-import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -458,19 +457,28 @@ public final class VehicleSpec {
         return variation == assembly.closedVariation();
     }
 
-    /** Returns the number of parts, with the body. */
+    /** Returns the number of parts, with the body and the doors. */
     public int partCount() {
-        return seatsBit() + 1;
+        return doorBit(false) + 1;
     }
 
-    /** Returns the parts mask of the finished vehicle. */
+    /** Returns the parts mask of the finished vehicle with its doors. */
     public int allParts() {
         return (1 << partCount()) - 1;
     }
 
-    /** Returns whether every part of the vehicle is on. */
+    /** Returns the parts mask of what a vehicle needs to drive: everything but the doors. */
+    public int requiredParts() {
+        return (1 << (seatsBit() + 1)) - 1;
+    }
+
+    /**
+     * Returns whether a vehicle has every part that it needs to drive. A door is extra.
+     *
+     * @param parts the parts that are on, one bit per part
+     */
     public boolean isComplete(int parts) {
-        return MachineAssembly.isComplete(parts, partCount());
+        return (parts & requiredParts()) == requiredParts();
     }
 
     /**
@@ -497,7 +505,8 @@ public final class VehicleSpec {
 
     /**
      * Returns the parts that must be on before a part, one bit per part. The seats of a truck stand
-     * in its cab; those of a car with no cab need every wheel. Every other part needs the body.
+     * in its cab; those of a car with no cab need every wheel. The doors of a truck hang on its
+     * cab. Every other part needs the body.
      *
      * @param bit the part bit
      */
@@ -506,10 +515,13 @@ public final class VehicleSpec {
             return 0;
         }
         int body = 1 << BODY;
-        if (bit != seatsBit()) {
+        if (bit < seatsBit()) {
             return body;
         }
-        return body | (assembly.hasCabAndDeck() ? 1 << cabBit() : allWheels());
+        if (assembly.hasCabAndDeck()) {
+            return body | 1 << cabBit();
+        }
+        return bit == seatsBit() ? body | allWheels() : body;
     }
 
     /** Returns the part bit of the truck's cab, or {@link #NO_PART}. */
@@ -522,9 +534,18 @@ public final class VehicleSpec {
         return assembly.hasCabAndDeck() ? wheelCount() + 2 : NO_PART;
     }
 
-    /** Returns the part bit of the seats, the last part of every vehicle. */
+    /** Returns the part bit of the seats, the last part that a vehicle needs to drive. */
     public int seatsBit() {
         return assembly.hasCabAndDeck() ? wheelCount() + 3 : wheelCount() + 1;
+    }
+
+    /**
+     * Returns the part bit of a door.
+     *
+     * @param left true for the door on the left side, false for the one on the right
+     */
+    public int doorBit(boolean left) {
+        return seatsBit() + (left ? 1 : 2);
     }
 
     /** Returns the number of variations that the Wrench goes through. */

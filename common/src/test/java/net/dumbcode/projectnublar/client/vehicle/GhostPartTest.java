@@ -31,6 +31,7 @@ class GhostPartTest {
     private static final int NONE = -1;
     private static final int TRUCK_CAB = 7;
     private static final int TRUCK_DECK = 8;
+    private static final int CAB_WITH_NO_DOOR = 0b11_1111_1111;
 
     @BeforeAll
     static void bootstrap() {
@@ -105,6 +106,14 @@ class GhostPartTest {
                 ghost(new Drawing(VehicleKind.TRUCK, "truck_fmtv"), BODY, TRUCK_CAB));
     }
 
+    /** The doors hang on the cab in the model, but the click with a cab puts none on. */
+    @Test
+    void theGhostOfTheCabShowsNoDoor() throws IOException {
+        Set<String> shown = ghost(new Drawing(VehicleKind.TRUCK, "truck_fmtv"), BODY, TRUCK_CAB);
+        assertTrue(shown.contains("cab"));
+        assertFalse(shown.contains("door_left") || shown.contains("door_right"), shown.toString());
+    }
+
     @Test
     void theGhostSeatsShowWithTheBackrestAndTheGhostDeckAlone() throws IOException {
         assertEquals(
@@ -118,12 +127,38 @@ class GhostPartTest {
     @Test
     void noGhostOnACompleteVehicle() throws IOException {
         for (Part part : Part.values()) {
-            assertEquals(NONE, next(JEEP, 0b11_1111, part, 1.5, 0.9), part.name());
-            assertEquals(NONE, next(TRUCK, 0b11_1111_1111, part, 0.0, 0.0), part.name());
+            assertEquals(NONE, next(JEEP, JEEP.allParts(), part, 1.5, 0.9), part.name());
+            assertEquals(NONE, next(TRUCK, TRUCK.allParts(), part, 0.0, 0.0), part.name());
         }
 
         Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
-        assertEquals(List.of(), jeep.passes(layer(jeep), frame(0b11_1111, NONE)));
+        assertEquals(List.of(), jeep.passes(layer(jeep), frame(JEEP.allParts(), NONE)));
+    }
+
+    /** With a door on the aimed side, the click puts the other one on, and the ghost says so. */
+    @Test
+    void aDoorItemShowsTheDoorOfTheAimedSide() throws IOException {
+        assertEquals(6, next(JEEP, BODY, Part.JEEP_DOOR, -0.3, 1.0), "left");
+        assertEquals(7, next(JEEP, BODY, Part.JEEP_DOOR, -0.3, -1.0), "right");
+        assertEquals(7, next(JEEP, BODY | 1 << 6, Part.JEEP_DOOR, -0.3, 1.0), "left is on");
+        assertEquals(6, next(JEEP, BODY | 1 << 7, Part.JEEP_DOOR, -0.3, -1.0), "right is on");
+        assertEquals(10, next(TRUCK, CAB_WITH_NO_DOOR, Part.TRUCK_DOOR, 0.0, 1.8), "left");
+        assertEquals(11, next(TRUCK, CAB_WITH_NO_DOOR, Part.TRUCK_DOOR, 0.0, -1.8), "right");
+        assertEquals(NONE, next(TRUCK, BODY, Part.TRUCK_DOOR, 0.0, 1.8), "no cab yet");
+
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_soft_top");
+        assertEquals(Set.of("door_left"), ghost(jeep, BODY, 6));
+        assertEquals(Set.of("door_right"), ghost(jeep, BODY, 7));
+        // The door hangs on the cab, which is no ghost.
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        assertEquals(Set.of("door_left"), ghost(truck, CAB_WITH_NO_DOOR, 10));
+        assertEquals(Set.of("door_right"), ghost(truck, CAB_WITH_NO_DOOR, 11));
+    }
+
+    @Test
+    void aJeepDoorShowsNoGhostOnATruck() {
+        assertEquals(NONE, next(TRUCK, CAB_WITH_NO_DOOR, Part.JEEP_DOOR, 0.0, 1.8));
+        assertEquals(NONE, next(JEEP, BODY, Part.TRUCK_DOOR, -0.3, 1.0));
     }
 
     @Test

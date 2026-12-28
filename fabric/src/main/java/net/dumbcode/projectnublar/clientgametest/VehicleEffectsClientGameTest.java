@@ -100,8 +100,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code f115_effects_loose_marks}: four cells, the Jeep after a hard brake on sand, on red
  *       sand, on mud and on snow, from above. A mark with the tread of the tyre lies behind the
  *       wheels on each side, as on stone, but it is a darker shade of its ground: dark yellow on
- *       sand, dark orange on red sand, dark grey on mud and light grey on snow. None is black, and
- *       none is missing or half in the ground.
+ *       sand, dark orange on red sand, almost black grey on mud and light grey on snow. Each is
+ *       easy to see, and none is missing or half in the ground.
  *   <li>{@code f43_effects_crowd}: four parked cars that burn their tyres. Each one has faint grey
  *       smoke at its rear wheels, and through the smoke the cars are still to be seen.
  * </ul>
@@ -133,7 +133,7 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
             Map.of(
                     Blocks.SAND, 0x948B61,
                     Blocks.RED_SAND, 0x814C1E,
-                    Blocks.MUD, 0x343737,
+                    Blocks.MUD, 0x252727,
                     Blocks.SNOW_BLOCK, 0x999999);
 
     private static final int CYAN_SPARK = 0x66FAFF;

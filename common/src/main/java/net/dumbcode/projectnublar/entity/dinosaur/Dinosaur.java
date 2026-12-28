@@ -61,6 +61,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimation
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
 import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.time.ClientClock;
@@ -461,6 +462,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final YoungGuard youngGuard = new YoungGuard();
     /** Server: how long this animal stays where it is before its next stroll ({@link #linger}). It is not saved. */
     private final Linger linger = new Linger();
+    /** Server: the food and the water that this animal could not get to ({@link #failedGoals}). It is not saved. */
+    private final FailedGoals failedGoals = new FailedGoals();
+    /** Server: the little food that this animal gets where it stands on grass. It is not saved. */
+    private final StandingGraze standingGraze = new StandingGraze();
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
     private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
     /** Client: the starts and ends of a walk backward, for effects ({@link #reverseEdge}). */
@@ -560,6 +565,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private long eggClimbEnd;
     /** How the lying egg of this hatch opens; null for an egg that stood. */
     private @Nullable LyingEggOpening lyingEgg;
+    /** How far this hatchling stands from the middle of that lying egg, in blocks. */
+    private float eggCrawlWay;
     /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
@@ -2324,9 +2331,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 DinoNeedsUtils.getMaxStamina(this));
     }
 
-    void beginEggClimb(long start, float yaw, @Nullable LyingEggOpening lying) {
+    void beginEggClimb(long start, float yaw, @Nullable LyingEggOpening lying, Vec3 egg) {
         this.eggClimbEnd = start + EggOpening.OPEN_TICKS;
         this.lyingEgg = lying;
+        this.eggCrawlWay = (float) this.position().subtract(egg).horizontalDistance();
         // snapTo sets the facing, but the standing body follows the head on both sides.
         this.setYHeadRot(yaw);
         this.setYBodyRot(yaw);
@@ -2390,7 +2398,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         EntityDimensions bounds = EggOpening.hatchlingBounds(this.drawnModel(), this.modelBounds());
         return this.lyingEgg == null
                 ? EggOpening.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor())
-                : this.lyingEgg.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor());
+                : this.lyingEgg.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor(),
+                        this.eggCrawlWay);
     }
 
     /**
@@ -2404,6 +2413,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         var look = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
         Identifier shell = look.resolvedEggModel();
         float ticks = eggClimbTicks(ClientClock.ticks(this.level(), 0), this.eggClimbEnd);
+        if (this.eggClimbAt(ticks).forward() >= 0) {
+            // It is at its place already, because its way out was short.
+            return 0;
+        }
         return this.lyingEgg.crawled(ticks, shell, look.eggScale())
                 - this.lyingEgg.crawled(ticks - 1, shell, look.eggScale());
     }
@@ -2638,10 +2651,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.linger;
     }
 
+    /** Returns the food and the water that this animal could not get to a short time ago. The server's only. */
+    public FailedGoals failedGoals() {
+        return this.failedGoals;
+    }
+
     public boolean canTargetFeeder(BlockState target){
         return target.getBlock() instanceof DinosaurFeederBlock;
     }
 
+    /**
+     * Returns whether this animal wants an item on the ground: food of its diet that it did not fail to get to a short
+     * time ago ({@link #failedGoals}).
+     */
     public boolean canTargetFoodItem(ItemEntity target) {
         if(this.isSleeping()){
             return false;
@@ -2649,7 +2671,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(target.getItem().is(Items.AIR)){
             return false;
         }
-        return this.isInDiet(target.getItem());
+        return this.isInDiet(target.getItem())
+                && !this.failedGoals.isFailedItem(target, this.level().getGameTime());
     }
 
     /**
@@ -2927,6 +2950,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.forgetEndedHunt();
         // Before the brain and the stamina: they read the swim speed and the end of a rest in deep water.
         SwimEffort.tick(this);
+        this.standingGraze.tick(level, this);
         // SmartBrainLib 2 ticks the brain after this method returns, so the steps below read last tick's brain result.
         // Stamina drains only while the animal moves under its own power: a navigation path, a wanted
         // position in the move control or a hunter that keeps up beside its prey, and the body actually moving. Not
@@ -3010,6 +3034,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
+        GrazePlant<Dinosaur> plantMeal = new GrazePlant<>();
         return List.of(
                 new FirstApplicableBehaviour<Dinosaur>(
                         // Before all others: a swimmer with no path leaves the water first.
@@ -3027,6 +3052,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new EatCarcass<>()
                                 .startCondition(dinosaur -> !HerdNeeds.isDown(dinosaur))
                                 .stopIf(Dinosaur::seeksBank),
+                        // The last of the foods: the plants that a plant eater finds where they grow.
+                        plantMeal.startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                        new WalkToPlant<>(plantMeal).startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
                         // No rest and no hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
                         new Rest<Dinosaur>(Dinosaur::lieDownTicks)
                                 .startCondition(dinosaur -> !dinosaur.isInterrupted())
@@ -3141,7 +3169,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             // The hungry flag follows the bar (set below 75 %, cleared above 90 %, lead 2026-10-27), also for a bar
             // set by a command; a hunter that no longer wants food stops hunting.
             DinoNeedsUtils.updateHungryFlag(this);
-            if(!DinoNeedsUtils.isHungry(this) && BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())){
+            // One with no prey goes to a feeder with its food as soon as it knows one; a fight goes on.
+            if(BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())
+                    && (!DinoNeedsUtils.isHungry(this) || this.leavesHuntForFeeder())){
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
             }
             // Last of the needs: it can kill the animal, and a dead one gets no step (D466).
@@ -3152,6 +3182,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
             this.bodyHits.tick(serverLevel);
         }
+    }
+
+    private boolean leavesHuntForFeeder() {
+        return BrainUtil.getTargetOfEntity(this) == null
+                && this.level() instanceof ServerLevel level && SetHunting.knowsFeederWithFood(level, this);
     }
 
     /** A vehicle moves its passenger after the passenger's tick, so the parts follow once more. */

@@ -11,6 +11,7 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -18,7 +19,9 @@ import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -32,12 +35,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
@@ -50,12 +57,14 @@ import org.lwjgl.glfw.GLFW;
  * soft top, which the roof key opens and closes. On each seat of the Jeep the inventory key opens
  * the player's own inventory, in the cab of the truck the goods. The list of the keys shows a horn
  * key that was changed to N, goes away while the vehicle drives and comes back when it stands; a
- * passenger reads only the keys that work for him. The winch key hooks the cable to a log. After he
- * got out, the player has one dot on his locator bar, and his outside view is as far away as before
- * the ride. A Jeep with two riders goes through a portal: both sit in it on the other side. A
- * player who has left the game at the wheel sits there again after he has opened his world. Both
- * times the driver drives on at once, and no flight, landing, dust or spark shows from the first
- * tick on, also while the ground is still on its way to the client.
+ * passenger reads only the keys that work for him. The winch key hooks the cable to a log. On foot
+ * he takes the hook from the bumper with a click and puts it on a chest with a second one: the
+ * chest stays shut, and the hook is where he has clicked. After he got out, the player has one dot
+ * on his locator bar, and his outside view is as far away as before the ride. A Jeep with two
+ * riders goes through a portal: both sit in it on the other side. A player who has left the game at
+ * the wheel sits there again after he has opened his world. Both times the driver drives on at
+ * once, and no flight, landing, dust or spark shows from the first tick on, also while the ground
+ * is still on its way to the client.
  *
  * <p>Three files are sheets of cells with a white gap between them, the others single pictures.
  * Where a vehicle is near enough and the ground is bright enough to see its shadow, it is one round
@@ -75,18 +84,23 @@ import org.lwjgl.glfw.GLFW;
  *       comes out through the canvas.
  *   <li>{@code f43_riders_truck}: two players in the cab of the truck, seen through the windshield,
  *       side by side.
- *   <li>{@code f43_riders_keys}: two cells, the lower right corner of the screen in a parked Jeep.
- *       Left, the driver: a list of five lines, one of them "Horn [N]", above the speed disc, which
- *       it does not touch. Right, a passenger: a list of three lines with no handbrake and no horn,
- *       and no speed disc. No line is cut by the edge.
+ *   <li>{@code f43_riders_keys}: two whole pictures of a parked Jeep. Left, the driver: at the
+ *       right a list of eight lines, one of them "Horn [N]", well above the speed disc. Right, a
+ *       passenger: a list of five lines with no handbrake, no horn and no winch, and no speed disc.
+ *       No line is cut by the edge.
  *   <li>{@code f43_riders_narrow_list}: the driver's list in a small window, just after getting in.
- *       The game's own line "Press ... to Dismount" stands below the list and does not touch it.
- *       Later ({@code f43_riders_narrow_list_later}) the list stands lower, right above the disc.
+ *       It stands in the left half of the window. The game's own line "Press ... to Dismount"
+ *       stands below the list and does not touch it. Later ({@code f43_riders_narrow_list_later})
+ *       that line is gone and the list stands at the same place.
  *   <li>{@code f43_riders_inventory}: two cells, the inventory of a driver, left on flat ground and
  *       right on a slope. In the small dark window sits his figure. It is in the frame in both,
  *       upright and as large in one as in the other.
  *   <li>{@code f43_riders_winch}: a thin grey cable goes in a straight line from the middle of the
  *       Jeep's front bumper to a log that stands ahead of it.
+ *   <li>{@code f115_hook_on_chest} (F1.15 V5a): a parked Jeep and a shut chest ahead of it and to
+ *       its side, seen from the side. The grey cable goes in a straight line from the middle of the
+ *       front bumper to the middle of that side of the chest that looks at the player. No screen is
+ *       open.
  *   <li>{@code f43_riders_dot}: the player stands beside the parked Jeep with the HUD. On the bar
  *       above the hotbar is one dot, in the middle, where the Jeep is. The line "Press ... to
  *       Dismount" may still fade after he got out: that is no fault.
@@ -105,8 +119,8 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
     /** The breath of a player moves his arms; one breath takes about 70 ticks. */
     private static final int BREATH_TICKS = 72;
 
-    private static final int DRIVER_LINES = 5;
-    private static final int PASSENGER_LINES = 3;
+    private static final int DRIVER_LINES = 8;
+    private static final int PASSENGER_LINES = 5;
 
     /** The list comes back after 10 still ticks, and a changed key shows after 20. */
     private static final int LIST_TICKS = 25;
@@ -165,6 +179,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
             part(scene, "the list of the keys", () -> theListShowsTheKeysOfTheRider(scene));
             part(scene, "the list in a small window", () -> theListFitsASmallWindow(scene));
             part(scene, "the winch", () -> theWinchHooksALog(scene));
+            part(scene, "the hook in the hand", () -> theHookGoesByHandOnAChest(scene));
             part(scene, "the portal", () -> twoRidersGoThroughAPortal(scene, guests.getFirst()));
             // Another player would have a dot too.
             scene.sendHome(guests.getFirst());
@@ -503,9 +518,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
 
     private static void theListShowsTheKeysOfTheRider(VehicleScene scene) {
         VehicleRun.bind(scene, VehicleKeys.HORN, GLFW.GLFW_KEY_N);
-        JudgeSheet sheet =
-                new JudgeSheet("f43_riders_keys", 2, List.of("driver", "passenger"))
-                        .aim(VehicleScene.PICTURE_WIDTH, VehicleScene.PICTURE_HEIGHT);
+        JudgeSheet sheet = JudgeSheet.whole("f43_riders_keys", 2, List.of("driver", "passenger"));
         try (Restore _ = scene.withHud()) {
             UUID id = parked(scene, VehicleKind.JEEP, 0, 0);
             try (VehicleRun run = new VehicleRun(scene, id, "the driver's list of keys")) {
@@ -562,6 +575,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
                                 lines.stream()
                                         .anyMatch(line ->
                                                 line.startsWith("Horn")
+                                                        || line.startsWith("Winch")
                                                         || line.startsWith("Handbrake"));
                         run.check(
                                 lines.size() == PASSENGER_LINES && !hasOther, "it shows " + lines);
@@ -655,6 +669,88 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
         } finally {
             Ramp.clear(scene, log.getX(), log.getX(), 0, 0, 3);
         }
+    }
+
+    /**
+     * Two clicks with the mouse, as in play: one on the bumper, one on the front of a chest. A
+     * third click opens the chest, so nothing else had kept it shut.
+     */
+    private static void theHookGoesByHandOnAChest(VehicleScene scene) {
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
+        BlockPos chest = new BlockPos(9, VehicleScene.GROUND_Y, 3);
+        scene.box(
+                Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH),
+                chest.getX(),
+                chest.getY(),
+                chest.getZ(),
+                chest.getX(),
+                chest.getY(),
+                chest.getZ());
+        scene.input.put(Map.of(0, ItemStack.EMPTY));
+        try {
+            Vec3 bumper = scene.point(id, 2.8, 0, 0.9);
+            scene.stand(bumper.add(2.2, -0.9, 0), bumper);
+            scene.until(
+                    "the crosshair is on the bumper",
+                    VehicleWorkshop.AIM_LIMIT_TICKS,
+                    client ->
+                            client.hitResult instanceof EntityHitResult hit
+                                    && hit.getEntity() instanceof VehicleSectionEntity section
+                                    && section.parent() == VehicleScene.vehicle(client.level, id));
+            click(scene);
+            scene.context.runOnClient(client ->
+                    scene.check(
+                            VehicleScene.vehicle(client.level, id).winchHolderId()
+                                    == client.player.getId(),
+                            "after a click on the bumper he does not have the hook"));
+
+            Vec3 front = PlayerInput.faceCentre(chest, Direction.SOUTH).subtract(0, 0.1, 0);
+            aimAtTheChest(scene, chest, front);
+            Vec3 aimed = scene.context.computeOnClient(client -> client.hitResult.getLocation());
+            click(scene);
+            scene.context.runOnClient(client -> {
+                Vec3 hook = VehicleWinch.hook(VehicleScene.vehicle(client.level, id));
+                scene.check(
+                        hook != null && hook.closerThan(aimed, 0.01),
+                        "he has clicked at " + aimed + ", and the hook is at " + hook);
+                scene.check(client.gui.screen() == null, "the chest has opened");
+            });
+            scene.stand(
+                    new Vec3(5.5, VehicleScene.GROUND_Y + 1, 9.5),
+                    new Vec3(6, VehicleScene.GROUND_Y + 0.5, 1.5));
+            scene.picture("f115_hook_on_chest");
+
+            aimAtTheChest(scene, chest, front);
+            click(scene);
+            scene.context.waitForScreen(AbstractContainerScreen.class);
+            scene.context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            scene.context.waitForScreen(null);
+        } finally {
+            scene.discard(id);
+            scene.box(
+                    Blocks.AIR.defaultBlockState(),
+                    chest.getX(),
+                    chest.getY(),
+                    chest.getZ(),
+                    chest.getX(),
+                    chest.getY(),
+                    chest.getZ());
+        }
+    }
+
+    private static void aimAtTheChest(VehicleScene scene, BlockPos chest, Vec3 front) {
+        scene.stand(front.add(0, -0.4, 2.0), front);
+        scene.until(
+                "the crosshair is on the chest",
+                VehicleWorkshop.AIM_LIMIT_TICKS,
+                client ->
+                        client.hitResult instanceof BlockHitResult hit
+                                && hit.getBlockPos().equals(chest));
+    }
+
+    private static void click(VehicleScene scene) {
+        scene.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        scene.input.sync();
     }
 
     /** Returns how near anything that the game draws of the vehicle comes to a place. */

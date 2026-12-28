@@ -276,12 +276,16 @@ public final class SequencerMachine {
                     .rows(2)
                     .columns(2)
                     .depth(2)
-                    .part(new MachinePart("base", "Sequencer", 0, baseShape()))
-                    .part(new MachinePart("door", "Door", 1 << BASE, doorShape()))
-                    .part(new MachinePart("computer", "computer", 1 << BASE, computerShape()))
+                    .part(new MachinePart("base", "Sequencer", 0, baseShape(), true))
+                    .part(new MachinePart("door", "Door", 1 << BASE, doorShape(), true))
+                    .part(new MachinePart("computer", "computer", 1 << BASE, computerShape(), true))
                     .part(
                             new MachinePart(
-                                    "monitor", "monitor_primary", 1 << COMPUTER, monitorShape()))
+                                    "monitor",
+                                    "monitor_primary",
+                                    1 << COMPUTER,
+                                    monitorShape(),
+                                    false))
                     .layout(LAYOUT)
                     .upgrade(CHIP_SLOT)
                     .upgrade(TANK_SLOT)

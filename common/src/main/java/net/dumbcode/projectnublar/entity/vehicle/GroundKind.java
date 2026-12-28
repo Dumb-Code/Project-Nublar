@@ -81,15 +81,20 @@ public enum GroundKind {
         /** The share of the grip that the tyres have. */
         public double grip = 1.0;
 
+        /** The share of the brake that works: 1, or the grip factor on ice. */
+        public double brake = 1.0;
+
         /**
-         * Sets both factors.
+         * Sets all three factors.
          *
          * @param speed the share of the top speed
          * @param grip the share of the grip
+         * @param brake the share of the brake
          */
-        public void set(double speed, double grip) {
+        public void set(double speed, double grip, double brake) {
             this.speed = speed;
             this.grip = grip;
+            this.brake = brake;
         }
     }
 }

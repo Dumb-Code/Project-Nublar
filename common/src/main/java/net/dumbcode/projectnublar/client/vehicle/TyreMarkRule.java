@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,6 +27,9 @@ final class TyreMarkRule {
 
     /** A mark on sand or mud has the colour of its block on a map, with this share of its light. */
     private static final float LOOSE_LIGHT = 0.6F;
+
+    /** The same on mud, which is much lighter on a map than its picture is. */
+    private static final float MUD_LIGHT = 0.43F;
 
     private TyreMarkRule() {
         throw new AssertionError("No instances");
@@ -63,10 +67,13 @@ final class TyreMarkRule {
     /**
      * Returns the colour of a mark on a block of sand, snow or mud: that of the block, but darker.
      *
-     * @param mapColour the colour of the block on a map
+     * @param state the block
+     * @param blocks the blocks of the level
+     * @param pos where the block is
      */
-    static int looseColour(int mapColour) {
-        return ARGB.scaleRGB(mapColour, LOOSE_LIGHT);
+    static int looseColour(BlockState state, BlockGetter blocks, BlockPos pos) {
+        float light = state.is(BlockTags.MUD) ? MUD_LIGHT : LOOSE_LIGHT;
+        return ARGB.scaleRGB(state.getMapColor(blocks, pos).col, light);
     }
 
     /**

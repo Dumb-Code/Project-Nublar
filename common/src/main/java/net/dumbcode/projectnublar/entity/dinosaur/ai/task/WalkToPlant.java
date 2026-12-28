@@ -1,0 +1,201 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
+
+import java.util.Set;
+import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
+import net.tslat.smartbrainlib.library.object.MemoryTest;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * A hungry plant eater that knows no food item and no feeder with its food looks for a plant that
+ * its head reaches, and walks to it ({@link GrazePlant} eats it). It looks in a few random columns
+ * each {@value #SCAN_TICKS} ticks ({@link GrazeScan}), so it does not find each plant at once. A
+ * plant that it cannot get to is no goal for a while ({@link
+ * net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals}).
+ *
+ * <p>No animal claims a plant: two can walk to the same one, and the second finds it gone and looks
+ * again.
+ *
+ * <p>Cost: at most {@link GrazeScan#MOST_READS} block reads for each look, and one path search for
+ * each walk. All animals of a level share the reads of one tick ({@link GrazeReads}).
+ *
+ * @param <E> the animal
+ */
+public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
+    /** Food on the ground and feeders come before plants, and no animal grazes on a hunt. */
+    static final MemoryTest MEMORY_REQUIREMENTS =
+            MemoryTest.builder(4)
+                    .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get())
+                    .noMemory(MemoryModuleTypeInit.HUNTING.get())
+                    .noMemory(MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
+                    .noMemory(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
+
+    /** The ticks from one look for a plant to the next. */
+    private static final int SCAN_TICKS = 40;
+
+    /**
+     * The walks to one plant before the animal gives it up (start value). Vanilla ends a walk by
+     * itself after 150 ticks or more, and a slow animal needs longer for the farthest plant.
+     */
+    private static final int MOST_WALKS = 3;
+
+    private static final float WALK_SPEED = 1F;
+
+    private final GrazePlant<E> meal;
+    private final WalkTry walkTry = new WalkTry();
+
+    /** The time for a look has come, and the level had no room for it yet. */
+    private boolean isLookDue;
+
+    /** The looks in a row that found none of the plants that the animal likes best. */
+    private int emptyScans;
+
+    private @Nullable BlockPos plant;
+    private @Nullable WalkTarget walk;
+    private int walks;
+
+    /**
+     * Makes the walk to the plants of a meal.
+     *
+     * @param meal the meal of the same animal
+     */
+    public WalkToPlant(GrazePlant<E> meal) {
+        this.meal = meal;
+        // It ends by shouldKeepRunning, however long the walk takes.
+        this.noTimeout();
+    }
+
+    @Override
+    public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
+        return MEMORY_REQUIREMENTS;
+    }
+
+    /**
+     * Looks for a plant when it is time for one, and starts only with a plant. An animal in flight
+     * looks for none.
+     */
+    @Override
+    protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
+        if (BrainUtil.hasMemory(animal, MemoryModuleType.IS_PANICKING)) {
+            return false;
+        }
+        long now = level.getGameTime();
+        // A tick of its own for each animal of a herd.
+        this.isLookDue |= Math.floorMod(now + animal.getId(), SCAN_TICKS) == 0;
+        if (!this.isLookDue || GrazeScan.foodsOf(animal).isEmpty()) {
+            return false;
+        }
+        GrazeReads reads = GrazeReads.of(level);
+        if (!reads.hasRoom(now, GrazeScan.MOST_READS)) {
+            return false;
+        }
+        this.isLookDue = false;
+        return this.look(level, animal, reads);
+    }
+
+    /** Looks for each kind of plant that counts now, the best one first. */
+    private boolean look(ServerLevel level, E animal, GrazeReads reads) {
+        long now = level.getGameTime();
+        long[] columns = GrazeScan.randomColumns(animal.blockPosition(), animal.getRandom());
+        GrazeScan scan =
+                new GrazeScan(
+                        level,
+                        reads,
+                        GrazeScan.MOST_READS,
+                        place ->
+                                !animal.failedGoals().isFailedPlant(place, now)
+                                        && LabHatchling.mayGoTo(
+                                                animal, place.getX() + 0.5, place.getZ() + 0.5));
+        for (PlantFood food : GrazeScan.foodsOf(animal)) {
+            if (food.afterEmptyScans() > this.emptyScans) {
+                continue;
+            }
+            this.plant =
+                    scan.inColumns(
+                            state -> state.is(food.blocks()),
+                            GrazeScan.Band.of(food, animal.getY(), animal.getGrowthFraction()),
+                            columns,
+                            (x, z) -> level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+            if (this.plant != null) {
+                if (food.afterEmptyScans() == 0) {
+                    this.emptyScans = 0;
+                }
+                this.meal.aimAt(animal, food, this.plant);
+                return true;
+            }
+        }
+        this.emptyScans++;
+        return false;
+    }
+
+    @Override
+    protected void start(E animal) {
+        this.walks = 0;
+        if (!this.meal.isInReach(animal)) {
+            this.walk(animal);
+        }
+    }
+
+    /** The walk goes to the block beside the plant, on the ground on which the animal stands. */
+    private void walk(E animal) {
+        this.walks++;
+        BlockPos spot =
+                WalkToNearestFeeder.standingSpot(this.plant, animal).atY(animal.getBlockY());
+        this.walk = new WalkTarget(spot, WALK_SPEED, 0);
+        this.walkTry.walk(animal, this.plant, this.walk);
+        NeedWalkNavigation.name(animal, spot);
+    }
+
+    /**
+     * Ends as soon as the plant is in reach, and when the animal is fed, sees food on the ground or
+     * a feeder, or goes to something else. When its walk is over and the plant is not in reach, it
+     * tries again, but not with no way to it.
+     */
+    @Override
+    protected boolean shouldKeepRunning(E animal) {
+        if (!this.hasRequiredMemories(animal) || this.meal.isInReach(animal)) {
+            return false;
+        }
+        WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        if (now != null) {
+            return now == this.walk;
+        }
+        this.walkTry.note(animal);
+        return this.walks < MOST_WALKS && !this.walkTry.hasFailed(animal, this.plant);
+    }
+
+    @Override
+    protected void tick(E animal) {
+        if (!BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
+            this.walk(animal);
+        }
+    }
+
+    @Override
+    protected void stop(E animal) {
+        WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        if (now == this.walk) {
+            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
+        }
+        if (!this.meal.isInReach(animal)) {
+            if (now == null) {
+                // Its last walk is over.
+                animal.failedGoals().addPlant(this.plant, animal.level().getGameTime());
+            }
+            this.meal.forgetPlant(animal);
+        }
+        this.walk = null;
+        this.plant = null;
+    }
+}

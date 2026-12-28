@@ -10,6 +10,7 @@ import com.mojang.math.Quadrant;
 import java.util.EnumMap;
 import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.renderer.block.dispatch.Variant;
+import net.minecraft.client.renderer.item.EmptyModel;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
@@ -155,11 +156,7 @@ public class ModModelProvider extends ModelProvider {
         particleOnlyBlock(blockModels, BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
                 MACHINE_PARTICLE);
         for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
-            if (part.get() == ItemInit.ADVANCED_GENERATOR_CHASSIS.get()) {
-                dyedCuboidItem(itemModels, part.get(), DataComponentInit.BODY_DYE.get());
-            } else {
-                existingItemModel(itemModels, part.get());
-            }
+            dyedCuboidItem(itemModels, part.get(), DataComponentInit.BODY_DYE.get());
         }
         powerConduit(blockModels, itemModels, BlockInit.POWER_CONDUIT.get(),
                 COPPER_CONDUIT_TEXTURE);
@@ -294,15 +291,15 @@ public class ModModelProvider extends ModelProvider {
      * The Sequencer's items: the door, computer and monitor part items are flat items with their
      * own textures ({@code item/sequencer_<part>}); the base part item and the creative pair use
      * the Sequencer's item texture ({@code item/sequencer}), because no texture of their own
-     * exists.
+     * exists. The monitor is the one part without paint.
      */
     private static void sequencerItems(ItemModelGenerators itemModels) {
         MachineRegistration<?> sequencer = BlockInit.SEQUENCER;
-        for (int part : new int[] {SequencerMachine.DOOR, SequencerMachine.COMPUTER,
-            SequencerMachine.MONITOR}) {
-            itemModels.generateFlatItem(sequencer.partItems().get(part).get(),
-                    ModelTemplates.FLAT_ITEM);
+        for (int part : new int[] {SequencerMachine.DOOR, SequencerMachine.COMPUTER}) {
+            paintedFlatItem(itemModels, sequencer.partItems().get(part).get());
         }
+        itemModels.generateFlatItem(sequencer.partItems().get(SequencerMachine.MONITOR).get(),
+                ModelTemplates.FLAT_ITEM);
         String sprite = "item/" + SequencerMachine.NAME;
         Item base = sequencer.partItems().get(SequencerMachine.BASE).get();
         dyedFlatItem(itemModels, base, DataComponentInit.BODY_DYE.get(),
@@ -319,6 +316,14 @@ public class ModModelProvider extends ModelProvider {
     private static void dyedItem(ItemModelGenerators items, Item item,
             DataComponentType<DyeColor> component, ItemModel.Unbaked plain,
             Function<ItemTintSource, ItemModel.Unbaked> dyed) {
+        items.itemModelOutput.accept(item, ItemModelUtils.select(
+                new ComponentContents<>(component), plain, dyeCases(component, dyed)));
+    }
+
+    /** One case for each dye that a stack can carry in the component. */
+    private static List<SelectItemModel.SwitchCase<DyeColor>> dyeCases(
+            DataComponentType<DyeColor> component,
+            Function<ItemTintSource, ItemModel.Unbaked> dyed) {
         List<SelectItemModel.SwitchCase<DyeColor>> cases = new ArrayList<>();
         for (DyeColor colour : DyeColor.VALUES) {
             // The window texture carries the glass opacity. Every item tint stays opaque.
@@ -327,8 +332,13 @@ public class ModModelProvider extends ModelProvider {
                     : MachineDyeTint.bodyTint(colour, false, 1.0F);
             cases.add(ItemModelUtils.when(colour, dyed.apply(ItemModelUtils.constantTint(tint))));
         }
-        items.itemModelOutput.accept(item,
-                ItemModelUtils.select(new ComponentContents<>(component), plain, cases));
+        return cases;
+    }
+
+    /** A painted part with its own flat texture {@code item/<id>} and its dye mask. */
+    private static void paintedFlatItem(ItemModelGenerators items, Item item) {
+        Identifier model = ModelLocationUtils.getModelLocation(item);
+        dyedFlatItem(items, item, DataComponentInit.BODY_DYE.get(), model, new Material(model));
     }
 
     private static void dyedFlatItem(ItemModelGenerators items, Item item,
@@ -354,11 +364,31 @@ public class ModModelProvider extends ModelProvider {
                 tint -> ItemModelUtils.composite(plain, ItemModelUtils.tintedModel(mask, tint)));
     }
 
+    /**
+     * A part with paint and glass, such as the Incubator Lid: over the plain model
+     * {@code item/<id>} lie the masks {@code _dye} and {@code _glass}, each only while the stack
+     * carries that colour. The masks are translucent, so they draw after the solid faces.
+     */
+    private static void paintAndGlassItem(ItemModelGenerators items, Item item) {
+        Identifier model = ModelLocationUtils.getModelLocation(item);
+        items.itemModelOutput.accept(item, ItemModelUtils.composite(
+                ItemModelUtils.plainModel(model),
+                dyeLayer(DataComponentInit.BODY_DYE.get(), model.withSuffix("_dye")),
+                dyeLayer(DataComponentInit.GLASS_DYE.get(), model.withSuffix("_glass"))));
+    }
+
+    private static ItemModel.Unbaked dyeLayer(
+            DataComponentType<DyeColor> component, Identifier mask) {
+        return ItemModelUtils.select(new ComponentContents<>(component), new EmptyModel.Unbaked(),
+                dyeCases(component, tint -> ItemModelUtils.tintedModel(mask, tint)));
+    }
+
     /** The vehicle parts and the Wrench: flat items with the textures {@code item/<id>}. */
     private static void vehicleItems(ItemModelGenerators itemModels) {
         for (Supplier<Item> item : List.of(VehicleInit.WHEEL, VehicleInit.SEATS,
-                VehicleInit.JEEP_BODY, VehicleInit.TRUCK_CHASSIS, VehicleInit.TRUCK_CAB,
-                VehicleInit.TRUCK_DECK, VehicleInit.WRENCH)) {
+                VehicleInit.JEEP_BODY, VehicleInit.JEEP_DOOR, VehicleInit.TRUCK_CHASSIS,
+                VehicleInit.TRUCK_CAB, VehicleInit.TRUCK_DOOR, VehicleInit.TRUCK_DECK,
+                VehicleInit.WRENCH)) {
             itemModels.generateFlatItem(item.get(), ModelTemplates.FLAT_ITEM);
         }
     }
@@ -796,7 +826,7 @@ public class ModModelProvider extends ModelProvider {
         Item base = machine.partItems().get(EggPrinterMachine.BASE).get();
         Item body = machine.partItems().get(EggPrinterMachine.BODY).get();
         dyedCuboidItem(items, base, DataComponentInit.BODY_DYE.get());
-        dyedCuboidItem(items, body, DataComponentInit.GLASS_DYE.get());
+        paintAndGlassItem(items, body);
         for (var part : machine.partItems()) {
             if (part.get() != base && part.get() != body) {
                 existingItemModel(items, part.get());
@@ -811,20 +841,25 @@ public class ModModelProvider extends ModelProvider {
     /**
      * The Incubator's items: the nest, the lid, the arm base and the arm are flat items with their
      * own textures ({@code item/incubator_<part>}). The base and the creative pair share the
-     * texture {@code item/incubator}, which shows the base.
+     * texture {@code item/incubator}, which shows the base. The nest and the arm have no paint.
      */
     private static void incubatorItems(ItemModelGenerators items) {
         MachineRegistration<?> incubator = BlockInit.INCUBATOR;
         Item base = incubator.partItems().get(IncubatorMachine.BASE).get();
         Item lid = incubator.partItems().get(IncubatorMachine.LID).get();
-        for (var part : incubator.partItems()) {
-            if (part.get() != base && part.get() != lid) {
-                items.generateFlatItem(part.get(), ModelTemplates.FLAT_ITEM);
-            }
+        for (int part : new int[] {IncubatorMachine.NEST, IncubatorMachine.ARM}) {
+            items.generateFlatItem(incubator.partItems().get(part).get(),
+                    ModelTemplates.FLAT_ITEM);
         }
-        Identifier lidModel = ModelLocationUtils.getModelLocation(lid);
-        dyedFlatItem(items, lid, DataComponentInit.GLASS_DYE.get(),
-                lidModel, new Material(lidModel));
+        paintedFlatItem(items, incubator.partItems().get(IncubatorMachine.ARM_BASE).get());
+        Identifier lidModel = flatModel(items, ModelLocationUtils.getModelLocation(lid),
+                "item/incubator_lid");
+        for (String layer : List.of("_dye", "_glass")) {
+            Material mask = new Material(lidModel.withSuffix(layer + "_mask"), true);
+            ModelTemplates.FLAT_ITEM.create(lidModel.withSuffix(layer),
+                    TextureMapping.layer0(mask), items.modelOutput);
+        }
+        paintAndGlassItem(items, lid);
         Identifier model = Constants.modLoc("item/" + IncubatorMachine.NAME);
         dyedFlatItem(items, base, DataComponentInit.BODY_DYE.get(), model, new Material(model));
         for (Item item : List.of(incubator.assembledItem().get(),
@@ -846,15 +881,12 @@ public class ModModelProvider extends ModelProvider {
     private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
         var machine = BlockInit.PROCESSOR_MACHINE;
         particleOnlyMachine(blocks, machine);
-        Item base = machine.partItems().get(ProcessorMachine.BASE).get();
-        dyedCuboidItem(items, base, DataComponentInit.BODY_DYE.get());
-        Item tanks = machine.partItems().get(ProcessorMachine.TANKS).get();
-        for (var part : machine.partItems()) {
-            if (part.get() != base && part.get() != tanks) {
-                existingItemModel(items, part.get());
-            }
+        for (int part : new int[] {ProcessorMachine.BASE, ProcessorMachine.BODY,
+            ProcessorMachine.LID}) {
+            dyedCuboidItem(items, machine.partItems().get(part).get(),
+                    DataComponentInit.BODY_DYE.get());
         }
-        processorTanksItem(items, tanks);
+        processorTanksItem(items, machine.partItems().get(ProcessorMachine.TANKS).get());
         existingItemModel(items, machine.assembledItem().get());
         existingItemModel(items, machine.maxUpgradedItem().get());
     }

@@ -117,9 +117,18 @@ public class SoundInit {
     /** An egg in the Incubator dies. */
     public static final DeferredSupplier<SoundEvent> INCUBATOR_EGG_DIES =
             registerSoundEvents(IncubatorSounds.EGG_DIES_ID.getPath());
-    /** The Incubator's arm starts a turn or its way back. */
-    public static final DeferredSupplier<SoundEvent> INCUBATOR_ARM_MOVE =
-            registerSoundEvents(IncubatorSounds.ARM_MOVE_ID.getPath());
+    /** The Incubator's folded arm turns to an egg or back to its place. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_ARM_SWING =
+            registerSoundEvents(IncubatorSounds.ARM_SWING_ID.getPath());
+    /** The Incubator's arm reaches out to an egg, goes across to the next one or folds. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_ARM_REACH =
+            registerSoundEvents(IncubatorSounds.ARM_REACH_ID.getPath());
+    /** The claw of the Incubator's arm closes on an egg or opens again. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_ARM_GRIP =
+            registerSoundEvents(IncubatorSounds.ARM_GRIP_ID.getPath());
+    /** The claw of the Incubator's arm turns an egg. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_ARM_TURN =
+            registerSoundEvents(IncubatorSounds.ARM_TURN_ID.getPath());
     /** The Incubator lid starts to go up. */
     public static final DeferredSupplier<SoundEvent> INCUBATOR_LID_OPEN =
             registerSoundEvents(IncubatorSounds.LID_OPEN_ID.getPath());

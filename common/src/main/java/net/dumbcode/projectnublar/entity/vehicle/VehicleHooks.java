@@ -12,6 +12,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -57,6 +59,19 @@ public final class VehicleHooks {
         // vehicle shows him the dot again in its next tick.
         PlayerEvent.PLAYER_CLONE.register(
                 (before, now, wonGame) -> VehicleDot.playerLeaves(before, before.level()));
+    }
+
+    /**
+     * Takes a click on a block for the winch hook that the player carries. Both sides ask it, and
+     * before the block's own use: a chest or a door stays shut. Each loader calls it from its own
+     * event, because the common one does not tell the clicked place.
+     *
+     * @param player the player who clicks
+     * @param hit the clicked block and place
+     * @return whether the click was for the hook; then nothing else may use it
+     */
+    public static boolean useBlock(Player player, BlockHitResult hit) {
+        return VehicleWinch.useOnBlock(player, hit);
     }
 
     /**

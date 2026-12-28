@@ -482,13 +482,15 @@ public final class BabyGameTests {
 
     /**
      * A Triceratops hatchling and an adult, saved with the same four hunger times of this morning:
-     * in 600 ticks each takes four hunger steps, 4 × 67 ÷ 2 days ÷ 5 per day = 26.8 of 67.
+     * in 600 ticks each takes four hunger steps, 4 × 67 ÷ 2 days ÷ 5 per day = 26.8 of 67. They
+     * stand on stone, where no plant feeds them.
      */
     public static void aHatchlingGetsHungryAsFastAsAnAdult(GameTestHelper helper) {
         prepare(helper);
+        PlacedBlocks blocks = new PlacedBlocks(helper).stoneFloor();
         Dinosaur hatchling = loadWithHungerTimes(helper, 0, new BlockPos(6, FLOOR_Y, 12));
         Dinosaur adult = loadWithHungerTimes(helper, 1, new BlockPos(16, FLOOR_Y, 12));
-        helper.startSequence()
+        blocks.startSequence()
                 .thenExecuteAfter(
                         LONG_STAY_TICKS,
                         () -> {

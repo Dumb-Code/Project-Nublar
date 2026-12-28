@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NearestBlock;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
@@ -17,6 +18,7 @@ import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.base.PredicateSensor;
 import net.tslat.smartbrainlib.library.object.SquareRadius;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -43,23 +45,36 @@ protected SquareRadius radius = new SquareRadius(10, 3);
         return this;
     }
     /**
-     * Remembers the nearest feeder in the radius that holds food, or forgets the feeder when none does. Each scan starts
-     * afresh: before Task 41 the sensor kept the first feeder it ever saw, at any distance, also when it was broken or
-     * empty, so animals walked to it from up to 95 blocks away. An alone lab hatchling finds only a feeder inside its
-     * home ({@link LabHatchling#mayGoTo}). It reads loaded land only, so it loads no chunk.
+     * Remembers the nearest open feeder in the radius that holds food of the animal's diet. When there is none, it
+     * remembers the nearest one with its lid shut, or forgets the feeder when there is none of these too. A feeder that
+     * the animal could not get to is left out ({@link FailedGoals}). Each scan starts afresh: before Task 41 the sensor
+     * kept the first feeder it ever saw, at any distance, also when it was broken or empty, so animals walked to it from
+     * up to 95 blocks away. An alone lab hatchling finds only a feeder inside its home ({@link LabHatchling#mayGoTo}).
+     * It reads loaded land only, so it loads no chunk.
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
+        BlockPos nearestFeeder = this.nearest(level, entity, true);
+        if (nearestFeeder == null) {
+            nearestFeeder = this.nearest(level, entity, false);
+        }
+        BrainUtil.setOrClearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(), nearestFeeder);
+    }
+
+    private @Nullable BlockPos nearest(ServerLevel level, E entity, boolean isOpen) {
+        FailedGoals failedGoals = entity.failedGoals();
+        long now = level.getGameTime();
         BlockPos feet = entity.blockPosition();
-        BlockPos nearestFeeder = NearestBlock.find(
+        return NearestBlock.find(
                 level,
                 entity.position(),
                 BoundingBox.fromCorners(feet.subtract(this.radius.toVec3i()), feet.offset(this.radius.toVec3i())),
                 _ -> true,
                 state -> this.predicate().test(entity, state),
                 pos -> LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)
-                        && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder && !feeder.isEmpty());
-        BrainUtil.setOrClearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(), nearestFeeder);
+                        && !failedGoals.isFailedFeeder(pos, now)
+                        && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder
+                        && feeder.shouldDisplayFood == isOpen && feeder.holdsFoodFor(entity));
     }
 
 }

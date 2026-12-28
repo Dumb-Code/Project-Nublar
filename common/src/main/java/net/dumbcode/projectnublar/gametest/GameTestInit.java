@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.gametest.machine.IncubatorLidAndSaveGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorScreenGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorSupplyGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineAwayGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
@@ -943,11 +944,51 @@ public final class GameTestInit {
                 () -> IncubatorLidAndSaveGameTests::aDeadCreativeEggIsStillPlain);
         TEST_FUNCTIONS.register("twoclientcopiesofoneincubatorgivethesamearmandlidatthirtyand144framespersecond",
                 () -> IncubatorLidAndSaveGameTests::twoClientCopiesOfOneIncubatorGiveTheSameArmAndLidAtThirtyAnd144FramesPerSecond);
+        // F1.15 E7: the faces and the directions of the eggs on the bed.
+        TEST_FUNCTIONS.register("anewegggetsaquarterturnspin",
+                () -> IncubatorArmGameTests::aNewEggGetsAQuarterTurnSpin);
+        TEST_FUNCTIONS.register("aturnchangesthedirectionandtheface",
+                () -> IncubatorArmGameTests::aTurnChangesTheDirectionAndTheFace);
+        TEST_FUNCTIONS.register("afullbedturnsinplaceandstillchangestheface",
+                () -> IncubatorArmGameTests::aFullBedTurnsInPlaceAndStillChangesTheFace);
+        TEST_FUNCTIONS.register("noeggisplacedonthetargetofaturn",
+                () -> IncubatorArmGameTests::noEggIsPlacedOnTheTargetOfATurn);
+        TEST_FUNCTIONS.register("noeggisplacedintothepathofaturn",
+                () -> IncubatorArmGameTests::noEggIsPlacedIntoThePathOfATurn);
+        TEST_FUNCTIONS.register("aneggthatgetsreadyinmidturnsettlesataspotthatfits",
+                () -> IncubatorArmGameTests::anEggThatGetsReadyInMidTurnSettlesAtASpotThatFits);
+        TEST_FUNCTIONS.register("twoincubatorswiththesamequeuedrollsturnalike",
+                () -> IncubatorArmGameTests::twoIncubatorsWithTheSameQueuedRollsTurnAlike);
+        TEST_FUNCTIONS.register("aloadinmidturngivesthesamepose",
+                () -> IncubatorLidAndSaveGameTests::aLoadInMidTurnGivesTheSamePose);
+        TEST_FUNCTIONS.register("theupdatetaginmidturngivesthesamepose",
+                () -> IncubatorLidAndSaveGameTests::theUpdateTagInMidTurnGivesTheSamePose);
+        // F1.15 L2a: a machine keeps a clock and can wait.
+        TEST_FUNCTIONS.register("didtickissetonlybyatick",
+                () -> MachineAwayGameTests::didTickIsSetOnlyByATick);
+        TEST_FUNCTIONS.register("asavereadintoaplacedmachinebringsnoclock",
+                () -> MachineAwayGameTests::aSaveReadIntoAPlacedMachineBringsNoClock);
+        TEST_FUNCTIONS.register("asavewithnoclockstayswithnoclock",
+                () -> MachineAwayGameTests::aSaveWithNoClockStaysWithNoClock);
+        TEST_FUNCTIONS.register("theupdatetagholdsnoclock",
+                () -> MachineAwayGameTests::theUpdateTagHoldsNoClock);
+        TEST_FUNCTIONS.register("aheldmachinedoesnoworkandkeepsitscharge",
+                () -> MachineAwayGameTests::aHeldMachineDoesNoWorkAndKeepsItsCharge);
+        TEST_FUNCTIONS.register("aheldincubatorcountsnostall",
+                () -> MachineAwayGameTests::aHeldIncubatorCountsNoStall);
+        TEST_FUNCTIONS.register("aclockthatisraisedmovesthearmwithit",
+                () -> MachineAwayGameTests::aClockThatIsRaisedMovesTheArmWithIt);
+        TEST_FUNCTIONS.register("asaverightafterafillkeepsthedarkcount",
+                () -> MachineAwayGameTests::aSaveRightAfterAFillKeepsTheDarkCount);
         // The Incubator's sounds, and its arm in a copy (F1.8 Task 14).
         TEST_FUNCTIONS.register("eachincubatorstateplaysitsownsoundevent",
                 () -> IncubatorGameTests::eachIncubatorStatePlaysItsOwnSoundEvent);
         TEST_FUNCTIONS.register("eachmoveoftheincubatorarmisheardonce",
                 () -> IncubatorGameTests::eachMoveOfTheIncubatorArmIsHeardOnce);
+        TEST_FUNCTIONS.register("eachphasesoundsonceatitsfirsttick",
+                () -> IncubatorArmGameTests::eachPhaseSoundsOnceAtItsFirstTick);
+        TEST_FUNCTIONS.register("aturnthatstartswiththelidupplaysnopastsound",
+                () -> IncubatorArmGameTests::aTurnThatStartsWithTheLidUpPlaysNoPastSound);
         TEST_FUNCTIONS.register("areloadedincubatorwithanopenlidplaysnolidsound",
                 () -> IncubatorGameTests::aReloadedIncubatorWithAnOpenLidPlaysNoLidSound);
         TEST_FUNCTIONS.register("areloadedincubationplaysnostartsound",
@@ -1389,8 +1430,16 @@ public final class GameTestInit {
                 () -> EggOpeningGameTests::aLyingEggHatchesOneBabyOverItsRim);
         TEST_FUNCTIONS.register("thewayisthesameafterareload",
                 () -> EggOpeningGameTests::theWayIsTheSameAfterAReload);
-        TEST_FUNCTIONS.register("ababywithnoroomatitsendplacewaits",
-                () -> EggOpeningGameTests::aBabyWithNoRoomAtItsEndPlaceWaits);
+        TEST_FUNCTIONS.register("alyingegghatchesatawall",
+                () -> EggOpeningGameTests::aLyingEggHatchesAtAWall);
+        TEST_FUNCTIONS.register("alyingegghatchesinaholeofoneblock",
+                () -> EggOpeningGameTests::aLyingEggHatchesInAHoleOfOneBlock);
+        TEST_FUNCTIONS.register("ababystaysonitssideofafenceandapane",
+                () -> EggOpeningGameTests::aBabyStaysOnItsSideOfAFenceAndAPane);
+        TEST_FUNCTIONS.register("ababystopsatanedgeandatalowerstep",
+                () -> EggOpeningGameTests::aBabyStopsAtAnEdgeAndAtALowerStep);
+        TEST_FUNCTIONS.register("ababystopsatacarpet",
+                () -> EggOpeningGameTests::aBabyStopsAtACarpet);
         TEST_FUNCTIONS.register("astandingeggopensasbefore",
                 () -> EggOpeningGameTests::aStandingEggOpensAsBefore);
         TEST_FUNCTIONS.register("asaveinmidcrawlloadsababyontheground",
@@ -3036,6 +3085,63 @@ public final class GameTestInit {
                 () -> CarcassChoiceGameTests::aHitHunterGoesBackToItsCarcassAndNotToAPig);
         TEST_FUNCTIONS.register("ahittiredhuntergoesbacktoitscarcassbeforeitrests",
                 () -> CarcassChoiceGameTests::aHitTiredHunterGoesBackToItsCarcassBeforeItRests);
+        // F1.15 D11, fix round: hunts, sleeps and two needs at once.
+        TEST_FUNCTIONS.register("ahungryraptoreatsatitsfeederafteritssleep",
+                () -> FailedGoalGameTests::aHungryRaptorEatsAtItsFeederAfterItsSleep);
+        TEST_FUNCTIONS.register("athirstyhuntergivesuppreythatitcannotgetto",
+                () -> FailedGoalGameTests::aThirstyHunterGivesUpPreyThatItCannotGetTo);
+        TEST_FUNCTIONS.register("athirstyanimalwithpennedmeatdrinksatthefreepond",
+                () -> FailedGoalGameTests::aThirstyAnimalWithPennedMeatDrinksAtTheFreePond);
+        // F1.15 D11: food and water that an animal cannot reach.
+        TEST_FUNCTIONS.register("ahungrytyrannosauruschasesandbitesaplayerfifteenblocksaway",
+                () -> PreyGameTests::aHungryTyrannosaurusChasesAndBitesAPlayerFifteenBlocksAway);
+        TEST_FUNCTIONS.register("ahuntergoestoafeederfilledlater",
+                () -> FailedGoalGameTests::aHunterGoesToAFeederFilledLater);
+        TEST_FUNCTIONS.register("afightgoesonbesideafeeder",
+                () -> FailedGoalGameTests::aFightGoesOnBesideAFeeder);
+        TEST_FUNCTIONS.register("awheatfeederdoesnothideameatfeeder",
+                () -> FailedGoalGameTests::aWheatFeederDoesNotHideAMeatFeeder);
+        TEST_FUNCTIONS.register("anopenfeederwinsoverashutone",
+                () -> FailedGoalGameTests::anOpenFeederWinsOverAShutOne);
+        TEST_FUNCTIONS.register("afeederbehindafencedoesnotstopthehunt",
+                () -> FailedGoalGameTests::aFeederBehindAFenceDoesNotStopTheHunt);
+        TEST_FUNCTIONS.register("meatbehindafencedoesnotstopthehunt",
+                () -> FailedGoalGameTests::meatBehindAFenceDoesNotStopTheHunt);
+        TEST_FUNCTIONS.register("twofeedersonbothsidesofafence",
+                () -> FailedGoalGameTests::twoFeedersOnBothSidesOfAFence);
+        TEST_FUNCTIONS.register("thenextwaterisfound",
+                () -> FailedGoalGameTests::theNextWaterIsFound);
+        TEST_FUNCTIONS.register("twopondsonbothsidesofafence",
+                () -> FailedGoalGameTests::twoPondsOnBothSidesOfAFence);
+        TEST_FUNCTIONS.register("afailedgoalistriedagainlater",
+                () -> FailedGoalGameTests::aFailedGoalIsTriedAgainLater);
+        TEST_FUNCTIONS.register("arefusedsearchfailsnogoal",
+                () -> FailedGoalGameTests::aRefusedSearchFailsNoGoal);
+        // F1.15 D12: plant eaters eat plants.
+        TEST_FUNCTIONS.register("ahungrytriceratopseatsthegrass",
+                () -> GrazeGameTests::aHungryTriceratopsEatsTheGrass);
+        TEST_FUNCTIONS.register("withgriefingofftheplantstays",
+                () -> GrazeGameTests::withGriefingOffThePlantStays);
+        TEST_FUNCTIONS.register("agrassblockturnstodirt",
+                () -> GrazeGameTests::aGrassBlockTurnsToDirt);
+        TEST_FUNCTIONS.register("abrachiosauruseatsleavesinitsreach",
+                () -> GrazeGameTests::aBrachiosaurusEatsLeavesInItsReach);
+        TEST_FUNCTIONS.register("abrachiosaurusonbaregrasseatsgrassafterfivescans",
+                () -> GrazeGameTests::aBrachiosaurusOnBareGrassEatsGrassAfterFiveScans);
+        TEST_FUNCTIONS.register("agallimimuseatswithnoclip",
+                () -> GrazeGameTests::aGallimimusEatsWithNoClip);
+        TEST_FUNCTIONS.register("atyrannosaurusnevereatsaplant",
+                () -> GrazeGameTests::aTyrannosaurusNeverEatsAPlant);
+        TEST_FUNCTIONS.register("standingongrassfeedsslowly",
+                () -> GrazeGameTests::standingOnGrassFeedsSlowly);
+        TEST_FUNCTIONS.register("standingonstonefeedsnothing",
+                () -> GrazeGameTests::standingOnStoneFeedsNothing);
+        TEST_FUNCTIONS.register("aplantbehindafenceisleftafteronetry",
+                () -> GrazeGameTests::aPlantBehindAFenceIsLeftAfterOneTry);
+        TEST_FUNCTIONS.register("wheatonthegroundcomesfirst",
+                () -> GrazeGameTests::wheatOnTheGroundComesFirst);
+        TEST_FUNCTIONS.register("ahundredhungrygallimimusstayinsidetheallowance",
+                () -> GrazeGameTests::aHundredHungryGallimimusStayInsideTheAllowance);
         TEST_FUNCTIONS.register("ananimalthatleavesfoodonthegrounddoesnotgobacktoit",
                 () -> ReverseGameTests::anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt);
         TEST_FUNCTIONS.register("ananimalthatcannotbackwalksofffromfoodontheground",
@@ -3353,6 +3459,18 @@ public final class GameTestInit {
                 () -> DyedItemGameTests::aCreativeMachineItemAndPickBlockArePlain);
         TEST_FUNCTIONS.register("thecontentsstilldroponce",
                 () -> DyedItemGameTests::theContentsStillDropOnce);
+        TEST_FUNCTIONS.register("apaintedpartdropswithitscolour",
+                () -> DyedItemGameTests::aPaintedPartDropsWithItsColour);
+        TEST_FUNCTIONS.register("apartplacedagaingivesitscolourback",
+                () -> DyedItemGameTests::aPartPlacedAgainGivesItsColourBack);
+        TEST_FUNCTIONS.register("aredarmbaseonablueincubatorstaysred",
+                () -> DyedItemGameTests::aRedArmBaseOnABlueIncubatorStaysRed);
+        TEST_FUNCTIONS.register("anunpaintedpartisplainandstacks",
+                () -> DyedItemGameTests::anUnpaintedPartIsPlainAndStacks);
+        TEST_FUNCTIONS.register("thebodyandthelidcarrybodyandglassapart",
+                () -> DyedItemGameTests::theBodyAndTheLidCarryBodyAndGlassApart);
+        TEST_FUNCTIONS.register("adyeclickpaintseverypart",
+                () -> DyedItemGameTests::aDyeClickPaintsEveryPart);
         TEST_FUNCTIONS.register("abasicgeneratornamednorthfencekeepsitsdyeanditsname",
                 () -> GeneratorGameTests::aBasicGeneratorNamedNorthFenceKeepsItsDyeAndItsName);
         TEST_FUNCTIONS.register("aplainbasicgeneratorgivesaplainitem",

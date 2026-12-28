@@ -48,7 +48,7 @@ class DinoNeedsUtilsTest {
 
     @Test
     void anAnimalEatsOnlyTheFoodOfItsDiet() {
-        DinoDietData carnivore = new DinoDietData("projectnublar:velociraptor", Map.of(BEEF, 5.0D));
+        DinoDietData carnivore = new DinoDietData("projectnublar:velociraptor", Map.of(BEEF, 5.0D), List.of());
         assertTrue(DinoNeedsUtils.inDiet(carnivore, BEEF));
         assertFalse(DinoNeedsUtils.inDiet(carnivore, WHEAT));
     }

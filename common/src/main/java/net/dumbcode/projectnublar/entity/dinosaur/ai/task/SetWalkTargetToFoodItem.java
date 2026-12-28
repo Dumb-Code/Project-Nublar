@@ -31,6 +31,8 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
     protected BiFunction<E, BlockPos, Integer> closeEnoughDist = (entity, pos) -> 2;
 
     protected ItemEntity target = null;
+    private final WalkTry walkTry = new WalkTry();
+
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return MEMORY_REQUIREMENTS;
@@ -58,14 +60,28 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
         this.target = BrainUtil.getMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
         // An alone lab hatchling does not leave its home for food.
-        return this.target != null && LabHatchling.mayGoTo(entity, this.target.getX(), this.target.getZ());
+        if (this.target == null || !LabHatchling.mayGoTo(entity, this.target.getX(), this.target.getZ())) {
+            return false;
+        }
+        if (this.walkTry.hasFailed(entity, this.target) && !Eat.inReach(entity, this.target)) {
+            entity.failedGoals().addItem(this.target, level.getGameTime());
+            // It holds a hunt back no longer, and the sensor's next scan finds other food.
+            BrainUtil.clearMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
+            return false;
+        }
+        return this.walkTry.mayWalk(entity);
     }
 
     @Override
     protected void start(E entity) {
-        BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.target, this.speedMod.apply(entity, this.target.blockPosition()), this.closeEnoughDist.apply(entity, this.target.blockPosition())));
+        this.walkTry.walk(entity, this.target, new WalkTarget(this.target, this.speedMod.apply(entity, this.target.blockPosition()), this.closeEnoughDist.apply(entity, this.target.blockPosition())));
         NeedWalkNavigation.name(entity, this.target.blockPosition());
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target.blockPosition()));
+    }
+
+    @Override
+    protected void stop(E entity) {
+        this.walkTry.note(entity);
     }
 
 }

@@ -273,9 +273,9 @@ public final class AdvancedGeneratorDyeGameTests {
             machine = placeItem(helper, player, drop);
             for (Item part : otherParts) {
                 var stack = DyedItemGameTests.takeDrop(helper, part);
-                helper.assertTrue(
-                        ItemStack.matches(stack, new ItemStack(part)),
-                        "unexpected data on " + part);
+                var blue = new ItemStack(part);
+                blue.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
+                helper.assertTrue(ItemStack.matches(stack, blue), "wrong data on " + stack);
                 DyedItemGameTests.useItem(helper, player, CORE, stack);
             }
             helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "extra loot");
