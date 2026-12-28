@@ -7,15 +7,19 @@ import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 
 /** A Chassis starts the footprint. Each other part fits onto any cell of that footprint. */
 public final class GeneratorPartItem extends Item {
+    private static final int[] REQUIRES_MASKS = AdvancedGeneratorParts.requiresMasks();
+
     private final int part;
 
     /**
@@ -33,16 +37,34 @@ public final class GeneratorPartItem extends Item {
         return part != AdvancedGeneratorParts.CHASSIS && (placed & (1 << part)) != 0;
     }
 
-    /** Names the first required part still missing from the generator on the server. */
-    public static void sendPartFirst(Player player, int placed, int required) {
-        int missing = MachineAssembly.firstMissing(placed, required);
-        if (missing >= 0) {
-            var needed = ItemInit.ADVANCED_GENERATOR_PARTS.get(missing).get();
-            player.sendOverlayMessage(
-                    Component.translatable(
-                            MachineBlock.PART_FIRST_KEY,
-                            Component.translatable(needed.getDescriptionId())));
-        }
+    /**
+     * Returns the index of the generator part that a player holds in the main hand, else in the off
+     * hand, or {@link MachineAssembly#NO_PART}.
+     */
+    public static int heldPart(Player player) {
+        int inMainHand = partOf(player.getMainHandItem());
+        return inMainHand == MachineAssembly.NO_PART ? partOf(player.getOffhandItem()) : inMainHand;
+    }
+
+    private static int partOf(ItemStack stack) {
+        return stack.getItem() instanceof GeneratorPartItem item
+                ? item.part
+                : MachineAssembly.NO_PART;
+    }
+
+    /**
+     * Names the part to add next to an unfinished generator, for the refused use and the hover box
+     * ({@link MachineBlock#partFirstMessage}).
+     *
+     * @param placed the generator's placed parts, with at least one missing
+     * @param heldPart the part that the player holds, or {@link MachineAssembly#NO_PART}
+     */
+    public static MutableComponent partFirstMessage(int placed, int heldPart) {
+        return MachineBlock.partFirstMessage(
+                placed,
+                heldPart,
+                REQUIRES_MASKS,
+                index -> ItemInit.ADVANCED_GENERATOR_PARTS.get(index).get());
     }
 
     @Override
@@ -62,12 +84,12 @@ public final class GeneratorPartItem extends Item {
         int placed = base.getValue(AdvancedGeneratorBlock.PARTS);
         var player = context.getPlayer();
         if (!AdvancedGeneratorBlock.tryAddPart(level, core, base, part, player)) {
-            if (player != null && !level.isClientSide()) {
-                int required =
-                        isSpare(placed)
-                                ? AdvancedGeneratorParts.FULL_MASK
-                                : AdvancedGeneratorParts.requiresMask(part);
-                sendPartFirst(player, placed, required);
+            // A part that could go on was refused for room, so no part is missing.
+            if (player != null
+                    && !level.isClientSide()
+                    && !AdvancedGeneratorBlock.isComplete(base)
+                    && MachineAssembly.nextToward(placed, part, REQUIRES_MASKS) != part) {
+                player.sendOverlayMessage(partFirstMessage(placed, part));
             }
             return InteractionResult.FAIL;
         }

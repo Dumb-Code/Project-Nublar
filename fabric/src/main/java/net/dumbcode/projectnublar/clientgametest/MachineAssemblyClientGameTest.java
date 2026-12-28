@@ -41,7 +41,7 @@ import org.lwjgl.glfw.GLFW;
 /**
  * P1. Assembly through the normal block-use packets.
  * <p>
- * {@code f110_p01_base}: only the lower cube, with “Add the Test Machine Top first” above the
+ * {@code f110_p01_base}: only the lower cube, with “Add the Top first” above the
  * hotbar.
  * {@code f110_p01_assembled}: a two-cube machine from the same viewpoint.
  * {@code f110_p01_upper_cell}: the Test Machine inventory screen opened from the upper cell.
@@ -85,7 +85,7 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
                         client.getDeltaTracker());
                 String expected = Component.translatable(MachineBlock.PART_FIRST_KEY,
                         Component.translatable(partStack(TestMachine.TOP).getItem()
-                                .getDescriptionId())).getString();
+                                .getDescriptionId() + MachineBlock.SHORT_NAME_SUFFIX)).getString();
                 require(GuiProbe.text(state).stream()
                                 .anyMatch(text -> text.value().equals(expected)),
                         "The unfinished machine did not tell the player to add the top");

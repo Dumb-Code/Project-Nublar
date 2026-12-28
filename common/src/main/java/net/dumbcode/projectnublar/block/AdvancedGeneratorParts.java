@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.block;
 
+import java.util.stream.IntStream;
+
 /** Part indices and prerequisites of the Advanced Generator. Each index selects one state bit. */
 public final class AdvancedGeneratorParts {
     public static final int CHASSIS = 0;
@@ -26,5 +28,10 @@ public final class AdvancedGeneratorParts {
             case POWER_RACK, BREAKER_UNIT, CONTROL_CONSOLE -> (1 << CHASSIS) | (1 << HOUSING);
             default -> throw new IndexOutOfBoundsException("Generator part " + part);
         };
+    }
+
+    /** Returns what each part needs, by part index, in a new array. */
+    public static int[] requiresMasks() {
+        return IntStream.range(0, COUNT).map(AdvancedGeneratorParts::requiresMask).toArray();
     }
 }

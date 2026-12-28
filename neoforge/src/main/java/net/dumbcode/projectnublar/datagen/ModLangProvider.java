@@ -67,6 +67,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -418,6 +419,7 @@ public class ModLangProvider extends LanguageProvider {
         ).forEach(this::itemLang);
         addSpawnEggs();
         addMachineFramework();
+        addPartNames();
         addDebugTools();
         addCarriedPigment();
         addSequencer();
@@ -985,16 +987,37 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerMachine.SYNTHESIS_TASK_KEY, "Synthesis");
     }
 
+    /** What to add next to an unfinished build, with the short name of each part: "Nest". */
+    private void addPartNames() {
+        add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
+        add(MachineBlock.TWO_PARTS_KEY, "Add the %s or %s");
+        add(MachineBlock.THREE_PARTS_KEY, "Add the %s, %s or %s");
+        for (MachineRegistration<?> machine : List.of(BlockInit.PROCESSOR_MACHINE,
+                BlockInit.SEQUENCER, BlockInit.EGG_PRINTER, BlockInit.INCUBATOR,
+                TestMachineInit.MACHINE)) {
+            String machineName = machine.definition().name() + "_";
+            machine.partItems().forEach(item -> addPartName(item.get(), machineName));
+        }
+        ItemInit.ADVANCED_GENERATOR_PARTS.forEach(
+                item -> addPartName(item.get(), "advanced_generator_"));
+    }
+
+    private void addPartName(Item item, String machineName) {
+        String key = item.getDescriptionId();
+        String part = key.substring(key.indexOf(machineName) + machineName.length());
+        add(key + MachineBlock.SHORT_NAME_SUFFIX, Arrays.stream(part.split("_"))
+                .map(StringUtils::capitalize).collect(Collectors.joining(" ")));
+    }
+
     /**
-     * The shared machine framework's texts: the "add the part first" message, the names of the
-     * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
+     * The shared machine framework's texts: the names of the GameTest-only test machine's blocks
+     * and part items, the netherite tank upgrade's name, the
      * seven machine issues, the machine screen texts (status bar, progress label), the hover box
      * texts, the status panel's task line with the test machine's task name, the status
      * display key with its category, the names of the test machine's creative pair and the
      * answers of the machine tester commands.
      */
     private void addMachineFramework() {
-        add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
         MachineRegistration<?> testMachine = TestMachineInit.MACHINE;
         addBlock(testMachine.block(), "Test Machine");
         addBlock(testMachine.partBlock(), "Test Machine Part");

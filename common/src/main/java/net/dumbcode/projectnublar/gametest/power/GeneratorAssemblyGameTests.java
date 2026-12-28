@@ -8,14 +8,17 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunk
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -25,8 +28,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -116,6 +122,60 @@ public final class GeneratorAssemblyGameTests {
             checkCells(placed, 3 | (1 << all.indexOf(part)));
             helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
         }
+        helper.succeed();
+    }
+
+    /** M1: the refused click and the hover box use the same words, with the part in either hand. */
+    public static void theRefusedGeneratorClickAndTheHoverBoxNameTheSamePart(
+            GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var all = parts(31);
+        var housing = all.subList(1, 2);
+        var placed = build(helper, player, CORE, 1);
+        assertBothHints(placed, Items.AIR, housing);
+        for (Item early : all.subList(2, 5)) {
+            assertBothHints(placed, early, housing);
+        }
+        placed.addPart(cell(placed, 0), all.get(1));
+        assertBothHints(placed, Items.AIR, all.subList(2, 5));
+        helper.succeed();
+    }
+
+    private static void assertBothHints(
+            AdvancedGeneratorFixtures placed, Item held, List<Item> named) {
+        var player = placed.player();
+        for (InteractionHand hand : InteractionHand.values()) {
+            boolean main = hand == InteractionHand.MAIN_HAND;
+            player.setItemInHand(
+                    InteractionHand.OFF_HAND, main ? ItemStack.EMPTY : new ItemStack(held));
+            var inMainHand = main ? new ItemStack(held) : ItemStack.EMPTY;
+            placed.assertHint(
+                    named,
+                    () -> placed.useAtWorldPosition(cell(placed, 0), Direction.UP, inMainHand));
+            var lines = new ArrayList<Component>();
+            var level = placed.helper().getLevel();
+            var hover = (HoverInfoProvider) level.getBlockEntity(cell(placed, 15));
+            hover.addHoverLines(lines::add, 0, hover.heldPart(player));
+            placed.helper()
+                    .assertValueEqual(
+                            lines.get(1),
+                            AdvancedGeneratorFixtures.hint(named)
+                                    .withColor(HoverInfoProvider.FAULT_COLOUR),
+                            "hover line for " + held + " in the " + hand);
+        }
+    }
+
+    /** M1: a Housing that fits, with an armor stand in its place, is refused with no message. */
+    public static void aBlockedGeneratorPartNamesNoPart(GameTestHelper helper) {
+        var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 1);
+        helper.spawn(EntityTypes.ARMOR_STAND, CORE.above());
+        var sent = ((RecordingPacketListener) placed.player().connection).sent();
+        sent.clear();
+        refuse(placed, parts(31).get(1));
+        checkCells(placed, 1);
+        helper.assertTrue(
+                sent.stream().noneMatch(ClientboundSystemChatPacket.class::isInstance),
+                "a message for a part with no room");
         helper.succeed();
     }
 

@@ -8,8 +8,10 @@ import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.blay09.mods.balm.world.EmptyContainer;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.item.GeneratorPartItem;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.rule.AddedSave;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
@@ -17,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -132,10 +135,20 @@ public final class AdvancedGeneratorPartBlockEntity extends BlockEntity
 
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        addHoverLines(lines, gameTime, MachineAssembly.NO_PART);
+    }
+
+    @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime, int heldPart) {
         var owner = core();
         if (owner != null) {
-            owner.addHoverLines(lines, gameTime);
+            owner.addHoverLines(lines, gameTime, heldPart);
         }
+    }
+
+    @Override
+    public int heldPart(Player viewer) {
+        return GeneratorPartItem.heldPart(viewer);
     }
 
     @Override

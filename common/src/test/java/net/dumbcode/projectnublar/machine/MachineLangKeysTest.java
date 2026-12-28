@@ -12,6 +12,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
@@ -28,6 +29,8 @@ class MachineLangKeysTest {
     private static final String EN_US = "/assets/projectnublar/lang/en_us.json";
     private static final List<String> FRAMEWORK_KEYS = List.of(
             MachineBlock.PART_FIRST_KEY,
+            MachineBlock.TWO_PARTS_KEY,
+            MachineBlock.THREE_PARTS_KEY,
             MachineCommand.TURBO_ON_KEY,
             MachineCommand.TURBO_OFF_KEY,
             MachineCommand.RIG_KEY,
@@ -78,6 +81,38 @@ class MachineLangKeysTest {
             for (String key : FRAMEWORK_KEYS) {
                 assertTranslated(language, key);
             }
+        }
+    }
+
+    /** "Add the Nest first": each part of a build has a name without the machine's. */
+    @Test
+    void everyPartHasAShortName() throws IOException {
+        InputStream stream = MachineLangKeysTest.class.getResourceAsStream(EN_US);
+        assertNotNull(stream, EN_US + " is missing from the test classpath");
+        Map<String, String> names = Map.ofEntries(
+                Map.entry("processor_base", "Base"), Map.entry("processor_body", "Body"),
+                Map.entry("processor_lid", "Lid"), Map.entry("processor_tanks", "Tanks"),
+                Map.entry("sequencer_base", "Base"), Map.entry("sequencer_door", "Door"),
+                Map.entry("sequencer_computer", "Computer"),
+                Map.entry("sequencer_monitor", "Monitor"),
+                Map.entry("egg_printer_base", "Base"), Map.entry("egg_printer_needle", "Needle"),
+                Map.entry("egg_printer_platform", "Platform"),
+                Map.entry("egg_printer_body", "Body"), Map.entry("incubator_base", "Base"),
+                Map.entry("incubator_nest", "Nest"), Map.entry("incubator_lid", "Lid"),
+                Map.entry("incubator_arm_base", "Arm Base"), Map.entry("incubator_arm", "Arm"),
+                Map.entry("advanced_generator_chassis", "Chassis"),
+                Map.entry("advanced_generator_housing", "Housing"),
+                Map.entry("advanced_generator_power_rack", "Power Rack"),
+                Map.entry("advanced_generator_breaker_unit", "Breaker Unit"),
+                Map.entry("advanced_generator_control_console", "Control Console"));
+
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            JsonObject language = JsonParser.parseReader(reader).getAsJsonObject();
+            names.forEach((item, name) -> {
+                String key = "item.projectnublar." + item + MachineBlock.SHORT_NAME_SUFFIX;
+                assertTranslated(language, key);
+                assertEquals(name, language.get(key).getAsString(), key);
+            });
         }
     }
 
