@@ -57,6 +57,9 @@ public final class VehicleDrive {
 
     private static final double TICKS_PER_SECOND = 20.0;
 
+    /** The keys with which a driver frees a car that is fixed on another vehicle. */
+    private static final int GO_KEYS = CarInput.GAS | CarInput.BRAKE;
+
     private VehicleDrive() {
         throw new AssertionError("No instances");
     }
@@ -83,7 +86,6 @@ public final class VehicleDrive {
         moveCar(vehicle, car, input);
 
         State state = vehicle.drive;
-        state.wantedToGo = wantsToGo(input);
         state.turnRiders(vehicle, car);
         state.leftAt = vehicle.position();
         int bits = CarModel.bits(car, input);
@@ -153,6 +155,8 @@ public final class VehicleDrive {
         if (!state.followed) {
             restart(vehicle, 0.0);
             state.followed = true;
+            // The server fixes no car whose driver gives gas, so a key that he holds now is a wish.
+            state.goKeysHeld = 0;
         }
         state.drawnX = 0.0;
         state.drawnZ = 0.0;
@@ -164,25 +168,21 @@ public final class VehicleDrive {
 
     /**
      * Tells the server that the local driver of a fixed car wants to drive off: he presses the gas
-     * or the brake. It goes once per press, and a key that he held before does not count.
+     * or the brake. It goes once per press of each key. A key that he held when he got in does not
+     * count, but one that he held when the car was fixed does.
      */
     private static void askToBeFree(VehicleEntity vehicle) {
         State state = vehicle.drive;
         boolean drives = vehicle.driver() instanceof Player driver && driver.isLocalPlayer();
-        boolean wants =
-                !drives || wantsToGo(CarInput.ofBits(VehicleClientHooks.localHeld.getAsInt()));
-        if (drives && wants && !state.wantedToGo) {
+        int held = drives ? VehicleClientHooks.localHeld.getAsInt() & GO_KEYS : GO_KEYS;
+        if (drives && (held & ~state.goKeysHeld) != 0) {
             vehicle.level()
                     .sendPacketToServer(
                             new ServerboundCustomPayloadPacket(
                                     new VehicleActionPayload(
                                             vehicle.getId(), VehicleActionPayload.UNLASH)));
         }
-        state.wantedToGo = wants;
-    }
-
-    private static boolean wantsToGo(CarInput input) {
-        return input.gas() || input.brake();
+        state.goKeysHeld = held;
     }
 
     /**
@@ -892,8 +892,10 @@ public final class VehicleDrive {
         /** The place after the last tick of the local driver. */
         private Vec3 leftAt = Vec3.ZERO;
 
-        /** Whether the local driver held the gas or the brake in the last tick; true with none. */
-        private boolean wantedToGo;
+        /**
+         * The {@link #GO_KEYS} that the driver of a fixed car held in the last tick, on his client.
+         */
+        private int goKeysHeld;
 
         /** The way that a followed car went here in the last tick. */
         private double drawnX;

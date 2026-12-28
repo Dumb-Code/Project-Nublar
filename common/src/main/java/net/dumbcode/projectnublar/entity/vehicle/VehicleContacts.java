@@ -548,14 +548,13 @@ public final class VehicleContacts {
         List<LivingEntity> near = state.creatures;
         AABB area = state.startWay(vehicle, from, fromYaw, hurts);
         level.getEntities(CREATURES, area, VehicleContacts::canBeMet, near);
+        VehicleEntity load = VehicleLashing.load(vehicle);
         for (int i = 0; i < near.size(); i++) {
             LivingEntity target = near.get(i);
             int section = state.firstSectionThatMeets(vehicle, target.getBoundingBox());
-            boolean isSafe =
-                    section < 0
-                            ? VehicleDeck.standsOn(target, vehicle)
-                            : VehicleDeck.immune(vehicle, target);
-            if (isSafe) {
+            // The cab of a truck is a little higher than the hood of the Jeep behind it.
+            if (isSafeOn(vehicle, target, section)
+                    || (load != null && isSafeOn(load, target, section))) {
                 // This contact has begun without a hit. So the tail of a truck does not hit who
                 // has got out beside it either, when that time is over. Nor does it hit who stood
                 // on top and drops down behind it when it drives away from under him.
@@ -566,6 +565,18 @@ public final class VehicleContacts {
             }
         }
         near.clear();
+    }
+
+    /**
+     * Whether a move spares somebody, because he is or was on top of a vehicle: of the one that
+     * moves, or of the one that is fixed on its deck.
+     *
+     * @param section the section that met him, or -1
+     */
+    private static boolean isSafeOn(VehicleEntity vehicle, LivingEntity target, int section) {
+        return section < 0
+                ? VehicleDeck.standsOn(target, vehicle)
+                : VehicleDeck.immune(vehicle, target);
     }
 
     /** Riders are safe from their own vehicle and from the bump of another one. */

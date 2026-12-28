@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.DeckCarry;
 import net.dumbcode.projectnublar.entity.vehicle.rule.Footprint;
@@ -101,7 +102,8 @@ public final class VehicleLashing {
     /**
      * Lashes a vehicle that has stood still on a deck for long enough. Server side, once per tick.
      * It looks for a deck once after each stop, and again only while it stands on one that cannot
-     * take it yet: a parked vehicle on the ground costs one comparison.
+     * take it yet: a parked vehicle on the ground costs one comparison. While its driver gives gas,
+     * for example against the cab, he wants to drive and it is not lashed.
      *
      * @param vehicle the vehicle
      */
@@ -126,7 +128,10 @@ public final class VehicleLashing {
         if (carrier == null) {
             return;
         }
-        if (isFree(vehicle) && isFree(carrier) && load(carrier) == null) {
+        if (isFree(vehicle)
+                && !vehicle.flag(CarModel.GAS)
+                && isFree(carrier)
+                && load(carrier) == null) {
             lash(vehicle, carrier);
         } else {
             state.restTicks = 0;

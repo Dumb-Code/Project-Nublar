@@ -8,7 +8,9 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -277,7 +279,11 @@ public final class VehicleLashGameTests {
                 .thenSucceed();
     }
 
-    /** One stands behind the Jeep and one on its hood: each has one mover. */
+    /**
+     * One stands behind the Jeep and one on its hood: each has one mover. A cow stands at the front
+     * end of the hood, 0.2 block behind the cab, and its feet are 0.12 below the top of the cab.
+     * The truck drives fast and then back against it, and it neither hits nor shoves the cow.
+     */
     public static void animalsOnTheDeckAndOnTheLashedJeepRideAlong(GameTestHelper helper) {
         VehicleTerrainGameTests.pave(helper);
         VehicleEntity truck =
@@ -287,16 +293,43 @@ public final class VehicleLashGameTests {
         Vec3 onTheHood = new Vec3(1.9, 1.75, 0.3);
         Mob first = onTop(helper, truck, behind);
         Mob second = onTop(helper, jeep, onTheHood);
+        Vec3 atTheCab = new Vec3(3.03, 1.75, 0.0);
+        Mob cow = VehicleDeckAnimalGameTests.onTop(helper, EntityTypes.COW, jeep, atTheCab);
         Runnable check =
                 () -> {
                     assertRidesAlong(helper, jeep, truck);
                     VehicleDeckAnimalGameTests.assertRides(helper, truck, first, behind);
                     VehicleDeckAnimalGameTests.assertRides(helper, jeep, second, onTheHood);
                 };
+        Runnable checkAtTheCab =
+                () -> {
+                    check.run();
+                    VehicleDeckAnimalGameTests.assertRides(helper, jeep, cow, atTheCab);
+                };
         helper.startSequence()
                 .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
                 .thenExecute(() -> {
                     VehicleTestRig.mockDriver(helper, truck);
+                    VehicleTestRig.hold(truck, CarInput.GAS);
+                })
+                .thenExecuteFor(
+                        20,
+                        () -> {
+                            checkAtTheCab.run();
+                            truck.car().speed = 16.0;
+                        })
+                .thenExecute(() -> VehicleTestRig.hold(truck, 0))
+                .thenExecuteFor(
+                        25,
+                        () -> {
+                            checkAtTheCab.run();
+                            truck.car().speed = -6.0;
+                        })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(cow.getHealth(), cow.getMaxHealth(), "its health");
+                    // In a turn the solid box of the cab would come into it.
+                    cow.discard();
+                    truck.car().speed = 0.0;
                     VehicleTestRig.hold(truck, CarInput.GAS);
                 })
                 .thenExecuteFor(30, check)
@@ -431,7 +464,10 @@ public final class VehicleLashGameTests {
 
     // ---- What ends it ----
 
-    /** He then drives off over the tail. A passenger and a stranger cannot free the Jeep. */
+    /**
+     * While he gives gas it is not lashed at all. After he has freed it he drives off over the
+     * tail. A passenger and a stranger cannot free the Jeep.
+     */
     public static void gasInTheJeepFreesIt(GameTestHelper helper) {
         VehicleTerrainGameTests.pave(helper);
         VehicleEntity truck = truck(helper, 40.0);
@@ -442,7 +478,10 @@ public final class VehicleLashGameTests {
         jeep.setRider(1, passenger);
         VehicleActionPayload unlash =
                 new VehicleActionPayload(jeep.getId(), VehicleActionPayload.UNLASH);
+        tellKeys(jeep, driver, CarModel.GAS);
         helper.startSequence()
+                .thenExecuteFor(TWO_TRIES, () -> assertFree(helper, jeep))
+                .thenExecute(() -> tellKeys(jeep, driver, 0))
                 .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
                 .thenExecute(() -> {
                     unlash.handle(passenger);
@@ -464,6 +503,11 @@ public final class VehicleLashGameTests {
                     assertFree(helper, jeep);
                 })
                 .thenSucceed();
+    }
+
+    private static void tellKeys(VehicleEntity jeep, VehicleTestRig.Connected driver, int bits) {
+        new VehicleStatePayload(jeep.getId(), bits, 0.0F, VehicleStatePayload.NO_LANDING)
+                .handle(driver.player());
     }
 
     public static void aTruckThatIsBrokenSetsTheJeepDown(GameTestHelper helper) {
