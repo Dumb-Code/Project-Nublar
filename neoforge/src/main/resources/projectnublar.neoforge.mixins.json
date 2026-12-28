@@ -19,6 +19,7 @@
         "ClientLanguageMixin",
         "ClientLevelMixin",
         "ClientPacketListenerMixin",
+        "EntityRendererLightMixin",
         "HudMixin",
         "HumanoidModelMixin",
         "InventoryScreenMixin",

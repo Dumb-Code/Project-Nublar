@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:hungercostsonehealtheacheightyticks",
+  "function": "projectnublar:hungercostsonehealtheacheightyticks",
+  "max_ticks": 840,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

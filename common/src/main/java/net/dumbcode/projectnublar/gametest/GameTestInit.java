@@ -105,8 +105,8 @@ public final class GameTestInit {
                 () -> DinosaurSaveGameTests::dayCountSurvivesSaveAndLoad);
         TEST_FUNCTIONS.register("starveddinosaurstaysdeadaftersaveandload",
                 () -> DinosaurSaveGameTests::starvedDinosaurStaysDeadAfterSaveAndLoad);
-        TEST_FUNCTIONS.register("needtimesandcountssurvivesaveandload",
-                () -> DinosaurSaveGameTests::needTimesAndCountsSurviveSaveAndLoad);
+        TEST_FUNCTIONS.register("needtimessurvivesaveandload",
+                () -> DinosaurSaveGameTests::needTimesSurviveSaveAndLoad);
         // The Sequencer on the machine framework (F1.4); the first two moved from MachineGameTests.
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> SequencerGameTests::sequencerSynthStartsWithGeneratorOnCore);
@@ -419,8 +419,27 @@ public final class GameTestInit {
                 () -> MachineGameTests::generatorOnPartFillsEachMachine);
         TEST_FUNCTIONS.register("loadconditionfollowsfeatureswitch",
                 () -> MachineGameTests::loadConditionFollowsFeatureSwitch);
-        TEST_FUNCTIONS.register("dinosaurdiesonceofthirstandhunger",
-                () -> DinosaurNeedGameTests::dinosaurDiesOnceOfThirstAndHunger);
+        // F1.15 D10b: an empty bar costs health in steps.
+        TEST_FUNCTIONS.register("noanimaldieswithfoodinitsbar",
+                () -> DinosaurNeedGameTests::noAnimalDiesWithFoodInItsBar);
+        TEST_FUNCTIONS.register("olddaycountsareignored",
+                () -> DinosaurNeedGameTests::oldDayCountsAreIgnored);
+        TEST_FUNCTIONS.register("thirstyfollowsthebar",
+                () -> DinosaurNeedGameTests::thirstyFollowsTheBar);
+        TEST_FUNCTIONS.register("hungercostsonehealtheacheightyticks",
+                () -> DinosaurNeedGameTests::hungerCostsOneHealthEachEightyTicks);
+        TEST_FUNCTIONS.register("thirstcostsoneeachfortyticks",
+                () -> DinosaurNeedGameTests::thirstCostsOneEachFortyTicks);
+        TEST_FUNCTIONS.register("bothemptybarscostboth",
+                () -> DinosaurNeedGameTests::bothEmptyBarsCostBoth);
+        TEST_FUNCTIONS.register("howlongastarvinganimallives",
+                () -> DinosaurNeedGameTests::howLongAStarvingAnimalLives);
+        TEST_FUNCTIONS.register("foodbeforetheendsavesit",
+                () -> DinosaurNeedGameTests::foodBeforeTheEndSavesIt);
+        TEST_FUNCTIONS.register("astarvinganimaldiesoncewithonemessage",
+                () -> DinosaurNeedGameTests::aStarvingAnimalDiesOnceWithOneMessage);
+        TEST_FUNCTIONS.register("astarvinganimaldrinksandeatsuntilitisfull",
+                () -> DinosaurNeedGameTests::aStarvingAnimalDrinksAndEatsUntilItIsFull);
         TEST_FUNCTIONS.register("latedinosaurgetsnoearlierneedticks",
                 () -> DinosaurNeedGameTests::lateDinosaurGetsNoEarlierNeedTicks);
         TEST_FUNCTIONS.register("dinosauraliveatdawngetseveryneedtick",
@@ -615,6 +634,10 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::unfinishedMachineOpensNoScreen);
         TEST_FUNCTIONS.register("offhandpartgoesonanunfinishedmachine",
                 () -> MachineFrameworkGameTests::offHandPartGoesOnAnUnfinishedMachine);
+        TEST_FUNCTIONS.register("therefusedclickandthehoverboxnamethesamepart",
+                () -> MachineFrameworkGameTests::theRefusedClickAndTheHoverBoxNameTheSamePart);
+        TEST_FUNCTIONS.register("ablockedplacementnamesnopart",
+                () -> MachineFrameworkGameTests::aBlockedPlacementNamesNoPart);
         TEST_FUNCTIONS.register("screencloseswhenblockbreaksorplayerleaves",
                 () -> MachineFrameworkGameTests::screenClosesWhenBlockBreaksOrPlayerLeaves);
         TEST_FUNCTIONS.register("twoplayersonemachine",
@@ -744,6 +767,8 @@ public final class GameTestInit {
                 () -> IncubatorGameTests::aLateDragDoesNotMoveTheEggOfAnotherPlayer);
         TEST_FUNCTIONS.register("anincubatoreggkeepsitsnumberuntilanothereggcomes",
                 () -> IncubatorGameTests::anIncubatorEggKeepsItsNumberUntilAnotherEggComes);
+        TEST_FUNCTIONS.register("theincubatoranswersbywhatliesintheplace",
+                () -> IncubatorGameTests::theIncubatorAnswersByWhatLiesInThePlace);
         // The percent in the egg, the run times and the run.
         TEST_FUNCTIONS.register("theeggonthebedholdsitswholepercent",
                 () -> IncubatorRunGameTests::theEggOnTheBedHoldsItsWholePercent);
@@ -1379,6 +1404,21 @@ public final class GameTestInit {
                 () -> PlacedEggGameTests::aLyingEggFallsOffAnEdge);
         TEST_FUNCTIONS.register("alyingeggfallsoffastepofhalfablock",
                 () -> PlacedEggGameTests::aLyingEggFallsOffAStepOfHalfABlock);
+        // F1.15 E6: a lying egg opens where it lies.
+        TEST_FUNCTIONS.register("ashellthatistrackedlateshowsthesameopening",
+                () -> EggOpeningGameTests::aShellThatIsTrackedLateShowsTheSameOpening);
+        TEST_FUNCTIONS.register("alyingegghatchesonebabythroughitsend",
+                () -> EggOpeningGameTests::aLyingEggHatchesOneBabyThroughItsEnd);
+        TEST_FUNCTIONS.register("alyingegghatchesonebabyoveritsrim",
+                () -> EggOpeningGameTests::aLyingEggHatchesOneBabyOverItsRim);
+        TEST_FUNCTIONS.register("thewayisthesameafterareload",
+                () -> EggOpeningGameTests::theWayIsTheSameAfterAReload);
+        TEST_FUNCTIONS.register("ababywithnoroomatitsendplacewaits",
+                () -> EggOpeningGameTests::aBabyWithNoRoomAtItsEndPlaceWaits);
+        TEST_FUNCTIONS.register("astandingeggopensasbefore",
+                () -> EggOpeningGameTests::aStandingEggOpensAsBefore);
+        TEST_FUNCTIONS.register("asaveinmidcrawlloadsababyontheground",
+                () -> EggOpeningGameTests::aSaveInMidCrawlLoadsABabyOnTheGround);
         TEST_FUNCTIONS.register("alyingeggstillhatchesonebaby",
                 () -> PlacedEggGameTests::aLyingEggStillHatchesOneBaby);
         TEST_FUNCTIONS.register("usegivesafullgrownfemaleofthelook",
@@ -2189,6 +2229,38 @@ public final class GameTestInit {
                 () -> PreyGameTests::aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce);
         TEST_FUNCTIONS.register("thefightoftwotyrannosaurusdoesnotendatanemptybar",
                 () -> PreyGameTests::theFightOfTwoTyrannosaurusDoesNotEndAtAnEmptyBar);
+        // F1.15 D10c: a starving animal breaks no fence and spares its pack.
+        TEST_FUNCTIONS.register("astarvingtyrannosaurussparesitspackmate",
+                () -> PreyGameTests::aStarvingTyrannosaurusSparesItsPackMate);
+        TEST_FUNCTIONS.register("astarvinghunterleavespreybehindafence",
+                () -> PreyGameTests::aStarvingHunterLeavesPreyBehindAFence);
+        TEST_FUNCTIONS.register("astarvinghunterleavesatrustedplayerbehindafence",
+                () -> PreyGameTests::aStarvingHunterLeavesATrustedPlayerBehindAFence);
+        TEST_FUNCTIONS.register("afedhuntersparesatrustedplayer",
+                () -> PreyGameTests::aFedHunterSparesATrustedPlayer);
+        TEST_FUNCTIONS.register("astarvingweakhuntersparesatrustedplayer",
+                () -> PreyGameTests::aStarvingWeakHunterSparesATrustedPlayer);
+        TEST_FUNCTIONS.register("astarvingstronghuntertakesatrustedplayerintheopen",
+                () -> PreyGameTests::aStarvingStrongHunterTakesATrustedPlayerInTheOpen);
+        TEST_FUNCTIONS.register("astarvinganimaldoesnotbreakafence",
+                () -> FenceGameTests::aStarvingAnimalDoesNotBreakAFence);
+        // F1.15 D13: a pack hunts one prey together.
+        TEST_FUNCTIONS.register("apacktakesoneprey",
+                () -> PreyGameTests::aPackTakesOnePrey);
+        TEST_FUNCTIONS.register("afedmemberjoins",
+                () -> PreyGameTests::aFedMemberJoins);
+        TEST_FUNCTIONS.register("arestingmemberdoesnotjoin",
+                () -> PreyGameTests::aRestingMemberDoesNotJoin);
+        TEST_FUNCTIONS.register("ayoungmemberdoesnotjoin",
+                () -> PreyGameTests::aYoungMemberDoesNotJoin);
+        TEST_FUNCTIONS.register("amemberfarawaydoesnotjoin",
+                () -> PreyGameTests::aMemberFarAwayDoesNotJoin);
+        TEST_FUNCTIONS.register("aweakmemberdoesnotjoin",
+                () -> PreyGameTests::aWeakMemberDoesNotJoin);
+        TEST_FUNCTIONS.register("astarvingweakmemberdoesnotjoinagainstatrustedplayer",
+                () -> PreyGameTests::aStarvingWeakMemberDoesNotJoinAgainstATrustedPlayer);
+        TEST_FUNCTIONS.register("amemberdoesnottakepreyunderwater",
+                () -> PreyGameTests::aMemberDoesNotTakePreyUnderWater);
         TEST_FUNCTIONS.register("ahunterwithnowaytoitspreygivesuptensecondsafteritsfirstpath",
                 () -> PreyGameTests::aHunterWithNoWayToItsPreyGivesUpTenSecondsAfterItsFirstPath);
         TEST_FUNCTIONS.register("ahunterthatgetsawaytoitspreyintimehuntson",
@@ -2986,6 +3058,35 @@ public final class GameTestInit {
                 () -> MealGameTests::aThirstyAnimalEndsItsMealBeforeItWalksOff);
         TEST_FUNCTIONS.register("itstaysandleavesforward",
                 () -> MealGameTests::itStaysAndLeavesForward);
+        TEST_FUNCTIONS.register("aswimmerthatgetstiredinitsmealkeepsitandgoestothebank",
+                () -> LivingSwimmerGameTests::aSwimmerThatGetsTiredInItsMealKeepsItAndGoesToTheBank);
+        TEST_FUNCTIONS.register("aswimmerthatgetstiredinitsdrinkkeepsitandgoestothebank",
+                () -> LivingSwimmerGameTests::aSwimmerThatGetsTiredInItsDrinkKeepsItAndGoesToTheBank);
+        TEST_FUNCTIONS.register("ananimalthatothersholdbackeatsfromtheground",
+                () -> MealGameTests::anAnimalThatOthersHoldBackEatsFromTheGround);
+        TEST_FUNCTIONS.register("alongstayafteramealandadrinkkeepstheanimalthere",
+                () -> MealGameTests::aLongStayAfterAMealAndADrinkKeepsTheAnimalThere);
+        // F1.15 D6c: a meal from a carcass ends with its clip.
+        TEST_FUNCTIONS.register("afullanimalfinishesitsround",
+                () -> CarcassGameTests::aFullAnimalFinishesItsRound);
+        TEST_FUNCTIONS.register("anemptycarcassdoesnotcuttheclip",
+                () -> CarcassGameTests::anEmptyCarcassDoesNotCutTheClip);
+        TEST_FUNCTIONS.register("alostcarcassstopsthemealatonce",
+                () -> CarcassGameTests::aLostCarcassStopsTheMealAtOnce);
+        TEST_FUNCTIONS.register("thevariantissetbeforetheflag",
+                () -> CarcassGameTests::theVariantIsSetBeforeTheFlag);
+        TEST_FUNCTIONS.register("afullanimalstopswhenitscarcassispushedaway",
+                () -> CarcassGameTests::aFullAnimalStopsWhenItsCarcassIsPushedAway);
+        TEST_FUNCTIONS.register("ahitstopsacarcassmealanditbeginsanew",
+                () -> CarcassGameTests::aHitStopsACarcassMealAndItBeginsAnew);
+        TEST_FUNCTIONS.register("awadereatsfromacarcassuntilitseeksabank",
+                () -> CarcassGameTests::aWaderEatsFromACarcassUntilItSeeksABank);
+        TEST_FUNCTIONS.register("ahithuntergoesbacktoitscarcassandnottoapig",
+                () -> CarcassChoiceGameTests::aHitHunterGoesBackToItsCarcassAndNotToAPig);
+        TEST_FUNCTIONS.register("ahittiredhuntergoesbacktoitscarcassbeforeitrests",
+                () -> CarcassChoiceGameTests::aHitTiredHunterGoesBackToItsCarcassBeforeItRests);
+        TEST_FUNCTIONS.register("apackfollowereatsfarfromitsgrazespot",
+                () -> CarcassChoiceGameTests::aPackFollowerEatsFarFromItsGrazeSpot);
         TEST_FUNCTIONS.register("ananimalthatleavesfoodonthegrounddoesnotgobacktoit",
                 () -> ReverseGameTests::anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt);
         TEST_FUNCTIONS.register("ananimalthatcannotbackwalksofffromfoodontheground",
@@ -3239,6 +3340,8 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aSaveOfTodayLoadsAndSavesWithEveryKey);
         TEST_FUNCTIONS.register("anunknownaddedkeysurvivesaloadandasave",
                 () -> MachineFrameworkGameTests::anUnknownAddedKeySurvivesALoadAndASave);
+        TEST_FUNCTIONS.register("everytaskoftheothermachineshasabar",
+                () -> MachineFrameworkGameTests::everyTaskOfTheOtherMachinesHasABar);
         TEST_FUNCTIONS.register("agoldchipreplacesanironchipinasequencerandtheironchipisintheinventory",
                 () -> MachineClickGameTests::aGoldChipReplacesAnIronChipInASequencerAndTheIronChipIsInTheInventory);
         TEST_FUNCTIONS.register("thesamewithafullinventory",
@@ -3355,8 +3458,6 @@ public final class GameTestInit {
                 () -> DeathMessageGameTests::withTheGameRuleOffNobodyGetsOne);
         TEST_FUNCTIONS.register("ananimalwithnoownersendsnomessage",
                 () -> DeathMessageGameTests::anAnimalWithNoOwnerSendsNoMessage);
-        TEST_FUNCTIONS.register("adeathofhungersendsonemessagetotheowner",
-                () -> DeathMessageGameTests::aDeathOfHungerSendsOneMessageToTheOwner);
         TEST_FUNCTIONS.register("bothoresareinthecommonoretag",
                 () -> RelocationTagGameTests::bothOresAreInTheCommonOreTag);
         TEST_FUNCTIONS.register("adyedsequencerandeggprinterkeeptheirrendereratrest",

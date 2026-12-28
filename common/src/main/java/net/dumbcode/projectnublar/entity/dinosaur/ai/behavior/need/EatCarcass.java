@@ -391,7 +391,9 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return !carcass.isRemoved() && carcass.stagesLeft() > 0;
     }
 
-    /** Whether the carcass went with its meat. One that is eaten up drops its bones and goes too. */
+    /**
+     * Whether the carcass went with its meat. One that is eaten up drops its bones and goes too.
+     */
     private static boolean isTakenAway(CarcassEntity carcass) {
         return carcass.isRemoved() && carcass.stagesLeft() > 0;
     }

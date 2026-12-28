@@ -26,8 +26,7 @@ import net.minecraft.world.level.GameType;
  *
  * <p>Code checks: each use adds exactly its own part on the server and on the client and takes one
  * item from the hand; a lid used on the base alone changes nothing, stays in the hand and shows the
- * message "Add the Body first"; the machine counts as finished only after the
- * fourth part.
+ * message "Add the Body first"; the machine counts as finished only after the fourth part.
  *
  * <p>Every picture shows daytime, a grey stone floor and no text box on the machine. The first five
  * pictures have the same camera, in front of the machine and a little to one side. A finished
@@ -42,9 +41,9 @@ import net.minecraft.world.level.GameType;
  *       one with a blue top, the right one with a black top) and thin grey rails along its left and
  *       right sides. Nothing stands on it: no tall drum, no dark cap and no tank on the rails.
  *   <li>{@code f13_p01_lid_refused.png}: the same low base and nothing more. Above the hotbar the
- *       text reads "Add the Body first". The dark grey lid item is still in the
- *       hotbar's first slot, and the hand holds it up: its top shows at the bottom right, and the
- *       edge of the screen cuts the rest, as with every held block.
+ *       text reads "Add the Body first". The dark grey lid item is still in the hotbar's first
+ *       slot, and the hand holds it up: its top shows at the bottom right, and the edge of the
+ *       screen cuts the rest, as with every held block.
  *   <li>{@code f13_p01_step2_body.png}: the base, with its blue-topped console at the front left,
  *       and a tall, light grey drum on it. The front of the drum has a blue screen with a beige
  *       fossil, a smaller blue readout with green bars, two upright green gauges and a yellow and

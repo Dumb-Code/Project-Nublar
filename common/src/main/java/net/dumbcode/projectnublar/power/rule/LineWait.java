@@ -89,8 +89,8 @@ public final class LineWait {
     /**
      * Returns the replayed ticks of one turn of a line with {@code members} members: its equal part
      * of the budget, divided by its members, at least 1. A waiting line owes one more tick in each
-     * level tick, so a slice of 1 only keeps its debt: a line with more members than half the budget
-     * comes to its end when it has no more work.
+     * level tick, so a slice of 1 only keeps its debt: a line with more members than half the
+     * budget comes to its end when it has no more work.
      *
      * @param budgetMemberTicks the budget of the level tick in member ticks, at least 0
      * @param lines the lines that owe time, at least 1, also those that get no turn in this tick

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import net.dumbcode.projectnublar.power.rule.LineWait.LineState;
 import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
-
 import org.junit.jupiter.api.Test;
 
 /** When a line runs, waits or gets the work of the time away, and how the lines share a tick. */
