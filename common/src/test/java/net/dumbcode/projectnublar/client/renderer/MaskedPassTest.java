@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
@@ -736,6 +738,66 @@ class MaskedPassTest {
             FrameCount.next();
         }
         assertEquals(1, most.get());
+    }
+
+    /** A test draws an animal at once, so its draw needs the body before the submit is over. */
+    @Test
+    void aSecondStartKeepsTheFirstWork() {
+        AtomicInteger poses = new AtomicInteger();
+        Animal animal =
+                new Animal(
+                        this.chain,
+                        bones -> {
+                            float turn = poses.incrementAndGet();
+                            bones.ifPresent("neck", bone -> bone.setRotX(turn));
+                        });
+        animal.drawn = new DrawnSkin();
+        Waiting body = animal.submitPosed(null);
+        List<Vertex> drawn = body.draw();
+        FutureTask<?> work = animal.drawn.poseWork();
+        assertNotNull(work, "the draw started the work");
+
+        animal.startPosed();
+
+        assertSame(work, animal.drawn.poseWork());
+        assertEquals(drawn, body.draw());
+        FrameCount.next();
+        assertEquals(1, poses.get());
+    }
+
+    /** As when a layer of the renderer draws the same animal again, somewhere else. */
+    @Test
+    void anInnerSubmitLeavesTheOuterBody() {
+        PosedBody.Submitted submitted = new PosedBody.Submitted();
+        Animal outer = new Animal(this.chain, MaskedPassTest::turned);
+        Animal inner = new Animal(this.chain, _ -> {});
+        outer.drawn = new DrawnSkin();
+        inner.drawn = new DrawnSkin();
+
+        PosedBody aroundOuter = submitted.begin();
+        assertNull(aroundOuter);
+        outer.submitPosed(null);
+        submitted.use(outer.posed);
+
+        PosedBody aroundInner = submitted.begin();
+        assertNull(submitted.body(), "the inner submit makes a body of its own");
+        inner.submitPosed(null);
+        submitted.use(inner.posed);
+        submitted.end(aroundInner);
+
+        assertSame(outer.posed, submitted.body(), "the layers after it draw with the outer body");
+        assertNotNull(inner.drawn.poseWork());
+        assertNull(outer.drawn.poseWork(), "the outer layers can still change the render state");
+
+        // An animal with no model has no body.
+        submitted.end(submitted.begin());
+        assertSame(outer.posed, submitted.body());
+        assertNull(outer.drawn.poseWork());
+
+        submitted.end(aroundOuter);
+        assertNull(submitted.body());
+        assertNotNull(outer.drawn.poseWork());
+        FrameCount.next();
     }
 
     @Test

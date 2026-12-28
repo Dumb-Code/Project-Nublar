@@ -176,8 +176,14 @@ final class PosedBody implements BoneSnapshots {
         this.solid = solid;
     }
 
-    /** Lets the work begin. From here on nobody may change the render state of the animal. */
+    /**
+     * Lets the work begin. From here on nobody may change the render state of the animal. Does
+     * nothing when a draw needed the body before this call: its work is done then, and stays.
+     */
     void start() {
+        if (this.work != null) {
+            return;
+        }
         if (this.drawn != null) {
             // A shadow of a shader pack draws the animal a second time in the same frame.
             FutureTask<?> before = this.drawn.poseWork();
@@ -232,6 +238,54 @@ final class PosedBody implements BoneSnapshots {
             body.bones.giveBack(body);
         }
         SUBMITTED.clear();
+    }
+
+    /**
+     * The animal that a renderer submits now. A layer can submit an animal through the same
+     * renderer inside of another submit, as a layer of the client tests does. Each submit then has
+     * a body of its own, because each one draws somewhere else. Render thread only.
+     */
+    static final class Submitted {
+        private @Nullable PosedBody body;
+
+        /** Creates the state of a renderer that submits nothing. */
+        Submitted() {}
+
+        /** Returns the body of the present submit, or null while it has none. */
+        @Nullable
+        PosedBody body() {
+            return this.body;
+        }
+
+        /** Sets the body of the present submit. */
+        void use(PosedBody body) {
+            this.body = body;
+        }
+
+        /**
+         * Begins a submit, which has no body yet.
+         *
+         * @return the body of the submit around it, or null, for {@link #end}
+         */
+        @Nullable
+        PosedBody begin() {
+            PosedBody around = this.body;
+            this.body = null;
+            return around;
+        }
+
+        /**
+         * Ends the present submit: its body starts to work, and the submit around it goes on.
+         *
+         * @param around what {@link #begin} of the present submit returned
+         */
+        void end(@Nullable PosedBody around) {
+            PosedBody own = this.body;
+            this.body = around;
+            if (own != null) {
+                own.start();
+            }
+        }
     }
 
     // The work, on any thread.

@@ -133,8 +133,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** The cubes of the bones that this renderer drew, as {@link CubeMesh} holds them. */
     private final CubeMeshes meshes = new CubeMeshes();
 
-    /** The animal that is submitted now, once its body is; else null. */
-    private @Nullable PosedBody posedBody;
+    /** The animal that is submitted now. */
+    private final PosedBody.Submitted submitted = new PosedBody.Submitted();
 
     /** Poses an animal from its clips, or as in its last pose while it is far away. */
     private final FarPose farPose = new FarPose(super::applyAnimationControllers);
@@ -341,7 +341,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     /** The animal that is submitted now, with its bones in place; null when GeckoLib must pose it. */
     @Nullable PosedBody posedBody() {
-        return this.posedBody;
+        return this.submitted.body();
     }
 
     /** Draws the body once, with {@link CubeMesh} in place of GeckoLib's own slower way. */
@@ -352,16 +352,18 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             return;
         }
         CodeBones bones = bonesOf(pass.model());
-        if (this.posedBody == null && bones.drawn() != null) {
-            this.posedBody = PosedBody.of(bones.drawn(), pass.poseStack().last(),
+        PosedBody body = this.submitted.body();
+        if (body == null && bones.drawn() != null) {
+            body = PosedBody.of(bones.drawn(), pass.poseStack().last(),
                     snapshots -> pose(pass, bones, snapshots), pass.getGeckolibData(FarPose.DRAWN),
                     pass.packedLight(), pass.packedOverlay(), pass.renderColor());
+            this.submitted.use(body);
             BitSet solid = solidSides(pass, bones.drawn());
             if (solid != null) {
-                this.posedBody.hideSides(solid);
+                body.hideSides(solid);
             }
         }
-        MaskedPass.submit(pass, tasks, type, this.meshes, this.posedBody, null,
+        MaskedPass.submit(pass, tasks, type, this.meshes, body, null,
                 pass.packedLight(), pass.packedOverlay(), pass.renderColor());
     }
 
@@ -490,12 +492,12 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     @Override
     public void submit(LivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         RenderCounts.count(FrameCount.now(), renderState.getGeckolibData(FarPose.DRAWN), RenderKeys.renderCounts());
-        super.submit(renderState, poseStack, submitNodeCollector, camera);
-        // The layers and the outline are done with the render state now.
-        PosedBody body = this.posedBody;
-        this.posedBody = null;
-        if (body != null) {
-            body.start();
+        PosedBody around = this.submitted.begin();
+        try {
+            super.submit(renderState, poseStack, submitNodeCollector, camera);
+        } finally {
+            // The layers and the outline are done with the render state now.
+            this.submitted.end(around);
         }
         // A crown would show where an animal is that this player cannot see.
         if (renderState.getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer) {
