@@ -13,41 +13,73 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MAST
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.RIGHT_PX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECOND;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.halfTurnsInPlace;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.FLOOR_Y;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assemble;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertEnergy;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertMachineGone;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertProgress;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.fillInput;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.holdsKey;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.savedAndLoaded;
+import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorBlockGameTests.edgeMaster;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.RETURN;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.TURN;
 import static net.dumbcode.projectnublar.power.api.AwayMember.NO_CLOCK;
+import static net.minecraft.core.Direction.EAST;
+import static net.minecraft.core.Direction.WEST;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
+import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorSounds;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
+import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
+import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.power.api.AwayMember.Readiness;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 
 /**
  * A machine of a lab whose line is not whole: it remembers its last tick, and while it waits it
- * stands still and keeps what it has. A test holds the machine as its line would ({@link
- * MachineBlockEntity#setHeldForTests}).
+ * stands still and keeps what it has. Then it does the ticks of the wait at once, in silence. A
+ * test holds the machine as its line would ({@link MachineBlockEntity#setHeldForTests}).
  *
  * <p>The numbers are the default config's: a Test Machine draws 20 FE per tick and works for 100
  * ticks on its own charge.
@@ -57,6 +89,11 @@ public final class MachineAwayGameTests {
 
     /** A second machine, with room for a generator that touches both. */
     private static final BlockPos TWIN = MACHINE.east(2);
+
+    private static final BlockPos SEQUENCER = new BlockPos(6, FLOOR_Y, 6);
+
+    /** Changes a block and tells no neighbour, as a chunk that comes with a change of its own. */
+    private static final int SILENT = Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
     private static final String ADDED = "projectnublar";
     private static final String CLOCK = "away_clock";
@@ -517,5 +554,579 @@ public final class MachineAwayGameTests {
                 unfedTicks(helper, loaded), unfedTicks(helper, stays), "the unfed ticks");
         helper.assertValueEqual(loaded.isDark(), stays.isDark(), "No power");
         helper.assertValueEqual(loaded.takesPart(), stays.takesPart(), "the feed of the line");
+    }
+
+    // The replay.
+
+    /** Two machines with one save: one lives on, the other waits and then does the same ticks. */
+    private record Twins(MachineBlockEntity live, MachineBlockEntity away) {
+        static Twins place(
+                GameTestHelper helper,
+                BlockPos master,
+                BiFunction<GameTestHelper, BlockPos, MachineBlockEntity> placement) {
+            return new Twins(
+                    placement.apply(helper, master), placement.apply(helper, master.east(9)));
+        }
+
+        /** Loads the save of the first one into both, so that nothing else tells them apart. */
+        void part(GameTestHelper helper) {
+            CompoundTag save = save(helper, live);
+            read(helper, live, save);
+            read(helper, away, save);
+            away.setHeldForTests(true);
+        }
+
+        void assertAlike(GameTestHelper helper, String when) {
+            RegistryAccess registries = helper.getLevel().registryAccess();
+            helper.assertValueEqual(
+                    away.saveCustomOnly(registries),
+                    live.saveCustomOnly(registries),
+                    "the save of the " + live.definition().name() + " " + when);
+        }
+    }
+
+    /** Does the ticks that a held machine owes, as its line does when it is whole again. */
+    private static void replay(GameTestHelper helper, MachineBlockEntity machine, int ticks) {
+        assertReady(helper, machine);
+        machine.beginReplay();
+        replayTicks(machine, ticks);
+        machine.endReplay();
+        helper.assertValueEqual(machine.awayClock(), now(helper), "the clock after the replay");
+    }
+
+    private static void replayTicks(MachineBlockEntity machine, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            machine.replayTick(machine.awayClock() + 1);
+        }
+    }
+
+    private static void assertReady(GameTestHelper helper, MachineBlockEntity machine) {
+        helper.assertValueEqual(machine.prepareReplay(), Readiness.READY, "prepareReplay");
+    }
+
+    /**
+     * Each machine has a full buffer and works on its own charge until it says "No power". The Test
+     * Machine ends a run on the way, and the arm of the Incubator turns an egg. After 200 ticks one
+     * twin has done them live and the other in a replay: their saves are equal, and 20 live ticks
+     * later they still are.
+     */
+    public static void replayedTicksEqualLiveTicks(GameTestHelper helper) {
+        Twins test = Twins.place(helper, new BlockPos(6, FLOOR_Y, 2), (h, pos) -> assemble(h, pos));
+        Twins processors =
+                Twins.place(helper, new BlockPos(6, FLOOR_Y, 6), ProcessorFixtures::place);
+        Twins sequencers =
+                Twins.place(
+                        helper, new BlockPos(6, FLOOR_Y, 10), SequencerGameTests::placeAssembled);
+        Twins printers =
+                Twins.place(helper, new BlockPos(6, FLOOR_Y, 14), EggPrinterFixtures::place);
+        Twins incubators =
+                Twins.place(helper, new BlockPos(6, FLOOR_Y, 18), IncubatorFixtures::place);
+        List<Twins> all = List.of(test, processors, sequencers, printers, incubators);
+        for (Twins twins : all) {
+            twins.live().definition().rig().accept(twins.live());
+        }
+        SequencerBlockEntity sequencer = (SequencerBlockEntity) sequencers.live();
+        SequencerMachine.rigSynthesis(sequencer);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigOtherSample());
+        SequencerGameTests.beginWhenReady(helper, sequencer)
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            ((TestMachineBlockEntity) test.live()).startRunAt(150);
+                            IncubatorFixtures.setTurnWaits(
+                                    helper, (IncubatorBlockEntity) incubators.live(), DUE);
+                            for (Twins twins : all) {
+                                twins.part(helper);
+                            }
+                            // The two arms would share the random of the level.
+                            halfTurnsInPlace((IncubatorBlockEntity) incubators.live(), 3);
+                            halfTurnsInPlace((IncubatorBlockEntity) incubators.away(), 3);
+                        })
+                .thenExecuteAfter(
+                        200,
+                        () -> {
+                            for (Twins twins : all) {
+                                MachineBlockEntity live = twins.live();
+                                String name = live.definition().name();
+                                helper.assertTrue(live.isDark(), name + " has power");
+                                helper.assertFalse(live.isIdle(), name + " has no work");
+                                replay(helper, twins.away(), 200);
+                                twins.assertAlike(helper, "after 200 ticks");
+                                twins.away().setHeldForTests(false);
+                            }
+                            helper.assertValueEqual(
+                                    test.away().getItem(TestMachine.SLOT_OUTPUT).getCount(),
+                                    1,
+                                    "stone");
+                            helper.assertValueEqual(
+                                    ((IncubatorBlockEntity) incubators.away()).armEvent().kind(),
+                                    RETURN,
+                                    "the arm");
+                        })
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            for (Twins twins : all) {
+                                twins.assertAlike(helper, "20 ticks after the replay");
+                            }
+                        })
+                .thenSucceed();
+    }
+
+    /** A machine with no power still counts the ticks in which its egg goes cold. */
+    public static void aStalledEggDiesInAReplayAsInALiveLab(GameTestHelper helper) {
+        IncubatorBlockEntity live = IncubatorFixtures.place(helper, MASTER);
+        IncubatorBlockEntity away = IncubatorFixtures.place(helper, SECOND);
+        Twins twins = new Twins(live, away);
+        live.getEnergyStorage().setEnergy(0);
+        IncubatorFixtures.putEgg(helper, live);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            IncubatorFixtures.setCount(helper, live, 0, STALL, 5_000);
+                            twins.part(helper);
+                            for (IncubatorBlockEntity incubator : List.of(live, away)) {
+                                incubator.queueRolls(new float[] {1});
+                                halfTurnsInPlace(incubator, 1);
+                            }
+                        })
+                .thenExecuteAfter(
+                        1_200,
+                        () -> {
+                            replay(helper, away, 1_200);
+                            for (IncubatorBlockEntity incubator : List.of(live, away)) {
+                                helper.assertTrue(
+                                        incubator
+                                                .getItem(0)
+                                                .is(ItemInit.CRACKED_ARTIFICIAL_EGG.get()),
+                                        "the bed holds " + incubator.getItem(0));
+                            }
+                            twins.assertAlike(helper, "after 1,200 ticks");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * What happens in a replay is over when a player sees the machine again. In 500 replayed ticks
+     * two runs end, an egg gets ready, an egg dies and three machines lose their power, with no
+     * sound, no smoke and no update to a client, then or after it.
+     */
+    public static void aReplayIsSilent(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, MACHINE);
+        machine.definition().rig().accept(machine);
+        ProcessorBlockEntity processor =
+                ProcessorFixtures.place(helper, new BlockPos(10, FLOOR_Y, 3));
+        processor.definition().rig().accept(processor);
+        IncubatorBlockEntity ready = IncubatorFixtures.ready(helper, new BlockPos(5, FLOOR_Y, 10));
+        IncubatorBlockEntity dying = IncubatorFixtures.place(helper, new BlockPos(11, FLOOR_Y, 10));
+        dying.getEnergyStorage().setEnergy(0);
+        IncubatorFixtures.putEgg(helper, dying);
+        List<MachineBlockEntity> all = List.of(machine, processor, ready, dying);
+        List<List<Integer>> before = new ArrayList<>();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        30,
+                        () -> {
+                            ready.queueRolls(new float[] {1});
+                            for (MachineBlockEntity working : List.of(machine, processor, ready)) {
+                                helper.assertValueEqual(
+                                        working.finishRunsNow(), 1, "runs at their last tick");
+                            }
+                            IncubatorFixtures.setCount(helper, dying, 0, STALL, 5_900);
+                            for (MachineBlockEntity waiting : all) {
+                                waiting.setHeldForTests(true);
+                                before.add(effects(waiting));
+                            }
+                        })
+                .thenExecuteAfter(
+                        500,
+                        () -> {
+                            for (int i = 0; i < all.size(); i++) {
+                                replay(helper, all.get(i), 500);
+                                assertSilent(helper, all.get(i), before.get(i));
+                            }
+                            helper.assertFalse(
+                                    machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(), "no stone");
+                            helper.assertFalse(
+                                    processor
+                                            .getItem(ProcessorBlockEntity.OUTPUT_SLOT_START)
+                                            .isEmpty(),
+                                    "no tube of DNA");
+                            IncubatorFixtures.assertKind(helper, ready, 0, EggKind.READY);
+                            IncubatorFixtures.assertKind(helper, dying, 0, EggKind.DEAD);
+                            for (MachineBlockEntity back : all) {
+                                back.setHeldForTests(false);
+                            }
+                        })
+                .thenExecuteAfter(
+                        30,
+                        () -> {
+                            helper.assertTrue(machine.isDark() && processor.isDark(), "power");
+                            for (int i = 0; i < all.size(); i++) {
+                                // The look of now goes out once the machine ticks again.
+                                List<Integer> after = effects(all.get(i));
+                                helper.assertValueEqual(
+                                        after.subList(1, after.size()),
+                                        before.get(i).subList(1, after.size()),
+                                        all.get(i).definition().name() + " after the replay");
+                            }
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertSilent(
+            GameTestHelper helper, MachineBlockEntity machine, List<Integer> before) {
+        helper.assertValueEqual(
+                effects(machine), before, "what the " + machine.definition().name() + " showed");
+    }
+
+    /** Returns the count of the updates, then those of the sounds and of the smoke. */
+    private static List<Integer> effects(MachineBlockEntity machine) {
+        int syncs = machine.syncsSent();
+        return switch (machine) {
+            case TestMachineBlockEntity test ->
+                    List.of(
+                            syncs,
+                            test.startSounds(),
+                            test.finishedSounds(),
+                            test.powerDownSounds(),
+                            test.puffs());
+            case ProcessorBlockEntity processor ->
+                    List.of(
+                            syncs,
+                            processor.startSounds(),
+                            processor.finishedSounds(),
+                            processor.powerDownSounds());
+            case IncubatorBlockEntity incubator ->
+                    List.of(
+                            syncs,
+                            incubator.startSounds(),
+                            incubator.eggDoneSounds(),
+                            incubator.eggDiesSounds(),
+                            incubator.powerDownSounds());
+            default -> throw new IllegalArgumentException("No counts of " + machine);
+        };
+    }
+
+    /**
+     * The arm turns three eggs in a chain and goes back. The line feeds the Incubator meanwhile.
+     */
+    public static void aReplayPlaysNoArmSound(GameTestHelper helper) {
+        IncubatorBlockEntity incubator = withEggs(helper, MASTER, DUE, DUE, DUE);
+        halfTurnsInPlace(incubator, 3);
+        incubator.setHeldForTests(true);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        500,
+                        () -> {
+                            assertReady(helper, incubator);
+                            incubator.beginReplay();
+                            for (int i = 0; i < 500; i++) {
+                                replayTicks(incubator, 1);
+                                incubator.fill(incubator.roomFe());
+                            }
+                            incubator.endReplay();
+                            for (int place = 0; place < 3; place++) {
+                                helper.assertTrue(
+                                        IncubatorFixtures.count(
+                                                        helper, incubator, place, "turn_wait")
+                                                < DUE,
+                                        "the arm did not turn egg " + place);
+                            }
+                            assertRests(helper, incubator);
+                            for (Identifier sound :
+                                    List.of(
+                                            IncubatorSounds.ARM_SWING_ID,
+                                            IncubatorSounds.ARM_REACH_ID,
+                                            IncubatorSounds.ARM_GRIP_ID,
+                                            IncubatorSounds.ARM_TURN_ID)) {
+                                helper.assertValueEqual(incubator.armSounds(sound), 0, "" + sound);
+                            }
+                            helper.assertValueEqual(incubator.lidOpenSounds(), 0, "lid opens");
+                            helper.assertValueEqual(incubator.lidCloseSounds(), 0, "lid closes");
+                        })
+                .thenSucceed();
+    }
+
+    /** The roll of a print is a result, so the egg breaks. Nobody hears or sees it. */
+    public static void aFailedPrintInAReplayBreaksTheEggInSilence(GameTestHelper helper) {
+        EggPrinterBlockEntity printer = EggPrinterFixtures.ready(helper, MACHINE, 1);
+        printer.queueRolls(new float[] {0});
+        hold(helper, printer);
+        printer.setAwayClockForTests(now(helper) - 15);
+        replay(helper, printer, 15);
+        ItemStack egg = printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT);
+        helper.assertTrue(egg.is(ItemInit.CRACKED_ARTIFICIAL_EGG.get()), "the output is " + egg);
+        helper.assertValueEqual(printer.eggBreakSounds(), 0, "break sounds");
+        helper.assertValueEqual(printer.startSounds(), 0, "start sounds");
+        helper.succeed();
+    }
+
+    /** Holds a machine that has done no tick, at the game time of now. */
+    private static void hold(GameTestHelper helper, MachineBlockEntity machine) {
+        machine.setHeldForTests(true);
+        machine.skipAway(now(helper));
+    }
+
+    /**
+     * A hatch waits for the drive of a Sequencer that comes back with its chunk. The runs of the
+     * past do not know of it: the drive takes it after them, once.
+     */
+    public static void aReplayTakesNoHatchNews(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        UUID id = UUID.randomUUID();
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        DriveData.EMPTY.withId(id).saveTo(drive);
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, SEQUENCER);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigOtherSample());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            read(helper, sequencer, save(helper, sequencer));
+                            sequencer.setHeldForTests(true);
+                            sequencer.setAwayClockForTests(now(helper) - 5);
+                            HatchLedger.recordHatch(
+                                    level,
+                                    DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
+                                            .withSourceDrive(id));
+                            HatchLedger ledger = HatchLedger.of(level);
+                            int waiting = ledger.waitingDrives();
+                            helper.assertValueEqual(
+                                    sequencer.finishRunsNow(), 1, "runs at their last tick");
+
+                            assertReady(helper, sequencer);
+                            assertHatches(helper, sequencer, 0, "of prepareReplay");
+                            sequencer.beginReplay();
+                            replayTicks(sequencer, 5);
+                            helper.assertTrue(
+                                    sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
+                                    "the run did not end");
+                            assertHatches(helper, sequencer, 0, "of a replayed run end");
+                            helper.assertValueEqual(
+                                    ledger.waitingDrives(), waiting, "drives in the ledger");
+                            sequencer.endReplay();
+                            assertHatches(helper, sequencer, 1, "of endReplay");
+                            helper.assertValueEqual(
+                                    ledger.waitingDrives(), waiting - 1, "drives in the ledger");
+                            sequencer.setHeldForTests(false);
+                        })
+                .thenExecuteAfter(
+                        5, () -> assertHatches(helper, sequencer, 1, "of the ticks after it"))
+                .thenSucceed();
+    }
+
+    private static void assertHatches(
+            GameTestHelper helper, SequencerBlockEntity sequencer, int hatches, String when) {
+        ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
+        helper.assertValueEqual(
+                DriveData.fromStack(drive).hatched(EntityInit.TYRANNOSAURUS_REX.get()),
+                hatches,
+                "hatches on the drive at the end " + when);
+    }
+
+    /** The syringe is there and the switch is off. An open screen gets no run that ends now. */
+    public static void aSynthesisThatEndsInAReplaySwitchesOff(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, SEQUENCER);
+        SequencerMachine.rigSynthesis(sequencer);
+        SequencerGameTests.beginWhenReady(helper, sequencer)
+                .thenExecute(() -> {
+                    sequencer.setHeldForTests(true);
+                    sequencer.setAwayClockForTests(now(helper) - 5);
+                    helper.assertValueEqual(sequencer.finishRunsNow(), 1, "runs at the last tick");
+                    replay(helper, sequencer, 5);
+                    helper.assertFalse(
+                            sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT).isEmpty(),
+                            "no syringe");
+                    helper.assertFalse(sequencer.isSynthesizing(), "synthesis is still on");
+                    helper.assertValueEqual(
+                            sequencer.sequencerData().get(SequencerBlockEntity.DATA_SYNTHESIS_DONE),
+                            0,
+                            "runs that the screen counts");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * An Incubator on another mod's cable got no energy while it was away, and nobody knows how
+     * much it missed. A replay leaves its egg, its charge and its counts as they are and moves the
+     * clock.
+     */
+    public static void aMachineFedFromOutsideDoesNothingInAReplay(GameTestHelper helper) {
+        IncubatorBlockEntity incubator = IncubatorFixtures.ready(helper, MASTER);
+        CompoundTag[] held = new CompoundTag[1];
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> incubator.getEnergyStorage().setEnergy(500))
+                .thenExecuteAfter(2, () -> incubator.getEnergyStorage().fill(100, false))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(incubator.takesPart(), "it is on no other cable");
+                            helper.assertFalse(incubator.isIdle(), "no egg incubates");
+                            incubator.setHeldForTests(true);
+                            held[0] = save(helper, incubator);
+                        })
+                .thenExecuteAfter(
+                        500,
+                        () -> {
+                            replay(helper, incubator, 500);
+                            held[0].getCompoundOrEmpty(ADDED).putLong(CLOCK, now(helper));
+                            helper.assertValueEqual(
+                                    save(helper, incubator), held[0], "the save after the replay");
+                        })
+                .thenSucceed();
+    }
+
+    /** A line may pass over the time of a machine at rest: nothing in it changes by itself. */
+    public static void aMachineAtRestSaysSo(GameTestHelper helper) {
+        TestMachineBlockEntity idle = assemble(helper, MACHINE);
+        TestMachineBlockEntity asleep = assemble(helper, MACHINE.east(3));
+        TestMachineBlockEntity counting = assemble(helper, MACHINE.east(6));
+        TestMachineBlockEntity working = assemble(helper, MACHINE.east(9));
+        IncubatorBlockEntity stalling =
+                IncubatorFixtures.place(helper, new BlockPos(6, FLOOR_Y, 10));
+        fillInput(asleep, 1);
+        counting.getEnergyStorage().setEnergy(700);
+        counting.powerLineChanged(PowerLine.DARK);
+        fillInput(working, 1);
+        working.getEnergyStorage().setEnergy(700);
+        stalling.getEnergyStorage().setEnergy(0);
+        IncubatorFixtures.putEgg(helper, stalling);
+        assertRestTicks(helper, idle, 0, "before its first rules check");
+        helper.startSequence()
+                .thenExecuteAfter(
+                        30,
+                        () -> {
+                            assertRestTicks(helper, idle, Long.MAX_VALUE, "with nothing to do");
+                            helper.assertTrue(asleep.isDark() && !asleep.isIdle(), "not asleep");
+                            assertRestTicks(helper, asleep, Long.MAX_VALUE, "in the dark sleep");
+                            assertRestTicks(helper, working, 0, "at work");
+                            assertRestTicks(helper, stalling, 0, "with an egg that stalls");
+                            helper.assertFalse(counting.isDark(), "the count is over");
+                            assertRestTicks(helper, counting, 0, "on a dead line");
+                        })
+                .thenExecuteAfter(
+                        100,
+                        () -> {
+                            helper.assertTrue(counting.isDark(), "the count is not over");
+                            assertRestTicks(
+                                    helper, counting, Long.MAX_VALUE, "dark on a dead line");
+                            assertRestTicks(helper, working, Long.MAX_VALUE, "out of charge");
+                            assertRestTicks(helper, stalling, 0, "with an egg that stalls");
+                            long clock = idle.awayClock();
+                            idle.passRest(36_000);
+                            helper.assertValueEqual(
+                                    idle.awayClock() - clock, 36_000L, "the ticks passed");
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertRestTicks(
+            GameTestHelper helper, MachineBlockEntity machine, long ticks, String when) {
+        helper.assertValueEqual(
+                machine.restTicks(),
+                ticks,
+                "rest ticks of the " + machine.definition().name() + " " + when);
+    }
+
+    /** A config reload in the middle of a print is seen at the edge check, which is mostly look. */
+    public static void aReplayStillSeesAChangedPrinterCost(GameTestHelper helper) {
+        EggPrinterBlockEntity printer = EggPrinterFixtures.ready(helper, MACHINE, 1);
+        printer.setItem(EggPrinterMachine.SLOT_BONE_MEAL, new ItemStack(Items.BONE_MEAL, 16));
+        hold(helper, printer);
+        assertReady(helper, printer);
+        printer.beginReplay();
+        replayTicks(printer, 5);
+        helper.assertValueEqual(printProgress(printer), 5, "paid ticks before the change");
+
+        var raised = new CommonConfigTestEnvironment("printer.bone_meal_per_egg", 20);
+        int original = raised.setup(helper.getLevel());
+        try {
+            // The first tick sees the new cost at its end, the second one asks the rules.
+            replayTicks(printer, 4);
+            helper.assertValueEqual(printProgress(printer), 6, "paid ticks at the pause");
+        } finally {
+            raised.teardown(helper.getLevel(), original);
+        }
+        printer.endReplay();
+        helper.succeed();
+    }
+
+    private static int printProgress(EggPrinterBlockEntity printer) {
+        return printer.tasks().getFirst().progressTicks();
+    }
+
+    /**
+     * The back half of a Sequencer stands in a chunk that is not loaded: nobody can say yet whether
+     * it is whole. With the chunk it is ready. A Test Machine whose upper cell is gone breaks.
+     */
+    public static void aMachineWithAMissingCellChunkIsNotReady(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos arena = helper.absolutePos(MACHINE);
+        int middleZ =
+                SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(arena.getZ()), 8);
+        BlockPos master = edgeMaster(level, new BlockPos(arena.getX(), 0, middleZ), WEST);
+        List<BlockPos> cells = new ArrayList<>();
+        try {
+            SequencerBlockEntity sequencer = placeLoadedCells(level, master, cells);
+            helper.assertValueEqual(cells.size(), 4, "loaded cells");
+            helper.assertValueEqual(
+                    sequencer.prepareReplay(), Readiness.WAIT, "with half of the cells");
+            helper.assertFalse(level.isLoaded(master.west()), "the check loaded the chunk");
+
+            level.getChunk(master.west());
+            placeCells(level, sequencer, cells);
+            helper.assertValueEqual(cells.size(), 8, "loaded cells");
+            assertReady(helper, sequencer);
+        } finally {
+            for (BlockPos cell : cells) {
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), SILENT);
+            }
+        }
+
+        TestMachineBlockEntity broken = assemble(helper, MACHINE);
+        level.setBlock(helper.absolutePos(MACHINE.above()), Blocks.AIR.defaultBlockState(), SILENT);
+        helper.assertValueEqual(broken.prepareReplay(), Readiness.GONE, "with a cell gone");
+        assertMachineGone(helper, MACHINE);
+        helper.succeed();
+    }
+
+    /** Places a Sequencer that faces east, so that its back half lies west of the master. */
+    private static SequencerBlockEntity placeLoadedCells(
+            ServerLevel level, BlockPos master, List<BlockPos> placed) {
+        BlockState state =
+                BlockInit.SEQUENCER
+                        .block()
+                        .get()
+                        .defaultBlockState()
+                        .setValue(MachineBlock.FACING, EAST)
+                        .setValue(MachineBlock.PARTS, SequencerMachine.DEFINITION.fullPartsMask());
+        level.setBlock(master, state, SILENT);
+        placed.add(master);
+        SequencerBlockEntity sequencer = (SequencerBlockEntity) level.getBlockEntity(master);
+        placeCells(level, sequencer, placed);
+        return sequencer;
+    }
+
+    /** Places the part cells that lie in a loaded chunk and are not placed yet. */
+    private static void placeCells(
+            ServerLevel level, SequencerBlockEntity sequencer, List<BlockPos> placed) {
+        BlockState part =
+                BlockInit.SEQUENCER
+                        .partBlock()
+                        .get()
+                        .defaultBlockState()
+                        .setValue(MachinePartBlock.FACING, EAST);
+        int[] cell = new int[1];
+        sequencer.anyCell(pos -> {
+            if (!placed.contains(pos) && level.isLoaded(pos)) {
+                level.setBlock(pos, part.setValue(MachinePartBlock.CELL, cell[0]), SILENT);
+                placed.add(pos);
+            }
+            cell[0]++;
+            return false;
+        });
     }
 }

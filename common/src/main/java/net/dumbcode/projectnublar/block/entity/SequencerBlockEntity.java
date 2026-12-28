@@ -580,9 +580,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         }
     }
 
-    /** Counts a run that ended with a syringe ({@link #DATA_SYNTHESIS_DONE}) and switches off. */
+    /**
+     * Counts a run that ended with a syringe ({@link #DATA_SYNTHESIS_DONE}) and switches off. An
+     * open screen shows each count as a run that ends now, so a replay counts none.
+     */
     void synthesisDone() {
-        this.synthesisDoneCount = (this.synthesisDoneCount + 1) % SYNTHESIS_DONE_LIMIT;
+        if (!replaying()) {
+            this.synthesisDoneCount = (this.synthesisDoneCount + 1) % SYNTHESIS_DONE_LIMIT;
+        }
         switchSynthesis(false);
     }
 
@@ -730,6 +735,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** Plays the sound, then counts it on the server ({@link #soundsPlayed}). */
     @Override
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (replaying()) {
+            return;
+        }
         super.playStateSound(event);
         if (event == null || this.level == null || this.level.isClientSide()) {
             return;
@@ -853,15 +861,23 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * ledger ({@link HatchLedger#collect}); a drive with no id has none. It runs at each slot
      * change, at the first tick after a load and when a player opens the screen, never in the
      * work loop. The caller marks the change. The first-tick hook repeats while part cells wait,
-     * so when nothing waits this makes no object.
+     * so when nothing waits this makes no object. In a replay the drive takes none, because the
+     * hatches belong to now: {@link #afterReplay} takes them.
      *
      * @return true when the drive changed
      */
     private boolean takeHatchNews(ServerLevel level) {
-        DriveData drive = driveInSlot();
+        DriveData drive = replaying() ? null : driveInSlot();
         return drive != null
                 && drive.hasId()
                 && rewriteDrive(drive, HatchLedger.of(level).collect(drive));
+    }
+
+    @Override
+    protected void afterReplay(ServerLevel level) {
+        if (takeHatchNews(level)) {
+            setChanged();
+        }
     }
 
     /** Returns the data of the drive in the slot, or null when the slot holds no drive. */

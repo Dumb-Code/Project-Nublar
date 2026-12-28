@@ -429,6 +429,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** As {@link #awayClock}, but only a tick sets it; never saved. */
     private long lastDoneTick = NO_CLOCK;
     private boolean heldForTests;
+    /** True from {@link #beginReplay} to {@link #endReplay}, both in one level tick. */
+    private boolean replaying;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -1029,12 +1031,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * {@code start} sound when the machine starts to work, {@link #finishedSound} when a run ends with a
      * result, and {@code powerDown} when a machine with screens loses power (even at idle) or
      * another machine sets {@code NO_POWER}. A subclass may count or add to it and call
-     * {@code super}.
+     * {@code super}; in a replay ({@link #replaying}) it returns first.
      *
-     * @param event the sound; null plays nothing, as does a call on the client or outside a level
+     * @param event the sound; null plays nothing, as does a call on the client, outside a level or
+     *              in a replay
      */
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
-        if (event == null || this.level == null || this.level.isClientSide()) {
+        if (event == null || this.replaying || this.level == null || this.level.isClientSide()) {
             return;
         }
         this.level.playSound(null, this.worldPosition, event.get(), SoundSource.BLOCKS,
@@ -1547,7 +1550,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     protected final void markSyncDirty() {
         if (this.syncDueAt == NO_SYNC_DUE && this.level != null && !this.level.isClientSide()) {
-            this.syncDueAt = this.level.getGameTime() + SYNC_DELAY_TICKS;
+            this.syncDueAt = ruleTime() + SYNC_DELAY_TICKS;
             this.edgesPending = true;
         }
     }
@@ -1700,13 +1703,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the game time at which the machine's motions stand: that of its last tick while it
-     * waits, else that of the level. A motion that a player starts in the wait begins there, and
+     * waits, else {@link #ruleTime}. A motion that a player starts in the wait begins there, and
      * the clock takes it along when the wait ends.
      */
     protected final long motionTime() {
-        return waits()
-                ? this.awayClock
-                : Objects.requireNonNull(this.level, "level").getGameTime();
+        return waits() ? this.awayClock : ruleTime();
     }
 
     /**
@@ -1737,36 +1738,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     private void doTick(Level level, long now) {
-        int loads = countRuleLoads();
-        if (loads != this.ruleLoads) {
-            this.ruleLoads = loads;
-            this.rulesDirty = true;
-        }
+        seeRuleLoads();
         if (!this.rulesDirty && !this.edgesPending && (this.runningTasks == 0 || isDark())) {
             return;
         }
+        int endedRuns = doRules();
         List<MachineTask> all = tasks();
-        if (this.rulesDirty) {
-            prepareInputs();
-            this.rulesDirty = false;
-            checkRules(all);
-        }
-        boolean paid = payPower();
         boolean heldProgress = false;
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
-            boolean advances = paid && task.running();
-            if (advances) {
-                taskAdvanced(i);
-            }
-            boolean runEnded = advances && task.advance();
-            if (runEnded) {
-                markRulesDirty();
-                // A run end with no result (a held run, an input gone) is not a finished run.
-                if (task.runHadResult()) {
-                    playStateSound(finishedSound(i));
-                }
-            }
+            boolean runEnded = (endedRuns & 1 << i) != 0;
             updateClock(i, task, this.working && task.running(), runEnded, now);
             if (!task.running() && task.progressTicks() > 0) {
                 heldProgress = true;
@@ -1776,6 +1757,51 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.lastWorkGameTime = now;
         }
         updateEdges(level, now, heldProgress);
+    }
+
+    /** Makes the rules dirty after a data load or a load of the server config file. */
+    private void seeRuleLoads() {
+        int loads = countRuleLoads();
+        if (loads != this.ruleLoads) {
+            this.ruleLoads = loads;
+            this.rulesDirty = true;
+        }
+    }
+
+    /**
+     * Does the part of a tick that changes what the machine holds, the same in a live tick and in
+     * a replayed one: checks dirty rules, pays the power and advances the running tasks. The rules
+     * in {@link #beforeEdges} come after it.
+     *
+     * @return a bit for each task whose run ended
+     */
+    private int doRules() {
+        List<MachineTask> all = tasks();
+        if (this.rulesDirty) {
+            prepareInputs();
+            this.rulesDirty = false;
+            checkRules(all);
+        }
+        if (!payPower()) {
+            return 0;
+        }
+        int endedRuns = 0;
+        for (int i = 0; i < all.size(); i++) {
+            MachineTask task = all.get(i);
+            if (!task.running()) {
+                continue;
+            }
+            taskAdvanced(i);
+            if (task.advance()) {
+                endedRuns |= 1 << i;
+                markRulesDirty();
+                // A run end with no result (a held run, an input gone) is not a finished run.
+                if (task.runHadResult()) {
+                    playStateSound(finishedSound(i));
+                }
+            }
+        }
+        return endedRuns;
     }
 
     @Override
@@ -1842,34 +1868,144 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.energy.getEnergy();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The contents of a hand-over load in a level, and such a load sets the clock to the game
+     * time. The first live tick still does its own check, with {@link #beforePartCellCheck}.
+     */
     @Override
     public final Readiness prepareReplay() {
-        throw new UnsupportedOperationException("a machine has no replay");
+        if (this.cellsChecked || !(this.level instanceof ServerLevel server)) {
+            return Readiness.READY;
+        }
+        if (!takeHandover() || !checkPartCells(server)) {
+            return Readiness.WAIT;
+        }
+        if (isRemoved()) {
+            return Readiness.GONE;
+        }
+        dropLostStacks(server);
+        return Readiness.READY;
     }
 
     @Override
     public final void beginReplay() {
-        throw new UnsupportedOperationException("a machine has no replay");
+        this.replaying = true;
+        seeRuleLoads();
     }
 
+    /** {@inheritDoc} It runs the rules of a live tick and leaves the look to {@link #endReplay}. */
     @Override
     public final void replayTick(long gameTime) {
-        throw new UnsupportedOperationException("a machine has no replay");
+        boolean rests = restTicks() > 0;
+        this.awayClock = gameTime;
+        if (!rests) {
+            doRules();
+            beforeEdges(gameTime);
+        }
     }
 
+    /**
+     * {@inheritDoc} A machine burns no fuel, so it rests for good or not at all. One that takes no
+     * part in a replay rests.
+     */
     @Override
     public final long restTicks() {
-        throw new UnsupportedOperationException("a machine has no replay");
+        boolean works = this.rulesDirty || (this.runningTasks > 0 && !isDark()) || countsToDark()
+                // An idle machine still has to see that energy came in.
+                || this.energy.getEnergy() > this.energyAtLastTick
+                || needsTick(this.awayClock);
+        return works && takesPart() ? 0 : Long.MAX_VALUE;
     }
 
     @Override
     public final void passRest(long ticks) {
-        throw new UnsupportedOperationException("a machine has no replay");
+        this.awayClock += ticks;
     }
 
     @Override
     public final void endReplay() {
-        throw new UnsupportedOperationException("a machine has no replay");
+        this.replaying = false;
+        List<MachineTask> all = tasks();
+        for (int i = 0; i < all.size(); i++) {
+            stopClock(i, all.get(i));
+        }
+        setFlagsWithNoEdge(powered());
+        this.faultSmoke.clear();
+        // The next live tick sets the look of the block.
+        this.edgesPending = true;
+        markPowerForSave();
+        if (this.level instanceof ServerLevel server) {
+            afterReplay(server);
+        }
+    }
+
+    /**
+     * Hears that a replay is over, with the flags and the clocks set for now. A subclass settles
+     * here a pose that it did not move in the replay, and does what belongs to now and not to a
+     * tick of the past. The base does nothing.
+     *
+     * @param level the server level
+     */
+    protected void afterReplay(ServerLevel level) {
+    }
+
+    /**
+     * Returns true while the machine does ticks of the past. The rules run as in a live tick. What
+     * a player would hear or see of them stays out: a sound, smoke, a particle, and a count that
+     * an open screen shows as an event.
+     */
+    protected final boolean replaying() {
+        return this.replaying;
+    }
+
+    /** Returns the game time for the rules: the tick that a replay does, else that of the level. */
+    protected final long ruleTime() {
+        return this.replaying
+                ? this.awayClock
+                : Objects.requireNonNull(this.level, "level").getGameTime();
+    }
+
+    /** Returns how many stores the machine has that are no slot, such as a tank or a gauge. */
+    protected int awayAmountCount() {
+        return 0;
+    }
+
+    /**
+     * Returns what one of the stores holds.
+     *
+     * @param index from 0 to {@link #awayAmountCount} less 1
+     */
+    protected int awayAmount(int index) {
+        throw new IndexOutOfBoundsException(index);
+    }
+
+    /**
+     * Sets what one of the stores holds. It tells nobody and marks nothing.
+     *
+     * @param index  from 0 to {@link #awayAmountCount} less 1
+     * @param amount what the store holds from now on
+     */
+    protected void setAwayAmount(int index, int amount) {
+        throw new IndexOutOfBoundsException(index);
+    }
+
+    /** Returns true for a slot whose stack is the job itself, such as an egg on a bed. */
+    protected boolean isJobSeat(int slot) {
+        return false;
+    }
+
+    /**
+     * Builds again what the machine keeps from its slots beside the rules check, with no follower
+     * of a slot change. The base keeps nothing.
+     */
+    protected void slotsReplaced() {
+    }
+
+    /** Returns true for a task that began in the wait, so it has no past. No task has the mark yet. */
+    protected final boolean taskHasNoPast(int taskIndex) {
+        return false;
     }
 
     @Override
@@ -2203,7 +2339,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         makeRoomForOutsidePower();
         if (this.level != null) {
-            this.darkSinceGameTime = this.level.getGameTime();
+            this.darkSinceGameTime = ruleTime();
             this.faultSmoke.powerLost(this.darkSinceGameTime);
         }
         if (!hasScreens()) {
@@ -2260,7 +2396,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return syncPending || lookMoves || puffsPending || needsTick || countsToDark;
     }
 
-    /** Updates the machine's pose before the renderer and sync decisions for this tick. */
+    /**
+     * Updates the machine's pose before the renderer and sync decisions for this tick, and runs
+     * the rules that count once per tick. A replayed tick calls it too: there a subclass leaves out
+     * what is only look and settles it in {@link #afterReplay}.
+     */
     protected void beforeEdges(long gameTime) {
     }
 
@@ -2268,7 +2408,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     protected final void markSyncDue() {
         markSyncDirty();
         if (this.syncDueAt != NO_SYNC_DUE && this.level != null) {
-            this.syncDueAt = this.level.getGameTime();
+            this.syncDueAt = ruleTime();
         }
     }
 
@@ -2670,8 +2810,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             int time = i < runTicks.length ? runTicks[i] : 0;
             long share = i < progress.length && i < shares.length ? shares[i] : 0;
             task.loadProgress(ticks, time, share);
-            this.clocks[i] = new RunClock(0L, task.progressTicks(), task.currentRunTimeTicks(),
-                    false);
+            stopClock(i, task);
         }
         this.working = input.getBooleanOr(WORKING_TAG, false);
         this.powerLine = added().read(POWER_LINE_TAG, PowerLine.CODEC).orElse(PowerLine.NONE);
@@ -2680,10 +2819,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
         makeRoomForOutsidePower();
         boolean wasPowered = input.getBooleanOr(POWERED_TAG, !isDark() && powered());
-        this.flags = (this.working ? FLAG_ACTIVE : 0) | (wasPowered ? FLAG_POWERED : 0);
-        this.powerFlipGameTime = NO_POWER_FLIP;
-        this.darkSinceGameTime = NO_POWER_FLIP;
-        this.lastWorkGameTime = NEVER_WORKED;
+        setFlagsWithNoEdge(wasPowered);
         this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
         this.energyAtLastTick =
                 added().getIntOr(ENERGY_AT_LAST_TICK_TAG, this.energy.getEnergy());
@@ -2691,6 +2827,20 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 ? added().getLongOr(AWAY_CLOCK_TAG, NO_CLOCK)
                 : this.level.getGameTime();
         this.rulesDirty = true;
+    }
+
+    /** Stops the clock of a task at its counted progress. The next live tick starts it again. */
+    private void stopClock(int index, MachineTask task) {
+        this.clocks[index] =
+                new RunClock(0L, task.progressTicks(), task.currentRunTimeTicks(), false);
+    }
+
+    /** Sets the flags as if they had been so for long: no sound, smoke or motion follows. */
+    private void setFlagsWithNoEdge(boolean powered) {
+        this.flags = (this.working ? FLAG_ACTIVE : 0) | (powered ? FLAG_POWERED : 0);
+        this.powerFlipGameTime = NO_POWER_FLIP;
+        this.darkSinceGameTime = NO_POWER_FLIP;
+        this.lastWorkGameTime = NEVER_WORKED;
     }
 
     /** A second resize can add items before the first set has dropped. */

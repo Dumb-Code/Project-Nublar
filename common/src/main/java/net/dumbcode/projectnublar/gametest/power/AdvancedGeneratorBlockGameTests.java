@@ -474,7 +474,7 @@ public final class AdvancedGeneratorBlockGameTests {
     }
 
     /** Returns the last loaded block in this row, looking east or west toward the source. */
-    static BlockPos edgeMaster(ServerLevel level, BlockPos origin, Direction sourceSide) {
+    public static BlockPos edgeMaster(ServerLevel level, BlockPos origin, Direction sourceSide) {
         int x = SectionPos.blockToSectionCoord(origin.getX());
         int z = SectionPos.blockToSectionCoord(origin.getZ());
         var chunks = level.getChunkSource();

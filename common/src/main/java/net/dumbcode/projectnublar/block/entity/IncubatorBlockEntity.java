@@ -110,7 +110,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private final IncubatorArm arm = new IncubatorArm(this, bed);
     private LidLift lid = LidLift.DOWN;
 
-    /** False until the first check after a load, which shows the lid with no motion. */
+    /** False until the first check after a load or a replay, which shows the lid with no motion. */
     private boolean lidReady;
 
     private int gauge;
@@ -303,8 +303,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
         int taken = Math.min(requested, stack.getCount());
         tookPlantMatter = true;
-        intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
-        intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
+        if (!replaying()) {
+            // An open screen shows each count as an item that goes in now.
+            intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
+            intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
+        }
         removeItem(SLOT_PLANT_MATTER, taken);
         return taken;
     }
@@ -669,7 +672,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         DinoData genome = DinoData.fromStack(egg);
         boolean fails = IncubatorRules.fails(roll(server), genome.eggValues().failureChance());
         if (fails && !EggHatch.isSure(egg)) {
-            killEgg(place, server.getGameTime());
+            killEgg(place, ruleTime());
             return false;
         }
         ItemStack ready = new ItemStack(ItemInit.INCUBATED_EGG.get());
@@ -679,7 +682,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         HiddenColours.carry(egg, ready);
         ready.copyFrom(DataComponentInit.SURE_HATCH.get(), egg);
         ready.copyFrom(DataComponentInit.PLAIN_SHELL.get(), egg);
-        replaceEgg(place, ready, server.getGameTime());
+        replaceEgg(place, ready, ruleTime());
         return true;
     }
 
@@ -787,6 +790,12 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
     }
 
+    /** The next check shows the lid as it is now, with no motion and no sound. */
+    @Override
+    protected void afterReplay(ServerLevel level) {
+        lidReady = false;
+    }
+
     /** Sends a new move of the arm or of the lid with this tick's update, and has it saved. */
     void poseChanged() {
         markSyncDue();
@@ -863,6 +872,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Plays a state event at the master and counts it for the server GameTests. */
     @Override
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (replaying()) {
+            return;
+        }
         super.playStateSound(event);
         if (event != null && level instanceof ServerLevel) {
             playedSounds.addTo(event.get().location(), 1);

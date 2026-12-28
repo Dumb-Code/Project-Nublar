@@ -210,6 +210,9 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     /** Plays the sound, then counts it by its kind in {@link TestMachine#SOUNDS}. */
     @Override
     protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (replaying()) {
+            return;
+        }
         super.playStateSound(event);
         if (event == TestMachine.SOUNDS.start()) {
             this.startSounds++;
