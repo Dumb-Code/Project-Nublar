@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -42,7 +43,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
@@ -62,12 +64,14 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * Which cubes a masked pass draws, and where. The right answer is always what GeckoLib itself draws
@@ -103,6 +107,13 @@ class MaskedPassTest {
     @AfterEach
     void forgetTheNotices() {
         RenderNotices.clear();
+    }
+
+    /** Also after a test that failed: the frame and the executor are the same for all tests. */
+    @AfterEach
+    void endTheFrameAndGiveTheThreadsBack() {
+        FrameCount.next();
+        PosedBody.executor = Util.backgroundExecutor();
     }
 
     @Test
@@ -753,13 +764,14 @@ class MaskedPassTest {
                         });
         animal.drawn = new DrawnSkin();
         Waiting body = animal.submitPosed(null);
+        PosedBody posed = animal.posed;
+        assertFalse(posed.isStarted());
         List<Vertex> drawn = body.draw();
-        FutureTask<?> work = animal.drawn.poseWork();
-        assertNotNull(work, "the draw started the work");
+        assertTrue(posed.isStarted(), "the draw started the work");
 
         animal.startPosed();
 
-        assertSame(work, animal.drawn.poseWork());
+        assertEquals(1, poses.get());
         assertEquals(drawn, body.draw());
         FrameCount.next();
         assertEquals(1, poses.get());
@@ -771,8 +783,6 @@ class MaskedPassTest {
         PosedBody.Submitted submitted = new PosedBody.Submitted();
         Animal outer = new Animal(this.chain, MaskedPassTest::turned);
         Animal inner = new Animal(this.chain, _ -> {});
-        outer.drawn = new DrawnSkin();
-        inner.drawn = new DrawnSkin();
 
         PosedBody aroundOuter = submitted.begin();
         assertNull(aroundOuter);
@@ -786,17 +796,17 @@ class MaskedPassTest {
         submitted.end(aroundInner);
 
         assertSame(outer.posed, submitted.body(), "the layers after it draw with the outer body");
-        assertNotNull(inner.drawn.poseWork());
-        assertNull(outer.drawn.poseWork(), "the outer layers can still change the render state");
+        assertTrue(inner.posed.isStarted());
+        assertFalse(outer.posed.isStarted(), "the outer layers can still change the render state");
 
         // An animal with no model has no body.
         submitted.end(submitted.begin());
         assertSame(outer.posed, submitted.body());
-        assertNull(outer.drawn.poseWork());
+        assertFalse(outer.posed.isStarted());
 
         submitted.end(aroundOuter);
         assertNull(submitted.body());
-        assertNotNull(outer.drawn.poseWork());
+        assertTrue(outer.posed.isStarted());
         FrameCount.next();
     }
 
@@ -826,6 +836,286 @@ class MaskedPassTest {
         animal.startPosed();
         assertEquals(5 * VERTICES_PER_CUBE, body.draw().size());
         FrameCount.next();
+    }
+
+    // The life of a submitted body. A test that holds the runs picks the moment of each one.
+
+    /** Takes the runs in place of the threads of the game, as when all of them are busy. */
+    private static List<Runnable> holdRuns() {
+        List<Runnable> runs = new ArrayList<>();
+        PosedBody.executor = runs::add;
+        return runs;
+    }
+
+    /** Animals of one model, each with its own turn of the neck. Each pose is counted. */
+    private List<Animal> herdOf(int size, AtomicInteger poses) {
+        CubeMeshes meshes = new CubeMeshes();
+        DrawnBones bones = DrawnBones.of(this.chain, meshes);
+        List<Animal> herd = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            float turn = i / 100F;
+            herd.add(
+                    new Animal(
+                            this.chain,
+                            meshes,
+                            bones,
+                            snapshots -> {
+                                poses.incrementAndGet();
+                                snapshots.ifPresent("neck", bone -> bone.setRotX(turn));
+                            }));
+        }
+        return herd;
+    }
+
+    private static List<Waiting> submitAndStart(List<Animal> herd) {
+        List<Waiting> waiting = new ArrayList<>();
+        for (Animal animal : herd) {
+            waiting.add(animal.submitPosed(null));
+            animal.startPosed();
+        }
+        return waiting;
+    }
+
+    @Test
+    void aLateWorkerSkipsABodyThatWasGivenOutAgain() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        Animal animal = herdOf(1, poses).getFirst();
+        Waiting first = animal.submitPosed(null);
+        PosedBody body = animal.posed;
+        animal.startPosed();
+        first.draw();
+        assertEquals(1, runs.size(), "a draw sends the batch and then does the work itself");
+        // An animal that still knows the first submission of the body, which has the number 1.
+        DrawnSkin late = new DrawnSkin();
+        late.posesWith(body, 1);
+        FrameCount.next();
+
+        Waiting second = animal.submitPosed(null);
+        assertSame(body, animal.posed);
+        animal.startPosed();
+        runs.getFirst().run();
+        late.finishPose();
+        assertEquals(1, poses.get(), "only the first submission had the number of the late ones");
+
+        second.draw();
+        assertEquals(2, poses.get());
+    }
+
+    /** The executor is so late that the render thread did all the work for two frames. */
+    @Test
+    void aBatchWhoseRunIsLateIsNotFilledAgain() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herd = herdOf(6, poses);
+        for (int frame = 0; frame < 2; frame++) {
+            submitAndStart(herd).forEach(Waiting::draw);
+            FrameCount.next();
+        }
+        submitAndStart(herd);
+        assertEquals(3, runs.size());
+        assertNotSame(runs.get(0), runs.get(1));
+        assertNotSame(runs.get(0), runs.get(2));
+        assertNotSame(runs.get(1), runs.get(2));
+
+        runs.get(0).run();
+        runs.get(1).run();
+        assertEquals(12, poses.get(), "a late run has nothing to do");
+        runs.get(2).run();
+        assertEquals(18, poses.get(), "the run of this frame does all of it");
+    }
+
+    @Test
+    void aBodyThatTheDrawTookIsNotRunTwice() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herd = herdOf(6, poses);
+        List<Waiting> waiting = submitAndStart(herd);
+        List<Vertex> drawn = waiting.get(3).draw();
+        assertEquals(1, poses.get());
+
+        runs.getFirst().run();
+
+        assertEquals(6, poses.get(), "the run does the five others");
+        assertEquals(drawn, waiting.get(3).draw());
+        waiting.forEach(Waiting::draw);
+        assertEquals(6, poses.get(), "and the draws do none again");
+    }
+
+    /**
+     * The thread goes on only when the draw waits for it, so the test needs no sleep. An interrupt
+     * does not end the wait, and is not lost.
+     */
+    @Test
+    @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aDrawWaitsForTheThreadThatHasItsBody() throws InterruptedException {
+        List<Runnable> runs = holdRuns();
+        Thread render = Thread.currentThread();
+        CountDownLatch taken = new CountDownLatch(1);
+        AtomicBoolean isDrawn = new AtomicBoolean();
+        Animal animal =
+                new Animal(
+                        this.chain,
+                        bones -> {
+                            taken.countDown();
+                            awaitWaiting(render, isDrawn);
+                            render.interrupt();
+                            awaitWaiting(render, isDrawn);
+                            turned(bones);
+                        });
+        List<Animal> herd = new ArrayList<>(List.of(animal));
+        herd.addAll(herdOf(5, new AtomicInteger()));
+        Waiting body = submitAndStart(herd).getFirst();
+        Util.backgroundExecutor().execute(runs.getFirst());
+        taken.await();
+
+        List<Vertex> drawn = body.draw();
+        isDrawn.set(true);
+
+        assertEquals(new Animal(this.chain, MaskedPassTest::turned).body(), drawn);
+        assertTrue(Thread.interrupted());
+    }
+
+    /** Returns when a thread waits for a body, or when its draw did not wait and is over. */
+    private static void awaitWaiting(Thread render, AtomicBoolean isDrawn) {
+        while (!isDrawn.get()
+                && (render.isInterrupted()
+                        || !(LockSupport.getBlocker(render) instanceof PosedBody))) {
+            Thread.onSpinWait();
+        }
+    }
+
+    @Test
+    void aPartBatchEndsWithTheFrame() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herd = herdOf(8, poses);
+        submitAndStart(herd);
+        assertEquals(1, runs.size(), "two of the eight wait for more");
+        Animal idle = herdOf(1, poses).getFirst();
+        idle.submitPosed(null);
+        PosedBody neverStarted = idle.posed;
+        idle.posed = null;
+
+        FrameCount.next();
+        assertEquals(8, poses.get(), "all but the one that nothing started");
+        assertEquals(2, runs.size());
+        idle.submitPosed(null);
+        assertSame(neverStarted, idle.posed, "it serves the next frame too");
+
+        idle.startPosed();
+        FrameCount.next();
+        assertEquals(9, poses.get(), "nothing of the frame before is left");
+        runs.forEach(Runnable::run);
+        assertEquals(9, poses.get());
+    }
+
+    /** With an error the game stops. The frame has to end before that, and not wait for ever. */
+    @Test
+    @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aPoserThatThrowsStillEndsTheFrame() {
+        List<Runnable> runs = holdRuns();
+        AtomicBoolean fails = new AtomicBoolean();
+        Consumer<BoneSnapshots> fault =
+                _ -> {
+                    if (fails.get()) {
+                        throw new IllegalStateException("a fault in a clip");
+                    }
+                };
+        Consumer<BoneSnapshots> error =
+                _ -> {
+                    if (fails.get()) {
+                        throw new AssertionError("an error in a clip");
+                    }
+                };
+        List<Animal> herd = new ArrayList<>();
+        herd.add(new Animal(this.chain, fault));
+        herd.add(new Animal(this.chain, error));
+        herd.addAll(herdOf(4, new AtomicInteger()));
+        assertAllAreDrawn(submitAndStart(herd));
+        FrameCount.next();
+
+        fails.set(true);
+        List<Waiting> waiting = submitAndStart(herd);
+        BakerRig.linesOf(() -> assertThrows(AssertionError.class, runs.getLast()::run));
+        assertEquals(List.of(), waiting.get(0).draw());
+        assertEquals(List.of(), waiting.get(1).draw());
+        assertAllAreDrawn(waiting.subList(2, 6));
+        FrameCount.next();
+
+        fails.set(false);
+        assertAllAreDrawn(submitAndStart(herd));
+    }
+
+    private static void assertAllAreDrawn(List<Waiting> herd) {
+        for (Waiting body : herd) {
+            assertEquals(5 * VERTICES_PER_CUBE, body.draw().size());
+        }
+    }
+
+    /** Both lie in one batch: the draw does the second one, and the run then does the first. */
+    @Test
+    void twoAnimalsOfOneModelKeepTheirOwnInputs() {
+        List<Runnable> runs = holdRuns();
+        DrawnBones bones = new Animal(this.chain, _ -> {}).bones;
+        Inputs one = new Inputs(3, MaskedPassTest::turned, LIGHT, OVERLAY, COLOUR);
+        Inputs other = new Inputs(-7, _ -> {}, 0x00700030, OverlayTexture.NO_OVERLAY, 0xFFABCDEF);
+        byte[] oneAlone = one.bytesOf(one.submit(bones));
+        FrameCount.next();
+        byte[] otherAlone = other.bytesOf(other.submit(bones));
+        FrameCount.next();
+        assertFalse(Arrays.equals(oneAlone, otherAlone));
+
+        PosedBody first = one.submit(bones);
+        PosedBody second = other.submit(bones);
+        assertArrayEquals(otherAlone, other.bytesOf(second));
+        runs.getLast().run();
+        assertArrayEquals(oneAlone, one.bytesOf(first));
+        assertArrayEquals(otherAlone, other.bytesOf(second));
+    }
+
+    /** What an animal gives to its body. */
+    private record Inputs(
+            float x, Consumer<BoneSnapshots> poser, int light, int overlay, int colour) {
+        private PosedBody submit(DrawnBones bones) {
+            PoseStack poses = new PoseStack();
+            poses.translate(this.x, 64, -5);
+            PosedBody body =
+                    PosedBody.of(
+                            bones,
+                            poses.last(),
+                            this.poser,
+                            null,
+                            this.light,
+                            this.overlay,
+                            this.colour);
+            body.start();
+            return body;
+        }
+
+        private byte[] bytesOf(PosedBody body) {
+            return MaskedPassTest.bytesOf(
+                    buffer -> body.draw(null, buffer, this.light, this.overlay, this.colour));
+        }
+    }
+
+    @Test
+    void aSecondHerdInOneFrameGrowsTheStorage() {
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herds = herdOf(200, poses);
+        List<List<Vertex>> wanted = herds.stream().map(Animal::body).toList();
+        assertNotEquals(wanted.get(99), wanted.get(199));
+        poses.set(0);
+        int all = 0;
+        for (int size : new int[] {100, 100, 200, 100, 200}) {
+            List<Waiting> waiting = submitAndStart(herds.subList(0, size));
+            for (int i = 0; i < size; i++) {
+                assertEquals(wanted.get(i), waiting.get(i).draw(), "animal " + i + " of " + size);
+            }
+            FrameCount.next();
+            all += size;
+            assertEquals(all, poses.get());
+        }
     }
 
     private static void bendAll(BakedGeoModel model, BoneSnapshots bones) {

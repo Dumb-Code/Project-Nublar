@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.renderer;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.renderer.base.BoneSnapshots;
-import com.google.common.util.concurrent.Futures;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -13,7 +12,9 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
@@ -43,10 +44,11 @@ import org.lwjgl.system.MemoryUtil;
  * the work itself when no thread has begun it. So a busy or a small computer is never slower than
  * with one thread. At the end of the frame every work is over, and the bodies serve the next frame.
  *
- * <p>Between {@link #start} and the first draw the object belongs to the thread that does the work;
- * {@link #work} hands it over in both directions.
+ * <p>A body is its own work, and {@link #progress} hands it from thread to thread. The render
+ * thread has it until {@link #start}. After that the first thread that takes the work has it, until
+ * the work is done. Then the render thread has it again.
  */
-final class PosedBody implements BoneSnapshots {
+final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
     /** So many animals go to a thread at once: to wake one costs as much time as a few bones. */
     private static final int BATCH = 6;
 
@@ -61,8 +63,14 @@ final class PosedBody implements BoneSnapshots {
     /** The bodies of this frame. */
     private static final List<PosedBody> SUBMITTED = new ArrayList<>();
 
-    /** The works that no thread was asked for yet. */
-    private static final List<FutureTask<?>> BATCHED = new ArrayList<>(BATCH);
+    /** Every batch that there is. It grows when a frame needs one and none is released. */
+    private static final List<Batch> BATCHES = new ArrayList<>();
+
+    /** The bodies that no thread was asked for yet, or null for none. */
+    private static @Nullable Batch filling;
+
+    /** Runs the batches. Only a test sets another one. */
+    static Executor executor = Util.backgroundExecutor();
 
     /** Whether the last body went into its buffer as one block. A shader pack takes none. */
     private static boolean takesBlocks = true;
@@ -85,10 +93,18 @@ final class PosedBody implements BoneSnapshots {
     private final float[] turned;
     private final ByteBuffer block;
 
+    /**
+     * The number of the present submission and the {@link Step} of its work, in one value. So a
+     * thread that comes late takes the work of its own submission, or nothing.
+     */
+    private final AtomicLong progress = new AtomicLong();
+
+    /** The render thread while it waits for this body, else null. */
+    private volatile @Nullable Thread waiting;
+
     private @Nullable Consumer<BoneSnapshots> poser;
     private @Nullable BitSet solid;
     private @Nullable DrawnSkin drawn;
-    private @Nullable FutureTask<?> work;
     private int light;
     private int overlay;
     private int colour;
@@ -137,6 +153,7 @@ final class PosedBody implements BoneSnapshots {
             int overlay,
             int colour) {
         PosedBody body = bones.take();
+        body.progress.set(Step.IDLE.of(body.number() + 1));
         SUBMITTED.add(body);
         body.root.set(root);
         body.poser = poser;
@@ -181,63 +198,194 @@ final class PosedBody implements BoneSnapshots {
      * nothing when a draw needed the body before this call: its work is done then, and stays.
      */
     void start() {
-        if (this.work != null) {
+        if (isStarted()) {
             return;
         }
+        long number = number();
         if (this.drawn != null) {
             // A shadow of a shader pack draws the animal a second time in the same frame.
-            FutureTask<?> before = this.drawn.poseWork();
-            if (before != null) {
-                finish(before);
-            }
+            this.drawn.finishPose();
+            this.drawn.posesWith(this, number);
         }
-        this.work = new FutureTask<>(this::poseAndWrite, null);
-        if (this.drawn != null) {
-            this.drawn.posesWith(this.work);
+        this.progress.set(Step.READY.of(number));
+        if (filling == null) {
+            filling = Batch.take();
         }
-        BATCHED.add(this.work);
-        if (BATCHED.size() == BATCH) {
+        filling.add(this, number);
+        if (filling.isFull()) {
             sendBatch();
         }
+    }
+
+    /** Whether {@link #start} came already in the present submission. */
+    boolean isStarted() {
+        return !isAt(Step.IDLE, number());
+    }
+
+    /** Returns the number of the present submission: each one has a higher number. */
+    private long number() {
+        return Step.numberIn(this.progress.get());
+    }
+
+    private boolean isAt(Step step, long number) {
+        return this.progress.get() == step.of(number);
     }
 
     private static void sendBatch() {
-        if (!BATCHED.isEmpty()) {
-            List<FutureTask<?>> batch = List.copyOf(BATCHED);
-            BATCHED.clear();
-            Util.backgroundExecutor().execute(() -> batch.forEach(FutureTask::run));
+        Batch batch = filling;
+        if (batch != null) {
+            filling = null;
+            executor.execute(batch);
         }
     }
 
-    /** Waits for a work, or does it here when no thread has begun it. */
-    private static void finish(FutureTask<?> work) {
-        if (!work.isDone()) {
+    /**
+     * Does the work of a submission. Does nothing when another thread has that work or did it, and
+     * when the body serves a later submission. Any thread.
+     */
+    private void workIfReady(long number) {
+        if (!this.progress.compareAndSet(Step.READY.of(number), Step.RUNNING.of(number))) {
+            return;
+        }
+        try {
+            poseAndWrite();
+        } finally {
+            this.progress.set(Step.DONE.of(number));
+            LockSupport.unpark(this.waiting);
+        }
+    }
+
+    @Override
+    public void finishPose(long number) {
+        if (isAt(Step.READY, number) || isAt(Step.RUNNING, number)) {
             sendBatch();
-            // It does nothing when another thread has the work.
-            work.run();
+            workIfReady(number);
+            waitWhileRunning(number);
         }
-        Futures.getUnchecked(work);
     }
 
-    private void finish() {
-        if (this.work == null) {
-            start();
+    private void waitWhileRunning(long number) {
+        // Set before the look at the step: a thread that ends after that look sees who waits.
+        this.waiting = Thread.currentThread();
+        boolean isInterrupted = false;
+        while (isAt(Step.RUNNING, number)) {
+            LockSupport.park(this);
+            // An interrupted thread does not park, and the pose has to end all the same.
+            isInterrupted |= Thread.interrupted();
         }
-        finish(this.work);
+        this.waiting = null;
+        if (isInterrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static void endFrame() {
+        // One that was never drawn may still be at work, and a batch may still be filling.
         for (int i = 0; i < SUBMITTED.size(); i++) {
             PosedBody body = SUBMITTED.get(i);
-            // One that was never drawn may still be at work.
-            body.finish();
-            body.poser = null;
-            body.solid = null;
-            body.drawn = null;
-            body.work = null;
-            body.bones.giveBack(body);
+            body.finishPose(body.number());
+        }
+        for (int i = 0; i < SUBMITTED.size(); i++) {
+            SUBMITTED.get(i).giveBack();
         }
         SUBMITTED.clear();
+    }
+
+    private void giveBack() {
+        if (this.drawn != null) {
+            this.drawn.forgetPoseWork();
+        }
+        this.poser = null;
+        this.solid = null;
+        this.drawn = null;
+        this.bones.giveBack(this);
+    }
+
+    /** How far the work of a submission is. */
+    private enum Step {
+        /** The render state of the animal can still change. */
+        IDLE(0),
+
+        /** The first thread that takes the work does it. */
+        READY(1),
+
+        /** One thread does the work. */
+        RUNNING(2),
+
+        /** The body can be drawn, until the frame ends. */
+        DONE(3);
+
+        /** So many low bits of {@link #progress} hold the step. */
+        private static final int BITS = 2;
+
+        private final long code;
+
+        Step(long code) {
+            this.code = code;
+        }
+
+        /** Returns the {@link #progress} of a submission that is at this step. */
+        private long of(long number) {
+            return number << BITS | this.code;
+        }
+
+        private static long numberIn(long progress) {
+            return progress >>> BITS;
+        }
+    }
+
+    /**
+     * The bodies that go to a thread together, each with the number of its submission.
+     *
+     * <p>A batch that was sent belongs to its run until that run ends. The render thread can do all
+     * the work itself before the run begins, so the end of a frame frees the bodies and never a
+     * batch.
+     */
+    private static final class Batch implements Runnable {
+        private final PosedBody[] bodies = new PosedBody[BATCH];
+        private final long[] numbers = new long[BATCH];
+        private int count;
+
+        /** Whether the render thread may fill the batch. It hands over all that a run wrote. */
+        private volatile boolean isReleased;
+
+        /** Returns an empty batch, for one run. Render thread only. */
+        private static Batch take() {
+            for (int i = 0; i < BATCHES.size(); i++) {
+                Batch batch = BATCHES.get(i);
+                if (batch.isReleased) {
+                    batch.isReleased = false;
+                    return batch;
+                }
+            }
+            Batch batch = new Batch();
+            BATCHES.add(batch);
+            return batch;
+        }
+
+        private void add(PosedBody body, long number) {
+            this.bodies[this.count] = body;
+            this.numbers[this.count] = number;
+            this.count++;
+        }
+
+        private boolean isFull() {
+            return this.count == BATCH;
+        }
+
+        @Override
+        public void run() {
+            try {
+                for (int i = 0; i < this.count; i++) {
+                    this.bodies[i].workIfReady(this.numbers[i]);
+                }
+            } finally {
+                // A body holds its model, which a resource reload replaces.
+                Arrays.fill(this.bodies, null);
+                this.count = 0;
+                this.isReleased = true;
+            }
+        }
     }
 
     /**
@@ -292,16 +440,22 @@ final class PosedBody implements BoneSnapshots {
 
     private void poseAndWrite() {
         this.written = 0;
+        boolean isPosed = false;
         try {
             pose();
             if (this.writesBlock) {
                 write();
             }
+            isPosed = true;
         } catch (RuntimeException fault) {
             // As GeckoLib does: the game goes on without this animal.
             Constants.LOG.error("Cannot pose an animal", fault);
-            Arrays.fill(this.isDrawn, false);
-            this.written = 0;
+        } finally {
+            // An error is not caught: the game stops with it, on whichever thread it comes.
+            if (!isPosed) {
+                Arrays.fill(this.isDrawn, false);
+                this.written = 0;
+            }
         }
     }
 
@@ -432,7 +586,8 @@ final class PosedBody implements BoneSnapshots {
      * @param colour its ARGB colour
      */
     void draw(@Nullable BoneMask mask, VertexConsumer buffer, int light, int overlay, int colour) {
-        finish();
+        start();
+        finishPose(number());
         boolean isBody =
                 mask == null
                         && light == this.light

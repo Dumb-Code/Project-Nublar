@@ -103,7 +103,9 @@ class DinosaurRendererTest {
                     "this.farPose.pose(renderPassInfo,",
                     "RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK,",
                     "RenderCounts.count(FrameCount.now(),"
-                            + " renderState.getGeckolibData(FarPose.DRAWN),"
+                            + " renderState.getGeckolibData(FarPose.DRAWN),",
+                    "this.submitted.begin()",
+                    "this.submitted.end(around)"
                 }) {
             if (!source.contains(line)) {
                 missing.add(line);
