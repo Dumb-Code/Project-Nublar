@@ -2,12 +2,22 @@ package net.dumbcode.projectnublar.util;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.animation.BoneAnimation;
+import com.geckolib.cache.animation.KeyframeStack;
+import com.geckolib.loading.loader.GeckoLibGsonLoader;
+import com.geckolib.loading.math.MathParser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -17,6 +27,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.GsonHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.WriterAppender;
@@ -100,8 +111,72 @@ class DinoAnimationAvailabilityTest {
     }
 
     private static Animation clip(String name) {
+        BoneAnimation bone =
+                new BoneAnimation(
+                        "hips", KeyframeStack.EMPTY, KeyframeStack.EMPTY, KeyframeStack.EMPTY);
         return Animation.create(
-                name, 1, LoopType.LOOP, new BoneAnimation[0], Animation.KeyframeMarkers.EMPTY);
+                name,
+                1,
+                LoopType.LOOP,
+                new BoneAnimation[] {bone},
+                Animation.KeyframeMarkers.EMPTY);
+    }
+
+    /** They have a name and no bone: with them a resting Triceratops stood up. */
+    @Test
+    void theThreeEmptyClipsOfTheTriceratopsAreMissing() throws IOException {
+        BakedAnimations file = load("triceratops");
+        for (String name : List.of("misc.idle", "restidle", "getup")) {
+            assertNotNull(file.getAnimation(name), "the control: the file names " + name);
+        }
+
+        assertEquals(List.of(), namesIn(file, AnimationChoice.REST));
+        assertEquals(List.of(), namesIn(file, AnimationChoice.GET_UP));
+        assertEquals(List.of("rest"), namesIn(file, AnimationChoice.SIT));
+        assertEquals(
+                List.of("sniffair", "sniffground", "lookleft", "lookright", "headshake"),
+                namesIn(file, AnimationChoice.IDLE));
+    }
+
+    /** Formulas with no length move the bones too. */
+    @Test
+    void theThreeFormulaClipsOfTheGallimimusArePresent() throws IOException {
+        BakedAnimations file = load("gallimimus");
+
+        assertEquals(List.of("rest"), namesIn(file, AnimationChoice.SIT));
+        assertEquals(List.of("restidle"), namesIn(file, AnimationChoice.REST));
+        assertEquals("misc.idle", namesIn(file, AnimationChoice.IDLE).getFirst());
+    }
+
+    @Test
+    void theDilophosaurusHasNoClipForTheRest() throws IOException {
+        BakedAnimations file = load("dilophosaurus");
+
+        assertEquals(List.of("rest"), namesIn(file, AnimationChoice.SIT));
+        assertEquals(List.of(), namesIn(file, AnimationChoice.REST));
+        assertEquals("misc.idle", namesIn(file, AnimationChoice.IDLE).getFirst());
+        assertNotNull(file.getAnimation("sleep"));
+    }
+
+    private static List<String> namesIn(BakedAnimations file, AnimationChoice choice) {
+        return Arrays.stream(DinoAnimationAvailability.inFile(file, choice))
+                .mapToObj(choice::name)
+                .toList();
+    }
+
+    /** Loads the animation file of a model of the mod, as GeckoLib does. */
+    private static BakedAnimations load(String model) throws IOException {
+        String path =
+                "/assets/projectnublar/geckolib/animations/entity/" + model + ".animation.json";
+        InputStream stream = DinoAnimationAvailabilityTest.class.getResourceAsStream(path);
+        assertNotNull(stream, path);
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            return new GeckoLibGsonLoader()
+                    .bakeGeckoLibAnimationsFile(
+                            Constants.modLoc("entity/" + model),
+                            GsonHelper.parse(reader),
+                            MathParser.createWithDeduplication());
+        }
     }
 
     private static List<String> linesOf(Runnable task) {

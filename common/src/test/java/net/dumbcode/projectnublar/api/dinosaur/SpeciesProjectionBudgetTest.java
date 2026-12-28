@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
@@ -30,6 +31,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
@@ -72,8 +74,10 @@ class SpeciesProjectionBudgetTest {
 
     /**
      * 10,186 bytes without the skin data; then 1 for the count of the sets, 182 for the base set,
-     * 214 for each of the 16 others and 13 for the eyeshine; and 17 for the size weights of the two
-     * sexes. The medians are not in it: 8 bytes each, and all species together have at most 1,024.
+     * 214 for each of the 16 others and 13 for the eyeshine; 17 for the size weights of the two
+     * sexes; and 821 for the idle habits: 34 for each of 24 acts, 2 for each calm number and 1 for
+     * the count. The medians are not in it: 8 bytes each, and all species together have at most
+     * 1,024.
      */
     @Test
     void oneBoundSizedProjectionWithSeventeenSetsHasTheWorstCaseSize() {
@@ -83,9 +87,9 @@ class SpeciesProjectionBudgetTest {
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
         assertEquals(17, projection.skins().sets().size());
-        assertEquals(13_823, buf.readableBytes());
-        assertEquals(13_823, projection.encodedBytes());
-        assertEquals(13_807, projection.withSizeWeights(Optional.empty()).encodedBytes());
+        assertEquals(14_644, buf.readableBytes());
+        assertEquals(14_644, projection.encodedBytes());
+        assertEquals(14_628, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 
@@ -114,7 +118,7 @@ class SpeciesProjectionBudgetTest {
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
 
         assertEquals(17, skins.sets().size());
-        assertEquals(14_326, largest.encodedBytes());
+        assertEquals(15_147, largest.encodedBytes());
         assertEquals(1, payloads.size());
         RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
         assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
@@ -133,20 +137,20 @@ class SpeciesProjectionBudgetTest {
         List<SpeciesSyncPayload> payloads =
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, species);
 
-        assertEquals(7, payloads.size());
+        assertEquals(8, payloads.size());
         List<SpeciesProjection> received = new ArrayList<>();
         int total = 0;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 8; i++) {
             RegistryFriendlyByteBuf buf = encoded(payloads.get(i));
             assertTrue(buf.readableBytes() <= BUDGET, "chunk " + i + ": " + buf.readableBytes());
             total += buf.readableBytes();
             SpeciesSyncPayload decoded = SpeciesSyncPayload.STREAM_CODEC.decode(buf);
-            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 7), decoded.chunk());
+            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 8), decoded.chunk());
             received.addAll(decoded.species());
         }
         assertEquals(species, received);
         assertEquals(1_024, SpeciesSyncPayload.medianCount(received));
-        Constants.LOG.info("256 bound-sized species projections take {} bytes in 7 chunks", total);
+        Constants.LOG.info("256 bound-sized species projections take {} bytes in 8 chunks", total);
     }
 
     @Test
@@ -198,6 +202,23 @@ class SpeciesProjectionBudgetTest {
                 assertEquals(1.0, sent.sizeWeightOf(Gender.MALE), species);
                 double female = species.equals("dilophosaurus") ? 1.1 : 1.0;
                 assertEquals(female, sent.sizeWeightOf(Gender.FEMALE), species);
+            }
+        } finally {
+            SpeciesRegistry.replace(before);
+            SpeciesRegistry.clearProjections();
+        }
+    }
+
+    /** Each client picks the acts of the animals itself, by the numbers of the species file. */
+    @Test
+    void theSyncCarriesTheIdleHabitsOfTheShippedSpecies() throws IOException {
+        Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
+        try {
+            for (String species : SHIPPED) {
+                SpeciesData file = shipped(species);
+                SpeciesRegistry.replace(Map.of(EntityTypes.COW, file));
+
+                assertEquals(file.behaviour().idle(), sentAndRead().idle(), species);
             }
         } finally {
             SpeciesRegistry.replace(before);
@@ -328,7 +349,16 @@ class SpeciesProjectionBudgetTest {
                 3_820F,
                 1.5F,
                 skins,
-                Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)));
+                Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)),
+                boundSizedIdle());
+    }
+
+    private static IdleHabits boundSizedIdle() {
+        Map<String, Integer> acts = new HashMap<>();
+        for (int i = 0; i < 24; i++) {
+            acts.put("a".repeat(30) + (10 + i), 100);
+        }
+        return new IdleHabits(new InclusiveRange<>(200, 600), acts);
     }
 
     /** An id of {@code bytes} bytes that starts with {@code start}. */

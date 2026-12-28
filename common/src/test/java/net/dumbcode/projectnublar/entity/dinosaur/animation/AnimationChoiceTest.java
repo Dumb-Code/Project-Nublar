@@ -1,11 +1,14 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
+import net.minecraft.util.InclusiveRange;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AnimationChoiceTest {
+    private static final int NO_ACT = AnimationChoice.NO_ACT;
+    private static final int IDLE_ENTRY = AnimationChoice.IDLE.entryTicks();
 
     /** The Gallimimus file (assets/projectnublar/geckolib/animations/entity/gallimimus.animation.json). */
     private static final Set<String> GALLIMIMUS = Set.of("move.walk", "run", "swim", "attack1", "attack2", "calling",
@@ -105,57 +110,43 @@ class AnimationChoiceTest {
     }
 
     @Test
-    void idlePickComesOnlyFromAvailableNames() {
+    void anActComesOnlyFromAvailableNamesAndIsNeverTheMainIdle() {
         int[] idle = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
         assertEquals(4, idle.length, "misc.idle, sniffair, lookleft, lookright");
         for (int i = 0; i < 1000; i++) {
-            int pick = AnimationChoice.IDLE.pick(idle, i / 1000D);
-            assertTrue(GALLIMIMUS.contains(AnimationChoice.IDLE.name(pick)), "picked " + AnimationChoice.IDLE.name(pick));
+            int act =
+                    AnimationChoice.pickIdle(
+                            idle, IdleHabits.DEFAULT, NO_ACT, NO_ACT, i / 1000D);
+            assertTrue(
+                    Set.of("sniffair", "lookleft", "lookright")
+                            .contains(AnimationChoice.IDLE.name(act)),
+                    "act " + act);
         }
-        assertEquals(-1, AnimationChoice.IDLE.pick(new int[0], 0.5D), "nothing available: no pick");
     }
 
+    /**
+     * One pick takes a look three times as often as the sniff, and never an act that the model
+     * lacks. These weights do not show on a Gallimimus in the game: it has only these three acts,
+     * and none of its last two comes again, so they follow each other in a fixed order.
+     */
     @Test
-    void miscIdleIsPickedMostSoVariantsStayOccasional() {
-        // Lead, playtest 5: sniffair and look left/right played too often, so misc.idle is picked most.
+    void theActsComeByTheirWeights() {
         int[] idle = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
-        int[] counts = new int[AnimationChoice.IDLE.size()];
-        int samples = 10_000;
-        for (int i = 0; i < samples; i++) {
-            counts[AnimationChoice.IDLE.pick(idle, (i + 0.5D) / samples)]++;
+        IdleHabits habits =
+                new IdleHabits(
+                        new InclusiveRange<>(100, 200),
+                        Map.of("lookleft", 3, "lookright", 3, "yawn", 9));
+        Map<String, Integer> counts = new TreeMap<>();
+        Map<String, Integer> afterALook = new TreeMap<>();
+        for (int i = 0; i < 700; i++) {
+            double roll = (i + 0.5D) / 700;
+            int act = AnimationChoice.pickIdle(idle, habits, NO_ACT, NO_ACT, roll);
+            counts.merge(AnimationChoice.IDLE.name(act), 1, Integer::sum);
+            int next = AnimationChoice.pickIdle(idle, habits, idle[2], NO_ACT, roll);
+            afterALook.merge(AnimationChoice.IDLE.name(next), 1, Integer::sum);
         }
-        int main = counts[idle[0]];
-        assertEquals("misc.idle", AnimationChoice.IDLE.name(idle[0]));
-        assertTrue(AnimationChoice.MAIN_IDLE_WEIGHT > AnimationChoice.IDLE_VARIANT_WEIGHT);
-        for (int k = 1; k < idle.length; k++) {
-            assertTrue(main > counts[idle[k]], "misc.idle " + main + " vs " + AnimationChoice.IDLE.name(idle[k]) + " " + counts[idle[k]]);
-        }
-        assertTrue(main > samples / 2, "variants together are picked less than half the time: misc.idle " + main);
-        int total = AnimationChoice.MAIN_IDLE_WEIGHT + AnimationChoice.IDLE_VARIANT_WEIGHT * (idle.length - 1);
-        assertEquals(samples * AnimationChoice.MAIN_IDLE_WEIGHT / (double) total, main, 2D);
-    }
-
-    @Test
-    void anIdlePickWithNoMainIdleInTheFileKeepsItsWeight() {
-        // sniffair, lookleft and lookright, as in the Gallimimus file, but no misc.idle: 6 of 9 picks stand still.
-        int[] variants = {2, 4, 5};
-        int[] counts = new int[AnimationChoice.IDLE.size()];
-        for (int i = 0; i < 900; i++) {
-            counts[AnimationChoice.pickIdle(variants, (i + 0.5D) / 900)]++;
-        }
-        assertEquals(600, counts[AnimationChoice.MAIN_IDLE]);
-        assertEquals(100, counts[2]);
-        assertEquals(100, counts[4]);
-        assertEquals(100, counts[5]);
-        assertEquals(AnimationChoice.MAIN_IDLE, AnimationChoice.pickIdle(new int[0], 0.999D), "no idle at all");
-    }
-
-    @Test
-    void anIdlePickWithTheMainIdleIsTheWeightedPick() {
-        int[] idle = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
-        for (int i = 0; i < 1000; i++) {
-            assertEquals(AnimationChoice.IDLE.pick(idle, i / 1000D), AnimationChoice.pickIdle(idle, i / 1000D));
-        }
+        assertEquals(Map.of("lookleft", 300, "lookright", 300, "sniffair", 100), counts);
+        assertEquals(Map.of("lookright", 525, "sniffair", 175), afterALook);
     }
 
     @Test
@@ -175,23 +166,6 @@ class AnimationChoiceTest {
     }
 
     @Test
-    void idleChangesAfterFourToEightSeconds() {
-        assertEquals(80L, AnimationChoice.idleTicks(0D));
-        assertEquals(160L, AnimationChoice.idleTicks(0.999999D));
-    }
-
-    @Test
-    void idleRepicksWhenTheCycleFinishesOrTheTimeIsUp() {
-        long picked = 100L;
-        long change = 200L;
-        assertFalse(AnimationChoice.shouldRepickIdle(false, 150L, picked, change), "still looping, time not up");
-        assertTrue(AnimationChoice.shouldRepickIdle(false, 200L, picked, change), "time is up");
-        assertTrue(AnimationChoice.shouldRepickIdle(true, 150L, picked, change), "the cycle finished");
-        assertFalse(AnimationChoice.shouldRepickIdle(true, picked + AnimationChoice.IDLE_MIN_TICKS - 1, picked, change),
-                "a finished flag left over from the previous animation does not repick at once");
-    }
-
-    @Test
     void candidateLengthIsThatNameOnly() {
         Map<String, Double> gallimimus = Map.of("misc.idle", Double.NaN, "sniffair", 7.88D, "lookleft", 2.375D);
         int[] idle = AnimationChoice.IDLE.availableIndices(Map.of("misc.idle", 0, "sniffair", 0, "lookleft", 0)::containsKey);
@@ -199,36 +173,6 @@ class AnimationChoiceTest {
         assertEquals(158, AnimationChoice.IDLE.lengthTicks(gallimimus, idle[1]), "sniffair 7.88 s");
         assertEquals(48, AnimationChoice.IDLE.lengthTicks(gallimimus, idle[2]), "lookleft 2.375 s");
         assertEquals(AnimationChoice.LENGTH_NOT_DEFINED, AnimationChoice.IDLE.lengthTicks(Map.of(), idle[1]), "not in the file");
-    }
-
-    @Test
-    void anIdlePickPlaysAtLeastOneFullCycleBeforeTheTimerChangesIt() {
-        int transition = 5;
-        assertEquals(1000L + 158 + transition, AnimationChoice.idleChangeAt(1000L, 80L, 158, transition),
-                "sniffair (7.88 s) is no longer cut by an 80-tick timer");
-        assertEquals(1120L, AnimationChoice.idleChangeAt(1000L, 120L, 48, transition), "a short look keeps the timer");
-        assertEquals(1080L, AnimationChoice.idleChangeAt(1000L, 80L, AnimationChoice.LENGTH_UNKNOWN, transition),
-                "no length (misc.idle): the timer");
-        assertEquals(1080L, AnimationChoice.idleChangeAt(1000L, 80L, AnimationChoice.LENGTH_NOT_DEFINED, transition));
-    }
-
-    @Test
-    void anInterruptedIdlePickStartsItsTimerAgainWhenItPlaysAgain() {
-        // sniffair (158 ticks) is picked at tick 0 with an 80-tick timer. A walk stops it at tick 100; at tick 120 the
-        // animal stands again and the same pick plays again from its first frame.
-        int transition = 5;
-        long changeAt = AnimationChoice.idleChangeAt(0L, 80L, 158, transition);
-        assertTrue(AnimationChoice.idleTimerStarts(false, false), "the kept pick plays again from frame 0: its timer starts again");
-        long restartedAt = 120L;
-        long restartedChangeAt = AnimationChoice.idleChangeAt(restartedAt, 80L, 158, transition);
-        assertTrue(AnimationChoice.shouldRepickIdle(false, changeAt, 0L, changeAt),
-                "with the old timer the pick is cut 43 ticks after the restart");
-        assertFalse(AnimationChoice.shouldRepickIdle(false, restartedAt + 158 + transition - 1, restartedAt, restartedChangeAt),
-                "with the new timer one full cycle plays from the restart");
-        assertTrue(AnimationChoice.shouldRepickIdle(false, restartedAt + 158 + transition, restartedAt, restartedChangeAt));
-        assertFalse(AnimationChoice.idleTimerStarts(false, true), "a pick that plays on keeps its timer");
-        assertTrue(AnimationChoice.idleTimerStarts(true, false), "a new pick starts its timer");
-        assertTrue(AnimationChoice.idleTimerStarts(true, true), "a new pick of the same idle after a finished cycle too");
     }
 
     @Test
@@ -269,14 +213,23 @@ class AnimationChoiceTest {
     @Test
     void aClipThatCutsABlendTakesAsLongAsThatBlend() {
         assertEquals(
-                10, AnimationChoice.blendTicks(AnimationChoice.IDLE, AnimationChoice.IDLE, 10));
-        assertEquals(10, AnimationChoice.blendTicks(null, AnimationChoice.WALK, 10));
-        assertEquals(5, AnimationChoice.blendTicks(AnimationChoice.IDLE, AnimationChoice.IDLE, 2));
-        assertEquals(10, AnimationChoice.blendTicks(AnimationChoice.IDLE, AnimationChoice.EAT, 5));
-        assertEquals(
-                2, AnimationChoice.blendTicks(AnimationChoice.DRINK, AnimationChoice.FLINCH, 10));
-        assertEquals(
-                5, AnimationChoice.blendTicks(AnimationChoice.EAT, AnimationChoice.STARTLED, 10));
+                10, AnimationChoice.blendTicks(IDLE_ENTRY, AnimationChoice.IDLE, 10));
+        assertEquals(10, AnimationChoice.blendTicks(0, AnimationChoice.WALK, 10));
+        assertEquals(5, AnimationChoice.blendTicks(IDLE_ENTRY, AnimationChoice.IDLE, 2));
+        assertEquals(10, AnimationChoice.blendTicks(IDLE_ENTRY, AnimationChoice.EAT, 5));
+        assertEquals(2, AnimationChoice.blendTicks(10, AnimationChoice.FLINCH, 10));
+        assertEquals(5, AnimationChoice.blendTicks(10, AnimationChoice.STARTLED, 10));
+    }
+
+    /** Only the sniff at the ground takes the head as far down as a drink does. */
+    @Test
+    void theSniffAtTheGroundHasTheEntryOfADrink() {
+        for (int act = 0; act < AnimationChoice.IDLE.size(); act++) {
+            String name = AnimationChoice.IDLE.name(act);
+            int expected = name.equals("sniffground") ? 10 : IDLE_ENTRY;
+            assertEquals(expected, AnimationChoice.IDLE.entryTicks(act), name);
+        }
+        assertEquals(10, AnimationChoice.DRINK.entryTicks(0));
     }
 
     @Test
@@ -286,9 +239,10 @@ class AnimationChoiceTest {
     }
     @Test
     void theIdlePlaysOnlyTheMainIdleWhileTheHerdTravels() {
-        // P13b item 1 (ruling 3b): no idle variants while the herd is on a journey, pauses included.
+        // P13b item 1 (ruling 3b): no idle acts while the herd is on a journey, pauses included.
         assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, true, false));
-        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, false), "grazing: the variants play as before");
+        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, false),
+                "grazing: the acts play as before");
         assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, true, false), "an eat that falls back to the idle, on a journey");
         assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.DRINK, false, false), "a drink fallback while grazing keeps the variants");
     }

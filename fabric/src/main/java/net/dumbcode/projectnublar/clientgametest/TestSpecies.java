@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
@@ -72,6 +73,16 @@ final class TestSpecies {
     }
 
     private static SpeciesProjection withSkins(SpeciesProjection species, SkinData skins) {
+        return with(species, skins, species.idle());
+    }
+
+    /** Returns a projection whose standing animals act in another way. */
+    static SpeciesProjection withIdle(SpeciesProjection species, IdleHabits idle) {
+        return with(species, species.skins(), idle);
+    }
+
+    private static SpeciesProjection with(
+            SpeciesProjection species, SkinData skins, IdleHabits idle) {
         return new SpeciesProjection(
                 species.entityType(),
                 species.baseHeightBlocks(),
@@ -86,7 +97,8 @@ final class TestSpecies {
                 species.adultMassKg(),
                 species.eggScale(),
                 skins,
-                species.genderSizeWeights());
+                species.genderSizeWeights(),
+                idle);
     }
 
     /**

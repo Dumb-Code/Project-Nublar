@@ -203,7 +203,14 @@
     "_cornered_defence": "Optional. Default false. True only in the file of the Gallimimus: true in the file of another species stops that file.",
     "cornered_defence": false,
     "_lead_snap_distance": "Optional. 4 to 32, default 12. The distance at which a lead snaps, in blocks.",
-    "lead_snap_distance": 12
+    "lead_snap_distance": 12,
+    "_idle": "Optional. How the animal spends its time while it stands: it is calm, does one act, and is calm again. Default: calm for 240 to 440 ticks, and each act as often as the others.",
+    "idle": {
+      "_calm_ticks": "Required. 0 to 600, in ticks: the least and the most time before an act.",
+      "calm_ticks": [240, 440],
+      "_acts": "Optional. Whole numbers, 0 to 100: how often an act comes against the others, by the name of its clip. An act that is not here has 1. With 0 it never comes. At most 24 names, each at most 32 bytes.",
+      "acts": {"sniffair": 3, "sniffground": 3, "yawn": 0}
+    }
   },
 
   "_movement": "Optional. The gaits, the turns, the steps and jumps, and what the animal does at leaves and logs.",

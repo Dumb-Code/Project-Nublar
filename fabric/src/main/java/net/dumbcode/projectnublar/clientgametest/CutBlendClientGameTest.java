@@ -7,18 +7,21 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.geckolib.animation.state.AnimationTimeline;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.clientgametest.DrawnPoses.Frame;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
-import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -26,12 +29,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -69,6 +71,15 @@ public final class CutBlendClientGameTest implements FabricClientGameTest {
 
     private static final String WALK = "move.walk";
     private static final String SNIFF = "sniffground";
+
+    /** An animal that does nothing but sniff at the ground while it stands. */
+    private static final IdleHabits ONLY_SNIFFS =
+            new IdleHabits(
+                    new InclusiveRange<>(0, 0),
+                    IntStream.range(0, AnimationChoice.IDLE.size())
+                            .mapToObj(AnimationChoice.IDLE::name)
+                            .filter(name -> !name.equals(SNIFF))
+                            .collect(Collectors.toMap(name -> name, _ -> 0)));
 
     /** GeckoLib's name for the empty clip of a blend to rest. */
     private static final String REST_BLEND = "internal.wait";
@@ -123,8 +134,6 @@ public final class CutBlendClientGameTest implements FabricClientGameTest {
                         EntityInit.TYRANNOSAURUS_REX.get(),
                         "the rise from a rest",
                         CutBlendClientGameTest::riseFromARest);
-            } finally {
-                context.runOnClient(_ -> ClientTickWatch.set(null));
             }
             scene.saveNotes("f115_cut_blend_notes");
         }
@@ -209,15 +218,24 @@ public final class CutBlendClientGameTest implements FabricClientGameTest {
 
     /**
      * The order to walk comes before the sniff begins, because an animal needs some ticks to set
-     * off. So a hit goes first, and the sniff begins when that is over. A try whose walk comes too
-     * early or too late moves the order for the next one.
+     * off. So a hit goes first, and the sniff begins a frame after that is over ({@link
+     * #ONLY_SNIFFS}). A try whose walk comes too early or too late moves the order for the next
+     * one.
      */
     private static void walkInASniff(
             AnimalScene scene, String name, EntityType<? extends Dinosaur> type, int x) {
         int orderTicks = FIRST_ORDER_TICKS;
         List<String> tries = new ArrayList<>();
-        scene.context.runOnClient(_ -> ClientTickWatch.set(CutBlendClientGameTest::pickTheSniff));
-        try {
+        Body body =
+                Arrays.stream(Body.values())
+                        .filter(one -> one.type() == type)
+                        .findFirst()
+                        .orElseThrow();
+        try (Restore _ =
+                TestSpecies.change(
+                        scene.context,
+                        body,
+                        species -> TestSpecies.withIdle(species, ONLY_SNIFFS))) {
             for (int i = 0; i < TRIES; i++) {
                 List<Frame> frames = hitThenWalk(scene, type, x, orderTicks);
                 int free =
@@ -239,8 +257,6 @@ public final class CutBlendClientGameTest implements FabricClientGameTest {
                 tries.add("%d: %.1f ticks after it, %s".formatted(orderTicks, late, clips(frames)));
                 orderTicks = Math.max(0, orderTicks + (int) Math.round(WALK_AFTER_TICKS - late));
             }
-        } finally {
-            scene.context.runOnClient(_ -> ClientTickWatch.set(null));
         }
         throw new IllegalStateException("No walk began in the blend into the sniff: " + tries);
     }
@@ -372,35 +388,6 @@ public final class CutBlendClientGameTest implements FabricClientGameTest {
                 animal.hurtServer(
                         (ServerLevel) animal.level(), animal.damageSources().generic(), 1);
         require(isHurt, "The hit did not count");
-    }
-
-    /**
-     * Gives the random numbers of each animal on the client such a start in each tick that a new
-     * idle is the sniff: by chance it comes about once in two minutes.
-     */
-    private static void pickTheSniff(Minecraft client) {
-        if (client.level == null) {
-            return;
-        }
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (entity instanceof Dinosaur animal) {
-                animal.getRandom().setSeed(seedOfTheSniff(animal));
-            }
-        }
-    }
-
-    private static long seedOfTheSniff(Dinosaur animal) {
-        int[] idles =
-                DinoAnimationAvailability.available(animal.drawnModel(), AnimationChoice.IDLE);
-        for (int i = 0; i < 10_000; i++) {
-            // Seeds next to each other give nearly the same first number.
-            long seed = RandomSupport.mixStafford13(i);
-            double roll = RandomSource.create(seed).nextDouble();
-            if (AnimationChoice.IDLE.name(AnimationChoice.pickIdle(idles, roll)).equals(SNIFF)) {
-                return seed;
-            }
-        }
-        throw new IllegalStateException(animal.drawnModel() + " has no " + SNIFF);
     }
 
     // The view.

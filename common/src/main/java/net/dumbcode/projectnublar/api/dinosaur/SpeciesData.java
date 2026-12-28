@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.util.WholeNumber;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -161,8 +162,8 @@ public record SpeciesData(
      * an object, or each entry of a list. A record inside a nested record adds its own key to the
      * path, with no list index ({@code look.palettes.offset}). The one list of nested records:
      * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
-     * {@code fossil.biomes} and {@code diet.prey_preferences} are not records, so they are not in
-     * it. Its iteration order is unspecified.
+     * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are not
+     * records, so they are not in it. Its iteration order is unspecified.
      */
     static final Map<String, MapCodec<?>> NESTED_CODECS = Map.ofEntries(
             Map.entry(GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC),
@@ -173,6 +174,7 @@ public record SpeciesData(
             Map.entry(GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY + ".idle", IdleHabits.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants", Variant.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants.model", SkinModel.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants.overrides", SkinProfile.Overrides.MAP_CODEC),
@@ -223,7 +225,7 @@ public record SpeciesData(
                     new YoungSizeRatios(0.08, 0.32), Optional.empty()),
             new Behaviour(ActivityWindow.DIURNAL, List.of(), List.of(), 3000, 50, FleeOrStand.FLEES,
                     5, 1, 1, Optional.empty(), 10, Optional.empty(), Optional.empty(),
-                    Optional.empty(), Senses.DEFAULT),
+                    Optional.empty(), Senses.DEFAULT, IdleHabits.DEFAULT),
             new Diet(Constants.modLoc("none"), Map.of(), List.of(), List.of()),
             new Fossil("cretaceous", Optional.empty(), Optional.empty(), Map.of(), Optional.empty(),
                     Optional.empty()),
@@ -688,6 +690,8 @@ public record SpeciesData(
      * @param viewConeDegrees       {@code view_cone_degrees}
      * @param attackReach           {@code attack_reach}: in blocks, for the hit tick
      * @param senses                the keys of {@link Senses}, flat in this block
+     * @param idle                  {@code idle}: how the animal spends its time while it stands;
+     *                              {@link IdleHabits#DEFAULT} when the key is absent
      */
     public record Behaviour(
             ActivityWindow activityWindow,
@@ -704,7 +708,8 @@ public record SpeciesData(
             Optional<Double> followRange,
             Optional<Double> viewConeDegrees,
             Optional<Double> attackReach,
-            Senses senses) {
+            Senses senses,
+            IdleHabits idle) {
         /** The keys of the {@code behaviour} block. */
         public static final MapCodec<Behaviour> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -737,7 +742,9 @@ public record SpeciesData(
                                 .forGetter(Behaviour::viewConeDegrees),
                         Codec.DOUBLE.optionalFieldOf("attack_reach")
                                 .forGetter(Behaviour::attackReach),
-                        Senses.MAP_CODEC.forGetter(Behaviour::senses)
+                        Senses.MAP_CODEC.forGetter(Behaviour::senses),
+                        IdleHabits.CODEC.optionalFieldOf("idle", IdleHabits.DEFAULT)
+                                .forGetter(Behaviour::idle)
                 ).apply(instance, Behaviour::new));
 
         /** The {@code behaviour} block as a JSON object. */
@@ -755,6 +762,7 @@ public record SpeciesData(
             Objects.requireNonNull(viewConeDegrees, "viewConeDegrees");
             Objects.requireNonNull(attackReach, "attackReach");
             Objects.requireNonNull(senses, "senses");
+            Objects.requireNonNull(idle, "idle");
         }
     }
 

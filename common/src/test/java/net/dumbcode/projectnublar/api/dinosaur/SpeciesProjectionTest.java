@@ -8,15 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -29,6 +33,11 @@ import org.junit.jupiter.api.Test;
 class SpeciesProjectionTest {
     private static final Identifier REX = Identifier.fromNamespaceAndPath("projectnublar", "rex");
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
+
+    /**
+     * The idle habits of {@link #wireBytes}: 3 for the calm time, 1 for the count, 10 for an act.
+     */
+    private static final int IDLE_BYTES = 14;
 
     @BeforeAll
     static void bootstrap() {
@@ -205,8 +214,8 @@ class SpeciesProjectionTest {
     void sizeWeightsThatNoSpeciesFileMayHaveAreRefused() {
         for (double weight : new double[] {0, -1, 1_000, Double.NaN, Double.POSITIVE_INFINITY}) {
             ByteBuf buf = wireBytes(1);
-            // The weight of the female is the last double.
-            buf.setDouble(buf.writerIndex() - Double.BYTES, weight);
+            // The weight of the female is the last double, before the idle habits.
+            buf.setDouble(buf.writerIndex() - IDLE_BYTES - Double.BYTES, weight);
 
             DecoderException refused =
                     assertThrows(
@@ -301,6 +310,12 @@ class SpeciesProjectionTest {
 
     /** The wire form of a projection with {@code count} medians, written by hand. */
     private static ByteBuf wireBytes(int count) {
+        ByteBuf buf = wireBytesWithNoIdle(count);
+        writeIdle(buf, 120, 240, Map.of("lookleft", 3));
+        return buf;
+    }
+
+    private static ByteBuf wireBytesWithNoIdle(int count) {
         ByteBuf buf = Unpooled.buffer();
         Identifier.STREAM_CODEC.encode(buf, REX);
         buf.writeFloat(4.0F);
@@ -325,6 +340,59 @@ class SpeciesProjectionTest {
         // The size weights of the male and of the female.
         buf.writeBoolean(true).writeDouble(1).writeDouble(1.1);
         return buf;
+    }
+
+    private static void writeIdle(ByteBuf buf, int least, int most, Map<String, Integer> acts) {
+        ByteBufCodecs.VAR_INT.encode(buf, least);
+        ByteBufCodecs.VAR_INT.encode(buf, most);
+        ByteBufCodecs.VAR_INT.encode(buf, acts.size());
+        acts.forEach((name, weight) -> {
+            ByteBufCodecs.STRING_UTF8.encode(buf, name);
+            ByteBufCodecs.VAR_INT.encode(buf, weight);
+        });
+    }
+
+    /** A client picks the acts of a standing animal by the numbers of the server. */
+    @Test
+    void theIdleHabitsReadBackAsWritten() {
+        IdleHabits read = SpeciesProjection.STREAM_CODEC.decode(wireBytes(1)).idle();
+
+        assertEquals(new IdleHabits(new InclusiveRange<>(120, 240), Map.of("lookleft", 3)), read);
+        ByteBuf buf = Unpooled.buffer();
+        IdleHabits.STREAM_CODEC.encode(buf, read);
+        assertEquals(IDLE_BYTES, buf.readableBytes());
+        assertEquals(read, IdleHabits.STREAM_CODEC.decode(buf));
+    }
+
+    /** A server never loads such habits: its file check has the same bounds. */
+    @Test
+    void idleHabitsThatNoSpeciesFileMayHaveAreRefused() {
+        assertIdleRefused(120, 601, Map.of(), "behaviour.idle.calm_ticks");
+        assertIdleRefused(-1, 240, Map.of(), "behaviour.idle.calm_ticks");
+        assertIdleRefused(240, 120, Map.of(), "240 to 120");
+        assertIdleRefused(120, 240, Map.of("yawn", -1), "behaviour.idle.acts.yawn");
+        assertIdleRefused(120, 240, Map.of("a".repeat(33), 2), "at most 32");
+        Map<String, Integer> many = new HashMap<>();
+        for (int act = 0; act < 25; act++) {
+            many.put("act" + act, 2);
+        }
+        assertIdleRefused(120, 240, many, "25");
+        IdleHabits tooMany = new IdleHabits(new InclusiveRange<>(120, 240), many);
+        assertThrows(
+                EncoderException.class,
+                () -> IdleHabits.STREAM_CODEC.encode(Unpooled.buffer(), tooMany));
+    }
+
+    private static void assertIdleRefused(
+            int least, int most, Map<String, Integer> acts, String reason) {
+        ByteBuf buf = wireBytesWithNoIdle(1);
+        writeIdle(buf, least, most, acts);
+        DecoderException refused =
+                assertThrows(
+                        DecoderException.class,
+                        () -> SpeciesProjection.STREAM_CODEC.decode(buf),
+                        reason);
+        assertTrue(refused.getMessage().contains(reason), refused.getMessage());
     }
 
     private static List<SpeciesProjection.LayerMedian> medians(int count) {

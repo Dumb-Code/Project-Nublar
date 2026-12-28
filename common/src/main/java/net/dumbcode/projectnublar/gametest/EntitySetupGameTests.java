@@ -129,7 +129,8 @@ public final class EntitySetupGameTests {
                         old.followRange(),
                         old.viewConeDegrees(),
                         old.attackReach(),
-                        old.senses());
+                        old.senses(),
+                        old.idle());
         return new SpeciesData(
                 data.entityType(),
                 data.clade(),

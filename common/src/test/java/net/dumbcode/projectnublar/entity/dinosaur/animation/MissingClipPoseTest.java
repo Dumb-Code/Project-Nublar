@@ -35,6 +35,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
@@ -127,7 +128,8 @@ class MissingClipPoseTest {
         Animal raptor = new Animal(RAPTOR, "hips");
         raptor.play(_ -> idleNamed("sniffair"), 90);
 
-        raptor.frameAfterAGap(clips -> clips.idle(false, raptor.ticks(), 5, this.random));
+        raptor.frameAfterAGap(
+                clips -> clips.idle(raptor.ticks(), 5, IdleHabits.DEFAULT, this.random));
         raptor.frameAfterAGap(clips -> clips.rest(false));
 
         assertEquals(-19, raptor.height(), DELTA, "the first frame");
@@ -149,12 +151,12 @@ class MissingClipPoseTest {
         assertTrue(Math.abs(sniffing) > 0.5, "the body does not move in the sniff: " + sniffing);
 
         for (int frame = 0; frame < BLEND_FRAMES; frame++) {
-            raptor.frame(clips -> clips.mainIdle(raptor.ticks(), this.random));
+            raptor.frame(ModelClips::mainIdle);
             double expected = sniffing * (1 - frame / (double) BLEND_FRAMES);
             assertEquals(expected, raptor.pitch(), DELTA, "frame " + frame + " of the blend");
         }
         for (int frame = 0; frame < 1000; frame++) {
-            raptor.frame(clips -> clips.mainIdle(raptor.ticks(), this.random));
+            raptor.frame(ModelClips::mainIdle);
             assertEquals(0, raptor.pitch(), DELTA, "frame " + frame + " of the stand");
         }
         assertFalse(raptor.controller.isAnimatingBones(), "a clip plays");
@@ -189,11 +191,11 @@ class MissingClipPoseTest {
         raptor.play(clips -> clips.rest(true), 100);
 
         for (int frame = 0; frame < BLEND_FRAMES; frame++) {
-            raptor.frame(clips -> clips.mainIdle(raptor.ticks(), this.random));
+            raptor.frame(ModelClips::mainIdle);
             double expected = -19 * (1 - frame / (double) BLEND_FRAMES);
             assertEquals(expected, raptor.height(), DELTA, "frame " + frame + " of the rise");
         }
-        raptor.play(clips -> clips.mainIdle(raptor.ticks(), this.random), 10);
+        raptor.play(ModelClips::mainIdle, 10);
         assertEquals(0, raptor.height(), DELTA, "the raptor does not stand");
     }
 
@@ -265,7 +267,7 @@ class MissingClipPoseTest {
         }
 
         private int[] available(AnimationChoice choice) {
-            return choice.availableIndices(name -> this.file.getAnimation(name) != null);
+            return DinoAnimationAvailability.inFile(this.file, choice);
         }
 
         private void play(Function<ModelClips, RawAnimation> state, int frames) {

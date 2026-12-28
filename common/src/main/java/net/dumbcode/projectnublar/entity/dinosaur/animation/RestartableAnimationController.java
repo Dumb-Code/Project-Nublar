@@ -279,7 +279,8 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         if (isBlend(this.shownFrame) && (previous != REST_BLEND || blendsFromFadingPose())) {
             this.transitionFromPoint = poseOf(this.shownFrame);
         }
-        // A clip that moves no bone shows nothing: the main idle of a Triceratops.
+        // A clip that moves no bone shows nothing. The mod asks for none: an empty clip counts as
+        // missing (DinoAnimationAvailability).
         if (this.transitionFromPoint != null && this.shownFrame != null) {
             // GeckoLib blends from the clip that played here. The empty clip of a blend to rest
             // needs no rest keys: GeckoLib fades every bone it lacks.

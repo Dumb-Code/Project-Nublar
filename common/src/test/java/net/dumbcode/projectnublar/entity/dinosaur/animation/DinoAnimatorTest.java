@@ -59,6 +59,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -274,11 +275,14 @@ class DinoAnimatorTest {
     }
 
     private static Animation clipWithEvents(String name) {
+        BoneAnimation bone =
+                new BoneAnimation(
+                        "hips", KeyframeStack.EMPTY, KeyframeStack.EMPTY, KeyframeStack.EMPTY);
         return Animation.create(
                 name,
                 0.5,
                 LoopType.LOOP,
-                new BoneAnimation[0],
+                new BoneAnimation[] {bone},
                 new Animation.KeyframeMarkers(
                         new SoundKeyframeData[] {
                             new SoundKeyframeData(0.1, "left step", null),
@@ -339,9 +343,13 @@ class DinoAnimatorTest {
         assertEquals(10, blendTicksInto(Dinosaur.IS_DRINKING_STATE, true), DELTA);
     }
 
-    /** The blend is that of the state before, not of the last far pose. */
+    /**
+     * The first calm time after a drink still has the blend of the drink. Then the animal blends
+     * into and out of a sniff at the ground over 10 ticks, and into and out of each other act over
+     * 5.
+     */
     @Test
-    void oneIdleBlendsIntoTheNextOverFiveTicks() throws IOException {
+    void eachActHasTheBlendOfItsPose() throws IOException {
         load(FEMALE);
         this.animal.model = FEMALE;
         this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
@@ -349,13 +357,89 @@ class DinoAnimatorTest {
         stand(20);
         blendTicksInto(Dinosaur.IS_DRINKING_STATE, false);
 
-        AnimationTimeline first = this.body.getTimeline();
-        for (int tick = 0; tick < 2_000 && this.body.getTimeline() == first; tick++) {
+        Set<String> acts = new HashSet<>();
+        String before = nameOfClip(this.body);
+        assertEquals("misc.idle", before);
+        AnimationTimeline clip = this.body.getTimeline();
+        for (int tick = 0; tick < 20_000; tick++) {
+            this.animal.tickCount++;
+            this.age += 2D / 3;
+            drawFrame();
+            if (this.body.getTimeline() == clip) {
+                continue;
+            }
+            clip = this.body.getTimeline();
+            String now = nameOfClip(this.body);
+            assertTrue(before.equals("misc.idle") != now.equals("misc.idle"), before + " " + now);
+            boolean isFar = before.equals("sniffground") || now.equals("sniffground");
+            assertEquals(isFar ? 10 : 5, ticksOfBlend(), DELTA, before + " to " + now);
+            acts.add(now);
+            before = now;
+        }
+        assertTrue(acts.contains("sniffground"), "the control: " + acts);
+        assertTrue(acts.size() > 5, acts.toString());
+    }
+
+    /** A call that comes while the head is on the ground has 10 ticks, as after a drink. */
+    @Test
+    void aStateAfterASniffAtTheGroundHasTheLongerBlend() throws IOException {
+        load(FEMALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(1);
+        for (int tick = 0; !nameOfClip(this.body).equals("sniffground"); tick++) {
+            assertTrue(tick < 50_000, "it never sniffs at the ground");
             stand(1);
         }
+        stand(30);
+        assertEquals("sniffground", nameOfClip(this.body));
+        assertEquals(10, blendTicksInto(Dinosaur.IS_ROARING_STATE, true), DELTA);
+    }
 
-        assertNotSame(first, this.body.getTimeline(), "the idle never changes");
-        assertEquals(5, ticksOfBlend(), DELTA);
+    /** Each animal in view would act in the frame in which the player looks at them again. */
+    @Test
+    void anAnimalThatComesBackIntoViewIsCalmFirst() throws IOException {
+        load(FEMALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(20);
+        assertEquals("misc.idle", nameOfClip(this.body));
+        tickOutOfView(2_000);
+
+        drawFrameAfterAGap();
+        for (int tick = 0; tick < IdleHabits.DEFAULT.calmTicks().minInclusive(); tick++) {
+            assertEquals("misc.idle", nameOfClip(this.body), "tick " + tick);
+            stand(1);
+        }
+    }
+
+    /** The next act comes in the same tick, whether the player looks away for a moment or not. */
+    @Test
+    void aShortLookAwayDoesNotPutOffTheNextAct() throws IOException {
+        BakedAnimations file = MissingClipPoseTest.load(FEMALE.getPath());
+        for (int seed = 0; seed < 10; seed++) {
+            int inView = ticksUntilAnAct(file, seed, false);
+            assertEquals(inView, ticksUntilAnAct(file, seed, true), "seed " + seed);
+        }
+    }
+
+    /** All looks away are over before the shortest calm time is. */
+    private static int ticksUntilAnAct(BakedAnimations file, int seed, boolean looksAway) {
+        DinoAnimatorTest scene = awake(FEMALE.getPath(), file);
+        scene.animal.getRandom().setSeed(seed);
+        for (int look = 0; look < 4; look++) {
+            scene.stand(40);
+            if (looksAway) {
+                scene.tickOutOfView(10);
+                scene.drawFrameAfterAGap();
+            } else {
+                scene.stand(10);
+            }
+        }
+        while (nameOfClip(scene.body).equals("misc.idle")) {
+            scene.stand(1);
+        }
+        return scene.animal.tickCount;
     }
 
     /** The server lets the body lie as long as the death clip and 5 ticks for its blend. */
@@ -611,8 +695,8 @@ class DinoAnimatorTest {
     /**
      * An animal some ticks after the first frame in which its walk no longer plays.
      *
-     * @param isOnJourney whether it plays its main idle alone. That of a Triceratops moves no bone,
-     *     and the Sorna Velociraptor has none
+     * @param isOnJourney whether it plays its main idle alone. The Triceratops and the Sorna
+     *     Velociraptor have none
      */
     private static DinoAnimatorTest soonAfterAWalk(
             String name, BakedAnimations file, int ticks, boolean isOnJourney) {
@@ -647,8 +731,8 @@ class DinoAnimatorTest {
     private static final double MOST_DEGREES_IN_A_STOP = 12;
 
     /**
-     * An animal stops into an idle that plays once, and another idle follows. GeckoLib would draw
-     * the pose of the old walk once more in the frame after the end of the first idle.
+     * An animal does an act that plays once, and it is calm again. GeckoLib would draw the pose
+     * from which the act blended in once more in the frame after its end.
      */
     @ParameterizedTest
     @ValueSource(
@@ -669,18 +753,27 @@ class DinoAnimatorTest {
             }
         }
         assertFalse(notSeen.isEmpty(), name);
-        for (int roll = 0; !notSeen.isEmpty(); roll++) {
-            assertTrue(roll < 1_000, name + " never plays " + notSeen);
-            DinoAnimatorTest scene = awake(name, file);
-            for (int i = 0; i < roll; i++) {
-                scene.animal.getRandom().nextDouble();
-            }
-            scene.walkAndStop(20);
+        DinoAnimatorTest scene = awake(name, file);
+        scene.firstFrameOfATick(0);
+        for (int idles = 0; !notSeen.isEmpty(); idles++) {
+            assertTrue(idles < 1_000, name + " never plays " + notSeen);
+            scene.standUntilTheNextIdle();
             String idle = nameOfClip(scene.body);
             if (notSeen.remove(idle)) {
                 scene.assertNoTwitchUntilTheNextIdle(name + ", " + idle);
             }
         }
+    }
+
+    /** Draws the frames up to the first one of another idle. */
+    private void standUntilTheNextIdle() {
+        AnimationTimeline idle = this.body.getTimeline();
+        do {
+            for (int frame = 1; frame < FRAMES_PER_TICK; frame++) {
+                drawFrame();
+            }
+            firstFrameOfATick(0);
+        } while (this.body.getTimeline() == idle);
     }
 
     /** Walks for some ticks, and draws the first frame in which the walk no longer plays. */
@@ -820,34 +913,22 @@ class DinoAnimatorTest {
     }
 
     /**
-     * An animal with no clip to get up goes into its main idle. When another idle began in the tick
-     * before, the main one cuts it and still has the 10 ticks out of the rest.
+     * An animal with no clip to get up goes into its main idle. That one began in the tick before,
+     * when the rest ended, and goes on.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"velociraptor", "velociraptor_sorna", "gallimimus"})
+    @ValueSource(strings = {"velociraptor", "velociraptor_sorna", "gallimimus", "triceratops"})
     void anAnimalWithNoClipToGetUpRisesInOneSmoothBlend(String name) throws IOException {
-        BakedAnimations file = MissingClipPoseTest.load(name);
-        DinoAnimatorTest scene;
-        int roll = 0;
-        do {
-            scene = awake(name, file);
-            for (int i = 0; i < roll; i++) {
-                scene.animal.getRandom().nextDouble();
-            }
-            scene.lieDown();
-            scene.animal.setState(Dinosaur.IS_RESTING_STATE, false);
-            scene.stand(1);
-            roll++;
-            assertTrue(roll < 100, "it never picks another idle");
-        } while (nameOfClip(scene.body).equals("misc.idle") || scene.playsNothing());
-
-        AnimationTimeline cut = scene.body.getTimeline();
-        Map<String, BoneSnapshot> last = scene.shown();
-        scene.animal.setState(Dinosaur.IS_RISING_STATE, true);
+        DinoAnimatorTest scene = awake(name, MissingClipPoseTest.load(name));
+        Map<String, BoneSnapshot> last = scene.lieDown();
+        scene.animal.setState(Dinosaur.IS_RESTING_STATE, false);
         scene.firstFrameOfATick(0);
-        assertNotSame(cut, scene.body.getTimeline(), "the main idle does not begin");
-        assertEquals(10, scene.ticksOfBlend(), DELTA);
         assertSamePose(last, scene.shown(), name);
+        assertTrue(scene.playsNothing() || nameOfClip(scene.body).equals("misc.idle"), name);
+        assertEquals(10, scene.ticksOfBlend(), DELTA);
+        AnimationTimeline rise = scene.body.getTimeline();
+
+        scene.animal.setState(Dinosaur.IS_RISING_STATE, true);
         for (int tick = 1; tick <= 12; tick++) {
             scene.drawFrame();
             scene.drawFrame();
@@ -860,6 +941,9 @@ class DinoAnimatorTest {
                         name + " tick " + tick + ": " + bone + " turns " + degrees);
             }
             last = now;
+            if (tick < 10) {
+                assertSame(rise, scene.body.getTimeline(), name + " starts again in tick " + tick);
+            }
         }
     }
 
@@ -905,7 +989,7 @@ class DinoAnimatorTest {
         @Override
         public int[] available(Identifier model, AnimationChoice choice) {
             BakedAnimations file = loaded(model);
-            return choice.availableIndices(name -> file.getAnimation(name) != null);
+            return DinoAnimationAvailability.inFile(file, choice);
         }
 
         @Override
@@ -1865,7 +1949,7 @@ class DinoAnimatorTest {
             DinoAnimator.Action action = observeActions();
             return action == null
                     ? DinoAnimator.stopController(state)
-                    : action.play(state, movement, gait, null);
+                    : action.play(state, movement, gait, 0);
         }
 
         private PlayState move(AnimationTest<Scene> state) {

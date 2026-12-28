@@ -487,13 +487,18 @@ class SpeciesValidationTest {
                 SpeciesValidation.unknownKeys(json));
     }
 
-    /** {@code fossil.biomes} and {@code diet.prey_preferences} are maps: their keys are data. */
+    /**
+     * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are
+     * maps: their keys are data.
+     */
     @Test
     void theFreeFormMapsTakeAnyKey() {
         JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
         json.getAsJsonObject("fossil").getAsJsonObject("biomes").addProperty("swamp", 5);
         json.getAsJsonObject("diet").getAsJsonObject("prey_preferences")
                 .addProperty("sauropoda", 0.2);
+        json.getAsJsonObject("behaviour").getAsJsonObject("idle").getAsJsonObject("acts")
+                .addProperty("my_own_clip", 2);
 
         assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
     }

@@ -4,6 +4,7 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.resources.Identifier;
@@ -38,6 +39,12 @@ final class ModelClips {
      * it: it does not stand up to lie down again.
      */
     static final RawAnimation LYING = heldLieDown();
+
+    /**
+     * The least ticks of an act that holds its last frame (guess): some looks turn the head in half
+     * a second, and the head must stay there for a while.
+     */
+    static final int LEAST_HOLD_TICKS = 40;
 
     /** The loaded files of the game. */
     private static final Files LOADED =
@@ -78,17 +85,17 @@ final class ModelClips {
     /** What the main controller was last asked to play; null after it stopped. */
     private @Nullable RawAnimation playing;
 
-    /** Plays from its start even if it plays already (a new attack, a repeated idle). */
+    /** Plays from its start even if it plays already: a new attack. */
     private @Nullable RawAnimation restartTarget;
 
-    private @Nullable RawAnimation idlePick;
-    private long idlePickedAt;
-    private long idleChangeAt;
+    /** When the animal is calm while it stands, and when it acts. */
+    private final IdleRhythm idleRhythm = new IdleRhythm();
 
-    /** The pick's timer roll and cycle length, kept for a restart after an interruption. */
-    private long idleTimerTicks;
+    /** How long each idle plays as an act, by its index, without the blend into it. */
+    private final int[] actTicks;
 
-    private int idleCycleTicks;
+    /** The last answer of {@link #idle} or {@link #mainIdle}; null before the first. */
+    private @Nullable RawAnimation idle;
 
     private ModelClips(
             Identifier model, Identifier species, Files files, @Nullable BakedAnimations file) {
@@ -97,6 +104,10 @@ final class ModelClips {
         this.file = file;
         this.walkCycleTicks = this.lengthTicks(AnimationChoice.WALK);
         this.runCycleTicks = this.lengthTicks(AnimationChoice.RUN);
+        this.actTicks = new int[AnimationChoice.IDLE.size()];
+        for (int act = 0; act < this.actTicks.length; act++) {
+            this.actTicks[act] = this.ticksOfAct(act);
+        }
         MovementGait.Strides measured = MovementGait.strides(model.getPath());
         this.strides =
                 measured == MovementGait.Strides.NOT_MEASURED
@@ -175,6 +186,15 @@ final class ModelClips {
         return clip == null
                 ? AnimationChoice.LENGTH_NOT_DEFINED
                 : AnimationChoice.ticks(clip.length());
+    }
+
+    /** One whole cycle of an idle, or at least {@link #LEAST_HOLD_TICKS} of one that holds. */
+    private int ticksOfAct(int act) {
+        int ticks = this.lengthTicks(AnimationChoice.IDLE, act);
+        Animation clip =
+                this.file == null ? null : this.file.getAnimation(AnimationChoice.IDLE.name(act));
+        boolean holds = clip != null && clip.loopType() == LoopType.HOLD_ON_LAST_FRAME;
+        return holds ? Math.max(ticks, LEAST_HOLD_TICKS) : ticks;
     }
 
     // The legs.
@@ -345,79 +365,62 @@ final class ModelClips {
         this.playing = null;
     }
 
-    /** Whether the main controller was last asked for the clip of the idle pick. */
-    boolean playsIdlePick() {
-        return this.playing != null && this.playing != STAND_STILL && this.playing == this.idlePick;
-    }
-
     /**
-     * Returns the standing idle to play now: a weighted pick of the file's idles, changed after a
-     * finished cycle or after 4-8 s, but not before one full cycle of the pick played ({@link
-     * AnimationChoice#idleChangeAt}). A pick that plays again after an interruption starts from its
-     * first frame, so its timer starts again ({@link AnimationChoice#idleTimerStarts}). With no
-     * main idle in the file, {@link #STAND_STILL} takes its place, its weight and its timer.
-     *
-     * @param finished whether the cycle of the pick has ended ({@link #playsIdlePick})
-     * @param now the age of the animal, in ticks
-     * @param blendTicks the blend into a clip that starts now, which its cycle waits for
-     */
-    RawAnimation idle(boolean finished, long now, int blendTicks, RandomSource random) {
-        boolean picked =
-                this.idlePick == null
-                        || AnimationChoice.shouldRepickIdle(
-                                finished, now, this.idlePickedAt, this.idleChangeAt);
-        if (picked) {
-            int[] available = this.files.available(this.model, AnimationChoice.IDLE);
-            int index = AnimationChoice.pickIdle(available, random.nextDouble());
-            RawAnimation next =
-                    index == AnimationChoice.MAIN_IDLE
-                            ? this.mainIdle()
-                            : DinoAnimationAvailability.raw(AnimationChoice.IDLE, index);
-            if (next == this.idlePick && finished) {
-                this.restartTarget = next;
-            }
-            this.keepIdle(next, index, random);
-        }
-        if (AnimationChoice.idleTimerStarts(picked, this.playing == this.idlePick)) {
-            this.startIdleTimer(now, blendTicks);
-        }
-        return this.idlePick;
-    }
-
-    /**
-     * Returns the main idle, or {@link #STAND_STILL} when the file has none, and holds its timer at
-     * its start. Every {@code misc.idle} loops (its file), so no restart after a finished cycle is
-     * needed here.
+     * Returns the idle of a standing animal to play now ({@link IdleRhythm}): the main idle for a
+     * calm time, then one act, and the main idle again. The calm time begins in the first frame
+     * after anything else played, or after {@link #mainIdle}. With no main idle in the file, {@link
+     * #STAND_STILL} takes its place.
      *
      * @param now the age of the animal, in ticks
+     * @param blendTicks the least blend into an act that begins now ({@link #idleEntryTicks})
+     * @param habits the calm time and the weights of the species
      */
-    RawAnimation mainIdle(long now, RandomSource random) {
-        RawAnimation main = this.mainIdle();
-        if (this.idlePick != main) {
-            this.keepIdle(main, AnimationChoice.MAIN_IDLE, random);
+    RawAnimation idle(long now, int blendTicks, IdleHabits habits, RandomSource random) {
+        if (this.playing != this.idle) {
+            this.idleRhythm.stop();
         }
-        this.startIdleTimer(now, DinoAnimator.MAIN_TRANSITION_TICKS);
-        return main;
-    }
-
-    private RawAnimation mainIdle() {
         int[] available = this.files.available(this.model, AnimationChoice.IDLE);
+        int next = this.idleRhythm.next(now, blendTicks, available, this.actTicks, habits, random);
+        this.idle =
+                next == AnimationChoice.MAIN_IDLE
+                        ? this.mainIdleOf(available)
+                        : DinoAnimationAvailability.raw(AnimationChoice.IDLE, next);
+        return this.idle;
+    }
+
+    /**
+     * Returns the main idle, or {@link #STAND_STILL} when the file has none. No act comes while the
+     * animal is asked for it, nor in the calm time that follows.
+     */
+    RawAnimation mainIdle() {
+        this.idleRhythm.stop();
+        this.idle = this.mainIdleOf(this.files.available(this.model, AnimationChoice.IDLE));
+        return this.idle;
+    }
+
+    /**
+     * No frame drew the animal for a time. When its calm time ran out in that time, it is calm for
+     * a whole new one from now, or each animal in view would act in the frame in which the player
+     * looks at them again. After a short look away the calm time goes on.
+     *
+     * @param now the age of the animal, in ticks
+     */
+    void comeBackIntoView(long now) {
+        this.idleRhythm.renewCalm(now);
+    }
+
+    /** The blend into the last answer of {@link #idle} or {@link #mainIdle}, in ticks. */
+    int idleEntryTicks() {
+        return AnimationChoice.IDLE.entryTicks(this.idleRhythm.current());
+    }
+
+    /**
+     * Every {@code misc.idle} loops (its file), so it needs no new start while the animal is calm.
+     */
+    private RawAnimation mainIdleOf(int[] available) {
         return AnimationChoice.hasMainIdle(available)
                 ? DinoAnimationAvailability.raw(AnimationChoice.IDLE, AnimationChoice.MAIN_IDLE)
                 : STAND_STILL;
-    }
-
-    private void keepIdle(RawAnimation pick, int index, RandomSource random) {
-        this.idlePick = pick;
-        this.idleTimerTicks = AnimationChoice.idleTicks(random.nextDouble());
-        this.idleCycleTicks = this.lengthTicks(AnimationChoice.IDLE, index);
-    }
-
-    private void startIdleTimer(long now, int blendTicks) {
-        this.idlePickedAt = now;
-        this.idleChangeAt =
-                AnimationChoice.idleChangeAt(
-                        now, this.idleTimerTicks, this.idleCycleTicks, blendTicks);
     }
 
     /** The animation files of the models ({@link DinoAnimationAvailability}). */

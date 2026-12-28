@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.minecraft.resources.Identifier;
@@ -48,6 +49,7 @@ public final class SpeciesValidation {
     private static final Set<String> KNOWN_KEY_PATHS = keyPaths();
     /** A list index in a key path, such as the {@code [1]} of {@code look.palettes[1].offset}. */
     private static final Pattern LIST_INDEX = Pattern.compile("\\[\\d+]");
+    private static final String IDLE_ACTS_FIELD = "behaviour.idle.acts";
     private static final String PALETTES_FIELD = "look.palettes";
     private static final String FAMILIES_FIELD = "look.colour_families";
     private static final String LINKS_FIELD = "look.colour_links";
@@ -159,8 +161,9 @@ public final class SpeciesValidation {
      * {@code behaviour.sleep_windows[1].nap}. A key that starts with {@code _} is a note and never
      * counts, at any level. Both root load-condition keys are allowed. Fabric reads only
      * {@code fabric:load_conditions}, and NeoForge reads only {@code neoforge:conditions}.
-     * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes} and
-     * {@code diet.prey_preferences} are data, not checked. The known keys come from the codecs
+     * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes},
+     * {@code diet.prey_preferences} and {@code behaviour.idle.acts} are data, not checked. The
+     * known keys come from the codecs
      * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
      * cannot drift from them.
      *
@@ -282,7 +285,8 @@ public final class SpeciesValidation {
      * {@code movement.adult_step_height_blocks} 0.5
      * to 4, {@code movement.path_node_cap} 50 to 2,000 and
      * {@code movement.leaves.break_from_growth} 0 to 1;
-     * {@code behaviour.tracking_range_chunks} 1 to 32;
+     * {@code behaviour.tracking_range_chunks} 1 to 32; {@code behaviour.idle.calm_ticks} 0 to 600,
+     * and {@code behaviour.idle.acts} at most 24 weights that are not 1, each 0 to 100;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
      * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
@@ -305,7 +309,8 @@ public final class SpeciesValidation {
      * <p>Each text that {@link SpeciesProjection} sends to the clients is at most as long as its
      * wire codec allows, in UTF-8 bytes: {@code entity_type} 64, {@code fossil.period} 32,
      * {@code look.egg_model} 64, and in each {@code look.palettes} entry the variant 32 and the
-     * layer 64. So a file that loads can always be sent.
+     * layer 64, and each name of {@code behaviour.idle.acts} 32. So a file that loads can always be
+     * sent.
      *
      * <p>The entries of {@code look.variants} have rules of their own ({@link #variantBreaks} and
      * {@link #overrideBreaks}), because a mistake in one does not stop the file.
@@ -655,6 +660,36 @@ public final class SpeciesValidation {
             breaks.add("behaviour.tracking_range_chunks", trackingRange,
                     "within " + MIN_TRACKING_RANGE_CHUNKS + " to " + MAX_TRACKING_RANGE_CHUNKS
                             + ", in chunks, not in blocks");
+        }
+        checkIdle(behaviour.idle(), breaks);
+    }
+
+    /**
+     * The messages of {@link #ruleBreaks} for the idle habits alone: a client checks what it gets.
+     */
+    static List<String> idleBreaks(IdleHabits idle) {
+        Breaks breaks = new Breaks();
+        checkIdle(idle, breaks);
+        return breaks.messages();
+    }
+
+    private static void checkIdle(IdleHabits idle, Breaks breaks) {
+        InclusiveRange<Integer> calm = idle.calmTicks();
+        if (calm.minInclusive() < 0 || calm.maxInclusive() > IdleHabits.MAX_CALM_TICKS) {
+            breaks.add("behaviour.idle.calm_ticks", calm,
+                    "within 0 to " + IdleHabits.MAX_CALM_TICKS);
+        }
+        Map<String, Integer> weights = idle.actWeights();
+        if (weights.size() > IdleHabits.MAX_ACTS) {
+            breaks.add(IDLE_ACTS_FIELD, weights.size() + " acts",
+                    "at most " + IdleHabits.MAX_ACTS + " with a weight that is not 1");
+        }
+        for (Map.Entry<String, Integer> act : weights.entrySet()) {
+            breaks.atMostBytes(IDLE_ACTS_FIELD, act.getKey(), IdleHabits.MAX_ACT_BYTES);
+            if (act.getValue() < 0 || act.getValue() > IdleHabits.MAX_WEIGHT) {
+                breaks.add(IDLE_ACTS_FIELD + "." + act.getKey(), act.getValue(),
+                        "within 0 to " + IdleHabits.MAX_WEIGHT);
+            }
         }
     }
 

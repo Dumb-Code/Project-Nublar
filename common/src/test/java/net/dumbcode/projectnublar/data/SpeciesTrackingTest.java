@@ -81,7 +81,8 @@ class SpeciesTrackingTest {
                         old.followRange(),
                         old.viewConeDegrees(),
                         old.attackReach(),
-                        old.senses());
+                        old.senses(),
+                        old.idle());
         return new SpeciesData(
                 base.entityType(),
                 base.clade(),

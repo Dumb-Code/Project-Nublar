@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
@@ -1895,6 +1896,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Returns the synced species projection, or null before sync or for a missing species. */
     public static @Nullable SpeciesProjection speciesProjection(EntityType<?> type) {
         return SpeciesRegistry.projection(type);
+    }
+
+    /**
+     * Client: returns how this species spends its time while it stands, as the server sent it, or
+     * the default before the first sync. No allocation.
+     */
+    public IdleHabits idleHabits() {
+        SpeciesProjection projection = speciesProjection(this.getType());
+        return projection == null ? IdleHabits.DEFAULT : projection.idle();
     }
 
     /**

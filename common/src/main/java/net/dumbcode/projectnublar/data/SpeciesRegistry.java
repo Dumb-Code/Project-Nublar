@@ -302,9 +302,9 @@ public final class SpeciesRegistry {
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
      * current load, with its base height, its growth, turn and mass values, its fossil period, the
      * median of each colour layer that names one (the recolour of a clone's layers reads it, F1.5
-     * Task 8c), the painted colour of each colour layer ({@link SpeciesProjection#paintedOf}), and
-     * the skin sets with the eyeshine ({@link SkinData}). Server side: the loaders call it when a
-     * player joins and after {@code /reload}, and send every payload, in this order.
+     * Task 8c), the painted colour of each colour layer ({@link SpeciesProjection#paintedOf}), the
+     * skin sets with the eyeshine ({@link SkinData}) and the idle habits. Server side: the loaders
+     * call it when a player joins and after {@code /reload}, and send every payload, in this order.
      *
      * <p>The records and the generation are those of one load, also when a reload runs at the same
      * time. Each payload is one chunk of whole projections and takes at most
@@ -367,7 +367,7 @@ public final class SpeciesRegistry {
                 (float) data.movement().turnRateDegPerTick(),
                 (float) data.movement().hatchlingTurnRateDegPerTick(),
                 (float) data.bodyProfile().adultMassKg(), data.look().eggScale(),
-                SkinData.of(data), data.growth().genderSizeWeights());
+                SkinData.of(data), data.growth().genderSizeWeights(), data.behaviour().idle());
     }
 
     /** Projects every palette in file order, even when its median does not fit. */

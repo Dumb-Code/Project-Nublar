@@ -24,7 +24,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
 import org.junit.jupiter.api.Test;
@@ -112,7 +115,9 @@ class SpeciesDataCodecTest {
                         6000, 50, SpeciesData.FleeOrStand.STANDS_OR_RETREATS, 10, 3, 4,
                         Optional.of("hyper_intelligence"), 10,
                         Optional.of(32.0), Optional.of(120.0), Optional.of(3.5),
-                        new SpeciesData.Senses(1.5, 30, false, 16)),
+                        new SpeciesData.Senses(1.5, 30, false, 16),
+                        new IdleHabits(new InclusiveRange<>(150, 350),
+                                Map.of("sniffair", 3, "yawn", 0))),
                 new SpeciesData.Diet(Constants.modLoc("tyrannosaurus_rex"),
                         Map.of("ceratopsidae", 0.4, "hadrosauridae", 0.6), List.of("paraves"),
                         List.of("tyrannosauridae")),
@@ -372,7 +377,8 @@ class SpeciesDataCodecTest {
     @Test
     void theNestedListNamesEveryNestedRecord() {
         Set<String> freeFormMaps =
-                Set.of("fossil.biomes", "diet.prey_preferences", "look.named_variants.genes");
+                Set.of("fossil.biomes", "diet.prey_preferences", "look.named_variants.genes",
+                        "behaviour.idle.acts");
         JsonObject json = toJson(withColourGroups());
         json.getAsJsonObject("look").add("named_variants", JsonParser.parseString("""
                 [{"id": "blue", "skin": "plain", "genes": {"aggression": 40}}]"""));
@@ -641,6 +647,64 @@ class SpeciesDataCodecTest {
         assertTrue(message.contains("in chunks"), message);
     }
 
+    @Test
+    void theIdleHabitsReadTheirKeys() {
+        JsonObject json = toJson(full());
+        assertEquals(JsonParser.parseString("""
+                {"calm_ticks": [150, 350], "acts": {"sniffair": 3, "yawn": 0}}"""),
+                json.getAsJsonObject("behaviour").get("idle"));
+
+        IdleHabits read = parse(json).getOrThrow().behaviour().idle();
+        assertEquals(new InclusiveRange<>(150, 350), read.calmTicks());
+        assertEquals(3, read.weightOf("sniffair"));
+        assertEquals(0, read.weightOf("yawn"));
+        assertEquals(1, read.weightOf("scratch"), "an act that the file does not name");
+
+        json.getAsJsonObject("behaviour").getAsJsonObject("idle").remove("acts");
+        assertEquals(Map.of(), parse(json).getOrThrow().behaviour().idle().actWeights());
+        json.getAsJsonObject("behaviour").getAsJsonObject("idle").addProperty("calm_ticks", 45.5);
+        assertFractionFails(json, "behaviour.idle.calm_ticks");
+        json.getAsJsonObject("behaviour").remove("idle");
+        assertEquals(IdleHabits.DEFAULT, parse(json).getOrThrow().behaviour().idle());
+    }
+
+    /** A weight of 1 says nothing, so it is not kept and never sent. */
+    @Test
+    void anActOfTheWeightOneIsLeftOut() {
+        InclusiveRange<Integer> calm = new InclusiveRange<>(150, 350);
+
+        assertEquals(new IdleHabits(calm, Map.of("yawn", 2)),
+                new IdleHabits(calm, Map.of("yawn", 2, "sneeze", 1)));
+    }
+
+    @Test
+    void idleHabitsOutsideTheirBoundsFail() {
+        String calm = "behaviour.idle.calm_ticks";
+        assertOneBreak(breaksWithIdle("[240, 601]", "{}"), calm, "[240, 601]");
+        assertOneBreak(breaksWithIdle("[-1, 300]", "{}"), calm, "[-1, 300]");
+        assertEquals(List.of(), breaksWithIdle("[0, 600]", "{'yawn': 0, 'sneeze': 100}"));
+
+        String acts = "behaviour.idle.acts";
+        assertOneBreak(breaksWithIdle("[0, 9]", "{'yawn': -1}"), acts + ".yawn", "-1");
+        assertOneBreak(breaksWithIdle("[0, 9]", "{'yawn': 101}"), acts + ".yawn", "101");
+        String name = "a".repeat(33);
+        assertOneBreak(breaksWithIdle("[0, 9]", "{'%s': 2}".formatted(name)), acts, name);
+        assertEquals(List.of(), breaksWithIdle("[0, 9]", actsOf(24)));
+        assertOneBreak(breaksWithIdle("[0, 9]", actsOf(25)), acts, "25 acts");
+    }
+
+    /** A JSON object with some acts of the weight 2. */
+    private static String actsOf(int count) {
+        return IntStream.range(0, count).mapToObj(i -> "'act%d': 2".formatted(i))
+                .collect(Collectors.joining(", ", "{", "}"));
+    }
+
+    private static List<String> breaksWithIdle(String calmTicks, String acts) {
+        String idle = "{'calm_ticks': %s, 'acts': %s}".formatted(calmTicks, acts);
+        return breaksOf(full(), json -> json.getAsJsonObject("behaviour")
+                .add("idle", JsonParser.parseString(idle.replace('\'', '"'))));
+    }
+
     /** The view cone of {@link #full()} is 120 degrees, so its largest blind spot is 36. */
     @Test
     void aBlindSpotWithNoViewConeFails() {
@@ -798,7 +862,8 @@ class SpeciesDataCodecTest {
                 "body.adult_mass_kg", "body.acceleration_ticks", "body.wade_share",
                 "body.waterline", "mouth", "mouth.spit_opening", "mouth.spit_opening.side",
                 "mouth.spit_opening.up", "mouth.spit_opening.forward", "behaviour.hearing",
-                "behaviour.sleep_windows.start", "movement.two_block_jump", "diet.avoids",
+                "behaviour.sleep_windows.start", "behaviour.idle", "behaviour.idle.calm_ticks",
+                "behaviour.idle.acts", "movement.two_block_jump", "diet.avoids",
                 "body.spine", "body.spine.nose_reach", "body.spine.trunk",
                 "body.spine.trunk.ahead", "body.spine.trunk.top", "movement.turn_radius_blocks",
                 "movement.walk_turn_radius_blocks",

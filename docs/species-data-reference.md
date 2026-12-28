@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `idle.acts` are names of clips; a name that no model has does nothing, and it does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -68,6 +68,7 @@ How to read the table:
 | `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all six Beta files (D717) | planned: F2.21 |
 | `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the file of the Gallimimus; true in another species' file stops that file (D711) | planned: F2.21 |
 | `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all six Beta files (D788) | planned: F2.23 |
+| `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, and each act as often as the others. All six Beta files have it | `SpeciesProjection` (for `IdleRhythm`, on the clients) |
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.10 |
@@ -125,6 +126,26 @@ How to read the table:
 | `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
 
 The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object gives the amber's group a positive percentage. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
+
+## Idle
+
+A standing animal is calm in its main idle for a time between the two `calm_ticks`. Then it does one act, such as a sniff or a look, from its start to its end, and it is calm again. After a walk, a meal, a hit or a rest it starts with a calm time. It does not repeat one of its last two acts while it has a third one. While its herd travels or it floats, it does no act.
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `calm_ticks` | list of 2 whole numbers | Required in the object. 0 to 600, in ticks |
+| `acts` | object: name of a clip to whole number | Optional. 0 to 100: how often the act comes against the others. An act that is not named has 1, and one with 0 never comes. At most 24 weights that are not 1; a name has at most 32 bytes in UTF-8 |
+
+The acts are the clips `idle2`, `sniffair`, `sniffair_2`, `sniffground`, `lookleft`, `lookright`, `lookaround`, `shakehead`, `headshake`, `head_shake`, `shakebody`, `scratch`, `scratch_2`, `sneeze`, `yawn` and `curious`. An act that the model of the animal lacks drops out.
+
+| Species | `calm_ticks` | `acts` |
+| --- | --- | --- |
+| Tyrannosaurus | 240 to 440 | `sniffair` 3, `sniffground` 3, `lookleft` 2, `lookright` 2 |
+| Velociraptor | 120 to 240 | `lookleft` 3, `lookright` 3, `lookaround` 3, `sniffair` 2, `sniffground` 2 |
+| Dilophosaurus | 320 to 560 | `curious` 3, `lookleft` 2, `lookright` 2 |
+| Triceratops | 240 to 440 | `sniffground` 3, `lookleft` 2, `lookright` 2 |
+| Brachiosaurus | 240 to 400 | `lookleft` 2, `lookright` 2, `sniffair` 2 |
+| Gallimimus | 100 to 200 | `lookleft` 3, `lookright` 3 |
 
 ## Body spine
 
