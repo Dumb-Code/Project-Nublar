@@ -44,6 +44,9 @@ public final class VehicleWaterGameTests {
 
     private static final int LAST_X = 62;
 
+    /** The highest layer of the template, which has trees. */
+    private static final int LAST_Y = 10;
+
     /** The first and the last column of the pool. */
     private static final int POOL_WEST = 14;
 
@@ -170,7 +173,10 @@ public final class VehicleWaterGameTests {
         VehicleLights.toggle(vehicle);
         double[] fastestSinking = new double[1];
         helper.startSequence()
-                .thenIdle(START_TICKS)
+                // His client takes a new car for one that stands. With the gas it would pull away
+                // for one tick, here in the middle of the water.
+                .thenExecuteAfter(START_TICKS, () -> driver.honestTicks(0, 1))
+                .thenIdle(1)
                 .thenExecuteFor(
                         100,
                         () -> {
@@ -423,6 +429,8 @@ public final class VehicleWaterGameTests {
                     assertHeight(helper, jeep, BOTTOM);
                     VehicleHookGameTests.putOn(helper, jeep, hook);
                 })
+                // A client hears of the hook at the end of the server's next tick.
+                .thenIdle(1)
                 .thenWaitUntil(() -> {
                     driver.honestTicks(CarInput.GAS, 1);
                     double left = VehicleWinch.cableLength(jeep);
@@ -447,6 +455,7 @@ public final class VehicleWaterGameTests {
         int west = 20;
         VehicleEntity[] jeeps = new VehicleEntity[widths.length];
         fill(helper, 1, 1, 1, LAST_X, 3, 22, Blocks.STONE);
+        fill(helper, 1, 4, 1, LAST_X, LAST_Y, 22, Blocks.AIR);
         // Nobody drives on over the end of the test.
         fill(helper, 60, 4, 1, 61, 7, 22, Blocks.STONE);
         for (int i = 0; i < widths.length; i++) {
@@ -493,6 +502,7 @@ public final class VehicleWaterGameTests {
     private static int pool(GameTestHelper helper, int depth, Block filling) {
         int bank = depth + 1;
         fill(helper, 1, 1, POOL_NORTH - 1, LAST_X, bank, POOL_SOUTH + 1, Blocks.STONE);
+        fill(helper, 1, bank + 1, POOL_NORTH - 1, LAST_X, LAST_Y, POOL_SOUTH + 1, Blocks.AIR);
         for (int x = POOL_WEST; x <= POOL_EAST; x++) {
             fill(helper, x, bank, POOL_NORTH, x, bank, POOL_SOUTH, Blocks.AIR);
         }
