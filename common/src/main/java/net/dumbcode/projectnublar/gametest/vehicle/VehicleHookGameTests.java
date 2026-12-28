@@ -826,35 +826,45 @@ public final class VehicleHookGameTests {
     }
 
     /**
-     * The hook of the Jeep that travels comes back, and so does the hook of a second Jeep on it.
-     * Its driver goes along, and another player stays behind. Both read it for each hook.
+     * One Jeep goes with its hook on a log, and then one that holds the hook of a second Jeep: no
+     * vehicle has both. The driver who goes reads that the hook came loose, and so does everyone
+     * who is still there.
      */
     public static void aPortalBringsTheHookBack(GameTestHelper helper) {
         PortalExit exit = PortalExit.inTheEnd(helper);
         exit.floor(Blocks.STONE);
-        VehicleEntity jeep = jeep(helper, PLACE);
+        VehicleEntity jeep = jeep(helper, new BlockPos(19, 1, 6));
+        BlockPos log = new BlockPos(19, 1, 14);
+        helper.setBlock(log, Blocks.OAK_LOG);
+        putOn(helper, jeep, log);
+        VehicleEntity towed = jeep(helper, PLACE);
         VehicleEntity second = jeep(helper, new BlockPos(5, 1, 6));
-        putOnVehicle(helper, second, jeep, jeep.spec().tail());
-        helper.setBlock(AHEAD, Blocks.OAK_LOG);
-        putOn(helper, jeep, AHEAD);
+        putOnVehicle(helper, second, towed, towed.spec().tail());
         VehicleTestRig.Connected behind = VehicleTestRig.connectedPlayer(helper, BESIDE);
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        VehicleTestRig.Connected towedDriver = VehicleTestRig.connectedDriver(helper, towed);
         Component loose = Component.translatable(TEXT + "came_loose");
         helper.startSequence()
                 .thenExecuteAfter(
                         SOME_TICKS,
                         () -> {
-                            assertHookedOn(helper, jeep, AHEAD);
-                            helper.assertValueEqual(
-                                    second.winchEntityId(), jeep.getId(), "the second hook");
+                            assertHookedOn(helper, jeep, log);
                             exit.send(jeep);
                         })
                 .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(jeep)))
                 .thenExecute(() -> {
+                    assertOnBumper(helper, exit.arrived(jeep), "behind the portal");
+                    helper.assertValueEqual(
+                            second.winchEntityId(), towed.getId(), "the second hook");
+                    exit.send(towed);
+                })
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(towed)))
+                .thenExecute(() -> {
                     try {
-                        assertOnBumper(helper, exit.arrived(jeep), "behind the portal");
                         assertOnBumper(helper, second, "of the second Jeep");
-                        helper.assertValueEqual(texts(driver, loose), 2, "texts of the driver");
+                        helper.assertValueEqual(texts(driver, loose), 1, "texts of the driver");
+                        helper.assertValueEqual(
+                                texts(towedDriver, loose), 2, "texts of the towed driver");
                         helper.assertValueEqual(texts(behind, loose), 2, "texts before it");
                     } finally {
                         exit.clear();
