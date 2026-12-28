@@ -387,14 +387,18 @@ public class ModModelProvider extends ModelProvider {
     /**
      * The finished vehicles: GeckoLib draws the vehicle's own model, and the hand-written model
      * {@code item/finished_vehicle} turns and sizes it. The vehicle parts and the Wrench are flat
-     * items with the textures {@code item/<id>}.
+     * items with the textures {@code item/<id>}; the bodies and the seats show the dye that they
+     * carry.
      */
     private static void vehicleItems(ItemModelGenerators itemModels) {
-        for (Supplier<Item> item : List.of(VehicleInit.WHEEL, VehicleInit.SEATS,
-                VehicleInit.JEEP_BODY, VehicleInit.JEEP_DOOR, VehicleInit.TRUCK_CHASSIS,
+        for (Supplier<Item> item : List.of(VehicleInit.WHEEL, VehicleInit.JEEP_DOOR,
                 VehicleInit.TRUCK_CAB, VehicleInit.TRUCK_DOOR, VehicleInit.TRUCK_DECK,
                 VehicleInit.WRENCH)) {
             itemModels.generateFlatItem(item.get(), ModelTemplates.FLAT_ITEM);
+        }
+        for (Supplier<Item> item : List.of(VehicleInit.JEEP_BODY, VehicleInit.TRUCK_CHASSIS,
+                VehicleInit.SEATS)) {
+            paintedFlatItem(itemModels, item.get());
         }
         for (Supplier<Item> item : List.of(VehicleInit.JEEP_ROLL_BAR, VehicleInit.JEEP_SOFT_TOP,
                 VehicleInit.JEEP_OPEN, VehicleInit.FMTV_TRUCK)) {

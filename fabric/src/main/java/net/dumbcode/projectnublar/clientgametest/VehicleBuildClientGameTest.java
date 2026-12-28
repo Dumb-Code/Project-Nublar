@@ -33,8 +33,8 @@ import org.lwjgl.glfw.GLFW;
  * F4.3, scene 1: a player builds a Jeep and a truck part by part with real clicks, changes the roof
  * and dyes them. Then he carries the hook of a winch. All pictures are taken at noon on flat grey
  * stone, and only those of the hook have a HUD. What a correct picture shows. A see-through part is
- * orange, brighter where its texture is bright, and half see-through, as the lead's pick "strong" in
- * {@code docs/mockups/f1.15/ghosts-and-arms/shots/}:
+ * orange, brighter where its texture is bright, and half see-through, as the lead's pick "strong"
+ * in {@code docs/mockups/f1.15/ghosts-and-arms/shots/}:
  *
  * <p>The Jeep. In pictures 01, 03, 06 to 10 the camera stands before the left front corner of the
  * Jeep, a little above it.

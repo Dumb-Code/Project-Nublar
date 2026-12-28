@@ -1303,8 +1303,7 @@ public final class HerdTravelGameTests {
 
         /** Whether the leader walks and each later band is at its distance from the one ahead. */
         boolean walksInOpenBands(int bands) {
-            if (!this.isUnderWay
-                    || this.herd().journeyPhase() != JourneyState.Phase.WALKING) {
+            if (!this.isUnderWay || this.herd().journeyPhase() != JourneyState.Phase.WALKING) {
                 return false;
             }
             int count = this.herd().bandCount();

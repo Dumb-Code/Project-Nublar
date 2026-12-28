@@ -128,8 +128,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
                                         && LabHatchling.mayGoTo(
                                                 animal, place.getX() + 0.5, place.getZ() + 0.5));
         List<PlantFood> foods = GrazeScan.foodsOf(animal);
-        for (long column :
-                GrazeScan.randomColumns(animal.blockPosition(), animal.getRandom())) {
+        for (long column : GrazeScan.randomColumns(animal.blockPosition(), animal.getRandom())) {
             for (PlantFood food : foods) {
                 if (food.afterEmptyScans() <= this.meal.emptyScans()) {
                     this.plant = findPlant(level, animal, scan, food, column);

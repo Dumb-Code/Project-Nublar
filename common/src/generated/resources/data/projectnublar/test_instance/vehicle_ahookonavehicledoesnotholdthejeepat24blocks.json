@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_ahookonavehicledoesnotholdthejeepat24blocks",
+  "function": "projectnublar:vehicle_ahookonavehicledoesnotholdthejeepat24blocks",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

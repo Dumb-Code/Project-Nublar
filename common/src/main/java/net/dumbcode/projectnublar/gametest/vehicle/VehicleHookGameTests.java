@@ -221,6 +221,7 @@ public final class VehicleHookGameTests {
 
         player.setShiftKeyDown(false);
         take(helper, jeep, player);
+        VehicleBuildGameTests.takeDoorsOff(jeep);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VehicleInit.WRENCH.get()));
         player.setShiftKeyDown(true);
         click(helper, jeep, player, 0.0, 0.0);

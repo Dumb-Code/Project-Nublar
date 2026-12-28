@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
@@ -13,12 +14,14 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.gametest.machine.MachineAwayGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +38,7 @@ import net.minecraft.world.item.Items;
  *   <li>{@code adriveintheslotgetsanidonce}
  *   <li>{@code agenomewithnodrivecountsnowhere}
  *   <li>{@code arunkeepsitsprogresswhenthedrivetakesitshatches}
+ *   <li>{@code areplaytakesnohatchnews}
  * </ul>
  *
  * The two that hatch a Velociraptor run alone, each in an empty environment of its own ({@code
@@ -220,6 +224,68 @@ public final class HatchLedgerGameTests {
         helper.assertTrue(
                 player.containerMenu instanceof SequencerMenu,
                 "the screen did not open: " + player.containerMenu);
+    }
+
+    /**
+     * A hatch waits for the drive of a Sequencer that comes back with its chunk. The runs of the
+     * past do not know of it: the drive takes it after them, once.
+     */
+    public static void aReplayTakesNoHatchNews(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        UUID id = UUID.randomUUID();
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        DriveData.EMPTY.withId(id).saveTo(drive);
+        SequencerBlockEntity sequencer =
+                SequencerGameTests.placeAssembled(helper, SequencingFixtures.MASTER);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigOtherSample());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            MachineAwayGameTests.read(
+                                    helper,
+                                    sequencer,
+                                    MachineAwayGameTests.save(helper, sequencer));
+                            sequencer.setHeldForTests(true);
+                            sequencer.setAwayClockForTests(level.getGameTime() - 5);
+                            HatchLedger.recordHatch(
+                                    level,
+                                    DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
+                                            .withSourceDrive(id));
+                            HatchLedger ledger = HatchLedger.of(level);
+                            int waiting = ledger.waitingDrives();
+                            helper.assertValueEqual(
+                                    sequencer.finishRunsNow(), 1, "runs at their last tick");
+
+                            MachineAwayGameTests.assertReady(helper, sequencer);
+                            assertHatches(helper, sequencer, 0, "of prepareReplay");
+                            sequencer.beginReplay();
+                            MachineAwayGameTests.replayTicks(sequencer, 5);
+                            helper.assertTrue(
+                                    sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
+                                    "the run did not end");
+                            assertHatches(helper, sequencer, 0, "of a replayed run end");
+                            helper.assertValueEqual(
+                                    ledger.waitingDrives(), waiting, "drives in the ledger");
+                            sequencer.endReplay();
+                            assertHatches(helper, sequencer, 1, "of endReplay");
+                            helper.assertValueEqual(
+                                    ledger.waitingDrives(), waiting - 1, "drives in the ledger");
+                            sequencer.setHeldForTests(false);
+                        })
+                .thenExecuteAfter(
+                        5, () -> assertHatches(helper, sequencer, 1, "of the ticks after it"))
+                .thenSucceed();
+    }
+
+    private static void assertHatches(
+            GameTestHelper helper, SequencerBlockEntity sequencer, int hatches, String when) {
+        ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
+        helper.assertValueEqual(
+                DriveData.fromStack(drive).hatched(EntityInit.TYRANNOSAURUS_REX.get()),
+                hatches,
+                "hatches on the drive at the end " + when);
     }
 
     /**

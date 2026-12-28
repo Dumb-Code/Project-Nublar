@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_agallimimuscomesontoaparkedvehicletoaplayer",
+  "function": "projectnublar:vehicle_agallimimuscomesontoaparkedvehicletoaplayer",
+  "max_ticks": 230,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

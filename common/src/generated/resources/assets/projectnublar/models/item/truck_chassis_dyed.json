@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/truck_chassis",
+    "layer1": "projectnublar:item/truck_chassis_dye_mask"
+  }
+}

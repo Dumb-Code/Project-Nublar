@@ -160,6 +160,20 @@ public final class VehicleTestInit {
                 "theWrenchTakesADoorOffAndGivesItsOwnItem",
                 VehicleBuildGameTests::theWrenchTakesADoorOffAndGivesItsOwnItem);
         test("aJeepDoorOnATruckDoesNothing", VehicleBuildGameTests::aJeepDoorOnATruckDoesNothing);
+        // The finished vehicles of the creative tab (F1.15 V18).
+        test(
+                "eachFinishedItemPlacesACompleteVehicleOfItsVariation",
+                VehicleCreativeGameTests::eachFinishedItemPlacesACompleteVehicleOfItsVariation);
+        test(
+                "theSoftTopJeepDoesNotPlaceUnderACeilingThatTheOpenJeepFits",
+                VehicleCreativeGameTests
+                        ::theSoftTopJeepDoesNotPlaceUnderACeilingThatTheOpenJeepFits);
+        test(
+                "aFinishedVehicleSurvivesAReload",
+                VehicleCreativeGameTests::aFinishedVehicleSurvivesAReload);
+        test(
+                "theWrenchTakesAFinishedVehicleApartIntoItsParts",
+                VehicleCreativeGameTests::theWrenchTakesAFinishedVehicleApartIntoItsParts);
         test(
                 "threeWrenchClicksGoThroughTheVariationsAndBack",
                 VehicleBuildGameTests::threeWrenchClicksGoThroughTheVariationsAndBack);
@@ -1067,6 +1081,22 @@ public final class VehicleTestInit {
         test(
                 "theSeatsPartComesOffAndGoesOnAgainWithItsColour",
                 VehiclePaintGameTests::theSeatsPartComesOffAndGoesOnAgainWithItsColour);
+        // The colours on the items of the parts (F1.15 V15).
+        test(
+                "aPaintedJeepTakenApartByTheWrenchKeepsEachColourOnItsItem",
+                VehiclePaintGameTests::aPaintedJeepTakenApartByTheWrenchKeepsEachColourOnItsItem);
+        test("theSameAfterFiveHits", VehiclePaintGameTests::theSameAfterFiveHits);
+        test(
+                "thePartsBuiltAgainGiveTheSameFourColours",
+                VehiclePaintGameTests::thePartsBuiltAgainGiveTheSameFourColours);
+        test(
+                "plainSeatsOnAVehicleClearTheSeatColour",
+                VehiclePaintGameTests::plainSeatsOnAVehicleClearTheSeatColour);
+        test("twoPlainWheelsStillStack", VehiclePaintGameTests::twoPlainWheelsStillStack);
+        test(
+                "aPaintedTruckKeepsItsColourOnTheChassis",
+                VehiclePaintGameTests::aPaintedTruckKeepsItsColourOnTheChassis);
+        test("aCustomNameStaysOnTheBodyItem", VehiclePaintGameTests::aCustomNameStaysOnTheBodyItem);
 
         // A dye click from outside (Task 22B).
         test(
@@ -1116,6 +1146,23 @@ public final class VehicleTestInit {
                 VehicleSoundGameTests
                         ::aChangedClientThatPressesInEachTickSoundsFourHornsInFortyTicks);
         test("aSculkSensorHearsTheHorn", VehicleSoundGameTests::aSculkSensorHearsTheHorn);
+        // A horn that sounds while its key is held (F1.15 V16a).
+        test(
+                "aPressAndAReleaseInOneTickStillSoundTheHornOnce",
+                VehicleSoundGameTests::aPressAndAReleaseInOneTickStillSoundTheHornOnce);
+        test(
+                "aHeldHornSendsOneSoundPacketAndNoMoreInFortyTicks",
+                VehicleSoundGameTests::aHeldHornSendsOneSoundPacketAndNoMoreInFortyTicks);
+        test(
+                "tenSecondsOfHornLeaveNoBitAfterRelease",
+                VehicleSoundGameTests::tenSecondsOfHornLeaveNoBitAfterRelease);
+        test(
+                "theHornEndsWhenTheDriverGetsOut",
+                VehicleSoundGameTests::theHornEndsWhenTheDriverGetsOut);
+        test(
+                "aDriverWhoLeavesTheGameWithTheHornHeldLeavesNoHorn",
+                VehicleSoundGameTests::aDriverWhoLeavesTheGameWithTheHornHeldLeavesNoHorn);
+        test("aPassengersHornOffIsRefused", VehicleSoundGameTests::aPassengersHornOffIsRefused);
         test(
                 "aCrashAtTopSpeedIsLouderThanASlowBumpAndNoneIsAboveOne",
                 VehicleSoundGameTests::aCrashAtTopSpeedIsLouderThanASlowBumpAndNoneIsAboveOne);
@@ -1152,6 +1199,29 @@ public final class VehicleTestInit {
         test(
                 "gettingInOnASideWithNoDoorSendsNoDoorEvent",
                 VehicleSeatGameTests::gettingInOnASideWithNoDoorSendsNoDoorEvent);
+        // Animals and a parked vehicle under their feet (F1.15 V20).
+        test(
+                "aCowWalksStraightAcrossAParkedVehicle",
+                VehicleWalkOnGameTests::aCowWalksStraightAcrossAParkedVehicle);
+        test(
+                "aChickenWalksStraightAcrossAParkedVehicle",
+                VehicleWalkOnGameTests::aChickenWalksStraightAcrossAParkedVehicle);
+        test(
+                "aGallimimusWalksStraightAcrossAParkedVehicle",
+                VehicleWalkOnGameTests::aGallimimusWalksStraightAcrossAParkedVehicle);
+        test(
+                "aCowComesOntoAParkedVehicleToAPlayer",
+                VehicleWalkOnGameTests::aCowComesOntoAParkedVehicleToAPlayer);
+        test(
+                "aChickenComesOntoAParkedVehicleToAPlayer",
+                VehicleWalkOnGameTests::aChickenComesOntoAParkedVehicleToAPlayer);
+        test(
+                "aGallimimusComesOntoAParkedVehicleToAPlayer",
+                VehicleWalkOnGameTests::aGallimimusComesOntoAParkedVehicleToAPlayer);
+        test("fromFlatGroundNoAnimalGetsUp", VehicleWalkOnGameTests::fromFlatGroundNoAnimalGetsUp);
+        test(
+                "aTriceratopsStillShovesAParkedJeep",
+                VehicleWalkOnGameTests::aTriceratopsStillShovesAParkedJeep);
 
         // A click on a vehicle as it is drawn, on a slope and on a wheel (F1.15 V3).
         test(
@@ -1221,6 +1291,45 @@ public final class VehicleTestInit {
         test(
                 "aPlaceInsideTheDeckOfADrivingTruckIsDropped",
                 VehicleDeckPlaceGameTests::aPlaceInsideTheDeckOfADrivingTruckIsDropped);
+        // The animals and dinosaurs that ride along (F1.15 V19).
+        test("aCowOnTheDeckRidesAlong", VehicleDeckAnimalGameTests::aCowOnTheDeckRidesAlong);
+        test(
+                "aChickenOnTheHoodOfAJeepRidesAlong",
+                VehicleDeckAnimalGameTests::aChickenOnTheHoodOfAJeepRidesAlong);
+        test(
+                "aGallimimusOnTheDeckRidesAlong",
+                VehicleDeckAnimalGameTests::aGallimimusOnTheDeckRidesAlong);
+        test(
+                "aTriceratopsOnTheDeckDoesNotStopItsTruckAtAStep",
+                VehicleDeckAnimalGameTests::aTriceratopsOnTheDeckDoesNotStopItsTruckAtAStep);
+        test(
+                "aCowThatJumpsOnTheDeckComesDownOnIt",
+                VehicleDeckAnimalGameTests::aCowThatJumpsOnTheDeckComesDownOnIt);
+        test(
+                "aLowGateStopsTheCowAndTheTruckDrivesOn",
+                VehicleDeckAnimalGameTests::aLowGateStopsTheCowAndTheTruckDrivesOn);
+        test(
+                "aTiltOfThirtyFiveDegreesThrowsTheCowOff",
+                VehicleDeckAnimalGameTests::aTiltOfThirtyFiveDegreesThrowsTheCowOff);
+        test("aDroppedItemStaysBehind", VehicleDeckAnimalGameTests::aDroppedItemStaysBehind);
+        test(
+                "aZombieAndAVillagerStayBehind",
+                VehicleDeckAnimalGameTests::aZombieAndAVillagerStayBehind);
+        test(
+                "aCowThatSteppedOnInThisTickIsCarriedFromTheNext",
+                VehicleDeckAnimalGameTests::aCowThatSteppedOnInThisTickIsCarriedFromTheNext);
+        test(
+                "aParkedTruckSearchesNothing",
+                VehicleDeckAnimalGameTests::aParkedTruckSearchesNothing);
+        test(
+                "aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt",
+                VehicleDeckAnimalGameTests::aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt);
+        test(
+                "aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck",
+                VehicleDeckAnimalGameTests::aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck);
+        test(
+                "theTruckDoesNotRunOverTheCowThatItCarries",
+                VehicleDeckAnimalGameTests::theTruckDoesNotRunOverTheCowThatItCarries);
         // The lights (Task 14).
         test(
                 "theLightsGoOnAtNightWithADriverAndOffWithNone",
@@ -1294,22 +1403,13 @@ public final class VehicleTestInit {
                         ::aConnectedTruckThatBrakesWithItsLastAxleOverTheEdgeIsDownInFortyTicks);
 
         // The winch, the car radio and the soft top key (Task 16).
-        test(
-                "theWinchHooksTheNearestLogAheadAndNotOneBehind",
-                VehicleWinchGameTests::theWinchHooksTheNearestLogAheadAndNotOneBehind);
-        test("noAnchorBeyondSixteenBlocks", VehicleWinchGameTests::noAnchorBeyondSixteenBlocks);
-        test("theHookDoesNotGoThroughAWall", VehicleWinchGameTests::theHookDoesNotGoThroughAWall);
         test("theTruckHasNoWinch", VehicleWinchGameTests::theTruckHasNoWinch);
-        test("onlyTheDriverCanHook", VehicleWinchGameTests::onlyTheDriverCanHook);
         test(
                 "theCableLetsGoWhenTheLogIsBroken",
                 VehicleWinchGameTests::theCableLetsGoWhenTheLogIsBroken);
         test(
                 "aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved",
                 VehicleWinchGameTests::aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved);
-        test(
-                "theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas",
-                VehicleWinchGameTests::theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas);
         test(
                 "theWinchPullsAJeepToALogAndStopsBeforeIt",
                 VehicleWinchGameTests::theWinchPullsAJeepToALogAndStopsBeforeIt);
@@ -1384,12 +1484,6 @@ public final class VehicleTestInit {
                 "aTrunkInTheThirdRowBehindTheEdgeBringsTheJeepOut",
                 VehicleWinchGameTests::aTrunkInTheThirdRowBehindTheEdgeBringsTheJeepOut);
         test(
-                "aFenceAtTheEdgeIsPassedOverForATreeBehindIt",
-                VehicleWinchGameTests::aFenceAtTheEdgeIsPassedOverForATreeBehindIt);
-        test(
-                "theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle",
-                VehicleWinchGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle);
-        test(
                 "aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes",
                 VehicleWinchGameTests::aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes);
         test(
@@ -1449,6 +1543,71 @@ public final class VehicleTestInit {
         test(
                 "onASlopeTheDrawnBumperGivesTheHook",
                 VehicleAimGameTests::onASlopeTheDrawnBumperGivesTheHook);
+
+        // The hook on a vehicle, and how it comes off (F1.15 V5b).
+        test(
+                "theHookGoesBackOnAJeepWithAPartOffAndWithSneak",
+                VehicleHookGameTests::theHookGoesBackOnAJeepWithAPartOffAndWithSneak);
+        test(
+                "aHookOnAVehicleTakesItsNearerEnd",
+                VehicleHookGameTests::aHookOnAVehicleTakesItsNearerEnd);
+        test("aJeepTakesNotItsOwnHook", VehicleHookGameTests::aJeepTakesNotItsOwnHook);
+        test(
+                "aJeepWhoseOwnHookIsOutTakesNoHook",
+                VehicleHookGameTests::aJeepWhoseOwnHookIsOutTakesNoHook);
+        test(
+                "anEmptyHandOnTheHookedBlockTakesItOff",
+                VehicleHookGameTests::anEmptyHandOnTheHookedBlockTakesItOff);
+        test(
+                "theWinchKeyInTheSeatTakesItOff",
+                VehicleHookGameTests::theWinchKeyInTheSeatTakesItOff);
+        test(
+                "aPistonThatComesBackKeepsTheHook",
+                VehicleHookGameTests::aPistonThatComesBackKeepsTheHook);
+        test(
+                "aHookedVehicleThatIsGoneLetsTheHookComeLoose",
+                VehicleHookGameTests::aHookedVehicleThatIsGoneLetsTheHookComeLoose);
+
+        // The winch reels: gas, motor and the end of the cable (F1.15 V7a).
+        test(
+                "aCarriedHookComesBeforeAWrenchAndAPart",
+                VehicleHookGameTests::aCarriedHookComesBeforeAWrenchAndAPart);
+        test(
+                "gasInTheSeatPullsTheJeepToAHookOnAnyBlock",
+                VehicleReelGameTests::gasInTheSeatPullsTheJeepToAHookOnAnyBlock);
+        test(
+                "aClickOnTheBumperPullsTheEmptyJeepAndASecondClickStopsIt",
+                VehicleReelGameTests::aClickOnTheBumperPullsTheEmptyJeepAndASecondClickStopsIt);
+        test(
+                "theMotorStopsTwoBlocksFromTheHook",
+                VehicleReelGameTests::theMotorStopsTwoBlocksFromTheHook);
+        test("theMotorDoesNotReelAVehicleIn", VehicleReelGameTests::theMotorDoesNotReelAVehicleIn);
+        test(
+                "theJeepCannotDriveFartherThanItsCable",
+                VehicleReelGameTests::theJeepCannotDriveFartherThanItsCable);
+        test(
+                "aHookOnAVehicleDoesNotHoldTheJeepAt24Blocks",
+                VehicleReelGameTests::aHookOnAVehicleDoesNotHoldTheJeepAt24Blocks);
+        test(
+                "theWinchPullBitIsOnOnlyWhileTheCarReels",
+                VehicleWinchGameTests::theWinchPullBitIsOnOnlyWhileTheCarReels);
+        test(
+                "theWinchBitIsOffAfterTheArrival",
+                VehicleSoundGameTests::theWinchBitIsOffAfterTheArrival);
+
+        // The winch lifts the Jeep as high as its hook (F1.15 V7b).
+        test(
+                "theWinchPullsAJeepOutOfAHoleFiveDeepToAHookAtTheEdge",
+                VehicleWinchGameTests::theWinchPullsAJeepOutOfAHoleFiveDeepToAHookAtTheEdge);
+        test(
+                "aHookOnTheTopFaceOfTheBankBringsTheJeepOnToIt",
+                VehicleWinchGameTests::aHookOnTheTopFaceOfTheBankBringsTheJeepOnToIt);
+        test(
+                "anHonestDriverInALiftOfFiveBlocksIsNeverSetBack",
+                VehicleWinchGameTests::anHonestDriverInALiftOfFiveBlocksIsNeverSetBack);
+        test(
+                "aChangedClientThatRisesAboveItsHookIsSetBack",
+                VehicleWinchGameTests::aChangedClientThatRisesAboveItsHookIsSetBack);
     }
 
     private VehicleTestInit() {

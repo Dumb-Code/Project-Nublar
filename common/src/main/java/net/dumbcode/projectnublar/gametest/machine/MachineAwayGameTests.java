@@ -32,11 +32,7 @@ import static net.minecraft.core.Direction.WEST;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.BiFunction;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
-import net.dumbcode.projectnublar.api.dinosaur.DriveData;
-import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
@@ -62,7 +58,6 @@ import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.printer.rule.Blend;
 import net.dumbcode.projectnublar.printer.rule.PrinterPose;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -113,12 +108,12 @@ public final class MachineAwayGameTests {
 
     // What the tests share.
 
-    private static CompoundTag save(GameTestHelper helper, BlockEntity machine) {
+    public static CompoundTag save(GameTestHelper helper, BlockEntity machine) {
         return machine.saveWithFullMetadata(helper.getLevel().registryAccess());
     }
 
     /** Reads a save into a block entity as a structure, a hand-over or a command does. */
-    private static void read(GameTestHelper helper, BlockEntity target, CompoundTag save) {
+    public static void read(GameTestHelper helper, BlockEntity target, CompoundTag save) {
         RegistryAccess registries = helper.getLevel().registryAccess();
         target.loadWithComponents(
                 TagValueInput.create(ProblemReporter.DISCARDING, registries, save));
@@ -869,13 +864,15 @@ public final class MachineAwayGameTests {
         helper.assertValueEqual(machine.awayClock(), now(helper), "the clock after the replay");
     }
 
-    private static void replayTicks(MachineBlockEntity machine, int ticks) {
+    /** Replays the next {@code ticks} ticks after the machine's clock. */
+    public static void replayTicks(MachineBlockEntity machine, int ticks) {
         for (int i = 0; i < ticks; i++) {
             machine.replayTick(machine.awayClock() + 1);
         }
     }
 
-    private static void assertReady(GameTestHelper helper, MachineBlockEntity machine) {
+    /** Fails if the machine is not ready for a replay. */
+    public static void assertReady(GameTestHelper helper, MachineBlockEntity machine) {
         helper.assertValueEqual(machine.prepareReplay(), Readiness.READY, "prepareReplay");
     }
 
@@ -1187,64 +1184,6 @@ public final class MachineAwayGameTests {
     private static void hold(GameTestHelper helper, MachineBlockEntity machine) {
         machine.setHeldForTests(true);
         machine.skipAway(now(helper));
-    }
-
-    /**
-     * A hatch waits for the drive of a Sequencer that comes back with its chunk. The runs of the
-     * past do not know of it: the drive takes it after them, once.
-     */
-    public static void aReplayTakesNoHatchNews(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        UUID id = UUID.randomUUID();
-        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
-        DriveData.EMPTY.withId(id).saveTo(drive);
-        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, SEQUENCER);
-        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
-        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigOtherSample());
-        helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            read(helper, sequencer, save(helper, sequencer));
-                            sequencer.setHeldForTests(true);
-                            sequencer.setAwayClockForTests(now(helper) - 5);
-                            HatchLedger.recordHatch(
-                                    level,
-                                    DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
-                                            .withSourceDrive(id));
-                            HatchLedger ledger = HatchLedger.of(level);
-                            int waiting = ledger.waitingDrives();
-                            helper.assertValueEqual(
-                                    sequencer.finishRunsNow(), 1, "runs at their last tick");
-
-                            assertReady(helper, sequencer);
-                            assertHatches(helper, sequencer, 0, "of prepareReplay");
-                            sequencer.beginReplay();
-                            replayTicks(sequencer, 5);
-                            helper.assertTrue(
-                                    sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
-                                    "the run did not end");
-                            assertHatches(helper, sequencer, 0, "of a replayed run end");
-                            helper.assertValueEqual(
-                                    ledger.waitingDrives(), waiting, "drives in the ledger");
-                            sequencer.endReplay();
-                            assertHatches(helper, sequencer, 1, "of endReplay");
-                            helper.assertValueEqual(
-                                    ledger.waitingDrives(), waiting - 1, "drives in the ledger");
-                            sequencer.setHeldForTests(false);
-                        })
-                .thenExecuteAfter(
-                        5, () -> assertHatches(helper, sequencer, 1, "of the ticks after it"))
-                .thenSucceed();
-    }
-
-    private static void assertHatches(
-            GameTestHelper helper, SequencerBlockEntity sequencer, int hatches, String when) {
-        ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
-        helper.assertValueEqual(
-                DriveData.fromStack(drive).hatched(EntityInit.TYRANNOSAURUS_REX.get()),
-                hatches,
-                "hatches on the drive at the end " + when);
     }
 
     /** The syringe is there and the switch is off. An open screen gets no run that ends now. */

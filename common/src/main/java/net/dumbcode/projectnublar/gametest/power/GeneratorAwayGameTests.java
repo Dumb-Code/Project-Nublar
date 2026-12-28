@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.api.AwayMember.Readiness;
@@ -894,8 +895,7 @@ public final class GeneratorAwayGameTests {
         StructureTemplate template = captureGenerator(helper);
         ServerLevel level = helper.getLevel();
         BlockPos pos =
-                AdvancedGeneratorBlockGameTests.edgeMaster(
-                        level, chunkMiddle(helper), Direction.EAST);
+                MachineFrameworkGameTests.edgeMaster(level, chunkMiddle(helper), Direction.EAST);
         int x = SectionPos.blockToSectionCoord(pos.getX()) + 1;
         int z = SectionPos.blockToSectionCoord(pos.getZ());
         BlockPos origin = pos.offset(1, 0, -3);

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/jeep_body",
+    "layer1": "projectnublar:item/jeep_body_dye_mask"
+  }
+}

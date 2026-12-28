@@ -348,8 +348,7 @@ public final class GrazeGameTests {
      * not try that plant again.
      */
     public static void aPlantBehindAFenceIsLeftAfterOneTry(GameTestHelper helper) {
-        PlacedBlocks blocks =
-                arena(helper).floor(Blocks.COARSE_DIRT).fencePen(MIDDLE, BARE_BLOCKS);
+        PlacedBlocks blocks = arena(helper).floor(Blocks.COARSE_DIRT).fencePen(MIDDLE, BARE_BLOCKS);
         fillRound(blocks, Blocks.FERN);
         Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
         int before = countPlants(helper);
@@ -722,8 +721,7 @@ public final class GrazeGameTests {
     private static int countOnFloor(GameTestHelper helper, Block block) {
         int count = 0;
         for (BlockPos pos :
-                BlockPos.betweenClosed(
-                        floor(FIRST - 1, FIRST - 1), floor(LAST + 1, LAST + 1))) {
+                BlockPos.betweenClosed(floor(FIRST - 1, FIRST - 1), floor(LAST + 1, LAST + 1))) {
             count += helper.getBlockState(pos).is(block) ? 1 : 0;
         }
         return count;

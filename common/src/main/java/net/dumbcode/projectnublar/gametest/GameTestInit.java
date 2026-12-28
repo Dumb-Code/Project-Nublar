@@ -1002,6 +1002,44 @@ public final class GameTestInit {
                 () -> MachineAwayGameTests::aClockThatIsRaisedMovesTheArmWithIt);
         TEST_FUNCTIONS.register("asaverightafterafillkeepsthedarkcount",
                 () -> MachineAwayGameTests::aSaveRightAfterAFillKeepsTheDarkCount);
+        // F1.15 L2b: a machine replays the ticks of its wait in silence.
+        TEST_FUNCTIONS.register("aneggtakeninthewaitsendsthearmbackfromwhereitstood",
+                () -> MachineAwayGameTests::anEggTakenInTheWaitSendsTheArmBackFromWhereItStood);
+        TEST_FUNCTIONS.register("awaitdropsthesmokethatwasstilltocome",
+                () -> MachineAwayGameTests::aWaitDropsTheSmokeThatWasStillToCome);
+        TEST_FUNCTIONS.register("replayedticksequalliveticks",
+                () -> MachineAwayGameTests::replayedTicksEqualLiveTicks);
+        TEST_FUNCTIONS.register("astalledeggdiesinareplayasinalivelab",
+                () -> MachineAwayGameTests::aStalledEggDiesInAReplayAsInALiveLab);
+        TEST_FUNCTIONS.register("areplayissilent",
+                () -> MachineAwayGameTests::aReplayIsSilent);
+        TEST_FUNCTIONS.register("areplayplaysnoarmsound",
+                () -> MachineAwayGameTests::aReplayPlaysNoArmSound);
+        TEST_FUNCTIONS.register("afailedprintinareplaybreakstheegginsilence",
+                () -> MachineAwayGameTests::aFailedPrintInAReplayBreaksTheEggInSilence);
+        TEST_FUNCTIONS.register("areplaytakesnohatchnews",
+                () -> HatchLedgerGameTests::aReplayTakesNoHatchNews);
+        TEST_FUNCTIONS.register("asynthesisthatendsinareplayswitchesoff",
+                () -> MachineAwayGameTests::aSynthesisThatEndsInAReplaySwitchesOff);
+        TEST_FUNCTIONS.register("amachinefedfromoutsidedoesnothinginareplay",
+                () -> MachineAwayGameTests::aMachineFedFromOutsideDoesNothingInAReplay);
+        TEST_FUNCTIONS.register("amachineatrestsaysso",
+                () -> MachineAwayGameTests::aMachineAtRestSaysSo);
+        TEST_FUNCTIONS.register("areplaystillseesachangedprintercost",
+                () -> MachineAwayGameTests::aReplayStillSeesAChangedPrinterCost);
+        TEST_FUNCTIONS.register("amachinewithamissingcellchunkisnotready",
+                () -> MachineAwayGameTests::aMachineWithAMissingCellChunkIsNotReady);
+        // F1.15 L2c: what a client sees of the wait and of the replay.
+        TEST_FUNCTIONS.register("thewaitstopsthebaroftheclient",
+                () -> MachineAwayGameTests::theWaitStopsTheBarOfTheClient);
+        TEST_FUNCTIONS.register("aslotchangeinthewaitstillshows",
+                () -> MachineAwayGameTests::aSlotChangeInTheWaitStillShows);
+        TEST_FUNCTIONS.register("aheldincubatorholdsitsarmandlid",
+                () -> MachineAwayGameTests::aHeldIncubatorHoldsItsArmAndLid);
+        TEST_FUNCTIONS.register("anopenscreengetsnoburstafterareplay",
+                () -> MachineAwayGameTests::anOpenScreenGetsNoBurstAfterAReplay);
+        TEST_FUNCTIONS.register("anopenscreenmovesthelidsandthedoorinthewait",
+                () -> MachineAwayGameTests::anOpenScreenMovesTheLidsAndTheDoorInTheWait);
         // The Incubator's sounds, and its arm in a copy (F1.8 Task 14).
         TEST_FUNCTIONS.register("eachincubatorstateplaysitsownsoundevent",
                 () -> IncubatorGameTests::eachIncubatorStatePlaysItsOwnSoundEvent);

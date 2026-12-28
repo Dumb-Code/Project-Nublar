@@ -39,8 +39,7 @@ final class NeedLook {
      * @param own the block of the food or the water at which it is, null for none
      */
     static void endOther(Dinosaur animal, @Nullable BlockPos own) {
-        ItemEntity item =
-                BrainUtil.getMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
+        ItemEntity item = BrainUtil.getMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
         endOther(animal, item == null ? null : item.blockPosition(), own);
         endOther(
                 animal,

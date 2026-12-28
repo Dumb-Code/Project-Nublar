@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_fromflatgroundnoanimalgetsup",
+  "function": "projectnublar:vehicle_fromflatgroundnoanimalgetsup",
+  "max_ticks": 230,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}
