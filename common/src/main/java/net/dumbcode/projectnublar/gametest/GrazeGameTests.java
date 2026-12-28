@@ -125,7 +125,7 @@ public final class GrazeGameTests {
     /** Seven bites take it from 50 to above 90 percent. */
     public static void aHungryTriceratopsEatsTheGrass(GameTestHelper helper) {
         PlacedBlocks blocks = meadow(helper);
-        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
         int before = countPlants(helper);
         blocks.startSequence()
                 .thenWaitUntil(() -> assertFull(helper, triceratops))
@@ -143,7 +143,7 @@ public final class GrazeGameTests {
         ServerLevel level = helper.getLevel();
         setMobGriefing(level, false);
         TestCleanup.atEnd(helper, () -> setMobGriefing(level, true));
-        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
         int before = countPlants(helper);
         blocks.startSequence()
                 .thenWaitUntil(() -> assertFull(helper, triceratops))
@@ -157,10 +157,20 @@ public final class GrazeGameTests {
     /** Only grass blocks, so it eats from the ground. */
     public static void aGrassBlockTurnsToDirt(GameTestHelper helper) {
         PlacedBlocks blocks = arena(helper);
-        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
         blocks.startSequence()
-                .thenWaitUntil(
-                        () -> helper.assertTrue(countOnFloor(helper, Blocks.DIRT) >= 2, "no dirt"))
+                .thenWaitUntil(() -> {
+                    int dirt = countOnFloor(helper, Blocks.DIRT);
+                    helper.assertTrue(
+                            dirt >= 2,
+                            dirt
+                                    + " blocks are dirt, its bar is at "
+                                    + share(triceratops)
+                                    + ", it is at "
+                                    + LandPathGameTests.relative(helper, triceratops)
+                                    + " and goes to "
+                                    + plantOf(helper, triceratops));
+                })
                 .thenExecute(() -> {
                     helper.assertValueEqual(countOnFloor(helper, Blocks.AIR), 0, "the holes");
                     float share = share(triceratops);
@@ -172,7 +182,7 @@ public final class GrazeGameTests {
     /** It has no eat clip: it stands, and takes a bite each 60 ticks. */
     public static void aGallimimusEatsWithNoClip(GameTestHelper helper) {
         PlacedBlocks blocks = meadow(helper);
-        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), START);
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
         Vec3[] place = new Vec3[1];
         blocks.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(gallimimus.isEating(), "it does not eat"))
@@ -253,7 +263,7 @@ public final class GrazeGameTests {
     /** No tree is near. It looks for one five times, and then it takes the grass. */
     public static void aBrachiosaurusOnBareGrassEatsGrassAfterFiveScans(GameTestHelper helper) {
         PlacedBlocks blocks = arena(helper);
-        Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), START);
+        Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), MIDDLE);
         blocks.startSequence()
                 .thenWaitUntil(() ->
                         helper.assertTrue(
@@ -684,9 +694,13 @@ public final class GrazeGameTests {
         return animal.failedGoals().isFailedPlant(plant, helper.getLevel().getGameTime());
     }
 
-    /** The blocks of the floor and on it that a Triceratops eats. */
+    /** The blocks of the floor and on it that a Triceratops eats, below the walls too. */
     private static int countPlants(GameTestHelper helper) {
-        return count(helper, floor(FIRST, FIRST), floor(LAST, LAST).above(2), LOW_PLANTS);
+        return count(
+                helper,
+                floor(FIRST - 1, FIRST - 1),
+                floor(LAST + 1, LAST + 1).above(2),
+                LOW_PLANTS);
     }
 
     private static int countLeaves(GameTestHelper helper, BlockPos from, BlockPos to) {
@@ -701,9 +715,15 @@ public final class GrazeGameTests {
         return count;
     }
 
+    /**
+     * Counts the floor below the walls too. An animal beside a wall eats the grass blocks there,
+     * and it can be full before it eats one of the others.
+     */
     private static int countOnFloor(GameTestHelper helper, Block block) {
         int count = 0;
-        for (BlockPos pos : BlockPos.betweenClosed(floor(FIRST, FIRST), floor(LAST, LAST))) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        floor(FIRST - 1, FIRST - 1), floor(LAST + 1, LAST + 1))) {
             count += helper.getBlockState(pos).is(block) ? 1 : 0;
         }
         return count;
