@@ -6,6 +6,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -71,6 +72,18 @@ public final class MealGameTests {
     private static final int STROLL_AGAIN_TICKS = 620;
 
     private static final int FORWARD_TICKS = 200;
+
+    /** Longer than the longest pause between two strolls, which is 600 ticks. */
+    private static final int LONG_STAY_TICKS = 700;
+
+    /** In drinking reach of an animal that stands to the west of the feeder. */
+    private static final BlockPos POOL_AT_FEEDER = new BlockPos(11, 0, 14);
+
+    /** An animal that is held back trembles by up to this much, in blocks. */
+    private static final double TREMBLE_BLOCKS = 0.1;
+
+    /** 20 ticks on one spot, and some to spare. A walk that is held back ends after 100 or more. */
+    private static final int HELD_TICKS = 30;
 
     /** The least ticks between two meals: a client reads the clip only when the pose begins. */
     private static final int LEAST_GAP_TICKS = 3;
@@ -195,6 +208,24 @@ public final class MealGameTests {
                     eater.assertBiteTimes();
                     eater.assertAteWholeRounds();
                     helper.assertValueEqual(food[0].getItem().getCount(), 2, "the wheat");
+                    food[0].discard();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Others hold it back in reach of its food, so it never stands still. The test moves it to and
+     * fro in place of them.
+     */
+    public static void anAnimalThatOthersHoldBackEatsFromTheGround(GameTestHelper helper) {
+        prepare(helper).remove();
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        ItemEntity[] food = new ItemEntity[1];
+        helper.startSequence()
+                .thenExecute(() -> food[0] = eater.standsAtFoodOnTheGround(Items.BEEF, 4))
+                .thenExecuteFor(HELD_TICKS, eater::trembles)
+                .thenExecute(() -> {
+                    eater.assertEatsFor(1);
                     food[0].discard();
                 })
                 .thenSucceed();
@@ -330,6 +361,41 @@ public final class MealGameTests {
                                             eater.name() + " does not stroll");
                                 })
                                 .thenExecute(eater::assertStayedAndLeftForward));
+    }
+
+    /**
+     * The pause between two strolls hides the stays of the species files. Here both stays are
+     * longer than any pause, so only they can keep the animal there.
+     */
+    public static void aLongStayAfterAMealAndADrinkKeepsTheAnimalThere(GameTestHelper helper) {
+        RecordChange record = new RecordChange(helper, VELOCIRAPTOR.type.get());
+        PlacedBlocks blocks = prepare(helper).water(POOL_AT_FEEDER.getX(), POOL_AT_FEEDER.getZ());
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        Runnable staysThere =
+                record.step(() -> helper.assertFalse(eater.wantsToWalk(), "it leaves too early"));
+        blocks.startSequence()
+                .thenExecute(
+                        record.step(() -> {
+                            record.setStays(LONG_STAY_TICKS);
+                            fill(helper, PIECES);
+                            eater.standsAtTheFeeder(HUNGRY_SHARE);
+                        }))
+                .thenWaitUntil(eater::assertHasEaten)
+                .thenExecuteFor(LONG_STAY_TICKS - 20, staysThere)
+                .thenExecute(
+                        record.step(() ->
+                                TestSwimmer.makeThirsty(
+                                        eater.animal, helper.absolutePos(POOL_AT_FEEDER))))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                DinoNeedsUtils.isThirstFull(eater.animal)
+                                        && !eater.animal.isDrinking(),
+                                "it is not done with its drink"))
+                .thenExecuteFor(LONG_STAY_TICKS - 20, staysThere)
+                .thenWaitUntil(
+                        () -> helper.assertTrue(eater.wantsToWalk(), "it does not stroll again"))
+                .thenExecute(record::restore)
+                .thenSucceed();
     }
 
     // Helpers.
@@ -502,10 +568,20 @@ public final class MealGameTests {
                                 && look.currentBlockPosition()
                                         .equals(this.helper.absolutePos(FEEDER));
             }
-            if (this.standsTicks == 0
-                    && BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET)) {
+            if (this.standsTicks == 0 && this.wantsToWalk()) {
                 this.standsTicks = this.ticksAfter - 1;
             }
+        }
+
+        /** One tick of an animal that others hold back. */
+        void trembles() {
+            double side = this.animal.tickCount % 2 == 0 ? TREMBLE_BLOCKS : -TREMBLE_BLOCKS;
+            this.held = this.held.add(0, 0, side);
+            this.animal.setPos(this.held);
+        }
+
+        boolean wantsToWalk() {
+            return BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET);
         }
 
         void assertEatsFor(int ticks) {

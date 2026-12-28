@@ -785,6 +785,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.getKnownSpeed().horizontalDistance() < MovementGait.MOVING_SPEED;
     }
 
+    /**
+     * Whether the clip of a meal or a drink may start: a body that glides on land needs its legs, but one that wades
+     * or swims does not. The server's only.
+     */
+    public boolean standsOrIsInWater() {
+        WaterMotion.Mode mode = this.waterMode();
+        return mode == WaterMotion.Mode.WADE || mode == WaterMotion.Mode.SWIM || this.stoodInLastTick();
+    }
+
     public boolean isFlinching(){
         return this.entityData.get(IS_FLINCHING_STATE);
     }
@@ -3117,9 +3126,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         // and a tired swimmer goes to its bank before.
                         new Drink<>().startCondition(dinosaur -> !dinosaur.seeksBank() && mayDrink(dinosaur) && !HerdNeeds.isDown(dinosaur))
                                 .stopIf(Dinosaur::seeksBank),
-                        // The two meals set their own pose too.
-                        new EatFromMeatFeeder<>().startCondition(Dinosaur::mayStartMeal),
-                        new Eat<>().startCondition(Dinosaur::mayStartMeal),
+                        // The two meals set their own pose too, and a swimmer that gets tired leaves them for its bank.
+                        new EatFromMeatFeeder<>().startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                        new Eat<>().startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
                         // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.

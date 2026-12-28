@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -32,6 +33,11 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The game time from which the animal stood still for long enough to start its clip. */
     private long clipTime;
 
+    /** Where the animal was when it last left a spot before its clip, and the game time of that. */
+    private Vec3 spot = Vec3.ZERO;
+
+    private long spotTime;
+
     /** The animal is full or ate the last piece: only the round that runs is left. */
     private boolean hasHadEnough;
 
@@ -51,7 +57,9 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected void start(E animal) {
         this.hasHadEnough = false;
-        this.clipTime = animal.level().getGameTime() + MealRounds.SETTLE_TICKS;
+        this.spotTime = animal.level().getGameTime();
+        this.spot = animal.position();
+        this.clipTime = this.spotTime + MealRounds.SETTLE_TICKS;
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_EATING.get(), true);
     }
 
@@ -71,13 +79,27 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
             if (this.rounds.isBiteDue(now)) {
                 this.bite(animal, now);
             }
-        } else if (!animal.stoodInLastTick()) {
-            this.clipTime = now + MealRounds.SETTLE_TICKS;
-        } else if (now >= this.clipTime) {
+        } else if (this.hasSettled(animal, now)) {
             ActionClips.Round round = ActionClips.startMeal(animal, TICKS_WITHOUT_CLIP);
             DinoAnimationUtils.setAnimationState(animal, "eat", true);
             this.rounds.start(now, round.firstTicks(), round.clipTicks());
         }
+    }
+
+    /**
+     * Returns whether the clip may start: the animal stood still for a moment, or others hold it
+     * back at its food. One that is held back walks on and never stands still, so there its place
+     * counts, as at the end of a walk to a feeder ({@link WalkToNearestFeeder}).
+     */
+    private boolean hasSettled(E animal, long now) {
+        if (!animal.standsOrIsInWater()) {
+            this.clipTime = now + MealRounds.SETTLE_TICKS;
+        }
+        if (!animal.position().closerThan(this.spot, WalkToNearestFeeder.STILL_BLOCKS)) {
+            this.spot = animal.position();
+            this.spotTime = now;
+        }
+        return now >= this.clipTime || now - this.spotTime >= WalkToNearestFeeder.STILL_TICKS;
     }
 
     private void bite(E animal, long now) {

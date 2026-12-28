@@ -38,6 +38,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -2144,6 +2145,41 @@ public final class GrowthGameTests {
 
         void setBaseHeight(double blocks) {
             setGrowth(this.loaded.get(this.type).growth().growthDays(), blocks);
+        }
+
+        /** Gives the stay after a meal and the one after a drink this length. */
+        void setStays(int ticks) {
+            SpeciesData data = this.loaded.get(this.type);
+            SpeciesData.Stats stats = data.stats();
+            InclusiveRange<Integer> stay = new InclusiveRange<>(ticks);
+            set(
+                    new SpeciesData(
+                            data.entityType(),
+                            data.clade(),
+                            new SpeciesData.Stats(
+                                    stats.maxHealth(),
+                                    stats.healthRegenTicksPerHalfHeart(),
+                                    stats.attackDamage(),
+                                    stats.defense(),
+                                    stats.speed(),
+                                    stats.energy(),
+                                    stats.hunger(),
+                                    stats.thirst(),
+                                    stats.drinkSecondsToFull(),
+                                    stay,
+                                    stay),
+                            data.group(),
+                            data.breeding(),
+                            data.growth(),
+                            data.behaviour(),
+                            data.diet(),
+                            data.fossil(),
+                            data.movement(),
+                            data.look(),
+                            data.carriedOver(),
+                            data.body(),
+                            data.mouth(),
+                            data.bodyProfile()));
         }
 
         /** Takes both speeds out, because a file with only one of them fails. */

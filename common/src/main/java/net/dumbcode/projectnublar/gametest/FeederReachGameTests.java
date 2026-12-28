@@ -22,8 +22,11 @@ import net.minecraft.world.phys.Vec3;
  * holds the food back.
  */
 public final class FeederReachGameTests {
-    /** An animal that is held back in reach starts its meal before this many ticks are over. */
-    private static final int HELD_TICKS = 30;
+    /**
+     * An animal that is held back in reach plays its eat clip before this many ticks are over: 20
+     * on one spot and 3 to stand still, and some to come to that spot.
+     */
+    private static final int HELD_TICKS = 40;
 
     private FeederReachGameTests() {
         throw new AssertionError("No FeederReachGameTests instances");
@@ -125,7 +128,9 @@ public final class FeederReachGameTests {
                                 "the animal is not in reach"))
                 .thenExecuteAfter(
                         HELD_TICKS,
-                        () -> helper.assertTrue(meal.isEating(), "it waits in reach of the food"))
+                        () ->
+                                helper.assertTrue(
+                                        meal.animal().isEating(), "it waits in reach of the food"))
                 .thenExecute(meal::end)
                 .thenExecute(() -> helper.setBlock(pos, Blocks.AIR))
                 .thenSucceed();
