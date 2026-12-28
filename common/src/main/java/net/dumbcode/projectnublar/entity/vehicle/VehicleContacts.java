@@ -487,7 +487,8 @@ public final class VehicleContacts {
      *
      * <p>A slow vehicle takes a creature along and moves it out of the lane, with no damage. From
      * {@code hurt_speed} on it hurts once per contact and shoves once; then the vehicle passes over
-     * the creature, which can walk out of the body at any time ({@link #solidFor}).
+     * the creature, which can walk out of the body at any time ({@link #solidFor}). Whoever stood
+     * on top and drops down when it drives away from under him is not hit.
      *
      * @param vehicle the vehicle at its new place
      * @param from the place before the move
@@ -534,9 +535,14 @@ public final class VehicleContacts {
         for (int i = 0; i < near.size(); i++) {
             LivingEntity target = near.get(i);
             int section = state.firstSectionThatMeets(vehicle, target.getBoundingBox());
-            if (section >= 0 && VehicleDeck.immune(vehicle, target)) {
+            boolean isSafe =
+                    section < 0
+                            ? VehicleDeck.standsOn(target, vehicle)
+                            : VehicleDeck.immune(vehicle, target);
+            if (isSafe) {
                 // This contact has begun without a hit. So the tail of a truck does not hit who
-                // has got out beside it either, when that time is over.
+                // has got out beside it either, when that time is over. Nor does it hit who stood
+                // on top and drops down behind it when it drives away from under him.
                 state.touchedAt.put(target.getId(), level.getGameTime());
             } else if (section >= 0) {
                 Vec3 step = new Vec3(-state.backX[section], 0.0, -state.backZ[section]);
@@ -699,7 +705,10 @@ public final class VehicleContacts {
 
     /** What this class keeps for one vehicle, in the field {@code contacts} of the vehicle. */
     static final class State {
-        /** Whom the vehicle has hit in a contact that goes on, and when it last touched him. */
+        /**
+         * Whom the vehicle touches in a contact that goes on, and when it last did. It has hit him
+         * already, or it does not hit him in this contact.
+         */
         private final Int2LongOpenHashMap touchedAt = new Int2LongOpenHashMap();
 
         // Reused in each tick, and empty between two uses.
@@ -720,7 +729,7 @@ public final class VehicleContacts {
         private double lastSpeed;
         private long lastMove;
 
-        /** Returns whether the vehicle has hit somebody already in a contact that goes on. */
+        /** Returns whether a contact with somebody goes on, so that no hit comes any more. */
         private boolean isHit(LivingEntity target) {
             return touchedAt.containsKey(target.getId());
         }
@@ -780,7 +789,14 @@ public final class VehicleContacts {
                     hurts ? MEETS_WITHIN : -INSIDE_FROM,
                     hurts ? 0.0 : MEETS_WITHIN);
             AABB body = bodyOf(vehicle, CORNERS_OUT + MEETS_WITHIN + most);
-            return backY < 0.0 ? body.expandTowards(0.0, backY, 0.0) : body;
+            // Up to the feet of whoever stands on the highest top, too.
+            return new AABB(
+                    body.minX,
+                    body.minY + Math.min(backY, 0.0),
+                    body.minZ,
+                    body.maxX,
+                    body.maxY + TOUCHES_WITHIN,
+                    body.maxZ);
         }
 
         /**
