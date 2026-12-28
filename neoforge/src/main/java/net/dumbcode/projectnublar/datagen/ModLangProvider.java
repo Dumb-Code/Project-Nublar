@@ -462,6 +462,10 @@ public class ModLangProvider extends LanguageProvider {
         addEntityType(VehicleInit.JEEP, "Jeep");
         addEntityType(VehicleInit.TRUCK, "FMTV Truck");
         addEntityType(VehicleInit.SECTION, "Vehicle");
+        addItem(VehicleInit.JEEP_ROLL_BAR, "Jeep (Roll Bar)");
+        addItem(VehicleInit.JEEP_SOFT_TOP, "Jeep (Soft Top)");
+        addItem(VehicleInit.JEEP_OPEN, "Jeep (Open)");
+        addItem(VehicleInit.FMTV_TRUCK, "FMTV Truck");
         addItem(VehicleInit.WHEEL, "Vehicle Wheel");
         addItem(VehicleInit.SEATS, "Vehicle Seats");
         addItem(VehicleInit.JEEP_BODY, "Jeep Body");

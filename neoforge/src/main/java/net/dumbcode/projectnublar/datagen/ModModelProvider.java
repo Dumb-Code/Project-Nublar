@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.mojang.math.Quadrant;
 import java.util.EnumMap;
 import net.minecraft.client.data.models.MultiVariant;
@@ -383,13 +384,23 @@ public class ModModelProvider extends ModelProvider {
                 dyeCases(component, tint -> ItemModelUtils.tintedModel(mask, tint)));
     }
 
-    /** The vehicle parts and the Wrench: flat items with the textures {@code item/<id>}. */
+    /**
+     * The finished vehicles: GeckoLib draws the vehicle's own model, and the hand-written model
+     * {@code item/finished_vehicle} turns and sizes it. The vehicle parts and the Wrench are flat
+     * items with the textures {@code item/<id>}.
+     */
     private static void vehicleItems(ItemModelGenerators itemModels) {
         for (Supplier<Item> item : List.of(VehicleInit.WHEEL, VehicleInit.SEATS,
                 VehicleInit.JEEP_BODY, VehicleInit.JEEP_DOOR, VehicleInit.TRUCK_CHASSIS,
                 VehicleInit.TRUCK_CAB, VehicleInit.TRUCK_DOOR, VehicleInit.TRUCK_DECK,
                 VehicleInit.WRENCH)) {
             itemModels.generateFlatItem(item.get(), ModelTemplates.FLAT_ITEM);
+        }
+        for (Supplier<Item> item : List.of(VehicleInit.JEEP_ROLL_BAR, VehicleInit.JEEP_SOFT_TOP,
+                VehicleInit.JEEP_OPEN, VehicleInit.FMTV_TRUCK)) {
+            itemModels.itemModelOutput.accept(item.get(),
+                    ItemModelUtils.specialModel(Constants.modLoc("item/finished_vehicle"),
+                            new GeckolibItemSpecialRenderer.Unbaked<>()));
         }
     }
 

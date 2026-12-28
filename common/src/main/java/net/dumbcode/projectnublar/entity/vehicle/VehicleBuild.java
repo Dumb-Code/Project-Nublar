@@ -37,18 +37,20 @@ public final class VehicleBuild {
     }
 
     /**
-     * Returns whether a player may place a body or a chassis: the finished vehicle has room there.
+     * Returns whether a player may place a body, a chassis or a finished vehicle: the finished
+     * vehicle has room there.
      *
      * @param level the level
      * @param kind the kind of vehicle
+     * @param variation the variation of the finished vehicle, from 1
      * @param x the place of the vehicle
      * @param y the place of the vehicle
      * @param z the place of the vehicle
      * @param yaw the yaw of the vehicle
      */
     public static boolean fitsBody(
-            Level level, VehicleKind kind, double x, double y, double z, float yaw) {
-        return VehicleMover.fits(level, kind, VehicleEntity.FIRST_VARIATION, null, x, y, z, yaw);
+            Level level, VehicleKind kind, int variation, double x, double y, double z, float yaw) {
+        return VehicleMover.fits(level, kind, variation, null, x, y, z, yaw);
     }
 
     /**
@@ -94,6 +96,25 @@ public final class VehicleBuild {
             return VehicleInit.TRUCK_CAB.get();
         }
         return bit == spec.deckBit() ? VehicleInit.TRUCK_DECK.get() : VehicleInit.WHEEL.get();
+    }
+
+    /**
+     * Returns the item that places a finished vehicle. It is for creative mode: no vehicle drops
+     * it.
+     *
+     * @param kind the kind of vehicle
+     * @param variation the variation, from 1
+     */
+    static Item finishedItem(VehicleKind kind, int variation) {
+        return switch (kind) {
+            case JEEP ->
+                    switch (variation) {
+                        case 2 -> VehicleInit.JEEP_SOFT_TOP.get();
+                        case 3 -> VehicleInit.JEEP_OPEN.get();
+                        default -> VehicleInit.JEEP_ROLL_BAR.get();
+                    };
+            case TRUCK -> VehicleInit.FMTV_TRUCK.get();
+        };
     }
 
     /** Plays the sound of a part that goes on, for everyone near. */

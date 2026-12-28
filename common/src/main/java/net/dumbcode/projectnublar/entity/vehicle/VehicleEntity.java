@@ -883,7 +883,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     @Override
     public ItemStack getPickResult() {
-        return new ItemStack(kind.bodyItem());
+        return new ItemStack(
+                isComplete() ? VehicleBuild.finishedItem(kind, variation()) : kind.bodyItem());
     }
 
     // ---- Fixed answers. Vanilla's own fit for isPushable, canBeCollidedWith and maxUpStep:

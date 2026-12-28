@@ -1,6 +1,12 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import com.geckolib.animatable.GeoItem;
+import com.geckolib.animatable.client.GeoRenderProvider;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodyPlace;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
@@ -17,9 +23,18 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** The Jeep body or the truck chassis: the first part, which sets the kind of the vehicle. */
-public final class VehicleBodyItem extends Item {
+/**
+ * The Jeep body or the truck chassis, which is the first part and sets the kind of the vehicle, or
+ * a finished vehicle of one variation, which only the creative tab has. The icon of a finished
+ * vehicle is its own model: the item definition uses the {@code geckolib:geckolib} special model.
+ */
+public final class VehicleBodyItem extends Item implements GeoItem {
+    /** The variation of an item that places the body only. */
+    private static final int BODY_ONLY = 0;
+
     private final VehicleKind kind;
+    private final int variation;
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     /**
      * Creates the body item of one kind of vehicle.
@@ -27,8 +42,22 @@ public final class VehicleBodyItem extends Item {
      * @throws NullPointerException if the kind is null
      */
     public VehicleBodyItem(VehicleKind kind, Properties properties) {
+        this(kind, BODY_ONLY, properties);
+    }
+
+    /**
+     * Creates the item that places a finished vehicle.
+     *
+     * @param kind the kind of vehicle
+     * @param variation the variation that it places, from 1; 0 for the body only
+     * @param properties the properties of the item
+     * @throws NullPointerException if the kind is null
+     * @throws IndexOutOfBoundsException if the kind has no such variation
+     */
+    public VehicleBodyItem(VehicleKind kind, int variation, Properties properties) {
         super(properties);
         this.kind = Objects.requireNonNull(kind, "kind");
+        this.variation = Objects.checkIndex(variation, kind.spec().variationCount() + 1);
     }
 
     /** Where the new vehicle stands, and its yaw. */
@@ -37,6 +66,11 @@ public final class VehicleBodyItem extends Item {
     /** Returns the vehicle that starts with this item. */
     public VehicleKind kind() {
         return kind;
+    }
+
+    /** Returns the variation of the finished vehicle, from 1; 0 for an item of the body only. */
+    public int variation() {
+        return variation;
     }
 
     /**
@@ -53,7 +87,9 @@ public final class VehicleBodyItem extends Item {
         Vec3 click = hit.getLocation();
         Place place = placeAhead(player, click);
         Vec3 at = place.at();
-        if (!VehicleBuild.fitsBody(level, kind, at.x, at.y, at.z, place.yaw())) {
+        // A body becomes a vehicle of the first variation.
+        int finished = Math.max(variation, VehicleEntity.FIRST_VARIATION);
+        if (!VehicleBuild.fitsBody(level, kind, finished, at.x, at.y, at.z, place.yaw())) {
             if (!level.isClientSide()) {
                 VehicleBuild.tellNoRoom(player);
             }
@@ -101,6 +137,10 @@ public final class VehicleBodyItem extends Item {
         }
         vehicle.snapTo(place.at(), place.yaw(), 0.0F);
         EntityType.<VehicleEntity>createDefaultStackConfig(level, held, player).apply(vehicle);
+        if (variation != BODY_ONLY) {
+            vehicle.completeParts();
+            vehicle.setVariation(variation);
+        }
         if (!level.addFreshEntity(vehicle)) {
             return false;
         }
@@ -111,5 +151,24 @@ public final class VehicleBodyItem extends Item {
         level.gameEvent(player, GameEvent.ENTITY_PLACE, click);
         held.consume(1, player);
         return true;
+    }
+
+    // ---- The icon ----
+
+    /** A vehicle has no clip. */
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {}
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+
+    /** Runs on the client only, when the icon is drawn first. A body has a flat icon. */
+    @Override
+    public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+        if (variation != BODY_ONLY) {
+            consumer.accept(VehicleClientHooks.icon.apply(this));
+        }
     }
 }
