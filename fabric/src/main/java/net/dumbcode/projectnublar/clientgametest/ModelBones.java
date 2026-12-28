@@ -29,33 +29,47 @@ final class ModelBones {
     private static final int SKIN_SIZE = 1024;
     private static final int CORNERS = 4;
 
+    /** The model of the Brachiosaurus has both crests. An animal draws only the one of its sex. */
+    private static final String MALE_CREST = "crestMale1";
+
+    private static final String FEMALE_CREST = "crestFemale1";
+
     /** The texture rectangles of the faces of each bone, in the order of drawing. */
     private final Map<String, List<Rectangle>> faces = new LinkedHashMap<>();
 
-    private ModelBones(BakedGeoModel model) {
+    private ModelBones(BakedGeoModel model, Set<String> hidden) {
         for (GeoBone bone : model.topLevelBones()) {
-            add(bone);
+            add(bone, hidden);
         }
     }
 
-    /** Returns the bones of the model that an animal draws. */
+    /** Returns the bones that an animal draws: those of its model without the other sex's crest. */
     static ModelBones of(Dinosaur animal) {
-        return of(SkinLooks.modelOf(animal));
+        String hidden = animal.isMale() ? FEMALE_CREST : MALE_CREST;
+        return new ModelBones(baked(SkinLooks.modelOf(animal)), Set.of(hidden));
     }
 
     /**
-     * Returns the bones of a model.
+     * Returns all bones of a model.
      *
      * @param model its name, such as {@code projectnublar:velociraptor}
      */
     static ModelBones of(Identifier model) {
+        return new ModelBones(baked(model), Set.of());
+    }
+
+    private static BakedGeoModel baked(Identifier model) {
         BakedGeoModel baked =
                 GeckoLibResources.getBakedModels().getModel(model.withPrefix("entity/"));
         require(baked != null && !baked.isMissingno(), "GeckoLib has no model " + model);
-        return new ModelBones(baked);
+        return baked;
     }
 
-    private void add(GeoBone bone) {
+    /** Adds a bone and those below it, but for a hidden one and those below that. */
+    private void add(GeoBone bone, Set<String> hidden) {
+        if (hidden.contains(bone.name())) {
+            return;
+        }
         List<Rectangle> rectangles = new ArrayList<>();
         if (bone instanceof CuboidGeoBone cuboid) {
             for (GeoCube cube : cuboid.cubes) {
@@ -68,7 +82,7 @@ final class ModelBones {
         }
         require(this.faces.put(bone.name(), rectangles) == null, "Two bones " + bone.name());
         for (GeoBone child : bone.children()) {
-            add(child);
+            add(child, hidden);
         }
     }
 
