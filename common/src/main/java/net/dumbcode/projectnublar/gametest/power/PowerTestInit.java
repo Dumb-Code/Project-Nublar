@@ -545,10 +545,10 @@ public final class PowerTestInit {
                         AdvancedGeneratorBreakerGameTests
                                 ::advancedGeneratorBurnsItsSlotsInReadingOrder);
         TEST_FUNCTIONS.register(
-                "advancedgeneratortimeawayburnsfuelandmakesnoenergy",
+                "advancedgeneratortimeawayburnsfuelandmakesenergy",
                 () ->
                         AdvancedGeneratorBreakerGameTests
-                                ::advancedGeneratorTimeAwayBurnsFuelAndMakesNoEnergy);
+                                ::advancedGeneratorTimeAwayBurnsFuelAndMakesEnergy);
         TEST_FUNCTIONS.register(
                 "advancedgeneratoremptyslotleavesnofuelkey",
                 () -> AdvancedGeneratorBreakerGameTests::advancedGeneratorEmptySlotLeavesNoFuelKey);

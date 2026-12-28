@@ -477,7 +477,7 @@ public final class AdvancedGeneratorBreakerGameTests {
     }
 
     /** A hundred missed ticks burn their fuel and make their energy, up to a full buffer. */
-    public static void advancedGeneratorTimeAwayBurnsFuelAndMakesNoEnergy(GameTestHelper helper) {
+    public static void advancedGeneratorTimeAwayBurnsFuelAndMakesEnergy(GameTestHelper helper) {
         var machine = place(helper);
         machine.running(0);
         helper.startSequence()
