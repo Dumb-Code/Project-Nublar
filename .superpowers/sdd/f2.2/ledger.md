@@ -100,7 +100,6 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - Merge `07f26226c`. 7,192 unit tests, 0 failed; both loaders compile. GameTests on Fabric at F1.15's commit (its run, not repeated here): 16 of 1,149 fail, 11 of the meals of D6b, the lane test, three Brachiosaurus drink tests at lava, the tired thirsty swimmer. Its fix is in work.
 - This is before the plan's start condition 2 (F1.15 merged into the milestone branch). The lead wants no waiting, and F1.15 pushed its part for this.
 - Step 0 so far: D4 as planned (`ACTION_VARIANT` last, after `REVERSING`; no other synced field). D5 as planned: `Drink` calls no reverse. D6b: `Trigger.DEPARTURE` is gone; the `faced` parameter of `ReverseMove.tryStart` and the key `movement.reverse.departure_clear_blocks` are left with no effect, so W13 deletes them. D15 as planned. Open: D6c, D7, D8, D9, D10c, D11, D12, D13, V20.
-- The old world of 0.0.36 (start condition 6) is the planning session's part, on the lead's computer. Its first check belongs before W3.
 - W1 is built in a worktree of its own (Opus, medium).
 
 ### W9 (tag high), first review
@@ -112,5 +111,10 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 
 ### For the planning session (a message from here could not be sent, 2026-12-28)
 
-- Before W3 the build needs the old 0.0.36 world of start condition 6, with its first check. W1 and W2 do not wait for it.
+- Struck: the old 0.0.36 world of start condition 6 is not needed (lead, 2026-12-28, see below).
 - Three points of the plan are built as follows, if no other word comes: a look takes the places up to 16 ahead (W9); a newly adopted path gets its extra way as granted time, once per award (W12); the pass point of a gate lies before the opening (W11).
+
+### The lead, 2026-12-28: no old worlds
+
+- "we're on fucking 0.0.36??? This is early fucking development WHY THE FUCK ARE YOU CONCERNED ABOUT OLD WORLDS".
+- So the old-world check is out of the plan, and so are the parts of W3 and W5 that only kept old herd data in a save. The herd keys and the two herd fields go with their last reader. W3 waits for nothing but F1.15's D6c, D10c and D13.
