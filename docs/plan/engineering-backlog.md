@@ -4506,7 +4506,7 @@ F2.2 makes one dinosaur of any size walk well: through gaps, corridors and fores
 
 The work order stands in the design, section 7. The rule numbers are those of its section 5.
 
-- [x] **First: the mock-up of the animations,** with the real clips. The lead approved the paces, the open turn and the dead end on 2026-12-27 (`docs/mockups/2026-12-27-from-amble-to-run.html`).
+- [x] **First: the mock-up of the animations,** with the real clips. The lead approved the paces, the open turn and the dead end on 2026-12-27. Its numbers stand in the design, section 4.
 - [ ] Every pace from amble to run, mixed from the walk clip and the run clip. No new clip (lead, 2026-12-27). It takes the place of the walks of F1.15.
 - [ ] One body for search, planner and step check (rule 1), with head room over neck and head. The trunk counts only in a turn.
 - [ ] One driver of path and movement (rule 4), and one calculation of turn and speed (rule 6). No body turns while it stands. The calm half turns on the smallest circle: 4 s, 6 s, 9.5 s, 2.5 s, 1.4 s and 2.7 s for Tyrannosaurus, Triceratops, Brachiosaurus, Gallimimus, Velociraptor and Dilophosaurus.
@@ -6631,7 +6631,7 @@ What needs each added clip:
 - Two-block jump (D754, BD-16): the Velociraptor Nublar model plays `jump/fall` during the jump. The Sorna model and the Gallimimus keep their gait clip through the jump.
 - Swim (D742, D755, BD-15 part F): while the synced swim flag is set and the animal moves, a model with a Done swim clip plays it. Its speed = the observed horizontal speed ÷ the calm swim pace, held to 0.5 to 1.5. A model with no Done swim clip plays what the F2.12 clip availability gives. A wading animal walks.
 - [ ] Walk-to-run blend (D411, AzureLib review AZ11). **F2.2 builds it, over the whole range from amble to run** (lead, 2026-12-27; design of F2.2, section 1). Of the lines below, F2.12 keeps the footstep keys, the young animals and the limits of the leg rate.
-  - All six species use the approved mix of F2.2, with its common point of the step, its length of the step and its shift for each leg. F2.12 keeps this mix.
+  - All six species use the approved mix of F2.2 (design, section 4), with its common point of the step, its length of the step and its shift for each leg. F2.12 keeps this mix.
   - The footstep keys (D409) give one landing for each contact of a foot on the common point of the step, also while the share changes (audit 883).
   - It samples two clips only while both show. No third controller (F2.4).
   - Visual only: hit parts keep the server's walk or run pose.
