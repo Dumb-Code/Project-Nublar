@@ -43,6 +43,9 @@ public final class MealGameTests {
     /** The side of a body that stands at the feeder is this far from its middle, in blocks. */
     private static final double SIDE_BLOCKS = 1.2;
 
+    /** A Velociraptor starts a meal at a feeder up to this far from its side, in blocks. */
+    private static final double REACH_BLOCKS = 2;
+
     /** The pieces of food in the feeder. */
     private static final int PIECES = 8;
 
@@ -272,7 +275,10 @@ public final class MealGameTests {
                 .thenSucceed();
     }
 
-    /** The test holds it 6 blocks away then. */
+    /**
+     * Others push it a little out of its reach, and it eats on. Pushed 0.3 blocks more, it stops
+     * before its next bite.
+     */
     public static void anAnimalPushedOutOfReachStopsEating(GameTestHelper helper) {
         PlacedBlocks blocks = prepare(helper);
         Eater eater = new Eater(helper, VELOCIRAPTOR);
@@ -281,11 +287,13 @@ public final class MealGameTests {
                     fill(helper, PIECES);
                     eater.standsAtTheFeeder(VERY_HUNGRY_SHARE);
                 })
-                .thenWaitUntil(() -> eater.assertEatsFor(BEFORE_A_BITE_TICKS))
-                .thenExecute(() -> eater.held = eater.held.add(-6, 0, 0))
-                .thenExecuteAfter(SETTLE_TICKS, eater::assertAteNothing)
-                .thenExecuteFor(NO_BITE_TICKS, eater::assertAteNothing)
-                .thenExecute(() -> assertLeft(helper, PIECES))
+                .thenWaitUntil(() -> eater.assertPieces(1))
+                .thenExecute(() -> eater.standsBeside(FEEDER, REACH_BLOCKS + 0.1))
+                .thenWaitUntil(() -> eater.assertPieces(2))
+                .thenExecute(() -> eater.standsBeside(FEEDER, REACH_BLOCKS + 0.4))
+                .thenExecuteAfter(SETTLE_TICKS, () -> eater.assertEndedAfter(2))
+                .thenExecuteFor(NO_BITE_TICKS, () -> eater.assertEndedAfter(2))
+                .thenExecute(() -> assertLeft(helper, PIECES - 2))
                 .thenSucceed();
     }
 
@@ -482,7 +490,7 @@ public final class MealGameTests {
 
         void standsAtTheFeeder(float hungerShare) {
             this.appears(ON_ITS_WAY, hungerShare);
-            this.standsBeside(FEEDER);
+            this.standsBeside(FEEDER, SIDE_BLOCKS);
             this.showFeeder();
         }
 
@@ -494,7 +502,7 @@ public final class MealGameTests {
         /** Returns the food, which stays where it is. */
         ItemEntity standsAtFoodOnTheGround(Item item, int count) {
             this.appears(ON_ITS_WAY, VERY_HUNGRY_SHARE);
-            this.standsBeside(FEEDER);
+            this.standsBeside(FEEDER, SIDE_BLOCKS);
             Vec3 place = Vec3.atBottomCenterOf(FEEDER);
             ItemEntity food = this.helper.spawnItem(item, place);
             food.setItem(new ItemStack(item, count));
@@ -515,9 +523,9 @@ public final class MealGameTests {
             this.last = this.animal.position();
         }
 
-        /** Holds the animal to the west of a block, near enough to eat from it. */
-        private void standsBeside(BlockPos food) {
-            double away = SIDE_BLOCKS + this.animal.bodyBox().width() / 2.0;
+        /** Holds the animal to the west of a block, its side this far from the middle of it. */
+        void standsBeside(BlockPos food, double sideBlocks) {
+            double away = sideBlocks + this.animal.bodyBox().width() / 2.0;
             this.held = this.helper.absoluteVec(Vec3.atBottomCenterOf(food).subtract(away, 0, 0));
             this.animal.setPos(this.held);
             this.last = this.held;
@@ -614,8 +622,13 @@ public final class MealGameTests {
         }
 
         void assertAteNothing() {
+            this.assertEndedAfter(0);
+        }
+
+        /** It eats no more, and it has eaten this many pieces of beef. */
+        void assertEndedAfter(int pieces) {
             this.helper.assertFalse(this.animal.isEating(), this.name() + " eats on");
-            this.assertRoseBy(0);
+            this.assertRoseBy(pieces * BEEF_POINTS);
         }
 
         void assertRoseBy(float points) {
