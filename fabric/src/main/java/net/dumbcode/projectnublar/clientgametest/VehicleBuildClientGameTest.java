@@ -57,10 +57,11 @@ import org.lwjgl.glfw.GLFW;
  *   <li>{@code f115_build_jeep_ghost_seats}: seen from the left side and above, a Jeep with four
  *       solid wheels and no doors. The cushions and the backrests are see-through and orange.
  *   <li>{@code f115_build_jeep_no_doors}: the Jeep of 06, but both door openings are open: no door
- *       panel and no mirror on either side. The teal seats show through the left opening.
- *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door with its
- *       mirror in the left opening, flush with the side of the body. The right side has no door and
- *       no see-through part.
+ *       panel on either side. Both mirrors stay, each with its arm on the body beside the
+ *       windscreen. The teal seats show through the left opening.
+ *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door in the
+ *       left opening, flush with the side of the body. The mirrors are solid. The right side has no
+ *       door and no see-through part.
  *   <li>{@code f43_build_06_finished}: the finished Jeep with two doors and two mirrors, a grey
  *       roll bar in front, a brown hoop behind and teal seats. The two left wheels stand on the
  *       stone; the body hides the others.

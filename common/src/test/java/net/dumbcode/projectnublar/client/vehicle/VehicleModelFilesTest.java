@@ -40,8 +40,8 @@ class VehicleModelFilesTest {
     /** The images of the Jeeps are twice as large as their model files say. */
     private static final double PIXELS_PER_TEXEL = 2.0;
 
-    /** Panel, top rail, front corner, sign, three of the mirror and the front of the sill. */
-    private static final int CUBES_OF_A_DOOR = 8;
+    /** Panel, top rail, front corner, sign and the front of the sill. */
+    private static final int CUBES_OF_A_DOOR = 5;
 
     private static final int CORNERS = 4;
 
@@ -109,8 +109,17 @@ class VehicleModelFilesTest {
             assertTrue(
                     own.stream()
                             .flatMap(face -> face.corners().stream())
-                            .allMatch(corner -> corner.left() * side > 0.9),
+                            .mapToDouble(corner -> corner.left() * side)
+                            .allMatch(left -> left > 0.9 && left < 1.1),
                     door);
+            double widest =
+                    faces.stream()
+                            .filter(face -> face.bone().equals("body"))
+                            .flatMap(face -> face.corners().stream())
+                            .mapToDouble(corner -> corner.left() * side)
+                            .max()
+                            .orElseThrow();
+            assertEquals(1.485, widest, 0.001, "the mirror stays on the body");
         }
     }
 

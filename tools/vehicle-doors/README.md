@@ -5,6 +5,8 @@ swings, and for that it needs a bone of its own. `split_doors.py` makes the two 
 and `door_right`: it moves the cubes of each door there and cuts the sill, the one cube that a door
 shares with the body, on a line between two texels. It moves no texel and changes no texture.
 
+The mirrors stay in `body`: a Jeep with its doors off keeps them, and they do not swing with a door.
+
 | What | Where |
 | --- | --- |
 | The artist's exports, which the script reads | `common/src/test/resources/vehicle-doors/<jeep>.before.geo.json` |

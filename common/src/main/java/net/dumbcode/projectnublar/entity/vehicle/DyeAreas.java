@@ -31,22 +31,16 @@ final class DyeAreas {
     private static final List<Area> NUMBERS = numbers();
     private static final List<Area> STRIPES = stripes();
 
-    /** The mirror housings are red like the stripes; each hangs on its door. */
-    private static final Box LEFT_MIRROR = box(at(0.167, 1.208, 1.9), at(0.317, 1.485, 2.164));
-
     private static final List<Area> SEATS = seats();
     private static final List<Area> WHEELS = wheels(VehicleSpec.JEEP);
     private static final List<Area> CANVAS = canvas();
 
-    /**
-     * The panel with its sill, two steps of the rail that rises to the front, and the mirror arm.
-     */
+    /** The panel with its sill, and two steps of the rail that rises to the front. */
     private static final List<Area> LEFT_DOOR =
             List.of(
                     box(at(-0.956, 0.958, 0.764), at(0.365, 1.05, 1.551)),
                     box(at(-0.1, 0.956, 1.551), at(0.365, 1.05, 1.68)),
-                    box(at(0.12, 0.956, 1.68), at(0.365, 1.05, 1.8)),
-                    box(at(0.206, 1.05, 1.726), at(0.343, 1.3, 1.9)));
+                    box(at(0.12, 0.956, 1.68), at(0.365, 1.05, 1.8)));
 
     /** By the variation, from 1. */
     private static final List<List<Area>> WALLS =
@@ -87,24 +81,17 @@ final class DyeAreas {
     }
 
     /**
-     * Returns the places of a Jeep. Where a door is off, the opening hides nothing.
+     * Returns the places of a Jeep. Where a door is off, the opening hides nothing. The mirrors are
+     * on the body, so they are there with and without the doors.
      *
      * @param variation the variation, from 1
      * @param leftDoor whether the left door is on
      * @param rightDoor whether the right door is on
      */
     static Shape jeep(int variation, boolean leftDoor, boolean rightDoor) {
-        List<Area> stripes = new ArrayList<>(STRIPES);
-        if (leftDoor) {
-            stripes.add(LEFT_MIRROR);
-        }
-        if (rightDoor) {
-            stripes.add(mirrored(LEFT_MIRROR));
-        }
-
         Map<Target, List<Area>> areas = new EnumMap<>(Target.class);
         areas.put(Target.NUMBER, NUMBERS);
-        areas.put(Target.STRIPES, stripes);
+        areas.put(Target.STRIPES, STRIPES);
         areas.put(Target.SEATS, SEATS);
         areas.put(Target.DOORS, doors(LEFT_DOOR, leftDoor, rightDoor));
         areas.put(Target.WHEELS, WHEELS);
@@ -227,6 +214,8 @@ final class DyeAreas {
         stripes.add(plate(at(0.689, 0.0, 1.786), at(0.266, 0.0, -0.026), at(0.0, 1.05, 0.0)));
         stripes.add(plate(at(1.034, 0.0, 1.752), at(0.088, 0.0, -0.009), at(0.0, 1.04, 0.0)));
         stripes.add(plate(at(0.214, 0.0, 1.967), at(0.044, 0.0, -0.01), at(0.0, 0.962, 0.0)));
+        // The mirror housings.
+        addPair(stripes, box(at(0.167, 1.208, 1.9), at(0.317, 1.485, 2.164)));
         return stripes;
     }
 
@@ -301,6 +290,8 @@ final class DyeAreas {
         walls.add(box(at(0.1, -0.96, 0.5), at(0.45, 0.96, 1.94)));
         walls.add(box(at(-2.62, -1.0, 0.0), at(-2.52, 1.0, 1.55)));
         walls.add(box(at(-3.05, -0.46, 1.0), at(-2.61, 0.41, 1.8)));
+        // The mirror arms.
+        addPair(walls, box(at(0.206, 1.05, 1.726), at(0.343, 1.3, 1.9)));
         return walls;
     }
 

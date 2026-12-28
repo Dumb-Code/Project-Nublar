@@ -208,7 +208,7 @@ class VehicleBonesTest {
         assertEquals(withCab, truck.draw(frame(BODY | TRUCK_CAB)));
     }
 
-    /** The mirror of a Jeep is cubes of the door bone, so it comes and goes with the door. */
+    /** The mirrors of a Jeep are cubes of its body, so they stay when a door is off. */
     @Test
     void aDoorShowsOnlyWithItsOwnPart() throws IOException {
         for (String file : List.of("jeep_roll_bar", "jeep_soft_top", "jeep_open")) {

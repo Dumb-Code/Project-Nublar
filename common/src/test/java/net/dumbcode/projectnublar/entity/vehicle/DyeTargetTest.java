@@ -326,7 +326,10 @@ class DyeTargetTest {
         assertEquals(expected, distance, 1.0E-4);
     }
 
-    /** Each ray goes on to a seat or, past the mirror, to the lettering on the hood. */
+    /**
+     * Each ray goes on to a seat or, past the mirror, to the lettering on the hood. The mirrors are
+     * on the body, so they are there with and without the doors.
+     */
     @Test
     void theSpareWheelARollAndAMirrorHideWhatIsBehindThem() {
         DyeAim.Shape jeep = DyeAreas.jeep(3, true, true);
@@ -337,10 +340,19 @@ class DyeTargetTest {
         assertEquals(DyeAim.Target.NONE, aim(jeep, beside, new Vec3(-2.0, 0.45, 1.70)));
         Vec3 onAHorse = new Vec3(-1.2, 2.6, 2.46);
         Vec3 lettering = new Vec3(1.45, 0.3, 1.71);
-        assertEquals(DyeAim.Target.STRIPES, aim(jeep, onAHorse, lettering));
-        // The mirror hangs on the door, so it goes with it.
-        DyeAim.Shape noLeftDoor = DyeAreas.jeep(3, false, true);
-        assertEquals(DyeAim.Target.NUMBER, aim(noLeftDoor, onAHorse, lettering));
+        Vec3 besideTheArm = new Vec3(0.27, 3.0, 1.81);
+        Vec3 arm = new Vec3(0.27, 1.2, 1.81);
+        for (boolean hasDoors : new boolean[] {true, false}) {
+            DyeAim.Shape open = DyeAreas.jeep(3, hasDoors, hasDoors);
+            for (double side : new double[] {1.0, -1.0}) {
+                Vec3 to = new Vec3(1.0, side, 1.0);
+                assertEquals(
+                        DyeAim.Target.STRIPES,
+                        aim(open, onAHorse.multiply(to), lettering.multiply(to)));
+                assertEquals(
+                        DyeAim.Target.NONE, aim(open, besideTheArm.multiply(to), arm.multiply(to)));
+            }
+        }
     }
 
     /**

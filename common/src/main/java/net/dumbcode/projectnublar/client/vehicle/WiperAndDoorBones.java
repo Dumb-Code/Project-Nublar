@@ -17,7 +17,8 @@ import org.joml.Vector2fc;
 /**
  * Where the wipers and the doors of one vehicle are. The wipers run while rain or snow falls on a
  * vehicle with a driver; under a roof they rest. A door swings open when somebody gets in or out on
- * its side, and what hangs on it, as the mirror of a Jeep, goes with it.
+ * its side. The mirrors of the truck hang on its doors and go with them; those of a Jeep are on the
+ * body and stay.
  *
  * <p>Client thread only.
  */
