@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What one egg place of the bed holds beside its stack. The Incubator keeps one for each place and
- * changes it. A client has only the first five values.
+ * changes it. A client has only the first six values.
  */
 final class BedEgg {
     /** What the place shows. */
@@ -18,6 +18,9 @@ final class BedEgg {
 
     /** The base species of the egg; a dead egg keeps the one it had. */
     @Nullable EntityType<?> species;
+
+    /** Whether the shell has no printer stamp; a dead egg keeps the shell that it had. */
+    boolean plain;
 
     /** The egg's turn about its long axis, in degrees. */
     float spin;
@@ -39,6 +42,7 @@ final class BedEgg {
         kind = EggKind.NONE;
         spot = null;
         species = null;
+        plain = false;
         spin = 0;
         turnWait = 0;
         stall = 0;

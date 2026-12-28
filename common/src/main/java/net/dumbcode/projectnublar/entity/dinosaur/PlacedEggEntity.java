@@ -64,7 +64,8 @@ import org.slf4j.Logger;
 /**
  * One pushable lab egg. Game-thread only. The server owns the genome and rolls once, when the egg
  * is placed, whether it hatches: a losing egg lies still for good. Clients need only the species,
- * the two clock readings, the outcome of the roll and the shell flag of an old save.
+ * the two clock readings, the outcome of the roll, whether the shell has a stamp and the broken
+ * flag of an old save.
  */
 public final class PlacedEggEntity extends Entity {
     private static final EntityDataAccessor<String> SPECIES =
@@ -77,6 +78,8 @@ public final class PlacedEggEntity extends Entity {
             SynchedEntityData.defineId(PlacedEggEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Byte> OUTCOME =
             SynchedEntityData.defineId(PlacedEggEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Boolean> PLAIN_SHELL =
+            SynchedEntityData.defineId(PlacedEggEntity.class, EntityDataSerializers.BOOLEAN);
 
     private static final String EGG_KEY = "egg";
     private static final String START_KEY = "start_game_time";
@@ -134,6 +137,7 @@ public final class PlacedEggEntity extends Entity {
         builder.define(HATCH, 0L);
         builder.define(BROKEN, false);
         builder.define(OUTCOME, Outcome.UNDECIDED.id());
+        builder.define(PLAIN_SHELL, false);
     }
 
     /** Places one copy with a fresh identity. Only the caller consumes the held item on success. */
@@ -240,6 +244,7 @@ public final class PlacedEggEntity extends Entity {
 
     private boolean setEgg(ItemStack stack) {
         egg = copyEgg(stack);
+        entityData.set(PLAIN_SHELL, EggVisual.hasPlainShell(egg));
         DinoData genome = EggHatch.validGenome(egg).orElse(null);
         String id = genome == null ? "" : EntityType.getKey(genome.getBaseDino()).toString();
         entityData.set(SPECIES, id);
@@ -324,6 +329,11 @@ public final class PlacedEggEntity extends Entity {
     /** Returns what the hatch roll of this egg said, on both sides. */
     public Outcome outcome() {
         return Outcome.byId(entityData.get(OUTCOME));
+    }
+
+    /** Returns whether the shell has no printer stamp, on both sides. */
+    public boolean hasPlainShell() {
+        return entityData.get(PLAIN_SHELL);
     }
 
     /**
@@ -666,6 +676,7 @@ public final class PlacedEggEntity extends Entity {
         var look = eggAppearance(speciesType, true);
         Identifier model = look.resolvedEggModel();
         int tint = look.eggTint();
+        boolean printed = !hasPlainShell();
         boolean broken = isBroken();
         int stage =
                 outcome() == Outcome.WILL_HATCH
@@ -677,9 +688,10 @@ public final class PlacedEggEntity extends Entity {
         if (lastLook == null
                 || !lastLook.eggModel().equals(model)
                 || lastLook.tintRgb() != tint
+                || lastLook.printed() != printed
                 || lastLook.crackStage() != stage
                 || lastLook.broken() != broken) {
-            lastLook = new EggLook(model, tint, true, stage, broken);
+            lastLook = new EggLook(model, tint, printed, stage, broken);
             lastStack = EggVisual.stack(lastLook);
         }
         return lastStack;

@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -29,6 +30,12 @@ import net.minecraft.world.phys.Vec3;
 public final class EggTestSupport {
     private EggTestSupport() {
         throw new AssertionError("No EggTestSupport instances");
+    }
+
+    /** Returns whether the look of an egg, or of a piece of its shell, shows the printer stamp. */
+    static boolean showsStamp(ItemStack look) {
+        var data = look.get(DataComponents.CUSTOM_MODEL_DATA);
+        return data != null && Boolean.TRUE.equals(data.getBoolean(0));
     }
 
     /**

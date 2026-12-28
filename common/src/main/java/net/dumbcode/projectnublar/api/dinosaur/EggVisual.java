@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.List;
 import java.util.Objects;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -32,6 +33,14 @@ public final class EggVisual {
         public EggLook {
             Objects.requireNonNull(eggModel, "eggModel");
         }
+    }
+
+    /**
+     * Returns whether the shell of this egg item has no printer stamp. An egg with no mark was
+     * printed.
+     */
+    public static boolean hasPlainShell(ItemStack egg) {
+        return egg.getOrDefault(DataComponentInit.PLAIN_SHELL.get(), false);
     }
 
     /** Returns the item definition for this shell shape. */
@@ -65,15 +74,20 @@ public final class EggVisual {
     }
 
     /**
-     * Creates a genome-free stack for a tinted fragment of the printed stage two shell.
+     * Creates a genome-free stack for a tinted fragment of the stage two shell.
      *
+     * @param eggModel the species' resolved model id
+     * @param piece the index of the fragment
+     * @param tintRgb the shell tint as 0xRRGGBB
+     * @param printed whether the fragment bears its part of the printer stamp
      * @throws IllegalArgumentException if the model is unknown
      * @throws IndexOutOfBoundsException if the piece is outside the model
      */
-    public static ItemStack pieceStack(Identifier eggModel, int piece, int tintRgb) {
+    public static ItemStack pieceStack(
+            Identifier eggModel, int piece, int tintRgb, boolean printed) {
         Identifier model = EggOpening.pieceItemModel(eggModel, piece);
         ItemStack stack =
-                stack(new EggLook(eggModel, tintRgb, true, EggTimeline.STAGES - 1, false));
+                stack(new EggLook(eggModel, tintRgb, printed, EggTimeline.STAGES - 1, false));
         stack.set(DataComponents.ITEM_MODEL, model);
         return stack;
     }

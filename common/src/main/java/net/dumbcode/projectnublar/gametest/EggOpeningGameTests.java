@@ -1,14 +1,20 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
@@ -33,6 +39,14 @@ public final class EggOpeningGameTests {
     private static final double WALK_SPEED = 1;
     private static final double PLAYER_DISTANCE = 2;
     private static final double NEIGHBOUR_BLOCKS = 0.3;
+
+    /** Two Incubators beside each other, clear of the pad on which the eggs stand. */
+    private static final BlockPos BED = new BlockPos(5, 1, 5);
+
+    private static final BlockPos SECOND_BED = BED.east(6);
+
+    /** The unincubated, the male and the female egg of each of the six species. */
+    private static final int TAB_EGGS = 18;
 
     /** The most ticks after the climb until the baby's first step. */
     private static final int MOST_STEP_TICKS = 20;
@@ -65,6 +79,64 @@ public final class EggOpeningGameTests {
     private static void checkExpired(GameTestHelper helper, EggShellEntity shell) {
         helper.assertTrue(shell.isRemoved(), "shell outlived its deadline");
         assertNoShell(helper);
+        helper.succeed();
+    }
+
+    /** Every egg of the Eggs tab has the mark, and one of them goes the whole way with no code. */
+    public static void aCreativeEggHasNoStampOnTheBedTheGroundAndInItsShell(GameTestHelper helper) {
+        List<ItemStack> eggs = IncubatorFixtures.tabEggs(helper);
+        helper.assertValueEqual(eggs.size(), TAB_EGGS, "eggs of the tab");
+        for (ItemStack egg : eggs) {
+            helper.assertTrue(EggVisual.hasPlainShell(egg), "no mark on " + egg);
+        }
+        ItemStack raptorEgg =
+                eggs.stream()
+                        .filter(egg -> egg.is(ItemInit.UNINCUBATED_EGG.get()))
+                        .filter(egg -> isRaptor(DinoData.fromStack(egg)))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalStateException("No raptor egg in the tab"));
+        checkStamps(helper, raptorEgg, false);
+    }
+
+    private static boolean isRaptor(DinoData genome) {
+        return genome.getBaseDino() == EntityInit.VELOCIRAPTOR.get();
+    }
+
+    /** An egg with no mark keeps the code of the Egg Printer until its shell is gone. */
+    public static void aPrintedEggKeepsItsStampInAllThree(GameTestHelper helper) {
+        checkStamps(helper, IncubatorMachine.unincubatedEgg(EntityInit.VELOCIRAPTOR.get()), true);
+    }
+
+    /**
+     * Takes an egg over the bed and the ground to its hatch; all but the hatch as a client has it.
+     */
+    private static void checkStamps(GameTestHelper helper, ItemStack egg, boolean stamped) {
+        var incubator = IncubatorFixtures.place(helper, BED);
+        int place =
+                IncubatorFixtures.putEgg(
+                        helper, incubator, egg, IncubatorFixtures.MID_PX, IncubatorFixtures.MID_PY);
+        var bed = IncubatorFixtures.client(helper, incubator);
+        helper.assertValueEqual(!bed.hasPlainShell(place), stamped, "stamp on the bed");
+
+        ItemStack ready = IncubatorFixtures.incubate(helper, SECOND_BED, egg);
+        PlacedEggEntity placed = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, ready));
+        PlacedEggEntity copy =
+                EntityInit.PLACED_EGG.get().create(helper.getLevel(), EntitySpawnReason.LOAD);
+        var values = placed.getEntityData().getNonDefaultValues();
+        helper.assertTrue(copy != null && values != null, "no egg data to sync");
+        copy.getEntityData().assignValues(values);
+        helper.assertValueEqual(!copy.hasPlainShell(), stamped, "stamp of the placed egg");
+        helper.assertValueEqual(
+                EggTestSupport.showsStamp(copy.lookStack()), stamped, "stamp on the ground");
+
+        EggTestSupport.hatch(helper, placed);
+        EggShellEntity shell = onlyShell(helper);
+        for (int piece = 0; piece < shell.pieceCount(); piece++) {
+            helper.assertValueEqual(
+                    EggTestSupport.showsStamp(shell.pieceStack(piece)),
+                    stamped,
+                    "stamp of shell piece " + piece);
+        }
         helper.succeed();
     }
 

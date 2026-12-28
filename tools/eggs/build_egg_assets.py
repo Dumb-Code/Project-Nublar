@@ -403,6 +403,13 @@ def pieces(name, boxes, stamps, cracks, profile):
         yield {"textures": textures, "elements": elements}
 
 
+def plain_piece(piece):
+    """Leave out the stamp, which has panels of its own in front of the shell."""
+    return {"textures": {key: path for key, path in piece["textures"].items() if key != "stamp"},
+            "elements": [panel for panel in piece["elements"]
+                         if all(face["texture"] != "#stamp" for face in panel["faces"].values())]}
+
+
 def opening_files(name, boxes, stamps, shell, stamp):
     stages, profile = make_cracks.make(name, boxes, stamps, shell, stamp)
     inner = shell.point([round(i * .56) for i in range(256)] * 3 + list(range(256)))
@@ -433,7 +440,12 @@ def opening_files(name, boxes, stamps, shell, stamp):
     for i, piece in enumerate(pieces(name, boxes, stamps, cracks, profile)):
         key = f"{name}_piece_{i}"
         files[f"models/egg/{key}.json"] = json_bytes(piece)
-        files[f"items/egg/{key}.json"] = json_bytes({"model": item_model(key)})
+        model = item_model(key)
+        plain = plain_piece(piece)
+        if len(plain["elements"]) < len(piece["elements"]):
+            files[f"models/egg/{key}_plain.json"] = json_bytes(plain)
+            model = condition(0, model, item_model(key + "_plain"))
+        files[f"items/egg/{key}.json"] = json_bytes({"model": model})
     return files, Image.alpha_composite(*stages[-1])
 
 
@@ -442,6 +454,11 @@ def item_model(name, tinted=True):
     if tinted:
         node["tints"] = [{"type": CUSTOM_DATA, "index": 0, "default": -1}]
     return node
+
+
+def condition(index, yes, no):
+    return {"type": "minecraft:condition", "property": CUSTOM_DATA, "index": index,
+            "on_true": yes, "on_false": no}
 
 
 def broken_model(model):
@@ -469,10 +486,6 @@ def bounds(elements):
 
 
 def definitions(name):
-    def condition(index, yes, no):
-        return {"type": "minecraft:condition", "property": CUSTOM_DATA, "index": index,
-                "on_true": yes, "on_false": no}
-
     empty = {"type": "minecraft:empty"}
     cracks = {
         "type": "minecraft:range_dispatch", "property": CUSTOM_DATA, "index": 0,
@@ -540,6 +553,17 @@ def write(path, data):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def is_current(target, data):
+    """Each Pillow version packs a PNG in its own way, so its pixels decide."""
+    if not target.is_file():
+        return False
+    old = target.read_bytes()
+    if old == data or target.suffix != ".png":
+        return old == data
+    before, after = (Image.open(io.BytesIO(png)).convert("RGBA") for png in (old, data))
+    return before.size == after.size and before.tobytes() == after.tobytes()
+
+
 def recut(name, resources):
     root = resources / "assets/projectnublar"
 
@@ -583,8 +607,8 @@ def main():
         hashes = record.setdefault("sha256", {})
         for file, data in sorted(files.items()):
             target = root / file
-            if args.opening_only and target.is_file() and target.read_bytes() == data:
-                hashes[file] = hashlib.sha256(data).hexdigest()
+            if args.opening_only and is_current(target, data):
+                hashes[file] = hashlib.sha256(target.read_bytes()).hexdigest()
             else:
                 hashes[file] = write(target, data)
         check_stamp(root, name)

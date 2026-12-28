@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -72,6 +73,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String KIND = "kind";
     private static final String SPOT = "spot";
     private static final String SPECIES = "species";
+    private static final String PLAIN = "plain";
     private static final String SPIN = "spin";
     private static final String NUMBER = "number";
     private static final String TURN_WAIT = "turn_wait";
@@ -215,6 +217,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Returns the base species of the egg of a place, or null for an empty place. */
     public @Nullable EntityType<?> eggSpecies(int place) {
         return bed[place].species;
+    }
+
+    /** Returns whether the shell of the egg of a place has no printer stamp. */
+    public boolean hasPlainShell(int place) {
+        return bed[place].plain;
     }
 
     /** Returns the move of the arm: with the game time it gives the pose of the arm. */
@@ -381,6 +388,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         egg.number++;
         egg.kind = kindOf(stack);
         egg.species = speciesOf(stack);
+        egg.plain = EggVisual.hasPlainShell(stack);
         known[place] = stack.copy();
     }
 
@@ -653,6 +661,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         genome.saveTo(ready);
         HiddenColours.carry(egg, ready);
         ready.copyFrom(DataComponentInit.SURE_HATCH.get(), egg);
+        ready.copyFrom(DataComponentInit.PLAIN_SHELL.get(), egg);
         replaceEgg(place, ready, server.getGameTime());
         return true;
     }
@@ -662,7 +671,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         playStateSound(SoundInit.INCUBATOR_EGG_DIES);
     }
 
-    /** Puts what became of an egg in its place. The spot and the species stay. */
+    /** Puts what became of an egg in its place. The spot, the species and the stamp stay. */
     private void replaceEgg(int place, ItemStack stack, long gameTime) {
         arm.placeChanged(place, gameTime);
         BedEgg egg = bed[place];
@@ -939,6 +948,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         tag.putInt(SLOT, SLOT_FIRST_EGG + place);
         tag.storeNullable(SPOT, EggSpot.CODEC, egg.spot);
         tag.storeNullable(SPECIES, BuiltInRegistries.ENTITY_TYPE.byNameCodec(), egg.species);
+        if (egg.plain && egg.kind == EggKind.DEAD) {
+            // The Cracked Artificial Egg in the slot does not say it.
+            tag.putBoolean(PLAIN, true);
+        }
         tag.putFloat(SPIN, egg.spin);
         tag.putInt(TURN_WAIT, egg.turnWait);
         tag.putInt(STALL, egg.stall);
@@ -980,6 +993,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         egg.spot = tag.read(SPOT, EggSpot.CODEC).orElse(null);
         egg.species =
                 tag.read(SPECIES, BuiltInRegistries.ENTITY_TYPE.byNameCodec()).orElse(egg.species);
+        egg.plain |= tag.getBooleanOr(PLAIN, false);
         egg.spin = tag.getFloatOr(SPIN, 0);
         egg.turnWait = Math.max(0, tag.getIntOr(TURN_WAIT, 0));
         egg.stall = Math.max(0, tag.getIntOr(STALL, 0));
@@ -1002,6 +1016,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
                 child.storeNullable(SPOT, EggSpot.CODEC, egg.spot);
                 child.storeNullable(
                         SPECIES, BuiltInRegistries.ENTITY_TYPE.byNameCodec(), egg.species);
+                child.putBoolean(PLAIN, egg.plain);
                 child.putFloat(SPIN, egg.spin);
                 child.putInt(NUMBER, egg.number);
             }
@@ -1026,6 +1041,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
                 egg.species =
                         child.read(SPECIES, BuiltInRegistries.ENTITY_TYPE.byNameCodec())
                                 .orElse(null);
+                egg.plain = child.getBooleanOr(PLAIN, false);
                 egg.spin = child.getFloatOr(SPIN, 0);
                 egg.number = child.getIntOr(NUMBER, 0);
             }

@@ -34,10 +34,13 @@ public final class EggShellEntity extends Entity {
             SynchedEntityData.defineId(EggShellEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Integer> BABY_ID =
             SynchedEntityData.defineId(EggShellEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> PLAIN_SHELL =
+            SynchedEntityData.defineId(EggShellEntity.class, EntityDataSerializers.BOOLEAN);
 
     private boolean linked;
     private @Nullable EntityType<?> speciesType;
     private @Nullable SpeciesData.EggAppearance lastAppearance;
+    private boolean lastPlain;
     private Identifier model = EggModels.NORMAL;
     private float eggScale = SpeciesData.Look.DEFAULT_EGG_SCALE;
     private ItemStack[] pieces = new ItemStack[0];
@@ -53,6 +56,7 @@ public final class EggShellEntity extends Entity {
         builder.define(SPECIES, "");
         builder.define(START, 0L);
         builder.define(BABY_ID, 0);
+        builder.define(PLAIN_SHELL, false);
     }
 
     /** Starts the added baby's climb. A refused display never rolls back the completed hatch. */
@@ -70,6 +74,7 @@ public final class EggShellEntity extends Entity {
         shell.entityData.set(SPECIES, egg.getSpeciesId());
         shell.entityData.set(START, start);
         shell.entityData.set(BABY_ID, baby.getId());
+        shell.entityData.set(PLAIN_SHELL, egg.hasPlainShell());
         level.addFreshEntity(shell);
     }
 
@@ -128,16 +133,18 @@ public final class EggShellEntity extends Entity {
 
     private void refreshPieces() {
         var look = PlacedEggEntity.eggAppearance(speciesType, level().isClientSide());
-        if (look == lastAppearance) {
+        boolean plain = entityData.get(PLAIN_SHELL);
+        if (look == lastAppearance && plain == lastPlain) {
             return;
         }
         model = look.resolvedEggModel();
         eggScale = look.eggScale();
         pieces = new ItemStack[EggOpening.pieceCount(model)];
         for (int i = 0; i < pieces.length; i++) {
-            pieces[i] = EggVisual.pieceStack(model, i, look.eggTint());
+            pieces[i] = EggVisual.pieceStack(model, i, look.eggTint(), !plain);
         }
         lastAppearance = look;
+        lastPlain = plain;
     }
 
     /** Returns the number of pieces in the client's current shell model. */
@@ -147,7 +154,7 @@ public final class EggShellEntity extends Entity {
     }
 
     /**
-     * Returns a read-only render stack, reused until the species projection changes.
+     * Returns a read-only render stack, reused until the species projection or the stamp changes.
      *
      * @throws IndexOutOfBoundsException if the piece is outside the current model
      */

@@ -90,6 +90,10 @@ import org.joml.Vector3f;
  *       and two tints.
  *   <li>{@code f19_p17_<species>}, one per species: from right to left a standing player figure,
  *       the species' egg and its hatchling, all three whole and on the floor.
+ *   <li>{@code f115_pt06_ground}, {@code f115_pt06_shell} and {@code f115_pt06_bed} ({@link
+ *       PlainEggScenes}): two Velociraptor eggs upright on the floor, as the pieces of their open
+ *       shells, and on the bed of an Incubator. The right one is printed and has its QR code in all
+ *       three. The left one is from the Eggs tab: the same shell with no black square on it.
  * </ul>
  */
 public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
@@ -140,6 +144,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
                 for (Species species : Species.values()) {
                     besideHatchling(scene, species);
                 }
+                PlainEggScenes.run(scene);
             }
         }
     }
@@ -562,7 +567,11 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
 
         /** Places an egg of the species that will hatch and waits until the client has it. */
         Egg place(Species species, Vec3 pos) {
-            ItemStack stack = species.stack(GenderChoice.MALE);
+            return place(species, species.stack(GenderChoice.MALE), pos);
+        }
+
+        /** Places this egg item of the species as {@link #place(Species, Vec3)} does. */
+        Egg place(Species species, ItemStack stack, Vec3 pos) {
             UUID id =
                     onServer(level ->
                             PlacedEggEntity.place(

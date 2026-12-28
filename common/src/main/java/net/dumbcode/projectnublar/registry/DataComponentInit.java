@@ -67,6 +67,14 @@ public class DataComponentInit {
             () -> DataComponentType.<Boolean>builder()
                     .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
+    /**
+     * True on an egg whose shell has no QR code ({@code projectnublar:plain_shell}): a creative egg.
+     * An egg with no such component came from the Egg Printer, which prints the code.
+     */
+    public static final DeferredSupplier<DataComponentType<Boolean>> PLAIN_SHELL = COMPONENTS.register("plain_shell",
+            () -> DataComponentType.<Boolean>builder()
+                    .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
+
     /** The fence post a wire spool is linked to ({@code projectnublar:fence_position}). */
     public static final DeferredSupplier<DataComponentType<BlockPos>> FENCE_POSITION = COMPONENTS.register("fence_position",
             () -> DataComponentType.<BlockPos>builder()

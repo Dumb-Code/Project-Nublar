@@ -1148,6 +1148,28 @@ public final class PlacedEggGameTests {
         helper.succeed();
     }
 
+    /**
+     * A creative egg stays plain through a save. A save from before the mark names no plain egg.
+     */
+    public static void anOldPlacedEggKeepsItsStamp(GameTestHelper helper) {
+        ItemStack stack = sure(editedEgg());
+        stack.set(DataComponentInit.PLAIN_SHELL.get(), true);
+        PlacedEggEntity placed = EggTestSupport.placeWithOutcome(helper, stack, true);
+        CompoundTag tag = save(helper, placed);
+        PlacedEggEntity plain = reload(helper, placed, tag);
+        helper.assertTrue(plain.hasPlainShell(), "a load printed a code on a creative egg");
+        helper.assertFalse(EggTestSupport.showsStamp(plain.lookStack()), "code on a plain egg");
+
+        CompoundTag components = tag.getCompoundOrEmpty("egg").getCompoundOrEmpty("components");
+        helper.assertTrue(
+                components.remove("projectnublar:plain_shell") != null,
+                "no mark in the save: " + components);
+        PlacedEggEntity old = reload(helper, plain, tag);
+        helper.assertFalse(old.hasPlainShell(), "an old egg lost its code");
+        helper.assertTrue(EggTestSupport.showsStamp(old.lookStack()), "no code on an old egg");
+        helper.succeed();
+    }
+
     private static Vec3 position(GameTestHelper helper) {
         return Vec3.atBottomCenterOf(helper.absolutePos(PAD));
     }

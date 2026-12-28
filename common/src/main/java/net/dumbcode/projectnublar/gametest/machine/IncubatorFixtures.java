@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.CreativeTabInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -50,6 +51,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -233,6 +235,19 @@ public final class IncubatorFixtures {
         genome.putDouble(SHARE, share);
         setGenome(egg, genome);
         return egg;
+    }
+
+    /** Returns a copy of each egg with a genome in the Eggs tab, as a creative player takes it. */
+    public static List<ItemStack> tabEggs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CreativeModeTab tab = CreativeTabInit.EGG_TAB.get();
+        tab.buildContents(
+                new CreativeModeTab.ItemDisplayParameters(
+                        level.enabledFeatures(), false, level.registryAccess()));
+        return tab.getDisplayItems().stream()
+                .filter(stack -> stack.has(DataComponentInit.DINO_DATA.get()))
+                .map(ItemStack::copy)
+                .toList();
     }
 
     // The component's codec gives the test an independent copy of every saved genome field.
@@ -650,7 +665,8 @@ public final class IncubatorFixtures {
     }
 
     /** Loads the update tag into a second block entity and checks every field that a client has. */
-    static IncubatorBlockEntity client(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static IncubatorBlockEntity client(
+            GameTestHelper helper, IncubatorBlockEntity incubator) {
         var copy = new IncubatorBlockEntity(incubator.getBlockPos(), incubator.getBlockState());
         List<Function<MachineBlockEntity, Object>> readers = new ArrayList<>();
         readers.add(MachineBlockEntity::isActive);
@@ -671,6 +687,7 @@ public final class IncubatorFixtures {
             readers.add(machine -> ((IncubatorBlockEntity) machine).eggSpot(place));
             readers.add(machine -> ((IncubatorBlockEntity) machine).eggSpin(place));
             readers.add(machine -> ((IncubatorBlockEntity) machine).eggSpecies(place));
+            readers.add(machine -> ((IncubatorBlockEntity) machine).hasPlainShell(place));
             // A client gets no number for a place with no egg.
             readers.add(machine ->
                     ((IncubatorBlockEntity) machine).eggKind(place) == EggKind.NONE
