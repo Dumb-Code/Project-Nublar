@@ -387,7 +387,13 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
         test.scene.capture("f14d_glow");
     }
 
-    private static void doors(Fixture fixture, @Nullable DyeColor dye, String prefix) {
+    /**
+     * Shows the powered Sequencer at {@code MASTER} with its door shut, half open, open and at the
+     * start of its way back.
+     *
+     * @param dye the colour of its base, or null for none
+     */
+    static void doors(Fixture fixture, @Nullable DyeColor dye, String prefix) {
         var context = fixture.context;
         fixture.view(4.5, -60, -3.5, 0.7);
         context.waitFor(client -> {

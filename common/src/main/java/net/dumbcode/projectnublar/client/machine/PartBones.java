@@ -58,17 +58,28 @@ final class PartBones {
      * parent still moves its children.
      *
      * @param pass the render pass of the posed model
-     * @param vertices where the faces go
+     * @param vertices where the faces go; a {@link BlockFaceLighting} keeps the light of a part
+     *     that turns
      * @param parts the parts to draw, one bit per part index
      * @param colour the colour that the texture is multiplied by, in ARGB
      */
     void render(RenderPassInfo<?> pass, VertexConsumer vertices, int parts, int colour) {
+        if (vertices instanceof BlockFaceLighting lighting) {
+            lighting.render(pass, this, parts, colour);
+            return;
+        }
         for (GeoBone bone : model.topLevelBones()) {
-            render(pass, bone, vertices, parts, colour);
+            renderBranch(pass, bone, vertices, parts, colour);
         }
     }
 
-    private void render(
+    /** Returns true when the bone itself belongs to one of these parts. */
+    boolean isIn(GeoBone bone, int parts) {
+        return (own.getInt(bone) & parts) != 0;
+    }
+
+    /** Draws the faces that these parts have on a bone and below it. */
+    void renderBranch(
             RenderPassInfo<?> pass, GeoBone bone, VertexConsumer vertices, int parts, int colour) {
         if ((branch.getInt(bone) & parts) == 0) {
             return;
@@ -76,12 +87,12 @@ final class PartBones {
         PoseStack stack = pass.poseStack();
         stack.pushPose();
         RenderUtil.prepMatrixForBoneAndUpdateListeners(stack, bone, pass);
-        if ((own.getInt(bone) & parts) != 0) {
+        if (isIn(bone, parts)) {
             bone.render(pass, stack, vertices, pass.packedLight(), pass.packedOverlay(), colour);
         }
         if (bone.frameSnapshot == null || !bone.frameSnapshot.areChildrenHidden()) {
             for (GeoBone child : bone.children()) {
-                render(pass, child, vertices, parts, colour);
+                renderBranch(pass, child, vertices, parts, colour);
             }
         }
         stack.popPose();

@@ -93,6 +93,8 @@ final class BlockFaceLighting implements VertexConsumer {
     private @Nullable GeoBone turnRoot;
     private @Nullable Turn turn;
     private @Nullable Turn activeTurn;
+    /** Whether the vertices belong to a part that the pass leaves out. */
+    private boolean muted;
     private final Matrix4f toRest = new Matrix4f();
     private final Vector3f restPoint = new Vector3f();
     private final Vector3f restNormal = new Vector3f();
@@ -180,30 +182,61 @@ final class BlockFaceLighting implements VertexConsumer {
     }
 
     void render(RenderPassInfo<?> pass, int colour) {
-        int light = pass.packedLight();
-        int overlay = pass.packedOverlay();
         if (this.turnRoot == null) {
-            pass.model().render(pass, this, light, overlay, colour);
+            pass.model().render(pass, this, pass.packedLight(), pass.packedOverlay(), colour);
             return;
         }
-        if (this.turn == null || this.turn.root != this.turnRoot) {
-            this.turn = new Turn(this.turnRoot);
+        renderTurning(pass, null, DyePasses.WHOLE_MODEL, colour);
+    }
+
+    /**
+     * Draws the bones of some parts alone, with the light and the shade that they have in the
+     * whole model.
+     *
+     * @param pass   the render pass of the posed model
+     * @param bones  the part of each bone of that model
+     * @param parts  the parts to draw, one bit per part index
+     * @param colour the colour that the texture is multiplied by, in ARGB
+     */
+    void render(RenderPassInfo<?> pass, PartBones bones, int parts, int colour) {
+        if (this.turnRoot != null) {
+            renderTurning(pass, bones, parts, colour);
+            return;
+        }
+        for (GeoBone bone : pass.model().topLevelBones()) {
+            bones.renderBranch(pass, bone, this, parts, colour);
+        }
+    }
+
+    private void renderTurning(RenderPassInfo<?> pass, @Nullable PartBones bones, int parts,
+            int colour) {
+        GeoBone root = Objects.requireNonNull(this.turnRoot);
+        if (this.turn == null || this.turn.root != root) {
+            this.turn = new Turn(root);
         }
         this.turn.begin(pass.poseStack(), this.frameTick);
         for (GeoBone bone : pass.model().topLevelBones()) {
-            renderBone(pass, bone, this.turn, false, light, overlay, colour);
+            renderBone(pass, bone, this.turn, false, bones, parts, colour);
         }
     }
 
     // GeckoLib has a listener at a pivot but none on leaving a bone. Bracket the branch
     // here and let GeckoLib draw unrelated branches, hidden cubes and locators as usual.
+    // Without part bones the pass draws every part.
     private void renderBone(RenderPassInfo<?> pass, GeoBone bone, Turn motion, boolean moving,
-            int light, int overlay, int colour) {
+            @Nullable PartBones bones, int parts, int colour) {
+        int light = pass.packedLight();
+        int overlay = pass.packedOverlay();
         moving = moving || bone == motion.root;
         if (!moving && !motion.below(bone)) {
-            bone.positionAndRender(pass, this, light, overlay, colour);
+            if (bones == null) {
+                bone.positionAndRender(pass, this, light, overlay, colour);
+            } else {
+                bones.renderBranch(pass, bone, this, parts, colour);
+            }
             return;
         }
+        boolean drawn = bones == null || bones.isIn(bone, parts);
         PoseStack stack = pass.poseStack();
         stack.pushPose();
         try {
@@ -211,16 +244,22 @@ final class BlockFaceLighting implements VertexConsumer {
             if (moving) {
                 motion.mapToRest(bone, stack.last().pose(), this.toRest);
                 this.activeTurn = motion;
+                // The turn counts the faces, so a part that is left out must still pass by.
+                this.muted = !drawn;
             }
-            bone.render(pass, stack, this, light, overlay, colour);
+            if (moving || drawn) {
+                bone.render(pass, stack, this, light, overlay, colour);
+            }
             this.activeTurn = null;
+            this.muted = false;
             if (bone.frameSnapshot == null || !bone.frameSnapshot.areChildrenHidden()) {
                 for (GeoBone child : bone.children()) {
-                    renderBone(pass, child, motion, moving, light, overlay, colour);
+                    renderBone(pass, child, motion, moving, bones, parts, colour);
                 }
             }
         } finally {
             this.activeTurn = null;
+            this.muted = false;
             stack.popPose();
         }
     }
@@ -415,6 +454,9 @@ final class BlockFaceLighting implements VertexConsumer {
         int packed;
         if (this.activeTurn != null) {
             shade = this.activeTurn.shade(blendedShade(this.lighting, normalX, normalY, normalZ));
+            if (this.muted) {
+                return;
+            }
             Vector3f point = this.toRest.transformPosition(x, y, z, this.restPoint);
             Vector3f normal = this.toRest.transformDirection(normalX, normalY, normalZ,
                     this.restNormal);

@@ -83,6 +83,19 @@ import org.jetbrains.annotations.Nullable;
  *       colour that the text file names, and the last columns are empty.
  * </ul>
  *
+ * <p>The machines in a second world were built from parts of different colours:
+ *
+ * <ul>
+ *   <li>{@code f115_m2_mixed_front} and {@code f115_m2_mixed_back}: from west to east a blue
+ *       Incubator with a red arm base; an Egg Printer with an orange base and a cyan body, lit; the
+ *       same one without power; an Advanced Generator with a red chassis, a yellow housing, a blue
+ *       power rack, a white breaker unit and a magenta console. Each part has one colour of its
+ *       own, and no paint of one part lies on another.
+ *   <li>{@code f115_m2_red_door_closed}, {@code _half}, {@code _open} and {@code _after}: a blue
+ *       Sequencer with a red door. The red stripes are as bright as the door below them at each
+ *       angle: they do not go dark on the way.
+ * </ul>
+ *
  * <p>Code checks, on what the game submits for drawing: a plain stack draws no face with a dye
  * mask, in each of the four places; a red and a blue one draw such faces with the colour of the dye
  * and give no other face a colour. In the slots, each red icon differs from the plain one and from
@@ -199,6 +212,9 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
                     showWorld(scene, group);
                 }
             }
+        }
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            MixedDyePictures.take(new EggScene(context, world));
         }
     }
 

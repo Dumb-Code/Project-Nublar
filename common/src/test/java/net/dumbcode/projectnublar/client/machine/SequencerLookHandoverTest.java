@@ -23,8 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.BlockFaceLightingTest.LightLevel;
@@ -178,13 +180,10 @@ class SequencerLookHandoverTest {
     /** Checks every vertex of the baked door against the block lighter with the door shut. */
     @Test
     void theDoorKeepsItsLightThroughItsSwing() throws IOException {
-        var model =
-                Geometry.GSON
-                        .fromJson(read(GEO_MODEL), Geometry.class)
-                        .bake(Identifier.withDefaultNamespace("sequencer"));
-        String name = SequencerMachine.DEFINITION.parts().get(SequencerMachine.DOOR).bone();
-        var door = (CuboidGeoBone) model.getBone(name).orElseThrow();
+        BakedGeoModel model = sequencer();
+        CuboidGeoBone door = door(model);
         var doorModel = new BakedGeoModel(new GeoBone[] {door}, Map.of(), model.properties());
+        var bones = new PartBones(doorModel, _ -> SequencerMachine.DOOR);
         LightLevel level = level();
         var lighting = new BlockFaceLighting(() -> true);
         lighting.sample(level, MASTER, level.getBlockState(MASTER), 0);
@@ -206,9 +205,13 @@ class SequencerLookHandoverTest {
                     lighting.wrap(vertices, masterPose);
                     for (float angle : DOOR_ANGLES) {
                         swing.setRotY((float) Math.toRadians(angle));
+                        String when = turn + " degrees, swing " + angle;
                         vertices.lights.clear();
                         lighting.render(pass, -1);
-                        assertEquals(shut, vertices.lights, turn + " degrees, swing " + angle);
+                        assertEquals(shut, vertices.lights, when);
+                        vertices.lights.clear();
+                        bones.render(pass, lighting, 1 << SequencerMachine.DOOR, -1);
+                        assertEquals(shut, vertices.lights, "paint of the door alone, " + when);
                     }
                     assertTrue(vertices.moved, "the door must actually swing");
                 }
@@ -216,6 +219,90 @@ class SequencerLookHandoverTest {
         } finally {
             swing.cleanup();
         }
+    }
+
+    /**
+     * A Sequencer of two colours draws its paint in two passes over the model. At each angle of the
+     * swing both together have the vertices, the shade and the light of the model below them, also
+     * where the shade of the door is still on its way.
+     */
+    @Test
+    void aDoorOfItsOwnColourHasTheShadeOfTheModelThroughItsSwing() throws IOException {
+        BakedGeoModel model = sequencer();
+        CuboidGeoBone door = door(model);
+        var parts = SequencerMachine.DEFINITION.parts();
+        var bones = new PartBones(model, bone -> MachineRenderer.partOf(parts, bone));
+        int doorOnly = 1 << SequencerMachine.DOOR;
+        int allParts = (1 << parts.size()) - 1;
+        LightLevel level = level();
+        var lighting = new BlockFaceLighting(() -> false);
+        lighting.keepLightWhileTurned(door);
+        var pass = new LitPass(new PoseStack(), model, CardinalLighting.DEFAULT, false);
+        var swing = BoneSnapshot.create(door);
+        Set<Integer> shades = new HashSet<>();
+        swing.apply();
+        try {
+            for (int tick = 0; tick <= 45; tick++) {
+                swing.setRotY((float) Math.toRadians(2 * tick));
+                lighting.sample(level, MASTER, level.getBlockState(MASTER), tick);
+                var whole = new DrawnVertices();
+                lighting.wrap(whole, new Matrix4f());
+                lighting.render(pass, -1);
+                // The pass without the door comes first: it must leave the shades as they are.
+                var both = new DrawnVertices();
+                lighting.wrap(both, new Matrix4f());
+                bones.render(pass, lighting, allParts & ~doorOnly, -1);
+                int others = both.drawn.size();
+                bones.render(pass, lighting, doorOnly, -1);
+                var paint = both.drawn.subList(others, both.drawn.size());
+                assertFalse(paint.isEmpty(), "no paint on the door");
+                paint.forEach(vertex -> shades.add(vertex.colour()));
+                assertEquals(count(whole.drawn), count(both.drawn), 2 * tick + " degrees");
+            }
+        } finally {
+            swing.cleanup();
+        }
+        assertTrue(shades.size() > 10, "the door must pass through shades: " + shades.size());
+    }
+
+    private static Map<Vertex, Integer> count(List<Vertex> vertices) {
+        Map<Vertex, Integer> counts = new HashMap<>();
+        vertices.forEach(vertex -> counts.merge(vertex, 1, Integer::sum));
+        return counts;
+    }
+
+    /** One vertex as the frame's buffer gets it. */
+    private record Vertex(Vector3f place, float u, float v, int colour, int light) {}
+
+    private static final class DrawnVertices extends Recorder {
+        private final List<Vertex> drawn = new ArrayList<>();
+
+        @Override
+        public void addVertex(
+                float x,
+                float y,
+                float z,
+                int color,
+                float u,
+                float v,
+                int overlay,
+                int light,
+                float normalX,
+                float normalY,
+                float normalZ) {
+            drawn.add(new Vertex(new Vector3f(x, y, z), u, v, color, light));
+        }
+    }
+
+    private static BakedGeoModel sequencer() throws IOException {
+        return Geometry.GSON
+                .fromJson(read(GEO_MODEL), Geometry.class)
+                .bake(Identifier.withDefaultNamespace("sequencer"));
+    }
+
+    private static CuboidGeoBone door(BakedGeoModel model) {
+        String name = SequencerMachine.DEFINITION.parts().get(SequencerMachine.DOOR).bone();
+        return (CuboidGeoBone) model.getBone(name).orElseThrow();
     }
 
     private static List<Integer> shutLights(LightLevel level, CuboidGeoBone door, Matrix4f base) {
