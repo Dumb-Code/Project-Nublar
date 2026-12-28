@@ -3191,6 +3191,12 @@ public final class GameTestInit {
                 () -> GrazeGameTests::standingOnStoneFeedsNothing);
         TEST_FUNCTIONS.register("aplantbehindafenceisleftafteronetry",
                 () -> GrazeGameTests::aPlantBehindAFenceIsLeftAfterOneTry);
+        TEST_FUNCTIONS.register("athirstyanimaldrinksthoughplantsstandbehindafence",
+                () -> GrazeGameTests::aThirstyAnimalDrinksThoughPlantsStandBehindAFence);
+        TEST_FUNCTIONS.register("aplantthatisoutofreachattheendofthewalkisleft",
+                () -> GrazeGameTests::aPlantThatIsOutOfReachAtTheEndOfTheWalkIsLeft);
+        TEST_FUNCTIONS.register("aplantthatamateateisforgotten",
+                () -> GrazeGameTests::aPlantThatAMateAteIsForgotten);
         TEST_FUNCTIONS.register("wheatonthegroundcomesfirst",
                 () -> GrazeGameTests::wheatOnTheGroundComesFirst);
         TEST_FUNCTIONS.register("ahundredhungrygallimimusstayinsidetheallowance",

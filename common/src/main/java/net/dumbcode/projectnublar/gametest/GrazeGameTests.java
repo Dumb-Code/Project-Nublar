@@ -1,10 +1,13 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeReads;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -16,6 +19,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -83,6 +87,21 @@ public final class GrazeGameTests {
 
     /** An animal keeps a failed plant for 600 ticks. */
     private static final int LEFT_ALONE_TICKS = 500;
+
+    /** Water in the floor, 15 blocks from an animal and beside no fern. */
+    private static final BlockPos FAR_WATER = new BlockPos(19, FLOOR_Y - 1, 15);
+
+    /** The way to that water, and before it one walk to a fern. */
+    private static final int DRINK_TICKS = 800;
+
+    /** In the middle of five bare rows between two fields of carpet. */
+    private static final BlockPos CARPET_START = new BlockPos(11, FLOOR_Y, ROW);
+
+    /** The walk to a plant 12 blocks away, and some room. */
+    private static final int GIVE_UP_TICKS = 400;
+
+    /** The behaviours run in each tick, so two would do. */
+    private static final int FORGET_TICKS = 5;
 
     private static final int ANIMALS = 100;
 
@@ -313,6 +332,160 @@ public final class GrazeGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * It is hungry too, and more ferns stand in a pen than it can give up. The way to them does not
+     * take its way to the water away.
+     */
+    public static void aThirstyAnimalDrinksThoughPlantsStandBehindAFence(GameTestHelper helper) {
+        BlockPos pen = new BlockPos(10, FLOOR_Y, 6);
+        PlacedBlocks blocks =
+                arena(helper)
+                        .floor(Blocks.COARSE_DIRT)
+                        .fencePen(pen, 4)
+                        .fill(pen.offset(-3, 0, -3), pen.offset(3, 0, 3), Blocks.FERN)
+                        .water(FAR_WATER.getX(), FAR_WATER.getZ());
+        Dinosaur triceratops =
+                animal(helper, EntityInit.TRICERATOPS.get(), FAR_WATER.above().west(15), 100);
+        long[] needTime = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                helper.absolutePos(FAR_WATER)
+                                        .equals(
+                                                BrainUtil.getMemory(
+                                                        triceratops,
+                                                        MemoryModuleTypeInit.HAS_FOUND_WATER
+                                                                .get())),
+                                "it does not know the water"))
+                .thenExecute(() -> {
+                    DinoNeedsUtils.setCurrentHunger(
+                            triceratops, DinoNeedsUtils.getMaxHunger(triceratops) / 2);
+                    DinoNeedsUtils.updateHungryFlag(triceratops);
+                    DinoNeedsUtils.setCurrentThirst(
+                            triceratops, DinoNeedsUtils.getMaxThirst(triceratops) / 2);
+                    BrainUtil.setMemory(triceratops, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+                    needTime[0] = helper.getTick();
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                DinoNeedsUtils.getCurrentThirst(triceratops)
+                                        > DinoNeedsUtils.getMaxThirst(triceratops) / 2,
+                                "it has not drunk"))
+                .thenExecute(() -> {
+                    long ticks = helper.getTick() - needTime[0];
+                    helper.assertTrue(ticks <= DRINK_TICKS, "it drank after " + ticks + " ticks");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Carpet lies round each grass block, three blocks wide. On it the animal stands too high to
+     * eat from the ground. It gets to the end of its walk, and it does not stay there for ever.
+     */
+    public static void aPlantThatIsOutOfReachAtTheEndOfTheWalkIsLeft(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).floor(Blocks.COARSE_DIRT);
+        Set<BlockPos> plants = new HashSet<>();
+        for (BlockPos pos : BlockPos.betweenClosed(floor(FIRST, FIRST), floor(LAST, LAST))) {
+            int fromStart = Math.abs(pos.getX() - CARPET_START.getX());
+            if (fromStart >= 6 && pos.getX() % 3 == 2 && pos.getZ() % 3 == 2) {
+                blocks.fill(pos, pos, Blocks.GRASS_BLOCK);
+                plants.add(helper.absolutePos(pos));
+            } else if (fromStart >= 3) {
+                blocks.fill(pos.above(), pos.above(), Blocks.MOSS_CARPET);
+            }
+        }
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), CARPET_START);
+        BlockPos[] first = new BlockPos[1];
+        long[] startTime = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    BlockPos plant = plantOf(helper, gallimimus);
+                    helper.assertTrue(
+                            plants.contains(plant)
+                                    && BrainUtil.hasMemory(
+                                            gallimimus, MemoryModuleType.WALK_TARGET),
+                            "it goes to no grass block of the arena");
+                    first[0] = plant;
+                    startTime[0] = helper.getTick();
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                hasFailed(helper, gallimimus, first[0]),
+                                "it has not given up the grass at " + first[0]))
+                .thenExecute(() -> {
+                    long ticks = helper.getTick() - startTime[0];
+                    helper.assertTrue(ticks <= GIVE_UP_TICKS, "it stood there " + ticks + " ticks");
+                    helper.assertFalse(looksAt(gallimimus, first[0]), "it still looks at it");
+                    helper.assertValueEqual(countOnFloor(helper, Blocks.DIRT), 0, "the dirt");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The test takes the plant, as a mate does that is faster: once on the walk to it, and once
+     * before the first bite.
+     */
+    public static void aPlantThatAMateAteIsForgotten(GameTestHelper helper) {
+        BlockPos middle = new BlockPos(14, FLOOR_Y, ROW);
+        BlockPos from = middle.offset(-2, 0, -2);
+        BlockPos to = middle.offset(2, 0, 2);
+        PlacedBlocks blocks =
+                arena(helper).floor(Blocks.COARSE_DIRT).fill(from, to, Blocks.FERN);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        WalkTarget[] walk = new WalkTarget[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    walk[0] = BrainUtil.getMemory(triceratops, MemoryModuleType.WALK_TARGET);
+                    helper.assertTrue(
+                            walk[0] != null && looksAtOneOf(helper, triceratops, from, to),
+                            "it goes to no fern");
+                    blocks.fill(from, to, Blocks.AIR);
+                })
+                .thenExecuteAfter(
+                        FORGET_TICKS,
+                        () -> {
+                            assertHasNoPlant(helper, triceratops, from, to);
+                            helper.assertFalse(
+                                    BrainUtil.getMemory(triceratops, MemoryModuleType.WALK_TARGET)
+                                            == walk[0],
+                                    "it still goes there");
+                            blocks.fill(from, to, Blocks.FERN);
+                        })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(
+                            isAtFood(triceratops) && !triceratops.isEating(),
+                            "it does not begin a meal");
+                    blocks.fill(from, to, Blocks.AIR);
+                })
+                .thenExecuteAfter(
+                        FORGET_TICKS,
+                        () -> {
+                            assertHasNoPlant(helper, triceratops, from, to);
+                            helper.assertFalse(isAtFood(triceratops), "its meal goes on");
+                        })
+                .thenSucceed();
+    }
+
+    /** Whether it has begun a meal. The clip starts a moment later. */
+    private static boolean isAtFood(Dinosaur animal) {
+        return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
+    }
+
+    private static void assertHasNoPlant(
+            GameTestHelper helper, Dinosaur animal, BlockPos from, BlockPos to) {
+        helper.assertFalse(looksAtOneOf(helper, animal, from, to), "it looks at the bare place");
+    }
+
+    private static boolean looksAtOneOf(
+            GameTestHelper helper, Dinosaur animal, BlockPos from, BlockPos to) {
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if (looksAt(animal, helper.absolutePos(pos))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** It stands on a meadow, and one wheat fills its bar by 10 points. */
     public static void wheatOnTheGroundComesFirst(GameTestHelper helper) {
         PlacedBlocks blocks = meadow(helper);
@@ -458,6 +631,12 @@ public final class GrazeGameTests {
         BlockPos place = look.currentBlockPosition();
         BlockState block = helper.getLevel().getBlockState(place);
         return block.is(LOW_PLANTS) || block.is(BlockTags.LEAVES) ? place : null;
+    }
+
+    private static boolean looksAt(Dinosaur animal, BlockPos place) {
+        return BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET)
+                        instanceof BlockPosTracker look
+                && look.currentBlockPosition().equals(place);
     }
 
     private static boolean hasFailed(GameTestHelper helper, Dinosaur animal, BlockPos plant) {

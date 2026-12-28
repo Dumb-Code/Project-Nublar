@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -50,6 +51,9 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
      */
     private static final int MOST_WALKS = 3;
 
+    /** The walk behaviour pauses for up to 39 ticks before it begins the next walk. */
+    private static final int MOST_IDLE_TICKS = 40;
+
     private static final float WALK_SPEED = 1F;
 
     private final GrazePlant<E> meal;
@@ -64,6 +68,9 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private @Nullable BlockPos plant;
     private @Nullable WalkTarget walk;
     private int walks;
+
+    /** The ticks in a row in which its walk has had no path. */
+    private int idleTicks;
 
     /**
      * Makes the walk to the plants of a meal.
@@ -83,11 +90,13 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /**
      * Looks for a plant when it is time for one, and starts only with a plant. An animal in flight
-     * looks for none.
+     * looks for none, and neither does one that is on its way to water or rides ({@link
+     * WalkTry#mayWalk}).
      */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
-        if (BrainUtil.hasMemory(animal, MemoryModuleType.IS_PANICKING)) {
+        if (BrainUtil.hasMemory(animal, MemoryModuleType.IS_PANICKING)
+                || !this.walkTry.mayWalk(animal)) {
             return false;
         }
         long now = level.getGameTime();
@@ -150,6 +159,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The walk goes to the block beside the plant, on the ground on which the animal stands. */
     private void walk(E animal) {
         this.walks++;
+        this.idleTicks = 0;
         BlockPos spot =
                 WalkToNearestFeeder.standingSpot(this.plant, animal).atY(animal.getBlockY());
         this.walk = new WalkTarget(spot, WALK_SPEED, 0);
@@ -158,27 +168,54 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Ends as soon as the plant is in reach, and when the animal is fed, sees food on the ground or
-     * a feeder, or goes to something else. When its walk is over and the plant is not in reach, it
-     * tries again, but not with no way to it.
+     * Ends as soon as the plant is in reach or gone, and when the animal is fed, sees food on the
+     * ground or a feeder, or goes to something else. When its walk is over and the plant is not in
+     * reach, it tries again, but not with no way to it.
      */
     @Override
     protected boolean shouldKeepRunning(E animal) {
-        if (!this.hasRequiredMemories(animal) || this.meal.isInReach(animal)) {
+        if (!this.hasRequiredMemories(animal)
+                || !this.meal.isPlantThere(animal)
+                || this.meal.isInReach(animal)) {
             return false;
         }
         WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
         if (now != null) {
-            return now == this.walk;
+            if (now != this.walk || !this.isWalkOver(animal)) {
+                return now == this.walk;
+            }
+            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
         }
         this.walkTry.note(animal);
-        return this.walks < MOST_WALKS && !this.walkTry.hasFailed(animal, this.plant);
+        return !this.hasTriedEnough(animal) && this.walkTry.mayWalk(animal);
+    }
+
+    /**
+     * Returns whether nothing will end the walk any more. The walk behaviour begins no walk to the
+     * block on which the animal stands, and none with no path at all, but it leaves their walk
+     * target: the animal would stand there for ever.
+     */
+    private boolean isWalkOver(E animal) {
+        if (animal.getNavigation().isInProgress()) {
+            return false;
+        }
+        BlockPos spot = this.walk.getTarget().currentBlockPosition();
+        return spot.equals(animal.blockPosition()) || this.idleTicks > MOST_IDLE_TICKS;
+    }
+
+    private boolean hasTriedEnough(E animal) {
+        return this.walks >= MOST_WALKS || this.walkTry.hasFailed(animal, this.plant);
     }
 
     @Override
     protected void tick(E animal) {
         if (!BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
             this.walk(animal);
+        } else if (animal.getNavigation().isInProgress() || SearchControl.isRefused(animal)) {
+            // A search that is refused for now runs in one of the next ticks.
+            this.idleTicks = 0;
+        } else {
+            this.idleTicks++;
         }
     }
 
@@ -188,9 +225,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (now == this.walk) {
             BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
         }
-        if (!this.meal.isInReach(animal)) {
-            if (now == null) {
-                // Its last walk is over.
+        if (!this.meal.isFoodInReach(animal, 0)) {
+            if (now == null && this.meal.isPlantThere(animal) && this.hasTriedEnough(animal)) {
                 animal.failedGoals().addPlant(this.plant, animal.level().getGameTime());
             }
             this.meal.forgetPlant(animal);

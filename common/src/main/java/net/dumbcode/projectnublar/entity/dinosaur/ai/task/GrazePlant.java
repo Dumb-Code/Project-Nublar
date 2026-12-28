@@ -61,6 +61,15 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         this.seeksNext = false;
     }
 
+    /**
+     * Returns whether the plant still stands: another animal can eat it first. One in a chunk that
+     * is not loaded counts as gone. There must be a plant.
+     */
+    boolean isPlantThere(E animal) {
+        return animal.level().isLoaded(this.plant)
+                && animal.level().getBlockState(this.plant).is(this.food.blocks());
+    }
+
     /** Returns whether the place of the plant is in eating reach. There must be a plant. */
     boolean isInReach(E animal) {
         return isInReach(animal, 0);
@@ -80,17 +89,23 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         return animal.bodyBoxInWorld().distanceToSqr(column) <= reach * reach;
     }
 
+    /** Forgets a plant that is gone, and one that the animal has moved away from. */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
-        return this.plant != null && !animal.isInterrupted() && this.isFoodInReach(animal, 0);
+        if (this.plant == null || animal.isInterrupted()) {
+            return false;
+        }
+        if (this.isFoodInReach(animal, 0)) {
+            return true;
+        }
+        this.forgetPlant(animal);
+        return false;
     }
 
-    /** Another animal can eat the plant first. The look for the next one does not end the meal. */
+    /** The look for the next plant does not end the meal. */
     @Override
     boolean isFoodInReach(E animal, double slack) {
-        return this.seeksNext
-                || animal.level().getBlockState(this.plant).is(this.food.blocks())
-                        && this.isInReach(animal, slack);
+        return this.seeksNext || this.isInReach(animal, slack) && this.isPlantThere(animal);
     }
 
     @Override
@@ -168,9 +183,11 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         }
     }
 
+    /** The plant goes too when no clip began: the animal looks for one again. */
     @Override
     protected void stop(E animal) {
         super.stop(animal);
+        this.forgetPlant(animal);
         BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
     }
 
