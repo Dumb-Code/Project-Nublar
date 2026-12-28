@@ -262,10 +262,18 @@ final class CrowdRelief {
 
     /**
      * Idle and fully up: no steering while it sits down ({@code isIdle} ignores that) or during the
-     * get-up animation.
+     * get-up animation. An animal that arrived at its water is busy before its clip starts too.
      */
     private boolean standingIdle() {
-        return this.dinosaur.isIdle() && !this.dinosaur.isSitting() && !this.dinosaur.isRising();
+        return this.dinosaur.isIdle()
+                && !this.dinosaur.isSitting()
+                && !this.dinosaur.isRising()
+                && !BrainUtil.hasMemory(this.dinosaur, MemoryModuleTypeInit.IS_DRINKING.get());
+    }
+
+    /** Read-only: an unstack moves the animal ({@link #updateUnstack}). */
+    boolean unstacking() {
+        return this.unstacking;
     }
 
     /**

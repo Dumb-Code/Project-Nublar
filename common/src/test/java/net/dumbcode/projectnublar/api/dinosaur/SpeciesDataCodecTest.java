@@ -98,7 +98,8 @@ class SpeciesDataCodecTest {
         return new SpeciesData(
                 Constants.modLoc("tyrannosaurus_rex"),
                 Optional.of("tyrannosauridae"),
-                new SpeciesData.Stats(155, Optional.of(15), 16, 12, 0.5, 203, 80, 70),
+                new SpeciesData.Stats(155, Optional.of(15), 16, 12, 0.5, 203, 80, 70, 22,
+                        new InclusiveRange<>(110, 210)),
                 new SpeciesData.Group(1, 2, new SpeciesData.DominanceWeights(0.5, 0.3, 0.2),
                         Optional.of(24), 10, 16, false, Optional.of(8.5), Optional.of(4.25)),
                 new SpeciesData.Breeding(12, 24, 0.06, 0.75, 30),
@@ -845,6 +846,7 @@ class SpeciesDataCodecTest {
     void aFractionForAWholeNumberKeyFails() {
         List<List<String>> wholeNumberKeys = List.of(
                 List.of("stats", "health_regen_ticks_per_half_heart"),
+                List.of("stats", "stay_after_drink_ticks"),
                 List.of("group", "group_size_min"),
                 List.of("group", "band_limit"),
                 List.of("group", "band_size"),
@@ -922,6 +924,8 @@ class SpeciesDataCodecTest {
         assertEquals(200, stats.energy(), DELTA);
         assertEquals(100, stats.hunger(), DELTA);
         assertEquals(100, stats.thirst(), DELTA);
+        assertEquals(20, stats.drinkSecondsToFull(), DELTA);
+        assertEquals(new InclusiveRange<>(100, 200), stats.stayAfterDrinkTicks());
 
         SpeciesData.Group group = fallback.group();
         assertEquals(1, group.groupSizeMin());

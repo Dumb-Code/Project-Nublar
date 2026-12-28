@@ -210,6 +210,10 @@ class DinosaurFieldsTest {
                             "a jump away from its young: after a load the young takes an adult that"
                                     + " it sees, and the animal strolls again"),
                     notSaved(
+                            "Dinosaur.linger",
+                            "after a load the animal starts a new pause of 30 seconds at most, and"
+                                    + " it need not stay where it drank"),
+                    notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
                                     + " load"),

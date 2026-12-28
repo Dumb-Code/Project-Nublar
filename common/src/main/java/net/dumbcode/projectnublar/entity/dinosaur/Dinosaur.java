@@ -149,6 +149,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDispl
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoOneShots;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.tslat.smartbrainlib.api.core.behaviour.base.FirstApplicableBehaviour;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetRandomWalkTarget;
@@ -477,6 +478,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final YoungGuard youngGuard = new YoungGuard();
     /** Server: the newcomers of its herd at which this animal still has to look (D732). It is not saved. */
     private final NewcomerLook newcomerLook = new NewcomerLook();
+    /** Server: how long this animal stays where it is before its next stroll ({@link #linger}). It is not saved. */
+    private final Linger linger = new Linger();
     /** Server: the other young animal at whose side this one walks and lies down ({@link #companion}). */
     private final Companion companion = new Companion(this);
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
@@ -776,8 +779,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         double dz = this.getZ() - this.zo;
         return RunGait.running(false, Math.sqrt(dx * dx + dz * dz), this.getAttributeBaseValue(Attributes.MOVEMENT_SPEED));
     }
+
+    /** Whether the body stood in the last tick: it moved less than a client shows as a walk. The server's only. */
+    public boolean stoodInLastTick() {
+        return this.getKnownSpeed().horizontalDistance() < MovementGait.MOVING_SPEED;
+    }
+
     public boolean isFlinching(){
         return this.entityData.get(IS_FLINCHING_STATE);
+    }
+
+    /** Whether a hit, a startle, a call or a watch plays now, which a client shows in place of a drink. */
+    public boolean isInterrupted() {
+        return this.isFlinching() || this.oneShot() != OneShotAction.NONE;
     }
 
     /**
@@ -2678,6 +2692,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.newcomerLook.current(this, this.level().getGameTime());
     }
 
+    /** Returns what holds the next stroll of this animal while it has no herd. The server's only. */
+    public Linger linger() {
+        return this.linger;
+    }
+
     /** Returns the companion of this animal while it is young, and what it does beside it. The server's only. */
     public Companion companion() {
         return this.companion;
@@ -3087,9 +3106,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new ClimbOutOfWater<>().startCondition(dinosaur -> !HerdLeading.swimsWithHerd(dinosaur)).stopIf(HerdLeading::swimsWithHerd),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
                         // D36: on a journey an animal stops to drink or eat only for that need, when it is critical (HerdNeeds.mayLeaveFor).
-                        new Drink<>(100).startCondition(Dinosaur::mayDrink)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"drink",true))
-                                .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"drink",false)),
+                        // It sets its own pose: the animal stands still for a moment first. One that is down gets up before,
+                        // and a tired swimmer goes to its bank before.
+                        new Drink<>().startCondition(dinosaur -> !dinosaur.seeksBank() && mayDrink(dinosaur) && !HerdNeeds.isDown(dinosaur))
+                                .stopIf(Dinosaur::seeksBank),
                         new EatFromMeatFeeder<>(20).startCondition(Dinosaur::mayEat)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
@@ -3132,7 +3152,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
                         .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup() && dinosaur.youngGuard().mayStroll()
-                                && !dinosaur.companion.walksToRest())
+                                && !dinosaur.companion.walksToRest()
+                                // Last: the pause between two strolls counts from the first tick in which all else allows one.
+                                && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
     }
 

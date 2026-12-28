@@ -778,7 +778,7 @@ public final class GrowthGameTests {
 
     /**
      * A hatchling Triceratops of 12 cm, hungry and thirsty, walks to a feeder with wheat and to
-     * water, each about 8 blocks away, and eats and drinks within 600 ticks of its hatch.
+     * water, each about 8 blocks away, and eats and drinks within 900 ticks of its hatch.
      */
     public static void aHatchlingEatsAndDrinksAtOnceAfterTheHatch(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

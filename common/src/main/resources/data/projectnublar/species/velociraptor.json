@@ -3,7 +3,7 @@
   "entity_type": "projectnublar:velociraptor",
   "clade": "paraves",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 10 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 10 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full and stay_after_drink_ticks: F1.15, start values for the playtest; an empty thirst bar takes two rounds of its clip of 6.6 seconds; a nervous animal leaves soon.",
     "max_health": 35,
     "health_regen_ticks_per_half_heart": 343,
     "attack_damage": 8,
@@ -11,7 +11,9 @@
     "speed": 0.65,
     "energy": 149,
     "hunger": 27,
-    "thirst": 23
+    "thirst": 23,
+    "drink_seconds_to_full": 13,
+    "stay_after_drink_ticks": [60, 120]
   },
   "group": {
     "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today. roams_freely: D1114, a hunter makes a roaming journey only when its home area lacks food or water. band_limit, band_size and band_gap_blocks absent: a pack makes no bands (D1112). pitch_open_blocks and pitch_tight_blocks absent: the bodies of the animals give them (F2.2).",

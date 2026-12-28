@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.InclusiveRange;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -69,6 +70,10 @@ public final class SpeciesValidation {
     /** The species-wide range of the {@code speed} stat. */
     private static final double MIN_SPEED = 0.05;
     private static final double MAX_SPEED = 2.0;
+    /** Bounds for a typing error, not balance values. */
+    private static final double MIN_DRINK_SECONDS = 1;
+    private static final double MAX_DRINK_SECONDS = 600;
+    private static final int MAX_STAY_TICKS = 12_000;
     private static final double MAX_CHANCE = 1;
     private static final int MAX_BIOME_PERCENT = 100;
     private static final double WEIGHT_SUM = 1;
@@ -256,7 +261,8 @@ public final class SpeciesValidation {
      * {@code growth.growth_days} not negative (0 makes each animal an adult at once); both
      * {@code growth.young_size_ratios} above 0 and at most 1, and the hatchling's at most the
      * infant's; no negative stat;
-     * {@code speed} 0.05 to 2.0; both hatch rates 0 to 1; a depth pair has both ends or neither;
+     * {@code speed} 0.05 to 2.0; {@code stats.drink_seconds_to_full} 1 to 600 and
+     * {@code stats.stay_after_drink_ticks} 0 to 12,000; both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
@@ -516,6 +522,12 @@ public final class SpeciesValidation {
         breaks.notNegative("stats.energy", stats.energy());
         breaks.notNegative("stats.hunger", stats.hunger());
         breaks.notNegative("stats.thirst", stats.thirst());
+        breaks.within("stats.drink_seconds_to_full", stats.drinkSecondsToFull(),
+                MIN_DRINK_SECONDS, MAX_DRINK_SECONDS);
+        InclusiveRange<Integer> stay = stats.stayAfterDrinkTicks();
+        if (stay.minInclusive() < 0 || stay.maxInclusive() > MAX_STAY_TICKS) {
+            breaks.add("stats.stay_after_drink_ticks", stay, "within 0 to " + MAX_STAY_TICKS);
+        }
     }
 
     private static void checkGroup(SpeciesData.Group group, Breaks breaks) {

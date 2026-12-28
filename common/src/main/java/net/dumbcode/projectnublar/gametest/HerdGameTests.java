@@ -1713,7 +1713,8 @@ public final class HerdGameTests {
         SpeciesData.Stats stats = data.stats();
         SpeciesData.Stats changed = new SpeciesData.Stats(maxHealth,
                 stats.healthRegenTicksPerHalfHeart(), stats.attackDamage(), stats.defense(),
-                stats.speed(), stats.energy(), stats.hunger(), stats.thirst());
+                stats.speed(), stats.energy(), stats.hunger(), stats.thirst(),
+                stats.drinkSecondsToFull(), stats.stayAfterDrinkTicks());
         return new SpeciesData(data.entityType(), data.clade(), changed, data.group(),
                 data.breeding(), data.growth(), data.behaviour(), data.diet(), data.fossil(),
                 data.movement(), data.look(), data.carriedOver(), data.body(), data.mouth(),

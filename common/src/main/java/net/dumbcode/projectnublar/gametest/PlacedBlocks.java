@@ -82,7 +82,8 @@ final class PlacedBlocks {
         helper.setBlock(pos, block);
     }
 
-    private void remove() {
+    /** Puts back what was there. Again it does nothing. */
+    void remove() {
         before.forEach((pos, state) ->
                 helper.getLevel().setBlock(helper.absolutePos(pos), state, REMOVE_FLAGS));
         before.clear();

@@ -638,6 +638,27 @@ class SpeciesValidationTest {
     }
 
     @Test
+    void aDrinkOutsideItsRangeFails() {
+        String seconds = "drink_seconds_to_full";
+        assertOneBreak(with("stats", seconds, 0.5), "stats." + seconds, "0.5");
+        assertOneBreak(with("stats", seconds, 601), "stats." + seconds, "601.0");
+
+        String stay = "stay_after_drink_ticks";
+        assertOneBreak(withStay(-1, 200), "stats." + stay, "[-1, 200]");
+        assertOneBreak(withStay(100, 12_001), "stats." + stay, "[100, 12001]");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withStay(0, 12_000)));
+    }
+
+    private static SpeciesData withStay(int least, int most) {
+        return edited(json -> {
+            JsonArray stay = new JsonArray();
+            stay.add(least);
+            stay.add(most);
+            json.getAsJsonObject("stats").add("stay_after_drink_ticks", stay);
+        });
+    }
+
+    @Test
     void aSizeAbove15Fails() {
         assertOneBreak(with("growth", "base_height_blocks", 15.5),
                 "growth.base_height_blocks", "15.5");

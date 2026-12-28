@@ -134,7 +134,7 @@ public final class ReverseGameTests {
     }
 
     /** It drinks from a block of water in the ground before it, and stands dry. */
-    public static void aTriceratopsLeavingItsWaterBacksToo(GameTestHelper helper) {
+    public static void aTriceratopsLeavingItsWaterDoesNotBack(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
         BlockPos water = FACED.below();
         scene.set(water.below(), Blocks.STONE.defaultBlockState());
@@ -145,20 +145,23 @@ public final class ReverseGameTests {
                 animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get(), helper.absolutePos(water));
         ReverseWatch watch = scene.watch(animal);
         helper.startSequence()
-                .thenWaitUntil(() -> assertBackedOnce(helper, watch))
-                .thenExecute(() -> {
-                    helper.assertFalse(DinoNeedsUtils.isThirsty(animal), "it did not drink");
-                    helper.assertTrue(
-                            watch.backed() > 1, "it backed only " + watch.backed() + " blocks");
-                })
-                .thenExecuteFor(AFTER_MEAL_TICKS, () -> watch.assertMealWalkIsOver(helper))
+                .thenWaitUntil(() -> helper.assertTrue(animal.isDrinking(), "it does not drink"))
+                .thenWaitUntil(() -> helper.assertFalse(animal.isDrinking(), "it drinks on"))
+                .thenExecute(() ->
+                        helper.assertTrue(DinoNeedsUtils.isThirstFull(animal), "it is thirsty"))
+                .thenExecuteFor(
+                        AFTER_MEAL_TICKS,
+                        () -> {
+                            assertNeverBacked(helper, watch);
+                            watch.assertMealWalkIsOver(helper);
+                        })
                 .thenExecute(scene::end)
                 .thenSucceed();
     }
 
     /**
-     * It makes no room backward, as it does at a feeder and at water, and the time until its next
-     * reverse does not begin. Its walk to the food is over: it goes to a new place, or stands.
+     * It makes no room backward, as it does at a feeder, and the time until its next reverse does
+     * not begin. Its walk to the food is over: it goes to a new place, or stands.
      */
     public static void anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
@@ -221,8 +224,10 @@ public final class ReverseGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(animal.isDrinking(), "it does not drink"))
                 .thenExecute(() ->
                         helper.assertValueEqual(animal.waterMode(), Mode.WADE, "the water mode"))
-                .thenWaitUntil(
-                        () -> helper.assertFalse(DinoNeedsUtils.isThirsty(animal), "it drinks on"))
+                .thenWaitUntil(() -> {
+                    helper.assertFalse(animal.isDrinking(), "it drinks on");
+                    helper.assertTrue(DinoNeedsUtils.isThirstFull(animal), "it is thirsty");
+                })
                 .thenExecuteFor(20, () -> assertNeverBacked(helper, watch))
                 .thenExecute(scene::end)
                 .thenSucceed();

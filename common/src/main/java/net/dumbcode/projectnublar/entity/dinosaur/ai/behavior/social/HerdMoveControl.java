@@ -527,6 +527,14 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         return this.crowdRelief.sideStepping();
     }
 
+    /**
+     * Read-only: the animal steers away from a mate that stands too near
+     * ({@link CrowdRelief#updateUnstack}). Public for GameTests.
+     */
+    public boolean unstacking() {
+        return this.crowdRelief.unstacking();
+    }
+
     /** Read-only: the heading index steering walks, or {@link ContextSteering#STOP}. */
     int heading() {
         return this.herdSteering.heading();

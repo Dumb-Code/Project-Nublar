@@ -2,7 +2,7 @@
   "_basis": "entity_type: the registered entity id. No clade: D963, the lead's decision of 2026-12-21.",
   "entity_type": "projectnublar:dilophosaurus",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 12 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 12 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full and stay_after_drink_ticks: F1.15, start values for the playtest; an empty thirst bar takes three rounds of its clip of 4 seconds; it waits still near water.",
     "max_health": 40,
     "health_regen_ticks_per_half_heart": 360,
     "attack_damage": 6,
@@ -10,7 +10,9 @@
     "speed": 0.55,
     "energy": 135,
     "hunger": 27,
-    "thirst": 23
+    "thirst": 23,
+    "drink_seconds_to_full": 12,
+    "stay_after_drink_ticks": [200, 400]
   },
   "group": {
     "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today. roams_freely: D1114, a hunter makes a roaming journey only when its home area lacks food or water. band_limit, band_size and band_gap_blocks absent: a pack makes no bands (D1112). pitch_open_blocks and pitch_tight_blocks absent: the bodies of the animals give them (F2.2).",
