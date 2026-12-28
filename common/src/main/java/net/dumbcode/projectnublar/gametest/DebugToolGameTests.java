@@ -14,6 +14,7 @@ import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -48,6 +49,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -79,8 +81,9 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of the Debug Stick (F2.1, F2.2) and of {@code /projectnublar debug spawn}, {@code
- * watch}, {@code preset} (F2.1) and {@code route} (F2.2). Run a test with {@code /test run
+ * GameTests of the Debug Stick (F2.1, F2.2), of {@code /projectnublar debug spawn}, {@code
+ * watch}, {@code preset} (F2.1) and {@code route} (F2.2), and of the {@code /data merge} line of
+ * the playtest checklist (F1.15). Run a test with {@code /test run
  * projectnublar:<name>}, where the name is the method name in lower case. The preset tests replace
  * the species records in one tick and put them back, so each has an environment of its own; the
  * test with growth off needs {@code growth.enabled} at false for its batch. The room tests need an
@@ -109,6 +112,14 @@ public final class DebugToolGameTests {
 
     /** Higher than an animal steps or jumps. */
     private static final int WALL_HEIGHT = 3;
+
+    /** The line of the playtest checklist that makes the nearest Velociraptor hungry. */
+    private static final String HUNGRY_LINE =
+            "data merge entity @e[type=projectnublar:velociraptor,limit=1,sort=nearest]"
+                    + " {hunger_bar:10f}";
+
+    private static final String HUNGER_BAR_KEY = "hunger_bar";
+    private static final long DAY_TICKS = 24_000;
 
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
 
@@ -1079,6 +1090,64 @@ public final class DebugToolGameTests {
                         "{entityPercentages:{" + donors + "}}", "too_many", "entityPercentages"));
     }
 
+    /**
+     * A pigment condition under the gene of another one, under a gene that does not exist or under
+     * no gene gives an error that names the right gene, and no animal.
+     */
+    public static void aPigmentConditionUnderTheWrongGeneIsRefused(GameTestHelper helper) {
+        assertWrongGene(helper, "cells:{first:\"melanistic\"}", "melanistic", "dark");
+        assertWrongGene(
+                helper, "dark:{first:\"albino\",second:\"piebald\"}", "piebald", "cells");
+        assertWrongGene(helper, "skin:{first:\"xanthic\"}", "xanthic", "yellow");
+        assertWrongGene(
+                helper, "first:\"melanistic\",second:\"melanistic\"", "melanistic", "dark");
+        helper.succeed();
+    }
+
+    private static void assertWrongGene(
+            GameTestHelper helper, String pigment, String condition, String gene) {
+        Component message =
+                refusal(
+                        helper,
+                        source(helper, MIDDLE),
+                        "velociraptor male genome {pigment:{" + pigment + "}}");
+        helper.assertValueEqual(
+                message,
+                Component.translatable(KEYS + "spawn.wrong_pigment_gene", condition, gene),
+                "the answer to " + pigment);
+        helper.assertValueEqual(animalsAt(helper, MIDDLE), List.of(), "the animals");
+    }
+
+    /** Two copies of a condition under its own gene show, and a normal copy fits each gene. */
+    public static void aPigmentConditionUnderItsOwnGeneSpawns(GameTestHelper helper) {
+        assertShown(
+                helper,
+                "dark:{first:\"albino\",second:\"albino\"}",
+                List.of(PigmentCondition.ALBINO));
+        assertShown(
+                helper,
+                "dark:{first:\"melanistic\",second:\"melanistic\"}",
+                List.of(PigmentCondition.MELANISTIC));
+        assertShown(
+                helper,
+                "cells:{first:\"leucistic\",second:\"leucistic\"}",
+                List.of(PigmentCondition.LEUCISTIC));
+        assertShown(helper, "cells:{first:\"piebald\",second:\"normal\"}", List.of());
+        helper.succeed();
+    }
+
+    private static void assertShown(
+            GameTestHelper helper, String pigment, List<PigmentCondition> shown) {
+        Dinosaur animal =
+                spawn(
+                        helper,
+                        source(helper, MIDDLE),
+                        "velociraptor male genome {pigment:{" + pigment + "}}");
+        helper.assertValueEqual(
+                animal.getDinoData().pigment().shown(), shown, "the conditions of " + pigment);
+        animal.discard();
+    }
+
     /** The roof is far above the box by which it walks (2.37 x 5.74), but not above its neck. */
     public static void spawnUnderALowRoofGivesAnErrorAndNoEntity(GameTestHelper helper) {
         GrowthGameTests.placeRoof(helper, MIDDLE.above(10), Blocks.STONE.defaultBlockState());
@@ -1168,6 +1237,51 @@ public final class DebugToolGameTests {
     private static List<Dinosaur> animalsAt(GameTestHelper helper, BlockPos pos) {
         AABB area = new AABB(helper.absolutePos(pos)).inflate(SEARCH_BLOCKS);
         return helper.getLevel().getEntitiesOfClass(Dinosaur.class, area);
+    }
+
+    // The checklist's line for a hungry animal.
+
+    /**
+     * {@code /data merge} loads the whole animal again. One tick later a fed one is hungry, and its
+     * other saved values are as before. The animal has no hunger or thirst tick left today, so
+     * nothing but the line changes a bar.
+     */
+    public static void theDataMergeLineMakesAnAnimalHungry(GameTestHelper helper) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("day_count", (int) (helper.getLevel().getOverworldClockTime() / DAY_TICKS));
+        DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
+        DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
+        Dinosaur animal =
+                HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
+        animal.setNoAi(true);
+        CompoundTag[] before = new CompoundTag[1];
+        float[] health = new float[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            helper.assertFalse(DinoNeedsUtils.isHungry(animal), "it is hungry");
+                            before[0] = savedButHunger(animal);
+                            health[0] = animal.getHealth();
+                            runLine(helper, source(helper, MIDDLE), HUNGRY_LINE);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    DinoNeedsUtils.getCurrentHunger(animal), 10F, "the hunger bar");
+                            helper.assertTrue(DinoNeedsUtils.isHungry(animal), "it is not hungry");
+                            helper.assertValueEqual(
+                                    savedButHunger(animal), before[0], "the other saved values");
+                            helper.assertValueEqual(animal.getHealth(), health[0], "the health");
+                        })
+                .thenSucceed();
+    }
+
+    private static CompoundTag savedButHunger(Dinosaur animal) {
+        CompoundTag saved = RoundTripCases.ownData(animal);
+        saved.remove(HUNGER_BAR_KEY);
+        return saved;
     }
 
     // debug watch and debug preset.
@@ -1364,20 +1478,27 @@ public final class DebugToolGameTests {
 
     /** Runs a {@code debug} command that must not fail. */
     private static void run(GameTestHelper helper, CommandSourceStack source, String command) {
+        runLine(helper, source, "projectnublar debug " + command);
+    }
+
+    /** Runs a whole command line that must not fail. */
+    private static void runLine(GameTestHelper helper, CommandSourceStack source, String line) {
         try {
-            helper.assertTrue(execute(source, command) > 0, "debug " + command + " failed");
+            helper.assertTrue(executeLine(source, line) > 0, line + " failed");
         } catch (CommandSyntaxException e) {
             throw helper.assertionException(
-                    Component.literal("debug " + command + " was refused: " + e.getMessage()));
+                    Component.literal(line + " was refused: " + e.getMessage()));
         }
     }
 
     private static int execute(CommandSourceStack source, String command)
             throws CommandSyntaxException {
-        return source.getServer()
-                .getCommands()
-                .getDispatcher()
-                .execute("projectnublar debug " + command, source);
+        return executeLine(source, "projectnublar debug " + command);
+    }
+
+    private static int executeLine(CommandSourceStack source, String line)
+            throws CommandSyntaxException {
+        return source.getServer().getCommands().getDispatcher().execute(line, source);
     }
 
     /** A server player with a game mode, permissions and a connection that keeps its packets. */

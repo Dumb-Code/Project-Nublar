@@ -795,6 +795,8 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugSpawnCommand.UNKNOWN_GENE_KEY, "%s in the genome is not a gene");
         add(DebugSpawnCommand.OUT_OF_RANGE_KEY,
                 "%s in the genome is %s. The limits are %s and %s.");
+        add(DebugSpawnCommand.WRONG_PIGMENT_GENE_KEY,
+                "Pigment condition %s belongs to the gene %s");
         add(DebugSpawnCommand.OTHER_SPECIES_KEY, "%s in the genome is not the %s");
         add(DebugSpawnCommand.INCUBATING_KEY,
                 "The genome cannot have %s. The animal is not in an egg.");

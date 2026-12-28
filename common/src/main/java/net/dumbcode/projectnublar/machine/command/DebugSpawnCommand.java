@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.IdRedirects;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentRoll;
@@ -54,8 +55,9 @@ import org.jetbrains.annotations.Nullable;
  * no room for the body gives an error and no animal.
  *
  * <p>The tag is the saved form of a genome ({@link DinoData#CODEC}). That codec drops a gene name
- * that it does not know and holds no limits, so the raw tag is checked too. A fault gives an error
- * that names the field, and no animal.
+ * that it does not know and a pigment condition under the wrong gene, and holds no limits, so the
+ * raw tag is checked too. A fault gives an error that names the field or the condition, and no
+ * animal.
  */
 public final class DebugSpawnCommand {
     /** The answer; its argument is the animal's name. */
@@ -83,6 +85,13 @@ public final class DebugSpawnCommand {
     public static final String OUT_OF_RANGE_KEY = "commands.projectnublar.debug.spawn.out_of_range";
 
     /**
+     * The fault of a pigment condition under a gene that is not its own; its arguments are the
+     * condition and the gene that it belongs to.
+     */
+    public static final String WRONG_PIGMENT_GENE_KEY =
+            "commands.projectnublar.debug.spawn.wrong_pigment_gene";
+
+    /**
      * The fault of a genome of another species; its arguments are the field and the species that
      * the command names.
      */
@@ -94,6 +103,7 @@ public final class DebugSpawnCommand {
 
     // The keys of DinoData.CODEC, a frozen save contract.
     private static final String GENES_FIELD = "genes";
+    private static final String PIGMENT_FIELD = "pigment";
     private static final String DONORS_FIELD = "entityPercentages";
     private static final String BASE_FIELD = "baseDino";
     private static final String PROGRESS_FIELD = "incubationProgress";
@@ -248,6 +258,7 @@ public final class DebugSpawnCommand {
             throw fault(OTHER_SPECIES_KEY, BASE_FIELD, type.getDescription());
         }
         requireGenes(tag.getCompoundOrEmpty(GENES_FIELD), type);
+        requireOwnPigmentGenes(tag.getCompoundOrEmpty(PIGMENT_FIELD));
         genome.setBaseDino(type);
         return genome;
     }
@@ -294,6 +305,32 @@ public final class DebugSpawnCommand {
                         limits.least(),
                         limits.most());
             }
+        }
+    }
+
+    /**
+     * Checks that each pigment condition stands under its own gene: the codec reads a copy of
+     * another gene as normal, and skips one with no gene round it, so the animal would lose the
+     * condition without a word.
+     */
+    private static void requireOwnPigmentGenes(CompoundTag pigment) throws CommandSyntaxException {
+        for (Map.Entry<String, Tag> entry : pigment.entrySet()) {
+            requireOwnPigmentGene(entry.getKey(), entry.getValue());
+            for (Tag copy : pigment.getCompoundOrEmpty(entry.getKey()).values()) {
+                requireOwnPigmentGene(entry.getKey(), copy);
+            }
+        }
+    }
+
+    /** Refuses the name of a condition under a key that is not its gene; passes any other tag. */
+    private static void requireOwnPigmentGene(String key, Tag copy) throws CommandSyntaxException {
+        PigmentCondition condition = PigmentCondition.CODEC.byName(copy.asString().orElse(""));
+        if (condition == null || condition.gene() == null) {
+            return;
+        }
+        String ownGene = condition.gene().getSerializedName();
+        if (!ownGene.equals(key)) {
+            throw fault(WRONG_PIGMENT_GENE_KEY, condition.getSerializedName(), ownGene);
         }
     }
 
