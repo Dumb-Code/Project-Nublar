@@ -2,7 +2,7 @@
 
 Studied in full: Re:Animal, Relics, OctoLib, Perception and Immersive UI (source), Raxiores Of Raxiore 0.6 and Alex's Caves Revitalized 0.5.0 (jars, decompiled), the SAURAMAX beta 0.01 datapack and its resource pack 0.01, and every animation clip in them. Each was compared with Nublar's code and plan on this branch. Package and D-numbers are those of `docs/plan/` here.
 
-Detail: `research_notes/Octo Studios, Raxiore and Alex's Caves Revitalized/`. Files 01 to 14 describe each mechanic with its source line, 21 to 28 give each one a verdict, 31 to 38 hold the designs. A code such as RA116 or CA98 is a row there.
+Detail: `research_notes/Octo Studios, Raxiore and Alex's Caves Revitalized/`. Files 01 to 15 describe each mechanic with its source line, 21 to 28 give each one a verdict, 31 to 38 hold the designs. A code such as RA116 or CA98 is a row there.
 
 ## 1. Summary
 
@@ -120,6 +120,23 @@ The last column: "answered" is decided, and "idea" is not needed by the plan and
 | MV6 | Some land is rich in one species, so travel and trade pay off | F1.1 | idea |
 | H7 | Horsetail grows at the water, fallen trunks lie in the forest | R01 | |
 
+### Performance
+
+These mods are mostly slower than Nublar, so many of their cost rows are mistakes to avoid. Nublar already has a budget for path searches, block searches that skip empty sections, and no entity search while it draws. What is still to gain:
+
+| Where | Today | After | Package |
+|---|---|---|---|
+| Starving animals | Each one, plant eaters too, reads about 9,700 blocks per second for fences | None, except for a hunter that wants to break one | Fault, section 2 |
+| Meat behind a fence | A new path search again and again, out of the shared budget of 4 per tick | One try, then a pause (A1) | F1.15 |
+| New land with fossils (MV5) | 12,000 to 17,000 positions for a vein that looks for a cave wall | The same place 3 to 33 times faster (measured, the search alone) | F1.1 |
+| Chases (G7) | A far hunter plans 40 paths in 10 seconds | 14 or fewer | F2.19 |
+| Roar of a T. rex | 48 searches in the plan | 1 (CA32) | F2.21 |
+| Charge of a Triceratops (G1) | 17 to 45 path searches in the plan | None during the run | F2.21 |
+| Shade and nest searches (G6) | Start from nothing each time | Go on where they stopped, 1 path per try | F2.12, F2.22 |
+| Feet on a slope (MV7) | Each foot reads its own ground | One shared table (gain not measured) | F2.9 |
+| Lab panels and logo grid (E1, E5) | Every panel and logo is drawn | A covered panel is one dot; 150 logos cost as much as 30 | F1.10, F3.4 |
+| Jar size | The build allows 14.0 MB (NeoForge) and 14.6 MB (Fabric), above the target of 10 MB | Lower the limits when the still bones leave the clip files (D336) | BH.1 |
+
 **Build first:** the faults of section 2 with A1, A5, E1 and E2, then B1. For F2.19 and F2.21, start with H1 and G1.
 
 ## 4. Small additions to packages that exist
@@ -134,7 +151,7 @@ Each is one line in its package. Numbers are start values. None changes a decide
 | F2.7 | Quick and heavy strikes differ: damage × 0.8 and × 1.3 (XB76). The Triceratops `attack2` also reaches the sides (XC36). A T. rex bite knocks a shield down through vanilla's own method (XC30). A flinch moves only the head (SM80) |
 | F2.11 | The neck follows the head 5 and 10 ticks later (XA19). Tail joints are looser toward the tip and at rest (XA25, XB35). Idle strength 0.9 to 1.1 and a rare twitch by the animal's id (CB191, CB192). The head keeps half its pitch in a bite (XB38). One ordered list of what the head looks at (XC168) |
 | F2.13 | A carried piece falls when its carrier is hurt (XC111). A higher rank may take it (XC113) |
-| F2.14 | Crumbs of the real food through vanilla's item particle (CA38). A fall into water splashes by speed × width, 40 at most (XB64). Blood dries through three colours and lands in 3 to 5 drops (OL31, RC75). A bite in water splashes (SM79) |
+| F2.14 | Crumbs of the real food through vanilla's item particle (CA38). A fall into water splashes by speed × width, 40 at most (XB64). Blood dries through three colours and lands in 3 to 5 drops (OL31, RC75). A bite in water splashes (SM79). Foam at the breast of a swimmer, white at first and then in the colour of the water (WA1). The drops of a large splash leave over 5 ticks, the middle ones later and higher (WA2) |
 | F2.15 | Step sounds shared by size class (XA148). Each variant plays once before one repeats (LB-145) |
 | F2.16 | A fall that takes a quarter of the health hurts a leg (SM22) |
 | F2.17, F2.18 | The hover box does not flicker between two close animals (LB-8). Flight tries 32, 16, then 8 blocks (CA125). A badly hurt animal calls its herd (CA148). An alarm also draws hunters (CA339) |
@@ -143,7 +160,7 @@ Each is one line in its package. Numbers are start values. None changes a decide
 | F4.5 | The dart gun shows its darts as the vanilla item bar (LC79). Darts fall early: drag 0.97, gravity 0.04 (RC97). A dart stays in the hide until the animal wakes (RC122) |
 | R01 | Plant patches on loose cells, trunks in the middle of a chunk, a conifer of 11 to 20 blocks, a reed in the water (CB71, CB74, CB78, CB97) |
 | R04, R05 | The owner's other animals and team mates are spared (XB7). The seat follows the back bone (XB5). The camera stands 2 blocks farther back (CA232). One small strength bar (XA132). Ice and water slow a mount (XB52). A hunter leaves a player alone who sits on a strong mount (XA78) |
-| R07, R08 | Swimmers pitch by 35° and bank by 25° (CB155), leap out of the water (CA291) and flop back to it (CA235). Flight stamina, speed and glide values (CA200, CA207, CA219). A tired flyer sinks but steers (CA209). Trails at the wing tips (OL115) |
+| R07, R08 | Swimmers pitch by 35° and bank by 25° (CB155), leap out of the water (CA291) and flop back to it (CA235). Flight stamina, speed and glide values (CA200, CA207, CA219). A tired flyer sinks but steers (CA209). Trails at the wing tips (OL115). Bubbles behind a swimmer that sprints under water (WA4) |
 | BH.1 | A test that each species is in the right entity tags, so other mods treat it well (RC153). Remove 4 unused GUI classes and check 7 more (ledger 24, fault 6) |
 | Tablet | "3 of 7 facts seen" and one hint per open fact (LB-344, LB-164). Life counters per animal (LB-246). Need icons empty and turn red below 25 %, with a leaf or a steak by diet (SM87, SM88) |
 
@@ -238,9 +255,9 @@ These add something or change a rule that is decided. **None is in a package.** 
 | Topic | Result |
 |---|---|
 | Animation, all clips | 718 clips measured: Re:Animal 171, Raxiores 309, Alex's Caves 108, SAURAMAX 130; and Nublar's 263 beside them. Gives B1 to B3, A2, A4, A5, G2 |
-| Rendering, visual effects | B4 to B6, MV3, MV4, MV7, section 4 |
+| Rendering, visual effects | B4 to B6, MV3, MV4, MV7, section 4. The water effects of the original Alex's Caves were read too (file 15); the rest of that mod was not |
 | AI, pathfinding | A1 to A9, G1 to G8, H1 to H4, H6, CO2 to CO5, CO8, MV1, MV8 |
-| Performance, lightweight ways | MV5, MV7, G6, G7, the fence scan, one search per roar. MV5 was measured: one search is 3 to 33 times faster with air in the band, with the same fossil in all 2,400 test cases |
+| Performance, lightweight ways | The table in section 3. MV5 gave the same fossil in all 2,400 test cases |
 | Gameplay, loop, feedback | H1, CO1, G3, G5, C1, C5, E1 to E7. Nublar's loop stays fossil, DNA, egg, paddock |
 | Genetics, breeding | Nublar is ahead of all of them. H3 is the one addition |
 | Crafting, achievements | Nublar's plan is ahead (F1.12, D493). One addition: the first recipe in the book |

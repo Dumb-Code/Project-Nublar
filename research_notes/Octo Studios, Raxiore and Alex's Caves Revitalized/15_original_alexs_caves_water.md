@@ -1,0 +1,18 @@
+# Water effects of the original Alex's Caves
+
+Alex's Caves Revitalized is an add-on. It has one water effect of its own (CB152, ripples round a step or a roar) and takes the particle for it from the original mod. The original was not in the upload. Source here: `AlexModGuy/AlexsCaves`, branch `main`, commit 4718f42. **Only its water effects were read, not the rest of the mod.** Paths are below `src/main/java/com/github/alexmodguy/alexscaves/`.
+
+**No swimming animal of the original leaves foam or a wake.** The foam particle has one user, the attack wave of the Deep One Mage. The large splash has two, a Deep One that is summoned or leaves, and a water bolt. The Tremorzilla and the Hullbreaker show their swimming by the tail alone.
+
+| # | Mechanic | Numbers | Where | Verdict | For Nublar |
+|---|---|---|---|---|---|
+| WA1 | Foam: white specks that take the water colour of the biome and go | Lives 4 to 8 ticks, 0.3 to 0.6 in size, full size after a quarter of its life, fades after half. The colour moves 25 % per tick toward the water. 5 specks per tick across the front of the wave | `client/particle/WaterFoamParticle.java`; `server/entity/item/WaveEntity.java:205-216` | IMPROVE | F2.14 has a wake as wide as the body, but nothing at the breast. Foam there makes a swimming T. rex push water. It uses vanilla's `generic` sprites, so no art is missing |
+| WA2 | A large splash in three parts | 20 ticks. A crown rises and falls as half a sine and grows 35 % wider. A jet in the middle comes about 3 ticks later and 1.3 times as high. A flat ring doubles its size, slowly at first. Drops fly until 5 ticks before the end | `client/particle/BigSplashParticle.java`; `client/model/SplashModel.java:55-62` | IMPROVE | F2.14, the splash of an animal that falls into water (audit 790): let the 12 to 62 drops leave over the first 5 ticks, the middle ones 3 ticks later and higher, and the ring grow from slow to fast. The box model of the crown is new art and stays out |
+| WA3 | Rings on the water round a step or a roar | One ring in each block column within 8 blocks, 8 pictures in 20 ticks, strength 0.8, gone at once with the water | `server/entity/living/TremorsaurusEntity.java:290-310`; `client/particle/WaterTremorParticle.java` | TAKE | MV3 has it, as a wave that runs outward and not as a grid that starts everywhere at once |
+| WA4 | Bubbles behind a fast submarine | 1 to 4 vanilla bubbles per tick, 2 blocks behind, only when wholly under water and under power | `server/entity/item/SubmarineEntity.java:230-240` | IMPROVE | R07: the same behind the tail of a swimmer that sprints under water, out of the water budget |
+| WA5 | A boat at the surface rocks | 0.5 degrees to each side, two axes out of step | `client/render/entity/SubmarineRenderer.java:78-81` | POOR FIT | The plan says that a swimming dinosaur does not bob (F2.1) |
+| WA6 | The tail swings when it swims | 25 degrees to each side, a round in 15.7 ticks; the parts follow the body after 2 ticks and not 20 | `server/entity/living/TremorzillaEntity.java:715-727` | SAME | The swim clips move the tail (AN16, D742) |
+| WA7 | A wave as an entity that pushes and hurts | - | `server/entity/item/WaveEntity.java` | POOR FIT | No dinosaur makes waves as an attack |
+| WA8 | The colour of the water fog blends between biomes | - | `client/event/ClientEvents.java:838-945` | POOR FIT | Nublar adds no water biome |
+| WA9 | No water shows inside the submarine | A mask hides it, as in a vanilla boat | `client/render/entity/SubmarineRenderer.java:109-113` | POOR FIT | No Nublar vehicle dives |
+| WA10 | A fixed number of particles with no limit | Every wave, in every distance | `WaveEntity.java:208-216` | FAULT | Nublar has the budget of 16 water sprites per tick (F2.14) |
