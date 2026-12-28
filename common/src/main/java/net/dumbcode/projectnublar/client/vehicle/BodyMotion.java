@@ -73,6 +73,9 @@ public final class BodyMotion {
      */
     private static final double FASTEST_START = 2.5;
 
+    /** In a jump the nose turns the way that the car turns, by at least this share of its turn. */
+    private static final double LEAST_FOLLOW = 0.5;
+
     /** A sinking body falls faster by this in each tick, in blocks: about as things fall. */
     private static final double FALL_GROWTH = 0.08;
 
@@ -587,7 +590,9 @@ public final class BodyMotion {
     /**
      * Returns the turn of the nose in one tick of a jump. It follows the car's own pitch, which
      * turns at once when the driver presses or lets go of a key, with no jerk of its own: it is as
-     * fast as it can be and still come to the turn of the car just when it reaches its pitch.
+     * fast as it can be and still come to the turn of the car just when it reaches its pitch. A
+     * nose that has gone past that pitch lets the car come up to it. It never stops there and never
+     * swings back against the turn of the car: with the gas held it goes down all the time.
      *
      * @param rest what is left to the pitch of the car, in degrees
      * @param carStep how far the car itself turned in this tick
@@ -598,6 +603,10 @@ public final class BodyMotion {
         double size = Math.abs(gap);
         double closes = FLIGHT_JERK * (Math.sqrt(0.25 + 2.0 * size / FLIGHT_JERK) - 0.5);
         double wanted = carStep + Math.copySign(Math.min(closes, size), gap);
+        if (Math.abs(carStep) > SLOW_TURN) {
+            double least = LEAST_FOLLOW * carStep;
+            wanted = carStep > 0.0 ? Math.max(wanted, least) : Math.min(wanted, least);
+        }
         double step = Math.clamp(wanted, lastStep - FLIGHT_JERK, lastStep + FLIGHT_JERK);
         return Math.clamp(step, -MAX_TURN, MAX_TURN);
     }

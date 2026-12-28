@@ -37,17 +37,17 @@ import org.jetbrains.annotations.Nullable;
  * in {@link VehicleEdgeClientGameTest}.
  *
  * <p>In code: at top speed a Jeep and a truck fly off a ramp of two blocks. With the gas key held
- * the nose goes down in each tick, and they come down with no harm; with the brake key held the
- * nose stays up. In every flight the turn of the drawn nose changes by at most 0.5 degrees from one
- * tick to the next (F1.15). In both cases a ring of dust comes up at the wheels, in the ticks in
- * which the drawn wheels touch the ground and not before, the view shakes, no spark flies and the
- * speed stays. After a longer flight with the gas held, the Jeep from a ramp of three blocks and
- * the truck from a cliff of four, they land on the nose: sparks fly and half of the speed is lost.
- * With "view_shake" off the view stands still. Another player's Jeep shows the same dust and
- * sparks. On a slope of 1 in 2 the drawn body has the pitch of the slope within 3 ticks, and the
- * camera of the driver and of a passenger stays at his seat. At a cliff a vehicle stays level until
- * it falls. A wheel on a slab stands higher than the others, and a block that is dug away under a
- * wheel of a parked Jeep tilts it.
+ * the nose goes down in each tick from the fifth on, and they come down with no harm; with the
+ * brake key held the nose stays up. In every flight the turn of the drawn nose changes by at most
+ * 0.5 degrees from one tick to the next (F1.15). In both cases a ring of dust comes up at the
+ * wheels, in the ticks in which the drawn wheels touch the ground and not before, the view shakes,
+ * no spark flies and the speed stays. After a longer flight with the gas held, the Jeep from a ramp
+ * of three blocks and the truck from a cliff of four, they land on the nose: sparks fly and half of
+ * the speed is lost. With "view_shake" off the view stands still. Another player's Jeep shows the
+ * same dust and sparks. On a slope of 1 in 2 the drawn body has the pitch of the slope within 3
+ * ticks, and the camera of the driver and of a passenger stays at his seat. At a cliff a vehicle
+ * stays level until it falls. A wheel on a slab stands higher than the others, and a block that is
+ * dug away under a wheel of a parked Jeep tilts it.
  *
  * <p>Each file but one is a sheet of cells with a white gap between them. Where the camera stands
  * beside the vehicle the player's seat is empty, because the game never draws the tested player in
@@ -109,6 +109,11 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
 
     /** In the first ticks of a flight the drawn body still turns to the slope of the ramp. */
     private static final int TURNS_IN = 3;
+
+    /**
+     * A nose that comes up on a short ramp goes on with that turn in the first ticks of a flight.
+     */
+    private static final int RISES_ON = 4;
 
     /** The turn of the drawn nose changes by at most 0.5 degrees in a tick, and the rounding. */
     private static final double MOST_JERK = 0.51;
@@ -311,7 +316,7 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
             double pitch = nose(now.car());
             this.ticks = now.car().car().airTicks;
             this.run.check(
-                    !isGasHeld || this.ticks <= TURNS_IN || pitch < this.last + 0.1,
+                    !isGasHeld || this.ticks <= RISES_ON || pitch < this.last + 0.1,
                     now.tick(),
                     "with the gas held the nose goes up from " + this.last + " to " + pitch);
             double change = pitch - this.last;

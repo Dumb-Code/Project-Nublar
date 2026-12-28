@@ -83,6 +83,20 @@ class BodyMotionTest {
                 return z < 8 ? STAIRS.mean(x, z) : 0.0;
             }
         },
+        /** The jump of the scene in the game: a ramp of slabs, 2 blocks high. */
+        LOW_JUMP(2.0) {
+            @Override
+            double top(int z) {
+                return z < 4 ? 0.5 * (z + 1) : 0.0;
+            }
+        },
+        /** The same, 3 blocks high. */
+        HIGH_JUMP(3.0) {
+            @Override
+            double top(int z) {
+                return z < 6 ? 0.5 * (z + 1) : 0.0;
+            }
+        },
         /** A causeway of one block. */
         KERB(1.0) {
             @Override
@@ -263,6 +277,18 @@ class BodyMotionTest {
         void drive(int ticks) {
             for (int i = 0; i < ticks; i++) {
                 drive();
+            }
+        }
+
+        /**
+         * Drives on until the car itself turns no more in its jump: a wheel is down, or its nose.
+         */
+        void driveWhileItTurns(int mostTicks) {
+            for (int i = 0; i < mostTicks && !car.touched; i++) {
+                drive();
+                if (car.airPitch <= CarModel.LOWEST_PITCH) {
+                    return;
+                }
             }
         }
 
@@ -599,6 +625,26 @@ class BodyMotionTest {
                 }
             }
             return largest;
+        }
+
+        /**
+         * Returns the smallest turn of the nose in one direction in some ticks of the flight; below
+         * 0 it turned the other way.
+         *
+         * @param way 1 for up and -1 for down
+         * @param from the first tick of the flight that counts, from 1
+         * @param to the last one
+         */
+        double leastTurnInTheAir(double way, int from, int to) {
+            double least = Double.POSITIVE_INFINITY;
+            int ticks = 0;
+            for (int i = 1; i < seen.size(); i++) {
+                ticks = seen.get(i).air ? ticks + 1 : 0;
+                if (ticks >= from && ticks <= to) {
+                    least = Math.min(least, way * stepAt(Seen::pitch, i));
+                }
+            }
+            return least;
         }
 
         private boolean hasLanded(int i) {
@@ -1139,6 +1185,35 @@ class BodyMotionTest {
                 ride.drive(100);
                 assertTrue(ride.seen.stream().anyMatch(now -> now.air), "it flies");
                 assertTrue(ride.largestJumpOfTheTurnInTheAir() <= 0.5 + ROUNDING, ride::table);
+            }
+        }
+    }
+
+    /**
+     * With the gas held the nose goes down and with the brake held up, all the time. The turn that
+     * it brings along from a short ramp runs out in the first five ticks. The brake lifts the car
+     * for ten ticks, and then the nose drops by its own weight. The jump is looked at for as long
+     * as the car itself turns: not on its first wheel, and not at its lowest pitch.
+     */
+    @Test
+    void theDrawnNoseNeverSwingsBackInAJump() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            double top = kind.handling().engine().topSpeed();
+            for (Land land : List.of(Land.LOW_JUMP, Land.HIGH_JUMP, Land.JUMP, Land.STEEP_JUMP)) {
+                for (double speed : new double[] {0.5 * top, top}) {
+                    for (int place = 0; place < 28; place++) {
+                        double start = -3.0 - 0.05 * place;
+                        Ride gas = new Ride(kind, land, speed, 0.0, start, 0.0F, false);
+                        gas.keysInTheAir = CarInput.GAS;
+                        gas.driveWhileItTurns(100);
+                        assertTrue(gas.leastTurnInTheAir(-1.0, 6, 100) > 0.0, gas::table);
+
+                        Ride brake = new Ride(kind, land, speed, 0.0, start, 0.0F, false);
+                        brake.keysInTheAir = CarInput.BRAKE;
+                        brake.driveWhileItTurns(100);
+                        assertTrue(brake.leastTurnInTheAir(1.0, 6, 10) > 0.0, brake::table);
+                    }
+                }
             }
         }
     }
