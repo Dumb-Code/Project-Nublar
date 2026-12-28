@@ -1,0 +1,56 @@
+# F2.2 ledger (cloud build)
+
+Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reorder`).
+
+## Round 1, 2026-12-28: only what touches no file of F1.15
+
+- Scope: environment, W7, A1 (with `MassRules.runClipShare` of W6). Then stop and wait for the planning session.
+- The lead (through the planning session): push the own session branch only. No pull request, no merge.
+- Coordination: F1.15 (cloud) told on 2026-12-28 who owns which files. "Multi-repo code audit and optimization" gets a message when W9 to W12 are pushed.
+- No Codex in the cloud: a fresh Opus reviews each task. No graphify graph and no minecraft-modding tools here.
+- `nublar-builder` and `nublar-reviewer` were not loaded (the session started on another commit), so `general-purpose` agents on Opus got the role files to read.
+
+### Environment
+
+- JDK 25.0.5.1 (Temurin) and Gradle 9.8.2. No host is blocked. Maven Central answered 429 in the first two runs; a run with `--max-workers=2` and more retries got on.
+
+### The starting commit, `8f0054a30`, in a clean copy
+
+- `classes testClasses`: all modules compile, both loaders.
+- `test`: 7029 run, 7029 passed, 0 failed, 0 skipped.
+- `spotlessCheck` fails before F2.2 on six files, not the five of the brief: `CubeMesh`, `PosedBody`, `SkinBaker`, `MaskedPassTest`, `CrowdCostClientGameTest`, and also `fabric/.../clientgametest/HiddenSidesClientGameTest.java`. F1.15 formats them; F2.2 does not commit that.
+- Checkstyle: warnings only.
+- GameTests were not run in this round: no task of it touches the game.
+
+### A1 (tag high), with `MassRules.runClipShare` of W6
+
+- Builder: Opus, medium. Reviewer: a fresh Opus, high; the re-review by the same reviewer.
+- Review: 4 findings, all accepted, 1 fix round, then closed with none open.
+  1. A teleport was seen only when the signed way itself was over 3 blocks; now also from the speed of the body.
+  2. A leap or a fall out of a stand showed the mix at an old point, and the next step jumped by a third of a cycle.
+  3. After a push the falling share counted landings of feet that had not stepped.
+  4. No test held the smoothing weight of 0.3.
+- Gate, first run: failed. `ArchitectureTest` found a new package pair on a cycle, `entity.dinosaur.animation` -> `api.dinosaur`: the plan put `GaitMix` into `JA` and has it call `MassRules`. By the plan's own rule ("it goes into `JD` instead; never freeze a new pair") `GaitMix` is now in `entity.dinosaur`. The test stays beside `WalkLegs`. The task plan names the new path. A2 (`MixedGait` in `JA`) must not call `MassRules` either.
+- Sound additions to "Shared names": `GaitMix.walkSample`, `runSample` and `isStepping`. The order of `legShifts` is `WalkLegs.Leg`'s (left hind, right hind, left front, right front), not that of the design's table: W6 and A3 map the keys of the file by name.
+- For A2 to A4: a model with no run clip gets `runClipSpeed` = infinity (0 would show the run clip at a stand). `Numbers` is made when the size changes, not per tick. Settling counts from the tick in which `shown()` reaches 0, about 14 ticks after the body stops: A5's "30 ticks after the stop, ± 2" must count from there.
+- Open, by the plan's own limit: 2.0 cycle lengths in a tick lets the feet of a Gallimimus slide 0.09 blocks in a calm start, and 0.38 at most when it is at top speed from the first tick. The other five slide under 0.005 in a calm start. Today's code allows 6.5 there.
+
+### W7 (tag high)
+
+- Built before W6, as the brief says: the limits are passed in.
+- Builder: Opus, medium. Reviewer: a fresh Opus, high; the re-review by the same reviewer.
+- Review: 1 serious and 1 medium finding in W7, both accepted, 1 fix round, then closed with none open.
+  1. At a run `curveTo` refused easy lines: 43 of 169 whole-block places for the Gallimimus, 37 of 169 for the Velociraptor. Now 0 for all six at the design's speeds.
+  2. The test of the lines played only the calm pace. A run over a grid of places and a backward line are added.
+- One proposal of the review was dropped: the turn onto a line is planned 5 % wider (`LINE_ROOM`). Without it 5 of 14,796 lines at a run are refused; the reviewer confirmed it.
+- Addition to "Shared names": `CurveStep.isAtEnd(Curve, Pose)`, package-private, for W9.
+
+### Wrong or missing in the plan, for the planning session (not changed here)
+
+1. W9, `theSoonestFreeCurveIsKept`: less than 200 degrees for a place 10 blocks behind is not possible. On the smallest circle the turn is 180 + 2 x atan(radius / 10): 233, 224, 242, 208, 203 and 208 degrees; played 230, 221, 237, 207, 202 and 207. A bound of 250 holds for all six and still catches the loop of 290.
+2. W9, the work of a look: the limit of 64 interval tests does not cover the playing of curves (about 0.2 microseconds per played tick to a place, 1 onto a line). 20 places x 4 speeds, each played twice, is about 6.6 ms (worked out, not measured). It needs a limit on played curves per tick too.
+3. W10: the run must be held above 0 before the speed-up is worked out from it. With a speed attribute of 0 (a very strong Slowness) `Limits` throws.
+4. W10, check 9 (swings left and right): a curve to a place may swing by up to 0.64 degrees, so a change of side counts from about 1 degree.
+5. W9 and W11: a young animal at a sprint turns up to 20 degrees in a tick and misses 4 to 14 % of the lines at a quarter of the size. The planner must try its slower paces there.
+6. W7's "about 673 ticks" belongs to 0.56 b/s; at 0.0279 b/t it is about 676.
+7. A5: see A1, the count of "30 ticks after the stop".

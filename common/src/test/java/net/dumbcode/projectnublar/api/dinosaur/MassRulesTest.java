@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.OptionalDouble;
 import org.junit.jupiter.api.Test;
@@ -166,6 +167,34 @@ class MassRulesTest {
         assertEquals(1.690309, MassRules.runModifier(1.4, 4.0), TOLERANCE, "Triceratops");
         assertEquals(1.493576, MassRules.runModifier(1.3, 2.9), TOLERANCE, "Brachiosaurus");
         assertEquals(1.0, MassRules.runModifier(3, 3), TOLERANCE, "a run as fast as the walk");
+    }
+
+    @Test
+    void onlyTheWalkClipUpTo1Point1WAndOnlyTheRunClipFrom0Point97R() {
+        assertMixedBetween(3.1, 6.4, 2.81, 6.64, "Tyrannosaurus");
+        assertMixedBetween(0.9, 3.8, 0.84, 3.89, "Triceratops");
+        assertMixedBetween(1.0, 1.6, 0.92, 1.62, "Brachiosaurus");
+        assertMixedBetween(1.6, 7.4, 1.44, 7.59, "Gallimimus");
+        assertMixedBetween(1.6, 4.5, 1.44, 4.64, "Velociraptor");
+        assertMixedBetween(2.7, 4.9, 2.45, 5.04, "Dilophosaurus");
+    }
+
+    /** The mix begins at one speed and ends at the other, each within 0.05 blocks per second. */
+    private static void assertMixedBetween(
+            double from, double to, double walkClipSpeed, double runClipSpeed, String species) {
+        double near = 0.05;
+        assertEquals(
+                0.0, MassRules.runClipShare(from - near, walkClipSpeed, runClipSpeed), species);
+        assertTrue(MassRules.runClipShare(from + near, walkClipSpeed, runClipSpeed) > 0, species);
+        assertTrue(MassRules.runClipShare(to - near, walkClipSpeed, runClipSpeed) < 1, species);
+        assertEquals(1.0, MassRules.runClipShare(to + near, walkClipSpeed, runClipSpeed), species);
+    }
+
+    @Test
+    void theShareIsSmooth() {
+        // With these clips the mix goes from 1.1 to 9.7 blocks per second.
+        assertEquals(0.5, MassRules.runClipShare(1.1 + 0.5 * 8.6, 1, 10), TOLERANCE);
+        assertEquals(0.15625, MassRules.runClipShare(1.1 + 0.25 * 8.6, 1, 10), TOLERANCE);
     }
 
     @Test

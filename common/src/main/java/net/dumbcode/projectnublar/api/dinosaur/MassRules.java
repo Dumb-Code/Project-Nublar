@@ -16,6 +16,12 @@ public final class MassRules {
 
     private static final double TICKS_PER_SECOND = 20.0;
 
+    /** Up to this share of the walk clip's speed, only the walk clip shows (F2.2 design). */
+    private static final double ONLY_WALK_CLIP = 1.1;
+
+    /** From this share of the run clip's speed on, only the run clip shows (F2.2 design). */
+    private static final double ONLY_RUN_CLIP = 0.97;
+
     /** The limits of vanilla's {@code SCALE} attribute. */
     private static final double MIN_SCALE_ATTRIBUTE = 0.0625;
 
@@ -227,6 +233,23 @@ public final class MassRules {
      */
     public static double runModifier(double walkBlocksPerSecond, double runBlocksPerSecond) {
         return Math.sqrt(runBlocksPerSecond / walkBlocksPerSecond);
+    }
+
+    /**
+     * Returns the share of the run clip: x = (v - 1.1 W) / (0.97 R - 1.1 W), held to 0 to 1, then
+     * x*x*(3 - 2x).
+     *
+     * @param speed the speed of the animal, v, in blocks per second
+     * @param walkClipSpeed the speed that the walk clip is made for, W, in blocks per second
+     * @param runClipSpeed the speed that the run clip is made for, R, in blocks per second; 0.97 R
+     *     is above 1.1 W
+     * @return the share, 0 for the walk clip alone to 1 for the run clip alone
+     */
+    public static double runClipShare(double speed, double walkClipSpeed, double runClipSpeed) {
+        double onlyWalk = ONLY_WALK_CLIP * walkClipSpeed;
+        double onlyRun = ONLY_RUN_CLIP * runClipSpeed;
+        double x = Math.clamp((speed - onlyWalk) / (onlyRun - onlyWalk), 0.0, 1.0);
+        return x * x * (3 - 2 * x);
     }
 
     /**
