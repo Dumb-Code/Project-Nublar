@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.storage.ServerLevelData;
 
 /**
@@ -54,6 +55,9 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
         }
         makeWorldOld(level.getServer());
         for (ServerLevel each : level.getServer().getAllLevels()) {
+            if (each != level) {
+                letForcedChunksGo(each);
+            }
             PowerNetworkManager manager = PowerNetworkManager.get(each);
             // A lab that an earlier test left must not owe time in this one.
             manager.forgetLinesForTests();
@@ -61,6 +65,16 @@ public final class AwayReplayTestEnvironment implements TestEnvironmentDefinitio
             manager.setAwayReplayForTests(true);
         }
         return weightsAtStart;
+    }
+
+    /**
+     * Lets the chunks go that an earlier batch, or an earlier run in the same world folder, left
+     * loaded. The runner itself does so after each batch, but only in the level of the tests.
+     */
+    private static void letForcedChunksGo(ServerLevel level) {
+        for (long chunk : level.getForceLoadedChunks().toLongArray()) {
+            level.setChunkForced(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), false);
+        }
     }
 
     private static void makeWorldOld(MinecraftServer server) {
