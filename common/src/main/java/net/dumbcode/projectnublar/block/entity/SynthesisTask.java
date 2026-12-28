@@ -66,6 +66,9 @@ final class SynthesisTask extends MachineTask {
     /** The save key of the plant matter level. */
     private static final String PLANT_MATTER_LEVEL_TAG = "plantMatterLevel";
 
+    /** The number of the stores ({@link #store}). */
+    static final int STORES = 4;
+
     /** The save key of the run's genome; a save has it only while a run has a genome. */
     private static final String RUN_GENOME_TAG = "synthesisGenome";
 
@@ -394,6 +397,32 @@ final class SynthesisTask extends MachineTask {
     /** Returns the most sugar, bone matter and plant matter that the tank upgrade holds, each. */
     int matterLimit() {
         return NublarConfig.sequencerTankMatter(this.sequencer.tier(SequencerMachine.TANK_UPGRADE));
+    }
+
+    /**
+     * Returns what a store holds.
+     *
+     * @param index 0 for the water, 1 for the sugar, 2 for the bone matter, 3 for the plant matter
+     */
+    int store(int index) {
+        return switch (index) {
+            case 0 -> this.waterMb;
+            case 1 -> this.sugar;
+            case 2 -> this.boneMatter;
+            case 3 -> this.plantMatter;
+            default -> throw new IndexOutOfBoundsException(index);
+        };
+    }
+
+    /** Sets what a store holds, by the index of {@link #store}, and tells nobody. */
+    void setStore(int index, int amount) {
+        switch (index) {
+            case 0 -> this.waterMb = amount;
+            case 1 -> this.sugar = amount;
+            case 2 -> this.boneMatter = amount;
+            case 3 -> this.plantMatter = amount;
+            default -> throw new IndexOutOfBoundsException(index);
+        }
     }
 
     /** Returns the water store as a tank that pipes fill, the same object at each call. */

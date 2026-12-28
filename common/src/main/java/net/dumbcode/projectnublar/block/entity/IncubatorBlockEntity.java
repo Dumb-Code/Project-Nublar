@@ -356,6 +356,29 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
     }
 
+    /** The gauge. The part of a unit that is used stays with the bed, so it is no amount. */
+    @Override
+    protected int awayAmountCount() {
+        return 1;
+    }
+
+    @Override
+    protected int awayAmount(int index) {
+        return gauge;
+    }
+
+    @Override
+    protected void setAwayAmount(int index, int amount) {
+        gauge = amount;
+        bedded = amount > 0;
+    }
+
+    /** An egg that comes in the wait lies on the bed all the time; its task has no past. */
+    @Override
+    protected boolean isJobSeat(int slot) {
+        return slot >= SLOT_FIRST_EGG && slot < SLOT_FIRST_EGG + EGG_PLACES;
+    }
+
     /** Counts one tick of use. One egg and nine eggs use the same. */
     private void drainPlantMatter() {
         int rate = NublarConfig.incubationPlantMatterPerMinute();
@@ -766,7 +789,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
             // Not isActive(): it is a tick late and stays on through the unpaid ticks of grace.
             if ((advanced & 1 << place) != 0) {
                 eggAdvanced(place);
-            } else if (holdsEgg(place)) {
+            } else if (holdsEgg(place) && !(replaying() && taskHasNoPast(place))) {
                 died |= eggStalled(place, gameTime);
             }
         }

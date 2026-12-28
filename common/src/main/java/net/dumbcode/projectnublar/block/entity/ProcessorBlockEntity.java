@@ -209,6 +209,29 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     }
 
     @Override
+    protected void slotsReplaced() {
+        this.runInput = getItem(SLOT_INPUT).copy();
+        updateShownInput(this.runInput);
+        refreshCompatibleOutputs();
+    }
+
+    /** The tank. */
+    @Override
+    protected int awayAmountCount() {
+        return 1;
+    }
+
+    @Override
+    protected int awayAmount(int index) {
+        return waterMb();
+    }
+
+    @Override
+    protected void setAwayAmount(int index, int amount) {
+        this.tank.setQuietly(amount);
+    }
+
+    @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
         return (slot != SLOT_WATER || stack.is(Items.BUCKET))
                 && super.canTakeItemThroughFace(slot, stack, side);
@@ -469,16 +492,25 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void loadMachine(ValueInput input) {
-        this.runInput = getItem(SLOT_INPUT).copy();
-        updateShownInput(this.runInput);
+        slotsReplaced();
         this.tank.deserialize(input.childOrEmpty(TANK_TAG));
         setDye(MachineDye.load(added()));
-        refreshCompatibleOutputs();
     }
 
     private final class WaterTank extends DefaultFluidTank {
+        /** True while a level comes in that is no change of the machine. */
+        private boolean quiet;
+
         WaterTank() {
             super(0);
+        }
+
+        /** Sets the level with no check, also a higher one, and tells nobody. */
+        void setQuietly(int waterMb) {
+            this.quiet = true;
+            // The base sets the fluid only here, and an empty tank has none.
+            super.setFluid(0, waterMb == 0 ? Fluids.EMPTY : Fluids.WATER, waterMb);
+            this.quiet = false;
         }
 
         @Override
@@ -531,7 +563,9 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
         @Override
         public void setChanged() {
-            ProcessorBlockEntity.this.setChanged();
+            if (!this.quiet) {
+                ProcessorBlockEntity.this.setChanged();
+            }
         }
     }
 }

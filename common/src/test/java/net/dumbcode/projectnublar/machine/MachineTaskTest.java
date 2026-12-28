@@ -126,6 +126,45 @@ class MachineTaskTest {
         assertEquals(5, task.progressTicks());
     }
 
+    @Test
+    void aRestartSetsTheMark() {
+        CountingTask restarted = new CountingTask();
+        assertFalse(restarted.hasNoPast(), "a new task has the mark");
+        restarted.restart();
+        assertTrue(restarted.hasNoPast(), "a restart sets no mark");
+
+        CountingTask startedAt = new CountingTask();
+        startedAt.startAt(50);
+        assertTrue(startedAt.hasNoPast(), "a start at 50 ticks sets no mark");
+    }
+
+    @Test
+    void aTaskWithTheMarkDoesNotRunInAReplay() {
+        CountingTask task = new CountingTask();
+        task.restart();
+        task.checkRules();
+        assertTrue(task.running(), "the mark stops a live run");
+
+        task.setInReplay(true);
+        task.checkRules();
+        assertFalse(task.running(), "the task runs in a replay");
+
+        task.setNoPast(false);
+        task.checkRules();
+        assertTrue(task.running(), "the task does not run after a new baseline");
+    }
+
+    @Test
+    void aRestartInsideAReplaySetsNoMark() {
+        CountingTask task = new CountingTask();
+        task.setInReplay(true);
+        task.restart();
+        task.startAt(50);
+        assertFalse(task.hasNoPast(), "a run that the replay started has the mark");
+        task.checkRules();
+        assertTrue(task.running());
+    }
+
     /** A task with a variable run time that counts its finished runs. */
     private static final class CountingTask extends MachineTask {
         private int time = RUN_TIME_TICKS;

@@ -365,6 +365,28 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
         }
     }
 
+    @Override
+    protected void slotsReplaced() {
+        runSyringe = getItem(SLOT_SYRINGE).copy();
+        outputOccupied = !getItem(SLOT_EGG_OUTPUT).isEmpty();
+    }
+
+    /** The gauge. */
+    @Override
+    protected int awayAmountCount() {
+        return 1;
+    }
+
+    @Override
+    protected int awayAmount(int index) {
+        return gauge;
+    }
+
+    @Override
+    protected void setAwayAmount(int index, int amount) {
+        gauge = amount;
+    }
+
     // A hopper can take the egg before the next work tick refills the gauge.
     private boolean readyAfterIntake() {
         int meal = boneMealInSlot();

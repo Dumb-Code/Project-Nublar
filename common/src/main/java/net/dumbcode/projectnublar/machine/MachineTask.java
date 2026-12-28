@@ -31,6 +31,10 @@ public abstract class MachineTask {
     private boolean restarted;
     /** False when the last run end put no result in ({@link #endWithoutResult}). */
     private boolean runHadResult = true;
+    /** True when the current run began after the machine's baseline ({@link AwayCredit}). */
+    private boolean noPast;
+    /** True while the machine does ticks of the past. */
+    private boolean inReplay;
 
     /**
      * Makes a task with no progress, not running.
@@ -103,11 +107,13 @@ public abstract class MachineTask {
     /**
      * Sets the progress of the current run back to 0, for a task whose run starts again when its
      * inputs change. The client's clock of the task takes the new progress at its next change,
-     * for example when the run starts again.
+     * for example when the run starts again. In the wait for a power line this makes a job of now:
+     * it gets no tick of the time before it.
      */
     protected final void restart() {
         this.done = 0;
         this.restarted = true;
+        markNewJob();
     }
 
     /**
@@ -122,6 +128,32 @@ public abstract class MachineTask {
     protected final void startAt(int progressTicks) {
         this.done = RunShare.ofTicks(progressTicks, currentRunTimeTicks());
         this.restarted = true;
+        markNewJob();
+    }
+
+    /** A run that a replay starts, such as the next fossil of a stack, belongs to the past. */
+    private void markNewJob() {
+        if (!this.inReplay) {
+            this.noPast = true;
+        }
+    }
+
+    /**
+     * Returns true when the current run began after the machine's baseline was made. In a replay
+     * such a task does not run.
+     */
+    final boolean hasNoPast() {
+        return this.noPast;
+    }
+
+    /** Sets what {@link #hasNoPast} returns: a new baseline clears it, a load brings it back. */
+    final void setNoPast(boolean noPast) {
+        this.noPast = noPast;
+    }
+
+    /** Tells the task whether the ticks that follow are ticks of the past. */
+    final void setInReplay(boolean inReplay) {
+        this.inReplay = inReplay;
     }
 
     boolean takeRestart() {
@@ -173,9 +205,12 @@ public abstract class MachineTask {
                 : LabSpeed.runTicks(baseRunTimeTicks(), NublarConfig.labSpeed());
     }
 
-    /** Asks {@link #canRun} and keeps the answer; the progress stays as it is. */
+    /**
+     * Asks {@link #canRun} and keeps the answer; the progress stays as it is. In a replay, a task
+     * with no past does not run.
+     */
     void checkRules() {
-        this.running = canRun();
+        this.running = !(this.inReplay && this.noPast) && canRun();
     }
 
     /**

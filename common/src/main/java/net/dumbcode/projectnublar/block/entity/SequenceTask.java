@@ -236,6 +236,15 @@ final class SequenceTask extends MachineTask {
     }
 
     /**
+     * Takes the drive in the slot as the run's own and starts nothing again: a replay changes what
+     * the slots show. An empty slot keeps the id of the last sample.
+     */
+    void slotsReplaced() {
+        this.runDrive = drive().copy();
+        this.sampleFull = isFull(drive(), sample());
+    }
+
+    /**
      * Writes the hold and the run's sample id.
      *
      * @param output where the Sequencer is saved
@@ -257,8 +266,7 @@ final class SequenceTask extends MachineTask {
         // The base loads progress next. The full meter of a one-tick hold gives zero work.
         this.held = input.getBooleanOr(HELD_TAG, false);
         this.runSampleId = input.getString(SAMPLE_TAG).orElse(null);
-        this.runDrive = drive().copy();
-        this.sampleFull = isFull(drive(), sample());
+        slotsReplaced();
     }
 
     /** Sets the progress back to 0 and ends a hold. */

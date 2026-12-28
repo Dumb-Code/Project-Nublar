@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
 import com.mojang.serialization.DynamicOps;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -8,6 +9,7 @@ import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.machine.AwayCredit;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.AddedSave;
@@ -40,6 +42,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -91,7 +94,8 @@ import java.util.function.Consumer;
  * lit. It burns nothing, its fuel time stands, and it gives nothing to outside blocks. A replayed
  * tick burns fuel and makes energy by the rules of a live tick, with no sound, no smoke and no
  * change of the block; {@link #endReplay} then sets the look of now. The clock of the generator is
- * {@code last_burn_game_time}. While its line gives verdicts ({@link PowerHooks#awaitsVerdict}),
+ * {@code last_burn_game_time}. Fuel that comes in the wait burns nothing for the time before it
+ * came ({@link AwayCredit}). While its line gives verdicts ({@link PowerHooks#awaitsVerdict}),
  * the generator does only the ticks that the line allows, the replay takes the place of the
  * catch-up burn above, and a save that is read in a level brings no time away.
  *
@@ -113,8 +117,9 @@ import java.util.function.Consumer;
  *
  * <p>Save: the fuel, the burn ticks left, the burn ticks of the lit item, the stored energy (cut
  * to the buffer size on load), the game time of the last tick, the tripped flag and the
- * switch ({@code switched_off}, default from the rules). Additional slots, the hull colour and
- * the burning flag for a generator without a lit property live inside {@code projectnublar}.
+ * switch ({@code switched_off}, default from the rules). Additional slots, the hull colour, the
+ * burning flag for a generator without a lit property and the credit of a wait live inside {@code
+ * projectnublar}.
  *
  * <p>Sync: the generator ticks on the server only. Its update tag holds the synced stored energy,
  * the synced burning flag (fuel burned at the last tick), the tripped flag, the switch, the
@@ -210,6 +215,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** The particles' speed: none; smoke rises on its own. */
     private static final double SMOKE_SPEED = 0.0;
 
+    /** A generator has no store that is no slot. */
+    private static final int[] NO_AMOUNTS = {};
+
     private final GeneratorRules rules;
     private final NonNullList<ItemStack> fuel;
     private final int[] fuelSlots;
@@ -239,6 +247,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** True from the first tick that the generator may not do to the next one that it does. */
     private boolean waiting;
     private boolean replaying;
+    /** The fuel that was there when the wait began; null for a generator that owes no time. */
+    private @Nullable AwayCredit credit;
     /** The game time of the last tick that the line allowed; not saved. */
     private long allowedTick = NO_CLOCK;
     private boolean heldForTests;
@@ -512,13 +522,22 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             added().putBoolean(BURNING_TAG, this.burning);
         }
         this.dye.save(added());
+        if (this.credit == null) {
+            added().remove(AwayCredit.SAVE_KEY);
+        } else {
+            this.credit.save(added(), stackOps(), this.fuel, NO_AMOUNTS, IntList.of());
+        }
         saveAdded(added());
         AddedSave.save(output, added());
     }
 
-    private void saveExtraFuel() {
-        DynamicOps<Tag> ops = this.level == null ? NbtOps.INSTANCE
+    private DynamicOps<Tag> stackOps() {
+        return this.level == null ? NbtOps.INSTANCE
                 : this.level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+    }
+
+    private void saveExtraFuel() {
+        DynamicOps<Tag> ops = stackOps();
         for (int slot = 1; slot < this.fuel.size(); slot++) {
             String key = FUEL_TAG + "_" + slot;
             ItemStack stack = this.fuel.get(slot);
@@ -561,6 +580,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.lastBurnGameTime = PowerHooks.awaitsVerdict(this.level)
                 ? this.level.getGameTime()
                 : input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
+        loadCredit(input);
         this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
         this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, this.rules.startsOff());
         BlockState state = getBlockState();
@@ -594,6 +614,19 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         readShown(input);
         this.syncsRead++;
         GeneratorSounds.afterRead(this);
+    }
+
+    /**
+     * Reads the credit of a generator that owes time, or keeps the fuel that it holds now: a hopper
+     * can put something in before the first tick.
+     */
+    private void loadCredit(ValueInput input) {
+        this.credit = null;
+        if (this.level == null && awayClock() != NO_CLOCK) {
+            this.credit = AwayCredit.load(added(),
+                    input.lookup().createSerializationContext(NbtOps.INSTANCE));
+            baseline();
+        }
     }
 
     /**
@@ -677,6 +710,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         pushToOutside(level);
         this.lastDoneTick = gameTime;
+        this.credit = null;
     }
 
     /**
@@ -737,6 +771,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public final void skipAway(long gameTime) {
         moveAwayClock(gameTime);
+        this.credit = null;
     }
 
     private void moveAwayClock(long gameTime) {
@@ -768,9 +803,20 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return this.lastDoneTick == gameTime;
     }
 
-    /** Does nothing: a generator keeps no credit. */
+    /** {@inheritDoc} A generator with no clock owes nothing and gets none. */
     @Override
     public final void keepBaseline() {
+        if (awayClock() != NO_CLOCK) {
+            baseline().keepInSaves();
+        }
+    }
+
+    /** Returns the baseline, made of the fuel that is here now when there is none. */
+    private AwayCredit baseline() {
+        if (this.credit == null) {
+            this.credit = AwayCredit.of(this.fuel, NO_AMOUNTS);
+        }
+        return this.credit;
     }
 
     @Override
@@ -793,6 +839,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     public final void beginReplay() {
         this.replaying = true;
         this.keptForNetworkFe = Integer.MAX_VALUE;
+        AwayCredit open = baseline();
+        open.keepInSaves();
+        // Tasks take from every slot, and none of them is a job itself.
+        open.park(this.fuel, slot -> false, slot -> false);
     }
 
     /**
@@ -848,6 +898,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     public final void endReplay() {
         this.replaying = false;
         this.waiting = true;
+        baseline().restore(this.fuel, this::dropAtGenerator);
         BlockState state = getBlockState();
         if (state.hasProperty(GeneratorBlock.LIT)
                 && state.getValue(GeneratorBlock.LIT) != this.burning) {
@@ -856,6 +907,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         markForSave();
         markShown();
         syncShownState(this.level, this.worldPosition);
+    }
+
+    private void dropAtGenerator(ItemStack stack) {
+        BlockPos pos = this.worldPosition;
+        if (this.level != null) {
+            Containers.dropItemStack(this.level, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
     }
 
     @Override
