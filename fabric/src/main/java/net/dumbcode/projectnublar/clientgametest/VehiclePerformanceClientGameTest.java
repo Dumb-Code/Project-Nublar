@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.dumbcode.projectnublar.client.vehicle.RoofCover;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -25,10 +26,11 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What vehicles cost in the frames and in the ticks of the server: eight of them stand, drive by
- * day, drive at night with every light on and with one kind of light off, and drive past the herds
- * of {@link HerdCostCases}, which walk about. The window has 2560 x 1440 pixels. With {@link
- * RegularWorld} on, the land is a regular world with every graphics option at its most; else it is
- * flat, with those of the client tests. {@link FramePerformance} says what each number means.
+ * day, drive in rain, drive at night with every light on and with one kind of light off, and drive
+ * past the herds of {@link HerdCostCases}, which walk about. The window has 2560 x 1440 pixels.
+ * With {@link RegularWorld} on, the land is a regular world with every graphics option at its most;
+ * else it is flat, with those of the client tests. {@link FramePerformance} says what each number
+ * means.
  *
  * <p>Every stage saves a picture of its end. A correct one shows the row of vehicles on the stone
  * road from behind the player's Jeep. The herds stand at the left of the road, and the row has
@@ -68,6 +70,11 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
 
     private static final double LEAST_WAY_BLOCKS = 30;
 
+    /** The variation of the Jeep with a closed roof. */
+    private static final int SOFT_TOP = 2;
+
+    private static final int WEATHER_LIMIT_TICKS = 300;
+
     /**
      * How far a vehicle may be from its place in the row at the end of a drive: the guests start a
      * moment after the player, and all of them must still be ahead of him.
@@ -105,6 +112,7 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
             // Not counted: Java compiles the code of the drive, and the land comes into view.
             scene.part("the first drive", () -> run.drive("the first drive, warm-up", false));
             scene.part("a drive by day", () -> run.drive("8 vehicles drive by day", false));
+            scene.part("a drive in rain", run::inRain);
             scene.input.command("time set midnight");
             scene.part("a drive at night", () -> run.drive("8 vehicles drive at night", true));
             for (String light : LIGHTS) {
@@ -154,6 +162,38 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
             }
             timedDrive(name, cars, 0);
             clear(cars);
+        }
+
+        /**
+         * Times the drive in rain with every roof closed, and once more with the roofs letting the
+         * rain through ({@link RoofCover#offForTests}). The search for the roofs may cost 0.2 ms
+         * per frame at most: so much longer may a frame of the first drive be.
+         */
+        private void inRain() {
+            VehicleRainClientGameTest.startRain(scene);
+            try {
+                for (boolean isOff : new boolean[] {false, true}) {
+                    scene.context.runOnClient(_ -> RoofCover.offForTests = isOff);
+                    List<UUID> cars = placeCars();
+                    scene.change(level -> {
+                        for (UUID car : cars) {
+                            VehicleEntity vehicle = VehicleScene.vehicle(level, car);
+                            if (vehicle.kind() == VehicleKind.JEEP) {
+                                vehicle.setVariation(SOFT_TOP);
+                            }
+                        }
+                    });
+                    timedDrive("8 vehicles drive in rain" + (isOff ? ", roofs off" : ""), cars, 0);
+                    clear(cars);
+                }
+            } finally {
+                scene.context.runOnClient(_ -> RoofCover.offForTests = false);
+                scene.input.command("weather clear");
+                scene.until(
+                        "the rain ends",
+                        WEATHER_LIMIT_TICKS,
+                        client -> client.level.getRainLevel(1.0F) <= 0.0F);
+            }
         }
 
         private void nightWithout(String light) {
