@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint.Zone;
-import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -103,7 +103,7 @@ class VehiclePaintTest {
     /** The seats have a colour here, and it is no business of any other part. */
     @Test
     void aPartWithNoColourGetsNoComponent() {
-        TestBootstrap.ensure();
+        TestBootstrap.ensureItems();
         int seatsOnly = VehiclePaint.with(0, Zone.SEATS, DyeColor.RED);
         int seats = VehicleSpec.JEEP.seatsBit();
         for (int bit = 0; bit < VehicleSpec.JEEP.partCount(); bit++) {
@@ -118,30 +118,16 @@ class VehiclePaintTest {
 
     @Test
     void theWheelColourGoesWithEachWheelItem() {
-        TestBootstrap.ensure();
+        TestBootstrap.ensureItems();
         for (int wheel = 0; wheel < VehicleSpec.JEEP.wheelCount(); wheel++) {
             Zone[] zones = VehiclePaint.zonesOf(VehicleKind.JEEP, VehicleSpec.JEEP.wheelBit(wheel));
             ItemStack item = new ItemStack(Items.STICK);
             VehiclePaint.onItem(item, ALL, zones);
 
             // The picture of the item shows the colour of this component.
-            assertEquals(DyeColor.CYAN, item.get(DataComponentInit.BODY_DYE.get()));
+            assertEquals(DyeColor.CYAN, item.get(MachinePartItem.BODY_DYE));
             assertEquals(1, item.getComponentsPatch().size());
-            int cyan = VehiclePaint.with(0, Zone.WHEELS, DyeColor.CYAN);
-            assertEquals(cyan, VehiclePaint.fromItem(item, 0, zones));
         }
-    }
-
-    /** The body item shows the body alone; the soft top is with the number in the one number. */
-    @Test
-    void theBodyItemCarriesTheColourOfTheSoftTop() {
-        TestBootstrap.ensure();
-        Zone[] zones = VehiclePaint.zonesOf(VehicleKind.JEEP, VehicleSpec.BODY);
-        ItemStack item = new ItemStack(Items.STICK);
-        VehiclePaint.onItem(item, ALL, zones);
-
-        int expected = paint(14, 4, 0, -1, -1, 5, -1);
-        assertEquals(expected, VehiclePaint.fromItem(item, 0, zones));
     }
 
     @Test

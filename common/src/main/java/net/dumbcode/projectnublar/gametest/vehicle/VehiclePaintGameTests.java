@@ -56,6 +56,13 @@ public final class VehiclePaintGameTests {
     /** The variation of the Jeep whose roof is canvas. */
     private static final int SOFT_TOP = 2;
 
+    /** What the body item of {@link #paintedJeep} carries beside the body and the stripes. */
+    private static final int PAINT_OF_THE_BODY =
+            VehiclePaint.with(
+                    VehiclePaint.with(0, VehiclePaint.Zone.NUMBER, DyeColor.WHITE),
+                    VehiclePaint.Zone.SOFT_TOP,
+                    DyeColor.PURPLE);
+
     /** Bread takes 32 ticks to eat. */
     private static final int EATEN_TICKS = 40;
 
@@ -276,7 +283,7 @@ public final class VehiclePaintGameTests {
         assertColours(helper, jeep, "null, null, null, null");
 
         ItemStack seats = theDropped(helper, VehicleInit.SEATS.get());
-        assertItem(helper, seats, DyeColor.LIME, null, null);
+        assertItem(helper, seats, DyeColor.LIME, null, 0);
         player.setItemInHand(InteractionHand.MAIN_HAND, seats);
         click(player, jeep);
         helper.assertTrue(jeep.hasPart(JEEP_SEATS), "the seats are not on again");
@@ -335,6 +342,8 @@ public final class VehiclePaintGameTests {
         click(player, jeep);
         helper.assertTrue(jeep.isComplete(), "the Jeep is not complete");
         assertColours(helper, jeep, "red, blue, white, green");
+        DyeColor softTop = VehiclePaint.colour(jeep.paint(), VehiclePaint.Zone.SOFT_TOP);
+        helper.assertTrue(softTop == DyeColor.PURPLE, "the soft top is " + softTop);
         helper.succeed();
     }
 
@@ -383,13 +392,13 @@ public final class VehiclePaintGameTests {
         takeAllOff(playerBeside(helper), truck);
         helper.assertTrue(truck.isRemoved(), "the truck still stands");
         ItemStack chassis = theDropped(helper, VehicleInit.TRUCK_CHASSIS.get());
-        assertItem(helper, chassis, DyeColor.BLUE, null, null);
+        assertItem(helper, chassis, DyeColor.BLUE, null, 0);
         for (Item plain :
                 List.of(
                         VehicleInit.TRUCK_CAB.get(),
                         VehicleInit.TRUCK_DECK.get(),
                         VehicleInit.SEATS.get())) {
-            assertItem(helper, theDropped(helper, plain), null, null, null);
+            assertItem(helper, theDropped(helper, plain), null, null, 0);
         }
         helper.succeed();
     }
@@ -401,7 +410,7 @@ public final class VehiclePaintGameTests {
         takeAllOff(playerBeside(helper), jeep);
         ItemStack body = theDropped(helper, VehicleInit.JEEP_BODY.get());
         helper.assertValueEqual(body.get(DataComponents.CUSTOM_NAME), name, "the name");
-        assertItem(helper, body, DyeColor.RED, DyeColor.BLUE, DyeColor.WHITE);
+        assertItem(helper, body, DyeColor.RED, DyeColor.BLUE, PAINT_OF_THE_BODY);
         helper.succeed();
     }
 
@@ -519,7 +528,7 @@ public final class VehiclePaintGameTests {
         helper.assertValueEqual(jeep.paint(), 0, "the colours with no wheel on");
         VehicleBuildGameTests.assertDropped(helper, VehicleInit.WHEEL.get(), 4);
         for (ItemEntity wheel : VehicleBuildGameTests.items(helper)) {
-            assertItem(helper, wheel.getItem(), DyeColor.RED, null, null);
+            assertItem(helper, wheel.getItem(), DyeColor.RED, null, 0);
         }
         helper.succeed();
     }
@@ -616,7 +625,10 @@ public final class VehiclePaintGameTests {
         return VehicleRiderGameTests.load(helper, VehicleKind.JEEP, saved);
     }
 
-    /** A finished Jeep with a red body, blue stripes, a white number and green seats. */
+    /**
+     * A finished Jeep with a red body, blue stripes, a white number, green seats and a purple soft
+     * top. Another roof is on, and it keeps that colour.
+     */
     private static VehicleEntity paintedJeep(GameTestHelper helper) {
         return jeepOfASave(
                 helper,
@@ -624,7 +636,8 @@ public final class VehiclePaintGameTests {
                         "dye_color", "red",
                         "glass_dye_color", "blue",
                         "number_dye_color", "white",
-                        "seat_dye_color", "green"));
+                        "seat_dye_color", "green",
+                        "soft_top_dye_color", "purple"));
     }
 
     /** Takes every part off with the Wrench, the body last. */
@@ -649,10 +662,10 @@ public final class VehiclePaintGameTests {
     /** Checks the items of {@link #paintedJeep}: each colour on its own part, the others plain. */
     private static void assertJeepItems(GameTestHelper helper) {
         ItemStack body = theDropped(helper, VehicleInit.JEEP_BODY.get());
-        assertItem(helper, body, DyeColor.RED, DyeColor.BLUE, DyeColor.WHITE);
-        assertItem(helper, theDropped(helper, VehicleInit.SEATS.get()), DyeColor.GREEN, null, null);
-        assertItem(helper, theDropped(helper, VehicleInit.WHEEL.get()), null, null, null);
-        assertItem(helper, theDropped(helper, VehicleInit.JEEP_DOOR.get()), null, null, null);
+        assertItem(helper, body, DyeColor.RED, DyeColor.BLUE, PAINT_OF_THE_BODY);
+        assertItem(helper, theDropped(helper, VehicleInit.SEATS.get()), DyeColor.GREEN, null, 0);
+        assertItem(helper, theDropped(helper, VehicleInit.WHEEL.get()), null, null, 0);
+        assertItem(helper, theDropped(helper, VehicleInit.JEEP_DOOR.get()), null, null, 0);
         VehicleBuildGameTests.assertDropped(helper, VehicleInit.WHEEL.get(), 4);
         helper.assertValueEqual(
                 VehicleBuildGameTests.allDropped(helper),
@@ -665,20 +678,19 @@ public final class VehiclePaintGameTests {
      *
      * @param shown the colour that the item shows, or null for none
      * @param stripes the colour of the stripes, or null
-     * @param number the colour of the number, or null
+     * @param others the colours of the number and the soft top in one number, or 0
      */
     private static void assertItem(
             GameTestHelper helper,
             ItemStack stack,
             @Nullable DyeColor shown,
             @Nullable DyeColor stripes,
-            @Nullable DyeColor number) {
+            int others) {
         ItemStack expected = new ItemStack(stack.getItem());
         expected.set(DataComponentInit.BODY_DYE.get(), shown);
         expected.set(DataComponentInit.GLASS_DYE.get(), stripes);
-        if (number != null) {
-            int paint = VehiclePaint.with(0, VehiclePaint.Zone.NUMBER, number);
-            expected.set(DataComponentInit.VEHICLE_PAINT.get(), paint);
+        if (others != 0) {
+            expected.set(DataComponentInit.VEHICLE_PAINT.get(), others);
         }
         expected.set(DataComponents.CUSTOM_NAME, stack.get(DataComponents.CUSTOM_NAME));
         helper.assertTrue(
