@@ -504,10 +504,12 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** His hook is 4.5 blocks above the floor. */
+    /**
+     * His hook is 4.5 blocks above the floor. He rises on the spot, so his tail must be clear of
+     * the barriers around the arena.
+     */
     public static void aChangedClientThatRisesAboveItsHookIsSetBack(GameTestHelper helper) {
-        VehicleEntity jeep =
-                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 3), SOUTH);
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, NORTH_SIDE, SOUTH);
         BlockPos high = new BlockPos(12, 5, 17);
         fill(helper, new BlockPos(12, 1, 17), high, Blocks.OAK_LOG);
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);

@@ -223,13 +223,10 @@ public final class VehicleHookGameTests {
 
         player.setShiftKeyDown(false);
         take(helper, jeep, player);
+        // Not with the Wrench: a click is for the hook while he carries it.
         VehicleBuildGameTests.takeDoorsOff(jeep);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VehicleInit.WRENCH.get()));
-        player.setShiftKeyDown(true);
-        click(helper, jeep, player, 0.0, 0.0);
-        helper.assertFalse(jeep.isComplete(), "every part is on");
-        player.setShiftKeyDown(false);
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        jeep.removeLastPart();
+        helper.assertFalse(jeep.isComplete(), "only its doors are off");
         click(helper, jeep, player, NOSE, 0.0);
         assertOnBumper(helper, jeep, "of a Jeep with a part off");
         click(helper, jeep, player, NOSE, 0.0);
