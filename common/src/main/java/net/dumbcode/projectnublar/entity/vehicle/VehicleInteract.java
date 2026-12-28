@@ -214,6 +214,8 @@ public final class VehicleInteract {
         if (vehicle.level() instanceof ServerLevel level) {
             float yaw = vehicle.getYRot();
             vehicle.addPart(bit);
+            VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(vehicle.kind(), bit);
+            vehicle.setPaint(VehiclePaint.fromItem(held, vehicle.paint(), zones));
             held.consume(1, player);
             VehicleBuild.playBuildSound(
                     level,

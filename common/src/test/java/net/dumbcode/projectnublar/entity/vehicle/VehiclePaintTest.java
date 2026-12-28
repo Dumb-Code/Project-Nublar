@@ -2,12 +2,21 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint.Zone;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
-/** How the four colours of a vehicle lie in the one number that it syncs. */
+/**
+ * How the four colours of a vehicle lie in the one number that it syncs, and which part takes which
+ * of them along.
+ */
 class VehiclePaintTest {
     @Test
     void fourZonesPackIntoTwentyBitsAndEachComesBackAlone() {
@@ -53,5 +62,42 @@ class VehiclePaintTest {
         assertEquals(0b00000_00001_00101_01111, VehiclePaint.with(all, Zone.SEATS, null));
         // A new colour goes in place of the old one and does not mix with it: cyan is dye 9.
         assertEquals(0b10000_01010_00101_01111, VehiclePaint.with(all, Zone.NUMBER, DyeColor.CYAN));
+    }
+
+    @Test
+    void eachZoneBelongsToOnePart() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            List<Zone> found = new ArrayList<>();
+            for (int bit = 0; bit < kind.spec().partCount(); bit++) {
+                found.addAll(List.of(VehiclePaint.zonesOf(kind, bit)));
+            }
+            // The body is the first part and the seats come after it, as the zones do.
+            assertEquals(List.of(Zone.values()), found, () -> "the zones of the parts of " + kind);
+        }
+    }
+
+    /** The seats have a colour here, and it is no business of any other part. */
+    @Test
+    void aPartWithNoColourGetsNoComponent() {
+        TestBootstrap.ensure();
+        int seatsOnly = VehiclePaint.with(0, Zone.SEATS, DyeColor.RED);
+        int seats = VehicleSpec.JEEP.seatsBit();
+        for (int bit = 0; bit < VehicleSpec.JEEP.partCount(); bit++) {
+            ItemStack part = new ItemStack(Items.STICK);
+            VehiclePaint.onItem(part, 0, VehiclePaint.zonesOf(VehicleKind.JEEP, bit));
+            assertTrue(part.getComponentsPatch().isEmpty(), "no paint, part " + bit);
+
+            VehiclePaint.onItem(part, seatsOnly, VehiclePaint.zonesOf(VehicleKind.JEEP, bit));
+            assertEquals(bit != seats, part.getComponentsPatch().isEmpty(), "part " + bit);
+        }
+    }
+
+    @Test
+    void aPartThatComesOffTakesOnlyItsOwnColours() {
+        int all = 0b10000_00001_00101_01111;
+        Zone[] seats = VehiclePaint.zonesOf(VehicleKind.JEEP, VehicleSpec.JEEP.seatsBit());
+
+        assertEquals(0b00000_00001_00101_01111, VehiclePaint.without(all, seats));
+        assertEquals(all, VehiclePaint.without(all, VehiclePaint.zonesOf(VehicleKind.JEEP, 1)));
     }
 }

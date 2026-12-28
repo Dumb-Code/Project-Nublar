@@ -1,10 +1,10 @@
-"""Build the item masks and item overlays of the lab machines' painted parts. Check the lead's 51
-pictures.
+"""Build the item masks and item overlays of the painted parts of the lab machines, and the item
+masks of the vehicle parts. Check the lead's 51 pictures.
 
 Run python -B tools/machine-looks/make_item_dye.py from the repository root. The overlays of the
 Advanced Generator's parts are made by make_generator_parts.py.
 
-The lead approved the pictures of ROWS. The masks of CUTS and FRONTS and the overlays of the parts
+The lead approved the pictures of ROWS. The masks of CUTS, VEHICLES and FRONTS and the overlays of the parts
 other than the bases are placeholders for the artist's check.
 """
 
@@ -44,6 +44,13 @@ ROWS = (
 CUTS = (
     ("incubator_lid", "incubator_lid_dye_mask", SHELL, range(1, 6)),
     ("incubator_arm_base", "incubator_arm_base_dye_mask", SHELL, range(7, 16)),
+)
+# Sprite of a vehicle part, mask, and the colours of its paint as on the vehicle's own dye masks: the
+# sand panels of the Jeep, the blue-grey steel of the truck without its outline, the whole cushions.
+VEHICLES = (
+    ("jeep_body", "jeep_body_dye_mask", "b5a688 d3c6a9"),
+    ("truck_chassis", "truck_chassis_dye_mask", "536970 3f5056 2c393e"),
+    ("vehicle_seats", "vehicle_seats_dye_mask", "1e635c 1a5952 154f48 103f3a"),
 )
 # Sprites that show no paint, the machine and the bone whose front has it.
 FRONTS = (
@@ -204,6 +211,8 @@ def main():
     review(rows, masks)
     for name, target, colours, painted in CUTS:
         masks["item/" + target] = flat_mask(texture("item/" + name), colours, painted)
+    for name, target, colours in VEHICLES:
+        masks["item/" + target] = flat_mask(texture("item/" + name), colours)
     for name, target, machine, bone in FRONTS:
         masks["item/" + target] = front_mask(texture("item/" + name), front(machine, bone))
     for path, mask in masks.items():

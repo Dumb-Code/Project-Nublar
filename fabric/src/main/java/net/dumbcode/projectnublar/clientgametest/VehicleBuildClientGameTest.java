@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -21,13 +22,15 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
  * F4.3, scene 1: a player builds a Jeep and a truck part by part with real clicks, changes the roof
  * and dyes them. All pictures are taken at noon on flat grey stone, with no HUD. What a correct
- * picture shows:
+ * picture shows. A see-through part is orange, brighter where its texture is bright, and half
+ * see-through, as the lead's pick "strong" in {@code docs/mockups/f1.15/ghosts-and-arms/shots/}:
  *
  * <p>The Jeep. In pictures 01, 03, 06 to 10 the camera stands before the left front corner of the
  * Jeep, a little above it.
@@ -47,6 +50,8 @@ import org.lwjgl.glfw.GLFW;
  *       {@code docs/mockups/f4.3/vehicles/shots/building-seats-A.png}: the same side, seats and
  *       see-through wheel. The page has no wheel at the rear left, and it draws the body 0.15 block
  *       higher; both are allowed.
+ *   <li>{@code f115_build_jeep_ghost_seats}: seen from the left side and above, a Jeep with four
+ *       solid wheels and no doors. The cushions and the backrests are see-through and orange.
  *   <li>{@code f115_build_jeep_no_doors}: the Jeep of 06, but both door openings are open: no door
  *       panel and no mirror on either side. The teal seats show through the left opening.
  *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door with its
@@ -77,6 +82,9 @@ import org.lwjgl.glfw.GLFW;
  * <ul>
  *   <li>{@code f43_build_12_chassis}: a long chassis with no cab, no deck and no wheel, its lowest
  *       part on the stone.
+ *   <li>{@code f115_build_truck_blocked_cab}: seen from the left side, planks lie 3 blocks above
+ *       the stone over the front end of the chassis. The see-through cab under them is red and
+ *       reaches up into the planks.
  *   <li>{@code f43_build_13_ghost_cab}: seen from the left side, a see-through cab with no doors at
  *       the front end of the chassis. The three left wheels of the chassis are solid.
  *   <li>{@code f43_build_14_ghost_deck}: a solid cab, and behind it a see-through flat deck.
@@ -204,7 +212,9 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         jeep.addWheel(2, 0.1, null);
         jeep.addWheel(1, 0.6, null);
 
-        jeep.add(VehicleInit.SEATS.get(), new VehicleSpec.Point(-0.4, 1.4, 1.2), 5, null);
+        Shot seatsShot =
+                new Shot("f115_build_jeep_ghost_seats", new VehicleSpec.Point(0.6, 4.2, 3.4));
+        jeep.add(VehicleInit.SEATS.get(), new VehicleSpec.Point(-0.4, 1.4, 1.2), 5, seatsShot);
         jeep.pictureFromFront("f115_build_jeep_no_doors");
         VehicleSpec.Point door = new VehicleSpec.Point(-0.3, 1.1, 1.2);
         Shot doorShot =
@@ -388,6 +398,12 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         truck.checkOnGround("the truck on six wheels");
 
         VehicleSpec.Point besideCab = new VehicleSpec.Point(0.3, 1.6, 1.2);
+        lowCeiling(truck, Blocks.OAK_PLANKS.defaultBlockState());
+        truck.refuse(
+                VehicleInit.TRUCK_CAB.get(),
+                besideCab,
+                new Shot("f115_build_truck_blocked_cab", new VehicleSpec.Point(5.0, 7.0, 2.2)));
+        lowCeiling(truck, Blocks.AIR.defaultBlockState());
         Shot cabShot = new Shot("f43_build_13_ghost_cab", new VehicleSpec.Point(6.0, 7.0, 4.2));
         Pass cab = truck.add(VehicleInit.TRUCK_CAB.get(), besideCab, 7, cabShot);
         scene.check(
@@ -413,6 +429,20 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         truck.addDoor(VehicleInit.TRUCK_DOOR.get(), false, door, null);
         truck.checkFinished();
         truck.pictureFromFront("f43_build_15_truck");
+    }
+
+    /** Fills 5 x 5 blocks over the place of the cab, 3 blocks above the ground. A cab is higher. */
+    private static void lowCeiling(VehicleWorkshop truck, BlockState block) {
+        BlockPos middle = BlockPos.containing(truck.scene.point(truck.id, 0, 0, 3));
+        truck.scene.box(
+                block,
+                middle.getX() - 2,
+                middle.getY(),
+                middle.getZ() - 2,
+                middle.getX() + 2,
+                middle.getY(),
+                middle.getZ() + 2);
+        truck.scene.settle();
     }
 
     private static void dyeTruck(VehicleWorkshop truck) {

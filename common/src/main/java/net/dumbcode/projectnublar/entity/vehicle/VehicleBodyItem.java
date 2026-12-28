@@ -126,8 +126,8 @@ public final class VehicleBodyItem extends Item implements GeoItem {
     }
 
     /**
-     * Adds the vehicle and takes the item; the item stays when the level takes no vehicle. The
-     * sound comes from the clicked place, near the player.
+     * Adds the vehicle in the colours of the item and takes the item; the item stays when the level
+     * takes no vehicle. The sound comes from the clicked place, near the player.
      */
     private boolean placeBody(
             ServerLevel level, Player player, ItemStack held, Vec3 click, Place place) {
@@ -136,6 +136,8 @@ public final class VehicleBodyItem extends Item implements GeoItem {
             return false;
         }
         vehicle.snapTo(place.at(), place.yaw(), 0.0F);
+        VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(kind, VehicleSpec.BODY);
+        vehicle.setPaint(VehiclePaint.fromItem(held, vehicle.paint(), zones));
         EntityType.<VehicleEntity>createDefaultStackConfig(level, held, player).apply(vehicle);
         if (variation != BODY_ONLY) {
             vehicle.completeParts();

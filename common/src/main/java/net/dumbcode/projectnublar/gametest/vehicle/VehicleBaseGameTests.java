@@ -85,8 +85,8 @@ public final class VehicleBaseGameTests {
                         () -> {
                             VehicleEntity jeep = theOnly(helper, VehicleInit.JEEP.get());
                             VehicleEntity truck = theOnly(helper, VehicleInit.TRUCK.get());
-                            helper.assertTrue(jeep.isComplete(), "the summoned Jeep lacks parts");
-                            helper.assertTrue(truck.isComplete(), "the summoned truck lacks parts");
+                            assertEveryPart(helper, jeep);
+                            assertEveryPart(helper, truck);
                             assertSectionsOnce(helper, jeep, 8);
                             assertSectionsOnce(helper, truck, 14);
                         })
@@ -417,7 +417,7 @@ public final class VehicleBaseGameTests {
                         () -> {
                             helper.assertFalse(jeep.isRemoved(), "the fire destroyed the Jeep");
                             helper.assertFalse(jeep.isOnFire(), "the Jeep burns");
-                            helper.assertTrue(jeep.isComplete(), "the Jeep lost a part");
+                            assertEveryPart(helper, jeep);
                         })
                 .thenSucceed();
     }
@@ -692,6 +692,12 @@ public final class VehicleBaseGameTests {
                         VehicleSectionEntity.class,
                         vehicle.getBoundingBox().inflate(16.0),
                         section -> section.parent() == vehicle);
+    }
+
+    /** Checks that nothing is missing, also no door: a vehicle with no door is complete too. */
+    static void assertEveryPart(GameTestHelper helper, VehicleEntity vehicle) {
+        helper.assertValueEqual(
+                vehicle.parts(), vehicle.spec().allParts(), "parts of the " + vehicle.kind());
     }
 
     private static void assertSectionsOnce(

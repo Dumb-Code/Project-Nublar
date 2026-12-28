@@ -601,7 +601,7 @@ public final class VehicleDriveGameTests {
                 .thenExecute(() -> {
                     assertStoppedAtTheFence(helper, jeep);
                     helper.assertFalse(jeep.isRemoved(), "the fence destroyed the Jeep");
-                    helper.assertTrue(jeep.isComplete(), "the Jeep lost a part");
+                    VehicleBaseGameTests.assertEveryPart(helper, jeep);
                     helper.assertTrue(jeep.driver() != null, "the driver is out");
                 })
                 .thenSucceed();

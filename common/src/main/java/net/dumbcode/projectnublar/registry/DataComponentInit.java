@@ -102,13 +102,28 @@ public class DataComponentInit {
                     .persistent(BuiltInRegistries.ENTITY_TYPE.byNameCodec())
                     .networkSynchronized(ByteBufCodecs.registry(Registries.ENTITY_TYPE)).build());
 
-    /** The body colour on a painted machine part or a generator, absent on plain items. */
+    /**
+     * The body colour on a painted machine part, a generator, a vehicle body or the seats of a
+     * vehicle, absent on plain items.
+     */
     public static final DeferredSupplier<DataComponentType<DyeColor>> BODY_DYE =
             COMPONENTS.register("body_dye", () -> MachinePartItem.BODY_DYE);
 
-    /** The glass colour on the part with the window, absent for clear glass. */
+    /**
+     * The glass colour on the part with the window, absent for clear glass; on a vehicle body the
+     * colour of the stripes.
+     */
     public static final DeferredSupplier<DataComponentType<DyeColor>> GLASS_DYE =
             COMPONENTS.register("glass_dye", () -> MachinePartItem.GLASS_DYE);
+
+    /**
+     * The colours of a vehicle part beside {@link #BODY_DYE} and {@link #GLASS_DYE}, such as that
+     * of the number on a vehicle body ({@code projectnublar:vehicle_paint}): one number, packed as
+     * the vehicle packs it. Absent when those zones have no colour.
+     */
+    public static final DeferredSupplier<DataComponentType<Integer>> VEHICLE_PAINT =
+            COMPONENTS.register("vehicle_paint", () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
     /** Registers the components; {@code ProjectNublar.init} calls it once, before {@code ItemInit.loadClass()}. */
     public static void loadClass() {

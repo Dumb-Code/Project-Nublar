@@ -1,19 +1,25 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -25,11 +31,13 @@ import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * The GameTests of the four colours of a vehicle and of a dye that a rider uses from his seat
- * (F4.3). A rider here has a real packet listener, and his click is the packet that a client sends
- * when nothing under the crosshair has taken it.
+ * The GameTests of the four colours of a vehicle, of a dye that a rider uses from his seat (F4.3)
+ * and of the colours that the parts keep on their items (F1.15 V15). A rider here has a real packet
+ * listener, and his click is the packet that a client sends when nothing under the crosshair has
+ * taken it.
  */
 public final class VehiclePaintGameTests {
     private static final BlockPos MIDDLE = new BlockPos(12, 1, 12);
@@ -252,6 +260,7 @@ public final class VehiclePaintGameTests {
         helper.succeed();
     }
 
+    /** The colour goes with the item, so plain seats bring none. */
     public static void theSeatsPartComesOffAndGoesOnAgainWithItsColour(GameTestHelper helper) {
         VehicleEntity jeep = jeepOfASave(helper, Map.of("seat_dye_color", "lime"));
         Player player = playerBeside(helper);
@@ -262,12 +271,135 @@ public final class VehiclePaintGameTests {
         helper.assertTrue(jeep.hasPart(JEEP_SEATS), "the seats came off before a door");
         VehicleBuildGameTests.takeOff(player, jeep);
         helper.assertFalse(jeep.hasPart(JEEP_SEATS), "the seats are still on");
-        assertColours(helper, jeep, "null, null, null, lime");
+        assertColours(helper, jeep, "null, null, null, null");
 
-        hold(player, VehicleInit.SEATS.get(), 1);
+        ItemStack seats = theDropped(helper, VehicleInit.SEATS.get());
+        assertItem(helper, seats, DyeColor.LIME, null, null);
+        player.setItemInHand(InteractionHand.MAIN_HAND, seats);
         click(player, jeep);
         helper.assertTrue(jeep.hasPart(JEEP_SEATS), "the seats are not on again");
         assertColours(helper, jeep, "null, null, null, lime");
+
+        VehicleBuildGameTests.takeOff(player, jeep);
+        hold(player, VehicleInit.SEATS.get(), 1);
+        click(player, jeep);
+        helper.assertTrue(jeep.hasPart(JEEP_SEATS), "the plain seats are not on");
+        assertColours(helper, jeep, "null, null, null, null");
+        helper.succeed();
+    }
+
+    // ---- The colours on the items of the parts ----
+
+    public static void aPaintedJeepTakenApartByTheWrenchKeepsEachColourOnItsItem(
+            GameTestHelper helper) {
+        VehicleEntity jeep = paintedJeep(helper);
+        takeAllOff(playerBeside(helper), jeep);
+        helper.assertTrue(jeep.isRemoved(), "the Jeep still stands");
+        assertJeepItems(helper);
+        helper.succeed();
+    }
+
+    public static void theSameAfterFiveHits(GameTestHelper helper) {
+        VehicleEntity jeep = paintedJeep(helper);
+        Player player = playerBeside(helper);
+        VehicleHitGameTests.hits(helper.startSequence(), 5, () -> player.attack(jeep))
+                .thenExecute(() -> {
+                    helper.assertTrue(jeep.isRemoved(), "five hits did not break it");
+                    assertJeepItems(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** The wheels are new ones: they carry no colour. */
+    public static void thePartsBuiltAgainGiveTheSameFourColours(GameTestHelper helper) {
+        Player player = playerBeside(helper);
+        takeAllOff(player, paintedJeep(helper));
+        ItemStack body = theDropped(helper, VehicleInit.JEEP_BODY.get());
+        ItemStack seats = theDropped(helper, VehicleInit.SEATS.get());
+
+        player.setPos(helper.absoluteVec(new Vec3(12.5, 1.0, 7.5)));
+        VehicleBuildGameTests.look(player, 0.0F, 45.0F);
+        player.setItemInHand(InteractionHand.MAIN_HAND, body);
+        helper.assertTrue(
+                VehicleBuildGameTests.useAhead(player).consumesAction(), "the body was not placed");
+        VehicleEntity jeep = VehicleBuildGameTests.theOnlyVehicle(helper);
+        assertColours(helper, jeep, "red, blue, white, null");
+
+        hold(player, VehicleInit.WHEEL.get(), 4);
+        for (int wheel = 0; wheel < 4; wheel++) {
+            click(player, jeep);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, seats);
+        click(player, jeep);
+        helper.assertTrue(jeep.isComplete(), "the Jeep is not complete");
+        assertColours(helper, jeep, "red, blue, white, green");
+        helper.succeed();
+    }
+
+    /** The seats zone has a colour with no seats on, as a command can leave it. */
+    public static void plainSeatsOnAVehicleClearTheSeatColour(GameTestHelper helper) {
+        VehicleEntity jeep = paintedJeep(helper);
+        VehicleBuildGameTests.takeDoorsOff(jeep);
+        jeep.removeLastPart();
+        helper.assertFalse(jeep.hasPart(JEEP_SEATS), "the seats are still on");
+        assertColours(helper, jeep, "red, blue, white, green");
+
+        Player player = playerBeside(helper);
+        hold(player, VehicleInit.SEATS.get(), 1);
+        click(player, jeep);
+        helper.assertTrue(jeep.hasPart(JEEP_SEATS), "the seats are not on");
+        assertColours(helper, jeep, "red, blue, white, null");
+        helper.succeed();
+    }
+
+    /** The wheels come off a painted Jeep. */
+    public static void twoPlainWheelsStillStack(GameTestHelper helper) {
+        VehicleEntity jeep = paintedJeep(helper);
+        VehicleBuildGameTests.takeDoorsOff(jeep);
+        jeep.removeLastPart();
+        Player player = playerBeside(helper);
+        VehicleBuildGameTests.takeOff(player, jeep);
+        VehicleBuildGameTests.takeOff(player, jeep);
+
+        List<ItemEntity> wheels = VehicleBuildGameTests.items(helper);
+        helper.assertValueEqual(wheels.size(), 2, "wheels on the ground");
+        ItemStack first = wheels.getFirst().getItem();
+        helper.assertTrue(
+                ItemStack.isSameItemSameComponents(first, wheels.getLast().getItem())
+                        && ItemStack.isSameItemSameComponents(
+                                first, new ItemStack(VehicleInit.WHEEL.get())),
+                "two wheels do not stack: " + first.getComponentsPatch());
+        helper.succeed();
+    }
+
+    /** The camouflage has one colour, and it goes with the chassis: cab and deck are plain. */
+    public static void aPaintedTruckKeepsItsColourOnTheChassis(GameTestHelper helper) {
+        VehicleEntity truck =
+                VehicleTestRig.built(
+                        helper, VehicleKind.TRUCK, VehicleBuildGameTests.TRUCK_PLACE, 0.0F);
+        truck.setDye(new MachineDye(DyeColor.BLUE, null));
+        takeAllOff(playerBeside(helper), truck);
+        helper.assertTrue(truck.isRemoved(), "the truck still stands");
+        ItemStack chassis = theDropped(helper, VehicleInit.TRUCK_CHASSIS.get());
+        assertItem(helper, chassis, DyeColor.BLUE, null, null);
+        for (Item plain :
+                List.of(
+                        VehicleInit.TRUCK_CAB.get(),
+                        VehicleInit.TRUCK_DECK.get(),
+                        VehicleInit.SEATS.get())) {
+            assertItem(helper, theDropped(helper, plain), null, null, null);
+        }
+        helper.succeed();
+    }
+
+    public static void aCustomNameStaysOnTheBodyItem(GameTestHelper helper) {
+        VehicleEntity jeep = paintedJeep(helper);
+        Component name = Component.literal("Betty");
+        jeep.setCustomName(name);
+        takeAllOff(playerBeside(helper), jeep);
+        ItemStack body = theDropped(helper, VehicleInit.JEEP_BODY.get());
+        helper.assertValueEqual(body.get(DataComponents.CUSTOM_NAME), name, "the name");
+        assertItem(helper, body, DyeColor.RED, DyeColor.BLUE, DyeColor.WHITE);
         helper.succeed();
     }
 
@@ -332,7 +464,79 @@ public final class VehiclePaintGameTests {
         return VehicleRiderGameTests.load(helper, VehicleKind.JEEP, saved);
     }
 
+    /** A finished Jeep with a red body, blue stripes, a white number and green seats. */
+    private static VehicleEntity paintedJeep(GameTestHelper helper) {
+        return jeepOfASave(
+                helper,
+                Map.of(
+                        "dye_color", "red",
+                        "glass_dye_color", "blue",
+                        "number_dye_color", "white",
+                        "seat_dye_color", "green"));
+    }
+
+    /** Takes every part off with the Wrench, the body last. */
+    private static void takeAllOff(Player player, VehicleEntity vehicle) {
+        for (int part = 0; part < vehicle.spec().partCount(); part++) {
+            VehicleBuildGameTests.takeOff(player, vehicle);
+        }
+    }
+
+    /** Returns a copy of the first stack of an item on the ground. */
+    private static ItemStack theDropped(GameTestHelper helper, Item item) {
+        for (ItemEntity entity : VehicleBuildGameTests.items(helper)) {
+            if (entity.getItem().is(item)) {
+                return entity.getItem().copy();
+            }
+        }
+        throw helper.assertionException("no " + item + " on the ground");
+    }
+
     // ---- Checks ----
+
+    /** Checks the items of {@link #paintedJeep}: each colour on its own part, the others plain. */
+    private static void assertJeepItems(GameTestHelper helper) {
+        ItemStack body = theDropped(helper, VehicleInit.JEEP_BODY.get());
+        assertItem(helper, body, DyeColor.RED, DyeColor.BLUE, DyeColor.WHITE);
+        assertItem(helper, theDropped(helper, VehicleInit.SEATS.get()), DyeColor.GREEN, null, null);
+        assertItem(helper, theDropped(helper, VehicleInit.WHEEL.get()), null, null, null);
+        assertItem(helper, theDropped(helper, VehicleInit.JEEP_DOOR.get()), null, null, null);
+        VehicleBuildGameTests.assertDropped(helper, VehicleInit.WHEEL.get(), 4);
+        helper.assertValueEqual(
+                VehicleBuildGameTests.allDropped(helper),
+                VehicleSpec.JEEP.partCount(),
+                "items on the ground");
+    }
+
+    /**
+     * Checks the colours that a part carries.
+     *
+     * @param shown the colour that the item shows, or null for none
+     * @param stripes the colour of the stripes, or null
+     * @param number the colour of the number, or null
+     */
+    private static void assertItem(
+            GameTestHelper helper,
+            ItemStack stack,
+            @Nullable DyeColor shown,
+            @Nullable DyeColor stripes,
+            @Nullable DyeColor number) {
+        ItemStack expected = new ItemStack(stack.getItem());
+        expected.set(DataComponentInit.BODY_DYE.get(), shown);
+        expected.set(DataComponentInit.GLASS_DYE.get(), stripes);
+        if (number != null) {
+            int paint = VehiclePaint.with(0, VehiclePaint.Zone.NUMBER, number);
+            expected.set(DataComponentInit.VEHICLE_PAINT.get(), paint);
+        }
+        expected.set(DataComponents.CUSTOM_NAME, stack.get(DataComponents.CUSTOM_NAME));
+        helper.assertTrue(
+                ItemStack.isSameItemSameComponents(stack, expected),
+                stack
+                        + " has "
+                        + stack.getComponentsPatch()
+                        + ", not "
+                        + expected.getComponentsPatch());
+    }
 
     /**
      * Fails for a vehicle with other colours.

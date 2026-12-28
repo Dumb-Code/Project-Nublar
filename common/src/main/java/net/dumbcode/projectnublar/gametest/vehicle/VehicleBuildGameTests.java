@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.TruckEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleBuild;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -333,7 +334,8 @@ public final class VehicleBuildGameTests {
 
     /**
      * The beam is 2 blocks above the ground, the chassis 1.9 blocks high and the cab 3.81. The deck
-     * makes the truck no higher, so it goes on there.
+     * makes the truck no higher, so it goes on there. The see-through cab asks {@code hasRoomFor}
+     * too, for its red.
      */
     public static void aCabDoesNotGoOnUnderALowBeam(GameTestHelper helper) {
         VehicleEntity truck = body(helper, VehicleKind.TRUCK, TRUCK_PLACE);
@@ -344,9 +346,14 @@ public final class VehicleBuildGameTests {
         hold(player.player(), VehicleInit.TRUCK_CAB.get(), 1);
         assertRefused(helper, player.player(), truck, 0.0, 0.0);
         assertLastText(helper, player, Component.translatable(NO_ROOM));
+        int withCab = 0b1_1000_0001;
+        helper.assertFalse(
+                VehicleBuild.hasRoomFor(truck, truck.variation(), withCab), "room under the beam");
 
         fill(helper, new BlockPos(9, 3, 14), new BlockPos(15, 3, 14), Blocks.AIR);
-        assertPlaced(helper, player.player(), truck, 0.0, 0.0, 0b1_1000_0001);
+        helper.assertTrue(
+                VehicleBuild.hasRoomFor(truck, truck.variation(), withCab), "no room in the open");
+        assertPlaced(helper, player.player(), truck, 0.0, 0.0, withCab);
         helper.succeed();
     }
 
@@ -1079,7 +1086,7 @@ public final class VehicleBuildGameTests {
         }
     }
 
-    private static List<ItemEntity> items(GameTestHelper helper) {
+    static List<ItemEntity> items(GameTestHelper helper) {
         return helper.getLevel()
                 .getEntitiesOfClass(ItemEntity.class, helper.getBounds(), Entity::isAlive);
     }

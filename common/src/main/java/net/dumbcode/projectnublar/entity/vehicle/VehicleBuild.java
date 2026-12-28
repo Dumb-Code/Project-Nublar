@@ -57,13 +57,13 @@ public final class VehicleBuild {
      * Returns whether a vehicle has room at its place for another variation or another part. Only a
      * roof that closes makes it taller: the Jeep's soft top and the truck's cab. Every other change
      * has room, so a roof that has closed under a ceiling in some way can always open again. Both
-     * sides may ask.
+     * sides may ask: the see-through part of the client is red where the answer is no.
      *
      * @param vehicle the vehicle as it is now
      * @param variation the variation that it would have
      * @param parts the parts that it would have, one bit per part
      */
-    static boolean hasRoomFor(VehicleEntity vehicle, int variation, int parts) {
+    public static boolean hasRoomFor(VehicleEntity vehicle, int variation, int parts) {
         return vehicle.coversRiders()
                 || !vehicle.spec().closedRoof(variation, parts)
                 || VehicleMover.fits(
@@ -149,8 +149,8 @@ public final class VehicleBuild {
 
     /**
      * Takes the part off that went on last and drops it at the player; the body comes last, and the
-     * vehicle goes with it. The goods of a truck drop before its deck. Nothing happens to a vehicle
-     * that rolls or falls, and one with riders gives a text.
+     * vehicle goes with it. The goods of a truck drop before its deck. The colours of the part go
+     * with it. Nothing happens to a vehicle that rolls or falls, and one with riders gives a text.
      */
     static void takeOffLastPart(VehicleEntity vehicle, ServerLevel level, Player player) {
         if (vehicle.isVehicle()) {
@@ -172,6 +172,8 @@ public final class VehicleBuild {
             vehicle.discard();
         } else {
             vehicle.removeLastPart();
+            VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(vehicle.kind(), bit);
+            vehicle.setPaint(VehiclePaint.without(vehicle.paint(), zones));
         }
         player.spawnAtLocation(level, part);
     }
@@ -233,12 +235,16 @@ public final class VehicleBuild {
 
     // ---- Drops ----
 
-    /** The body keeps the name that an anvil gave it, as a boat does. */
+    /**
+     * Returns the item of a part with the colours that go with it. The body also keeps the name
+     * that an anvil gave it, as a boat does.
+     */
     private static ItemStack partStack(VehicleEntity vehicle, int bit) {
         ItemStack stack = new ItemStack(partItem(vehicle.kind(), bit));
         if (bit == VehicleSpec.BODY) {
             stack.set(DataComponents.CUSTOM_NAME, vehicle.getCustomName());
         }
+        VehiclePaint.onItem(stack, vehicle.paint(), VehiclePaint.zonesOf(vehicle.kind(), bit));
         return stack;
     }
 

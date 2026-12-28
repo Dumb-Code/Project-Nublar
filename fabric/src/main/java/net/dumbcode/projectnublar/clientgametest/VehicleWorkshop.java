@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import net.dumbcode.projectnublar.client.ghost.GhostTint;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
@@ -42,8 +43,14 @@ final class VehicleWorkshop {
     /** The render type of a see-through part, and of nothing else on a vehicle by day. */
     private static final String GHOST = "RenderType[entity_translucent:";
 
-    /** See-through parts have 34 % opacity. */
-    private static final int GHOST_ALPHA = 86;
+    /** See-through parts have 50 % opacity. */
+    private static final int GHOST_ALPHA = ARGB.alpha(ARGB.white(GhostTint.ALPHA));
+
+    /** In the name of the texture of a see-through part that a click puts on. */
+    private static final String ORANGE = "/ghost_ff891c/";
+
+    /** In the name of the texture of a see-through part that has no room. */
+    private static final String RED = "/ghost_ff5555/";
 
     final VehicleScene scene;
     final UUID id;
@@ -390,9 +397,9 @@ final class VehicleWorkshop {
         hold(new ItemStack(item));
         scene.context.waitTicks(1);
         DrawnVehicle offered = drawn();
-        Pass ghost = checkGhost(offered, item + " for bit " + bit);
+        Pass ghost = checkGhost(offered, item + " for bit " + bit, ORANGE);
         if (shot != null) {
-            take(shot, target);
+            take(shot, target, ORANGE);
             aim(target, standLeft);
         }
         press();
@@ -419,6 +426,25 @@ final class VehicleWorkshop {
     }
 
     /**
+     * Holds a part that has no room: it shows see-through in red, and the click puts nothing on.
+     *
+     * @param item the part
+     * @param target where he aims, on the side where he stands
+     * @param shot a picture of the see-through part
+     */
+    void refuse(Item item, VehicleSpec.Point target, Shot shot) {
+        int partsBefore = parts();
+        hold(new ItemStack(item));
+        aim(target, Math.signum(target.left()) * 3.9);
+        scene.context.waitTicks(2);
+        checkGhost(drawn(), item + " with no room", RED);
+        take(shot, target, RED);
+        aim(target, Math.signum(target.left()) * 3.9);
+        press();
+        scene.check(parts() == partsBefore, item + " went on with no room: " + parts());
+    }
+
+    /**
      * The solid part stands where the see-through one stood. The model lists its corners bone by
      * bone, so the new ones are found through the sum of all corners.
      */
@@ -438,12 +464,12 @@ final class VehicleWorkshop {
     }
 
     /** A see-through part shows only while he aims, so he looks from there with a long reach. */
-    private void take(Shot shot, VehicleSpec.Point target) {
+    private void take(Shot shot, VehicleSpec.Point target, String colour) {
         longReach(scene, true);
         scene.hover(at(shot.eye()), at(target));
         awaitAim();
         scene.context.waitTicks(2);
-        checkGhost(drawn(), shot.name());
+        checkGhost(drawn(), shot.name(), colour);
         scene.picture(shot.name());
         longReach(scene, false);
     }
@@ -452,8 +478,8 @@ final class VehicleWorkshop {
         return scene.point(id, point.forward(), point.left(), point.up());
     }
 
-    /** Requires one see-through part and returns it. */
-    private Pass checkGhost(DrawnVehicle drawn, String what) {
+    /** Requires one see-through part, in {@link #ORANGE} or {@link #RED}, and returns it. */
+    private Pass checkGhost(DrawnVehicle drawn, String what, String colour) {
         List<Pass> ghosts = drawn.passes(GHOST);
         require(
                 ghosts.size() == 1 && ghosts.getFirst().size() > 0,
@@ -462,12 +488,15 @@ final class VehicleWorkshop {
         scene.check(
                 ARGB.alpha(ghost.colour(0)) == GHOST_ALPHA,
                 what + " shows with the opacity " + ARGB.alpha(ghost.colour(0)));
+        scene.check(ghost.type().toString().contains(colour), what + " shows as " + ghost);
         return ghost;
     }
 
-    /** As {@link #checkGhost(DrawnVehicle, String)}, with the place of its middle. */
+    /**
+     * As {@link #checkGhost(DrawnVehicle, String, String)}, orange, with the place of its middle.
+     */
     void checkGhost(DrawnVehicle drawn, String what, double forward, double left) {
-        Pass ghost = checkGhost(drawn, what);
+        Pass ghost = checkGhost(drawn, what, ORANGE);
         scene.check(
                 Math.abs(mean(ghost, 0) - forward) < 0.1 && Math.abs(mean(ghost, 1) - left) < 0.25,
                 what + " shows at " + mean(ghost, 0) + ", " + mean(ghost, 1));

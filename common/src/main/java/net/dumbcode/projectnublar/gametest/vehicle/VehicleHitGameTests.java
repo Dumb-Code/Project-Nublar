@@ -392,7 +392,7 @@ public final class VehicleHitGameTests {
     // ---- Helpers ----
 
     /** Adds hits to a run, each a short gap after what came before. */
-    private static GameTestSequence hits(GameTestSequence sequence, int count, Runnable hit) {
+    static GameTestSequence hits(GameTestSequence sequence, int count, Runnable hit) {
         for (int i = 0; i < count; i++) {
             sequence.thenExecuteAfter(SHORT_GAP, hit);
         }
