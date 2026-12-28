@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.data;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
+import com.mojang.serialization.JsonOps;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.TreeSet;
 import org.jetbrains.annotations.Nullable;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -26,7 +28,9 @@ import net.minecraft.util.profiling.ProfilerFiller;
  * {@code data/projectnublar/diet/velociraptor.json}); a species file names it in
  * {@code diet.diet}. A file holds {@code valid_food_items}: the description id of each item the
  * species eats, with the hunger it gives. An id that no registered item has is left out of the
- * diet, and {@link ReferenceReport} names it; the other items of the file stay.
+ * diet, and {@link ReferenceReport} names it; the other items of the file stay. The file of a plant
+ * eater also holds {@code food_blocks}: the plants that it eats where they stand ({@link
+ * PlantFood}), its first choice first.
  *
  * <p>Each load is published through one {@code volatile} write, so a reader on another thread (a
  * client thread in an integrated game) sees the whole old load or the whole new one.
@@ -36,6 +40,7 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
     private static final String FOLDER_PATH = "diet";
     private static final FileToIdConverter FILE_TO_ID = FileToIdConverter.json(FOLDER_PATH);
     private static final String VALID_FOOD_ITEMS_KEY = "valid_food_items";
+    private static final String FOOD_BLOCKS_KEY = "food_blocks";
 
     /**
      * The diets of the last load, by file id; empty before the first load and on a client of a
@@ -103,9 +108,10 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
      * Reads one diet file into the diet with that file id. Package-private for
      * {@code DietReloadListenerTest}.
      *
-     * @throws JsonSyntaxException if the file has no {@code valid_food_items} object, or a food
-     *                             value is not a finite number (JSON null, a string,
-     *                             {@code 1e400}); {@link #apply} then skips the file
+     * @throws JsonSyntaxException if the file has no {@code valid_food_items} object, a food value
+     *                             is not a finite number (JSON null, a string, {@code 1e400}), or
+     *                             an entry of {@code food_blocks} is no {@link PlantFood};
+     *                             {@link #apply} then skips the file
      */
     static DinoDietData parseDietData(Identifier fileId, JsonObject jsonObject) {
         JsonObject foods = GsonHelper.getAsJsonObject(jsonObject, VALID_FOOD_ITEMS_KEY);
@@ -120,7 +126,20 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
             }
             foodMap.put(food.getKey(), hunger);
         }
-        return new DinoDietData(fileId.toString(), Map.copyOf(foodMap));
+        return new DinoDietData(
+                fileId.toString(), Map.copyOf(foodMap), parseFoodBlocks(fileId, jsonObject));
+    }
+
+    /** The plants of a diet file, or none when it names none. */
+    private static List<PlantFood> parseFoodBlocks(Identifier fileId, JsonObject jsonObject) {
+        JsonElement blocks = jsonObject.get(FOOD_BLOCKS_KEY);
+        if (blocks == null) {
+            return List.of();
+        }
+        return PlantFood.CODEC.listOf()
+                .parse(JsonOps.INSTANCE, blocks)
+                .getOrThrow(error -> new JsonSyntaxException(
+                        "Diet " + fileId + ": " + FOOD_BLOCKS_KEY + ": " + error));
     }
 
     /** The keys of {@code diet} that are not in {@code itemIds}, sorted. */
@@ -136,7 +155,7 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
         }
         Map<String, Double> known = new HashMap<>(diet.foodMap());
         known.keySet().removeAll(unknown);
-        return new DinoDietData(diet.dietType(), Map.copyOf(known));
+        return new DinoDietData(diet.dietType(), Map.copyOf(known), diet.foodBlocks());
     }
 
     private static List<ReferenceReport.Fault> faultsOf(Identifier fileId, Set<String> unknown) {

@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.neoforged.neoforge.common.Tags;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
@@ -103,7 +104,7 @@ public class ModTagProvider {
     /**
      * The block tags: sandstone ore replaceables, thin water covers, the gates that a dinosaur
      * lines up with, the logs and the leaves that a big dinosaur breaks, ores, mining, relocation,
-     * and the ground kinds and plants of the vehicles.
+     * the ground kinds and plants of the vehicles, and the plants that each plant eater eats.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -144,6 +145,7 @@ public class ModTagProvider {
                     BlockInit.GOLD_POWER_CONDUIT);
             addVehicleGround();
             addBlocks(VehicleInit.VEHICLE_BREAKABLE, Blocks.VINE, Blocks.GLOW_LICHEN);
+            addPlantDiets();
             tag(VehicleInit.WINCH_ANCHOR).addTag(BlockTags.LOGS).addTag(BlockTags.FENCES)
                     .addTag(BlockTags.WALLS);
             addBlocks(VehicleInit.WINCH_ANCHOR,
@@ -205,6 +207,26 @@ public class ModTagProvider {
             tag(VehicleInit.GROUND_MUD).addTag(BlockTags.MUD);
             addBlocks(VehicleInit.GROUND_MUD, Blocks.CLAY);
             tag(VehicleInit.GROUND_ICE).addTag(BlockTags.ICE);
+        }
+
+        /**
+         * The plants that each plant eater eats where they grow. The files in {@code
+         * data/projectnublar/diet} name these tags. The lists are start values, for pack authors to
+         * change.
+         */
+        private void addPlantDiets() {
+            for (String species : List.of("triceratops", "gallimimus")) {
+                TagKey<Block> diet = dietOf(species);
+                addBlocks(diet, Blocks.SHORT_GRASS, Blocks.FERN, Blocks.TALL_GRASS,
+                        Blocks.LARGE_FERN);
+                tag(diet).addTag(BlockTags.SMALL_FLOWERS);
+                addBlocks(diet, Blocks.GRASS_BLOCK);
+            }
+            tag(dietOf("brachiosaurus")).addTag(BlockTags.LEAVES);
+        }
+
+        private static TagKey<Block> dietOf(String species) {
+            return TagKey.create(Registries.BLOCK, Constants.modLoc("diet/" + species));
         }
 
         private void addBlocks(TagKey<Block> tag, Block... blocks) {

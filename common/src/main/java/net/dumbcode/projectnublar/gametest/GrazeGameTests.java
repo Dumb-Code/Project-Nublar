@@ -1,0 +1,491 @@
+package net.dumbcode.projectnublar.gametest;
+
+import java.util.List;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeReads;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * GameTests of the plants that a plant eater eats where they grow (F1.15): grass, flowers and
+ * leaves go, the bar rises, and an animal that only stands on grass gets a little.
+ *
+ * <p>The needs of each animal change only by what it eats ({@link DrinkGameTests#savedNeeds}), and
+ * no animal strolls off. The floor of each arena is of grass blocks. A test with other plants puts
+ * a floor of coarse dirt there, on which no grass spreads. The tests set the clock of the world, so
+ * each has an environment of its own.
+ */
+public final class GrazeGameTests {
+    private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
+    private static final int ROW = LandPathGameTests.MIDDLE_ROW;
+
+    /** The first and the last free row of the arena. */
+    private static final int FIRST = 1;
+
+    private static final int LAST = 22;
+
+    private static final BlockPos START = new BlockPos(5, FLOOR_Y, ROW);
+
+    /** The plants of the ground that a Triceratops eats. */
+    private static final TagKey<Block> LOW_PLANTS =
+            TagKey.create(Registries.BLOCK, Constants.modLoc("diet/triceratops"));
+
+    /** The save key of the hunger bar. The data names no maximum, so it holds percents. */
+    private static final String HUNGER_BAR_KEY = "hunger_bar";
+
+    private static final float HUNGRY_PERCENT = 50;
+
+    /** Not hungry, and with room for more. */
+    private static final float FED_PERCENT = 80;
+
+    /** No animal strolls in this time, longer than any test. */
+    private static final int NO_STROLL_TICKS = 10_000;
+
+    /** From the first look of a Triceratops to a bar above 90 percent. */
+    private static final int FULL_TICKS = 1_200;
+
+    /** Ten bites of an animal that stands on grass, one each 600 ticks. */
+    private static final int STANDING_TICKS = 6_000;
+
+    /** The time in which a meat eater must eat no plant. */
+    private static final int MEAT_EATER_TICKS = 2_400;
+
+    /** Five looks for leaves, one each 40 ticks, and the next one. */
+    private static final int FIVE_LOOKS_TICKS = 200;
+
+    /** The leaves of the low tree, and of the high one, above the floor. */
+    private static final int LOW_LEAVES = 5;
+
+    private static final int HIGH_LEAVES = 13;
+
+    /** Half of a bar of 160, and three leaves of 6 points: 0.6125. */
+    private static final float THREE_LEAVES_SHARE = 0.61F;
+
+    /** An animal keeps a failed plant for 600 ticks. */
+    private static final int LEFT_ALONE_TICKS = 500;
+
+    private static final int ANIMALS = 100;
+
+    private static final int COST_TICKS = 600;
+
+    private GrazeGameTests() {
+        throw new AssertionError("No GrazeGameTests instances");
+    }
+
+    // Plants of the ground.
+
+    /** Seven bites take it from 50 to above 90 percent. */
+    public static void aHungryTriceratopsEatsTheGrass(GameTestHelper helper) {
+        PlacedBlocks blocks = meadow(helper);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        int before = countPlants(helper);
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertFull(helper, triceratops))
+                .thenExecute(() -> {
+                    assertInTime(helper, FULL_TICKS);
+                    int eaten = before - countPlants(helper);
+                    helper.assertTrue(eaten >= 3, "only " + eaten + " plants are gone");
+                })
+                .thenSucceed();
+    }
+
+    /** It is fed in the same way. */
+    public static void withGriefingOffThePlantStays(GameTestHelper helper) {
+        PlacedBlocks blocks = meadow(helper);
+        ServerLevel level = helper.getLevel();
+        setMobGriefing(level, false);
+        TestCleanup.atEnd(helper, () -> setMobGriefing(level, true));
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        int before = countPlants(helper);
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertFull(helper, triceratops))
+                .thenExecute(() -> {
+                    assertInTime(helper, FULL_TICKS);
+                    helper.assertValueEqual(countPlants(helper), before, "the plants");
+                })
+                .thenSucceed();
+    }
+
+    /** Only grass blocks, so it eats from the ground. */
+    public static void aGrassBlockTurnsToDirt(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        blocks.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(countOnFloor(helper, Blocks.DIRT) >= 2, "no dirt"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(countOnFloor(helper, Blocks.AIR), 0, "the holes");
+                    float share = share(triceratops);
+                    helper.assertTrue(share > HUNGRY_PERCENT / 100, "its bar is at " + share);
+                })
+                .thenSucceed();
+    }
+
+    /** It has no eat clip: it stands, and takes a bite each 60 ticks. */
+    public static void aGallimimusEatsWithNoClip(GameTestHelper helper) {
+        PlacedBlocks blocks = meadow(helper);
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), START);
+        Vec3[] place = new Vec3[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(gallimimus.isEating(), "it does not eat"))
+                .thenExecute(() -> place[0] = gallimimus.position())
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(gallimimus.actionVariant(), -1, "the clip");
+                    assertFull(helper, gallimimus);
+                })
+                .thenExecute(() -> {
+                    double blocksAway = gallimimus.position().distanceTo(place[0]);
+                    helper.assertTrue(blocksAway < 0.1, "it went " + blocksAway + " blocks");
+                })
+                .thenSucceed();
+    }
+
+    /** It is hungry on a meadow for two minutes, and its diet names no plant. */
+    public static void aTyrannosaurusNeverEatsAPlant(GameTestHelper helper) {
+        PlacedBlocks blocks = meadow(helper);
+        Dinosaur tyrannosaurus = hungry(helper, EntityInit.TYRANNOSAURUS_REX.get(), START);
+        int before = countPlants(helper);
+        blocks.startSequence()
+                .thenExecuteFor(MEAT_EATER_TICKS, () -> {
+                    helper.assertValueEqual(countPlants(helper), before, "the plants");
+                    helper.assertTrue(
+                            tyrannosaurus.tickCount == 0
+                                    || share(tyrannosaurus) <= HUNGRY_PERCENT / 100,
+                            "it ate something");
+                })
+                .thenSucceed();
+    }
+
+    // Leaves.
+
+    /** The crown of one tree is 5 to 8 blocks high, and the leaves of the other one 13. */
+    public static void aBrachiosaurusEatsLeavesInItsReach(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).stoneFloor();
+        BlockPos low = new BlockPos(13, FLOOR_Y + LOW_LEAVES, 10);
+        BlockPos trunk = new BlockPos(15, FLOOR_Y, ROW);
+        blocks.fill(trunk, trunk.above(8), Blocks.OAK_LOG)
+                .leaves(low, low.offset(1, 3, 4))
+                .leaves(low.offset(3, 0, 0), low.offset(4, 3, 4));
+        BlockPos high = new BlockPos(6, FLOOR_Y + HIGH_LEAVES, 4);
+        blocks.leaves(high, high.offset(8, 1, 3));
+        Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), START);
+        int lowBefore = countLeaves(helper, low, low.offset(4, 3, 4));
+        int highBefore = countLeaves(helper, high, high.offset(8, 1, 3));
+        helper.onEachTick(() -> {
+            BlockPos plant = plantOf(helper, brachiosaurus);
+            helper.assertTrue(
+                    plant == null || plant.getY() < helper.absolutePos(high).getY(),
+                    "it goes to the leaves at " + plant);
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    // A body that goes through leaves breaks them too, but only a bite fills a bar.
+                    float share = share(brachiosaurus);
+                    helper.assertTrue(
+                            brachiosaurus.tickCount > 1 && share > THREE_LEAVES_SHARE,
+                            "its bar is at " + share);
+                })
+                .thenExecute(() -> {
+                    int eaten = lowBefore - countLeaves(helper, low, low.offset(4, 3, 4));
+                    helper.assertTrue(eaten >= 3, "only " + eaten + " leaves are gone");
+                    helper.assertValueEqual(
+                            countLeaves(helper, high, high.offset(8, 1, 3)),
+                            highBefore,
+                            "the high leaves");
+                })
+                .thenSucceed();
+    }
+
+    /** No tree is near. It looks for one five times, and then it takes the grass. */
+    public static void aBrachiosaurusOnBareGrassEatsGrassAfterFiveScans(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), START);
+        blocks.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                plantOf(helper, brachiosaurus) != null, "it goes to no plant"))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                helper.getTick() >= FIVE_LOOKS_TICKS,
+                                "it took the grass after " + helper.getTick() + " ticks"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(countOnFloor(helper, Blocks.DIRT) > 0, "no dirt"))
+                .thenExecute(() -> {
+                    float share = share(brachiosaurus);
+                    helper.assertTrue(share > HUNGRY_PERCENT / 100, "its bar is at " + share);
+                })
+                .thenSucceed();
+    }
+
+    // An animal that only stands.
+
+    /** Ten bites of one percent. */
+    public static void standingOnGrassFeedsSlowly(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Dinosaur triceratops = animal(helper, EntityInit.TRICERATOPS.get(), START, FED_PERCENT);
+        int before = countPlants(helper);
+        blocks.startSequence()
+                .thenExecuteAfter(STANDING_TICKS, () -> {
+                    float percent = share(triceratops) * 100;
+                    GrowthGameTests.assertNear(helper, percent, FED_PERCENT + 10, 1, "its bar");
+                    helper.assertValueEqual(countPlants(helper), before, "the grass");
+                })
+                .thenSucceed();
+    }
+
+    /** Two times the wait between two bites. */
+    public static void standingOnStoneFeedsNothing(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).stoneFloor();
+        Dinosaur triceratops = animal(helper, EntityInit.TRICERATOPS.get(), START, FED_PERCENT);
+        blocks.startSequence()
+                .thenExecuteAfter(STANDING_TICKS / 5, () -> {
+                    float percent = share(triceratops) * 100;
+                    GrowthGameTests.assertNear(helper, percent, FED_PERCENT, 0.01, "its bar");
+                })
+                .thenSucceed();
+    }
+
+    // What it does not get, and what comes first.
+
+    /** All plants stand in a pen. It walks to the fence, and it does not try that plant again. */
+    public static void aPlantBehindAFenceIsLeftAfterOneTry(GameTestHelper helper) {
+        BlockPos middle = new BlockPos(14, FLOOR_Y, ROW);
+        PlacedBlocks blocks =
+                arena(helper)
+                        .floor(Blocks.COARSE_DIRT)
+                        .fencePen(middle, 3)
+                        .fill(middle.offset(-2, 0, -2), middle.offset(2, 0, 2), Blocks.FERN);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        int before = countPlants(helper);
+        BlockPos[] first = new BlockPos[1];
+        helper.onEachTick(() -> {
+            BlockPos fern = plantOf(helper, triceratops);
+            if (fern == null
+                    || !helper.getLevel().getBlockState(fern).is(Blocks.FERN)
+                    || !BrainUtil.hasMemory(triceratops, MemoryModuleType.WALK_TARGET)) {
+                // It also looks about, and at the grass outside the arena.
+                return;
+            }
+            helper.assertFalse(hasFailed(helper, triceratops, fern), "it goes back to " + fern);
+            if (first[0] == null) {
+                first[0] = fern;
+            }
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                first[0] != null && hasFailed(helper, triceratops, first[0]),
+                                "it has not given up a fern"))
+                .thenExecuteAfter(LEFT_ALONE_TICKS, () -> {
+                    helper.assertValueEqual(countPlants(helper), before, "the ferns");
+                    helper.assertFalse(triceratops.isEating(), "it eats through the fence");
+                })
+                .thenSucceed();
+    }
+
+    /** It stands on a meadow, and one wheat fills its bar by 10 points. */
+    public static void wheatOnTheGroundComesFirst(GameTestHelper helper) {
+        PlacedBlocks blocks = meadow(helper);
+        Vec3 place = Vec3.atBottomCenterOf(new BlockPos(13, FLOOR_Y, ROW));
+        ItemEntity wheat = helper.spawnItem(Items.WHEAT, place);
+        wheat.setDeltaMovement(Vec3.ZERO);
+        Dinosaur triceratops = animal(helper, EntityInit.TRICERATOPS.get(), START, 100);
+        int before = countPlants(helper);
+        blocks.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                BrainUtil.getMemory(
+                                                triceratops,
+                                                MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
+                                        == wheat,
+                                "it does not see the wheat"))
+                .thenExecute(() -> {
+                    DinoNeedsUtils.setCurrentHunger(
+                            triceratops, DinoNeedsUtils.getMaxHunger(triceratops) / 2);
+                    DinoNeedsUtils.updateHungryFlag(triceratops);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(countPlants(helper), before, "the plants");
+                    helper.assertTrue(wheat.isRemoved(), "the wheat is still there");
+                })
+                .thenSucceed();
+    }
+
+    // The cost.
+
+    /** They all get hungry in one tick, and look for plants from then on. */
+    public static void aHundredHungryGallimimusStayInsideTheAllowance(GameTestHelper helper) {
+        setMorning(helper);
+        BlockPos corner = new BlockPos(40, FLOOR_Y, 40);
+        PlacedBlocks blocks =
+                new PlacedBlocks(helper).fill(corner, corner.offset(31, 0, 31), Blocks.SHORT_GRASS);
+        List<Dinosaur> animals =
+                HerdScenes.grid(corner.offset(2, 0, 2), 10, ANIMALS, 3).stream()
+                        .map(at ->
+                                animal(
+                                        helper,
+                                        EntityInit.GALLIMIMUS.get(),
+                                        BlockPos.containing(at),
+                                        100))
+                        .toList();
+        int[] most = new int[1];
+        helper.onEachTick(() -> {
+            ServerLevel level = helper.getLevel();
+            int reads = GrazeReads.of(level).in(level.getGameTime());
+            most[0] = Math.max(most[0], reads);
+            helper.assertTrue(reads <= GrazeReads.MOST_PER_TICK, reads + " blocks in one tick");
+        });
+        blocks.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () ->
+                        animals.forEach(animal -> {
+                            float half = DinoNeedsUtils.getMaxHunger(animal) / 2;
+                            DinoNeedsUtils.setCurrentHunger(animal, half);
+                        }))
+                .thenExecuteAfter(COST_TICKS, () -> {
+                    long fed =
+                            animals.stream()
+                                    .filter(animal -> share(animal) > HUNGRY_PERCENT / 100)
+                                    .count();
+                    Constants.LOG.info(
+                            "[graze cost] {} Gallimimus: at most {} block reads in one tick, {} fed"
+                                    + " after {} ticks",
+                            ANIMALS,
+                            most[0],
+                            fed,
+                            COST_TICKS);
+                    helper.assertTrue(most[0] > 0, "nobody looked for a plant");
+                    helper.assertTrue(fed > ANIMALS / 2, "only " + fed + " animals ate");
+                })
+                .thenSucceed();
+    }
+
+    // The scene.
+
+    /** An arena in the morning, with its floor of grass blocks and no animal of another test. */
+    private static PlacedBlocks arena(GameTestHelper helper) {
+        setMorning(helper);
+        return new PlacedBlocks(helper);
+    }
+
+    /** The morning of the day that the save data names, so no step of the needs is left. */
+    private static void setMorning(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        helper.setTime(DrinkGameTests.MORNING);
+    }
+
+    /** The arena with short grass on each block of its floor. */
+    private static PlacedBlocks meadow(GameTestHelper helper) {
+        return arena(helper)
+                .fill(
+                        floor(FIRST, FIRST).above(),
+                        floor(LAST, LAST).above(),
+                        Blocks.SHORT_GRASS);
+    }
+
+    /** A block of the floor. */
+    private static BlockPos floor(int x, int z) {
+        return new BlockPos(x, FLOOR_Y - 1, z);
+    }
+
+    private static Dinosaur hungry(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos) {
+        return animal(helper, type, pos, HUNGRY_PERCENT);
+    }
+
+    /** An adult whose bar changes only by what it eats, and that does not stroll off. */
+    private static Dinosaur animal(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            BlockPos pos,
+            float hungerPercent) {
+        CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
+        needs.putFloat(HUNGER_BAR_KEY, hungerPercent);
+        Dinosaur animal = HerdGameTests.loadDinosaur(helper, type, needs, pos);
+        animal.linger().stayFor(helper.getLevel().getGameTime(), NO_STROLL_TICKS);
+        return animal;
+    }
+
+    private static void setMobGriefing(ServerLevel level, boolean isOn) {
+        level.getGameRules().set(GameRules.MOB_GRIEFING, isOn, level.getServer());
+    }
+
+    /** The bar as a share of its maximum. The first tick turns the percents of the data into it. */
+    private static float share(Dinosaur animal) {
+        return DinoNeedsUtils.getCurrentHunger(animal) / DinoNeedsUtils.getMaxHunger(animal);
+    }
+
+    /**
+     * The place in the world of the plant that an animal goes to or eats, or null for none. It
+     * looks at other places too. Vanilla's {@code relativePos} mirrors a place, so none is used.
+     */
+    private static @Nullable BlockPos plantOf(GameTestHelper helper, Dinosaur animal) {
+        if (!(BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET)
+                instanceof BlockPosTracker look)) {
+            return null;
+        }
+        BlockPos place = look.currentBlockPosition();
+        BlockState block = helper.getLevel().getBlockState(place);
+        return block.is(LOW_PLANTS) || block.is(BlockTags.LEAVES) ? place : null;
+    }
+
+    private static boolean hasFailed(GameTestHelper helper, Dinosaur animal, BlockPos plant) {
+        return animal.failedGoals().isFailedPlant(plant, helper.getLevel().getGameTime());
+    }
+
+    /** The blocks of the floor and on it that a Triceratops eats. */
+    private static int countPlants(GameTestHelper helper) {
+        return count(helper, floor(FIRST, FIRST), floor(LAST, LAST).above(2), LOW_PLANTS);
+    }
+
+    private static int countLeaves(GameTestHelper helper, BlockPos from, BlockPos to) {
+        return count(helper, from, to, BlockTags.LEAVES);
+    }
+
+    private static int count(GameTestHelper helper, BlockPos from, BlockPos to, TagKey<Block> tag) {
+        int count = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            count += helper.getBlockState(pos).is(tag) ? 1 : 0;
+        }
+        return count;
+    }
+
+    private static int countOnFloor(GameTestHelper helper, Block block) {
+        int count = 0;
+        for (BlockPos pos :
+                BlockPos.betweenClosed(floor(FIRST, FIRST), floor(LAST, LAST))) {
+            count += helper.getBlockState(pos).is(block) ? 1 : 0;
+        }
+        return count;
+    }
+
+    private static void assertFull(GameTestHelper helper, Dinosaur animal) {
+        helper.assertTrue(
+                animal.tickCount > 1 && share(animal) > 0.9F, "its bar is at " + share(animal));
+    }
+
+    private static void assertInTime(GameTestHelper helper, int ticks) {
+        helper.assertTrue(
+                helper.getTick() <= ticks, "it took " + helper.getTick() + " ticks, not " + ticks);
+    }
+}

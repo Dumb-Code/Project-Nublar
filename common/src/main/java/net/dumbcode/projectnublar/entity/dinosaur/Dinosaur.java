@@ -471,6 +471,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final Linger linger = new Linger();
     /** Server: the food and the water that this animal could not get to ({@link #failedGoals}). It is not saved. */
     private final FailedGoals failedGoals = new FailedGoals();
+    /** Server: the little food that this animal gets where it stands on grass. It is not saved. */
+    private final StandingGraze standingGraze = new StandingGraze();
     /** Server: the other young animal at whose side this one walks and lies down ({@link #companion}). */
     private final Companion companion = new Companion(this);
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
@@ -2986,6 +2988,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         HerdLeading.settleLeaderChange(this);
         // Before the brain: the walk of this tick goes to the side of the companion that it has now.
         this.companion.tick(level.getGameTime());
+        this.standingGraze.tick(level, this);
         // SmartBrainLib 2 ticks the brain after this method returns, so the steps below read last tick's brain result.
         // Stamina drains only while the animal moves under its own power: a navigation path, a wanted
         // position in the move control, herd steering or a hunter that keeps up beside its prey, and the body actually moving (playtest 2 fix P8a: a
@@ -3097,6 +3100,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
+        GrazePlant<Dinosaur> plantMeal = new GrazePlant<>();
         return List.of(
                 new FirstApplicableBehaviour<Dinosaur>(
                         // Before all others: a swimmer with no path leaves the water first, unless it swims with its herd.
@@ -3117,6 +3121,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 .startCondition(
                                         dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur))
                                 .stopIf(Dinosaur::seeksBank),
+                        // The last of the foods: the plants that a plant eater finds where they grow.
+                        plantMeal.startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                        new WalkToPlant<>(plantMeal).startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
                         // No rest and no hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.

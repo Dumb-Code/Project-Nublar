@@ -412,11 +412,11 @@ public final class MealGameTests {
 
     // Helpers.
 
-    /** Sets the morning and places an empty feeder. */
+    /** Sets the morning and places an empty feeder, on a floor with no grass to eat. */
     private static PlacedBlocks prepare(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
         HerdGameTests.removeLeftoverDinosaurs(helper);
-        PlacedBlocks blocks = new PlacedBlocks(helper).meatFeeder(FEEDER);
+        PlacedBlocks blocks = new PlacedBlocks(helper).stoneFloor().meatFeeder(FEEDER);
         feeder(helper).clearContent();
         feeder(helper).dispenseFood();
         return blocks;

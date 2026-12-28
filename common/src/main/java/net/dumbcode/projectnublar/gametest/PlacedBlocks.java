@@ -12,7 +12,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 /**
  * The food and water that a GameTest places, which it takes away again at its end. The arenas stay
@@ -110,9 +112,49 @@ final class PlacedBlocks {
         return this;
     }
 
+    /**
+     * Stone in place of the grass blocks of the whole floor, also below the walls. A plant eater
+     * finds no food on it.
+     */
+    PlacedBlocks stoneFloor() {
+        return floor(Blocks.STONE);
+    }
+
+    /** One block in place of the whole floor. */
+    PlacedBlocks floor(Block block) {
+        AABB arena = helper.getRelativeBounds();
+        int floorY = BabyGameTests.FLOOR_Y - 1;
+        return fill(
+                new BlockPos(0, floorY, 0),
+                BlockPos.containing(arena.maxX - 1, floorY, arena.maxZ - 1),
+                block);
+    }
+
+    /** A box of one block. */
+    PlacedBlocks fill(BlockPos from, BlockPos to, Block block) {
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            set(pos, block);
+        }
+        return this;
+    }
+
+    /** A box of oak leaves that stay with no log near them. */
+    PlacedBlocks leaves(BlockPos from, BlockPos to) {
+        BlockState leaves =
+                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            set(pos, leaves);
+        }
+        return this;
+    }
+
     private void set(BlockPos pos, Block block) {
+        set(pos, block.defaultBlockState());
+    }
+
+    private void set(BlockPos pos, BlockState state) {
         before.putIfAbsent(pos.immutable(), helper.getBlockState(pos));
-        helper.setBlock(pos, block);
+        helper.setBlock(pos, state);
     }
 
     /** Puts back what was there. Again it does nothing. */

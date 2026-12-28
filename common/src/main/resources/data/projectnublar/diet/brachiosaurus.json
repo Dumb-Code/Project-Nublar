@@ -2,6 +2,20 @@
   "valid_food_items": {
     "item.minecraft.wheat": 10.0,
     "item.minecraft.apple": 10.0
+    },
+  "food_blocks": [
+    {
+      "_basis": "F1.15, start values for the playtest. It browses high leaves (feature specs). points: of a bar of 160. reach_blocks: above the feet of an adult.",
+      "tag": "projectnublar:diet/brachiosaurus",
+      "points": 6.0,
+      "reach_blocks": [2.0, 11.0]
+    },
+    {
+      "_basis": "F1.15, start values for the playtest. Where no tree is near it eats low plants (lead, 2026-12-26). points: less than for leaves. reach_blocks: from the ground, as the other plant eaters.",
+      "tag": "projectnublar:diet/triceratops",
+      "points": 3.0,
+      "reach_blocks": [0.0, 1.5],
+      "after_empty_scans": 5
     }
-
+  ]
 }

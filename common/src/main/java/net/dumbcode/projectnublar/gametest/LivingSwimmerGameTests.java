@@ -30,6 +30,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -297,10 +298,12 @@ public final class LivingSwimmerGameTests {
         restsAndCrosses(helper, 0.3F, 0.5);
     }
 
-    /** The food lies behind a pond that goes from wall to wall. */
+    /** The food lies behind a pond that goes from wall to wall. No grass grows before it. */
     private static void restsAndCrosses(GameTestHelper helper, float hunger, double stamina) {
         LandPathGameTests.setMorning(helper);
         SwimLake lake = SwimLake.pit(helper, 9, POND_LAST, 1, 22, DEEP);
+        lake.fill(
+                new BlockPos(0, FLOOR_Y - 1, 0), new BlockPos(7, FLOOR_Y - 1, 23), Blocks.STONE);
         Dinosaur animal = onLand(helper, new BlockPos(4, FLOOR_Y, MIDDLE));
         ItemEntity food = placeFood(helper, new Vec3(19.5, FLOOR_Y + 0.1, MIDDLE + 0.5));
         helper.startSequence()
