@@ -366,7 +366,8 @@ final class CubeMesh {
                 }
             }
             int faces = this.flatAxes.size() - firstFace;
-            boolean isClosed = faces == SIDES && known.size() == CUBE_CORNERS && flat == 0 && isOutward;
+            boolean isClosed =
+                    faces == SIDES && known.size() == CUBE_CORNERS && flat == 0 && isOutward;
             for (int i = 0; i < faces; i++) {
                 this.closedCubes.add(isClosed ? firstFace : OPEN);
             }

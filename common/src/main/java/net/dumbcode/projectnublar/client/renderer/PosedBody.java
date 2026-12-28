@@ -361,7 +361,8 @@ final class PosedBody implements BoneSnapshots {
     }
 
     /** Returns the pose that a bone has in this frame, or null while nothing moved it. */
-    @Nullable BoneSnapshot moved(GeoBone bone) {
+    @Nullable
+    BoneSnapshot moved(GeoBone bone) {
         int place = this.bones.placeOf(bone.name());
         return this.isMoved[place] ? this.snapshots.get(place).get() : null;
     }
@@ -397,9 +398,7 @@ final class PosedBody implements BoneSnapshots {
         for (int bone = 0; bone < this.places.length; bone++) {
             if (this.isDrawn[bone]
                     && (mask == null || mask.draws(this.bones.all().get(bone).name()))) {
-                this.bones
-                        .meshOf(bone)
-                        .write(this.places[bone], buffer, light, overlay, colour);
+                this.bones.meshOf(bone).write(this.places[bone], buffer, light, overlay, colour);
             }
         }
     }

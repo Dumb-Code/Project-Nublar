@@ -272,8 +272,7 @@ public final class SkinBaker {
         if (job.room() != BakeCache.Room.PREVIEW) {
             this.holes.put(
                     this.slots.name(job.slot().index()),
-                    new SkinHoles(
-                            Occupancy.ofClear(picture.argb, picture.width, picture.height)));
+                    new SkinHoles(Occupancy.ofClear(picture.argb, picture.width, picture.height)));
         }
         this.bakesMade++;
         if (job.room() == BakeCache.Room.PREVIEW && preview != null) {

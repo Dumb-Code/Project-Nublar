@@ -579,7 +579,8 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 int walked = this.context.computeOnClient(_ -> walkers(starts));
                 require(walked >= fewestWalkers, "Only " + walked + " of " + animals + " walked");
                 if (recorder != null) {
-                    try (Restore _ = recorder.start(body.name().toLowerCase(Locale.ROOT) + "_walk")) {
+                    try (Restore _ =
+                            recorder.start(body.name().toLowerCase(Locale.ROOT) + "_walk")) {
                         frames.moving(
                                 name + ", recorded",
                                 (_, count) -> count >= WALK_FRAMES,

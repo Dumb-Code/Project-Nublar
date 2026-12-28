@@ -497,11 +497,12 @@ class MaskedPassTest {
         List<Animal> herd = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
             float turn = i / 100F;
-            herd.add(new Animal(
-                    model,
-                    meshes,
-                    bones,
-                    snapshots -> snapshots.ifPresent("neck1", bone -> bone.setRotX(turn))));
+            herd.add(
+                    new Animal(
+                            model,
+                            meshes,
+                            bones,
+                            snapshots -> snapshots.ifPresent("neck1", bone -> bone.setRotX(turn))));
         }
         List<List<Vertex>> wanted = herd.stream().map(Animal::body).toList();
         assertNotEquals(wanted.get(1), wanted.get(2));
@@ -565,7 +566,9 @@ class MaskedPassTest {
                 all.subList(0, VERTICES_PER_CUBE),
                 withHole.subList(0, VERTICES_PER_CUBE),
                 "the box with the hole");
-        assertTrue(withHole.size() > solid && withHole.size() < all.size(), "the other boxes are solid");
+        assertTrue(
+                withHole.size() > solid && withHole.size() < all.size(),
+                "the other boxes are solid");
 
         int[] nothing = new int[SKIN * SKIN];
         animal.solid = animal.bones.solidSides(Occupancy.ofClear(nothing, SKIN, SKIN));
