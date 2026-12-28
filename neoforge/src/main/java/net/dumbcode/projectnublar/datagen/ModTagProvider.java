@@ -290,7 +290,8 @@ public class ModTagProvider {
     /**
      * The entity type tags: the vanilla animals that give an embryo, the base species that take no
      * jump from a donor, the donors whose genes are rolled at hatch, the donors whose DNA counts
-     * for less in the genome risk, and the animals that push a parked truck.
+     * for less in the genome risk, the animals that push a parked truck, and the entities that no
+     * mod may pick up.
      */
     public static class EntityTypeTag extends TagsProvider<EntityType<?>>{
 
@@ -307,6 +308,12 @@ public class ModTagProvider {
             populateTag(DonorEffects.LOW_RISK_DONORS, EntityTypes.CHICKEN, EntityTypes.PARROT);
             populateTag(VehicleInit.MOVES_PARKED_TRUCK, EntityInit.TYRANNOSAURUS_REX.get(),
                     EntityInit.BRACHIOSAURUS.get());
+            // One that is carried away loses its body parts or its sections.
+            for (EntityType<?> dinosaur : EntityInit.dinosaurTypes()) {
+                populateTag(Tags.EntityTypes.CAPTURING_NOT_SUPPORTED, dinosaur);
+            }
+            populateTag(Tags.EntityTypes.CAPTURING_NOT_SUPPORTED, EntityInit.DINOSAUR_PART.get(),
+                    VehicleInit.JEEP.get(), VehicleInit.TRUCK.get(), VehicleInit.SECTION.get());
         }
 
         /** Adds the entity types the suppliers give to the tag. */

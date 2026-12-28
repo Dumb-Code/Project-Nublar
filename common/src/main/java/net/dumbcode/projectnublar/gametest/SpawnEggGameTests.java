@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.registry.CreativeTabInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.ItemInit.SpawnEgg;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -40,6 +41,9 @@ import net.minecraft.world.phys.Vec3;
 public final class SpawnEggGameTests {
     private static final BlockPos MIDDLE = GrowthGameTests.MIDDLE;
     private static final BlockPos FLOOR = MIDDLE.below();
+
+    /** A female Dilophosaurus is one tenth larger than the average of its species. */
+    private static final double FEMALE_FACTOR = 1.1;
 
     /** The heights of an average adult Dilophosaurus: 3.01 blocks times 1.1 and 1.0. */
     private static final double FEMALE_DILOPHOSAURUS = 3.311;
@@ -79,10 +83,19 @@ public final class SpawnEggGameTests {
         helper.succeed();
     }
 
-    /** The boxes of a new animal are those of any adult of its species, and its ticks keep them. */
+    /**
+     * A new animal has the height and the boxes of an adult of its size, and its first tick keeps
+     * them. A female Dilophosaurus is larger than an adult that got no size from the egg.
+     */
     public static void theAdultHasItsSizeBeforeItsFirstTick(GameTestHelper helper) {
-        EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
-        Dinosaur adult = GrowthGameTests.spawn(helper, type, 1);
+        EntityType<? extends Dinosaur> type = EntityInit.DILOPHOSAURUS.get();
+        Dinosaur adult =
+                GrowthGameTests.place(
+                        helper,
+                        GrowthGameTests.create(helper, type),
+                        MIDDLE,
+                        GrowthGameTests.withSizeRoll(type, FEMALE_FACTOR),
+                        1);
         EntityDimensions body = adult.bodyBox();
         EntityDimensions walkBox = adult.getDimensions(adult.getPose());
         adult.discard();
@@ -90,10 +103,15 @@ public final class SpawnEggGameTests {
         Dinosaur animal = useOnFloor(helper, walking(helper), fresh(egg(type, SkinSets.BASE), 1));
         animal.setNoAi(true);
         helper.assertValueEqual(animal.tickCount, 0, "ticks of the new animal");
+        assertSize(helper, animal, FEMALE_FACTOR, FEMALE_DILOPHOSAURUS);
         assertBoxes(helper, animal, body, walkBox, "before the first tick");
         helper.startSequence()
                 .thenExecuteAfter(
-                        1, () -> assertBoxes(helper, animal, body, walkBox, "after the first tick"))
+                        1,
+                        () -> {
+                            assertSize(helper, animal, FEMALE_FACTOR, FEMALE_DILOPHOSAURUS);
+                            assertBoxes(helper, animal, body, walkBox, "after the first tick");
+                        })
                 .thenSucceed();
     }
 
@@ -126,7 +144,7 @@ public final class SpawnEggGameTests {
         for (String lookSet : List.of(SkinSets.BASE, "jptg")) {
             SpawnEgg egg = egg(EntityInit.DILOPHOSAURUS.get(), lookSet);
             Dinosaur female = useOnFloor(helper, walking(helper), fresh(egg, 1));
-            assertSize(helper, female, 1.1, FEMALE_DILOPHOSAURUS);
+            assertSize(helper, female, FEMALE_FACTOR, FEMALE_DILOPHOSAURUS);
             female.discard();
             Dinosaur male = useOnFloor(helper, sneaking(helper), fresh(egg, 1));
             assertSize(helper, male, 1.0, MALE_DILOPHOSAURUS);
@@ -246,7 +264,8 @@ public final class SpawnEggGameTests {
                             List<Dinosaur> animals = animals(helper);
                             helper.assertValueEqual(animals.size(), 1, "dispensed animals");
                             Dinosaur animal = animals.getFirst();
-                            assertAnimal(helper, animal, egg, Gender.FEMALE, 1);
+                            // It has ticked, and a new day takes a step from its bars.
+                            assertKind(helper, animal, egg, Gender.FEMALE, 1);
                             assertRest(helper, dispenser.getItem(0), egg, 1);
                             animal.discard();
                         })
@@ -440,7 +459,23 @@ public final class SpawnEggGameTests {
 
     // The checks.
 
+    /** Checks an animal before its first tick: what it is, and that it has all of its bars. */
     private static void assertAnimal(
+            GameTestHelper helper, Dinosaur animal, SpawnEgg egg, Gender sex, double fraction) {
+        assertKind(helper, animal, egg, sex, fraction);
+        String who = " of the animal from " + egg.species() + " '" + egg.lookSet() + "'";
+        helper.assertValueEqual(animal.getHealth(), animal.getMaxHealth(), "health" + who);
+        helper.assertValueEqual(
+                DinoNeedsUtils.getCurrentHunger(animal),
+                DinoNeedsUtils.getMaxHunger(animal),
+                "food bar" + who);
+        helper.assertValueEqual(
+                DinoNeedsUtils.getCurrentThirst(animal),
+                DinoNeedsUtils.getMaxThirst(animal),
+                "water bar" + who);
+    }
+
+    private static void assertKind(
             GameTestHelper helper, Dinosaur animal, SpawnEgg egg, Gender sex, double fraction) {
         String who = " of the animal from " + egg.species() + " '" + egg.lookSet() + "'";
         helper.assertValueEqual(EntityType.getKey(animal.getType()), egg.species(), "type" + who);

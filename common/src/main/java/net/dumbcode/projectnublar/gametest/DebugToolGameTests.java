@@ -1619,8 +1619,7 @@ public final class DebugToolGameTests {
     }
 
     /** A server player with a game mode, permissions and a connection that keeps its packets. */
-    private static ServerPlayer player(
-            GameTestHelper helper, GameType mode, PermissionSet permissions) {
+    static ServerPlayer player(GameTestHelper helper, GameType mode, PermissionSet permissions) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player =
                 new ServerPlayer(
@@ -1647,7 +1646,7 @@ public final class DebugToolGameTests {
      * Logs a player in, so that a broadcast would reach it. On Fabric only: NeoForge asks for a
      * channel set-up of its own before a mock player can join, and its list of players is fixed.
      */
-    private static void placeOnline(PlayerList online, ServerPlayer player) {
+    static void placeOnline(PlayerList online, ServerPlayer player) {
         if (!"Fabric".equals(Services.PLATFORM.getPlatformName())) {
             return;
         }
@@ -1657,7 +1656,7 @@ public final class DebugToolGameTests {
                 CommonListenerCookie.createInitial(player.getGameProfile(), false));
     }
 
-    private static void leave(PlayerList online, ServerPlayer player) {
+    static void leave(PlayerList online, ServerPlayer player) {
         if (online.getPlayers().contains(player)) {
             online.remove(player);
         }
@@ -1668,7 +1667,7 @@ public final class DebugToolGameTests {
     }
 
     /** The messages that a player got: above the hotbar, or in chat. */
-    private static List<Component> messages(ServerPlayer player, boolean overlay) {
+    static List<Component> messages(ServerPlayer player, boolean overlay) {
         List<Component> messages = new ArrayList<>();
         for (Packet<?> packet : sent(player)) {
             if (packet instanceof ClientboundSystemChatPacket chat && chat.overlay() == overlay) {
@@ -1790,7 +1789,7 @@ public final class DebugToolGameTests {
     }
 
     /** Keeps the packets to its player instead of sending them. */
-    private static final class KeepingListener extends ServerGamePacketListenerImpl {
+    static final class KeepingListener extends ServerGamePacketListenerImpl {
         private final List<Packet<?>> sent = new ArrayList<>();
 
         KeepingListener(ServerPlayer player) {

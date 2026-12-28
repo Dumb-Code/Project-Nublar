@@ -41,7 +41,6 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
-import net.dumbcode.projectnublar.entity.DeathMessageHandler;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
@@ -3755,10 +3754,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     // The dying animal stays in the world for its death clip (tickDeath), so it leaves the group here at once.
-    // The death message is sent here on both loaders (1.20.1 sent it from a Forge LivingDeathEvent listener).
+    // Vanilla sends the death message, to the owner only and under the game rule show_death_messages.
     @Override
     public void die(DamageSource source) {
-        DeathMessageHandler.onLivingDeath(this, source);
         GroupManager.leave(this);
         this.withdrawPathRequest();
         if (!this.dead) {
@@ -3821,7 +3819,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * Server: gives an animal of a spawn egg of the mod a genome of its own, with the look and the
      * sex that the egg holds now: an average adult, or a hatchling when the egg was used on an
      * adult. Vanilla calls this after {@link #finalizeSpawn} and before it loads the entity data of
-     * the stack, so data on the stack wins.
+     * the stack, so that data wins, except for {@code Age}: the birth stamp that the animal gets here
+     * decides its age ({@link GrowthPass#save}).
      */
     @Override
     protected void applyImplicitComponents(DataComponentGetter components) {

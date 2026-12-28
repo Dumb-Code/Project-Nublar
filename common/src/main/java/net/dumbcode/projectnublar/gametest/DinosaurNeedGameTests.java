@@ -158,7 +158,7 @@ public final class DinosaurNeedGameTests {
     /**
      * A dinosaur that dies of thirst and of hunger in the same tick dies once (the lead's
      * decision D466): after a death from a need, no further need tick, new-day step or schedule
-     * entry runs on it, so {@code die} runs once and sends one death message. Two Velociraptors
+     * entry runs on it, so {@code die} runs once and an owner gets one message. Two Velociraptors
      * load on the morning of day 3 from data saved the day before, with the day before's hunger
      * and thirst times ({@link #YESTERDAYS_TIMES}), as a chunk loads them:
      * <ul>

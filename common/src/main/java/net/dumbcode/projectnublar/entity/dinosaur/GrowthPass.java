@@ -488,7 +488,9 @@ public final class GrowthPass {
      * Puts the growth into the animal's save container. An animal whose stamp only comes from the
      * rule for an animal with none ({@link #firstSize}) and that has not ticked saves no stamp and
      * no height: vanilla saves a new animal, puts the data of its spawn egg over that and loads it
-     * again, and {@code {Age:-1}} on the egg must then give a hatchling.
+     * again, and {@code {Age:-1}} on an egg with no {@code SPAWN_EGG} component must then give a
+     * hatchling. An egg with that component has given the animal its birth stamp by then, and the
+     * stamp wins over {@code Age} ({@link Dinosaur#applyImplicitComponents}).
      */
     static void save(Dinosaur animal) {
         State state = animal.growth();
