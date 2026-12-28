@@ -89,6 +89,10 @@ import org.joml.Vector3f;
 /** Server GameTests for an incubated egg from the player's hand to the hatch ledger. */
 public final class PlacedEggGameTests {
     private static final BlockPos PAD = GenomeGameTests.ANIMAL_POS;
+
+    /** Where the hatchling of an egg on {@link #PAD} crawls to: its top points to the north. */
+    private static final BlockPos EXIT = PAD.north();
+
     private static final long HATCH_TICKS = 1_200L;
     private static final int RETRY_TICKS = 100;
 
@@ -306,12 +310,10 @@ public final class PlacedEggGameTests {
                 });
     }
 
-    /** A fixed successful id produces exactly the expected baby at the egg's feet. */
+    /** A fixed successful id produces exactly the expected baby at the feet of a standing egg. */
     public static void aPinnedEggGivesOneBabyWithItsPinnedUuidAndNoEgg(GameTestHelper helper) {
         UUID id = new UUID(0L, 1L);
-        ServerLevel level = helper.getLevel();
-        PlacedEggEntity egg =
-                PlacedEggEntity.place(level, position(helper), editedEgg(), id).orElseThrow();
+        PlacedEggEntity egg = standAt(helper, editedEgg(), position(helper), 0, id);
         helper.assertValueEqual(egg.getUUID(), id, "given egg id");
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "pinned hatch");
         Dinosaur baby = onlyBaby(helper, egg);
@@ -356,17 +358,17 @@ public final class PlacedEggGameTests {
     public static void aBlockedEggStaysAndHatchesOneHundredTicksAfterTheSpaceClearsNotAtNinetyNine(
             GameTestHelper helper) {
         PlacedEggEntity egg = dueAt(helper, sureEgg(helper), helper.getLevel().getGameTime());
-        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(EXIT, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
         assertWaiting(helper, egg);
-        helper.setBlock(PAD, Blocks.AIR);
+        helper.setBlock(EXIT, Blocks.AIR);
         waitForRetry(helper, egg);
     }
 
     /** The action bar reaches the edge of the eight-block sphere and stops there. */
     public static void theNoRoomLineReachesAPlayerAtSevenBlocksAndNotAtNine(GameTestHelper helper) {
         PlacedEggEntity egg = sureEgg(helper);
-        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(EXIT, Blocks.STONE);
         ServerPlayer near = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
         ServerPlayer edge = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
         ServerPlayer far = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
@@ -392,7 +394,7 @@ public final class PlacedEggGameTests {
     public static void aBlockedEggSendsTheLineAtEachTryAndNoneAfterTheHatch(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PlacedEggEntity egg = dueAt(helper, sureEgg(helper), level.getGameTime());
-        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(EXIT, Blocks.STONE);
         ServerPlayer listener = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
         level.players().add(listener);
         try {
@@ -413,7 +415,7 @@ public final class PlacedEggGameTests {
         helper.getLevel().players().remove(listener);
         assertWaiting(helper, egg);
         assertNoRoomLines(helper, listener, 2);
-        helper.setBlock(PAD, Blocks.AIR);
+        helper.setBlock(EXIT, Blocks.AIR);
         helper.getLevel().players().add(listener);
     }
 
@@ -454,10 +456,10 @@ public final class PlacedEggGameTests {
         failed.discard();
 
         PlacedEggEntity egg = withSink(helper, sureEgg(helper), sink);
-        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(EXIT, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, "blocked egg");
         helper.assertTrue(sink.traces.isEmpty(), "blocked egg emitted a trace");
-        helper.setBlock(PAD, Blocks.AIR);
+        helper.setBlock(EXIT, Blocks.AIR);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "successful retry");
         assertIgnored(helper, egg);
         Dinosaur baby = onlyBaby(helper, egg);
@@ -508,12 +510,13 @@ public final class PlacedEggGameTests {
 
     /**
      * A Brachiosaurus hatchling is 0.99 blocks high (8 % of 12.43), 0.91 to 1.07 with its rolled
-     * size. A closed trapdoor at the top of the egg's own block leaves 0.81: room for the egg (0.8)
-     * and not for the young. Under a roof of 1.5 blocks it hatches.
+     * size. A closed trapdoor at the top of the block of a standing egg leaves 0.81: room for the
+     * egg (0.8) and not for the young. Under a roof of 1.5 blocks it hatches.
      */
     public static void aBrachiosaurusEggNeedsItsRealHatchlingBox(GameTestHelper helper) {
         ItemStack stack = eggOf(DefaultBase.cleanGenome(EntityInit.BRACHIOSAURUS.get()));
-        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, stack, true);
+        UUID winner = EggTestSupport.idWithOutcome(helper.getLevel(), stack, true);
+        PlacedEggEntity egg = standAt(helper, stack, position(helper), 0, winner);
         helper.setBlock(
                 PAD,
                 Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP));
@@ -604,7 +607,9 @@ public final class PlacedEggGameTests {
         Vec3 destination = egg.position();
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "border hatch");
         assertIgnored(helper, egg);
-        helper.assertValueEqual(onlyBaby(helper, egg).position(), destination, "baby position");
+        Vec3 way = onlyBaby(helper, egg).position().subtract(destination);
+        GenomeGameTests.assertNear(helper, way.x, 0, "way of the baby to the side");
+        helper.assertTrue(way.z < 0 && way.z > -1 && way.y == 0, "way of the baby " + way);
         helper.succeed();
     }
 
@@ -616,7 +621,7 @@ public final class PlacedEggGameTests {
             GameTestHelper helper) {
         UUID drive = UUID.randomUUID();
         PlacedEggEntity egg = load(helper, oldSave(helper, trackedEgg(drive), false));
-        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(EXIT, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.FAILED, "failed hatch");
         assertLiesStill(helper, egg);
         assertIgnored(helper, egg);
@@ -1533,7 +1538,7 @@ public final class PlacedEggGameTests {
         return PlacedEggEntity.place(helper.getLevel(), place, editedEgg()).orElseThrow();
     }
 
-    /** Until a lying egg has an opening of its own, it opens as a standing one does. */
+    /** After its tip a lying egg gives one animal with the edits of its genome. */
     public static void aLyingEggStillHatchesOneBaby(GameTestHelper helper) {
         PlacedEggEntity egg = sureEgg(helper);
         helper.assertTrue(egg.isLying(), "the egg stands");
@@ -1558,8 +1563,12 @@ public final class PlacedEggGameTests {
 
     private static PlacedEggEntity standAt(
             GameTestHelper helper, ItemStack stack, Vec3 place, float yaw) {
-        return PlacedEggEntity.place(
-                        helper.getLevel(), place, stack, UUID.randomUUID(), yaw, null, true)
+        return standAt(helper, stack, place, yaw, UUID.randomUUID());
+    }
+
+    private static PlacedEggEntity standAt(
+            GameTestHelper helper, ItemStack stack, Vec3 place, float yaw, UUID id) {
+        return PlacedEggEntity.place(helper.getLevel(), place, stack, id, yaw, null, true)
                 .orElseThrow();
     }
 

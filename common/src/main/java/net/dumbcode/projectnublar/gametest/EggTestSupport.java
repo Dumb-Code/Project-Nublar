@@ -4,8 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEgg;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
@@ -45,6 +47,20 @@ public final class EggTestSupport {
      * @throws IllegalStateException on an invalid egg, or a species that never gives that roll
      */
     public static UUID idWithOutcome(ServerLevel level, ItemStack stack, boolean hatches) {
+        return findId(level, stack, hatches, _ -> true);
+    }
+
+    /**
+     * Returns such an id of an egg that hatches and that opens this way when it lies.
+     *
+     * @throws IllegalStateException on an invalid egg, or a species that never hatches
+     */
+    public static UUID idWithOpening(ServerLevel level, ItemStack stack, LyingEgg.Opening way) {
+        return findId(level, stack, true, id -> LyingEgg.opening(id) == way);
+    }
+
+    private static UUID findId(
+            ServerLevel level, ItemStack stack, boolean hatches, Predicate<UUID> wanted) {
         var genome =
                 EggHatch.validGenome(stack)
                         .orElseThrow(() -> new IllegalStateException("Invalid egg " + stack));
@@ -61,6 +77,7 @@ public final class EggTestSupport {
         for (int n = 0; ; n++) {
             UUID id = UUID.nameUUIDFromBytes(("sure-egg-" + n).getBytes(StandardCharsets.UTF_8));
             if (EggHatch.hatches(id, rate) == hatches
+                    && wanted.test(id)
                     && level.getEntity(id) == null
                     && level.getEntity(EggHatch.babyId(id)) == null) {
                 return id;
@@ -152,13 +169,14 @@ public final class EggTestSupport {
     }
 
     /**
-     * Uses one egg of the stack as a player does and finishes its hatch on the server thread. The
-     * egg gets the mark of a sure egg first, so no lost roll counts on its drive.
+     * Uses one egg of the stack as a player who sneaks does and finishes its hatch on the server
+     * thread. The egg stands, so its hatchling is at the place of the egg. The egg gets the mark of
+     * a sure egg first, so no lost roll counts on its drive.
      */
     static Dinosaur hatchEgg(GameTestHelper helper, ItemStack stack) {
         ItemStack egg = stack.split(1);
         egg.set(DataComponentInit.SURE_HATCH.get(), true);
-        return hatch(helper, useEgg(helper, egg));
+        return hatch(helper, standEgg(helper, egg));
     }
 
     /** Finishes the normal successful hatch of a placed egg on the server thread. */

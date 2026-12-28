@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.HealthRules;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
@@ -579,6 +580,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean startingNeedsSet;
     /** Local to this hatch. A loaded baby has no opening to finish. */
     private long eggClimbEnd;
+    /** How the lying egg of this hatch opens; null for an egg that stood. */
+    private @Nullable LyingEggOpening lyingEgg;
     /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
@@ -2409,8 +2412,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 DinoNeedsUtils.getMaxStamina(this));
     }
 
-    void beginEggClimb(long start, float yaw) {
+    void beginEggClimb(long start, float yaw, @Nullable LyingEggOpening lying) {
         this.eggClimbEnd = start + EggOpening.OPEN_TICKS;
+        this.lyingEgg = lying;
         // snapTo sets the facing, but the standing body follows the head on both sides.
         this.setYHeadRot(yaw);
         this.setYBodyRot(yaw);
@@ -2458,10 +2462,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (ticks >= EggOpening.OPEN_TICKS) {
             return null;
         }
-        var shell = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
-        EntityDimensions bounds = EggOpening.hatchlingBounds(this.drawnModel(), this.modelBounds());
-        EggOpening.BabyPose pose = EggOpening.baby(
-                ticks, shell.resolvedEggModel(), shell.eggScale(), bounds, this.scaleFactor());
+        EggOpening.BabyPose pose = this.eggClimbAt(ticks);
         // Work in the shell's frame, then leave the ordinary body turn to the renderer.
         float turn = EggShellEntity.modelTurn(this.yBodyRot);
         return new Matrix4f().rotationY(turn)
@@ -2469,6 +2470,30 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 .rotateX((float) Math.toRadians(pose.tiltDegrees()))
                 .scale(pose.scale())
                 .rotateY(-turn);
+    }
+
+    private EggOpening.BabyPose eggClimbAt(float ticks) {
+        var look = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
+        Identifier shell = look.resolvedEggModel();
+        EntityDimensions bounds = EggOpening.hatchlingBounds(this.drawnModel(), this.modelBounds());
+        return this.lyingEgg == null
+                ? EggOpening.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor())
+                : this.lyingEgg.baby(ticks, shell, look.eggScale(), bounds, this.scaleFactor());
+    }
+
+    /**
+     * Client: returns how far this hatchling walked out of its lying egg in the last tick, in
+     * blocks: the entity itself stands at the end of that way. 0 at any other time.
+     */
+    public double eggCrawlStep() {
+        if (this.lyingEgg == null || this.eggClimbTicksLeft() <= 0) {
+            return 0;
+        }
+        var look = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
+        Identifier shell = look.resolvedEggModel();
+        float ticks = eggClimbTicks(ClientClock.ticks(this.level(), 0), this.eggClimbEnd);
+        return this.lyingEgg.crawled(ticks, shell, look.eggScale())
+                - this.lyingEgg.crawled(ticks - 1, shell, look.eggScale());
     }
 
     /**

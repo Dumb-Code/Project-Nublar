@@ -1,10 +1,16 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEgg;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEggOpening;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
@@ -17,6 +23,9 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -39,6 +48,26 @@ public final class EggOpeningGameTests {
     private static final double WALK_SPEED = 1;
     private static final double PLAYER_DISTANCE = 2;
     private static final double NEIGHBOUR_BLOCKS = 0.3;
+
+    /** The block into which the hatchling crawls when the top of its egg points to the north. */
+    private static final BlockPos EXIT = GenomeGameTests.ANIMAL_POS.north();
+
+    /** The heading of the lying eggs, which a spawn packet keeps exactly, and their roll. */
+    private static final float WEST_YAW = Direction.getYRot(Direction.WEST);
+
+    private static final float ROLL_DEGREES = 130;
+
+    /** How far ahead of its lying egg a Velociraptor hatchling stands, in blocks. */
+    private static final double LEAST_WAY = 0.55;
+
+    private static final double MOST_WAY = 0.95;
+
+    private static final int ROW_BLOCKS = 4;
+
+    /** Ticks into the opening at which another player comes. */
+    private static final int LATE_TICKS = 20;
+
+    private static final int CRAWL_TICKS = EggOpening.OPEN_TICKS / 2;
 
     /** Two Incubators beside each other, clear of the pad on which the eggs stand. */
     private static final BlockPos BED = new BlockPos(5, 1, 5);
@@ -154,10 +183,10 @@ public final class EggOpeningGameTests {
         assertNoShell(helper);
 
         PlacedEggEntity blocked = EggTestSupport.placeWithOutcome(helper, egg(), true);
-        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.STONE);
+        helper.setBlock(EXIT, Blocks.STONE);
         helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
         assertNoShell(helper);
-        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.AIR);
+        helper.setBlock(EXIT, Blocks.AIR);
         helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.HATCHED, "clear hatch");
         onlyShell(helper);
         helper.succeed();
@@ -325,20 +354,231 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
+    /** One egg of each kind opens. A player who comes later gets the rest of the same motion. */
+    public static void aShellThatIsTrackedLateShowsTheSameOpening(GameTestHelper helper) {
+        List<EggShellEntity> shells = new ArrayList<>();
+        shells.add(shellOf(helper, standingEgg(helper, middle(helper))));
+        for (LyingEgg.Opening way : LyingEgg.Opening.values()) {
+            Vec3 place = middle(helper).add(0, 0, ROW_BLOCKS * shells.size());
+            shells.add(shellOf(helper, lyingEgg(helper, place, way)));
+        }
+        helper.runAfterDelay(
+                LATE_TICKS,
+                () -> {
+                    for (EggShellEntity shell : shells) {
+                        checkLateView(helper, shell);
+                    }
+                    helper.succeed();
+                });
+    }
+
+    private static void checkLateView(GameTestHelper helper, EggShellEntity shell) {
+        EggShellEntity view =
+                EntityInit.EGG_SHELL.get().create(helper.getLevel(), EntitySpawnReason.LOAD);
+        var values = shell.getEntityData().getNonDefaultValues();
+        helper.assertTrue(view != null && values != null, "no shell data to sync");
+        view.recreateFromPacket(
+                new ClientboundAddEntityPacket(
+                        shell.getId(),
+                        shell.getUUID(),
+                        shell.getX(),
+                        shell.getY(),
+                        shell.getZ(),
+                        shell.getXRot(),
+                        shell.getYRot(),
+                        shell.getType(),
+                        0,
+                        shell.getDeltaMovement(),
+                        shell.getYHeadRot()));
+        view.getEntityData().assignValues(values);
+
+        LyingEggOpening opening = shell.lyingOpening();
+        helper.assertTrue(
+                Objects.equals(view.lyingOpening(), opening),
+                "the late view opens as " + view.lyingOpening() + ", not as " + opening);
+        helper.assertValueEqual(view.startGameTime(), shell.startGameTime(), "start");
+        helper.assertValueEqual(view.getYRot(), shell.getYRot(), "heading");
+        helper.assertValueEqual(view.position(), shell.position(), "place");
+        for (int piece = 0; piece < shell.pieceCount(); piece++) {
+            helper.assertTrue(
+                    view.piecePose(piece, 0.5F).equals(shell.piecePose(piece, 0.5F), 0),
+                    "another pose of piece " + piece + " in " + opening);
+        }
+    }
+
+    /** The baby crawls out along the ground, to the side to which the top of the egg points. */
+    public static void aLyingEggHatchesOneBabyThroughItsEnd(GameTestHelper helper) {
+        checkLyingHatch(helper, LyingEgg.Opening.THROUGH_END);
+    }
+
+    /** The baby climbs over the rim, to the same side. */
+    public static void aLyingEggHatchesOneBabyOverItsRim(GameTestHelper helper) {
+        checkLyingHatch(helper, LyingEgg.Opening.OVER_RIM);
+    }
+
+    private static void checkLyingHatch(GameTestHelper helper, LyingEgg.Opening way) {
+        PlacedEggEntity egg = lyingEgg(helper, middle(helper), way);
+        Dinosaur baby = EggTestSupport.hatch(helper, egg);
+        helper.assertValueEqual(
+                helper.getEntities(EntityInit.VELOCIRAPTOR.get()).size(), 1, "hatchlings");
+        EggShellEntity shell = onlyShell(helper);
+        helper.assertValueEqual(shell.position(), egg.position(), "place of the shell");
+        helper.assertTrue(
+                new LyingEggOpening(way, ROLL_DEGREES).equals(shell.lyingOpening()),
+                "the shell opens as " + shell.lyingOpening());
+
+        Vec3 exit = baby.position();
+        Vec3 ahead = exit.subtract(egg.position());
+        GenomeGameTests.assertNear(helper, ahead.y, 0, "height of the baby above the floor");
+        GenomeGameTests.assertNear(helper, ahead.z, 0, "way of the baby to the side");
+        helper.assertTrue(-ahead.x > LEAST_WAY && -ahead.x < MOST_WAY, "way of the baby " + ahead);
+        GenomeGameTests.assertNear(helper, baby.getYRot(), WEST_YAW, "heading of the baby");
+
+        // It is drawn in the shell now, and at its own place when the egg is open.
+        Vector3f start = baby.eggClimbPose(0).getTranslation(new Vector3f());
+        helper.assertTrue(
+                Math.abs(ahead.x + start.x) < 0.2 && start.y > 0, "start of the crawl " + start);
+        helper.runAfterDelay(EggOpening.OPEN_TICKS - 1, () -> checkCrawlEnd(helper, baby, exit));
+    }
+
+    private static void checkCrawlEnd(GameTestHelper helper, Dinosaur baby, Vec3 exit) {
+        double moved = baby.position().distanceTo(exit);
+        GenomeGameTests.assertNear(helper, moved, 0, "way of the baby itself in the crawl");
+        helper.assertTrue(baby.onGround(), "the baby is in the air");
+        Vector3f left = baby.eggClimbPose(0.99F).getTranslation(new Vector3f());
+        GenomeGameTests.assertNear(helper, left.length(), 0, "rest of the crawl");
+        helper.assertTrue(baby.eggClimbPose(1) == null, "the crawl did not end");
+        helper.succeed();
+    }
+
+    /** The way hangs on the id of the egg, which is in its save. */
+    public static void theWayIsTheSameAfterAReload(GameTestHelper helper) {
+        for (LyingEgg.Opening way : LyingEgg.Opening.values()) {
+            PlacedEggEntity egg = lyingEgg(helper, middle(helper), way);
+            PlacedEggEntity loaded = reloadForHatch(helper, egg);
+            EggShellEntity shell = shellOf(helper, loaded);
+            helper.assertTrue(
+                    new LyingEggOpening(way, ROLL_DEGREES).equals(shell.lyingOpening()),
+                    "after a reload the shell opens as " + shell.lyingOpening());
+            shell.discard();
+        }
+        helper.succeed();
+    }
+
+    /** A block ahead of the egg leaves room for the egg and not for the baby's last step. */
+    public static void aBabyWithNoRoomAtItsEndPlaceWaits(GameTestHelper helper) {
+        BlockPos ahead = GenomeGameTests.ANIMAL_POS.west();
+        for (LyingEgg.Opening way : LyingEgg.Opening.values()) {
+            PlacedEggEntity egg = lyingEgg(helper, middle(helper), way);
+            helper.setBlock(ahead, Blocks.STONE);
+            helper.assertTrue(helper.getLevel().noCollision(egg), "the block cuts the egg");
+            helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, way + " blocked");
+            helper.assertTrue(egg.isAlive(), "the blocked egg is gone");
+            assertNoShell(helper);
+
+            helper.setBlock(ahead, Blocks.AIR);
+            shellOf(helper, egg).discard();
+        }
+        helper.succeed();
+    }
+
+    /** An egg that nothing touched opens upright round its baby. */
+    public static void aStandingEggOpensAsBefore(GameTestHelper helper) {
+        PlacedEggEntity egg = standingEgg(helper, middle(helper));
+        Dinosaur baby = EggTestSupport.hatch(helper, egg);
+        helper.assertValueEqual(baby.position(), egg.position(), "place of the baby");
+        EggShellEntity shell = onlyShell(helper);
+        helper.assertTrue(shell.lyingOpening() == null, "the shell lies");
+        Identifier model = Dinosaur.serverEggModel(baby.getType());
+        float turn = EggShellEntity.modelTurn(WEST_YAW);
+        for (int piece = 0; piece < shell.pieceCount(); piece++) {
+            Matrix4f expected = EggOpening.piecePose(model, piece, 0.5F, 1).rotateLocalY(turn);
+            helper.assertTrue(
+                    expected.equals(shell.piecePose(piece, 0.5F), 1.0E-6F), "pose of " + piece);
+        }
+        helper.succeed();
+    }
+
+    /** The crawl is drawn only: the baby itself stands on the ground at its end all the time. */
+    public static void aSaveInMidCrawlLoadsABabyOnTheGround(GameTestHelper helper) {
+        PlacedEggEntity egg = lyingEgg(helper, middle(helper), LyingEgg.Opening.OVER_RIM);
+        Dinosaur baby = EggTestSupport.hatch(helper, egg);
+        helper.runAfterDelay(
+                CRAWL_TICKS,
+                () -> {
+                    helper.assertTrue(baby.eggClimbPose(0) != null, "the baby is out already");
+                    var saved = DinosaurSaveGameTests.save(helper, baby);
+                    baby.discard();
+                    Entity loaded =
+                            EntityType.loadEntityRecursive(
+                                    baby.getType(),
+                                    saved,
+                                    helper.getLevel(),
+                                    EntitySpawnReason.LOAD,
+                                    entity -> entity);
+                    helper.assertTrue(
+                            loaded instanceof Dinosaur && helper.getLevel().addFreshEntity(loaded),
+                            "could not load the baby");
+                    helper.assertTrue(
+                            ((Dinosaur) loaded).eggClimbPose(0) == null, "it crawls again");
+                    helper.assertValueEqual(loaded.position(), baby.position(), "place");
+                    helper.assertTrue(loaded.onGround(), "the loaded baby is in the air");
+                    helper.assertTrue(helper.getLevel().noCollision(loaded), "it is in a block");
+                    helper.succeed();
+                });
+    }
+
+    private static Vec3 middle(GameTestHelper helper) {
+        return Vec3.atBottomCenterOf(helper.absolutePos(GenomeGameTests.ANIMAL_POS));
+    }
+
+    /** Places an egg of this way that rolled aside, with its top to the west. */
+    private static PlacedEggEntity lyingEgg(
+            GameTestHelper helper, Vec3 place, LyingEgg.Opening way) {
+        ItemStack stack = egg();
+        UUID id = EggTestSupport.idWithOpening(helper.getLevel(), stack, way);
+        PlacedEggEntity egg =
+                PlacedEggEntity.place(helper.getLevel(), place, stack, id, WEST_YAW, null)
+                        .orElseThrow();
+        return reload(helper, egg, tag -> tag.putFloat("roll", ROLL_DEGREES));
+    }
+
+    private static PlacedEggEntity standingEgg(GameTestHelper helper, Vec3 place) {
+        ItemStack stack = egg();
+        UUID id = EggTestSupport.idWithOutcome(helper.getLevel(), stack, true);
+        return PlacedEggEntity.place(helper.getLevel(), place, stack, id, WEST_YAW, null, true)
+                .orElseThrow();
+    }
+
+    /** Hatches the egg and returns its shell, which is at its place. */
+    private static EggShellEntity shellOf(GameTestHelper helper, PlacedEggEntity egg) {
+        EggTestSupport.hatch(helper, egg);
+        for (EggShellEntity shell : helper.getEntities(EntityInit.EGG_SHELL.get())) {
+            if (shell.position().equals(egg.position())) {
+                return shell;
+            }
+        }
+        throw new IllegalStateException("No shell at " + egg.position());
+    }
+
     private static PlacedEggEntity reloadForHatch(GameTestHelper helper, PlacedEggEntity placed) {
+        // sureEgg may replace the egg. The save must hold a winner, with the player's rotation.
+        return reload(helper, EggTestSupport.sureEgg(placed), _ -> {});
+    }
+
+    private static PlacedEggEntity reload(
+            GameTestHelper helper, PlacedEggEntity placed, Consumer<CompoundTag> change) {
         var level = helper.getLevel();
         var output =
                 TagValueOutput.createWithContext(
                         ProblemReporter.DISCARDING, level.registryAccess());
-        // sureEgg may replace the egg. The save must hold a winner, with the player's rotation.
-        PlacedEggEntity winning = EggTestSupport.sureEgg(placed);
-        winning.saveWithoutId(output);
-        winning.discard();
+        placed.saveWithoutId(output);
+        placed.discard();
+        CompoundTag tag = output.buildResult();
+        change.accept(tag);
         PlacedEggEntity loaded = EntityInit.PLACED_EGG.get().create(level, EntitySpawnReason.LOAD);
         helper.assertTrue(loaded != null, "could not create the saved egg");
-        loaded.load(
-                TagValueInput.create(
-                        ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
         helper.assertTrue(level.addFreshEntity(loaded), "could not reload the placed egg");
         return loaded;
     }

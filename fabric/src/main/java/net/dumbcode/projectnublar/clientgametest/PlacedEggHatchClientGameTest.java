@@ -63,15 +63,15 @@ import org.lwjgl.glfw.GLFW;
  * <ul>
  *   <li>{@code f19_p09_before}: 57 seconds after the right-click, one whole Triceratops egg on its
  *       side, with many cracks, alone on the floor.
- *   <li>{@code f19_p09_after}: one baby Triceratops on the same place, with no egg and no shell.
+ *   <li>{@code f19_p09_after}: one baby Triceratops close to that place, with no egg and no shell.
  *   <li>{@code f19_p10_push}: an adult Gallimimus from the side, its body against a small egg that
  *       lies on the floor.
  *   <li>{@code f19_p11_item_survival} and {@code f19_p11_item_creative}: the egg item lies on the
  *       floor where the egg stood, and no egg model stands there.
  *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg. The
  *       shell comes from a world from before F1.15.
- *   <li>{@code f19_p14_no_room}: a whole egg under a stone block, with the line "The egg has no
- *       room to hatch" above the hotbar.
+ *   <li>{@code f19_p14_no_room}: a whole egg that stands under a stone block, with the line "The
+ *       egg has no room to hatch" above the hotbar.
  *   <li>{@code f19_p14_after}: one baby Brachiosaurus on that place, with no stone block and no
  *       whole egg.
  * </ul>
@@ -90,7 +90,9 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
     /** The ticks that a packet or a finished wait can add to a read game time. */
     private static final int LATE_TICKS = 2;
 
-    private static final double MAX_HATCH_OFFSET_BLOCKS = 0.5;
+    /** The hatchling of a lying egg crawls out to its place. */
+    private static final double MAX_HATCH_OFFSET_BLOCKS = 1;
+
     private static final double SPEED_PERCENT = 30;
 
     /** Makes each Brachiosaurus hatchling higher than one block. */
@@ -135,7 +137,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         }
     }
 
-    /** P9: a right-click places the egg, and 1,200 ticks later a wild baby stands in its place. */
+    /** P9: a right-click places the egg, and 1,200 ticks later a wild baby stands beside it. */
     private static void hatchAfterSixtySeconds(EggScene scene) {
         Egg egg =
                 scene.sure(
@@ -195,7 +197,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.faces(List.of(egg)).getFirst().requireSprites(sprites);
     }
 
-    /** Requires one wild baby of the species at the egg's place and no egg. */
+    /** Requires one wild baby of the species close to the egg's place and no egg. */
     private static void checkHatch(ServerLevel level, Egg egg, UUID baby) {
         Dinosaur animal = EggScene.dinosaur(level, baby);
         require(
@@ -458,10 +460,8 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         genome.setGeneValue(GeneInit.SIZE.get(), SIZE_PERCENT);
         ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
         genome.saveTo(stack);
-        UUID placed =
-                scene.onServer(
-                        level -> PlacedEggEntity.place(level, SPOT, stack).orElseThrow().getUUID());
-        Egg egg = scene.sure(scene.await(placed, Species.BRACHIOSAURUS));
+        // The hatchling of a standing egg stays under the block.
+        Egg egg = scene.place(Species.BRACHIOSAURUS, stack, SPOT);
         BlockPos roof = FLOOR.above(2);
         scene.onServer(level -> level.setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState()));
         scene.input.gameMode(GameType.CREATIVE);

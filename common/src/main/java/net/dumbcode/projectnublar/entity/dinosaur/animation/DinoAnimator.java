@@ -342,7 +342,8 @@ public final class DinoAnimator {
         clips.followScale(this.dinosaur.scaleFactor());
         double dx = this.dinosaur.getX() - this.dinosaur.xo;
         double dz = this.dinosaur.getZ() - this.dinosaur.zo;
-        double groundSpeed = Math.sqrt(dx * dx + dz * dz);
+        // A hatchling that crawls out of a lying egg is only drawn on its way: the entity stands.
+        double groundSpeed = Math.sqrt(dx * dx + dz * dz) + this.dinosaur.eggCrawlStep();
         double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         if (floats()) {
             this.gait.swimTick(groundSpeed, attribute, clips.walkClip(), clips.runClip());

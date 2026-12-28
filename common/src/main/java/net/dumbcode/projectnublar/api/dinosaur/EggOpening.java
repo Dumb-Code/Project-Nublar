@@ -32,10 +32,13 @@ public final class EggOpening {
     public static final int LIFE_TICKS = 160;
 
     private static final int TICKS_PER_SECOND = 20;
-    private static final int UNITS = 16;
+
+    /** The pixels of a model in one block. */
+    static final int UNITS = 16;
+
     private static final double CAP_LIFTED = 1.02;
     private static final double PEEK_START = 1.23;
-    private static final double MAX_START_SCALE = 0.5;
+    static final double MAX_START_SCALE = 0.5;
     // Leave most of the free space above the horns while the cap turns.
     private static final double SPACE_BELOW_FEET = 0.125;
     private static final Identifier MALE_REX = Constants.modLoc("tyrannosaurus_rex_male");
@@ -45,7 +48,7 @@ public final class EggOpening {
     private static final double IMPACT = 1.85;
     private static final double CAP_TWIST = 0.28;
     private static final double CAP_SLIP = 1.93;
-    private static final BabyPose STANDING = new BabyPose(1, 0, 0, 0);
+    static final BabyPose STANDING = new BabyPose(1, 0, 0, 0);
 
     // Same order as PIECES in build_egg_assets.py. Distances here are in egg radii.
     private static final List<Fragment> FRAGMENTS =
@@ -98,7 +101,12 @@ public final class EggOpening {
         return (float) (2 * shell(eggModel).radius() * scale / UNITS);
     }
 
-    private static Shell shell(Identifier eggModel) {
+    /**
+     * Returns the measured shell and its pieces.
+     *
+     * @throws IllegalArgumentException if the model is unknown
+     */
+    static Shell shell(Identifier eggModel) {
         Shell shell = Shapes.MODELS.get(eggModel);
         if (shell == null) {
             throw new IllegalArgumentException("Unknown egg model " + eggModel);
@@ -242,18 +250,24 @@ public final class EggOpening {
         return new Matrix4f().rotationZYX((float) roll, (float) twist, (float) tilt);
     }
 
-    private static double seconds(float ticks) {
+    /**
+     * Returns the time in seconds, from 0 to the end of the opening.
+     *
+     * @throws IllegalArgumentException if the ticks are not finite
+     */
+    static double seconds(float ticks) {
         if (!Float.isFinite(ticks)) {
             throw new IllegalArgumentException("Invalid opening tick " + ticks);
         }
         return Math.clamp((double) ticks, 0, OPEN_TICKS) / TICKS_PER_SECOND;
     }
 
-    private static double mix(double start, double end, double fraction) {
+    static double mix(double start, double end, double fraction) {
         return start + (end - start) * fraction;
     }
 
-    private static double ramp(double time, double start, double end) {
+    /** Returns a smooth rise from 0 at the start to 1 at the end. */
+    static double ramp(double time, double start, double end) {
         double t = Math.clamp((time - start) / (end - start), 0, 1);
         return t * t * (3 - 2 * t);
     }
@@ -276,14 +290,18 @@ public final class EggOpening {
         return 1 - 0.061 * pulse(u, 0, 0.084, 0.176) - 0.017 * pulse(u, 0.176, 0.227, 0.287);
     }
 
-    private static double rock(double time) {
-        double push =
-                0.8 * pulse(time, 0.01, 0.24, 0.46)
-                        + pulse(time, 0.64, 0.91, 1.2)
-                        + 0.68 * pulse(time, 1.39, 1.59, 1.87)
-                        + 0.48 * pulse(time, 2.03, 2.22, 2.52);
+    /** Returns how hard the baby pushes, from 0 to 1, over its four pushes. */
+    static double push(double time) {
+        return 0.8 * pulse(time, 0.01, 0.24, 0.46)
+                + pulse(time, 0.64, 0.91, 1.2)
+                + 0.68 * pulse(time, 1.39, 1.59, 1.87)
+                + 0.48 * pulse(time, 2.03, 2.22, 2.52);
+    }
+
+    /** Returns the angle in radians by which the pushes rock the shell. */
+    static double rock(double time) {
         double knock =
-                3.4 * push
+                3.4 * push(time)
                         - 1.25 * pulse(time, 0.35, 0.51, 0.61)
                         - 0.94 * pulse(time, 1.19, 1.29, 1.4);
         return Math.toRadians(knock) * (1 - ramp(time, 1, 2.1));
@@ -346,12 +364,7 @@ public final class EggOpening {
             EntityDimensions model,
             float hatchlingScale) {
         double time = seconds(ticks);
-        if (!(eggScale > 0) || !Float.isFinite(eggScale)) {
-            throw new IllegalArgumentException("Invalid egg scale " + eggScale);
-        }
-        if (!(hatchlingScale > 0) || !Float.isFinite(hatchlingScale)) {
-            throw new IllegalArgumentException("Invalid hatchling scale " + hatchlingScale);
-        }
+        requireScales(eggScale, hatchlingScale);
         double width = width(eggModel, eggScale);
         double height = height(eggModel, eggScale);
         double babyHeight = model.height() * hatchlingScale;
@@ -359,6 +372,20 @@ public final class EggOpening {
         double start = Math.min(MAX_START_SCALE, fit);
         double feet = (height - babyHeight * start) * SPACE_BELOW_FEET;
         return climb(time, start, feet, ramp(time, CAP_LIFTED, PEEK_START), eggScale);
+    }
+
+    /**
+     * Checks the scales of a shell and its hatchling.
+     *
+     * @throws IllegalArgumentException if one is not finite and above 0
+     */
+    static void requireScales(float eggScale, float hatchlingScale) {
+        if (!(eggScale > 0) || !Float.isFinite(eggScale)) {
+            throw new IllegalArgumentException("Invalid egg scale " + eggScale);
+        }
+        if (!(hatchlingScale > 0) || !Float.isFinite(hatchlingScale)) {
+            throw new IllegalArgumentException("Invalid hatchling scale " + hatchlingScale);
+        }
     }
 
     private static BabyPose climb(
@@ -407,8 +434,8 @@ public final class EggOpening {
         }
     }
 
-    private record Shell(
-            Mesh whole, List<Mesh> pieces, Mesh cap, double radius, List<Point> contacts) {
+    /** The meshes of a shell. Its cap is the first pieces together. Lengths are in pixels. */
+    record Shell(Mesh whole, List<Mesh> pieces, Mesh cap, double radius, List<Point> contacts) {
         static Shell read(Identifier model) {
             int count = pieceCount(model);
             List<Mesh> pieces = new ArrayList<>(count);
@@ -436,7 +463,9 @@ public final class EggOpening {
         }
     }
 
-    private record Point(double x, double y, double z) {
+    /** A point in pixels from the bottom centre of the upright shell. */
+    record Point(double x, double y, double z) {
+        /** Returns where the pose, whose offset is in blocks, takes this point. */
         Point moved(Matrix4f pose) {
             return new Point(
                     pose.m00() * x + pose.m10() * y + pose.m20() * z + UNITS * pose.m30(),
@@ -445,7 +474,8 @@ public final class EggOpening {
         }
     }
 
-    private record Mesh(List<Point> points, Point center, double halfHeight, double radius) {
+    /** The corners of a piece in pixels, with the middle about which it turns. */
+    record Mesh(List<Point> points, Point center, double halfHeight, double radius) {
         // The outer stage two layer expands each side of the base boxes by 0.02 units.
         private static final double CRACK_OFFSET = 0.02;
 
@@ -505,6 +535,7 @@ public final class EggOpening {
                     (right - left) / 2 - CRACK_OFFSET);
         }
 
+        /** Returns how high the middle is when the mesh rests on the ground in this rotation. */
         double restHeight(Matrix4f rotation) {
             double low = Double.POSITIVE_INFINITY;
             for (int i = 0; i < points.size(); i++) {
@@ -518,6 +549,7 @@ public final class EggOpening {
             return -low;
         }
 
+        /** Changes the rotation to a pose that has the middle at this place, and returns it. */
         Matrix4f place(Matrix4f rotation, double x, double y, double z) {
             return rotation.setTranslation(
                             (float) (x / UNITS), (float) (y / UNITS), (float) (z / UNITS))

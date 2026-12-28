@@ -1,11 +1,14 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
@@ -76,6 +79,31 @@ final class LyingEggTest {
             assertEquals(expected.getValue().height(), lying.height(), EPSILON, expected.getKey());
             assertEquals(STANDING, LyingEgg.box(model, look.eggScale(), false, STANDING));
         }
+    }
+
+    /** A reload and each client know the same id. A thousand of them fall into two halves. */
+    @Test
+    void theWayComesFromTheEggsIdAlone() {
+        int throughEnd = 0;
+        for (int n = 0; n < 1_000; n++) {
+            byte[] name = ("egg-" + n).getBytes(StandardCharsets.UTF_8);
+            UUID id = UUID.nameUUIDFromBytes(name);
+            LyingEgg.Opening way = LyingEgg.opening(id);
+            UUID copy = new UUID(id.getMostSignificantBits(), id.getLeastSignificantBits());
+            assertEquals(way, LyingEgg.opening(copy), id.toString());
+            if (way == LyingEgg.Opening.THROUGH_END) {
+                throughEnd++;
+            }
+        }
+        assertTrue(throughEnd > 450 && throughEnd < 550, throughEnd + " of 1,000 through the end");
+    }
+
+    @Test
+    void eachWayHasItsOwnSyncedId() {
+        for (LyingEgg.Opening way : LyingEgg.Opening.values()) {
+            assertEquals(way, LyingEgg.Opening.byId(way.id()));
+        }
+        assertNull(LyingEgg.Opening.byId((byte) 0));
     }
 
     /** It neither sinks into the grass nor flies, also with a roll and in the middle of a rock. */
