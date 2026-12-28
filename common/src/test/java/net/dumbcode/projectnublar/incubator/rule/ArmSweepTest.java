@@ -59,8 +59,11 @@ class ArmSweepTest {
 
     private static final int SPOTS = SPOTS_PER_SIDE * SPOTS_PER_SIDE;
 
-    private static final List<String> FILL_NAMES =
+    static final List<String> FILL_NAMES =
             List.of("round", "tall_3", "normal", "velociraptor", "tyrannosaurus", "mixed");
+
+    /** The beds of each name that reach nine eggs. */
+    private static final List<Integer> FULL_BEDS = List.of(14, 20, 20, 20, 19, 15);
 
     /** The six beds of the plan: the pitch and the yaw offset of the eggs 1 to 9. */
     private static final Map<String, EggSpot[]> LAYOUTS = layouts();
@@ -76,7 +79,7 @@ class ArmSweepTest {
             handFills.add(
                     IntStream.range(0, FILLS)
                             .parallel()
-                            .mapToObj(seed -> handFill(filled, seed))
+                            .mapToObj(seed -> handFill(filled, seed, EGGS))
                             .toList());
         }
     }
@@ -242,6 +245,7 @@ class ArmSweepTest {
             String name = FILL_NAMES.get(kind);
             print("hand fills, %s: lowest %d, middle %d, ", name, lowest, middle);
             print("nine eggs in %d of %d%n", full, FILLS);
+            assertEquals(FULL_BEDS.get(kind), full, name);
             if (middle != EGGS || lowest < 6) {
                 tooFew.add(name + " (lowest " + lowest + ", middle " + middle + ")");
             }
@@ -360,6 +364,95 @@ class ArmSweepTest {
         }
         print("deepest cut over hand fills: %.3f px, %s%n", deepestPx, deepestAt);
         assertTrue(deepestPx <= DEEPEST_CUT_PX, "A cut of " + deepestPx + " px, " + deepestAt);
+    }
+
+    /**
+     * The arm swings each egg of the beds to the end that random draws give it, then it goes to
+     * each other egg and back to rest from there. It also goes back to rest from the middle of the
+     * swing, when a player takes the egg out.
+     */
+    @Test
+    void aTurnToANewDirectionCutsNoDeeperThanATurnInPlace() {
+        List<Walk> walks =
+                IntStream.range(0, WALKED_FILLS * FILL_NAMES.size())
+                        .parallel()
+                        .mapToObj(i -> walkOverDrawnTurns(i / WALKED_FILLS, i % WALKED_FILLS))
+                        .flatMap(List::stream)
+                        .toList();
+        double deepestPx = 0;
+        String deepestAt = "nothing is cut";
+        for (Walk walk : walks) {
+            assertTheHeldEggLiesWell(walk);
+            if (walk.deepestPx > deepestPx) {
+                deepestPx = walk.deepestPx;
+                deepestAt = walk.deepestAt;
+            }
+        }
+        print("deepest cut with drawn ends: %.3f px, %s%n", deepestPx, deepestAt);
+        assertTrue(deepestPx <= DEEPEST_CUT_PX, "A cut of " + deepestPx + " px, " + deepestAt);
+    }
+
+    /** Follows the turn of each egg of one bed, by turns an odd and an even step of a chain. */
+    private static List<Walk> walkOverDrawnTurns(int kind, int seed) {
+        EggSpot[] eggs = handFills.get(kind).get(seed);
+        String name = FILL_NAMES.get(kind) + " fill " + seed;
+        Random random = new Random(seed);
+        List<Walk> walks = new ArrayList<>();
+        for (int egg = 0; egg < eggs.length; egg++) {
+            int step = 1 + egg % 2;
+            Move inPlace =
+                    chainTurn("drawn turn of egg " + egg, step, HandPose.REST, eggs[egg], egg);
+            EggSpot[] others = without(eggs, egg);
+            ArmEvent turn =
+                    ArmClearance.withDrawnEnd(
+                            inPlace.event(), eggs[egg], others, others.length, random::nextFloat);
+            Walk there = new Walk(name, eggs, null);
+            there.follow(List.of(new Move(inPlace.name(), turn, inPlace.lid(), egg)));
+            there.follow(returnsInMidTurn(turn, inPlace.downStart() + 20, egg));
+            walks.add(there);
+
+            EggSpot[] turned = eggs.clone();
+            turned[egg] = turn.turnTo() == null ? eggs[egg] : turn.turnTo();
+            Walk away = new Walk(name + " after the turn", turned, null);
+            away.follow(movesFrom(turn, inPlace.ticks(), turned, egg));
+            walks.add(away);
+        }
+        return walks;
+    }
+
+    /** Returns the returns from four ticks of the swing, which begins at this tick. */
+    private static List<Move> returnsInMidTurn(ArmEvent turn, int swingStart, int egg) {
+        List<Move> returns = new ArrayList<>();
+        for (int tick : new int[] {5, 15, 25, 40}) {
+            ArmFrame frame = new ArmFrame();
+            ArmTimeline.pose(turn, swingStart + tick, 0, frame);
+            String name = "return from egg " + egg + " in tick " + tick + " of its swing";
+            returns.add(returnFrom(name, frame.toHandPose(), egg));
+        }
+        return returns;
+    }
+
+    /** Returns the eggs beside one of them. */
+    static EggSpot[] without(EggSpot[] eggs, int egg) {
+        return IntStream.range(0, eggs.length)
+                .filter(i -> i != egg)
+                .mapToObj(i -> eggs[i])
+                .toArray(EggSpot[]::new);
+    }
+
+    private static List<Move> movesFrom(ArmEvent turn, int ticks, EggSpot[] eggs, int egg) {
+        ArmFrame frame = new ArmFrame();
+        ArmTimeline.pose(turn, ticks, 0, frame);
+        HandPose hand = frame.toHandPose();
+        List<Move> moves = new ArrayList<>();
+        moves.add(returnFrom("return from egg " + egg, hand, NO_EGG));
+        for (int next = 0; next < eggs.length; next++) {
+            if (next != egg) {
+                String name = "step from egg " + egg + " to egg " + next;
+                moves.add(chainTurn(name, turn.chainStep() + 1, hand, eggs[next], next));
+            }
+        }
+        return moves;
     }
 
     /** The hand fills hold more leaning eggs than the ones over which the arm is followed. */
@@ -586,8 +679,11 @@ class ArmSweepTest {
      *
      * <p>The plan's script makes that list for each egg and draws once. So one seed gives another
      * bed here than there, and only the counts over many seeds compare.
+     *
+     * @param kind the place of the bed's name in {@link #FILL_NAMES}
+     * @param most the eggs after which the player stops, nine at most
      */
-    private static EggSpot[] handFill(int kind, int seed) {
+    static EggSpot[] handFill(int kind, int seed, int most) {
         Random random = new Random(seed);
         List<List<Integer>> open = new ArrayList<>();
         for (int shape = 0; shape < EggShapes.COUNT; shape++) {
@@ -597,9 +693,9 @@ class ArmSweepTest {
             }
             open.add(spots);
         }
-        EggSpot[] eggs = new EggSpot[EGGS];
+        EggSpot[] eggs = new EggSpot[most];
         int count = 0;
-        while (count < EGGS) {
+        while (count < most) {
             int shape = kind == MIXED ? (seed + count) % EggShapes.COUNT : kind;
             EggSpot egg = placeByHand(random, shape, open.get(shape), eggs, count);
             if (egg == null) {
@@ -711,7 +807,7 @@ class ArmSweepTest {
             }
             if (holds) {
                 float spin = ArmTimeline.eggSpin(event, tick, partialTick);
-                ArmClearance.placeEgg(eggs[move.egg()], spin, held, 0);
+                ArmClearance.placeEgg(heldEgg(move, ticks), spin, held, 0);
                 gap = Math.min(gap, Math.min(palmGap(), heldEggGap(move.egg(), 0)));
                 fingersInEggPx = Math.max(fingersInEggPx, -fingerGap());
                 eggInTrayPx = Math.max(eggInTrayPx, depthInTray(held));
@@ -727,6 +823,18 @@ class ArmSweepTest {
                     gaps.put(Part.TURNING_EGG, heldEggGap(move.egg(), knownGap(Part.TURNING_EGG)));
                 }
             }
+        }
+
+        /** Returns where the egg in the claw is, which a turn swings to its new direction. */
+        private EggSpot heldEgg(Move move, double ticks) {
+            EggSpot spot = eggs[move.egg()];
+            ArmEvent event = move.event();
+            if (event.turnTo() == null) {
+                return spot;
+            }
+            // The claw holds the egg from 20 ticks after the start of the way down, for 50 ticks.
+            double turned = Math.clamp((ticks - move.downStart() - 20) / 50, 0.0, 1.0);
+            return ArmSolver.between(ArmSolver.grip(spot), event.turnTo(), turned);
         }
 
         private String place(Move move, double ticks) {

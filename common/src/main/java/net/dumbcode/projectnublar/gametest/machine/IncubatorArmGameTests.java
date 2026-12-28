@@ -9,14 +9,18 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECO
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertKind;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.client;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.count;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.drawOf;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.editSave;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBed;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBuffer;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.halfTurnsInPlace;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.offerEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.place;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.plantMatter;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.powered;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.progress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.putEgg;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpots;
@@ -32,18 +36,24 @@ import static net.dumbcode.projectnublar.incubator.rule.IncubatorRules.EGG_PLACE
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
 import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
+import net.dumbcode.projectnublar.incubator.rule.EggShapes;
+import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The turns of the Incubator's arm on the server: which egg gets its turn and when, the chain, and
@@ -69,6 +79,14 @@ public final class IncubatorArmGameTests {
     private static final int FULL_BUFFER = 1000;
     private static final String TURN_WAIT = "turn_wait";
     private static final double TOLERANCE = 0.01;
+
+    /** The place of the one egg of {@link #withRex}. */
+    static final int REX = 4;
+
+    /** Two draws that give that egg a pitch of 47 degrees and a yaw of 60 to the front. */
+    private static final float NEW_PITCH = 0.4F;
+
+    private static final float NEW_YAW = 0;
 
     private IncubatorArmGameTests() {
         throw new AssertionError("No instances");
@@ -132,6 +150,32 @@ public final class IncubatorArmGameTests {
                 count(helper, incubator, place, TURN_WAIT), ticks, "the wait of place " + place);
     }
 
+    /** Checks that an egg lies at one of its four turns about its long axis. */
+    static void assertQuarterSpin(
+            GameTestHelper helper, IncubatorBlockEntity incubator, int place) {
+        float spin = incubator.eggSpin(place);
+        helper.assertTrue(
+                spin == 0 || spin == 90 || spin == 180 || spin == 270,
+                "the spin of place " + place + " at rest is " + spin);
+    }
+
+    /**
+     * Places an Incubator that runs, with one Tyrannosaurus egg in the middle of the bed that is
+     * due. It lies in place 4 of the full bed ({@link #REX}).
+     */
+    static IncubatorBlockEntity withRex(GameTestHelper helper, BlockPos master) {
+        var incubator = withEggs(helper, master, 0, 0, 0, 0, DUE);
+        for (int place = 0; place < REX; place++) {
+            incubator.removeItem(place, 1);
+        }
+        return incubator;
+    }
+
+    /** Lets the arm swing the egg of {@link #withRex} to a new direction in its next turn. */
+    static void drawNewDirection(IncubatorBlockEntity incubator, int quarterTurns) {
+        incubator.queueArmRolls(new float[] {NEW_PITCH, NEW_YAW, drawOf(quarterTurns)});
+    }
+
     static ArmFrame pose(ArmEvent event, long gameTime) {
         ArmFrame frame = new ArmFrame();
         ArmTimeline.pose(event, gameTime, 0, frame);
@@ -176,13 +220,17 @@ public final class IncubatorArmGameTests {
     }
 
     /**
-     * Checks that a move begins where the turn before it ended: at the egg of that turn, with the
-     * claw open. The claw came down with a quarter turn and turned the egg by a half one: from 0 to
-     * 270 degrees in an odd step of the chain, and from 360 back to 90 in an even one.
+     * Checks that a move begins where the turn before it ended: at the egg of that turn in its new
+     * direction, with the claw open. The claw came down with a quarter turn and rolled on with the
+     * egg.
      */
     private static void assertStartsAtTheEndOf(
             GameTestHelper helper, ArmEvent turn, ArmEvent next) {
-        assertHandAt(helper, next.from(), turn.to(), turn.chainStep() % 2 == 0 ? 90 : 270, 40);
+        HandPose grip = turn.turnTo() == null ? turn.to() : ArmSolver.grip(turn.turnTo());
+        double rolled = turn.spinAtEnd() - turn.spinAtStart();
+        double roll = Math.IEEEremainder(rolled + (turn.chainStep() % 2 == 0 ? -90 : 90), 360);
+        double from = next.from().roll();
+        assertHandAt(helper, next.from(), grip, from + Math.IEEEremainder(roll - from, 360), 40);
     }
 
     /** Checks that the recorded moves are one turn for each place, in this order, and a return. */
@@ -469,6 +517,7 @@ public final class IncubatorArmGameTests {
     /** The claw rolls the first and the third egg to one side and the second to the other. */
     public static void theRollSignFlipsInAChain(GameTestHelper helper) {
         var incubator = withEggs(helper, MASTER, DUE + 2, DUE + 1, DUE);
+        halfTurnsInPlace(incubator, 3);
         var events = record(helper, incubator);
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator, RETURN, 3, 0))
@@ -500,6 +549,7 @@ public final class IncubatorArmGameTests {
     public static void aTurnAdds180DegreesToTheEggsSpinAndSetsItsWaitToZero(GameTestHelper helper) {
         var incubator = withEggs(helper, MASTER, DUE + 1, DUE);
         setSpin(helper, incubator, 1, 180);
+        halfTurnsInPlace(incubator, 2);
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, FIRST_TURN - 1))
                 .thenExecute(() -> {
@@ -535,6 +585,7 @@ public final class IncubatorArmGameTests {
     public static void anIncubatorEggTakenOutDuringItsTurnMakesTheArmReturnAtOnce(
             GameTestHelper helper) {
         var incubator = withEggs(helper, MASTER, DUE);
+        halfTurnsInPlace(incubator, 1);
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 120))
                 .thenExecute(() -> {
@@ -555,20 +606,27 @@ public final class IncubatorArmGameTests {
             GameTestHelper helper) {
         var gripped = withEggs(helper, MASTER, DUE);
         var spinning = withEggs(helper, SECOND, DUE);
-        setSpin(helper, gripped, 0, 180);
-        setSpin(helper, spinning, 0, 180);
+        setSpin(helper, gripped, 0, 45);
+        setSpin(helper, spinning, 0, 45);
+        float[] newSpins = new float[2];
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, gripped, TURN, 1, 90))
-                .thenExecute(() -> assertSwappedEggGetsNoTurn(helper, gripped))
+                .thenExecute(() -> {
+                    assertSwappedEggGetsNoTurn(helper, gripped);
+                    newSpins[0] = gripped.eggSpin(0);
+                })
                 .thenWaitUntil(() -> reach(helper, spinning, TURN, 1, 120))
-                .thenExecute(() -> assertSwappedEggGetsNoTurn(helper, spinning))
+                .thenExecute(() -> {
+                    assertSwappedEggGetsNoTurn(helper, spinning);
+                    newSpins[1] = spinning.eggSpin(0);
+                })
                 .thenExecuteAfter(
                         100,
                         () -> {
                             assertRests(helper, gripped);
                             assertRests(helper, spinning);
-                            assertSpin(helper, gripped, 0, 0);
-                            assertSpin(helper, spinning, 0, 0);
+                            assertSpin(helper, gripped, 0, newSpins[0]);
+                            assertSpin(helper, spinning, 0, newSpins[1]);
                         })
                 .thenSucceed();
     }
@@ -579,7 +637,7 @@ public final class IncubatorArmGameTests {
         incubator.removeItem(0, 1);
         putEgg(helper, incubator);
         assertReturnsNow(helper, incubator.armEvent(), turn);
-        assertSpin(helper, incubator, 0, 0);
+        assertQuarterSpin(helper, incubator, 0);
         assertWait(helper, incubator, 0, 0);
     }
 
@@ -587,6 +645,7 @@ public final class IncubatorArmGameTests {
     public static void aMoveDuringATurnSendsTheShownAngleAndARemovalDoesNot(GameTestHelper helper) {
         var moved = withEggs(helper, MASTER, DUE);
         var taken = withEggs(helper, SECOND, DUE);
+        halfTurnsInPlace(moved, 5);
         var player = makeMenuPlayer(helper, MASTER);
         var sequence = helper.startSequence();
         // Round the two quarter turns up to the next whole server tick.
@@ -599,6 +658,7 @@ public final class IncubatorArmGameTests {
             sequence.thenWaitUntil(() -> reach(helper, moved, TURN, 1, tick))
                     .thenExecute(() -> {
                         ArmEvent turn = moved.armEvent();
+                        double shownSpin = turn.spinAtStart() + degrees;
                         helper.assertTrue(moved.moveEgg(player, 0, x, MID_PY), "drag failed");
                         var copy = client(helper, moved);
                         ArmEvent back = copy.armEvent();
@@ -607,9 +667,9 @@ public final class IncubatorArmGameTests {
                         helper.assertValueEqual(back.to(), turn.to(), "the old grip");
                         helper.assertFalse(
                                 ArmSolver.grip(copy.eggSpot(0)).equals(turn.to()), "same grip");
-                        assertNear(helper, back.spinAtStart(), degrees, "shown spin");
-                        assertSpin(helper, copy, 0, 0);
-                        checkSettlingEgg(helper, copy, degrees);
+                        assertNear(helper, back.spinAtStart(), shownSpin, "shown spin");
+                        assertQuarterSpin(helper, copy, 0);
+                        checkSettlingEgg(helper, copy, shownSpin);
                         if (tick == 100) {
                             helper.assertValueEqual(taken.armEvent().kind(), TURN, "other arm");
                             checkRemoval(helper, taken);
@@ -621,8 +681,9 @@ public final class IncubatorArmGameTests {
 
     /** Sample the update at each tick, with the direction that this drag actually got. */
     private static void checkSettlingEgg(
-            GameTestHelper helper, IncubatorBlockEntity copy, double degrees) {
+            GameTestHelper helper, IncubatorBlockEntity copy, double shownSpin) {
         ArmEvent back = copy.armEvent();
+        double way = Math.IEEEremainder(shownSpin - copy.eggSpin(0), 360);
         var spot = copy.eggSpot(0);
         var lean = new ArmTimeline.EggLean();
         double lastTilt = Math.acos(-back.to().dirY());
@@ -630,7 +691,8 @@ public final class IncubatorArmGameTests {
         for (int tick = 0; tick <= 65; tick++) {
             long time = back.startGameTime() + tick;
             double spin = ArmTimeline.returnSpin(back, copy.eggSpin(0), time, 0);
-            assertNear(helper, spin, Math.max(0, degrees - tick * 3.6), "spin at " + tick);
+            double left = Math.copySign(Math.max(0, Math.abs(way) - tick * 3.6), way);
+            assertNear(helper, spin, copy.eggSpin(0) + left, "spin at " + tick);
             lean.set(spot, back, 0, time, 0);
             double yaw = Math.IEEEremainder(lean.sideRadians() - lastSide, 2 * Math.PI);
             double step = Math.hypot(yaw, lean.tiltRadians() - lastTilt);
@@ -654,7 +716,7 @@ public final class IncubatorArmGameTests {
         putEgg(helper, incubator);
         var copy = client(helper, incubator);
         assertKind(helper, copy, 0, EggKind.INCUBATING);
-        assertSpin(helper, copy, 0, 0);
+        assertQuarterSpin(helper, copy, 0);
         helper.assertFalse(copy.armEvent().movedEgg(), "the new egg inherited a turn");
     }
 
@@ -671,7 +733,7 @@ public final class IncubatorArmGameTests {
                             incubator.moveEgg(player, 0, RIGHT_PX, MID_PY), "the egg did not move");
                     moves[1] = incubator.armEvent();
                     assertReturnsNow(helper, moves[1], moves[0]);
-                    assertSpin(helper, incubator, 0, 0);
+                    assertQuarterSpin(helper, incubator, 0);
                     helper.assertTrue(
                             count(helper, incubator, 0, TURN_WAIT) > DUE, "the wait is lost");
                 })
@@ -713,6 +775,7 @@ public final class IncubatorArmGameTests {
     /** The power goes at tick 50: the egg still gets its turn, and the next one gets none. */
     public static void aTurnThatBeganRunsOnWithNoPower(GameTestHelper helper) {
         var incubator = laid(helper, place(helper, MASTER), DUE + 1, DUE);
+        halfTurnsInPlace(incubator, 1);
         var supply = new Supply(helper, incubator);
         var events = record(helper, incubator);
         helper.startSequence()
@@ -737,6 +800,236 @@ public final class IncubatorArmGameTests {
                         () ->
                                 helper.assertValueEqual(
                                         incubator.armEvent().place(), 1, "the turn with power"))
+                .thenSucceed();
+    }
+
+    // The directions and the faces.
+
+    /** Twenty new eggs and twenty drags of one: each gets one of four faces, and all four come. */
+    public static void aNewEggGetsAQuarterTurnSpin(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        var player = makeMenuPlayer(helper, MASTER);
+        helper.getLevel().getRandom().setSeed(7);
+        List<Float> laid = new ArrayList<>();
+        List<Float> dragged = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            incubator.removeItem(0, 1);
+            putEgg(helper, incubator);
+            assertQuarterSpin(helper, incubator, 0);
+            laid.add(incubator.eggSpin(0));
+            helper.assertTrue(incubator.moveEgg(player, 0, RIGHT_PX, MID_PY), "drag failed");
+            assertQuarterSpin(helper, incubator, 0);
+            dragged.add(incubator.eggSpin(0));
+        }
+        helper.assertValueEqual(laid.stream().distinct().count(), 4L, "the faces of new eggs");
+        helper.assertValueEqual(dragged.stream().distinct().count(), 4L, "the faces after a drag");
+        helper.succeed();
+    }
+
+    /** The egg keeps its foot. It lies at its old spot until the end of the turn. */
+    public static void aTurnChangesTheDirectionAndTheFace(GameTestHelper helper) {
+        var incubator = withRex(helper, MASTER);
+        drawNewDirection(incubator, 1);
+        EggSpot old = incubator.eggSpot(REX);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 0))
+                .thenExecute(() -> {
+                    ArmEvent turn = incubator.armEvent();
+                    assertNewSpot(helper, turn.turnTo(), old);
+                    helper.assertValueEqual(turn.spinAtEnd(), 90F, "the spin at the end");
+                })
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, FIRST_TURN - 1))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(incubator.eggSpot(REX), old, "the spot in the turn");
+                    assertSpin(helper, incubator, REX, 0);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            reach(helper, incubator, RETURN, 1, 0);
+                            assertNewSpot(helper, incubator.eggSpot(REX), old);
+                            assertSpin(helper, incubator, REX, 90);
+                        })
+                .thenSucceed();
+    }
+
+    /** Checks the direction that {@link #drawNewDirection} gives. */
+    private static void assertNewSpot(GameTestHelper helper, @Nullable EggSpot spot, EggSpot old) {
+        EggSpot expected = EggSpot.of(old.x(), old.z(), 47, -60, old.shape());
+        helper.assertTrue(spot != null, "the egg gets no new direction");
+        helper.assertValueEqual(spot.x(), expected.x(), "the foot's x");
+        helper.assertValueEqual(spot.z(), expected.z(), "the foot's z");
+        assertNear(helper, spot.dirX(), expected.dirX(), "the direction x");
+        assertNear(helper, spot.dirY(), expected.dirY(), "the direction y");
+        assertNear(helper, spot.dirZ(), expected.dirZ(), "the direction z");
+    }
+
+    /** Both arms try the same direction. The egg that lies alone gets it. */
+    public static void aFullBedTurnsInPlaceAndStillChangesTheFace(GameTestHelper helper) {
+        var full = withEggs(helper, MASTER, 0, 0, 0, 0, DUE, 0, 0, 0, 0);
+        var alone = withRex(helper, SECOND);
+        float[] draws = new float[2 * ArmClearance.RANDOM_TRIES + 1];
+        for (int i = 0; i < draws.length - 1; i += 2) {
+            draws[i] = NEW_PITCH;
+            draws[i + 1] = 0.75F;
+        }
+        draws[draws.length - 1] = drawOf(3);
+        full.queueArmRolls(draws);
+        alone.queueArmRolls(draws);
+        EggSpot old = full.eggSpot(REX);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, full, TURN, 1, 0))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(full.armEvent().place(), REX, "the egg of the turn");
+                    helper.assertTrue(alone.armEvent().turnTo() != null, "no way for one egg");
+                    helper.assertTrue(full.armEvent().turnTo() == null, "a way in a full bed");
+                })
+                .thenWaitUntil(() -> reach(helper, full, RETURN, 1, 0))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(full.eggSpot(REX), old, "the spot");
+                    assertSpin(helper, full, REX, 270);
+                })
+                .thenSucceed();
+    }
+
+    /** The new egg would fit beside the old spot of the egg in the claw, but not beside its new. */
+    public static void noEggIsPlacedOnTheTargetOfATurn(GameTestHelper helper) {
+        var incubator = withRex(helper, MASTER);
+        drawNewDirection(incubator, 2);
+        int px = 20;
+        int py = 81;
+        EggSpot old = incubator.eggSpot(REX);
+        helper.assertTrue(rexFits(px, py, old), "no room beside the old spot");
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 10))
+                .thenExecute(() -> {
+                    helper.assertFalse(
+                            rexFits(px, py, incubator.armEvent().turnTo()),
+                            "there is room beside the new spot");
+                    helper.assertFalse(
+                            offerEgg(helper, incubator, rexEgg(), px, py),
+                            "an egg lies on the target");
+                    // Far from the way, the bed takes an egg in the turn.
+                    helper.assertTrue(
+                            offerEgg(helper, incubator, rexEgg(), RIGHT_PX, 81), "no egg at all");
+                })
+                .thenSucceed();
+    }
+
+    private static boolean rexFits(int px, int py, EggSpot... others) {
+        return ArmClearance.spotFits(
+                IncubatorRules.nestX(px),
+                IncubatorRules.nestZ(py),
+                EggShapes.TYRANNOSAURUS,
+                others,
+                others.length);
+    }
+
+    /** The new egg would fit beside the old and the new spot, but the turning egg cuts it. */
+    public static void noEggIsPlacedIntoThePathOfATurn(GameTestHelper helper) {
+        var incubator = withRex(helper, MASTER);
+        drawNewDirection(incubator, 2);
+        int px = 14;
+        int py = 54;
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 10))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            rexFits(px, py, incubator.eggSpot(REX), incubator.armEvent().turnTo()),
+                            "no room beside the two spots");
+                    helper.assertFalse(
+                            offerEgg(helper, incubator, rexEgg(), px, py), "an egg in the path");
+                })
+                .thenWaitUntil(() -> reach(helper, incubator, RETURN, 1, 0))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                offerEgg(helper, incubator, rexEgg(), px, py),
+                                "no egg after the turn"))
+                .thenSucceed();
+    }
+
+    /**
+     * One egg gets ready while the claw swings it, and settles at its new spot from where it is.
+     * The other one gets ready before the claw is there, and stays at its old spot.
+     */
+    public static void anEggThatGetsReadyInMidTurnSettlesAtASpotThatFits(GameTestHelper helper) {
+        var early = withRex(helper, MASTER);
+        var swinging = withRex(helper, SECOND);
+        drawNewDirection(early, 2);
+        drawNewDirection(swinging, 2);
+        EggSpot old = swinging.eggSpot(REX);
+        ArmEvent[] turns = new ArmEvent[2];
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, early, TURN, 1, 60))
+                .thenExecute(() -> {
+                    turns[0] = early.armEvent();
+                    early.finishRunsNow();
+                })
+                .thenWaitUntil(() -> assertKind(helper, early, REX, EggKind.READY))
+                .thenExecute(() -> checkSettles(helper, early, turns[0], old))
+                .thenWaitUntil(() -> reach(helper, swinging, TURN, 1, 119))
+                .thenExecute(() -> {
+                    turns[1] = swinging.armEvent();
+                    swinging.finishRunsNow();
+                })
+                .thenWaitUntil(() -> assertKind(helper, swinging, REX, EggKind.READY))
+                .thenExecute(() -> {
+                    assertNewSpot(helper, swinging.eggSpot(REX), old);
+                    checkSettles(helper, swinging, turns[1], turns[1].turnTo());
+                })
+                .thenWaitUntil(() -> assertRests(helper, swinging))
+                .thenExecute(() -> {
+                    assertNewSpot(helper, swinging.eggSpot(REX), old);
+                    helper.assertTrue(
+                            ArmClearance.fits(swinging.eggSpot(REX), new EggSpot[0], 0),
+                            "the ready egg does not fit");
+                })
+                .thenSucceed();
+    }
+
+    /** Checks an egg that got ready in this tick: it starts where the claw let go of it. */
+    private static void checkSettles(
+            GameTestHelper helper, IncubatorBlockEntity incubator, ArmEvent turn, EggSpot spot) {
+        ArmEvent back = incubator.armEvent();
+        assertReturnsNow(helper, back, turn);
+        helper.assertTrue(back.movedEgg(), "the egg does not settle");
+        helper.assertValueEqual(incubator.eggSpot(REX), spot, "the spot of the ready egg");
+        var before = new ArmTimeline.EggLean();
+        before.set(spot, turn, REX, now(helper), 0);
+        var after = new ArmTimeline.EggLean();
+        after.set(spot, back, REX, now(helper), 0);
+        assertNear(helper, after.sideRadians(), before.sideRadians(), "the side of the lean");
+        assertNear(helper, after.tiltRadians(), before.tiltRadians(), "the tilt of the lean");
+        assertNear(
+                helper,
+                back.spinAtStart(),
+                ArmTimeline.eggSpin(turn, now(helper), 0),
+                "the spin of the lean");
+    }
+
+    /** Three eggs with the same wait: the picks, the ways and the faces come from the queue. */
+    public static void twoIncubatorsWithTheSameQueuedRollsTurnAlike(GameTestHelper helper) {
+        var first = withEggs(helper, MASTER, DUE, DUE, DUE);
+        var second = withEggs(helper, SECOND, DUE, DUE, DUE);
+        Random random = new Random(7);
+        float[] draws = new float[200];
+        for (int i = 0; i < draws.length; i++) {
+            draws[i] = random.nextFloat();
+        }
+        first.queueArmRolls(draws);
+        second.queueArmRolls(draws);
+        var firstMoves = record(helper, first);
+        var secondMoves = record(helper, second);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, first, RETURN, 3, 0))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(secondMoves, firstMoves, "the moves");
+                    for (int place = 0; place < 3; place++) {
+                        helper.assertValueEqual(
+                                second.eggSpot(place), first.eggSpot(place), "spot " + place);
+                        assertSpin(helper, second, place, first.eggSpin(place));
+                    }
+                })
                 .thenSucceed();
     }
 }

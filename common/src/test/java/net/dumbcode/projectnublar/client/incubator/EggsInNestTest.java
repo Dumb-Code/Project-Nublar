@@ -648,7 +648,9 @@ final class EggsInNestTest {
         for (int shape = 0; shape < MODELS.size(); shape++) {
             EggSpot spot = EggSpot.of(13.5F, 6.5F, 70, 45, shape);
             for (int chainStep = 1; chainStep <= 2; chainStep++) {
-                ArmEvent event = turn(spot, 0, chainStep, 180);
+                // The first turn swings the egg to a new direction, the second turns it in place.
+                EggSpot end = chainStep == 1 ? EggSpot.of(13.5F, 6.5F, 40, -30, shape) : null;
+                ArmEvent event = turn(spot, 0, chainStep, 180).endingAt(end, 4 - chainStep);
                 int spinStart = chainStep == 1 ? 95 : 50;
                 List<Double> held = null;
                 for (int ticks = 0; ticks <= ArmTimeline.SPIN; ticks += 5) {
@@ -657,7 +659,9 @@ final class EggsInNestTest {
                     bones.set(frame);
                     bones.turn(incubator.snapshots());
                     float spin = EggsInNest.spin(event, 0, 180, time, 0);
-                    List<Double> gaps = gaps(incubator, spot, spin, eggCorners(shape));
+                    var lean = new ArmTimeline.EggLean();
+                    lean.set(spot, event, 0, time, 0);
+                    List<Double> gaps = gaps(incubator, spot, lean, spin, eggCorners(shape));
                     if (held == null) {
                         held = gaps;
                     }
@@ -668,7 +672,11 @@ final class EggsInNestTest {
     }
 
     private static List<Double> gaps(
-            BakedIncubator incubator, EggSpot spot, float spin, List<double[]> egg) {
+            BakedIncubator incubator,
+            EggSpot spot,
+            ArmTimeline.EggLean lean,
+            float spin,
+            List<double[]> egg) {
         List<double[]> claw = new ArrayList<>();
         for (String finger : List.of("RoboticHand5", "RoboticHand6")) {
             var cube = incubator.cubes(finger).getFirst();
@@ -678,7 +686,7 @@ final class EggsInNestTest {
         }
         List<Double> gaps = new ArrayList<>();
         for (double[] corner : egg) {
-            double[] drawn = inNest(spot, spin, 0, corner);
+            double[] drawn = inNest(spot, lean, spin, 0, corner);
             for (double[] point : claw) {
                 gaps.add(
                         Math.hypot(
@@ -698,9 +706,14 @@ final class EggsInNestTest {
 
     /** Returns where a point of an egg model is drawn, from its base centre in item pixels. */
     private static double[] inNest(EggSpot spot, float spin, float wobble, double[] point) {
-        PoseStack poses = new PoseStack();
         var lean = new ArmTimeline.EggLean();
         lean.set(spot, ArmEvent.AT_REST, 0, 0, 0);
+        return inNest(spot, lean, spin, wobble, point);
+    }
+
+    private static double[] inNest(
+            EggSpot spot, ArmTimeline.EggLean lean, float spin, float wobble, double[] point) {
+        PoseStack poses = new PoseStack();
         EggsInNest.place(poses, spot, lean, spin, wobble, new Quaternionf());
         // The egg is an item, so its x is not mirrored on the way in.
         Vector3f item = new Vector3f((float) point[0], (float) point[1], (float) point[2]);

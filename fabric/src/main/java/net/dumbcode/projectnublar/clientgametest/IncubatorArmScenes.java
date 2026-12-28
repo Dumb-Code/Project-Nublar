@@ -17,6 +17,8 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
+import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
+import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
@@ -32,7 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * The F1.14 lines of the Incubator's arm, for {@link IncubatorBuildAndTurnClientGameTest}, whose
  * Javadoc says what its pictures show: the outline round the screen (P22), two machines beside this
  * one (P23), each tick of a turn (P24), the elbow (P25) and an egg that the player moves while the
- * arm turns it (P26). GameTest thread only.
+ * arm turns it (P26). Then the claw on an egg of each model, for PT9 of F1.15. GameTest thread
+ * only.
  */
 final class IncubatorArmScenes {
     private static final String SCENE = "F1.14 IncubatorBuildAndTurnClientGameTest";
@@ -80,6 +83,18 @@ final class IncubatorArmScenes {
 
     private static final double MIN_WAY_BLOCKS = 0.02;
 
+    /**
+     * Ticks into a first turn: the claw is closed, and the egg is half way to its new direction.
+     */
+    private static final int CLOSED_TICK = 95;
+
+    private static final int HALF_WAY_TICK = 120;
+
+    /** Half the side of the box that the pictures of the claw show, in blocks: 4 model pixels. */
+    private static final double CLAW_VIEW_BLOCKS = 0.25;
+
+    private static final double PIXELS_PER_BLOCK = 16;
+
     private final EggPrinterScene scene;
 
     private IncubatorArmScenes(EggPrinterScene scene) {
@@ -94,6 +109,7 @@ final class IncubatorArmScenes {
         scenes.everyTickOfATurn();
         scenes.besideNeighbours();
         scenes.movedEgg();
+        scenes.clawOnEachModel();
     }
 
     /** P22: the crosshair on the screen plate meets an outline that stands before the plate. */
@@ -242,6 +258,45 @@ final class IncubatorArmScenes {
             require(!before.isEmpty(), "The client never showed the egg at " + moved);
             require(way >= MIN_WAY_BLOCKS, "The moved egg did not turn back, it moved " + way);
         }
+    }
+
+    /** PT9: the claw on an egg of each model, before it moves the egg and half way through. */
+    private void clawOnEachModel() {
+        for (Bed bed : Bed.GRIPS) {
+            String egg = bed.name().substring("GRIP_".length()).toLowerCase(Locale.ROOT);
+            this.scene.look(OPEN, FRONT);
+            long start = startTurn(bed);
+            try (Restore _ = this.scene.frames.freeze()) {
+                ArmEvent turn =
+                        this.scene.context.computeOnClient(client -> machine(client).armEvent());
+                require(turn.turnTo() != null, "The egg gets no new direction: " + turn);
+                clawPicture(turn, "f115_pt9_" + egg + "_closed", start + CLOSED_TICK);
+                clawPicture(turn, "f115_pt9_" + egg + "_spin", start + HALF_WAY_TICK);
+            }
+        }
+    }
+
+    /** Looks at the finger tips along the axis of the hand that both fingers lie across. */
+    private void clawPicture(ArmEvent turn, String name, long shownTime) {
+        ArmFrame hand = new ArmFrame();
+        ArmTimeline.pose(turn, shownTime, 0, hand);
+        float[] points = new float[12];
+        ArmSolver.points(hand, points);
+        double[] axes = new double[9];
+        ArmSolver.handAxes(hand, axes);
+        // The machine faces north, so its model's x and z grow to the west and to the south.
+        Vec3 tips =
+                ORIGIN.add(
+                        0.5 - points[9] / PIXELS_PER_BLOCK,
+                        points[10] / PIXELS_PER_BLOCK,
+                        0.5 + points[11] / PIXELS_PER_BLOCK);
+        Vec3 across = new Vec3(-axes[3], axes[4], axes[5]);
+        // From the front or from the side away from the arm, where nothing is in the way.
+        boolean fromBehind = across.x + across.z > 0;
+        this.scene.look(
+                new AABB(tips, tips).inflate(CLAW_VIEW_BLOCKS),
+                fromBehind ? across.reverse() : across);
+        this.scene.pictureAt(name, shownTime);
     }
 
     /** Moves the egg to the first place of the pane that takes it, from the far end on. */

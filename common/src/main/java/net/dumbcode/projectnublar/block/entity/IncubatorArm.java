@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.NO_PLACE;
 
 import java.util.Objects;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
 import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
@@ -12,17 +13,19 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.registry.SoundInit;
-import net.minecraft.util.RandomSource;
+import net.minecraft.util.Mth;
 
 /**
- * The arm of one Incubator. On the server it turns each egg by half a turn after a time of
- * incubation: first the egg that waited longest, then each other egg that is due, then it goes back
- * to rest. It keeps one {@link ArmEvent}, and {@link ArmTimeline} gives the pose of any game time
- * from it. On a client it holds only the event of the last sync.
+ * The arm of one Incubator. On the server it lays each egg down in a new direction after a time of
+ * incubation, with another face up: first the egg that waited longest, then each other egg that is
+ * due, then it goes back to rest. It keeps one {@link ArmEvent}, and {@link ArmTimeline} gives the
+ * pose of any game time from it. On a client it holds only the event of the last sync.
  */
 final class IncubatorArm {
-    private static final float HALF_TURN_DEGREES = 180;
+    private static final float FULL_TURN_DEGREES = 360;
+    private static final float[] NO_ROLLS = new float[0];
 
     private final IncubatorBlockEntity incubator;
 
@@ -32,10 +35,16 @@ final class IncubatorArm {
     /** Room for the pose that {@link #handAt} works out. */
     private final ArmFrame frame = new ArmFrame();
 
+    /** Room for the eggs beside the one that gets a turn. */
+    private final EggSpot[] others = new EggSpot[IncubatorRules.EGG_PLACES];
+
     private ArmEvent event = ArmEvent.AT_REST;
 
     /** The first game tick in which the arm at rest looks for an egg that is due. */
     private long searchFrom;
+
+    private float[] rolls = NO_ROLLS;
+    private int nextRoll;
 
     /**
      * Makes an arm at rest.
@@ -126,9 +135,26 @@ final class IncubatorArm {
         }
     }
 
+    /**
+     * Ends the turn of an egg that got ready or died and stays on the bed. It settles at the new
+     * spot when the claw has begun to move it, else at the old one.
+     */
+    void eggEnded(int place, long gameTime) {
+        if (event.kind() != ArmEvent.Kind.TURN || event.place() != place) {
+            return;
+        }
+        if (event.turnTo() != null && ArmTimeline.isEggTurned(event, gameTime)) {
+            bed[place].spot = event.turnTo();
+        }
+        startReturn(gameTime, true);
+    }
+
     private void endTurn(long gameTime, int advancedMask) {
         BedEgg egg = bed[event.place()];
-        egg.spin = egg.spin == 0 ? HALF_TURN_DEGREES : 0;
+        if (event.turnTo() != null) {
+            egg.spot = event.turnTo();
+        }
+        egg.spin = Mth.positiveModulo(event.spinAtEnd(), FULL_TURN_DEGREES);
         egg.turnWait = 0;
         int turnedMask = event.turnedMask() | 1 << event.place();
         if (!startTurn(gameTime, advancedMask, turnedMask)) {
@@ -151,7 +177,7 @@ final class IncubatorArm {
         EggSpot spot = Objects.requireNonNull(bed[place].spot, "spot of a due egg");
         // A first turn begins with the lift of the lid. A lid that is up already saves that time.
         int liftedTicks = atRest() ? Math.round(incubator.lid().ticks(gameTime, 0)) : 0;
-        begin(
+        ArmEvent turn =
                 new ArmEvent(
                         ArmEvent.Kind.TURN,
                         place,
@@ -161,7 +187,9 @@ final class IncubatorArm {
                         ArmSolver.grip(spot),
                         EggShapes.gripDegrees(spot.shape()),
                         bed[place].spin,
-                        turnedMask));
+                        turnedMask);
+        int count = BedEgg.writeSpots(bed, place, others);
+        begin(ArmClearance.withDrawnEnd(turn, spot, others, count, this::draw));
         return true;
     }
 
@@ -201,7 +229,7 @@ final class IncubatorArm {
                 equalOnes = 1;
             } else if (egg.turnWait == bed[longest].turnWait) {
                 equalOnes++;
-                if (random().nextInt(equalOnes) == 0) {
+                if (draw() * equalOnes < 1) {
                     longest = place;
                 }
             }
@@ -214,7 +242,16 @@ final class IncubatorArm {
         return egg.kind == EggKind.INCUBATING && egg.spot != null && egg.turnWait >= interval;
     }
 
-    private RandomSource random() {
-        return Objects.requireNonNull(incubator.getLevel(), "level").getRandom();
+    /** Supplies the next draws in order. Then the level's random decides again. */
+    void queueRolls(float[] nextRolls) {
+        rolls = nextRolls.clone();
+        nextRoll = 0;
+    }
+
+    /** Returns a random number from 0 to 1. Every draw of the arm comes from here. */
+    private float draw() {
+        return nextRoll < rolls.length
+                ? rolls[nextRoll++]
+                : Objects.requireNonNull(incubator.getLevel(), "level").getRandom().nextFloat();
     }
 }

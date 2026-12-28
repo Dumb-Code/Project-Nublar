@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.incubator.rule;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +37,9 @@ class ArmTimelineTest {
     private static final ArmEvent SECOND =
             new ArmEvent(ArmEvent.Kind.TURN, 5, START, 2, AFTER_EGG, NEXT_EGG, 10, 180, 16);
     private static final ArmEvent BACK = returnFrom(AFTER_EGG);
+
+    /** The place of the egg that a turn swings to a new direction. */
+    private static final int TURNED_PLACE = 4;
 
     @Test
     void thePhaseAtEachTickOfAFirstTurn() {
@@ -161,6 +165,166 @@ class ArmTimelineTest {
                         TOLERANCE);
             }
         }
+    }
+
+    private static EggSpot oldSpot(int shape) {
+        return EggSpot.of(14, -3, 72, 50, shape);
+    }
+
+    private static EggSpot newSpot(int shape) {
+        return EggSpot.of(14, -3, 35, -55, shape);
+    }
+
+    /** Returns a turn of the egg at {@link #oldSpot} that ends at {@link #newSpot}. */
+    private static ArmEvent turnToNewSpot(int shape, int chainStep, int quarterTurns) {
+        return new ArmEvent(
+                        ArmEvent.Kind.TURN,
+                        TURNED_PLACE,
+                        START,
+                        chainStep,
+                        HandPose.REST,
+                        ArmSolver.grip(oldSpot(shape)),
+                        EggShapes.gripDegrees(shape),
+                        90,
+                        0)
+                .endingAt(newSpot(shape), quarterTurns);
+    }
+
+    private static ArmTimeline.EggLean lean(
+            EggSpot stored, ArmEvent event, long gameTime, float partialTick) {
+        ArmTimeline.EggLean lean = new ArmTimeline.EggLean();
+        lean.set(stored, event, TURNED_PLACE, gameTime, partialTick);
+        return lean;
+    }
+
+    private static void assertSameLean(
+            ArmTimeline.EggLean expected, ArmTimeline.EggLean lean, String at) {
+        assertEquals(expected.sideRadians(), lean.sideRadians(), 1.0E-5, at);
+        assertEquals(expected.tiltRadians(), lean.tiltRadians(), 1.0E-5, at);
+        assertEquals(expected.baseY(), lean.baseY(), TOLERANCE, at);
+    }
+
+    /** The claw and the egg move as one body: the hand is always the grip of the shown egg. */
+    @Test
+    void theClawStaysOnTheEggInEachTickOfATurn() {
+        for (int shape = 0; shape < EggShapes.COUNT; shape++) {
+            for (int chainStep = 1; chainStep <= 2; chainStep++) {
+                for (int quarters = 1; quarters <= 3; quarters++) {
+                    ArmEvent turn = turnToNewSpot(shape, chainStep, quarters);
+                    int closed = chainStep == 1 ? 95 : 50;
+                    for (int half = 0; half <= 120; half++) {
+                        long time = START + closed + half / 2;
+                        assertHeld(turn, shape, time, half % 2 * 0.5F);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertHeld(ArmEvent turn, int shape, long time, float partialTick) {
+        ArmTimeline.EggLean lean = lean(oldSpot(shape), turn, time, partialTick);
+        double level = Math.sin(lean.tiltRadians());
+        EggSpot shown =
+                new EggSpot(
+                        14,
+                        -3,
+                        (float) (-Math.sin(lean.sideRadians()) * level),
+                        (float) Math.cos(lean.tiltRadians()),
+                        (float) (Math.cos(lean.sideRadians()) * level),
+                        shape);
+        HandPose grip = ArmSolver.grip(shown);
+        ArmFrame hand = frame(turn, time, partialTick);
+        String at = turn + " at " + (time - START);
+        assertEquals(ArmSolver.baseY(shown), lean.baseY(), TOLERANCE, at);
+        assertEquals(grip.x(), hand.x, TOLERANCE, at);
+        assertEquals(grip.y(), hand.y, TOLERANCE, at);
+        assertEquals(grip.z(), hand.z, TOLERANCE, at);
+        assertEquals(grip.dirX(), hand.dirX, TOLERANCE, at);
+        assertEquals(grip.dirY(), hand.dirY, TOLERANCE, at);
+        assertEquals(grip.dirZ(), hand.dirZ, TOLERANCE, at);
+        float spun = ArmTimeline.eggSpin(turn, time, partialTick) - turn.spinAtStart();
+        assertEquals(turn.chainStep() == 1 ? 90 : -90, hand.roll - spun, TOLERANCE, at);
+    }
+
+    /** The way goes evenly: half of the 105 degrees of yaw and of the 37 of pitch at half time. */
+    @Test
+    void theEndPoseIsTheNewRestPose() {
+        for (int shape = 0; shape < EggShapes.COUNT; shape++) {
+            ArmTimeline.EggLean before = lean(oldSpot(shape), ArmEvent.AT_REST, START, 0);
+            ArmTimeline.EggLean after = lean(newSpot(shape), ArmEvent.AT_REST, START, 0);
+            for (int quarters = 1; quarters <= 3; quarters++) {
+                ArmEvent turn = turnToNewSpot(shape, 1, quarters);
+                String at = turn.toString();
+                assertSameLean(before, lean(oldSpot(shape), turn, START + 95, 0), at);
+                assertSameLean(after, lean(oldSpot(shape), turn, START + 145, 0), at);
+                assertSameLean(after, lean(oldSpot(shape), turn, START + 155, 0), at);
+                ArmTimeline.EggLean middle = lean(oldSpot(shape), turn, START + 120, 0);
+                assertEquals(
+                        (before.sideRadians() + after.sideRadians()) / 2,
+                        middle.sideRadians(),
+                        1.0E-5);
+                assertEquals(
+                        (before.tiltRadians() + after.tiltRadians()) / 2,
+                        middle.tiltRadians(),
+                        1.0E-5);
+
+                assertEquals(90 + 90 * quarters, ArmTimeline.eggSpin(turn, START + 155, 0));
+                HandPose grip = ArmSolver.grip(newSpot(shape));
+                ArmFrame hand = frame(turn, START + 155, 0);
+                assertEquals(grip.x(), hand.x, TOLERANCE, at);
+                assertEquals(grip.y(), hand.y, TOLERANCE, at);
+                assertEquals(grip.z(), hand.z, TOLERANCE, at);
+                assertEquals(ArmTimeline.CLAW_OPEN, hand.claw, TOLERANCE, at);
+            }
+        }
+    }
+
+    private static JsonObject saved(ArmEvent event) {
+        return ArmEvent.CODEC.encodeStart(JsonOps.INSTANCE, event).getOrThrow().getAsJsonObject();
+    }
+
+    /** The claw lets go at different ticks. The egg settles from there to where it is stored. */
+    @Test
+    void aReturnInMidTurnStartsAtTheInBetweenPose() {
+        int shape = EggShapes.NORMAL;
+        for (int chainStep = 1; chainStep <= 2; chainStep++) {
+            ArmEvent turn = turnToNewSpot(shape, chainStep, 3);
+            int closed = chainStep == 1 ? 95 : 50;
+            for (int tick : new int[] {-20, 0, 1, 10, 25, 49, 50, 58}) {
+                long at = START + closed + tick;
+                ArmEvent back = turn.startReturn(at, frame(turn, at, 0).toHandPose(), true);
+                assertNull(back.turnTo());
+                EggSpot stored = tick > 0 ? newSpot(shape) : oldSpot(shape);
+                assertEquals(tick > 0, ArmTimeline.isEggTurned(turn, at));
+                String when = "tick " + tick + " of step " + chainStep;
+                assertSameLean(lean(oldSpot(shape), turn, at, 0), lean(stored, back, at, 0), when);
+
+                float shown = ArmTimeline.eggSpin(turn, at, 0);
+                float first = ArmTimeline.returnSpin(back, 90, at, 0);
+                assertEquals(0, Math.IEEEremainder(shown - first, 360), TOLERANCE, when);
+                assertTrue(Math.abs(first - 90) <= 180, when + " settles the long way");
+                assertSettles(back, stored, at);
+            }
+        }
+    }
+
+    /** Checks that the egg goes on by at most 3.6 degrees in a tick and rests before the end. */
+    private static void assertSettles(ArmEvent back, EggSpot stored, long start) {
+        ArmTimeline.EggLean last = lean(stored, back, start, 0);
+        float lastSpin = ArmTimeline.returnSpin(back, 90, start, 0);
+        for (int tick = 1; tick <= 65; tick++) {
+            ArmTimeline.EggLean now = lean(stored, back, start + tick, 0);
+            double side = now.sideRadians() - last.sideRadians();
+            double tilt = now.tiltRadians() - last.tiltRadians();
+            double step = Math.toDegrees(Math.hypot(side, tilt));
+            assertTrue(step <= 3.601, "a lean of " + step + " degrees at tick " + tick);
+            float spin = ArmTimeline.returnSpin(back, 90, start + tick, 0);
+            assertTrue(Math.abs(spin - lastSpin) <= 3.601, "a spin at tick " + tick);
+            last = now;
+            lastSpin = spin;
+        }
+        assertSameLean(lean(stored, ArmEvent.AT_REST, start, 0), last, "at rest");
+        assertEquals(90, lastSpin, TOLERANCE);
     }
 
     @Test
@@ -337,7 +501,16 @@ class ArmTimelineTest {
 
     @Test
     void anEventReadInTheMiddleGivesThePoseOfAWatcher() {
-        for (ArmEvent event : new ArmEvent[] {FIRST, SECOND, BACK, ArmEvent.AT_REST}) {
+        List<ArmEvent> events =
+                List.of(
+                        FIRST,
+                        SECOND,
+                        BACK,
+                        ArmEvent.AT_REST,
+                        FIRST.endingAt(null, 3),
+                        turnToNewSpot(EggShapes.ROUND, 1, 1),
+                        turnToNewSpot(EggShapes.TALL_3, 2, 3));
+        for (ArmEvent event : events) {
             var saved = ArmEvent.CODEC.encodeStart(JsonOps.INSTANCE, event).getOrThrow();
             ArmEvent read = ArmEvent.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
             assertEquals(event, read);
@@ -366,10 +539,13 @@ class ArmTimelineTest {
         JsonObject noReturn = saved.deepCopy();
         noReturn.addProperty("moved_egg", true);
         assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noReturn).isError());
+        JsonObject noTurn = saved(turnToNewSpot(EggShapes.ROUND, 1, 1));
+        noTurn.addProperty("kind", "return");
+        assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noTurn).isError());
         JsonObject noDirection = saved.deepCopy();
         noDirection.getAsJsonObject("to").addProperty("dir_y", 0);
         assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noDirection).isError());
-        for (String angle : new String[] {"grip_degrees", "spin_at_start"}) {
+        for (String angle : new String[] {"grip_degrees", "spin_at_start", "spin_at_end"}) {
             JsonObject noAngle = saved.deepCopy();
             noAngle.addProperty(angle, Float.NaN);
             assertTrue(ArmEvent.CODEC.parse(JsonOps.INSTANCE, noAngle).isError());

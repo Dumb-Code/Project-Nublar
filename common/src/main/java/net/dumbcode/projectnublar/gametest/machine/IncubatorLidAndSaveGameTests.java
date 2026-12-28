@@ -3,16 +3,19 @@ package net.dumbcode.projectnublar.gametest.machine;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.DUE;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.FIRST_TURN;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.NEXT_TURN;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.REX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertNear;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertRests;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertReturnsNow;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertWait;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.drawNewDirection;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.laid;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.now;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.pose;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.reach;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withEggs;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withRex;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
@@ -22,6 +25,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.clie
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.editSave;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBuffer;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.finish;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.halfTurnsInPlace;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.open;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.place;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.progress;
@@ -359,6 +363,8 @@ public final class IncubatorLidAndSaveGameTests {
             GameTestHelper helper) {
         var incubator = new IncubatorBlockEntity[] {withEggs(helper, MASTER, DUE)};
         var late = withEggs(helper, SECOND, DUE);
+        halfTurnsInPlace(incubator[0], 1);
+        halfTurnsInPlace(late, 1);
         ArmEvent[] turn = new ArmEvent[1];
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator[0], TURN, 1, 100))
@@ -538,6 +544,7 @@ public final class IncubatorLidAndSaveGameTests {
         private final int framesPerSecond;
         private final ArmFrame frame = new ArmFrame();
         private final float[] points = new float[12];
+        private final ArmTimeline.EggLean lean = new ArmTimeline.EggLean();
 
         View(GameTestHelper helper, IncubatorBlockEntity incubator, int framesPerSecond) {
             this.copy = client(helper, incubator);
@@ -546,7 +553,7 @@ public final class IncubatorLidAndSaveGameTests {
 
         /**
          * Returns the wrist, the direction, the roll, the claw, the three angles, the height of the
-         * lid and the spin of each egg in one frame.
+         * lid, and the spin and the lean of each egg in one frame.
          */
         List<Float> draw(long startGameTime, int frameNumber) {
             int ticks = frameNumber * 20;
@@ -576,6 +583,10 @@ public final class IncubatorLidAndSaveGameTests {
                         turns
                                 ? ArmTimeline.eggSpin(event, gameTime, partialTick)
                                 : copy.eggSpin(place));
+                if (copy.eggSpot(place) != null) {
+                    lean.set(copy.eggSpot(place), event, place, gameTime, partialTick);
+                    seen.addAll(List.of(lean.sideRadians(), lean.tiltRadians(), lean.baseY()));
+                }
             }
             return seen;
         }
@@ -607,6 +618,71 @@ public final class IncubatorLidAndSaveGameTests {
             moves |= !atThirty.equals(first);
         }
         helper.assertTrue(moves, "nothing moves " + when);
+    }
+
+    /**
+     * The arm swings the egg on after a load in the middle of its turn, with nothing drawn again.
+     */
+    public static void aLoadInMidTurnGivesTheSamePose(GameTestHelper helper) {
+        var incubator = new IncubatorBlockEntity[] {withRex(helper, MASTER)};
+        drawNewDirection(incubator[0], 3);
+        ArmEvent[] turn = new ArmEvent[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator[0], TURN, 1, 120))
+                .thenExecute(() -> {
+                    turn[0] = incubator[0].armEvent();
+                    var loaded = reload(helper, incubator[0]);
+                    assertSamePose(helper, loaded, incubator[0]);
+                    incubator[0] = loaded;
+                })
+                .thenWaitUntil(() -> reach(helper, incubator[0], RETURN, 1, 0))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            incubator[0].armEvent().startGameTime(),
+                            turn[0].startGameTime() + FIRST_TURN,
+                            "the end of the turn");
+                    helper.assertValueEqual(
+                            incubator[0].eggSpot(REX), turn[0].turnTo(), "the new spot");
+                    assertSpin(helper, incubator[0], REX, 270);
+                })
+                .thenSucceed();
+    }
+
+    /** A client that comes near in the middle of a turn sees the same way to the end. */
+    public static void theUpdateTagInMidTurnGivesTheSamePose(GameTestHelper helper) {
+        var incubator = withRex(helper, MASTER);
+        drawNewDirection(incubator, 1);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 110))
+                .thenExecute(() -> {
+                    helper.assertTrue(incubator.armEvent().turnTo() != null, "no new direction");
+                    assertSamePose(helper, client(helper, incubator), incubator);
+                    assertTwoClientsAgree(helper, incubator, "in a swing");
+                })
+                .thenWaitUntil(() -> reach(helper, incubator, RETURN, 1, 0))
+                .thenExecute(() -> assertSamePose(helper, client(helper, incubator), incubator))
+                .thenSucceed();
+    }
+
+    /** Compares the arm and the egg of two Incubators from this tick to the end of a turn. */
+    private static void assertSamePose(
+            GameTestHelper helper, IncubatorBlockEntity copy, IncubatorBlockEntity incubator) {
+        helper.assertValueEqual(copy.armEvent(), incubator.armEvent(), "the move");
+        var expected = new ArmTimeline.EggLean();
+        var lean = new ArmTimeline.EggLean();
+        for (int tick = 0; tick <= FIRST_TURN; tick++) {
+            long time = now(helper) + tick;
+            helper.assertValueEqual(
+                    pose(copy.armEvent(), time).toHandPose(),
+                    pose(incubator.armEvent(), time).toHandPose(),
+                    "the hand");
+            expected.set(incubator.eggSpot(REX), incubator.armEvent(), REX, time, 0);
+            lean.set(copy.eggSpot(REX), copy.armEvent(), REX, time, 0);
+            helper.assertValueEqual(lean.sideRadians(), expected.sideRadians(), "the side");
+            helper.assertValueEqual(lean.tiltRadians(), expected.tiltRadians(), "the tilt");
+            helper.assertValueEqual(lean.baseY(), expected.baseY(), "the height");
+        }
+        assertSpin(helper, copy, REX, incubator.eggSpin(REX));
     }
 
     /** The clients agree in each kind of move, at any frame rate, from the one synced event. */

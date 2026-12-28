@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_BULB
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_CONTAINER;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_PLANT_MATTER;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.DUE;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertQuarterSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertRests;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertWait;
@@ -35,6 +36,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.ener
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBed;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.finish;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.genome;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.halfTurnsInPlace;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.masterOf;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.nineSpot;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.open;
@@ -282,7 +284,7 @@ public final class IncubatorGameTests {
         assertKind(helper, incubator, 0, EggKind.INCUBATING);
         helper.assertValueEqual(
                 incubator.eggSpecies(0), EntityInit.TYRANNOSAURUS_REX.get(), "species");
-        helper.assertValueEqual(incubator.eggSpin(0), 0F, "spin");
+        assertQuarterSpin(helper, incubator, 0);
         EggSpot spot = incubator.eggSpot(0);
         helper.assertTrue(spot != null, "the egg has no spot");
         // 7.5 + 50 / 141 x 17, and the middle of the depth.
@@ -989,6 +991,7 @@ public final class IncubatorGameTests {
         var powered = withEggs(helper, MASTER, DUE);
         var dark = laid(helper, place(helper, SECOND), DUE);
         setSpin(helper, dark, 0, 180);
+        halfTurnsInPlace(powered, 2);
         int[] wait = new int[1];
         Map<String, Integer> heard = new HashMap<>();
         Map<String, Integer> heardInTheDark = new HashMap<>();

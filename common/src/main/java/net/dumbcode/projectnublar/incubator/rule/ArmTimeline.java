@@ -11,8 +11,8 @@ import static net.dumbcode.projectnublar.incubator.rule.ArmGeometry.CARRY_Y;
  *
  * <p>The first turn of a chain waits for the lid, turns the folded arm to the egg, settles and
  * reaches out. Each next turn lifts the claw and goes straight across. Both go down, close the
- * claw, turn the egg by half a turn and let go. A return lifts the claw, folds the arm, turns it
- * back and settles.
+ * claw, swing the egg to its new direction while it spins about its long axis, and let go. A return
+ * lifts the claw, folds the arm, turns it back and settles.
  */
 public final class ArmTimeline {
     /** The ticks in which the arm waits for the lid. */
@@ -33,7 +33,7 @@ public final class ArmTimeline {
     /** The ticks in which the claw closes on an egg. */
     public static final int GRIP = 10;
 
-    /** The ticks in which the claw turns an egg by half a turn. */
+    /** The ticks in which the claw turns an egg. */
     public static final int SPIN = 50;
 
     /** The ticks in which the claw opens again. */
@@ -66,9 +66,10 @@ public final class ArmTimeline {
     private static final int CHAIN_DOWN = LIFT + REACH;
 
     private static final double FULL_TURN = 360;
-    private static final double HALF_TURN = 180;
     private static final double QUARTER_TURN = 90;
-    private static final double DEGREES_PER_TICK = HALF_TURN / SPIN;
+
+    /** How fast an egg settles after a turn that ended early. */
+    private static final double DEGREES_PER_TICK = 180.0 / SPIN;
 
     /** The size of the settle shake in degrees, and the full swings in its time. */
     private static final double SETTLE_DEGREES = 6;
@@ -95,19 +96,37 @@ public final class ArmTimeline {
 
     /**
      * Returns the turn of the event's egg about its long axis in degrees. It turns with the claw,
-     * by half a turn, and to the other side in each next turn of a chain.
+     * and to the other side in each next turn of a chain.
      */
     public static float eggSpin(ArmEvent event, long gameTime, float partialTick) {
         if (event.kind() != ArmEvent.Kind.TURN) {
             return event.spinAtStart();
         }
-        double ticks = elapsed(event, gameTime, partialTick) - downStart(event);
-        return (float) (event.spinAtStart() + sense(event) * HALF_TURN * spun(ticks));
+        double turned = turned(event, gameTime, partialTick);
+        return (float) mix(event.spinAtStart(), event.spinAtEnd(), turned);
     }
 
-    /** Returns the spin of a moved egg as it goes back to its own stored angle. */
+    /** Returns whether the claw of a turn has begun to move the egg. */
+    public static boolean isEggTurned(ArmEvent event, long gameTime) {
+        return turned(event, gameTime, 0) > 0;
+    }
+
+    /** Returns the hand that holds the egg of a turn in this tick, at a roll of 0. */
+    static HandPose eggGrip(ArmEvent event, long gameTime) {
+        double turned = turned(event, gameTime, 0);
+        return event.turnTo() == null || turned == 0
+                ? event.to()
+                : ArmSolver.grip(ArmSolver.between(event.to(), event.turnTo(), turned));
+    }
+
+    /** Returns the share of its turn that the egg has behind it, from 0 to 1. */
+    private static double turned(ArmEvent event, long gameTime, float partialTick) {
+        return spun(elapsed(event, gameTime, partialTick) - downStart(event));
+    }
+
+    /** Returns the spin of a moved egg as it goes back to its own stored angle, the short way. */
     public static float returnSpin(ArmEvent event, float rest, long gameTime, float partialTick) {
-        double distance = event.spinAtStart() - rest;
+        double distance = shortWay(event.spinAtStart() - rest);
         double travel = elapsed(event, gameTime, partialTick) * DEGREES_PER_TICK;
         return (float) (rest + Math.copySign(Math.max(0, Math.abs(distance) - travel), distance));
     }
@@ -118,34 +137,36 @@ public final class ArmTimeline {
         private double tilt;
         private float baseY;
 
-        /** Sets the lean for this spot. After a move the old grip gives the starting direction. */
+        /**
+         * Sets the lean for this spot. In a turn to a new direction, and after a move, the old grip
+         * gives the starting direction.
+         */
         public void set(EggSpot spot, ArmEvent event, int place, long gameTime, float partialTick) {
-            side = Math.atan2(-spot.dirX(), spot.dirZ());
-            tilt = Math.atan2(Math.hypot(spot.dirX(), spot.dirZ()), spot.dirY());
-            if (event.movedEgg() && event.place() == place && !over(event, gameTime)) {
-                HandPose grip = event.to();
-                double oldSide = Math.atan2(grip.dirX(), -grip.dirZ());
-                double oldTilt = Math.atan2(Math.hypot(grip.dirX(), grip.dirZ()), -grip.dirY());
-                // Turn the short way. Mixing the two axes as vectors can stand the egg upright.
-                double yaw = shortWay(Math.toDegrees(oldSide - side));
-                double pitch = Math.toDegrees(oldTilt - tilt);
-                double length = Math.hypot(yaw, pitch);
+            boolean swings = event.turnTo() != null && event.place() == place;
+            boolean settles = event.movedEgg() && event.place() == place && !over(event, gameTime);
+            EggSpot end = swings ? event.turnTo() : spot;
+            side = Math.toRadians(ArmSolver.sideDegrees(end.dirX(), end.dirZ()));
+            tilt = Math.toRadians(ArmSolver.tiltDegrees(end.dirX(), end.dirY(), end.dirZ()));
+            if (swings || settles) {
+                double yaw = ArmSolver.sideDifference(event.to(), end);
+                double pitch = ArmSolver.tiltDifference(event.to(), end);
                 double travel = elapsed(event, gameTime, partialTick) * DEGREES_PER_TICK;
-                if (travel < length) {
-                    double left = 1 - travel / length;
+                double done =
+                        swings
+                                ? turned(event, gameTime, partialTick)
+                                : travel / Math.hypot(yaw, pitch);
+                if (done < 1) {
+                    double left = 1 - done;
                     side += Math.toRadians(yaw * left);
                     tilt += Math.toRadians(pitch * left);
                     // The tray height depends on tilt alone.
                     baseY =
                             ArmSolver.baseY(
-                                    (float) Math.sin(tilt),
-                                    (float) Math.cos(tilt),
-                                    0,
-                                    spot.shape());
+                                    (float) Math.sin(tilt), (float) Math.cos(tilt), 0, end.shape());
                     return;
                 }
             }
-            baseY = ArmSolver.baseY(spot);
+            baseY = ArmSolver.baseY(end);
         }
 
         /** Returns the side of the lean in the renderer's mirrored space, in radians. */
@@ -231,16 +252,21 @@ public final class ArmTimeline {
         out.claw = (float) mix(from.claw(), CLAW_OPEN, lifted);
     }
 
-    /** Down to the egg, the grip, half a turn with the egg, and the release. */
+    /** Down to the egg, the grip, the turn with the egg about its foot, and the release. */
     private static void turnEgg(ArmEvent event, double ticks, ArmFrame out) {
         HandPose to = event.to();
         double down = share(ticks, 0, DOWN);
         double closed = share(ticks, DOWN, GRIP) - share(ticks, DOWN + GRIP + SPIN, RELEASE);
-        double turned = QUARTER_TURN * down + HALF_TURN * spun(ticks);
+        double turned = spun(ticks);
+        double spin = (event.spinAtEnd() - event.spinAtStart()) * turned;
+        double base = fullTurn(event.from().roll());
 
         out.set(to);
-        out.y = (float) mix(CARRY_Y, to.y(), down);
-        out.roll = (float) (fullTurn(event.from().roll()) + sense(event) * turned);
+        if (event.turnTo() != null && turned > 0) {
+            ArmSolver.setGripBetween(to, event.turnTo(), turned, out);
+        }
+        out.y = (float) mix(CARRY_Y, out.y, down);
+        out.roll = (float) (base + ArmEvent.sense(event.chainStep()) * QUARTER_TURN * down + spin);
         out.claw = (float) mix(CLAW_OPEN, event.gripDegrees(), closed);
     }
 
@@ -268,12 +294,7 @@ public final class ArmTimeline {
         return isFirst(event) ? FIRST_DOWN : CHAIN_DOWN;
     }
 
-    /** Returns 1 or -1: each next turn of a chain rolls the claw to the other side. */
-    private static int sense(ArmEvent event) {
-        return event.chainStep() % 2 == 0 ? -1 : 1;
-    }
-
-    /** Returns the share of the egg's half turn, for ticks from the start of the way down. */
+    /** Returns the share of the egg's turn, for ticks from the start of the way down. */
     private static double spun(double ticksFromDown) {
         return share(ticksFromDown, DOWN + GRIP, SPIN);
     }
@@ -350,7 +371,7 @@ public final class ArmTimeline {
     }
 
     /** Returns the same turn as a value from -180 to 180. */
-    private static double shortWay(double degrees) {
+    static double shortWay(double degrees) {
         return degrees - fullTurn(degrees);
     }
 }

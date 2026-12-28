@@ -6,6 +6,7 @@ import static net.dumbcode.projectnublar.incubator.rule.IncubatorRules.EGG_PLACE
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
@@ -104,7 +105,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private final ItemStack[] known = new ItemStack[EGG_PLACES];
 
     /** Room for the eggs that a new spot must not cut; {@link #collectOthers} fills it. */
-    private final EggSpot[] others = new EggSpot[EGG_PLACES];
+    private final EggSpot[] others = new EggSpot[ArmClearance.MOST_EGGS];
 
     private final IncubatorArm arm = new IncubatorArm(this, bed);
     private LidLift lid = LidLift.DOWN;
@@ -212,7 +213,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return bed[place].spot;
     }
 
-    /** Returns the egg's stored turn about its long axis, 0 or 180 degrees. */
+    /** Returns the egg's stored turn about its long axis: 0, 90, 180 or 270 degrees. */
     public float eggSpin(int place) {
         return bed[place].spin;
     }
@@ -486,6 +487,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
         arm.eggMoved(place, player.level().getGameTime());
         bed[place].spot = spot;
+        bed[place].drawSpin(player.level().getRandom());
         markSyncDirty();
         player.level().blockEntityChanged(worldPosition);
         return true;
@@ -512,6 +514,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         // The slot change starts the task and clears the place, so the spot comes after it.
         setItem(SLOT_FIRST_EGG + place, stack);
         bed[place].spot = spot;
+        bed[place].drawSpin(Objects.requireNonNull(level, "level").getRandom());
         markSyncDirty();
     }
 
@@ -569,16 +572,14 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return scanned;
     }
 
-    /** Writes the spots of the bed into {@link #others} with no gap and returns their count. */
+    /**
+     * Writes the spots of the bed into {@link #others} with no gap and returns their count. An egg
+     * that the arm swings to a new direction counts at each spot on its way.
+     */
     private int collectOthers(int skippedPlace) {
-        int count = 0;
-        for (int place = 0; place < EGG_PLACES; place++) {
-            EggSpot spot = bed[place].spot;
-            if (spot != null && place != skippedPlace) {
-                others[count++] = spot;
-            }
-        }
-        return count;
+        int count = BedEgg.writeSpots(bed, skippedPlace, others);
+        ArmEvent move = arm.event();
+        return move.place() == skippedPlace ? count : move.addWay(others, count);
     }
 
     // The run.
@@ -644,6 +645,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         nextRoll = 0;
     }
 
+    /** Supplies the next draws of the arm for a GameTest. Then the level's random decides again. */
+    public void queueArmRolls(float[] rolls) {
+        arm.queueRolls(rolls);
+    }
+
     private float roll(ServerLevel server) {
         return nextRoll < rolls.length ? rolls[nextRoll++] : server.getRandom().nextFloat();
     }
@@ -684,7 +690,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     /** Puts what became of an egg in its place. The spot, the species and the stamp stay. */
     private void replaceEgg(int place, ItemStack stack, long gameTime) {
-        arm.placeChanged(place, gameTime);
+        arm.eggEnded(place, gameTime);
         BedEgg egg = bed[place];
         egg.kind = kindOf(stack);
         egg.turnWait = 0;
