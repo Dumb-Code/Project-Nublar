@@ -118,3 +118,16 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 
 - "we're on fucking 0.0.36??? This is early fucking development WHY THE FUCK ARE YOU CONCERNED ABOUT OLD WORLDS".
 - So the old-world check is out of the plan, and so are the parts of W3 and W5 that only kept old herd data in a save. The herd keys and the two herd fields go with their last reader. W3 waits for nothing but F1.15's D6c, D10c and D13.
+
+### F1.15's second part, 2026-12-28
+
+- Merge `885d908de` (m1/f1.15-build at 11d87e9c1): D6c, D8, D9, D10b, D10c, D13, D14 and the fixes of D4 and D6b. What W3 waited for is in. Not in yet: the fix of the meal and drink GameTests (local at F1.15), D7, D11, D12. Nothing in `entity/dinosaur/animation` changes here until D7 is in.
+- For W3, the group halves: `CarnivoreDinosaur.isGroupMate` inside `canTarget`; `packFor`, `isJoinedBy` and the push at the start of a hunt.
+- F1.15's lane test for the Triceratops that ate is for W13 (see there).
+- W2 is built in a worktree of its own (Opus, medium), beside W1.
+
+### W9, re-review of fix round 1
+
+- 6 of 7 findings closed. Left: a gate more than 16 places ahead got no line-up; a request that moved a little and then stands was not reached. Both are in fix round 2. A falling body counts as at its height: a contract of `Route.isAtHeight` that W10 builds.
+- Ruling: 16 places for all species. 32 places or 5 x the radius bring no more arrivals (3,080 walks) and more standing.
+- For W10: a steady push in a bend can keep an animal from its end; the clock of the order has to end that.
