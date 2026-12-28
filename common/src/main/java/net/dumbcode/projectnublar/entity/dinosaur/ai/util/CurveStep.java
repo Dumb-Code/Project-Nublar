@@ -65,7 +65,8 @@ public final class CurveStep {
      * @param speedUp the most that the speed rises in a tick, in blocks per tick, above 0
      * @param brake the most that the speed falls in a tick, in blocks per tick, above 0
      * @param slowestPace the slowest wanted speed that the planner may ask for, in blocks per tick,
-     *     above 0. No method here checks it, because starting and braking go below it
+     *     above 0. Starting and braking go below it, but no curve is played longer than its way
+     *     takes at this pace
      */
     public record Limits(
             double radius,
@@ -81,10 +82,11 @@ public final class CurveStep {
          * @throws IllegalArgumentException if a value that must be above 0 is not
          */
         public Limits {
-            if (!(radius > 0 && calmRate > 0 && topRate > 0 && speedUp > 0 && brake > 0)) {
+            boolean isMobile = speedUp > 0 && brake > 0 && slowestPace > 0;
+            if (!(radius > 0 && calmRate > 0 && topRate > 0 && isMobile)) {
                 throw new IllegalArgumentException(
-                        "Limits must be above 0: radius %s, rates %s and %s, speed-up %s, brake %s"
-                                .formatted(radius, calmRate, topRate, speedUp, brake));
+                        "Limits must be above 0: radius %s, rates %s, %s, speeds %s, %s, %s"
+                                .formatted(radius, calmRate, topRate, speedUp, brake, slowestPace));
             }
         }
 
@@ -202,8 +204,8 @@ public final class CurveStep {
      * @param lineYaw the yaw that the body must have at the end, on the line through the place
      *     along that yaw, in radians; NaN for a place with no line
      * @param wantedSpeed the speed of the walk, in blocks per tick; below 0 the tail goes first.
-     *     The caller must not ask for less than the slowest pace of the limits: the curve is played
-     *     tick by tick, so a speed near 0 takes seconds of work
+     *     The caller must not ask for less than the slowest pace of the limits: such a curve may be
+     *     refused, because it takes too long
      * @param arriveSpeed the speed at the end, in blocks per tick; only its size counts
      * @param limits what the body can do
      * @param isSprint whether the top rate of turn holds, not the calm one
@@ -238,7 +240,11 @@ public final class CurveStep {
      * Returns the ticks of a curve to its end, with its real speeding up, braking and easing. It
      * plays the curve and reads no block.
      *
-     * @param curve the curve
+     * <p>Each play ends, whatever the curve and its start: before the first tick it works out the
+     * longest way that a curve can have and the ticks for that way at the slowest pace, and it
+     * gives up when either is used up.
+     *
+     * @param curve the curve, with finite numbers
      * @param limits what the body can do
      * @return the ticks, 0 at the end already; {@link Integer#MAX_VALUE} for a curve that does not
      *     get there
@@ -256,6 +262,11 @@ public final class CurveStep {
                         + 2 * FULL / fullBend(curve, limits)
                         + speed * speed / limits.brake;
         double turnLeft = MOST_TURN;
+        // That way at the slowest pace, and the time to stop, to speed up and to stop again.
+        double mostTicks =
+                wayLeft / limits.slowestPace
+                        + (Math.abs(speed) + Math.abs(curve.wantedSpeed)) / limits.brake
+                        + Math.abs(curve.wantedSpeed) / limits.speedUp;
         int ticks = 0;
         while (!isAtEnd(curve, x, z, yaw, speed)) {
             speed = curveSpeed(curve, x, z, yaw, speed, limits);
@@ -263,7 +274,7 @@ public final class CurveStep {
             double turn = Math.abs(speed) * bend;
             wayLeft -= Math.abs(speed);
             turnLeft -= Math.abs(turn);
-            if (speed == 0 || wayLeft < 0 || turnLeft < 0) {
+            if (speed == 0 || wayLeft < 0 || turnLeft < 0 || ticks >= mostTicks) {
                 return Integer.MAX_VALUE;
             }
 
@@ -375,7 +386,11 @@ public final class CurveStep {
             // The fastest first step of a row that falls by the brake to the arrive speed and is
             // as long as the way left.
             double half = limits.brake / 2;
-            double way = curveWay(curve, x, z, yaw, limits);
+            // The way on the circle of the turn says nothing of a place inside that circle. No way
+            // left is shorter than the straight line to where the body may stop. So it never
+            // creeps to a stand before that.
+            double straight = curve.distance(x, z) - NEAR_BLOCKS;
+            double way = Math.max(curveWay(curve, x, z, yaw, limits), straight);
             double root = half * half + arrive * (arrive - limits.brake) + 2 * limits.brake * way;
             wanted = Math.min(wanted, Math.max(arrive, Math.sqrt(Math.max(0, root)) - half));
         }

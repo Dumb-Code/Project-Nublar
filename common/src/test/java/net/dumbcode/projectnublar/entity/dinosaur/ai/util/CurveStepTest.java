@@ -3,8 +3,11 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.Random;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
@@ -335,6 +338,50 @@ class CurveStepTest {
         }
     }
 
+    /**
+     * Random curves that end in a stop, to a place and onto a line, from a stand and from a walk,
+     * with the first turn to either side: also those that cannot arrive. Each play must end, and no
+     * body may slow to a creep while it is still far from its place.
+     */
+    @Test
+    void aStopNeverEndsInACreepShortOfThePlace() {
+        // The case that was found: the place lies in the middle of the circle that the body turns.
+        Pose found = new Pose(0, 0, 5.57207514526082, 0, 0);
+        double foundX = 2.233522832875628;
+        double foundZ = -1.3003013766914007;
+        playsToAnEnd(
+                Species.DILOPHOSAURUS,
+                new Curve(found, foundX, foundZ, NO_LINE, 0.175, 0, -1, false));
+
+        Random random = new Random(11);
+        for (Species species : Species.values()) {
+            for (int i = 0; i < 4000; i++) {
+                double pace = species.circlePace;
+                Pose from = new Pose(0, 0, 0, i % 2 == 0 ? 0 : pace, 0);
+                double x = (random.nextDouble() * 6 - 3) * species.radius;
+                double z = (random.nextDouble() * 6 - 3) * species.radius;
+                double lineYaw = i % 4 < 2 ? NO_LINE : random.nextDouble() * 2 * Math.PI;
+                int side = random.nextBoolean() ? 1 : -1;
+                playsToAnEnd(species, new Curve(from, x, z, lineYaw, pace, 0, side, false));
+            }
+        }
+    }
+
+    /** The way and the turn alone would end this play only after some 70,000 ticks. */
+    @Test
+    void aCurveFarBelowTheSlowestPaceIsGivenUp() {
+        Pose from = new Pose(0, 0, 0, 0, 0);
+        Curve creep = new Curve(from, 5, 5, NO_LINE, SLOWEST_PACE / 279, 0, -1, false);
+        assertEquals(
+                Integer.MAX_VALUE, CurveStep.arrivalTicks(creep, Species.DILOPHOSAURUS.limits));
+    }
+
+    @Test
+    void limitsNeedASlowestPace() {
+        assertThrows(
+                IllegalArgumentException.class, () -> new Limits(5, 0.04, 0.17, 0.007, 0.01, 0));
+    }
+
     @Test
     void aLineThatItCannotGetOntoInTimeGivesNull() {
         for (Species species : Species.values()) {
@@ -367,6 +414,25 @@ class CurveStepTest {
             double widest = play(curve, species).farthestAside;
             assertTrue(widest >= 2 * species.radius, species + " " + widest);
             assertTrue(widest <= 1.3 * 2 * species.radius, species + " " + widest);
+        }
+    }
+
+    private static void playsToAnEnd(Species species, Curve curve) {
+        int ticks =
+                assertTimeoutPreemptively(
+                        Duration.ofSeconds(5),
+                        () -> CurveStep.arrivalTicks(curve, species.limits),
+                        () -> species + " does not end " + curve);
+        assertTrue(ticks == Integer.MAX_VALUE || ticks < TOO_LONG, species + " " + ticks);
+
+        Pose now = curve.from();
+        for (int i = 0; i < 400 && !CurveStep.isAtEnd(curve, now); i++) {
+            Pose next = CurveStep.along(curve, now, species.limits);
+            double left = Math.hypot(curve.placeX() - now.x(), curve.placeZ() - now.z());
+            if (left > 1 && next.speed() < now.speed()) {
+                assertTrue(next.speed() >= SLOWEST_PACE, species + " creeps on " + curve);
+            }
+            now = next;
         }
     }
 
