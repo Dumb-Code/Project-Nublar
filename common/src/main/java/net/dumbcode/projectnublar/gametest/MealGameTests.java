@@ -510,8 +510,7 @@ public final class MealGameTests {
             CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
             // The first tick fills a bar that the data does not name.
             needs.putFloat(HUNGER_BAR_KEY, 100 * hungerShare);
-            this.animal =
-                    WalkScenes.loadDinosaur(this.helper, this.numbers.type.get(), needs, pos);
+            this.animal = WalkScenes.loadDinosaur(this.helper, this.numbers.type.get(), needs, pos);
             this.last = this.animal.position();
         }
 
