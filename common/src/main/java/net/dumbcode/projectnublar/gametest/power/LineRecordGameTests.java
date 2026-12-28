@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -51,6 +52,14 @@ public final class LineRecordGameTests {
     private static final int NOT_TICKING_REGION = 21;
     private static final int BUILT_ON_REGION = 22;
     private static final int CORE_REGION = 23;
+    private static final int LOOSE_CABLE_REGION = 24;
+    private static final int LONG_LAB_REGION = 25;
+
+    /**
+     * The parts of a lab so long that its east end leaves the memory while a forced chunk {@link
+     * GridMemoryFixtures#UNLOADED_CHUNKS_APART} chunks west of it keeps its west end there.
+     */
+    private static final int LONG_LAB_PARTS = 6;
 
     /** The generator at the west end of the row that most tests build. */
     private static final BlockPos GENERATOR = new BlockPos(2, FLOOR_Y, 2);
@@ -429,6 +438,138 @@ public final class LineRecordGameTests {
                         assertVerdict(helper, lab.generator(), Verdict.RUN, "with the middle part"))
                 .thenExecute(() -> {
                     assertMembers(helper, lab.generator(), 2);
+                    lab.clear();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Test Machine between a generator that runs and a loose conduit run that ends at a chunk
+     * that is not loaded. The loose network keeps its last state, but the line runs: it has a
+     * record that follows each feed and takes in a new machine, and the record keeps the load that
+     * stands on the loose run.
+     */
+    public static void aLooseCableIntoAnUnloadedChunkStopsNoRecord(GameTestHelper helper) {
+        SplitRun run = SplitRun.forceLoad(helper, LOOSE_CABLE_REGION, UNLOADED_CHUNKS_APART);
+        int conduits = run.away.getMinBlockX() - run.runStart.getX();
+        BlockPos machine = run.runStart.south();
+        BlockPos generator = machine.south();
+        BlockPos secondMachine = run.runStart.east(2).south();
+        TestMachineBlockEntity[] machines = new TestMachineBlockEntity[2];
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
+                .thenExecute(() -> run.setAwayForced(false))
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
+                .thenExecute(() -> {
+                    run.placeConduits(0, conduits);
+                    run.placeConsumer(1);
+                    machines[0] = run.placeMachine(0);
+                    run.level.setBlockAndUpdate(
+                            generator, BlockInit.BASIC_GENERATOR.get().defaultBlockState());
+                })
+                .thenWaitUntil(() -> assertMembers(helper, generator, 2))
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        () -> {
+                            PowerNetwork loose = networkAt(helper, run.runStart);
+                            helper.assertTrue(
+                                    loose.isOpen() && loose.holdsGridMemory(),
+                                    "not in grid memory: " + loose);
+                            assertLooseRunIsRecorded(helper, generator);
+                        })
+                .thenExecute(() -> machines[1] = run.placeMachine(2))
+                .thenWaitUntil(() -> assertMembers(helper, generator, 3))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            recordAt(helper, secondMachine) == recordAt(helper, generator),
+                            "the new machine has a record of its own");
+                    assertLooseRunIsRecorded(helper, generator);
+                    run.clearMachine(2, machines[1]);
+                    run.level.setBlockAndUpdate(generator, Blocks.AIR.defaultBlockState());
+                    run.setAwayForced(true);
+                })
+                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
+                .thenExecute(() -> run.clear(2, machines[0]))
+                .thenSucceed();
+    }
+
+    private static void assertLooseRunIsRecorded(GameTestHelper helper, BlockPos generator) {
+        LineRecord record = recordAt(helper, generator);
+        helper.assertValueEqual(
+                record.fedTo(), helper.getLevel().getGameTime(), "the time of the last feed");
+        helper.assertValueEqual(record.networks().size(), 2, "networks");
+        helper.assertValueEqual(record.restLoads().size(), 1, "remembered loads");
+        assertVerdict(helper, generator, Verdict.RUN, "beside a loose cable");
+    }
+
+    /**
+     * Both ends of a long lab go, but only the far one leaves the memory. The near end comes back
+     * with the same blocks, and no hook tells the manager: it is on a network again, the record
+     * still knows both ends, and the line waits for the far one.
+     */
+    public static void aNearEndThatNeverLeftTheMemoryIsOnANetworkAgain(GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.away(helper, LONG_LAB_REGION, LONG_LAB_PARTS);
+        ServerLevel level = helper.getLevel();
+        ChunkPos keeper =
+                new ChunkPos(
+                        SectionPos.blockToSectionCoord(lab.generator().getX())
+                                - UNLOADED_CHUNKS_APART,
+                        SectionPos.blockToSectionCoord(lab.generator().getZ()));
+        BlockEntity[] ends = new BlockEntity[2];
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, lab::assertTicks))
+                .thenWaitUntil(() -> assertMembers(helper, lab.generator(), 2))
+                .thenExecute(() -> {
+                    ends[0] = lab.generatorEntity();
+                    ends[1] = lab.processor();
+                    level.setChunkForced(keeper.x(), keeper.z(), true);
+                })
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    for (int i = 0; i < LONG_LAB_PARTS; i++) {
+                                        setLoaded(lab, i, false);
+                                    }
+                                    helper.assertTrue(
+                                            ends[1].isRemoved(), "the far end is in memory");
+                                    helper.assertTrue(
+                                            manager(helper).networkOf(lab.generator()) == null,
+                                            "the near end still has its old network");
+                                }))
+                .thenExecute(() -> {
+                    helper.assertFalse(ends[0].isRemoved(), "the near end left the memory");
+                    assertMembers(helper, lab.generator(), 2);
+                })
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, true)))
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    lab.generatorEntity() == ends[0],
+                                    "the near end was loaded from its save");
+                            helper.assertTrue(
+                                    networkAt(helper, lab.generator()).isOpen(),
+                                    "no open end toward the far end");
+                            assertMembers(helper, lab.generator(), 2);
+                            assertVerdict(
+                                    helper, lab.generator(), Verdict.WAIT, "with the far end away");
+                        })
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    for (int i = 1; i < LONG_LAB_PARTS; i++) {
+                                        setLoaded(lab, i, true);
+                                    }
+                                }))
+                .thenWaitUntil(
+                        () -> assertVerdict(helper, lab.generator(), Verdict.RUN, "with both ends"))
+                .thenExecute(() -> {
+                    assertMembers(helper, lab.generator(), 2);
+                    level.setChunkForced(keeper.x(), keeper.z(), false);
                     lab.clear();
                 })
                 .thenSucceed();

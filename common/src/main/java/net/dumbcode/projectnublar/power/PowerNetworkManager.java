@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongCollection;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,6 +30,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -63,8 +65,11 @@ import org.jetbrains.annotations.Nullable;
  * <p><b>Loaded chunks only.</b> The manager reads a position only through the chunk that holds it
  * now ({@code ServerChunkCache.getChunkNow}), so it never loads a chunk. A position whose chunk is
  * still loading stays queued until the chunk is there; a position whose chunk is going away is
- * dropped. A conductor that reaches toward a position in a chunk that is not loaded gives its
- * network an open end ({@link PowerNetwork#isOpen()}).
+ * dropped. A chunk at the edge of the loaded area keeps its block entities in memory, and no hook
+ * tells when it is loaded again. So a pass that drops a network keeps the conductors that it cannot
+ * read ({@link #sleepingConductors}) and looks at them when their chunk is back. A conductor that
+ * reaches toward a position in a chunk that is not loaded gives its network an open end ({@link
+ * PowerNetwork#isOpen()}).
  *
  * <p><b>Heartbeat.</b> Every {@value #HEARTBEAT_TICKS} ticks, offset by its id, a network checks
  * one random member (a conductor or an endpoint) against the world and looks at its open ends
@@ -161,6 +166,16 @@ public final class PowerNetworkManager extends SavedData {
     private final List<PowerNetwork> networks = new ArrayList<>();
     private final Set<PowerNetwork> invalid = new ReferenceOpenHashSet<>();
 
+    /**
+     * By chunk, the conductors of dropped networks that are in memory while their chunk is not
+     * loaded. A conductor that leaves the memory too goes from here: its load notes it again.
+     */
+    private final Long2ObjectOpenHashMap<LongOpenHashSet> sleepingConductors =
+            new Long2ObjectOpenHashMap<>();
+
+    /** The conductors whose own hook ran in this pass while their chunk was not there. */
+    private final LongOpenHashSet unloadedConductors = new LongOpenHashSet();
+
     /** The lines that the networks make, with their records. */
     private final PowerLines lines;
 
@@ -247,11 +262,51 @@ public final class PowerNetworkManager extends SavedData {
             return;
         }
         checkHeartbeats(level);
+        if (!this.sleepingConductors.isEmpty()) {
+            wakeConductors(level);
+        }
         if (!this.queued.isEmpty() || !this.invalid.isEmpty()) {
             updateMembership(level);
         }
         moveEnergy(level);
         this.lines.updateRecords(level);
+    }
+
+    /** Queues the sleeping conductors whose chunk is loaded again. */
+    private void wakeConductors(ServerLevel level) {
+        ObjectIterator<LongOpenHashSet> chunks = this.sleepingConductors.values().iterator();
+        while (chunks.hasNext()) {
+            LongIterator conductors = chunks.next().iterator();
+            long first = conductors.nextLong();
+            if (chunkAt(level, first) != null) {
+                queue(first);
+                while (conductors.hasNext()) {
+                    queue(conductors.nextLong());
+                }
+                chunks.remove();
+            }
+        }
+    }
+
+    private void letSleep(long conductor) {
+        this.sleepingConductors
+                .computeIfAbsent(chunkKey(conductor), key -> new LongOpenHashSet())
+                .add(conductor);
+    }
+
+    /** Forgets a sleeping conductor whose chunk left the memory. */
+    private void forgetSleeping(long conductor) {
+        long key = chunkKey(conductor);
+        LongOpenHashSet conductors = this.sleepingConductors.get(key);
+        if (conductors != null && conductors.remove(conductor) && conductors.isEmpty()) {
+            this.sleepingConductors.remove(key);
+        }
+    }
+
+    private static long chunkKey(long pos) {
+        return ChunkPos.pack(
+                SectionPos.blockToSectionCoord(BlockPos.getX(pos)),
+                SectionPos.blockToSectionCoord(BlockPos.getZ(pos)));
     }
 
     /** Takes the queue once and runs one rebuild pass when anything changed. */
@@ -263,6 +318,7 @@ public final class PowerNetworkManager extends SavedData {
             this.rebuildPasses++;
             this.lines.markStale();
         }
+        this.unloadedConductors.clear();
         tellOrphans(level);
         this.lines.groupIfStale();
     }
@@ -496,17 +552,22 @@ public final class PowerNetworkManager extends SavedData {
     private void take(ServerLevel level, long pos) {
         LevelChunk chunk = chunkAt(level, pos);
         this.lines.noteMember(chunk, pos);
+        // Level.isLoaded follows the chunk's ticket: true while the chunk is on its way.
+        boolean unloaded = chunk == null && !level.isLoaded(this.cursor.set(pos));
+        if (unloaded) {
+            this.unloadedConductors.add(pos);
+            forgetSleeping(pos);
+        }
         PowerNetwork known = this.networkByConductor.get(pos);
         if (known != null) {
             this.invalid.add(known);
             return;
         }
         if (chunk == null) {
-            // Level.isLoaded follows the chunk's ticket: true while the chunk is on its way.
-            if (level.isLoaded(this.cursor.set(pos))) {
-                queue(pos);
-            } else {
+            if (unloaded) {
                 invalidateAround(pos);
+            } else {
+                queue(pos);
             }
             return;
         }
@@ -598,9 +659,13 @@ public final class PowerNetworkManager extends SavedData {
         // A join may add seeds (a conductor at a loaded open end), so the size is read each time.
         for (int i = 0; i < seeds.size(); i++) {
             long seed = seeds.getLong(i);
-            if (this.networkByConductor.containsKey(seed)
-                    || !visited.add(seed)
-                    || !isConductorAt(level, seed)) {
+            if (this.networkByConductor.containsKey(seed) || !visited.add(seed)) {
+                continue;
+            }
+            if (!isConductorAt(level, seed)) {
+                if (chunkAt(level, seed) == null && !this.unloadedConductors.contains(seed)) {
+                    letSleep(seed);
+                }
                 continue;
             }
             Flood flood =

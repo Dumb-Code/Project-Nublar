@@ -152,13 +152,14 @@ final class PowerLines {
 
     /**
      * Notes this tick's feed in the record of each line that ran, and makes the record again when a
-     * network of the line computed its sums. A line with a network in grid memory did not run: its
-     * record stays. After a change of the lines, a record with no generator left goes.
+     * network of the line computed its sums. A line ran when one of its networks fed from a
+     * generator; its other networks may be in grid memory. After a change of the lines, a record
+     * with no generator left goes.
      */
     void updateRecords(ServerLevel level) {
         for (int i = 0; i < this.lines.size(); i++) {
             Line line = this.lines.get(i);
-            if (line.generators.isEmpty() || line.holdsGridMemory()) {
+            if (!line.hasFed()) {
                 continue;
             }
             LineRecord record = this.recordByMember.get(line.generators.getLong(0));
@@ -187,13 +188,14 @@ final class PowerLines {
         }
     }
 
-    /** Returns true while a generator of the record is on a line or in a chunk not loaded. */
+    /** Returns true while a finished generator of the record stands or is in a chunk not loaded. */
     private boolean hasGenerator(ServerLevel level, LineRecord record) {
         for (LineRecord.Member member : record.members()) {
-            if (member.generator()
-                    && (this.lineByMember.containsKey(member.pos())
-                            || PowerNetworkManager.chunkAt(level, member.pos()) == null)) {
-                return true;
+            if (member.generator()) {
+                LevelChunk chunk = PowerNetworkManager.chunkAt(level, member.pos());
+                if (chunk == null || memberAt(chunk, member) != null) {
+                    return true;
+                }
             }
         }
         return false;
@@ -266,7 +268,8 @@ final class PowerLines {
 
     /**
      * Reads the generators and the loads of each network of {@code line}, and adds what the old
-     * records know of the generators in {@code absent} and of the users that are not loaded.
+     * records know of the generators in {@code absent} and of the users that are not loaded. A
+     * network in grid memory did not feed, so what the old records know of its loads counts.
      */
     private List<LineRecord.Network> readNetworks(
             ServerLevel level,
@@ -279,19 +282,28 @@ final class PowerLines {
         }
         List<LineRecord.Network> networks = new ArrayList<>();
         for (PowerNetwork network : line.networks) {
-            networks.add(readNetwork(level, network));
+            networks.add(
+                    network.holdsGridMemory() && isRemembered(replaced, network)
+                            ? new LineRecord.Network(network.sources(), List.of())
+                            : readNetwork(level, network));
         }
         for (LineRecord record : replaced) {
             for (LineRecord.Network remembered : record.networks()) {
+                int index = indexOfSameNetwork(line, remembered);
+                PowerNetwork held =
+                        index >= 0 && line.networks.get(index).holdsGridMemory()
+                                ? line.networks.get(index)
+                                : null;
                 LongList generators = new LongArrayList(remembered.generators());
                 generators.removeIf(pos -> !absentPositions.contains(pos));
                 List<LineRecord.RestLoad> loads = new ArrayList<>(remembered.restLoads());
-                loads.removeIf(load -> PowerNetworkManager.chunkAt(level, load.pos()) != null);
+                loads.removeIf(load ->
+                        PowerNetworkManager.chunkAt(level, load.pos()) != null
+                                && (held == null || !held.hasEndpoint(load.pos())));
                 if (generators.isEmpty() && loads.isEmpty()) {
                     continue;
                 }
                 LineRecord.Network kept = new LineRecord.Network(generators, loads);
-                int index = indexOfSameNetwork(line, remembered);
                 if (index < 0) {
                     networks.add(kept);
                 } else {
@@ -328,19 +340,37 @@ final class PowerLines {
      */
     private int indexOfSameNetwork(Line line, LineRecord.Network remembered) {
         for (int i = 0; i < line.networks.size(); i++) {
-            PowerNetwork network = line.networks.get(i);
-            for (int j = 0; j < remembered.generators().size(); j++) {
-                if (this.manager.networkOf(remembered.generators().getLong(j)) == network) {
-                    return i;
-                }
-            }
-            for (LineRecord.RestLoad load : remembered.restLoads()) {
-                if (network.hasEndpoint(load.pos())) {
-                    return i;
-                }
+            if (isSameNetwork(line.networks.get(i), remembered)) {
+                return i;
             }
         }
         return -1;
+    }
+
+    /** Returns true when one of {@code records} knows {@code network}. */
+    private boolean isRemembered(List<LineRecord> records, PowerNetwork network) {
+        for (LineRecord record : records) {
+            for (LineRecord.Network remembered : record.networks()) {
+                if (isSameNetwork(network, remembered)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isSameNetwork(PowerNetwork network, LineRecord.Network remembered) {
+        for (int i = 0; i < remembered.generators().size(); i++) {
+            if (this.manager.networkOf(remembered.generators().getLong(i)) == network) {
+                return true;
+            }
+        }
+        for (LineRecord.RestLoad load : remembered.restLoads()) {
+            if (network.hasEndpoint(load.pos())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void addRecord(LineRecord record) {
@@ -404,25 +434,30 @@ final class PowerLines {
     }
 
     /**
-     * Returns the line whose members count as here: the one with the most members of {@code record}
-     * that are loaded and tick, the first of them on a tie. Null when no such member is on a line.
+     * Returns the line whose members count as here: one with a generator that ticks before one with
+     * none, then the one with the most members of {@code record} that are loaded and tick, then the
+     * first. Null when no such member is on a line.
      */
     private @Nullable Line mainLineOf(
             ServerLevel level, LineRecord record, List<Line> recordLines) {
         Line main = null;
         int most = 0;
+        boolean mainHasGenerator = false;
         for (Line line : recordLines) {
             int count = 0;
+            boolean hasGenerator = false;
             for (LineRecord.Member member : record.members()) {
                 if (!member.behind()
                         && this.lineByMember.get(member.pos()) == line
                         && stateOf(level, member, line, false) == MemberState.HERE) {
                     count++;
+                    hasGenerator |= member.generator();
                 }
             }
-            if (count > most) {
+            if (count > 0 && (hasGenerator == mainHasGenerator ? count > most : hasGenerator)) {
                 main = line;
                 most = count;
+                mainHasGenerator = hasGenerator;
             }
         }
         return main;
@@ -479,8 +514,9 @@ final class PowerLines {
             return MemberState.AWAY;
         }
         Line line = this.lineByMember.get(member.pos());
-        if (line == null && this.manager.isQueued(member.pos())) {
-            // It loaded after the last membership pass, so no network can have it yet.
+        if (line == null && (member.generator() || this.manager.isQueued(member.pos()))) {
+            // A finished generator is always on a line once the manager has looked at it, and a
+            // block that loaded after the last membership pass is on none yet.
             return MemberState.AWAY;
         }
         if (line == main) {
@@ -489,11 +525,15 @@ final class PowerLines {
         return open ? MemberState.AWAY : MemberState.GONE;
     }
 
-    /** Returns the block entity of {@code member} in its chunk; null when no such member stands. */
+    /**
+     * Returns the block entity of {@code member} in its chunk; null when no such member stands. A
+     * generator that is not finished is no member.
+     */
     private @Nullable AwayMember memberAt(LevelChunk chunk, LineRecord.Member member) {
         BlockEntity found = chunk.getBlockEntity(this.cursor.set(member.pos()));
         return found instanceof AwayMember away
                         && (found instanceof PowerSource) == member.generator()
+                        && (!member.generator() || PowerMembers.isConductor(found.getBlockState()))
                 ? away
                 : null;
     }
@@ -588,9 +628,11 @@ final class PowerLines {
             return false;
         }
 
-        private boolean holdsGridMemory() {
+        /** Returns true when a network of the line fed from a generator at the last feed. */
+        private boolean hasFed() {
             for (int i = 0; i < this.networks.size(); i++) {
-                if (this.networks.get(i).holdsGridMemory()) {
+                PowerNetwork network = this.networks.get(i);
+                if (network.sourceCount() > 0 && !network.holdsGridMemory()) {
                     return true;
                 }
             }
