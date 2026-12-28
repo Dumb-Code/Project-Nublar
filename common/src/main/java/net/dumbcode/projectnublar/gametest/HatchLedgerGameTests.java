@@ -248,7 +248,6 @@ public final class HatchLedgerGameTests {
                                     sequencer,
                                     MachineAwayGameTests.save(helper, sequencer));
                             sequencer.setHeldForTests(true);
-                            sequencer.setAwayClockForTests(level.getGameTime() - 5);
                             HatchLedger.recordHatch(
                                     level,
                                     DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
@@ -257,6 +256,8 @@ public final class HatchLedgerGameTests {
                             int waiting = ledger.waitingDrives();
                             helper.assertValueEqual(
                                     sequencer.finishRunsNow(), 1, "runs at their last tick");
+                            // The skip gives up the time that the machine owes.
+                            sequencer.setAwayClockForTests(level.getGameTime() - 5);
 
                             MachineAwayGameTests.assertReady(helper, sequencer);
                             assertHatches(helper, sequencer, 0, "of prepareReplay");

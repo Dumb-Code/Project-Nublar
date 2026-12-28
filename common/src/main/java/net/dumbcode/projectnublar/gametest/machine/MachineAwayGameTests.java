@@ -1193,8 +1193,9 @@ public final class MachineAwayGameTests {
         SequencerGameTests.beginWhenReady(helper, sequencer)
                 .thenExecute(() -> {
                     sequencer.setHeldForTests(true);
-                    sequencer.setAwayClockForTests(now(helper) - 5);
                     helper.assertValueEqual(sequencer.finishRunsNow(), 1, "runs at the last tick");
+                    // The skip gives up the time that the machine owes, so the clock goes back now.
+                    sequencer.setAwayClockForTests(now(helper) - 5);
                     replay(helper, sequencer, 5);
                     helper.assertFalse(
                             sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT).isEmpty(),
