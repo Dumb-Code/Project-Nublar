@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahungrytyrannosauruschasesandbitesaplayerfifteenblocksaway",
+  "function": "projectnublar:ahungrytyrannosauruschasesandbitesaplayerfifteenblocksaway",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

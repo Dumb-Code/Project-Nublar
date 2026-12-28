@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_at24blocksitholdsandat25itsaystoofar",
+  "function": "projectnublar:vehicle_at24blocksitholdsandat25itsaystoofar",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

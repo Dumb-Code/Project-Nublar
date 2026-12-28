@@ -107,8 +107,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     private static final int DEEPEST_DIP_TICKS = 8;
 
     /**
-     * In this time the view has turned the whole slide after the nose. The handbrake is held all the
-     * time, so a car that the wall has stopped stands.
+     * In this time the view has turned the whole slide after the nose. The handbrake is held all
+     * the time, so a car that the wall has stopped stands.
      */
     private static final int AFTER_THE_WALL_TICKS = 15;
 

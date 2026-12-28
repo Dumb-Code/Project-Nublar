@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:arefusedsearchfailsnogoal",
+  "function": "projectnublar:arefusedsearchfailsnogoal",
+  "max_ticks": 1800,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

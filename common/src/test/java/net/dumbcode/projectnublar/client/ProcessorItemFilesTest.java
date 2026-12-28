@@ -55,7 +55,8 @@ final class ProcessorItemFilesTest {
     void eachItemHasItsModel() throws IOException {
         for (String part : CUBES.keySet()) {
             JsonObject item = read("items/processor_" + part).getAsJsonObject("model");
-            if (part.equals("base") || part.equals("tanks")) {
+            // The cases are the 16 dyes, and the sprite of the tanks in the inventory.
+            if (item.get("type").getAsString().equals("minecraft:select")) {
                 item = item.getAsJsonObject("fallback");
             }
             assertEquals("minecraft:model", item.get("type").getAsString(), part);

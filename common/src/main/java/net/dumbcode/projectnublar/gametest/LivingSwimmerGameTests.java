@@ -302,8 +302,7 @@ public final class LivingSwimmerGameTests {
     private static void restsAndCrosses(GameTestHelper helper, float hunger, double stamina) {
         LandPathGameTests.setMorning(helper);
         SwimLake lake = SwimLake.pit(helper, 9, POND_LAST, 1, 22, DEEP);
-        lake.fill(
-                new BlockPos(0, FLOOR_Y - 1, 0), new BlockPos(7, FLOOR_Y - 1, 23), Blocks.STONE);
+        lake.fill(new BlockPos(0, FLOOR_Y - 1, 0), new BlockPos(7, FLOOR_Y - 1, 23), Blocks.STONE);
         Dinosaur animal = onLand(helper, new BlockPos(4, FLOOR_Y, MIDDLE));
         ItemEntity food = placeFood(helper, new Vec3(19.5, FLOOR_Y + 0.1, MIDDLE + 0.5));
         helper.startSequence()

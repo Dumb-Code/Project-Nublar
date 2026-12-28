@@ -131,8 +131,8 @@ public final class GrazeGameTests {
         PlacedBlocks blocks = arena(helper);
         Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
         blocks.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(countOnFloor(helper, Blocks.DIRT) >= 2, "no dirt"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(countOnFloor(helper, Blocks.DIRT) >= 2, "no dirt"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(countOnFloor(helper, Blocks.AIR), 0, "the holes");
                     float share = share(triceratops);
@@ -166,13 +166,15 @@ public final class GrazeGameTests {
         Dinosaur tyrannosaurus = hungry(helper, EntityInit.TYRANNOSAURUS_REX.get(), START);
         int before = countPlants(helper);
         blocks.startSequence()
-                .thenExecuteFor(MEAT_EATER_TICKS, () -> {
-                    helper.assertValueEqual(countPlants(helper), before, "the plants");
-                    helper.assertTrue(
-                            tyrannosaurus.tickCount == 0
-                                    || share(tyrannosaurus) <= HUNGRY_PERCENT / 100,
-                            "it ate something");
-                })
+                .thenExecuteFor(
+                        MEAT_EATER_TICKS,
+                        () -> {
+                            helper.assertValueEqual(countPlants(helper), before, "the plants");
+                            helper.assertTrue(
+                                    tyrannosaurus.tickCount == 0
+                                            || share(tyrannosaurus) <= HUNGRY_PERCENT / 100,
+                                    "it ate something");
+                        })
                 .thenSucceed();
     }
 
@@ -228,8 +230,8 @@ public final class GrazeGameTests {
                         helper.assertTrue(
                                 helper.getTick() >= FIVE_LOOKS_TICKS,
                                 "it took the grass after " + helper.getTick() + " ticks"))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(countOnFloor(helper, Blocks.DIRT) > 0, "no dirt"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(countOnFloor(helper, Blocks.DIRT) > 0, "no dirt"))
                 .thenExecute(() -> {
                     float share = share(brachiosaurus);
                     helper.assertTrue(share > HUNGRY_PERCENT / 100, "its bar is at " + share);
@@ -245,11 +247,14 @@ public final class GrazeGameTests {
         Dinosaur triceratops = animal(helper, EntityInit.TRICERATOPS.get(), START, FED_PERCENT);
         int before = countPlants(helper);
         blocks.startSequence()
-                .thenExecuteAfter(STANDING_TICKS, () -> {
-                    float percent = share(triceratops) * 100;
-                    GrowthGameTests.assertNear(helper, percent, FED_PERCENT + 10, 1, "its bar");
-                    helper.assertValueEqual(countPlants(helper), before, "the grass");
-                })
+                .thenExecuteAfter(
+                        STANDING_TICKS,
+                        () -> {
+                            float percent = share(triceratops) * 100;
+                            GrowthGameTests.assertNear(
+                                    helper, percent, FED_PERCENT + 10, 1, "its bar");
+                            helper.assertValueEqual(countPlants(helper), before, "the grass");
+                        })
                 .thenSucceed();
     }
 
@@ -258,10 +263,13 @@ public final class GrazeGameTests {
         PlacedBlocks blocks = arena(helper).stoneFloor();
         Dinosaur triceratops = animal(helper, EntityInit.TRICERATOPS.get(), START, FED_PERCENT);
         blocks.startSequence()
-                .thenExecuteAfter(STANDING_TICKS / 5, () -> {
-                    float percent = share(triceratops) * 100;
-                    GrowthGameTests.assertNear(helper, percent, FED_PERCENT, 0.01, "its bar");
-                })
+                .thenExecuteAfter(
+                        STANDING_TICKS / 5,
+                        () -> {
+                            float percent = share(triceratops) * 100;
+                            GrowthGameTests.assertNear(
+                                    helper, percent, FED_PERCENT, 0.01, "its bar");
+                        })
                 .thenSucceed();
     }
 
@@ -296,10 +304,12 @@ public final class GrazeGameTests {
                         helper.assertTrue(
                                 first[0] != null && hasFailed(helper, triceratops, first[0]),
                                 "it has not given up a fern"))
-                .thenExecuteAfter(LEFT_ALONE_TICKS, () -> {
-                    helper.assertValueEqual(countPlants(helper), before, "the ferns");
-                    helper.assertFalse(triceratops.isEating(), "it eats through the fence");
-                })
+                .thenExecuteAfter(
+                        LEFT_ALONE_TICKS,
+                        () -> {
+                            helper.assertValueEqual(countPlants(helper), before, "the ferns");
+                            helper.assertFalse(triceratops.isEating(), "it eats through the fence");
+                        })
                 .thenSucceed();
     }
 
@@ -356,26 +366,30 @@ public final class GrazeGameTests {
             helper.assertTrue(reads <= GrazeReads.MOST_PER_TICK, reads + " blocks in one tick");
         });
         blocks.startSequence()
-                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () ->
-                        animals.forEach(animal -> {
-                            float half = DinoNeedsUtils.getMaxHunger(animal) / 2;
-                            DinoNeedsUtils.setCurrentHunger(animal, half);
-                        }))
-                .thenExecuteAfter(COST_TICKS, () -> {
-                    long fed =
-                            animals.stream()
-                                    .filter(animal -> share(animal) > HUNGRY_PERCENT / 100)
-                                    .count();
-                    Constants.LOG.info(
-                            "[graze cost] {} Gallimimus: at most {} block reads in one tick, {} fed"
-                                    + " after {} ticks",
-                            ANIMALS,
-                            most[0],
-                            fed,
-                            COST_TICKS);
-                    helper.assertTrue(most[0] > 0, "nobody looked for a plant");
-                    helper.assertTrue(fed > ANIMALS / 2, "only " + fed + " animals ate");
-                })
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () ->
+                                animals.forEach(animal -> {
+                                    float half = DinoNeedsUtils.getMaxHunger(animal) / 2;
+                                    DinoNeedsUtils.setCurrentHunger(animal, half);
+                                }))
+                .thenExecuteAfter(
+                        COST_TICKS,
+                        () -> {
+                            long fed =
+                                    animals.stream()
+                                            .filter(animal -> share(animal) > HUNGRY_PERCENT / 100)
+                                            .count();
+                            Constants.LOG.info(
+                                    "[graze cost] {} Gallimimus: at most {} block reads in one tick, {} fed"
+                                            + " after {} ticks",
+                                    ANIMALS,
+                                    most[0],
+                                    fed,
+                                    COST_TICKS);
+                            helper.assertTrue(most[0] > 0, "nobody looked for a plant");
+                            helper.assertTrue(fed > ANIMALS / 2, "only " + fed + " animals ate");
+                        })
                 .thenSucceed();
     }
 
@@ -397,10 +411,7 @@ public final class GrazeGameTests {
     /** The arena with short grass on each block of its floor. */
     private static PlacedBlocks meadow(GameTestHelper helper) {
         return arena(helper)
-                .fill(
-                        floor(FIRST, FIRST).above(),
-                        floor(LAST, LAST).above(),
-                        Blocks.SHORT_GRASS);
+                .fill(floor(FIRST, FIRST).above(), floor(LAST, LAST).above(), Blocks.SHORT_GRASS);
     }
 
     /** A block of the floor. */
@@ -472,8 +483,7 @@ public final class GrazeGameTests {
 
     private static int countOnFloor(GameTestHelper helper, Block block) {
         int count = 0;
-        for (BlockPos pos :
-                BlockPos.betweenClosed(floor(FIRST, FIRST), floor(LAST, LAST))) {
+        for (BlockPos pos : BlockPos.betweenClosed(floor(FIRST, FIRST), floor(LAST, LAST))) {
             count += helper.getBlockState(pos).is(block) ? 1 : 0;
         }
         return count;

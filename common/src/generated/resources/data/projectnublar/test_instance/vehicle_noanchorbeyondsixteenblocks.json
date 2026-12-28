@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
-  "environment": "projectnublar:vehicles",
+  "environment": "projectnublar:vehicle_noanchorbeyondsixteenblocks",
   "function": "projectnublar:vehicle_noanchorbeyondsixteenblocks",
   "max_ticks": 100,
   "sky_access": true,
-  "structure": "projectnublar:herd_arena"
+  "structure": "projectnublar:herd_track"
 }

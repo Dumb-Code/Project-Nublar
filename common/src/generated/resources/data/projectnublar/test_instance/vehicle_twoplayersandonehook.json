@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "projectnublar:vehicles",
-  "function": "projectnublar:vehicle_anewdriverinthesametickdoesnotkeepthehook",
+  "function": "projectnublar:vehicle_twoplayersandonehook",
   "max_ticks": 100,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"

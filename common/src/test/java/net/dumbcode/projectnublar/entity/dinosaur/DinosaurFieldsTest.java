@@ -65,6 +65,9 @@ class DinosaurFieldsTest {
             "the legs step while the animal turns: its next turn after a load sets it again";
     private static final String PICK =
             "a young with no companion looks for one again within some seconds of a load";
+    private static final String FAILED_GOAL =
+            "after a load the animal tries a food or a water that it could not get to once more, and"
+                    + " finds out again";
     private static final String SIDE =
             "a young chooses its side again when it walks after an adult";
     private static final String REST_WALK =
@@ -154,6 +157,15 @@ class DinosaurFieldsTest {
     /** The values that a restart drops, each with the reason. */
     private static final List<Row> NOT_SAVED =
             List.of(
+                    // The food and the water that it could not get to, and the plants at its feet.
+                    notSaved("FailedGoals.feeders", FAILED_GOAL),
+                    notSaved("FailedGoals.items", FAILED_GOAL),
+                    notSaved("FailedGoals.plants", FAILED_GOAL),
+                    notSaved("FailedGoals.waters", FAILED_GOAL),
+                    notSaved(
+                            "StandingGraze.isDue",
+                            "a bite that waits for its look is lost, and the next one is due within"
+                                    + " 30 seconds"),
                     // The synced values of the animal.
                     notSaved("Dinosaur.SHOULD_TICK_STAMINA", NEXT_TICK),
                     notSaved(
@@ -391,6 +403,8 @@ class DinosaurFieldsTest {
                     "Dinosaur.needs",
                     "Dinosaur.water",
                     "Dinosaur.companion",
+                    "Dinosaur.failedGoals",
+                    "Dinosaur.standingGraze",
                     "Dinosaur.saveContainer");
 
     /** The mod's objects that a field of vanilla holds, so no scan meets them. */

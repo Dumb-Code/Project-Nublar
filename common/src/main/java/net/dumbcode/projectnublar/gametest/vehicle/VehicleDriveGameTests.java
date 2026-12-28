@@ -212,8 +212,7 @@ public final class VehicleDriveGameTests {
      * points.
      */
     public static void anHonestDriverOnIceIsNeverSetBack(GameTestHelper helper) {
-        for (BlockPos pos :
-                BlockPos.betweenClosed(0, 0, 0, TRACK_LENGTH - 1, 0, WIDTH - 1)) {
+        for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, TRACK_LENGTH - 1, 0, WIDTH - 1)) {
             helper.setBlock(pos, Blocks.PACKED_ICE);
         }
         VehicleEntity jeep = onRoad(helper, VehicleKind.JEEP, 5.5, 14.5, EAST, 0.0);
@@ -223,8 +222,7 @@ public final class VehicleDriveGameTests {
         helper.startSequence()
                 .thenExecuteAfter(START_TICKS, () -> driver.rollAt(JEEP_TOP))
                 .thenExecuteFor(
-                        15,
-                        () -> lastWay[0] = driver.honestTicks(CarInput.GAS | CarInput.LEFT, 1))
+                        15, () -> lastWay[0] = driver.honestTicks(CarInput.GAS | CarInput.LEFT, 1))
                 .thenExecute(() -> {
                     double way = Math.toDegrees(Math.atan2(-lastWay[0].x, lastWay[0].z));
                     double aside = Mth.wrapDegrees(way - jeep.getYRot());

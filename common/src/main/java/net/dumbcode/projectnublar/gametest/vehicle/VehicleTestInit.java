@@ -147,6 +147,19 @@ public final class VehicleTestInit {
         test(
                 "aHalfBuiltJeepTakesNoDyeAndNoRider",
                 VehicleBuildGameTests::aHalfBuiltJeepTakesNoDyeAndNoRider);
+        // The doors are parts of their own (F1.15 V13).
+        test("aJeepDrivesWithNoDoor", VehicleBuildGameTests::aJeepDrivesWithNoDoor);
+        test(
+                "aDoorGoesOnTheClickedSideAndTheSecondOnTheOther",
+                VehicleBuildGameTests::aDoorGoesOnTheClickedSideAndTheSecondOnTheOther);
+        test("aThirdDoorSaysNoPlace", VehicleBuildGameTests::aThirdDoorSaysNoPlace);
+        test(
+                "aTruckDoorBeforeTheCabNamesTheCab",
+                VehicleBuildGameTests::aTruckDoorBeforeTheCabNamesTheCab);
+        test(
+                "theWrenchTakesADoorOffAndGivesItsOwnItem",
+                VehicleBuildGameTests::theWrenchTakesADoorOffAndGivesItsOwnItem);
+        test("aJeepDoorOnATruckDoesNothing", VehicleBuildGameTests::aJeepDoorOnATruckDoesNothing);
         test(
                 "threeWrenchClicksGoThroughTheVariationsAndBack",
                 VehicleBuildGameTests::threeWrenchClicksGoThroughTheVariationsAndBack);
@@ -185,6 +198,7 @@ public final class VehicleTestInit {
         test(
                 "oneSwingThroughTwoSectionsCountsOnce",
                 VehicleHitGameTests::oneSwingThroughTwoSectionsCountsOnce);
+        test("fiveHitsDropBothDoorsOnce", VehicleHitGameTests::fiveHitsDropBothDoorsOnce);
         test("hitsOfTwoPlayersCountTogether", VehicleHitGameTests::hitsOfTwoPlayersCountTogether);
         test(
                 "aCreativeHitDropsTheGoodsAndTheDiscOfATruckAndNoPart",
@@ -430,6 +444,12 @@ public final class VehicleTestInit {
         test(
                 "afterAChangedTopSpeedAndAReloadTheJeepReachesTheNewSpeed",
                 VehicleDriveGameTests::afterAChangedTopSpeedAndAReloadTheJeepReachesTheNewSpeed);
+        test(
+                "aStoppedJeepStaysWhileSpaceGasAndSteeringAreHeld",
+                VehicleDriveGameTests::aStoppedJeepStaysWhileSpaceGasAndSteeringAreHeld);
+        test(
+                "anHonestDriverOnIceIsNeverSetBack",
+                VehicleDriveGameTests::anHonestDriverOnIceIsNeverSetBack);
         test(
                 "aJeepClimbsAOneBlockLedgeAndNotATwoBlockWall",
                 VehicleDriveGameTests::aJeepClimbsAOneBlockLedgeAndNotATwoBlockWall);
@@ -1129,6 +1149,9 @@ public final class VehicleTestInit {
         test(
                 "upASlopeTheDriverRisesEvenlyWithNoHopAtASlab",
                 VehicleSeatGameTests::upASlopeTheDriverRisesEvenlyWithNoHopAtASlab);
+        test(
+                "gettingInOnASideWithNoDoorSendsNoDoorEvent",
+                VehicleSeatGameTests::gettingInOnASideWithNoDoorSendsNoDoorEvent);
 
         // A click on a vehicle as it is drawn, on a slope and on a wheel (F1.15 V3).
         test(
@@ -1322,8 +1345,20 @@ public final class VehicleTestInit {
                 "aPlayerWhoStartsToTrackAfterTheEndGetsTheBitOff",
                 VehicleExtrasGameTests::aPlayerWhoStartsToTrackAfterTheEndGetsTheBitOff);
         test(
-                "sneakAndAnEmptyHandTakeTheDiscOutBeforeTheGoodsOpen",
-                VehicleExtrasGameTests::sneakAndAnEmptyHandTakeTheDiscOutBeforeTheGoodsOpen);
+                "sneakAndAnEmptyHandOnTheCabTakeTheDiscOut",
+                VehicleExtrasGameTests::sneakAndAnEmptyHandOnTheCabTakeTheDiscOut);
+        test(
+                "sneakAndAnEmptyHandOnTheDeckOpenTheStorageAndTheDiscStays",
+                VehicleExtrasGameTests::sneakAndAnEmptyHandOnTheDeckOpenTheStorageAndTheDiscStays);
+        test(
+                "onTheCabWithNoDiscTheStorageOpens",
+                VehicleExtrasGameTests::onTheCabWithNoDiscTheStorageOpens);
+        test(
+                "aDiscInTheHandGoesInFromTheDeck",
+                VehicleExtrasGameTests::aDiscInTheHandGoesInFromTheDeck);
+        test(
+                "sneakWithAWrenchOnTheDeckStillTakesAPartOff",
+                VehicleExtrasGameTests::sneakWithAWrenchOnTheDeckStillTakesAPartOff);
         test("aBrokenJeepDropsItsDisc", VehicleExtrasGameTests::aBrokenJeepDropsItsDisc);
         test(
                 "afterAReloadTheDiscIsInAndTheRadioIsOff",
@@ -1342,9 +1377,6 @@ public final class VehicleTestInit {
                 VehicleExtrasGameTests::theRoofKeyDoesNothingOnATruck);
         test("aClosedSoftTopStopsABite", VehicleExtrasGameTests::aClosedSoftTopStopsABite);
         test("aCableThatIsTooLongLetsGo", VehicleWinchGameTests::aCableThatIsTooLongLetsGo);
-        test(
-                "aNewDriverInTheSameTickDoesNotKeepTheHook",
-                VehicleWinchGameTests::aNewDriverInTheSameTickDoesNotKeepTheHook);
         test(
                 "aPassengerWithTheRoofKeyDoesNotKeepTheWinchFromTheDriver",
                 VehicleWinchGameTests::aPassengerWithTheRoofKeyDoesNotKeepTheWinchFromTheDriver);
@@ -1374,11 +1406,49 @@ public final class VehicleTestInit {
                 VehicleWinchGameTests::aJeepThatIsOutDoesNotClimbTheTreeToItsHook);
         test("aLogOnAPillarIsNoBankToClimb", VehicleWinchGameTests::aLogOnAPillarIsNoBankToClimb);
         test(
-                "aJeepThatHasPassedItsStumpDrivesOn",
-                VehicleWinchGameTests::aJeepThatHasPassedItsStumpDrivesOn);
-        test(
                 "theOldFormOfTheRoofStaysAfterAReload",
                 VehicleExtrasGameTests::theOldFormOfTheRoofStaysAfterAReload);
+
+        // The hook of the winch in the hand of a player (F1.15 V5a).
+        test(
+                "anEmptyHandOnTheBumperTakesTheHook",
+                VehicleHookGameTests::anEmptyHandOnTheBumperTakesTheHook);
+        test(
+                "theSideOfTheNoseCountsWhenAWallIsAtTheBumper",
+                VehicleHookGameTests::theSideOfTheNoseCountsWhenAWallIsAtTheBumper);
+        test("aRollingJeepGivesNoHook", VehicleHookGameTests::aRollingJeepGivesNoHook);
+        test("twoPlayersAndOneHook", VehicleHookGameTests::twoPlayersAndOneHook);
+        test("aPlayerHoldsOneHookOnly", VehicleHookGameTests::aPlayerHoldsOneHookOnly);
+        test("theHookGoesOnAnyBlock", VehicleHookGameTests::theHookGoesOnAnyBlock);
+        test("airAndWaterTakeNoHook", VehicleHookGameTests::airAndWaterTakeNoHook);
+        test("theHookSitsAtTheClickedPoint", VehicleHookGameTests::theHookSitsAtTheClickedPoint);
+        test(
+                "at24BlocksItHoldsAndAt25ItSaysTooFar",
+                VehicleHookGameTests::at24BlocksItHoldsAndAt25ItSaysTooFar);
+        test(
+                "theHookStaysWhenTheDriverGetsOutAndAnotherGetsIn",
+                VehicleHookGameTests::theHookStaysWhenTheDriverGetsOutAndAnotherGetsIn);
+        test(
+                "theHookStaysBehindTheCarAndTwoBlocksFromIt",
+                VehicleHookGameTests::theHookStaysBehindTheCarAndTwoBlocksFromIt);
+        test(
+                "aBrokenBlockLetsTheHookComeLoose",
+                VehicleHookGameTests::aBrokenBlockLetsTheHookComeLoose);
+        test(
+                "aJeepThatIsRemovedLetsItsHookComeLoose",
+                VehicleHookGameTests::aJeepThatIsRemovedLetsItsHookComeLoose);
+        test("theBlocksChunkUnloads", VehicleHookGameTests::theBlocksChunkUnloads);
+        test("aPortalBringsTheHookBack", VehicleHookGameTests::aPortalBringsTheHookBack);
+        test("theHolderDies", VehicleHookGameTests::theHolderDies);
+        test("theHolderBecomesASpectator", VehicleHookGameTests::theHolderBecomesASpectator);
+        test("theHolderLeavesTheGame", VehicleHookGameTests::theHolderLeavesTheGame);
+        test("theHolderGetsIntoAVehicle", VehicleHookGameTests::theHolderGetsIntoAVehicle);
+        test(
+                "theHolderWalksPastTheEndOfTheCable",
+                VehicleHookGameTests::theHolderWalksPastTheEndOfTheCable);
+        test(
+                "onASlopeTheDrawnBumperGivesTheHook",
+                VehicleAimGameTests::onASlopeTheDrawnBumperGivesTheHook);
     }
 
     private VehicleTestInit() {
