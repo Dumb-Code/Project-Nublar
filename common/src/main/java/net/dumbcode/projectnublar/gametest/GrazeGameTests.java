@@ -77,6 +77,9 @@ public final class GrazeGameTests {
     /** Five looks for leaves, one each 40 ticks, and the next one. */
     private static final int FIVE_LOOKS_TICKS = 200;
 
+    /** In the middle of a pen, 9 blocks from the leaves behind the fence. */
+    private static final BlockPos IN_THE_PEN = new BlockPos(7, FLOOR_Y, ROW);
+
     /** The leaves of the low tree, and of the high one, above the floor. */
     private static final int LOW_LEAVES = 5;
 
@@ -254,6 +257,32 @@ public final class GrazeGameTests {
                 .thenExecute(() -> {
                     float share = share(brachiosaurus);
                     helper.assertTrue(share > HUNGRY_PERCENT / 100, "its bar is at " + share);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A fence goes from wall to wall, and behind it leaves hang over more than a tenth of the
+     * columns that the animal looks at. It gives five of them up, and then it eats the grass at its
+     * feet.
+     */
+    public static void aBrachiosaurusInAPenBesideAForestEatsItsGrass(GameTestHelper helper) {
+        BlockPos fence = new BlockPos(11, FLOOR_Y, FIRST);
+        BlockPos from = new BlockPos(16, FLOOR_Y + LOW_LEAVES, FIRST);
+        BlockPos to = new BlockPos(LAST, FLOOR_Y + LOW_LEAVES + 2, LAST);
+        PlacedBlocks blocks =
+                arena(helper).fill(fence, fence.offset(0, 4, LAST - FIRST), Blocks.OAK_FENCE);
+        blocks.leaves(from, to);
+        Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), IN_THE_PEN);
+        int leaves = countLeaves(helper, from, to);
+        blocks.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(countOnFloor(helper, Blocks.DIRT) > 0, "no dirt"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            helper.getTick() >= FIVE_LOOKS_TICKS,
+                            "it took the grass after " + helper.getTick() + " ticks");
+                    helper.assertValueEqual(countLeaves(helper, from, to), leaves, "the leaves");
                 })
                 .thenSucceed();
     }

@@ -104,7 +104,7 @@ class GrazeScanTest {
     @Test
     void aColumnThatEndsBelowTheReachIsNotRead() {
         GrazeScan scan = this.scan(GrazeScan.MOST_READS, ANYWHERE);
-        assertNull(scan.inColumns(FERNS, LOW, randomColumns(), (x, z) -> 62));
+        assertNull(inColumns(scan, LOW, randomColumns(), 62));
         assertEquals(List.of(), this.garden.seen);
     }
 
@@ -168,8 +168,19 @@ class GrazeScanTest {
     }
 
     private @Nullable BlockPos look(Band band, long[] columns, Predicate<BlockPos> places) {
-        return this.scan(GrazeScan.MOST_READS, places)
-                .inColumns(FERNS, band, columns, (x, z) -> HIGH_TOP);
+        return inColumns(this.scan(GrazeScan.MOST_READS, places), band, columns, HIGH_TOP);
+    }
+
+    /** One look: the columns one after the other, up to the first fern. */
+    private static @Nullable BlockPos inColumns(
+            GrazeScan scan, Band band, long[] columns, int top) {
+        for (long column : columns) {
+            BlockPos fern = scan.inColumn(FERNS, band, column, (x, z) -> top);
+            if (fern != null) {
+                return fern;
+            }
+        }
+        return null;
     }
 
     private @Nullable BlockPos lookBeside(BlockPos eaten, Band band, Predicate<BlockPos> places) {

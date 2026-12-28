@@ -40,6 +40,9 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
     /** The plant is eaten, and the animal has not looked for the next one yet. */
     private boolean seeksNext;
 
+    /** The looks since the last bite of a first choice that gave the animal nothing. */
+    private int emptyScans;
+
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return WalkToPlant.MEMORY_REQUIREMENTS;
@@ -51,6 +54,19 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         this.plant = plant;
         this.seeksNext = false;
         BrainUtil.setMemory(animal, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(plant));
+    }
+
+    /**
+     * Returns how many looks in a row gave the animal nothing. Only a bite of its first choice sets
+     * them back, because it can see leaves behind a fence all the time.
+     */
+    int emptyScans() {
+        return this.emptyScans;
+    }
+
+    /** Counts a look that found no plant, or a plant that the animal could not get to. */
+    void countEmptyScan() {
+        this.emptyScans++;
     }
 
     /** Forgets the plant, and the look at it ends. */
@@ -120,6 +136,9 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
             return;
         }
         DinoNeedsUtils.feedAmount(animal, this.food.points());
+        if (this.food.afterEmptyScans() == 0) {
+            this.emptyScans = 0;
+        }
         ServerLevel level = (ServerLevel) animal.level();
         if (level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             takeAway(level, animal, this.plant);

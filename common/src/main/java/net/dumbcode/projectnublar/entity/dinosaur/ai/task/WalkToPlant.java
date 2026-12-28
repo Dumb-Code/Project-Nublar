@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -62,9 +63,6 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The time for a look has come, and the level had no room for it yet. */
     private boolean isLookDue;
 
-    /** The looks in a row that found none of the plants that the animal likes best. */
-    private int emptyScans;
-
     private @Nullable BlockPos plant;
     private @Nullable WalkTarget walk;
     private int walks;
@@ -113,10 +111,13 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return this.look(level, animal, reads);
     }
 
-    /** Looks for each kind of plant that counts now, the best one first. */
+    /**
+     * Takes the first plant in the columns of any kind that counts now. In one column its first
+     * choice comes first. So an animal that got nothing for a while eats low plants, however many
+     * leaves it sees behind a fence.
+     */
     private boolean look(ServerLevel level, E animal, GrazeReads reads) {
         long now = level.getGameTime();
-        long[] columns = GrazeScan.randomColumns(animal.blockPosition(), animal.getRandom());
         GrazeScan scan =
                 new GrazeScan(
                         level,
@@ -126,26 +127,30 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
                                 !animal.failedGoals().isFailedPlant(place, now)
                                         && LabHatchling.mayGoTo(
                                                 animal, place.getX() + 0.5, place.getZ() + 0.5));
-        for (PlantFood food : GrazeScan.foodsOf(animal)) {
-            if (food.afterEmptyScans() > this.emptyScans) {
-                continue;
-            }
-            this.plant =
-                    scan.inColumns(
-                            state -> state.is(food.blocks()),
-                            GrazeScan.Band.of(food, animal.getY(), animal.getGrowthFraction()),
-                            columns,
-                            (x, z) -> level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
-            if (this.plant != null) {
-                if (food.afterEmptyScans() == 0) {
-                    this.emptyScans = 0;
+        List<PlantFood> foods = GrazeScan.foodsOf(animal);
+        for (long column :
+                GrazeScan.randomColumns(animal.blockPosition(), animal.getRandom())) {
+            for (PlantFood food : foods) {
+                if (food.afterEmptyScans() <= this.meal.emptyScans()) {
+                    this.plant = findPlant(level, animal, scan, food, column);
+                    if (this.plant != null) {
+                        this.meal.aimAt(animal, food, this.plant);
+                        return true;
+                    }
                 }
-                this.meal.aimAt(animal, food, this.plant);
-                return true;
             }
         }
-        this.emptyScans++;
+        this.meal.countEmptyScan();
         return false;
+    }
+
+    private static @Nullable BlockPos findPlant(
+            ServerLevel level, Dinosaur animal, GrazeScan scan, PlantFood food, long column) {
+        return scan.inColumn(
+                state -> state.is(food.blocks()),
+                GrazeScan.Band.of(food, animal.getY(), animal.getGrowthFraction()),
+                column,
+                (x, z) -> level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
     }
 
     @Override
@@ -228,6 +233,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (!this.meal.isFoodInReach(animal, 0)) {
             if (now == null && this.meal.isPlantThere(animal) && this.hasTriedEnough(animal)) {
                 animal.failedGoals().addPlant(this.plant, animal.level().getGameTime());
+                this.meal.countEmptyScan();
             }
             this.meal.forgetPlant(animal);
         }

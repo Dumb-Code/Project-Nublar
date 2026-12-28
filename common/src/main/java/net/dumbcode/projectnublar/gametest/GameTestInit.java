@@ -3181,6 +3181,8 @@ public final class GameTestInit {
                 () -> GrazeGameTests::aBrachiosaurusEatsLeavesInItsReach);
         TEST_FUNCTIONS.register("abrachiosaurusonbaregrasseatsgrassafterfivescans",
                 () -> GrazeGameTests::aBrachiosaurusOnBareGrassEatsGrassAfterFiveScans);
+        TEST_FUNCTIONS.register("abrachiosaurusinapenbesideaforesteatsitsgrass",
+                () -> GrazeGameTests::aBrachiosaurusInAPenBesideAForestEatsItsGrass);
         TEST_FUNCTIONS.register("agallimimuseatswithnoclip",
                 () -> GrazeGameTests::aGallimimusEatsWithNoClip);
         TEST_FUNCTIONS.register("atyrannosaurusnevereatsaplant",
