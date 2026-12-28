@@ -65,9 +65,7 @@ public final class FailedGoals {
             this.waters = newTimes();
         }
         Long2LongLinkedOpenHashMap times = this.waters;
-        while (!times.isEmpty() && hasEnded(times.get(times.firstLongKey()), now)) {
-            times.removeFirstLong();
-        }
+        dropEnded(times, now);
         LongArrayFIFOQueue open = new LongArrayFIFOQueue();
         times.putAndMoveToLast(water.asLong(), now);
         open.enqueue(water.asLong());
@@ -105,7 +103,17 @@ public final class FailedGoals {
 
     /** Returns whether a water block is no goal now. */
     public boolean isFailedWater(BlockPos water, long now) {
+        if (this.waters != null) {
+            dropEnded(this.waters, now);
+        }
         return isFailed(this.waters, water.asLong(), now);
+    }
+
+    /** Drops the failures that are over. The list of the water has no other limit. */
+    private static void dropEnded(Long2LongLinkedOpenHashMap times, long now) {
+        while (!times.isEmpty() && hasEnded(times.get(times.firstLongKey()), now)) {
+            times.removeFirstLong();
+        }
     }
 
     private static boolean isWater(BlockGetter level, BlockPos pos) {

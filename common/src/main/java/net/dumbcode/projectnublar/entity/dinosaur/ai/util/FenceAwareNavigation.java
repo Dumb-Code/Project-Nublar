@@ -76,6 +76,11 @@ public class FenceAwareNavigation extends GroundPathNavigation
     }
 
     @Override
+    public boolean isOnNeedWalk() {
+        return this.isInProgress() && this.search.isNeedWalkOn();
+    }
+
+    @Override
     public SearchResult lastResult() {
         return this.search.lastResult();
     }

@@ -84,7 +84,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
             return false;
         }
-        return true;
+        return this.walkTry.mayWalk(entity);
     }
 
     @Override

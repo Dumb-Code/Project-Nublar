@@ -69,7 +69,7 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
             BrainUtil.clearMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
             return false;
         }
-        return true;
+        return this.walkTry.mayWalk(entity);
     }
 
     @Override

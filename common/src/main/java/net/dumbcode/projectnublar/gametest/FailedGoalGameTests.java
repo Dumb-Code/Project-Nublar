@@ -20,6 +20,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +47,19 @@ public final class FailedGoalGameTests {
 
     /** How long a hunter must keep its prey beside a feeder. */
     private static final int FIGHT_TICKS = 60;
+
+    /** The first path to a prey on a pillar, 200 ticks with no way to it, and some room. */
+    private static final int GIVE_UP_TICKS = 260;
+
+    private static final int PILLAR_BLOCKS = 6;
+
+    /** The start of the midday sleep of a Velociraptor, and a time after its end. */
+    private static final int SLEEP_START = 6_000;
+
+    private static final int AFTER_SLEEP = 8_600;
+
+    /** Longer than the walks to one goal may take. */
+    private static final int SLEEP_TICKS = 700;
 
     /** When the fence round a pond goes, after the walk to the pond failed. */
     private static final int FENCE_TICKS = 300;
@@ -156,13 +170,7 @@ public final class FailedGoalGameTests {
         Cow cow = toughCow(helper, floor(4, ROW));
         long[] hungryTime = new long[1];
         blocks.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                BrainUtil.getMemory(
-                                                raptor,
-                                                MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
-                                        == beef,
-                                "the raptor does not see the beef"))
+                .thenWaitUntil(() -> assertSees(helper, raptor, beef))
                 .thenExecute(() -> {
                     makeHungry(raptor);
                     hungryTime[0] = helper.getTick();
@@ -174,6 +182,60 @@ public final class FailedGoalGameTests {
                             raptor.failedGoals().isFailedItem(beef, now(helper)),
                             "it hunts though it has not tried the beef");
                     beef.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** It sees a cow too, and it is hungry in its whole sleep. */
+    public static void aHungryRaptorEatsAtItsFeederAfterItsSleep(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).openFeeder(floor(14, ROW), Items.BEEF);
+        helper.setTime(SLEEP_START);
+        Dinosaur raptor = raptor(helper, floor(7, ROW));
+        Cow cow = toughCow(helper, floor(4, 6));
+        helper.onEachTick(() ->
+                helper.assertFalse(
+                        BrainUtil.getTargetOfEntity(raptor) == cow, "it hunts beside its feeder"));
+        long[] wakeTime = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(raptor.isResting(), "the raptor does not sleep"))
+                .thenExecute(() -> makeHungry(raptor))
+                .thenExecuteFor(
+                        SLEEP_TICKS, () -> helper.assertTrue(raptor.isResting(), "it woke up"))
+                .thenExecute(() -> {
+                    helper.setTime(AFTER_SLEEP);
+                    wakeTime[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> assertHasEaten(helper, raptor))
+                .thenExecute(() -> assertInTime(helper, wakeTime[0], MEAL_TICKS, "it ate"))
+                .thenSucceed();
+    }
+
+    /** The cow stands on a pillar. The walk to the pond must not start the ten seconds anew. */
+    public static void aThirstyHunterGivesUpPreyThatItCannotGetTo(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).water(6, ROW);
+        BlockPos pillar = floor(14, ROW);
+        for (int up = 0; up < PILLAR_BLOCKS; up++) {
+            helper.setBlock(pillar.above(up), Blocks.STONE);
+        }
+        Dinosaur raptor = raptor(helper, floor(9, ROW));
+        Cow cow = toughCow(helper, pillar.above(PILLAR_BLOCKS));
+        long[] thirstyTime = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertKnowsWater(helper, raptor, pond(helper, 6)))
+                .thenExecute(() -> makeHungry(raptor))
+                .thenWaitUntil(() -> assertHunts(helper, raptor, cow))
+                .thenExecute(() -> {
+                    makeThirsty(raptor);
+                    thirstyTime[0] = helper.getTick();
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                BrainUtil.getTargetOfEntity(raptor) == null,
+                                "the raptor still hunts the cow"))
+                .thenExecute(() -> {
+                    helper.assertTrue(cow.isAlive(), "the cow is dead");
+                    assertInTime(helper, thirstyTime[0], GIVE_UP_TICKS, "it gave up");
                 })
                 .thenSucceed();
     }
@@ -239,6 +301,39 @@ public final class FailedGoalGameTests {
                             raptor.distanceToSqr(Vec3.atCenterOf(pond(helper, freeX))) < 9,
                             "it did not drink at the free pond");
                 })
+                .thenSucceed();
+    }
+
+    /** It is hungry too, and there is no way to the only food. That fails the food alone. */
+    public static void aThirstyAnimalWithPennedMeatDrinksAtTheFreePond(GameTestHelper helper) {
+        BlockPos place = floor(15, ROW);
+        PlacedBlocks blocks = arena(helper).water(4, ROW).fencePen(place, 3);
+        ItemEntity beef = helper.spawnItem(Items.BEEF, Vec3.atBottomCenterOf(place));
+        beef.setDeltaMovement(Vec3.ZERO);
+        Dinosaur raptor = raptor(helper, floor(10, ROW));
+        BlockPos water = pond(helper, 4);
+        helper.onEachTick(() ->
+                helper.assertFalse(
+                        raptor.failedGoals().isFailedWater(water, now(helper)),
+                        "it gave up the free pond"));
+        long[] needTime = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    assertKnowsWater(helper, raptor, water);
+                    assertSees(helper, raptor, beef);
+                })
+                .thenExecute(() -> {
+                    makeHungry(raptor);
+                    makeThirsty(raptor);
+                    needTime[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> assertHasDrunk(helper, raptor))
+                .thenExecute(() -> assertInTime(helper, needTime[0], NEXT_GOAL_TICKS, "it drank"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                raptor.failedGoals().isFailedItem(beef, now(helper)),
+                                "it has not given up the penned beef"))
+                .thenExecute(beef::discard)
                 .thenSucceed();
     }
 
@@ -402,6 +497,12 @@ public final class FailedGoalGameTests {
         BlockPos known = BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
         BlockPos feeder = helper.absolutePos(pos);
         helper.assertTrue(feeder.equals(known), "it knows the feeder " + known + ", not " + feeder);
+    }
+
+    private static void assertSees(GameTestHelper helper, Dinosaur animal, ItemEntity food) {
+        helper.assertTrue(
+                BrainUtil.getMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM) == food,
+                "the raptor does not see the beef");
     }
 
     private static void assertHunts(GameTestHelper helper, Dinosaur hunter, Cow cow) {

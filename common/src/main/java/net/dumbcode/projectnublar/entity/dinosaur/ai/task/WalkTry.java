@@ -2,6 +2,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -13,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * FailedGoals}. A search that is refused for now is no failure.
  */
 final class WalkTry {
-    /** The most ticks from the first walk to a goal to the arrival. */
+    /** The most ticks of all walks to a goal together. */
     private static final int MOST_TICKS = 600;
 
     /** A walk to the same goal so soon after the last one goes on with the same try. */
@@ -21,20 +24,40 @@ final class WalkTry {
 
     private @Nullable Object goal;
     private @Nullable WalkTarget walk;
-    private long startTime;
+
+    /** The ticks in which the animal was on its way to the goal. */
+    private long walkedTicks;
+
     private long lastTime;
     private boolean hasNoWay;
 
-    /** Starts a walk, or sets the target of a running one again. */
+    /**
+     * Returns whether a walk to food or water may start now. A hunt, a fight, a rest and a ride go
+     * first, and so does a walk to other food or water that is on its way.
+     */
+    boolean mayWalk(Dinosaur animal) {
+        if (BrainUtil.getTargetOfEntity(animal) != null
+                || HerdNeeds.isDown(animal)
+                || animal.isPassenger()) {
+            return false;
+        }
+        return this.isOnItsWay(animal) || !NeedWalkNavigation.isOnNeedWalk(animal);
+    }
+
+    /**
+     * Starts a walk, or sets the target of a running one again. Call it only when {@link #mayWalk}
+     * says yes: the time since which a hunter finds no way to its prey stays.
+     */
     void walk(Dinosaur animal, Object goal, WalkTarget walk) {
         long now = animal.level().getGameTime();
         if (!this.isGoingTo(goal, now)) {
             this.goal = goal;
-            this.startTime = now;
+            this.walkedTicks = 0;
             this.hasNoWay = false;
+        } else if (this.isOnItsWay(animal)) {
+            this.countTicks(animal, now);
         }
-        WalkTarget before = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
-        if (before == null || before != this.walk) {
+        if (!this.isOnItsWay(animal)) {
             // The failure of another walk.
             BrainUtil.clearMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         }
@@ -45,28 +68,39 @@ final class WalkTry {
 
     /** Reads whether the walk has a way. Call it when the behaviour stops. */
     void note(Dinosaur animal) {
-        this.lastTime = animal.level().getGameTime();
-        WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
-        if (now == null || now == this.walk) {
+        long now = animal.level().getGameTime();
+        if (this.isOnItsWay(animal) || !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
+            this.countTicks(animal, now);
             this.hasNoWay =
                     BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         }
+        this.lastTime = now;
     }
 
     /**
-     * Returns whether the walks to a goal have failed. A walk with no way goes on to the end of its
-     * path first, because the goal can be in reach from there.
+     * Returns whether the walks to a goal have failed. It judges a walk only at its end: the goal
+     * can be in reach from the end of a path with no way, and a long walk can go well.
      */
     boolean hasFailed(Dinosaur animal, Object goal) {
-        long now = animal.level().getGameTime();
-        if (!this.isGoingTo(goal, now)) {
-            return false;
-        }
-        boolean isOver = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET) != this.walk;
-        return this.hasNoWay && isOver || now - this.startTime > MOST_TICKS;
+        return this.isGoingTo(goal, animal.level().getGameTime())
+                && !this.isOnItsWay(animal)
+                && (this.hasNoWay || this.walkedTicks > MOST_TICKS);
     }
 
     private boolean isGoingTo(Object goal, long now) {
         return goal.equals(this.goal) && now - this.lastTime <= PAUSE_TICKS;
+    }
+
+    private boolean isOnItsWay(Dinosaur animal) {
+        WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        return now != null && now == this.walk;
+    }
+
+    /** Counts the ticks since the last call, but not those of a meal or a drink on the way. */
+    private void countTicks(Dinosaur animal, long now) {
+        if (!BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get())
+                && !BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_DRINKING.get())) {
+            this.walkedTicks += now - this.lastTime;
+        }
     }
 }

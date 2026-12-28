@@ -87,7 +87,8 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
         this.target = BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
         // No walk to a feeder without food this animal eats, and none when it is in reach already (it eats).
         return this.target != null && level.getBlockEntity(this.target) instanceof DinosaurFeederBlockEntity feeder
-                && feeder.holdsFoodFor(entity) && !EatFromMeatFeeder.inReach(entity, this.target);
+                && feeder.holdsFoodFor(entity) && !EatFromMeatFeeder.inReach(entity, this.target)
+                && this.walkTry.mayWalk(entity);
     }
 
     @Override
