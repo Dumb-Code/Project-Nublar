@@ -10,10 +10,12 @@ package net.dumbcode.projectnublar.entity.vehicle.rule;
  * they make no object.
  */
 public final class WinchRule {
-    /** The hook lets go when the cable is no longer than this, in blocks. */
+    /** A car has come to its hook when it is no farther from it than this, in blocks. */
     public static final double SHORTEST = 2.0;
 
-    /** The hook lets go when the cable is longer than its range by more than this, in blocks. */
+    /**
+     * The hook comes loose when the cable is longer than its range by more than this, in blocks.
+     */
     private static final double STRETCH = 4.0;
 
     /** The hook flies at most this far to each side of the nose, in degrees. */
@@ -49,7 +51,7 @@ public final class WinchRule {
 
     /**
      * A cable that is lost with less than this left of its way, in blocks, has done its work: the
-     * other side can say that the hook has let go before this one has seen the car arrive.
+     * engine does not start by itself when somebody takes the hook off there.
      */
     private static final double ALMOST_THERE = 0.5;
 
@@ -158,6 +160,46 @@ public final class WinchRule {
 
     // ---- The hook ----
 
+    /** What a cable says about the place at its end. */
+    public enum Reach {
+        /** The cable is long enough. */
+        OK,
+
+        /** The cable is too short. */
+        TOO_FAR
+    }
+
+    /**
+     * Returns whether a cable reaches a place. The server asks this for each click and for each
+     * step of who carries the hook, and the screen asks it for its text.
+     *
+     * @param length the way from the winch to the place, in blocks
+     * @param range the longest cable, in blocks; 0 = no winch
+     */
+    public static Reach reach(double length, double range) {
+        return range > 0.0 && length <= range ? Reach.OK : Reach.TOO_FAR;
+    }
+
+    /**
+     * Returns the length of a cable as a player reads it: in whole blocks and rounded up, so that a
+     * cable that is a little too long never reads as one that is long enough.
+     *
+     * @param length the length, in blocks
+     */
+    public static int shownBlocks(double length) {
+        return (int) Math.ceil(length);
+    }
+
+    /**
+     * Returns whether a cable is so long that its hook comes loose.
+     *
+     * @param length the length of the cable now, in blocks
+     * @param range the longest cable, in blocks; 0 = no winch, and no hook holds
+     */
+    public static boolean isTooLong(double length, double range) {
+        return range <= 0.0 || length > range + STRETCH;
+    }
+
     /**
      * Returns whether the hook can fly to a place.
      *
@@ -174,22 +216,6 @@ public final class WinchRule {
     }
 
     /**
-     * Returns whether a hook lets go: the car has come to it, or the cable is too long. A car that
-     * is still below the bank on which its hook is has not come to it, however near it is: it would
-     * drop back into its hole. On the bank the height of the hook does not count: a car that comes
-     * to a trunk with its hook high up would climb it.
-     *
-     * @param flat the way from the winch to the hook over the ground, in blocks
-     * @param length the length of the cable now, in blocks
-     * @param range the longest cable with which the hook can be set, in blocks; 0 = no winch, and
-     *     no hook holds
-     * @param isBelow whether the car hangs on the cable or stands below the bank of its hook
-     */
-    public static boolean letsGo(double flat, double length, double range, boolean isBelow) {
-        return range <= 0.0 || (flat <= SHORTEST && !isBelow) || length > range + STRETCH;
-    }
-
-    /**
      * Returns whether a vehicle in the air is slow enough for one that hangs on its cable. One that
      * jumps from a ramp with a loose cable is faster.
      *
@@ -198,27 +224,6 @@ public final class WinchRule {
      */
     public static boolean isAsSlowAsACable(double speed, VehicleHandling.Extras values) {
         return Math.abs(speed) <= SEEN_FASTER * values.winchSpeed();
-    }
-
-    /**
-     * Returns whether a car has left its hook behind, so that the hook lets go: it has gone over a
-     * low stump, or its driver has turned away. A hook that is up to 90 degrees off the nose stays.
-     *
-     * @param ahead how far the hook is ahead of the winch, in blocks; negative = behind it
-     * @param stands whether the car has all wheels on the ground and does not hang on the cable
-     * @param isBelow whether it stands below the bank on which its hook is
-     */
-    public static boolean hasPassed(double ahead, boolean stands, boolean isBelow) {
-        return ahead < 0.0 && stands && !isBelow;
-    }
-
-    /**
-     * Notes that the car has left its hook behind. The cable is loose from now on, and the engine
-     * goes on with the same press of the gas. To be called before {@link #pulls}, which then gets
-     * no hook.
-     */
-    public static void passed(State winch) {
-        winch.flat = Double.NaN;
     }
 
     // ---- The pull ----

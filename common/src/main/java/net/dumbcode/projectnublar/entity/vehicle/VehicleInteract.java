@@ -90,6 +90,14 @@ public final class VehicleInteract {
             }
             return InteractionResult.SUCCESS;
         }
+        if (hand == InteractionHand.MAIN_HAND
+                && !player.isSecondaryUseActive()
+                && VehicleWinch.isOnTheBumper(vehicle, place)) {
+            InteractionResult forTheHook = VehicleWinch.useBumper(vehicle, player);
+            if (forTheHook != InteractionResult.PASS) {
+                return forTheHook;
+            }
+        }
         if (player.isSecondaryUseActive()) {
             return !isOnTheDeck(vehicle, clicked) && takesDiscOut(vehicle, player, hand)
                     ? InteractionResult.SUCCESS

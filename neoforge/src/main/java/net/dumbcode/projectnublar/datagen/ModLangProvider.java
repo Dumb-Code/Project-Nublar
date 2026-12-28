@@ -474,6 +474,14 @@ public class ModLangProvider extends LanguageProvider {
         add("message.projectnublar.vehicle.part_first", "Add the %s first");
         add("message.projectnublar.vehicle.no_place", "There is no free place for this part");
         add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
+        String winch = "message.projectnublar.vehicle.winch.";
+        add(winch + "stop_first", "Stop the Jeep first");
+        add(winch + "held_by", "%s holds the hook");
+        add(winch + "one_hook", "You hold a hook already");
+        add(winch + "too_far", "Too far: %s of %s blocks");
+        add(winch + "block_gone", "That block is gone");
+        add(winch + "cable_ended", "The cable ended. The hook is back on the Jeep");
+        add(winch + "came_loose", "The hook came loose");
 
         // The second name is the driver, or the vehicle when it rolls with no driver.
         String runOver = "%1$s was run over by %2$s";

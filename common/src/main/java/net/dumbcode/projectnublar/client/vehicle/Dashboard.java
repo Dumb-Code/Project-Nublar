@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.EngineTone;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -137,8 +138,8 @@ final class Dashboard {
         out.handbrake = car.handbrake;
         out.drift = car.driftAllowed ? car.drift : Charge.NONE;
         out.winch = car.winch;
-        out.cable = Mth.ceil(car.cable);
-        out.longestCable = Mth.ceil(car.longestCable);
+        out.cable = WinchRule.shownBlocks(car.cable);
+        out.longestCable = WinchRule.shownBlocks(car.longestCable);
         out.song = car.song;
         out.message = messageOf(car);
         return out;

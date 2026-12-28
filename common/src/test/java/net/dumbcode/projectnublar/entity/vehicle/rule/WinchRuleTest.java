@@ -41,26 +41,34 @@ class WinchRuleTest {
     // ---- The hook ----
 
     @Test
-    void itLetsGoTwoBlocksFromTheHook() {
-        assertTrue(WinchRule.letsGo(2.0, 2.0, 16.0, false));
-        assertFalse(WinchRule.letsGo(2.01, 2.01, 16.0, false));
-        assertFalse(WinchRule.letsGo(12.0, 20.0, 16.0, false));
-        assertTrue(WinchRule.letsGo(12.0, 20.01, 16.0, false));
+    void reachIsOkUpToTheRangeAndTooFarBeyond() {
+        assertEquals(WinchRule.Reach.OK, WinchRule.reach(0.0, 24.0));
+        assertEquals(WinchRule.Reach.OK, WinchRule.reach(24.0, 24.0));
+        assertEquals(WinchRule.Reach.TOO_FAR, WinchRule.reach(24.01, 24.0));
+        assertEquals(WinchRule.Reach.TOO_FAR, WinchRule.reach(0.0, 0.0), "no winch");
     }
 
-    /** The hook is 5 blocks above the winch, in the crown of a tree. */
+    /** "Too far: 25 of 24 blocks", and never 24 of 24. */
     @Test
-    void theHeightOfTheHookDoesNotCountOnTheBank() {
-        assertTrue(WinchRule.letsGo(2.0, 5.4, 16.0, false));
-        assertFalse(WinchRule.letsGo(2.1, 5.4, 16.0, false));
+    void theShownBlocksRoundUp() {
+        assertEquals(24, WinchRule.shownBlocks(24.0));
+        assertEquals(25, WinchRule.shownBlocks(24.01));
+        assertEquals(7, WinchRule.shownBlocks(6.1));
+        assertEquals(0, WinchRule.shownBlocks(0.0));
+    }
+
+    /** Between the range and that length the hook still holds. */
+    @Test
+    void aCableThatIsFourBlocksTooLongComesLoose() {
+        assertFalse(WinchRule.isTooLong(28.0, 24.0));
+        assertTrue(WinchRule.isTooLong(28.01, 24.0));
     }
 
     /** The server owner has set the range to 0 while a hook held: there is no winch any more. */
     @Test
     void withARangeOfZeroEveryHookLetsGo() {
-        assertTrue(WinchRule.letsGo(3.0, 3.0, 0.0, false));
-        assertTrue(WinchRule.letsGo(0.5, 0.5, 0.0, true), "also below the bank");
-        assertFalse(WinchRule.letsGo(3.0, 3.0, 1.0, false));
+        assertTrue(WinchRule.isTooLong(3.0, 0.0));
+        assertFalse(WinchRule.isTooLong(3.0, 1.0));
     }
 
     /** The cable steers the car, so nobody sees its front wheels turn. */
@@ -86,46 +94,6 @@ class WinchRuleTest {
     private int seen(CarInput held) {
         int asked = CarModel.GAS | CarModel.STEER_LEFT | CarModel.STEER_RIGHT;
         return CarModel.bits(car, held) & asked;
-    }
-
-    /** Beside the winch the hook still holds, and in the air or below the bank it always does. */
-    @Test
-    void aHookBehindTheWinchLetsGoWhenTheCarStands() {
-        assertTrue(WinchRule.hasPassed(-0.01, true, false));
-        assertFalse(WinchRule.hasPassed(0.0, true, false));
-        assertFalse(WinchRule.hasPassed(-5.0, false, false), "it hangs");
-        assertFalse(WinchRule.hasPassed(-5.0, true, true), "it is still in its hole");
-    }
-
-    /** The stump is one block high, so the car goes over it. The gas is held all the time. */
-    @Test
-    void aCarThatHasPassedItsHookDrivesOnWithItsEngine() {
-        hookAt(0.0, 2.5, WALL + 0.5);
-        ground();
-        bank(2.0);
-        space.addSolid(-0.5, 2.0, WALL, 0.5, 3.0, WALL + 1.0);
-        ticks(GAS, 190);
-        assertEquals(2.0, y, 1.0E-6);
-        assertTrue(Double.isNaN(hookX), "the hook has let go");
-        assertTrue(car.speed > 5.0, "it drives with " + car.speed);
-    }
-
-    @Test
-    void aHookThatIsPassedNearByDoesNotHoldTheEngine() {
-        hookAt(0.0, 0.5, 7.0);
-        ground();
-        ticks(GAS, 10);
-        WinchRule.pulls(winch, GAS, 2.2, false);
-        WinchRule.passed(winch);
-        assertFalse(WinchRule.pulls(winch, GAS, Double.NaN, false));
-        assertTrue(WinchRule.keys(winch, car, GAS).gas());
-    }
-
-    @Test
-    void aHookAboveTheBankHoldsHoweverNearItIs() {
-        assertFalse(WinchRule.letsGo(0.5, 0.5, 16.0, true));
-        assertTrue(
-                WinchRule.letsGo(0.5, 20.01, 16.0, true), "a cable that is too long never holds");
     }
 
     /** The winch pulls with 3 blocks per second; a jump from a ramp is much faster. */
@@ -179,7 +147,7 @@ class WinchRuleTest {
         }
     }
 
-    /** The server can say that the hook has let go before this side has seen the car arrive. */
+    /** Somebody takes the hook off just before the car has come to it. */
     @Test
     void aCableThatIsLostRightAtItsHookDoesNotStartTheEngine() {
         hookAt(0.0, 0.5, 7.0);
@@ -609,15 +577,6 @@ class WinchRuleTest {
         double wayZ = hookZ - noseZ();
         double distance = Math.sqrt(wayX * wayX + wayZ * wayZ);
         boolean isBelow = bank > y + 1.0 && hookZ > WALL;
-        double yaw = car.heading + car.slip;
-        double ahead = wayX * Math.sin(yaw) + wayZ * Math.cos(yaw);
-        boolean isRearOver = bank > y - 1.0 && z - 1.68 < WALL;
-        boolean stands = car.standing && !winch.isLifted() && !isRearOver;
-        if (WinchRule.hasPassed(ahead, stands, isBelow)) {
-            WinchRule.passed(winch);
-            hookX = Double.NaN;
-            distance = Double.NaN;
-        }
         boolean pulls = WinchRule.pulls(winch, held, distance, isBelow);
         double oldYaw = car.heading + car.slip;
         CarModel.step(car, WinchRule.keys(winch, car, held), JEEP, 3.37, 1.0, 1.0, false);

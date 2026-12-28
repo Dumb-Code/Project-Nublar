@@ -82,6 +82,11 @@ public final class VehicleAimGameTests {
     private static final double[] DOOR_UP = {1.0, 1.25, 1.5};
 
     private static final Vec3 JEEP_DOOR = new Vec3(-0.3, 1.05, 1.25);
+
+    /** On the left side of the nose, and a little too far behind it. */
+    private static final Vec3 BUMPER_SIDE = new Vec3(2.6, 1.05, 1.1);
+
+    private static final Vec3 BEHIND_THE_BUMPER = new Vec3(2.0, 1.05, 1.1);
     private static final Vec3 TRUCK_DOOR = new Vec3(0.5, 1.55, 1.95);
 
     private VehicleAimGameTests() {
@@ -138,6 +143,38 @@ public final class VehicleAimGameTests {
                         + " alone:{}",
                 slope,
                 record);
+    }
+
+    /**
+     * The hook of the winch is at the front of the drawn body (F1.15 V5a). With the nose up 1 in 1
+     * that front stands only about 1 block ahead of the place of the Jeep, so the way along the
+     * ground does not tell where the bumper is.
+     */
+    public static void onASlopeTheDrawnBumperGivesTheHook(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        for (int slope : SLOPES) {
+            for (float yaw : new float[] {NOSE_DOWN, -NOSE_DOWN}) {
+                VehicleEntity[] jeep = new VehicleEntity[1];
+                sequence.thenExecute(() -> jeep[0] = park(helper, VehicleKind.JEEP, yaw, slope))
+                        .thenExecuteAfter(
+                                SETTLE_TICKS,
+                                () -> {
+                                    String where = " with yaw " + yaw + " on a slope of " + slope;
+                                    Player player = beside(helper, jeep[0], BUMPER_SIDE);
+                                    helper.assertTrue(use(helper, player), "no click" + where);
+                                    helper.assertValueEqual(
+                                            jeep[0].winchHolderId(),
+                                            player.getId(),
+                                            "who has the hook" + where);
+                                    Player other = beside(helper, jeep[0], BEHIND_THE_BUMPER);
+                                    helper.assertTrue(use(helper, other), "no click" + where);
+                                    helper.assertValueEqual(
+                                            jeep[0].seatOf(other), 0, "his seat" + where);
+                                    jeep[0].discard();
+                                });
+            }
+        }
+        sequence.thenExecute(() -> ramp(helper, FLAT)).thenSucceed();
     }
 
     /**
