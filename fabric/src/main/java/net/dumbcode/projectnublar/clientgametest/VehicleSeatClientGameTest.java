@@ -9,15 +9,19 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
 
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.event.entity.CompileEntityRenderStateEvent;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.client.vehicle.VehicleView;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSeats;
@@ -26,6 +30,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
@@ -37,15 +42,16 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Scene 2, part 2 (F4.3): what a driver sees on his seat, with the HUD on: his hands on the wheel,
- * the speedometer and the speed disc. {@link VehicleSeatItemsClientGameTest} has the items in his
- * hands and the keys.
+ * the instruments on the dashboard, the speed disc and the list of the keys. {@link
+ * VehicleSeatItemsClientGameTest} has the items in his hands and the keys.
  *
  * <p>In code: both arms are on the wheel with empty hands; the needle of all four models is drawn
- * in every frame and turns with the speed; the disc shows the speed of the car, and neither a
- * passenger nor a driver with the setting off has one. In each Jeep the right door opens for a
- * guest who gets in on the right, while the left one stays shut (F1.15). At night a Jeep with roll
- * bars or a soft top draws six beams, the open Jeep and the truck draw two, and none is left when
- * the lights go off (F1.15).
+ * in every frame and turns by 180 degrees from rest to top speed; the list has the lines of its
+ * rider at its place, at GUI scale 1, 2 and 3 and in a narrow window (F1.15); the disc shows the
+ * speed of the car, and neither a passenger nor a driver with the setting off has one. In each Jeep
+ * the right door opens for a guest who gets in on the right, while the left one stays shut (F1.15).
+ * At night a Jeep with roll bars or a soft top draws six beams, the open Jeep and the truck draw
+ * two, and none is left when the lights go off (F1.15).
  *
  * <p>Each file is a sheet of cells with a white gap between them. The game's own line "Press ... to
  * Dismount" may lie on the steering wheel and the dials for the first seconds: note it, it is no
@@ -60,17 +66,35 @@ import org.jetbrains.annotations.Nullable;
  *       Jeep with roll bars, one with the closed soft top, one with no roof. In each line from left
  *       to right: parked, at half of the top speed, at top speed. Two bare arms come from below and
  *       hold the steering wheel, one on each side; the wheel is whole, and no seat stands before
- *       the camera. A small red needle lies on the dial of the dashboard: it points down to the
- *       left, then up and a little to the left, then to the right side of the dial. No second pair
- *       of hands hangs in the picture.
- *   <li>{@code f43_seat_truck}: the same three cells for the truck. It has two dials with a needle
- *       each. In each cell a part of at least one needle is in view; the rim of the steering wheel
- *       cuts it and can hide the other one. That is no fault: the disc of the HUD shows the speed
- *       as a number.
- *   <li>{@code f43_seat_hud}: three whole pictures. The parked Jeep: at the lower right are the
- *       list of the keys and a dark round disc with the number 0. The truck at top speed: the disc
- *       shows 20, and the list is gone. The slow Jeep from outside: the disc stands at the same
- *       place, with one digit in its middle.
+ *       the camera. A small red needle stands on the gauge of the dashboard: it points to the left,
+ *       then straight up, then to the right. No second pair of hands hangs in the picture.
+ *   <li>{@code f43_seat_truck}: the same three cells for the truck. It has two gauges with a needle
+ *       each, in the upper outer corners of its two dials. The rim of the steering wheel hides
+ *       neither of them. The left one shows the speed, the right one how fast the engine turns.
+ *   <li>{@code f115_seat_inside}: six cells, the lower middle of the driver's view at 14 blocks per
+ *       second with the lights on: the Jeep with roll bars, with the soft top, the open Jeep, the
+ *       truck; then the parked truck at full lock to the left and to the right. Lay the first,
+ *       second and fourth cell beside {@code inside-roll-bar.png}, {@code inside-soft-top.png} and
+ *       {@code inside-truck.png} in {@code docs/mockups/f1.15/vehicle-hud/shots/}: gauge, digits,
+ *       "b/s", the letter D and the lamps stand at the same places with the same colours. Only the
+ *       lamp of the lights is lit, with a bar under it; the page shows the winch lamp lit too. The
+ *       open Jeep looks like the one with roll bars. At full lock the speed needle and the digit 0
+ *       of the truck can be read; the spoke may cover a part of the letter or of a lamp.
+ *   <li>{@code f115_seat_keys_1}, {@code _2} and {@code _3}: the list of the keys at GUI scale 1, 2
+ *       and 3, four whole pictures each: the driver of the Jeep (Handbrake, Horn, Lights, Winch,
+ *       Soft Top, Change Seat, Look Back, Get Out), the driver of the truck (the same without Winch
+ *       and Soft Top), a passenger of the Jeep (Lights, Soft Top, Change Seat, Look Back, Get Out)
+ *       and one of the truck (no Soft Top). White lines at the right side, each with its key in
+ *       square brackets, none cut by the edge. The last line stands at the same height in all four.
+ *   <li>{@code f115_seat_keys_narrow_jeep_driver}, {@code _truck_driver}, {@code _jeep_passenger}
+ *       and {@code _truck_passenger}: the same in a small window. The list stands in the left half,
+ *       8 GUI pixels from the edge, and the disc of the driver at the right.
+ *   <li>{@code f115_seat_keys_hook}: the driver of a Jeep whose hook is on a log: "Winch pull [W]"
+ *       and under it "Winch off [R]" stand in the place of "Winch [R]".
+ *   <li>{@code f43_seat_hud}: three whole pictures. The parked Jeep: at the right is the list of
+ *       the keys, and at the lower right a dark round disc with the number 0. The truck at top
+ *       speed: the disc shows 20, and the list is gone. The slow Jeep from outside: the disc stands
+ *       at the same place, with one digit in its middle.
  *   <li>{@code f115_seat_arms}: eight cells of the parked vehicle, the lower middle of the driver's
  *       view: one line for the Jeep with roll bars, one for the truck. In each line from left to
  *       right: a skin with wide arms, wheel straight; the same at full lock to the left; a skin
@@ -101,14 +125,39 @@ import org.jetbrains.annotations.Nullable;
  * </ul>
  */
 public final class VehicleSeatClientGameTest implements FabricClientGameTest {
-    /** The colour of the needle of the speedometer. */
-    private static final int NEEDLE_RED = 0xFFC8281E;
+    /** The colours of a needle: with roll bars, open and in the truck, and with the soft top. */
+    private static final List<Integer> NEEDLE_COLOURS = List.of(0xFFFF6B51, 0xFFFF8060);
 
     /** One flat strip. */
     private static final int NEEDLE_CORNERS = 4;
 
-    /** From rest to top speed the needle goes over 80 % of a dial of 240 degrees. */
-    private static final double NEEDLE_TURN = 192;
+    /** From rest to top speed the needle goes over a half circle. */
+    private static final double NEEDLE_TURN = 180;
+
+    /** The speed of the approved pictures of the instruments, in blocks per second. */
+    private static final double INSIDE_SPEED = 14;
+
+    /** The list comes when the vehicle has stood for 10 ticks. */
+    private static final int LIST_TICKS = 15;
+
+    /** The left edge and the last line of the list, from the right and the lower edge. */
+    private static final int LIST_FROM_RIGHT = 114;
+
+    private static final int LIST_LAST_LINE = 132;
+
+    /** The size of the small window in GUI pixels, and the left edge of the list in it. */
+    private static final WindowSize NARROW = new WindowSize(640, 480, 2);
+
+    private static final int LIST_NARROW_LEFT = 8;
+
+    /** The name of the values of the instruments in the state of a frame. */
+    private static final String DASHBOARD = "projectnublar_vehicle_dashboard";
+
+    private static final int TIMED_WARM_UP_FRAMES = 100;
+    private static final int TIMED_FRAMES = 300;
+
+    /** Whether the frame loses its instruments before it draws. Client thread. */
+    private static boolean noInstruments;
 
     /** The steering wheel goes from one end to the other in less than half of this. */
     private static final int LOCK_LIMIT_TICKS = 40;
@@ -143,6 +192,46 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                     new Model("soft_top", VehicleKind.JEEP, 2),
                     new Model("open", VehicleKind.JEEP, 3),
                     new Model("truck", VehicleKind.TRUCK, 1));
+
+    /** One rider of a parked vehicle with the actions that he reads. */
+    private record Reader(String name, VehicleKind kind, int seat, List<String> actions) {}
+
+    private static final List<Reader> READERS =
+            List.of(
+                    new Reader(
+                            "jeep_driver",
+                            VehicleKind.JEEP,
+                            0,
+                            List.of(
+                                    "Handbrake",
+                                    "Horn",
+                                    "Lights",
+                                    "Winch",
+                                    "Soft Top",
+                                    "Change Seat",
+                                    "Look Back",
+                                    "Get Out")),
+                    new Reader(
+                            "truck_driver",
+                            VehicleKind.TRUCK,
+                            0,
+                            List.of(
+                                    "Handbrake",
+                                    "Horn",
+                                    "Lights",
+                                    "Change Seat",
+                                    "Look Back",
+                                    "Get Out")),
+                    new Reader(
+                            "jeep_passenger",
+                            VehicleKind.JEEP,
+                            1,
+                            List.of("Lights", "Soft Top", "Change Seat", "Look Back", "Get Out")),
+                    new Reader(
+                            "truck_passenger",
+                            VehicleKind.TRUCK,
+                            1,
+                            List.of("Lights", "Change Seat", "Look Back", "Get Out")));
 
     /** The pictures for the judges. */
     private static final class Sheets {
@@ -201,6 +290,10 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                             () -> theDriverSeesHisHandsAndTheNeedle(scene, model, sheets));
                 }
                 part(scene, "the arms", () -> theArmsAreAsThickAsApproved(scene));
+                part(scene, "the instruments", () -> theInstrumentsStandAsApproved(scene));
+                part(scene, "the list of the keys", () -> theListStandsAtItsPlace(scene));
+                part(scene, "the hook on a log", () -> theListSaysHowToPull(scene));
+                part(scene, "the cost of the instruments", () -> timeTheInstruments(scene));
                 part(scene, "the speed disc", () -> theDiscShowsTheSpeed(scene, sheets.hud));
                 scene.part("the sheets", () -> sheets.save(scene));
             }
@@ -248,10 +341,9 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
                         sheets.wheel(run, now, model, "_top");
                     });
             if (needle[0] != null && needle[1] != null) {
-                // The way over the top is longer than a half turn: the angle between is the rest.
                 double between = between(needle[0], needle[1]);
                 run.check(
-                        Math.abs(between - (360 - NEEDLE_TURN)) < 10,
+                        Math.abs(between - NEEDLE_TURN) < 10,
                         "from rest to top speed the needle turned to " + between + " degrees");
             }
         }
@@ -288,33 +380,216 @@ public final class VehicleSeatClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Returns the way from the middle of a dial to the tip of its drawn needle, or null. The truck
-     * has two dials that show the same, because the steering wheel can hide one of them.
+     * Returns the way from the middle of the speed gauge to the tip of its drawn needle, or null.
+     * The truck has a second needle for the rounds of its engine.
      */
     private static @Nullable Vec3 needle(VehicleRun run, VehicleRun.Moment now, float partialTick) {
-        List<DrawnVehicle.Pass> needles =
-                DrawnVehicle.of(now.client(), now.car(), partialTick)
-                        .passes("text_background")
-                        .stream()
-                        .filter(pass -> pass.colour(0) == NEEDLE_RED)
-                        .toList();
+        List<Vec3> tips = new ArrayList<>();
+        for (DrawnVehicle.Pass pass :
+                DrawnVehicle.of(now.client(), now.car(), partialTick).passes("text_background")) {
+            for (int i = 0; i < pass.size(); i += NEEDLE_CORNERS) {
+                if (NEEDLE_COLOURS.contains(pass.colour(i))) {
+                    Vec3 tip = pass.place(i).add(pass.place(i + 3)).scale(0.5);
+                    Vec3 middle = pass.place(i + 1).add(pass.place(i + 2)).scale(0.5);
+                    tips.add(tip.subtract(middle));
+                }
+            }
+        }
         int dials = now.car().kind() == VehicleKind.TRUCK ? 2 : 1;
         run.check(
-                needles.size() == dials
-                        && needles.stream().allMatch(pass -> pass.size() == NEEDLE_CORNERS),
+                tips.size() == dials,
                 now.tick(),
-                needles.size() + " needles at " + partialTick + " of the tick, not " + dials);
-        if (needles.isEmpty()) {
-            return null;
-        }
-        DrawnVehicle.Pass needle = needles.getFirst();
-        Vec3 middle = needle.place(0).add(needle.place(1)).scale(0.5);
-        Vec3 tip = needle.place(2).add(needle.place(3)).scale(0.5);
-        return tip.subtract(middle);
+                tips.size() + " needles at " + partialTick + " of the tick, not " + dials);
+        return tips.isEmpty() ? null : tips.getFirst();
     }
 
     private static double between(Vec3 a, Vec3 b) {
         return Math.toDegrees(Math.acos(Math.clamp(a.normalize().dot(b.normalize()), -1, 1)));
+    }
+
+    // ---- The instruments ----
+
+    private static void theInstrumentsStandAsApproved(VehicleScene scene) {
+        List<String> cells =
+                Stream.concat(
+                                MODELS.stream().map(Model::name),
+                                Stream.of("truck_left", "truck_right"))
+                        .toList();
+        JudgeSheet sheet =
+                new JudgeSheet("f115_seat_inside", 2, cells)
+                        .aim(VehicleScene.PICTURE_WIDTH / 2, VehicleScene.PICTURE_HEIGHT);
+        for (Model model : MODELS) {
+            UUID id = parked(scene, model.kind, model.variation, onField(0, 0), EAST);
+            scene.context.getInput().pressKey(VehicleKeys.LIGHTS);
+            NightRoads.awaitLights(scene, id, true);
+            try (VehicleRun run = new VehicleRun(scene, id, model.name + ", its instruments")) {
+                if (model.kind == VehicleKind.TRUCK) {
+                    atFullLock(run, VehicleKeys.LEFT, 1, sheet.cell("truck_left"));
+                    atFullLock(run, VehicleKeys.RIGHT, -1, sheet.cell("truck_right"));
+                }
+                scene.hold(VehicleKeys.GAS);
+                scene.rollAt(id, INSIDE_SPEED);
+                run.atMost(INSIDE_SPEED);
+                run.ticks(12, now -> {});
+                run.ticks(
+                        1,
+                        now ->
+                                run.picture(
+                                        now.client(),
+                                        sheet.cell(model.name),
+                                        VehicleRun.END_OF_TICK));
+            }
+            leave(scene, id);
+        }
+        sheet.save(scene);
+    }
+
+    /** Takes a picture of the parked vehicle with its steering wheel at one end. */
+    private static void atFullLock(
+            VehicleRun run, KeyMapping key, int lock, Consumer<NativeImage> picture) {
+        run.scene.hold(key);
+        run.until("full lock", LOCK_LIMIT_TICKS, now -> now.car().car().lock == lock);
+        run.ticks(1, now -> run.picture(now.client(), picture, VehicleRun.END_OF_TICK));
+        run.scene.release(key);
+        run.until("a straight wheel", LOCK_LIMIT_TICKS, now -> now.car().car().lock == 0);
+    }
+
+    /**
+     * Times the driver's view of a Jeep and of a truck by day, with the instruments and without
+     * them. A frame may be 0.1 ms longer with them: compare the medians in the log.
+     */
+    private static void timeTheInstruments(VehicleScene scene) {
+        CompileEntityRenderStateEvent.EVENT.register(event ->
+                event.getRenderState()
+                        .getDataMap()
+                        .keySet()
+                        .removeIf(value -> noInstruments && value.id().equals(DASHBOARD)));
+        try (Restore _ = FramePerformance.fixedSettings(scene.context)) {
+            for (VehicleKind kind : VehicleKind.values()) {
+                UUID id = parked(scene, kind, 0, 0);
+                for (boolean isOff : new boolean[] {false, true}) {
+                    scene.context.runOnClient(_ -> noInstruments = isOff);
+                    try (FramePerformance frames =
+                            FramePerformance.start(scene.context, List.of())) {
+                        frames.settled(
+                                "the driver's view, "
+                                        + VehicleRun.word(kind)
+                                        + (isOff ? ", no instruments" : ", with instruments"),
+                                TIMED_WARM_UP_FRAMES,
+                                TIMED_FRAMES,
+                                0,
+                                () -> "");
+                    }
+                }
+                leave(scene, id);
+            }
+        } finally {
+            scene.context.runOnClient(_ -> noInstruments = false);
+        }
+    }
+
+    // ---- The list of the keys ----
+
+    private static void theListStandsAtItsPlace(VehicleScene scene) {
+        List<String> names = READERS.stream().map(Reader::name).toList();
+        for (int scale = 1; scale <= 3; scale++) {
+            WindowSize size =
+                    new WindowSize(VehicleScene.PICTURE_WIDTH, VehicleScene.PICTURE_HEIGHT, scale);
+            JudgeSheet sheet = JudgeSheet.whole("f115_seat_keys_" + scale, 2, names);
+            try (Restore _ = ProcessorScene.window(scene.context, size)) {
+                for (Reader reader : READERS) {
+                    UUID id = seated(scene, reader);
+                    try (VehicleRun run = new VehicleRun(scene, id, reader.name)) {
+                        run.ticks(LIST_TICKS, now -> {});
+                        run.ticks(
+                                1,
+                                now -> {
+                                    requireList(run, now, reader.actions, false);
+                                    run.picture(
+                                            now.client(),
+                                            sheet.cell(reader.name),
+                                            VehicleRun.END_OF_TICK);
+                                });
+                    }
+                    leave(scene, id);
+                }
+            }
+            sheet.save(scene);
+        }
+        try (Restore _ = ProcessorScene.window(scene.context, NARROW)) {
+            for (Reader reader : READERS) {
+                UUID id = seated(scene, reader);
+                try (VehicleRun run = new VehicleRun(scene, id, reader.name + ", narrow")) {
+                    run.ticks(LIST_TICKS, now -> {});
+                    run.ticks(1, now -> requireList(run, now, reader.actions, true));
+                }
+                // At the real size of the window: the HUD must not be laid out for another one.
+                scene.context.takeScreenshot("f115_seat_keys_narrow_" + reader.name);
+                leave(scene, id);
+            }
+        }
+    }
+
+    private static UUID seated(VehicleScene scene, Reader reader) {
+        UUID id = parked(scene, reader.kind, 0, 0);
+        if (reader.seat > 0) {
+            scene.seat(id, reader.seat);
+        }
+        return id;
+    }
+
+    /** Requires these actions from top to bottom, each with its key, at the approved place. */
+    private static void requireList(
+            VehicleRun run, VehicleRun.Moment now, List<String> actions, boolean isNarrow) {
+        List<GuiProbe.DrawnText> lines =
+                VehicleRun.hudText(now.client()).stream()
+                        .filter(text -> text.value().matches(".+ \\[.+]"))
+                        .toList();
+        List<String> shown =
+                lines.stream()
+                        .map(line -> line.value().substring(0, line.value().indexOf(" [")))
+                        .toList();
+        run.check(shown.equals(actions), now.tick(), "the list shows " + shown);
+        if (lines.isEmpty()) {
+            return;
+        }
+        var window = now.client().getWindow();
+        int left = isNarrow ? LIST_NARROW_LEFT : window.getGuiScaledWidth() - LIST_FROM_RIGHT;
+        run.check(
+                lines.stream().allMatch(line -> line.x() == left),
+                now.tick(),
+                "the list begins at " + lines.getFirst().x() + ", not " + left);
+        int above = window.getGuiScaledHeight() - lines.getLast().y();
+        run.check(
+                above == LIST_LAST_LINE,
+                now.tick(),
+                "the last line stands " + above + " above the lower edge");
+    }
+
+    private static void theListSaysHowToPull(VehicleScene scene) {
+        int logX = 11;
+        int ground = VehicleScene.GROUND_Y;
+        scene.box(Blocks.OAK_LOG.defaultBlockState(), logX, ground, 0, logX, ground + 3, 0);
+        UUID id = parked(scene, VehicleKind.JEEP, 0, 0);
+        List<String> actions = new ArrayList<>(READERS.getFirst().actions);
+        int winch = actions.indexOf("Winch");
+        actions.set(winch, "Winch off");
+        actions.add(winch, "Winch pull");
+        JudgeSheet sheet = JudgeSheet.whole("f115_seat_keys_hook", 1, List.of("hook"));
+        try (VehicleRun run = new VehicleRun(scene, id, "a jeep with its hook on a log")) {
+            scene.context.getInput().pressKey(VehicleKeys.WINCH);
+            run.until("the hook is on the log", 20, now -> now.car().winchBlock() != null);
+            run.ticks(LIST_TICKS, now -> {});
+            run.ticks(
+                    1,
+                    now -> {
+                        requireList(run, now, actions, false);
+                        run.picture(now.client(), sheet.cell("hook"), VehicleRun.END_OF_TICK);
+                    });
+        }
+        leave(scene, id);
+        sheet.save(scene);
+        scene.box(Blocks.AIR.defaultBlockState(), logX, ground, 0, logX, ground + 3, 0);
     }
 
     // ---- The arms ----

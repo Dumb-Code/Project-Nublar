@@ -16,6 +16,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Intersectionf;
@@ -23,9 +24,10 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The speed of the driver: the number in the disc, and the needle on the dashboard. */
+/** The speed of the driver: the number in the disc, and the instruments on the dashboard. */
 class SpeedDisplayTest {
-    private static final double CLOSE = 0.002;
+    private static final double CLOSE = 0.001;
+    private static final int LIGHT = 0x00F0_00A0;
     private static final int RIM = 0xFFB7BDC2;
     private static final int INSIDE = 0xD913161B;
 
@@ -101,113 +103,117 @@ class SpeedDisplayTest {
         // From the lower edge: the hotbar takes 23 pixels, and the disc begins above 26 − 21 + 19.
         assertEquals(26, VehicleHud.DISC_INSET);
         assertEquals(20, VehicleHud.DISC_RADIUS);
-        // The disc ends at 26 + 21 = 47, and the last of the five lines at 99 − 4 × 10 − 9 = 50.
-        assertEquals(99, VehicleHud.LIST_HEIGHT);
-        assertEquals(10, KeyList.LINE_STEP);
     }
 
-    // ---- The needle ----
-
-    @Test
-    void theNeedleRestsAtMinusOneHundredTwentyDegreesAndIsAtZeroAtFiveEighthsOfTopSpeed() {
-        assertEquals(-120.0, SpeedNeedleLayer.needleDegrees(0.0, 28.0), 1.0E-9);
-        assertEquals(0.0, SpeedNeedleLayer.needleDegrees(17.5, 28.0), 1.0E-9);
-        assertEquals(72.0, SpeedNeedleLayer.needleDegrees(28.0, 28.0), 1.0E-9, "top speed");
-        assertEquals(120.0, SpeedNeedleLayer.needleDegrees(35.0, 28.0), 1.0E-9);
-        assertEquals(120.0, SpeedNeedleLayer.needleDegrees(44.0, 28.0), 1.0E-9, "never further");
-        assertEquals(0.0, SpeedNeedleLayer.needleDegrees(-12.5, 20.0), 1.0E-9, "in reverse");
-    }
+    // ---- The instruments inside ----
 
     /**
-     * The end of the needle as the driver sees it: to his right, and up along the dial. The dial of
-     * the Jeep leans back by 12.5 degrees and that of the truck by 15.
+     * The needle as the driver sees it. The dial of the Jeep leans back by 12.5 degrees and that of
+     * the truck by 15.
      */
     @Test
-    void theNeedleGoesFromTheLowerLeftOverTheTopToTheRight() throws IOException {
-        // Half of the dial of 0.175 block: 0.0875 × sin 120, 0.0875 × cos 120.
-        assertTip(VehicleKind.JEEP, "jeep_roll_bar", 1, 0.0F, -0.0758, -0.0438);
-        assertTip(VehicleKind.JEEP, "jeep_roll_bar", 1, 17.5F, 0.0, 0.0875);
-        assertTip(VehicleKind.JEEP, "jeep_roll_bar", 1, 35.0F, 0.0758, -0.0438);
-        assertTip(VehicleKind.JEEP, "jeep_open", 3, 17.5F, 0.0, 0.0875);
-        assertTip(VehicleKind.JEEP, "jeep_soft_top", 2, 17.5F, 0.0, 0.0655);
-        assertTip(VehicleKind.TRUCK, "truck_fmtv", 1, 0.0F, -0.0812, -0.0469);
-        assertTip(VehicleKind.TRUCK, "truck_fmtv", 1, 12.5F, 0.0, 0.0938);
+    void theInsideNeedleGoesFromNinetyLeftToNinetyRightAtTopSpeed() throws IOException {
+        // From the middle of the painted dial to that of the gauge, and the length of the needle.
+        assertNeedle("jeep_roll_bar", 1, 28.0, -0.0085, 0.0219, 0.0376);
+        assertNeedle("jeep_open", 3, 28.0, -0.0085, 0.0219, 0.0376);
+        assertNeedle("jeep_soft_top", 2, 28.0, 0.0011, -0.0011, 0.0304);
+        assertNeedle("truck_fmtv", 1, 20.0, -0.0541, 0.0569, 0.024);
     }
 
-    private static void assertTip(
-            VehicleKind kind, String file, int variation, float speed, double right, double up)
+    private static void assertNeedle(
+            String file, int variation, double top, double right, double up, double length)
             throws IOException {
+        VehicleKind kind = file.startsWith("truck") ? VehicleKind.TRUCK : VehicleKind.JEEP;
         Drawing drawing = new Drawing(kind, file);
-        List<Vector3f> needles = needle(drawing, frame(variation, speed));
-        assertEquals(kind == VehicleKind.JEEP ? 4 : 8, needles.size(), "the truck has two dials");
-
         // To the vehicle's own axes: x to the left of it, y up, z ahead.
         double lean = Math.toRadians(kind == VehicleKind.JEEP ? 12.5 : 15.0);
         Vector3f toDriver = new Vector3f(0.0F, (float) Math.sin(lean), (float) -Math.cos(lean));
         Vector3f upDial = new Vector3f(0.0F, (float) Math.cos(lean), (float) Math.sin(lean));
-        drawing.draw(frame(variation, speed));
-        for (int i = 0; i < needles.size() / 4; i++) {
-            // The second dial of the truck is 7 pixels of the file to the right of the first.
-            Vector3f dial = drawing.place("speed_dial", i * 0.4375, 0, 0);
-            assertNeedle(needles.subList(4 * i, 4 * i + 4), dial, toDriver, upDial, right, up);
+
+        for (double share : new double[] {0.0, 0.25, 0.5, 1.0, 1.25, -0.5}) {
+            EntityRenderState frame = frame(variation, share * top, top, 0.0F);
+            List<Vector3f> needle = instruments(drawing, frame).needles().subList(0, 4);
+            drawing.draw(frame);
+            Vector3f dial = drawing.place("speed_dial", 0, 0, 0);
+            Vector3f root = middle(needle.get(1), needle.get(2)).sub(dial);
+            Vector3f tip = middle(needle.get(0), needle.get(3)).sub(dial);
+            String where = file + " at " + share;
+
+            assertEquals(right, -root.x, CLOSE, where);
+            assertEquals(up, root.dot(upDial), CLOSE, where);
+            double degrees = -90.0 + 180.0 * Math.min(1.0, Math.abs(share));
+            double sine = Math.sin(Math.toRadians(degrees));
+            double cosine = Math.cos(Math.toRadians(degrees));
+            assertEquals(right + length * sine, -tip.x, CLOSE, where);
+            assertEquals(up + 0.965 * length * cosine, tip.dot(upDial), CLOSE, where);
+
+            // It lies a little in front of the dial, with its front to the driver: seen from him,
+            // its corners go round against the clock.
+            assertEquals(0.006, root.dot(toDriver), 5.0E-4, where);
+            assertTrue(front(needle).dot(toDriver) > 0.0F, where);
         }
     }
 
-    private static void assertNeedle(
-            List<Vector3f> corners,
-            Vector3f dial,
-            Vector3f toDriver,
-            Vector3f upDial,
-            double right,
-            double up) {
-        Vector3f root = middle(corners.get(0), corners.get(1)).sub(dial);
-        Vector3f tip = middle(corners.get(2), corners.get(3)).sub(dial);
-
-        assertEquals(0.0, root.x, CLOSE, "it starts in the middle of the dial");
-        assertEquals(0.0, root.dot(upDial), CLOSE);
-        assertEquals(right, -tip.x, CLOSE, "right");
-        assertEquals(up, tip.dot(upDial), CLOSE, "up");
-        assertEquals(0.02, corners.get(0).distance(corners.get(1)), 1.0E-4, "width");
-
-        // Every corner lies the same small way in front of the dial, and the front face looks to
-        // the driver: seen from him, its corners go round against the clock.
-        for (Vector3f corner : corners) {
-            assertEquals(0.005, corner.sub(dial, new Vector3f()).dot(toDriver), 1.0E-4);
-        }
+    /** Returns the way to which the front of a face looks. */
+    private static Vector3f front(List<Vector3f> corners) {
         Vector3f across = corners.get(1).sub(corners.get(0), new Vector3f());
-        Vector3f along = corners.get(2).sub(corners.get(1), new Vector3f());
-        assertTrue(across.cross(along).dot(toDriver) > 0.0F, "its front face");
+        return across.cross(corners.get(2).sub(corners.get(1), new Vector3f()));
     }
 
     /**
-     * Looks from the eye of the truck's driver at twelve places along each needle, past the column
-     * and the rim of his steering wheel. The rim hides the left needle at rest and at cruising
-     * speed, and the right one in between.
+     * Looks from the eye of the truck's driver, past the column and the rim of his steering wheel,
+     * at places along the speed needle and all over the number of the speed.
      */
     @Test
-    void theTruckDriverSeesPartOfANeedlePastTheRimAtEverySpeed() throws IOException {
+    void theTruckDriverReadsHisSpeedAtFullLock() throws IOException {
         Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
-        // The camera of VehicleView in wheel mode.
-        Vector3f eye = new Vector3f(0.69F, 3.39F, -0.5F);
-        for (float speed : new float[] {0.0F, 5.0F, 10.0F, 15.0F, 20.0F}) {
-            EntityRenderState frame = frame(1, speed);
-            List<Vector3f> needles = needle(truck, frame);
-            truck.draw(frame);
-            List<Vector3f> wheel =
-                    WiperAndDoorBonesTest.corners(
-                            truck, List.of("steering_column", "steering_wheel"));
-            int left = placesInSight(eye, needles.subList(0, 4), wheel);
-            int right = placesInSight(eye, needles.subList(4, 8), wheel);
-            assertTrue(Math.max(left, right) >= 4, speed + ": " + left + " and " + right);
+        for (float lock : new float[] {-1.0F, 0.0F, 1.0F}) {
+            for (double speed : new double[] {0.0, 10.0, 20.0}) {
+                EntityRenderState frame = frame(1, speed, 20.0, lock);
+                Instruments drawn = instruments(truck, frame);
+                truck.draw(frame);
+                List<Vector3f> wheel =
+                        WiperAndDoorBonesTest.corners(
+                                truck, List.of("steering_column", "steering_wheel"));
+                String where = "lock " + lock + ", speed " + speed;
+                // At full lock and top speed the rim touches the tip.
+                assertTrue(inSight(drawn.needles().subList(0, 4), wheel) > 0.9, where);
+                Written number = drawn.texts().getFirst();
+                assertEquals(Integer.toString((int) speed), number.text());
+                assertEquals(1.0, inSight(number.corners(), wheel), where);
+            }
         }
     }
 
-    private static int placesInSight(Vector3f eye, List<Vector3f> needle, List<Vector3f> faces) {
-        Vector3f root = middle(needle.get(0), needle.get(1));
-        Vector3f tip = middle(needle.get(2), needle.get(3));
+    /** The letter and the lamps lie on the steering column, which hides the dash behind it. */
+    @Test
+    void theTruckDriverSeesTheLetterOnTheSteeringColumn() throws IOException {
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        EntityRenderState frame = frame(1, 10.0, 20.0, 0.0F);
+        Instruments drawn = instruments(truck, frame);
+        truck.draw(frame);
+        List<Vector3f> wheel =
+                WiperAndDoorBonesTest.corners(truck, List.of("steering_column", "steering_wheel"));
+        Written letter = drawn.texts().getLast();
+        assertEquals("D", letter.text());
+        assertEquals(1.0, inSight(letter.corners(), wheel));
+        for (List<Vector3f> lamp : drawn.quads(0xFFC5F8F3)) {
+            assertEquals(1.0, inSight(lamp, wheel));
+        }
+        assertEquals(1.0, front(letter.corners()).normalize().y, CLOSE, "it looks up");
+    }
+
+    /** Returns the share of 12 x 12 places on a face that the driver of a truck sees. */
+    private static double inSight(List<Vector3f> corners, List<Vector3f> faces) {
+        // The camera of VehicleView in wheel mode.
+        Vector3f eye = new Vector3f(0.69F, 3.39F, -0.5F);
         int inSight = 0;
-        for (int i = 0; i < 12; i++) {
-            Vector3f place = root.lerp(tip, (i + 0.5F) / 12.0F, new Vector3f());
+        for (int i = 0; i < 144; i++) {
+            float down = (i / 12 + 0.5F) / 12.0F;
+            float aside = (i % 12 + 0.5F) / 12.0F;
+            Vector3f left = corners.get(0).lerp(corners.get(1), down, new Vector3f());
+            Vector3f right = corners.get(3).lerp(corners.get(2), down, new Vector3f());
+            Vector3f place = left.lerp(right, aside);
             boolean hidden = false;
             for (int face = 0; face < faces.size(); face += 4) {
                 Vector3f a = faces.get(face);
@@ -218,7 +224,7 @@ class SpeedDisplayTest {
             }
             inSight += hidden ? 0 : 1;
         }
-        return inSight;
+        return inSight / 144.0;
     }
 
     private static boolean meets(Vector3f from, Vector3f to, Vector3f a, Vector3f b, Vector3f c) {
@@ -227,6 +233,15 @@ class SpeedDisplayTest {
 
     private static Vector3f middle(Vector3f a, Vector3f b) {
         return a.add(b, new Vector3f()).mul(0.5F);
+    }
+
+    /** What the page {@code vehicle-hud} shows: number, unit, letter and the two ends. */
+    @Test
+    void theJeepWithNoRoofHasTheTextsOfThePage() throws IOException {
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        List<Written> texts = instruments(jeep, frame(1, 14.0, 28.0, 0.0F)).texts();
+        assertEquals(
+                List.of("14", "b/s", "D", "0", "28"), texts.stream().map(Written::text).toList());
     }
 
     @Test
@@ -238,20 +253,29 @@ class SpeedDisplayTest {
         assertFalse(SpeedNeedleLayer.seenByDriver(0, CameraType.THIRD_PERSON_FRONT, true));
         assertFalse(SpeedNeedleLayer.seenByDriver(0, CameraType.FIRST_PERSON, false));
 
-        EntityRenderState frame = VehicleBonesTest.frame(0b11_1111);
-        assertEquals(List.of(), needle(new Drawing(VehicleKind.JEEP, "jeep_open"), frame));
+        Instruments none =
+                instruments(
+                        new Drawing(VehicleKind.JEEP, "jeep_open"),
+                        VehicleBonesTest.frame(0b11_1111));
+        assertEquals(List.of(), none.places());
+        assertEquals(List.of(), none.texts());
     }
 
-    private static EntityRenderState frame(int variation, float speed) {
+    private static EntityRenderState frame(int variation, double speed, double top, float lock) {
+        Dashboard.Car car = new Dashboard.Car();
+        car.speed = speed;
+        car.topSpeed = top;
+        car.lights = true;
         EntityRenderState frame = VehicleBonesTest.frame(0b11_1111_1111);
         frame.addGeckolibData(VehicleRenderKeys.VARIATION, variation);
-        frame.addGeckolibData(VehicleRenderKeys.SPEED, speed);
+        frame.addGeckolibData(VehicleRenderKeys.LOCK, lock);
+        frame.addGeckolibData(VehicleRenderKeys.DASHBOARD, Dashboard.of(car, new Dashboard()));
         return frame;
     }
 
-    /** Draws the layer in the order of GeckoLib and returns the corners of what it draws. */
-    private static List<Vector3f> needle(Drawing drawing, EntityRenderState frame) {
-        frame.addGeckolibData(DataTickets.PACKED_LIGHT, 0x00F0_00A0);
+    /** Draws the layer in the order of GeckoLib and returns what it draws. */
+    private static Instruments instruments(Drawing drawing, EntityRenderState frame) {
+        frame.addGeckolibData(DataTickets.PACKED_LIGHT, LIGHT);
         SpeedNeedleLayer layer = new SpeedNeedleLayer(drawing.renderer, drawing.kind);
         var pass = drawing.pass(frame);
         layer.addPerBoneRender(pass, pass::addPerBoneRender);
@@ -259,19 +283,73 @@ class SpeedDisplayTest {
         SubmitNodeStorage tasks = new SubmitNodeStorage();
         drawing.renderer.submitPerBoneRenderTasks(pass, tasks);
 
-        Corners corners = new Corners();
+        Instruments drawn = new Instruments();
         tasks.drainPhases(phase ->
                 phase.sortInto((submit, _) -> {
+                    if (submit instanceof TextFeatureRenderer.Submit text) {
+                        drawn.texts.add(Written.of(text));
+                        return;
+                    }
                     var draw = (CustomFeatureRenderer.Submit) submit;
                     assertEquals(RenderTypes.textBackground(), draw.renderType());
-                    draw.customGeometryRenderer().render(draw.pose(), corners);
+                    draw.customGeometryRenderer().render(draw.pose(), drawn);
                 }));
-        return corners.places;
+        return drawn;
     }
 
-    /** Notes the corners, and checks that each has the colour and the light of the vehicle. */
-    private static final class Corners implements VertexConsumer {
+    /** One text of the font of the game, with the corners of its signs. */
+    private record Written(String text, List<Vector3f> corners) {
+        static Written of(TextFeatureRenderer.Submit text) {
+            assertEquals(LIGHT, text.lightCoords());
+            StringBuilder signs = new StringBuilder();
+            int[] width = {-1};
+            text.string()
+                    .accept((_, style, sign) -> {
+                        signs.appendCodePoint(sign);
+                        width[0] += style.isBold() ? 7 : 6;
+                        return true;
+                    });
+            List<Vector3f> corners = new ArrayList<>();
+            for (int[] corner : new int[][] {{0, 0}, {0, 7}, {width[0], 7}, {width[0], 0}}) {
+                corners.add(
+                        text.pose().transformPosition(corner[0], corner[1], 0.0F, new Vector3f()));
+            }
+            return new Written(signs.toString(), List.copyOf(corners));
+        }
+    }
+
+    /** Notes the corners with their colours, and checks that each has the light of the vehicle. */
+    private static final class Instruments implements VertexConsumer {
         private final List<Vector3f> places = new ArrayList<>();
+        private final List<Integer> colours = new ArrayList<>();
+        private final List<Written> texts = new ArrayList<>();
+
+        List<Vector3f> places() {
+            return places;
+        }
+
+        List<Written> texts() {
+            return texts;
+        }
+
+        /** Returns the corners of the needles, four for each. */
+        List<Vector3f> needles() {
+            List<Vector3f> corners = new ArrayList<>();
+            quads(0xFFFF6B51).forEach(corners::addAll);
+            quads(0xFFFF8060).forEach(corners::addAll);
+            return corners;
+        }
+
+        /** Returns every face of one colour. */
+        List<List<Vector3f>> quads(int colour) {
+            List<List<Vector3f>> quads = new ArrayList<>();
+            for (int i = 0; i < places.size(); i += 4) {
+                if (colours.get(i) == colour) {
+                    quads.add(places.subList(i, i + 4));
+                }
+            }
+            return quads;
+        }
 
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
@@ -281,13 +359,13 @@ class SpeedDisplayTest {
 
         @Override
         public VertexConsumer setColor(int argb) {
-            assertEquals(0xFFC8281E, argb);
+            colours.add(argb);
             return this;
         }
 
         @Override
         public VertexConsumer setLight(int light) {
-            assertEquals(0x00F0_00A0, light);
+            assertEquals(LIGHT, light);
             return this;
         }
 

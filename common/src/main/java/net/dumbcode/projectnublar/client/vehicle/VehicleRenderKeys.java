@@ -52,8 +52,11 @@ final class VehicleRenderKeys {
     /** How far the doors stand open, in degrees: x the left one, y the right one. */
     static final DataTicket<Vector2fc> DOORS = ticket("doors", Vector2fc.class);
 
-    /** The speed for the needle, in blocks per second; only the local driver's own car has one. */
-    static final DataTicket<Float> SPEED = ticket("speed", Float.class);
+    /**
+     * What the instruments show; only the local driver's own car has it. The layer keeps the
+     * object, so a frame makes none.
+     */
+    static final DataTicket<Dashboard> DASHBOARD = ticket("dashboard", Dashboard.class);
 
     private VehicleRenderKeys() {
         throw new AssertionError("No instances");

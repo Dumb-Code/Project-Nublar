@@ -75,13 +75,14 @@ import org.lwjgl.glfw.GLFW;
  *       comes out through the canvas.
  *   <li>{@code f43_riders_truck}: two players in the cab of the truck, seen through the windshield,
  *       side by side.
- *   <li>{@code f43_riders_keys}: two cells, the lower right corner of the screen in a parked Jeep.
- *       Left, the driver: a list of five lines, one of them "Horn [N]", above the speed disc, which
- *       it does not touch. Right, a passenger: a list of three lines with no handbrake and no horn,
- *       and no speed disc. No line is cut by the edge.
+ *   <li>{@code f43_riders_keys}: two whole pictures of a parked Jeep. Left, the driver: at the
+ *       right a list of eight lines, one of them "Horn [N]", well above the speed disc. Right, a
+ *       passenger: a list of five lines with no handbrake, no horn and no winch, and no speed disc.
+ *       No line is cut by the edge.
  *   <li>{@code f43_riders_narrow_list}: the driver's list in a small window, just after getting in.
- *       The game's own line "Press ... to Dismount" stands below the list and does not touch it.
- *       Later ({@code f43_riders_narrow_list_later}) the list stands lower, right above the disc.
+ *       It stands in the left half of the window. The game's own line "Press ... to Dismount"
+ *       stands below the list and does not touch it. Later ({@code f43_riders_narrow_list_later})
+ *       that line is gone and the list stands at the same place.
  *   <li>{@code f43_riders_inventory}: two cells, the inventory of a driver, left on flat ground and
  *       right on a slope. In the small dark window sits his figure. It is in the frame in both,
  *       upright and as large in one as in the other.
@@ -105,8 +106,8 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
     /** The breath of a player moves his arms; one breath takes about 70 ticks. */
     private static final int BREATH_TICKS = 72;
 
-    private static final int DRIVER_LINES = 5;
-    private static final int PASSENGER_LINES = 3;
+    private static final int DRIVER_LINES = 8;
+    private static final int PASSENGER_LINES = 5;
 
     /** The list comes back after 10 still ticks, and a changed key shows after 20. */
     private static final int LIST_TICKS = 25;
@@ -503,9 +504,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
 
     private static void theListShowsTheKeysOfTheRider(VehicleScene scene) {
         VehicleRun.bind(scene, VehicleKeys.HORN, GLFW.GLFW_KEY_N);
-        JudgeSheet sheet =
-                new JudgeSheet("f43_riders_keys", 2, List.of("driver", "passenger"))
-                        .aim(VehicleScene.PICTURE_WIDTH, VehicleScene.PICTURE_HEIGHT);
+        JudgeSheet sheet = JudgeSheet.whole("f43_riders_keys", 2, List.of("driver", "passenger"));
         try (Restore _ = scene.withHud()) {
             UUID id = parked(scene, VehicleKind.JEEP, 0, 0);
             try (VehicleRun run = new VehicleRun(scene, id, "the driver's list of keys")) {
@@ -562,6 +561,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
                                 lines.stream()
                                         .anyMatch(line ->
                                                 line.startsWith("Horn")
+                                                        || line.startsWith("Winch")
                                                         || line.startsWith("Handbrake"));
                         run.check(
                                 lines.size() == PASSENGER_LINES && !hasOther, "it shows " + lines);

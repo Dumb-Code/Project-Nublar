@@ -501,6 +501,13 @@ public class ModLangProvider extends LanguageProvider {
         add(key + "roof", "Soft Top");
         // The last line of the key list of a parked vehicle, beside vanilla's own sneak key.
         add("gui.projectnublar.vehicle.get_out", "Get Out");
+        // While the hook of the winch is on a block, these two stand in the place of "Winch".
+        add("gui.projectnublar.vehicle.winch_pull", "Winch pull");
+        add("gui.projectnublar.vehicle.winch_off", "Winch off");
+        // The messages of the dashboard; the second form is for a cable of 10 blocks and more.
+        add("gui.projectnublar.vehicle.stalled", "Engine stalled");
+        add("gui.projectnublar.vehicle.cable", "Winch: %s of %s blocks");
+        add("gui.projectnublar.vehicle.cable_long", "Winch: %s/%s blocks");
     }
 
     /** One subtitle for each of the 27 vehicle sounds. */

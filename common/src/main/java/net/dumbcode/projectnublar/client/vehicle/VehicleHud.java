@@ -45,12 +45,6 @@ public final class VehicleHud {
     /** The disc cannot change, so its rows are worked out once. */
     private static final List<Strip> DISC = disc();
 
-    /** The top of the first line above the lower edge. */
-    static final int LIST_HEIGHT = 99;
-
-    /** The right end of the longest line, from the right edge. */
-    private static final int LIST_INSET = 9;
-
     /** Lines of this age are made anew, in case a key has changed while the HUD was hidden. */
     private static final int LIST_LIFE_TICKS = 20;
 
@@ -71,9 +65,6 @@ public final class VehicleHud {
     /** The vehicle under the player; no entity has the id 0. */
     private static int vehicleId;
 
-    /** The tick of that vehicle in which the player was first seen in it. */
-    private static int boardedAt;
-
     /** The tick of that vehicle in which it was last seen to move. */
     private static int movedAt;
 
@@ -83,11 +74,13 @@ public final class VehicleHud {
     /** The seat of the rider for whom the lines were made: a passenger has fewer. */
     private static int listedSeat;
 
-    private static int listedAt;
-    private static int listWidth;
+    /** The variation of the vehicle for which they were made. */
+    private static int listedVariation;
 
-    /** The width of the game's own line for a player who gets in, "Press ... to Dismount". */
-    private static int hintWidth;
+    /** Whether they were made with the hook of the winch on a block. */
+    private static boolean listedHook;
+
+    private static int listedAt;
 
     /** The number in the disc. */
     private static int shownSpeed;
@@ -120,17 +113,17 @@ public final class VehicleHud {
             return;
         }
 
-        int up = lift(graphics.guiWidth(), player.getMainArm());
         int seat = vehicle.seatOf(player);
-        // A vehicle with a player in it moves on in a frozen game.
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
         if (KeyList.shows(VehicleConfig.looks().keyList(), stillTicks, seat)) {
-            listKeys(graphics, up, vehicle, seat, partialTick);
+            listKeys(graphics, vehicle, seat);
         } else {
             lines = List.of();
         }
         if (showsSpeed(seat, VehicleConfig.looks().speedDisplay())) {
             CarState car = vehicle.car();
+            // A vehicle with a player in it moves on in a frozen game.
+            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+            int up = lift(graphics.guiWidth(), player.getMainArm());
             int speed = wholeSpeed(Mth.lerp(partialTick, car.oldSpeed, car.speed));
             drawSpeed(graphics, up, minecraft.font, speed);
         }
@@ -157,7 +150,6 @@ public final class VehicleHud {
         // The count of ticks starts anew when the same vehicle comes back into view.
         if (id != vehicleId || tick < movedAt) {
             vehicleId = id;
-            boardedAt = tick;
             movedAt = tick - KeyList.STILL_TICKS;
             lines = List.of();
         }
@@ -168,18 +160,8 @@ public final class VehicleHud {
     }
 
     /**
-     * Returns for how many ticks the player has been in the vehicle that {@link #stillTicks} saw.
-     *
-     * @param tick its count of ticks
-     * @param partialTick the part of the running tick, 0 to 1
-     */
-    static float ridingTicks(int tick, float partialTick) {
-        return tick - boardedAt + partialTick;
-    }
-
-    /**
-     * Returns by how much both stand higher than usual, in GUI pixels. In a narrow window the slot
-     * for the other hand of a left-handed player would lie under the disc.
+     * Returns by how much the disc stands higher than usual, in GUI pixels. In a narrow window the
+     * slot for the other hand of a left-handed player would lie under it.
      *
      * @param guiWidth the width of the window in GUI pixels
      * @param mainArm the main hand of the player; the other hand's slot is on the opposite side
@@ -198,41 +180,28 @@ public final class VehicleHud {
 
     // ---- The list of the keys ----
 
-    /** Draws the lines under one another; the longest one ends at the right edge. */
-    private static void listKeys(
-            GuiGraphicsExtractor graphics,
-            int up,
-            VehicleEntity vehicle,
-            int seat,
-            float partialTick) {
+    /** Draws the lines under one another. */
+    private static void listKeys(GuiGraphicsExtractor graphics, VehicleEntity vehicle, int seat) {
         Minecraft minecraft = Minecraft.getInstance();
-        Font font = minecraft.font;
-        boolean old = vehicle.tickCount - listedAt >= LIST_LIFE_TICKS;
-        if (lines.isEmpty() || seat != listedSeat || old) {
-            lines = KeyList.lines(seat, minecraft.options.keyShift);
+        boolean hookOnBlock = vehicle.winchBlock() != null;
+        boolean isOld = vehicle.tickCount - listedAt >= LIST_LIFE_TICKS;
+        if (lines.isEmpty()
+                || isOld
+                || seat != listedSeat
+                || vehicle.variation() != listedVariation
+                || hookOnBlock != listedHook) {
+            lines = KeyList.lines(vehicle.kind(), seat, hookOnBlock, minecraft.options.keyShift);
             listedSeat = seat;
+            listedVariation = vehicle.variation();
+            listedHook = hookOnBlock;
             listedAt = vehicle.tickCount;
-            listWidth = widest(font);
-            hintWidth = font.width(KeyList.hint(minecraft.options.keyShift));
         }
 
-        int x = Math.max(0, graphics.guiWidth() - LIST_INSET - listWidth);
-        int y = graphics.guiHeight() - LIST_HEIGHT - up;
-        if (KeyList.hintReaches(graphics.guiWidth(), hintWidth, x)) {
-            float ridingTicks = ridingTicks(vehicle.tickCount, partialTick);
-            y = KeyList.topAboveHint(y, lines.size(), graphics.guiHeight(), ridingTicks);
-        }
+        int x = KeyList.left(vehicle.kind(), graphics.guiWidth());
+        int y = KeyList.top(lines.size(), graphics.guiHeight());
         for (int i = 0; i < lines.size(); i++) {
-            graphics.text(font, lines.get(i), x, y + i * KeyList.LINE_STEP, WHITE, true);
+            graphics.text(minecraft.font, lines.get(i), x, y + i * KeyList.LINE_STEP, WHITE, true);
         }
-    }
-
-    private static int widest(Font font) {
-        int widest = 0;
-        for (Component line : lines) {
-            widest = Math.max(widest, font.width(line));
-        }
-        return widest;
     }
 
     // ---- The speed ----
