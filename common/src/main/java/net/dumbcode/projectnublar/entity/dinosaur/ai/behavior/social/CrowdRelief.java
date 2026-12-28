@@ -261,11 +261,19 @@ final class CrowdRelief {
     }
 
     /**
-     * Idle and fully up: no steering while it sits down ({@code isIdle} ignores that) or during the
-     * get-up animation.
+     * Idle and fully up: no steering while it sits down ({@code isIdle} ignores that), during the
+     * get-up animation, or while it stands still at its food or water before the clip starts.
      */
     private boolean standingIdle() {
-        return this.dinosaur.isIdle() && !this.dinosaur.isSitting() && !this.dinosaur.isRising();
+        return this.dinosaur.isIdle()
+                && !this.dinosaur.isSitting()
+                && !this.dinosaur.isRising()
+                && !HerdNeeds.eatsOrDrinks(this.dinosaur);
+    }
+
+    /** Read-only: an unstack moves the animal ({@link #updateUnstack}). */
+    boolean unstacking() {
+        return this.unstacking;
     }
 
     /**

@@ -7,11 +7,14 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu.ColourButton;
 import net.dumbcode.projectnublar.gametest.machine.PacketGateGameTests;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.network.c2s.ColourButtonPayload;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -363,7 +366,10 @@ public final class GeneTestInit {
                                                 VariantLayer.ownSet("base"),
                                                 LayerColour.of(0x3A5F2B)),
                                         version,
-                                        1));
+                                        1),
+                        (id, dinosaur) ->
+                                new ColourButtonPayload(
+                                        id, ColourButton.NATURAL, dinosaur, Gender.FEMALE));
         TEST_FUNCTIONS.register(
                 "everyclientpackethasanentry", () -> gates::everyClientPacketHasAnEntry);
         TEST_FUNCTIONS.register(
@@ -401,6 +407,31 @@ public final class GeneTestInit {
      * it once, after {@code ProjectNublar.init()}.
      */
     public static void loadClass() {
+        // The debug pose command (F1.15 T5).
+        TEST_FUNCTIONS.register(
+                "aclipthatthemodellacksisrefused",
+                () -> DebugPoseGameTests::aClipThatTheModelLacksIsRefused);
+        TEST_FUNCTIONS.register(
+                "withnowatchthereisnopreview",
+                () -> DebugPoseGameTests::withNoWatchThereIsNoPreview);
+        TEST_FUNCTIONS.register(
+                "morethansixhundredticksarerefused",
+                () -> DebugPoseGameTests::moreThanSixHundredTicksAreRefused);
+        TEST_FUNCTIONS.register(
+                "aclipwithnolengthneedstheticks",
+                () -> DebugPoseGameTests::aClipWithNoLengthNeedsTheTicks);
+        TEST_FUNCTIONS.register(
+                "thesuggestionsaretheclipnamesofthedrawnmodel",
+                () -> DebugPoseGameTests::theSuggestionsAreTheClipNamesOfTheDrawnModel);
+        TEST_FUNCTIONS.register(
+                "aquotednamewithaspaceisfoundandtheticksareread",
+                () -> DebugPoseGameTests::aQuotedNameWithASpaceIsFoundAndTheTicksAreRead);
+        TEST_FUNCTIONS.register(
+                "apreviewchangesnothingontheserver",
+                () -> DebugPoseGameTests::aPreviewChangesNothingOnTheServer);
+        TEST_FUNCTIONS.register(
+                "onlytheoperatorgetsthepayload",
+                () -> DebugPoseGameTests::onlyTheOperatorGetsThePayload);
         TEST_FUNCTIONS.register();
     }
 }

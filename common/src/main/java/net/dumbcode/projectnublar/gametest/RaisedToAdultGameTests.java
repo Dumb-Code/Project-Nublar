@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.NublarSaveContainer;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.RaisedToAdult;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.advancements.AdvancementHolder;
@@ -285,12 +286,12 @@ public final class RaisedToAdultGameTests {
         helper.succeed();
     }
 
-    /** A hit picks the egg up. The item has nothing of the first player. */
+    /** A hit picks a winner up. The item has its mark and nothing of the first player. */
     public static void anEggPlacedAgainBelongsToTheLastPlacer(GameTestHelper helper) {
         try (MockPlayers players = new MockPlayers(helper)) {
             ServerPlayer first = players.join("first");
             ServerPlayer second = players.join("second");
-            PlacedEggEntity egg = eggOf(helper, first);
+            PlacedEggEntity egg = EggTestSupport.sureEgg(eggOf(helper, first));
             egg.hurtServer(helper.getLevel(), egg.damageSources().playerAttack(second), 1);
             helper.assertTrue(egg.isRemoved(), "the hit did not pick the egg up");
             ItemStack item =
@@ -298,7 +299,9 @@ public final class RaisedToAdultGameTests {
                             .map(ItemEntity::getItem)
                             .findFirst()
                             .orElse(ItemStack.EMPTY);
-            helper.assertTrue(ItemStack.matches(item, eggStack()), "the item changed: " + item);
+            ItemStack expected = eggStack();
+            expected.set(DataComponentInit.SURE_HATCH.get(), true);
+            helper.assertTrue(ItemStack.matches(item, expected), "the item changed: " + item);
 
             Dinosaur animal = hatch(helper, EggTestSupport.useEgg(helper, second, item));
             animal.setGrowthFraction(1);

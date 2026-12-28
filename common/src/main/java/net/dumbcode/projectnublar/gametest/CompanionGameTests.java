@@ -639,8 +639,8 @@ public final class CompanionGameTests {
         Dinosaur calf = youngAt(helper, type, 0.3, 9, 12.5);
         Dinosaur companion = youngAt(helper, type, 0.3, 16, 12.5);
         link(helper, calf, List.of(companion));
-        DinoNeedsUtils.setCurrentThirst(calf, 50F);
-        DinoNeedsUtils.setCurrentHunger(calf, 50F);
+        DinoNeedsUtils.setCurrentThirst(calf, DinoNeedsUtils.getMaxThirst(calf) / 2);
+        DinoNeedsUtils.setCurrentHunger(calf, DinoNeedsUtils.getMaxHunger(calf) / 2);
         helper.assertFalse(calf.companion().isReadyToRest(), "it lies down far from it");
         helper.assertTrue(calf.companion().walksToRest(), "it does not walk to its companion");
 
@@ -668,7 +668,8 @@ public final class CompanionGameTests {
                         BabyGameTests.SETTLE_TICKS,
                         () -> {
                             helper.setTime(NIGHT);
-                            DinoNeedsUtils.setCurrentThirst(calf, 50F);
+                            DinoNeedsUtils.setCurrentThirst(
+                                    calf, DinoNeedsUtils.getMaxThirst(calf) / 2);
                             BrainUtil.setMemory(calf, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
                             BrainUtil.setMemory(
                                     calf,

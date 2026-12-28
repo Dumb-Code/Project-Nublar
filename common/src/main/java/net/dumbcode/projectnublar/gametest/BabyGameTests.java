@@ -78,10 +78,12 @@ public final class BabyGameTests {
     private static final int STAND_TICKS = 200;
     static final int LONG_STAY_TICKS = 600;
 
-    /** A hungry animal: below 75 of 100 it wants food. */
-    private static final float HUNGRY = 50F;
+    /** The share of its hunger bar of a hungry animal: below 75 % it wants food. */
+    private static final float HUNGRY_SHARE = 0.5F;
 
-    private static final float FED = 75F;
+    private static final float FED_SHARE = 0.75F;
+    private static final float THIRSTY_SHARE = 0.5F;
+    private static final float WATERED_SHARE = 0.9F;
 
     private BabyGameTests() {
         throw new AssertionError("No BabyGameTests instances");
@@ -503,7 +505,7 @@ public final class BabyGameTests {
 
     /**
      * A Triceratops hatchling and an adult, saved with the same four hunger times of this morning:
-     * in 600 ticks each loses four hunger ticks, 4 × 100 ÷ 7 days ÷ 5 per day = 11.43 of 100.
+     * in 600 ticks each loses four hunger ticks, 4 × 67 ÷ 7 days ÷ 5 per day = 7.66 of 67.
      */
     public static void aHatchlingGetsHungryAsFastAsAnAdult(GameTestHelper helper) {
         prepare(helper);
@@ -513,11 +515,11 @@ public final class BabyGameTests {
                 .thenExecuteAfter(
                         LONG_STAY_TICKS,
                         () -> {
-                            double lostByAdult = 100 - DinoNeedsUtils.getCurrentHunger(adult);
+                            double lostByAdult = 67 - DinoNeedsUtils.getCurrentHunger(adult);
                             double lostByHatchling =
-                                    100 - DinoNeedsUtils.getCurrentHunger(hatchling);
+                                    67 - DinoNeedsUtils.getCurrentHunger(hatchling);
                             GrowthGameTests.assertNear(
-                                    helper, lostByAdult, 11.43, 0.57, "the hunger of the adult");
+                                    helper, lostByAdult, 7.66, 0.38, "the hunger of the adult");
                             GrowthGameTests.assertNear(
                                     helper,
                                     lostByHatchling,
@@ -673,26 +675,51 @@ public final class BabyGameTests {
                 .thenSucceed();
     }
 
-    /** With an empty bar the next hunger tick kills at any age; a meal before it saves. */
-    public static void aYoungAnimalWithNoFoodStarvesAsAnAdultDoes(GameTestHelper helper) {
-        helper.assertFalse(livesThroughAHungerTick(helper, 0, false), "an unfed hatchling lives");
-        helper.assertFalse(livesThroughAHungerTick(helper, 1, false), "an unfed adult lives");
-        helper.assertTrue(livesThroughAHungerTick(helper, 0, true), "a hatchling that ate died");
+    /**
+     * At the last of its days without food the next hunger tick kills at any age, and on the day
+     * before it does not. An empty bar alone never kills. A meal starts the days again.
+     */
+    public static void aYoungAnimalStarvesAtTheSameDayAsAnAdult(GameTestHelper helper) {
+        for (double fraction : new double[] {0, 1}) {
+            String who = "an animal of the growth fraction " + fraction;
+            Dinosaur animal =
+                    GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), fraction);
+            int lastDay = animal.getSpeciesData().carriedOver().maxDaysWithoutFood();
+            DinoNeedsUtils.setCurrentHunger(animal, 0F);
+            helper.assertTrue(
+                    livesThroughAHungerTick(animal, 0), who + " died of an empty bar on day 0");
+            helper.assertTrue(
+                    livesThroughAHungerTick(animal, lastDay - 1), who + " died a day too early");
+
+            setDaysWithoutFood(animal, lastDay);
+            DinoNeedsUtils.feed(animal, Items.BEEF.getDescriptionId());
+            helper.assertTrue(
+                    livesThroughAHungerTick(animal, daysWithoutFood(animal)),
+                    who + " died after a meal");
+
+            setDaysWithoutFood(animal, lastDay);
+            helper.assertFalse(
+                    livesThroughAHungerTick(animal, daysWithoutFood(animal)),
+                    who + " lives past its last day without food");
+            animal.discard();
+        }
         helper.succeed();
     }
 
-    private static boolean livesThroughAHungerTick(
-            GameTestHelper helper, double fraction, boolean eatsBefore) {
-        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), fraction);
-        DinoNeedsUtils.setCurrentHunger(animal, 0F);
-        if (eatsBefore) {
-            DinoNeedsUtils.feed(animal, Items.BEEF.getDescriptionId());
-        }
+    private static boolean livesThroughAHungerTick(Dinosaur animal, int daysWithoutFood) {
         DinoNeedsUtils.tickHunger(
-                animal, 0, animal.getSpeciesData().carriedOver().maxDaysWithoutFood());
-        boolean lives = animal.isAlive() && !animal.isDeadOrDying();
-        animal.discard();
-        return lives;
+                animal,
+                daysWithoutFood,
+                animal.getSpeciesData().carriedOver().maxDaysWithoutFood());
+        return animal.isAlive() && !animal.isDeadOrDying();
+    }
+
+    private static void setDaysWithoutFood(Dinosaur animal, int days) {
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), days);
+    }
+
+    private static int daysWithoutFood(Dinosaur animal) {
+        return BrainUtil.getMemory(animal, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get());
     }
 
     // The set-up.
@@ -763,18 +790,21 @@ public final class BabyGameTests {
     }
 
     static void makeHungry(Dinosaur animal) {
-        DinoNeedsUtils.setCurrentHunger(animal, HUNGRY);
+        DinoNeedsUtils.setCurrentHunger(animal, HUNGRY_SHARE * DinoNeedsUtils.getMaxHunger(animal));
         DinoNeedsUtils.updateHungryFlag(animal);
     }
 
     static void makeThirsty(Dinosaur animal) {
-        DinoNeedsUtils.setCurrentThirst(animal, 50F);
+        DinoNeedsUtils.setCurrentThirst(
+                animal, THIRSTY_SHARE * DinoNeedsUtils.getMaxThirst(animal));
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
     }
 
     static void assertDrank(GameTestHelper helper, Dinosaur animal) {
         float thirst = DinoNeedsUtils.getCurrentThirst(animal);
-        helper.assertTrue(thirst > 90F, animal + " has thirst " + thirst);
+        helper.assertTrue(
+                thirst > WATERED_SHARE * DinoNeedsUtils.getMaxThirst(animal),
+                animal + " has thirst " + thirst);
     }
 
     private static void placeCarcass(GameTestHelper helper, Vec3 at) {
@@ -849,6 +879,7 @@ public final class BabyGameTests {
 
     static void assertFed(GameTestHelper helper, Dinosaur animal) {
         float hunger = DinoNeedsUtils.getCurrentHunger(animal);
-        helper.assertTrue(hunger > FED, "hunger " + hunger);
+        helper.assertTrue(
+                hunger > FED_SHARE * DinoNeedsUtils.getMaxHunger(animal), "hunger " + hunger);
     }
 }

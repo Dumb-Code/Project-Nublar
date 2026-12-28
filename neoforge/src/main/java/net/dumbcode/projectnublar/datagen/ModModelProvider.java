@@ -148,6 +148,12 @@ public class ModModelProvider extends ModelProvider {
         basicGenerator(blockModels, itemModels);
         particleOnlyBlock(blockModels, BlockInit.ADVANCED_GENERATOR.get(), MACHINE_PARTICLE);
         existingItemModel(itemModels, BlockInit.ADVANCED_GENERATOR.get().asItem());
+        // Placeholder particles until the fences get their final look (F3.1, F3.5).
+        particleOnlyBlock(blockModels, BlockInit.ELECTRIC_FENCE.get(), MACHINE_PARTICLE);
+        particleOnlyBlock(blockModels, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
+                MACHINE_PARTICLE);
+        particleOnlyBlock(blockModels, BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
+                MACHINE_PARTICLE);
         for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
             if (part.get() == ItemInit.ADVANCED_GENERATOR_CHASSIS.get()) {
                 dyedCuboidItem(itemModels, part.get(), DataComponentInit.BODY_DYE.get());
@@ -199,6 +205,7 @@ public class ModModelProvider extends ModelProvider {
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
         meatItems(itemModels);
+        spawnEggItems(itemModels);
         vehicleItems(itemModels);
 
         // One item each, whose look comes from the data of the stack.
@@ -226,11 +233,8 @@ public class ModModelProvider extends ModelProvider {
 
     /**
      * Every block of the mod must get a block state here, so the run fails for a new block without
-     * one. These blocks have no block state and are left out:
+     * one. These blocks get none from this run and are left out:
      * <ul>
-     *   <li>{@code electric_fence}: invisible; its block entity renderer draws it.</li>
-     *   <li>{@code low_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
-     *   <li>{@code high_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
      *   <li>{@code sequencer} and {@code sequencer_part}: hand-written block states in the main
@@ -243,9 +247,6 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected Stream<? extends Holder<Block>> getKnownBlocks() {
         Set<Block> withoutBlockState = Set.of(
-                BlockInit.ELECTRIC_FENCE.get(),
-                BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
-                BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
                 BlockInit.SEQUENCER.block().get(),
@@ -266,7 +267,7 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
      *   <li>{@code dev_bulb}: no item model or texture.</li>
-     *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
+     *   <li>{@code electric_fence}: no item model; the posts place the wire block.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
@@ -366,15 +367,24 @@ public class ModModelProvider extends ModelProvider {
     private static void meatItems(ItemModelGenerators itemModels) {
         for (ItemInit.Meat meat : ItemInit.MEATS) {
             String texture = "item/meat/" + meat.species().getPath();
-            meatItem(itemModels, meat.raw().get(), texture + "_raw");
-            meatItem(itemModels, meat.cooked().get(), texture + "_cooked");
+            flatItem(itemModels, meat.raw().get(), texture + "_raw");
+            flatItem(itemModels, meat.cooked().get(), texture + "_cooked");
         }
     }
 
-    private static void meatItem(ItemModelGenerators itemModels, Item item, String texture) {
+    /** The flat model {@code item/<item id>} with this texture, and the definition that uses it. */
+    private static void flatItem(ItemModelGenerators itemModels, Item item, String texture) {
         Identifier model =
                 flatModel(itemModels, ModelLocationUtils.getModelLocation(item), texture);
         itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+    }
+
+    /** The spawn eggs: flat items with the textures {@code item/spawn_egg/<item id>}. */
+    private static void spawnEggItems(ItemModelGenerators itemModels) {
+        for (ItemInit.SpawnEgg egg : ItemInit.SPAWN_EGGS) {
+            String texture = "item/spawn_egg/" + egg.item().getId().getPath();
+            flatItem(itemModels, egg.item().get(), texture);
+        }
     }
 
     /**

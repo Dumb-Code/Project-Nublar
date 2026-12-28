@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
 import net.dumbcode.projectnublar.entity.dinosaur.NublarSaveContainer;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
@@ -64,6 +65,11 @@ public final class RoundTripCases {
     private static final long RAPTOR_GROWTH_TICKS = 696_000;
     private static final double INFANT_SHARE = 0.32;
     private static final double TYRANNOSAURUS_BASE_HEIGHT = 4.0;
+    private static final int TYRANNOSAURUS_HUNGER = 80;
+    private static final int TYRANNOSAURUS_THIRST = 70;
+
+    /** The maximum of both bars in a save with no such key. */
+    private static final int OLD_BAR_MAXIMUM = 100;
 
     /** Rounds what a reader computes, in blocks, so that it can be compared with equals. */
     private static final double ROUNDING = 1.0E6;
@@ -132,8 +138,18 @@ public final class RoundTripCases {
                         HiddenColours.NONE,
                         Dinosaur::setHiddenColours,
                         Dinosaur::hiddenColours),
-                need("hunger_bar", 21F, NeedState::setHunger, NeedState::getHunger),
-                need("thirst_bar", 22F, NeedState::setThirst, NeedState::getThirst),
+                hungerBar(),
+                thirstBar(),
+                barMaximum(
+                        "hunger_max",
+                        TYRANNOSAURUS_HUNGER,
+                        NeedState::setHunger,
+                        animal -> animal.needs().getHunger() / DinoNeedsUtils.getMaxHunger(animal)),
+                barMaximum(
+                        "thirst_max",
+                        TYRANNOSAURUS_THIRST,
+                        NeedState::setThirst,
+                        animal -> animal.needs().getThirst() / DinoNeedsUtils.getMaxThirst(animal)),
                 need("stamina_bar", 23F, NeedState::setStamina, NeedState::getStamina),
                 need("social_bar", 24F, NeedState::setSocial, NeedState::getSocial),
                 need("trust_threshold", 25F, NeedState::setTamingScore, NeedState::getTamingScore),
@@ -237,6 +253,51 @@ public final class RoundTripCases {
         genome.setIncubationProgress(0.5);
         genome.setIncubationTimeLeft(40);
         return genome;
+    }
+
+    private static Case<Float> hungerBar() {
+        return new Case<>(
+                List.of("hunger_bar"),
+                List.of(21F, 0F),
+                DinoNeedsUtils::getMaxHunger,
+                (animal, value) -> animal.needs().setHunger(value),
+                animal -> animal.needs().getHunger(),
+                EntityInit.VELOCIRAPTOR);
+    }
+
+    private static Case<Float> thirstBar() {
+        return new Case<>(
+                List.of("thirst_bar"),
+                List.of(22F, 0F),
+                DinoNeedsUtils::getMaxThirst,
+                (animal, value) -> animal.needs().setThirst(value),
+                animal -> animal.needs().getThirst(),
+                EntityInit.VELOCIRAPTOR);
+    }
+
+    /**
+     * The maximum that a saved bar belongs to. A load gives the bar the same share of the maximum
+     * of the species now, so the case saves a Tyrannosaurus with half a bar and loads it as a
+     * Velociraptor: the share of the new bar shows which maximum the load took.
+     *
+     * @param key the key of the maximum
+     * @param maximum the maximum of a Tyrannosaurus
+     * @param setter sets the bar
+     * @param share reads the bar as a share of the maximum of the animal
+     */
+    private static Case<Integer> barMaximum(
+            String key,
+            int maximum,
+            BiConsumer<NeedState, Float> setter,
+            Function<Dinosaur, Float> share) {
+        float savedBar = maximum / 2F;
+        return new Case<>(
+                List.of(key),
+                List.of(maximum),
+                animal -> OLD_BAR_MAXIMUM,
+                (animal, value) -> setter.accept(animal.needs(), savedBar),
+                animal -> Math.round(savedBar / share.apply(animal)),
+                EntityInit.TYRANNOSAURUS_REX);
     }
 
     /**
@@ -399,7 +460,7 @@ public final class RoundTripCases {
         return synced(key, value, List.of(Optional.of(SOME_ID)), Optional.empty());
     }
 
-    /** A need value: 0 with no key; the first tick then fills the three bars. */
+    /** A need value: 0 with no key; the first tick then fills the stamina bar. */
     private static Case<Float> need(
             String key,
             float sample,

@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -33,7 +34,8 @@ import net.minecraft.world.entity.EntityType;
  *
  * <ul>
  *   <li>Natural rolls the base species' palettes ({@link CloneRoll#rollNatural}) for the genome's
- *       gender choice; for Random, for a sex that the server picks at random.
+ *       gender choice; for Random, for the sex that the player's preview draws, so each layer of
+ *       the shown animal gets a colour. The choice stays Random.
  *   <li>Random rolls each colour layer of the base species for the gender choice ({@link
  *       CloneRoll#rollRandom}).
  *   <li>Reset gives the species default: no colour, every layer unset.
@@ -60,16 +62,18 @@ public final class SequencerColourButtons {
      * @param sequencer the Sequencer of the menu
      * @param button the colour button
      * @param shown the dinosaur that the player's Edit tab shows
+     * @param shownSex the sex that the preview of the tab draws
      */
     public static void press(
             ServerPlayer player,
             SequencerMenu menu,
             SequencerBlockEntity sequencer,
             SequencerMenu.ColourButton button,
-            EntityType<?> shown) {
+            EntityType<?> shown,
+            Gender shownSex) {
         RandomSource random = player.level().getRandom();
         Services.NETWORK.sendToPlayer(
-                player, trial(menu.containerId, sequencer, button, shown, random));
+                player, trial(menu.containerId, sequencer, button, shown, shownSex, random));
     }
 
     /**
@@ -79,6 +83,7 @@ public final class SequencerColourButtons {
      * @param sequencer the Sequencer: its drive and its genome
      * @param button the colour button
      * @param shown the dinosaur that the player's Edit tab shows
+     * @param shownSex the sex that the preview of the tab draws
      * @param random the server random
      * @return the try to send
      */
@@ -87,6 +92,7 @@ public final class SequencerColourButtons {
             SequencerBlockEntity sequencer,
             SequencerMenu.ColourButton button,
             EntityType<?> shown,
+            Gender shownSex,
             RandomSource random) {
         ColourTrialResult result = resultOf(button);
         if (result == ColourTrialResult.RESET) {
@@ -102,9 +108,10 @@ public final class SequencerColourButtons {
         if (result == ColourTrialResult.NATURAL) {
             colours =
                     base.dinosaur()
-                            ? CloneRoll.rollNatural(
+                            ? rollNatural(
                                     SpeciesRegistry.get(genome.getBaseDino()),
-                                    sexOf(genome.genderChoice(), random),
+                                    genome.genderChoice(),
+                                    shownSex,
                                     random)
                             : Map.of();
         } else {
@@ -113,21 +120,32 @@ public final class SequencerColourButtons {
         return new ColourTrialPayload(containerId, result, colours);
     }
 
+    /**
+     * Rolls the colours of one press of Natural.
+     *
+     * @param species the record of the base species
+     * @param choice the genome's gender choice: a Male or Female one gives the sex of the palettes
+     * @param shownSex the sex that the player's preview draws, whose palettes Random rolls
+     * @param random the server random
+     * @return the colour of each layer of that sex
+     */
+    public static Map<VariantLayer, LayerColour> rollNatural(
+            SpeciesData species, GenderChoice choice, Gender shownSex, RandomSource random) {
+        Gender sex =
+                switch (choice) {
+                    case MALE -> Gender.MALE;
+                    case FEMALE -> Gender.FEMALE;
+                    case RANDOM -> shownSex;
+                };
+        return CloneRoll.rollNatural(species, sex, random);
+    }
+
     /** The result that a colour button asks for. */
     private static ColourTrialResult resultOf(SequencerMenu.ColourButton button) {
         return switch (button) {
             case NATURAL -> ColourTrialResult.NATURAL;
             case RANDOM -> ColourTrialResult.RANDOM;
             case RESET -> ColourTrialResult.RESET;
-        };
-    }
-
-    /** The sex whose palettes Natural rolls: the choice, or for Random one at random. */
-    private static Gender sexOf(GenderChoice choice, RandomSource random) {
-        return switch (choice) {
-            case MALE -> Gender.MALE;
-            case FEMALE -> Gender.FEMALE;
-            case RANDOM -> random.nextBoolean() ? Gender.MALE : Gender.FEMALE;
         };
     }
 

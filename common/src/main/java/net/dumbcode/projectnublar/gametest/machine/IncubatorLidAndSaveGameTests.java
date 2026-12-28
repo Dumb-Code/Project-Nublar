@@ -14,17 +14,24 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.reach;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withEggs;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PX;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECOND;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertKind;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.client;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.editSave;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBuffer;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.finish;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.open;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.place;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.progress;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.putEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.reload;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setTurnWaits;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tabEggs;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.RETURN;
 import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.TURN;
@@ -41,11 +48,14 @@ import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 
@@ -58,6 +68,9 @@ public final class IncubatorLidAndSaveGameTests {
     private static final int RELOAD_CHUNKS_WEST = 768;
 
     private static final int RETURN_CHUNKS_WEST = 832;
+
+    /** The next tick with no power ends the five minutes in which an egg can live without it. */
+    private static final int LAST_STALL_TICK = 5999;
 
     private IncubatorLidAndSaveGameTests() {
         throw new AssertionError("No instances");
@@ -449,6 +462,70 @@ public final class IncubatorLidAndSaveGameTests {
                             helper.assertTrue(watched[0].syncsSent() <= 1, "updates of a screen");
                         })
                 .thenSucceed();
+    }
+
+    /** Neither the end of its incubation nor a reload prints a code on an egg of the Eggs tab. */
+    public static void aReadyCreativeEggIsStillPlain(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        takeIn(helper, incubator, 1);
+        putEgg(helper, incubator, creativeEgg(helper), MID_PX, MID_PY);
+        finish(helper, incubator, 1);
+        assertPlain(helper, incubator, EggKind.READY);
+
+        var loaded = reload(helper, incubator);
+        assertPlain(helper, loaded, EggKind.READY);
+        helper.assertTrue(
+                loaded.getItem(0).getOrDefault(DataComponentInit.PLAIN_SHELL.get(), false),
+                "the ready egg has no mark");
+        helper.succeed();
+    }
+
+    /**
+     * A creative egg dies of five minutes with no power. The Cracked Artificial Egg in its slot has
+     * no mark, so the place saves it. A dead egg of an older save keeps its code.
+     */
+    public static void aDeadCreativeEggIsStillPlain(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        takeIn(helper, incubator, 1);
+        putEgg(helper, incubator, creativeEgg(helper), MID_PX, MID_PY);
+        incubator.getEnergyStorage().setEnergy(0);
+        setCount(helper, incubator, 0, "stall", LAST_STALL_TICK);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertKind(helper, incubator, 0, EggKind.DEAD))
+                .thenExecute(() -> {
+                    assertPlain(helper, incubator, EggKind.DEAD);
+                    var loaded = reload(helper, incubator);
+                    assertPlain(helper, loaded, EggKind.DEAD);
+                    editSave(helper, loaded, save -> forgetPlainShell(helper, save));
+                    assertKind(helper, loaded, 0, EggKind.DEAD);
+                    helper.assertFalse(loaded.hasPlainShell(0), "a dead egg lost its code");
+                })
+                .thenSucceed();
+    }
+
+    /** Returns the first egg of the Eggs tab that the bed takes. */
+    private static ItemStack creativeEgg(GameTestHelper helper) {
+        return tabEggs(helper).stream()
+                .filter(egg -> egg.is(ItemInit.UNINCUBATED_EGG.get()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("The tab has no unincubated egg"));
+    }
+
+    /** Checks the one egg on the bed as a client has it. */
+    private static void assertPlain(
+            GameTestHelper helper, IncubatorBlockEntity incubator, EggKind kind) {
+        var bed = client(helper, incubator);
+        assertKind(helper, bed, 0, kind);
+        helper.assertTrue(bed.hasPlainShell(0), "a code on the egg that is " + kind);
+    }
+
+    /** Takes the mark of the first egg out of a save, as in one from before the mark. */
+    private static void forgetPlainShell(GameTestHelper helper, CompoundTag save) {
+        CompoundTag egg =
+                save.getCompoundOrEmpty("projectnublar")
+                        .getListOrEmpty("eggs")
+                        .getCompoundOrEmpty(0);
+        helper.assertTrue(egg.remove("plain") != null, "no mark in the save: " + egg);
     }
 
     // What two clients see.

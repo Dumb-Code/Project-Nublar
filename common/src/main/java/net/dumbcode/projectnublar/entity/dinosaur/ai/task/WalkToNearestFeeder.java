@@ -146,7 +146,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     }
 
     /** The block beside the feeder on the animal's side. */
-    private static BlockPos standingSpot(BlockPos feeder, Dinosaur dinosaur) {
+    static BlockPos standingSpot(BlockPos feeder, Dinosaur dinosaur) {
         Direction side = Direction.getApproximateNearest(dinosaur.getX() - (feeder.getX() + 0.5D), 0D,
                 dinosaur.getZ() - (feeder.getZ() + 0.5D));
         return feeder.relative(side);

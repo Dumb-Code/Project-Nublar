@@ -14,13 +14,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The hunger lines, the days-without-water count and the diet test. The lead's lines
- * (2026-10-27): an animal wants food below 75 % hunger and stops eating above 90 %, on a
- * 100-point bar.
+ * The hunger lines, the size of the bars, the days-without-water count and the diet test. The
+ * lead's lines (2026-10-27): an animal wants food below 75 % hunger and stops eating above 90 %,
+ * here on a 100-point bar.
  */
 class DinoNeedsUtilsTest {
 
     private static final float MAX_HUNGER = 100F;
+    /** The hunger and the thirst maximum of the six species, each once (lead, 2026-10-12). */
+    private static final List<Float> SPECIES_MAXIMA =
+            List.of(80F, 27F, 40F, 67F, 160F, 70F, 23F, 35F, 58F, 140F);
     private static final String BEEF = "item.minecraft.beef";
     private static final String WHEAT = "item.minecraft.wheat";
 
@@ -77,6 +80,69 @@ class DinoNeedsUtilsTest {
             assertTrue(days < maxDaysWithoutWater, "day " + day + ": below the limit at the rollover");
             days = DinoNeedsUtils.daysWithoutWater(days, true);
         }
+    }
+
+    @Test
+    void aBarKeepsItsShareOfANewMaximum() {
+        float first = DinoNeedsUtils.keepShare(50F, 100F, 27F);
+        assertEquals(13.5F, first, "50 of 100 for a Velociraptor");
+        float second = DinoNeedsUtils.keepShare(first, 27F, 27F);
+        assertEquals(13.5F, second, "the same maximum");
+        assertEquals(13.5F, DinoNeedsUtils.keepShare(second, 27F, 27F), "once more");
+        assertEquals(80F, DinoNeedsUtils.keepShare(50F, 100F, 160F), "a Brachiosaurus");
+        assertEquals(0F, DinoNeedsUtils.keepShare(0F, 100F, 27F), "an empty bar");
+    }
+
+    @Test
+    void aBarWithTheSameMaximumKeepsItsExactNumber() {
+        for (float maximum : SPECIES_MAXIMA) {
+            float bar = maximum / 7F;
+            assertEquals(bar, DinoNeedsUtils.keepShare(bar, maximum, maximum));
+        }
+    }
+
+    @Test
+    void aBarNeverComesOutOfItsNewMaximum() {
+        assertEquals(27F, DinoNeedsUtils.keepShare(250F, 100F, 27F));
+        assertEquals(27F, DinoNeedsUtils.keepShare(50F, 27F, 27F));
+        assertEquals(0F, DinoNeedsUtils.keepShare(-5F, 100F, 27F));
+        assertEquals(27F, DinoNeedsUtils.keepShare(0F, 0F, 27F), "it had no bar, so it is full");
+        assertEquals(27F, DinoNeedsUtils.keepShare(5F, Float.NaN, 27F), "a broken save");
+        assertEquals(0F, DinoNeedsUtils.keepShare(5F, 100F, 0F), "a species with no bar");
+    }
+
+    @Test
+    void theStepsOfAWholeBarEndAtExactlyZero() {
+        for (float maximum : SPECIES_MAXIMA) {
+            assertEquals(0F, afterSteps(maximum, 10), "ten steps of a tenth of " + maximum);
+            assertEquals(0F, afterSteps(maximum, 5), "five steps of a fifth of " + maximum);
+        }
+    }
+
+    /** What is left of a full bar after this many steps, each of an equal part of it. */
+    private static float afterSteps(float maximum, int steps) {
+        float bar = maximum;
+        for (int step = 1; step <= steps; step++) {
+            assertTrue(bar > 0F, "empty before step " + step + " of " + steps);
+            bar = DinoNeedsUtils.changedBar(bar, -maximum / steps, maximum);
+        }
+        return bar;
+    }
+
+    @Test
+    void aBarUnderAThousandthOfItsMaximumIsEmpty() {
+        assertEquals(0F, DinoNeedsUtils.changedBar(1F, -0.93, 80F), "0.07 of 80");
+        assertEquals(0.09F, DinoNeedsUtils.changedBar(1F, -0.91, 80F), 1.0E-6F, "0.09 of 80");
+        assertEquals(0F, DinoNeedsUtils.changedBar(1F, -5, 80F), "never below 0");
+    }
+
+    /** The rule of a sip and of a bite: {@code sip}, {@code graze} and {@code feedAmount}. */
+    @Test
+    void aSipAndABiteStopAtTheMaximum() {
+        assertEquals(20F, DinoNeedsUtils.changedBar(15F, 5, 23F));
+        assertEquals(23F, DinoNeedsUtils.changedBar(20F, 5, 23F));
+        assertEquals(23F, DinoNeedsUtils.changedBar(23F, 5, 23F));
+        assertEquals(23F, DinoNeedsUtils.changedBar(0F, 100, 23F));
     }
 
     @Test

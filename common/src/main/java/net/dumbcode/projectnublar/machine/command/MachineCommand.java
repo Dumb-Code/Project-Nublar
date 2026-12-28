@@ -157,7 +157,8 @@ public final class MachineCommand {
                 .then(PresetCommand.node()
                         .then(DebugSpawnCommand.node())
                         .then(DebugWatchCommand.node())
-                        .then(DebugRouteCommand.node())));
+                        .then(DebugRouteCommand.node())
+                        .then(DebugPoseCommand.node())));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> machineArgument() {

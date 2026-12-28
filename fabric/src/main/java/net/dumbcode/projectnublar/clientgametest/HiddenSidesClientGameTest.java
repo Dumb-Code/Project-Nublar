@@ -68,8 +68,7 @@ public final class HiddenSidesClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = CrowdCostClientGameTest.createWorld(context)) {
             StillAnimalScene scene = new StillAnimalScene(context, world);
             try (Restore _ = scene.noHud();
-                    Restore _ =
-                            scene.eggs.processor.window(CrowdCostClientGameTest.LARGE_WINDOW)) {
+                    Restore _ = scene.eggs.processor.window(CrowdCostClientGameTest.LARGE_WINDOW)) {
                 double x = 0;
                 for (Body body : Body.values()) {
                     compare(scene, body, new Vec3(x, EggScene.FLOOR_Y, 0));
@@ -99,8 +98,7 @@ public final class HiddenSidesClientGameTest implements FabricClientGameTest {
                     }
                     return ids;
                 });
-        context.waitFor(
-                client -> pair.stream().allMatch(id -> client.level.getEntity(id) != null));
+        context.waitFor(client -> pair.stream().allMatch(id -> client.level.getEntity(id) != null));
         context.waitTicks(SKIN_TICKS);
         scene.eggs.input.command("tick freeze");
         for (int side = 0; side < SIDES.size(); side++) {
@@ -141,8 +139,7 @@ public final class HiddenSidesClientGameTest implements FabricClientGameTest {
         Vec3 target = middle.add(0, body.modelTop / 2, 0);
         Vec3 eye = target.add(side.normalize().scale(BLOCKS.get(body)));
         double eyeHeight =
-                scene.eggs.context.computeOnClient(
-                        client -> (double) client.player.getEyeHeight());
+                scene.eggs.context.computeOnClient(client -> (double) client.player.getEyeHeight());
         scene.eggs.input.stand(eye.subtract(0, eyeHeight, 0), target);
         scene.eggs.world.getConnection().waitForChunksRender(false, 1200);
         scene.eggs.context.waitTicks(LOOK_TICKS);

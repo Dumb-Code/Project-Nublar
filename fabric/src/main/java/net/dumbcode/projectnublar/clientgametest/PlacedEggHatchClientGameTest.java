@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -22,9 +23,12 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
+import net.dumbcode.projectnublar.gametest.EggPushGameTests;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -57,14 +61,15 @@ import org.lwjgl.glfw.GLFW;
  * PlacedEggEffectsClientGameTest}. P14 needs the action bar line of Task 5.
  *
  * <ul>
- *   <li>{@code f19_p09_before}: 57 seconds after the right-click, one whole upright Triceratops egg
- *       with many cracks, alone on the floor.
+ *   <li>{@code f19_p09_before}: 57 seconds after the right-click, one whole Triceratops egg on its
+ *       side, with many cracks, alone on the floor.
  *   <li>{@code f19_p09_after}: one baby Triceratops on the same place, with no egg and no shell.
  *   <li>{@code f19_p10_push}: an adult Gallimimus from the side, its body against a small egg that
- *       stands on the floor.
+ *       lies on the floor.
  *   <li>{@code f19_p11_item_survival} and {@code f19_p11_item_creative}: the egg item lies on the
  *       floor where the egg stood, and no egg model stands there.
- *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg.
+ *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg. The
+ *       shell comes from a world from before F1.15.
  *   <li>{@code f19_p14_no_room}: a whole egg under a stone block, with the line "The egg has no
  *       room to hatch" above the hotbar.
  *   <li>{@code f19_p14_after}: one baby Brachiosaurus on that place, with no stone block and no
@@ -93,6 +98,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
 
     private static final float WALK_SPEED = 0.8F;
     private static final double WALK_BLOCKS = 4;
+    private static final float EAST = -90;
     private static final int WALK_TIMEOUT_TICKS = 300;
     private static final double MIN_PUSH_BLOCKS = 0.3;
     private static final int SLIDE_TICKS = 20;
@@ -147,12 +153,12 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
                     return placed.getStartGameTime();
                 });
         scene.input.gameMode(GameType.SPECTATOR);
-        scene.look(AABB.ofSize(SPOT.add(0, 0.4, 0), 0.5, 0.8, 0.5), EggScene.FRONT);
+        scene.look(AABB.ofSize(SPOT.add(0, 0.2, 0), 0.65, 0.4, 0.65), EggScene.FRONT);
         checkCracks(scene, egg, start + 19 * SECOND_TICKS, null);
         checkCracks(scene, egg, start + 21 * SECOND_TICKS, "crack_1");
         checkCracks(scene, egg, start + 39 * SECOND_TICKS, "crack_1");
         checkCracks(scene, egg, start + 41 * SECOND_TICKS, "crack_2");
-        // Between two rocks, so that the egg stands upright in the picture.
+        // Between two rocks, so that the egg lies still in the picture.
         checkCracks(scene, egg, start + 57 * SECOND_TICKS + 12, "crack_2");
         scene.requireLarge(List.of(egg), "f19_p09_before");
         scene.picture("f19_p09_before");
@@ -234,32 +240,50 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.picture(picture);
     }
 
-    /** P10: a walking Gallimimus moves the egg, and the egg stays on the floor with no jitter. */
+    /**
+     * P10: a Gallimimus that walks straight at the egg moves it, and the egg stays on the floor
+     * with no jitter.
+     */
     private static void push(EggScene scene) {
-        Egg egg = scene.place(Species.VELOCIRAPTOR, SPOT);
+        ItemStack stack = Species.VELOCIRAPTOR.stack(GenderChoice.MALE);
+        Egg egg = scene.sure(placeByHand(scene, GameType.CREATIVE, Species.VELOCIRAPTOR, stack));
         scene.input.gameMode(GameType.SPECTATOR);
         scene.look(new AABB(SPOT.add(-2.5, 0, -0.6), SPOT.add(1.5, 2.6, 0.6)), EggScene.FRONT);
-        UUID walker = scene.onServer(PlacedEggHatchClientGameTest::spawnWalker);
-        scene.context.waitFor(client -> client.level.getEntity(walker) instanceof Dinosaur);
+        EggPushGameTests.Pass pass =
+                scene.onServer(level ->
+                        new EggPushGameTests.Pass(
+                                spawnWalker(level), EggScene.egg(level, egg.id())));
+        UUID walker = pass.animalId();
         WalkTarget goal = new WalkTarget(SPOT.add(WALK_BLOCKS, 0, 0), WALK_SPEED, 0);
 
         List<Vec3> path = new ArrayList<>();
         boolean shown = false;
         boolean passed = false;
         for (int tick = 0; tick < WALK_TIMEOUT_TICKS && !passed; tick++) {
-            passed = scene.onServer(level -> walk(EggScene.dinosaur(level, walker), goal));
+            passed =
+                    scene.onServer(level -> {
+                        pass.tick();
+                        return walk(EggScene.dinosaur(level, walker), goal);
+                    });
             scene.context.waitTick();
             path.add(clientPosition(scene, egg));
             if (!shown && path.getLast().distanceTo(SPOT) >= MIN_PUSH_BLOCKS) {
+                ClientGameTestScreenshots.requireEntityInView(
+                        scene.context, walker, "f19_p10_push");
                 scene.picture("f19_p10_push");
                 shown = true;
             }
         }
-        require(shown, "The Gallimimus moved the egg only to " + path.getLast());
+        Vec3 lastRead = path.getLast();
         for (int tick = 0; tick < SLIDE_TICKS; tick++) {
+            onServer(scene, _ -> pass.tick());
             scene.context.waitTick();
             path.add(clientPosition(scene, egg));
         }
+        // Before the check, so that a run that fails logs its numbers too.
+        String read = String.format(Locale.ROOT, "%.3f", lastRead.distanceTo(SPOT));
+        onServer(scene, _ -> pass.log("PlacedEggHatch, the client egg moved " + read));
+        require(shown, "The Gallimimus moved the egg only to " + lastRead);
         checkSmooth(path);
         // The client follows a moving egg a few ticks late, so compare the two when it rests.
         Vec3 server = scene.onServer(level -> EggScene.egg(level, egg.id()).position());
@@ -277,14 +301,25 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.clear();
     }
 
-    private static UUID spawnWalker(ServerLevel level) {
+    /**
+     * Spawns the animal with its whole body toward the egg, so that its walk is a straight line
+     * through the egg. A spawn gives a random heading, and from that the animal comes in a curve
+     * and only brushes the egg. It must walk from its first tick: later its heading turns slowly.
+     */
+    private static Dinosaur spawnWalker(ServerLevel level) {
         var type = EntityInit.GALLIMIMUS.get();
         Dinosaur animal =
                 type.spawn(level, FLOOR.above().west((int) WALK_BLOCKS), EntitySpawnReason.COMMAND);
         require(animal != null, "No Gallimimus spawned");
+        animal.snapTo(SPOT.subtract(WALK_BLOCKS, 0, 0), EAST, 0F);
+        animal.setYBodyRot(EAST);
+        animal.setYHeadRot(EAST);
         animal.setDinoData(DefaultBase.cleanGenome(type));
-        animal.setStartingNeeds(100F, 100F, (float) animal.getSpeciesData().stats().energy());
-        return animal.getUUID();
+        animal.setStartingNeeds(
+                DinoNeedsUtils.getMaxHunger(animal),
+                DinoNeedsUtils.getMaxThirst(animal),
+                (float) animal.getSpeciesData().stats().energy());
+        return animal;
     }
 
     /** Keeps the animal on its way past the egg; returns true when it is past. */
@@ -348,7 +383,10 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         }
     }
 
-    /** P11: a hit gives the same egg back; picked up and placed again, it hatches its animal. */
+    /**
+     * P11: a hit gives the same egg back, now sure to hatch; picked up and placed again, it hatches
+     * its animal.
+     */
     private static void giveBack(EggScene scene, GameType mode) {
         DinoData genome =
                 DefaultBase.cleanGenome(Species.TRICERATOPS.type())
@@ -357,20 +395,22 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
         genome.saveTo(stack);
 
-        Egg egg = placeByHand(scene, mode, Species.TRICERATOPS, stack);
+        Egg egg = scene.sure(placeByHand(scene, mode, Species.TRICERATOPS, stack));
+        ItemStack back = stack.copy();
+        back.set(DataComponentInit.SURE_HATCH.get(), true);
         int left = scene.input.count(held -> held.is(ItemInit.INCUBATED_EGG.get()));
         require(
                 left == (mode == GameType.CREATIVE ? 1 : 0),
                 "In " + mode + " the right-click left " + left + " eggs in the inventory");
         scene.input.give(Map.of());
         hit(scene, egg);
-        requireOnlyDrop(scene, stack);
+        requireOnlyDrop(scene, back);
         showDrop(scene, "f19_p11_item_" + mode.getName());
 
         scene.input.gameMode(mode);
         scene.input.stand(SPOT, SPOT.add(0, 1, 1));
         scene.context.waitFor(
-                client -> ItemStack.matches(client.player.getInventory().getItem(0), stack));
+                client -> ItemStack.matches(client.player.getInventory().getItem(0), back));
         Egg again = useEgg(scene, Species.TRICERATOPS);
         UUID baby = scene.hatch(again);
         onServer(
@@ -385,7 +425,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.clear();
     }
 
-    /** P12: a broken egg stands still, gives no baby, and a hit gives one cracked egg. */
+    /** P12: the broken egg of an old world stands still, and a hit gives one cracked egg. */
     private static void hitBroken(EggScene scene) {
         Egg broken = scene.fail(scene.place(Species.TYRANNOSAURUS, SPOT));
         scene.context.waitTicks(STAND_STILL_TICKS);

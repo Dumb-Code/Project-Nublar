@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:alonegallimimuswithayoungwandersroundanoakfenceandnotoverit",
   "function": "projectnublar:alonegallimimuswithayoungwandersroundanoakfenceandnotoverit",
-  "max_ticks": 6000,
+  "max_ticks": 12000,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

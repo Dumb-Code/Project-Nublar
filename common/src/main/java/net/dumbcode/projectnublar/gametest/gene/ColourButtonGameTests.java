@@ -6,12 +6,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -39,6 +41,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
@@ -73,6 +76,9 @@ public final class ColourButtonGameTests {
     private static final BlockPos MASTER = new BlockPos(6, 1, 6);
 
     private static final double FULL_PERCENT = 100D;
+
+    /** Presses of Natural for one sex: a coin for the sex would give the other one in them. */
+    private static final int ROLLS_OF_ONE_SEX = 10;
 
     /** The drive save's key of the sampled fish colours. */
     private static final String FISH_COLOURS_KEY = "fish_colours";
@@ -279,7 +285,8 @@ public final class ColourButtonGameTests {
      * The stored edits, a Tyrannosaurus, are of another drive, and the drive in the slot has a
      * Triceratops and a Velociraptor. Random and Natural are for the one that the player's page
      * shows, also the second by id. A press that names a dinosaur which is not on the drive, or an
-     * animal that is no dinosaur, gets no colour try. No press changes the edits or the drive.
+     * animal that is no dinosaur, gets no colour try. The page has no sex pick, so Natural rolls
+     * the colours of the sex that the preview draws. No press changes the edits or the drive.
      */
     public static void aRollIsForTheDinosaurThatThePageShows(GameTestHelper helper) {
         EntityType<?> triceratops = EntityInit.TRICERATOPS.get();
@@ -305,6 +312,16 @@ public final class ColourButtonGameTests {
             helper.assertTrue(
                     !natural.isEmpty() && layers.containsAll(natural),
                     "Natural of " + shown + " coloured " + natural);
+        }
+        for (Gender sex : Gender.values()) {
+            Map<VariantLayer, LayerColour> ofSex =
+                    CloneRoll.rollNatural(SpeciesRegistry.get(raptor), sex, RandomSource.create(0));
+            for (int roll = 0; roll < ROLLS_OF_ONE_SEX; roll++) {
+                ColourTrialPayload trial = press(player, ColourButton.NATURAL, raptor, sex);
+                helper.assertTrue(trial != null, "Natural sent no colour try for a " + sex);
+                helper.assertValueEqual(
+                        trial.colours().keySet(), ofSex.keySet(), "the layers of a " + sex);
+            }
         }
         for (EntityType<?> forged : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityTypes.PIG)) {
             for (ColourButton button : List.of(ColourButton.NATURAL, ColourButton.RANDOM)) {
@@ -515,8 +532,15 @@ public final class ColourButtonGameTests {
      */
     private static @Nullable ColourTrialPayload press(
             ServerPlayer player, ColourButton button, EntityType<?> shown) {
+        return press(player, button, shown, Gender.FEMALE);
+    }
+
+    /** As the other method, with the sex that the preview of the page draws. */
+    private static @Nullable ColourTrialPayload press(
+            ServerPlayer player, ColourButton button, EntityType<?> shown, Gender shownSex) {
         int sentBefore = sentTo(player).size();
-        new ColourButtonPayload(player.containerMenu.containerId, button, shown).handle(player);
+        new ColourButtonPayload(player.containerMenu.containerId, button, shown, shownSex)
+                .handle(player);
         return lastSent(player, sentBefore, ColourTrialPayload.class);
     }
 

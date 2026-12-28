@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asneakclickgivesaneggthatstands",
+  "function": "projectnublar:asneakclickgivesaneggthatstands",
+  "max_ticks": 700,
+  "structure": "projectnublar:herd_arena"
+}

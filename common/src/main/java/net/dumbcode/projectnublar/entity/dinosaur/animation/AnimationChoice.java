@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -21,9 +23,9 @@ public enum AnimationChoice {
     WALK(Loop.LOOP, "move.walk"),
     /** {@code "Sprint "} with a trailing space is how {@code triceratops.animation.json} names its run. */
     RUN(Loop.LOOP, "run", "Sprint", "Sprint "),
-    ATTACK(Loop.LOOP, "attack1", "attack2", "Attack2"),
+    ATTACK(Loop.LOOP, DinoAnimator.REACTION_TRANSITION_TICKS, "attack1", "attack2", "Attack2"),
     /** Plays once and holds (P12a): the state outlasts the animation by a tick or two, and a loop restarted it. */
-    FLINCH(Loop.HOLD, "flinch"),
+    FLINCH(Loop.HOLD, DinoAnimator.REACTION_TRANSITION_TICKS, "flinch"),
     /** The roar state ({@code ThreatDisplay}). */
     ROAR(Loop.LOOP, "roar", "calling", "call"),
     /** One-shot: the herd leader calls before a roaming journey. */
@@ -41,12 +43,12 @@ public enum AnimationChoice {
             "shakehead", "headshake", "head_shake", "shakebody", "scratch",
             "scratch_2", "sneeze", "yawn", "sniffair_2", "curious"),
     /** Sitting down. The file's own loop type: some species hold the last frame, some loop. */
-    SIT(Loop.FILE, "rest"),
-    REST(Loop.LOOP, "restidle"),
+    SIT(Loop.FILE, DinoAnimator.FAR_TRANSITION_TICKS, "rest"),
+    REST(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "restidle"),
     SWIM(Loop.LOOP, "swim"),
-    EAT(Loop.LOOP, "eat1", "eat2"),
-    DRINK(Loop.LOOP, "drink", "drink2", "Drinking2"),
-    GET_UP(Loop.FILE, "getup"),
+    EAT(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "eat1", "eat2"),
+    DRINK(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "drink", "drink2", "Drinking2"),
+    GET_UP(Loop.FILE, DinoAnimator.FAR_TRANSITION_TICKS, "getup"),
     DEAD(Loop.HOLD, "dead");
 
     /** How a state's animation repeats. */
@@ -86,15 +88,47 @@ public enum AnimationChoice {
     public static final int IDLE_MIN_TICKS = 10;
 
     private final Loop loop;
+    private final int entryTicks;
     private final String[] names;
 
     AnimationChoice(Loop loop, String... names) {
+        this(loop, DinoAnimator.MAIN_TRANSITION_TICKS, names);
+    }
+
+    AnimationChoice(Loop loop, int entryTicks, String... names) {
         this.loop = loop;
+        this.entryTicks = entryTicks;
         this.names = names;
     }
 
     public Loop loop() {
         return this.loop;
+    }
+
+    /**
+     * Returns the blend into the clip of this state, in ticks. GeckoLib plays it before the first
+     * frame of the clip, so an act lasts this and its clip. The server counts with it, and the
+     * client blends with it.
+     */
+    public int entryTicks() {
+        return this.entryTicks;
+    }
+
+    /**
+     * Returns the blend from the clip of one state into the clip of another, in ticks: the longer
+     * of their two entries ({@link #entryTicks}). So a head that takes 10 ticks down to the water
+     * takes 10 ticks up again.
+     * <p>
+     * A hit, a bite and a death have their own entry after every state. The first two must not lag,
+     * and the server counts that one blend for each death
+     * ({@code Dinosaur.DEATH_CLIP_LEAD_TICKS}).
+     *
+     * @param from the state whose clip played last, or null when none did
+     * @param to   the state whose clip starts
+     */
+    public static int blendTicks(@Nullable AnimationChoice from, AnimationChoice to) {
+        boolean hasItsOwn = to == FLINCH || to == ATTACK || to == DEAD;
+        return from == null || hasItsOwn ? to.entryTicks : Math.max(from.entryTicks, to.entryTicks);
     }
 
     /** Number of candidate names. */
@@ -230,7 +264,7 @@ public enum AnimationChoice {
      * The length in ticks (rounded up) of a clip, or {@link #LENGTH_UNKNOWN} for one with no length: NaN, or
      * {@code Double.MAX_VALUE}, which GeckoLib gives a clip that has neither a length nor a keyframe.
      */
-    static int ticks(double seconds) {
+    public static int ticks(double seconds) {
         boolean isKnown = seconds > 0D && seconds < Double.MAX_VALUE;
         return isKnown ? (int) Math.ceil(seconds * TICKS_PER_SECOND - TICK_ROUNDING) : LENGTH_UNKNOWN;
     }

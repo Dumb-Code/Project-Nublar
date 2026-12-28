@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
@@ -27,6 +28,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.CreativeModeTab;
@@ -152,20 +154,34 @@ public final class TooltipGameTests {
         return List.copyOf(lines.subList(1, lines.size()));
     }
 
-    /** Checks both sure picks and every saved field of all twelve genomes in the built tab. */
+    /**
+     * Checks every saved field of all genomes in the built tab: the two incubated eggs of each
+     * species with their sure picks, and its unincubated egg, whose sex is left to chance. All of
+     * them have the mark and the line of an egg that luck never kills.
+     */
     public static void theEggTabHoldsOneMaleAndOneFemaleEggOfEachOfTheSixSpecies(
             GameTestHelper helper) {
         var missing = new HashMap<EntityType<?>, EnumSet<GenderChoice>>();
         for (var type : sixSpecies()) {
             missing.put(type, EnumSet.of(GenderChoice.MALE, GenderChoice.FEMALE));
         }
+        var toIncubate = new HashSet<>(sixSpecies());
         for (var stack : tabItems(helper, CreativeTabInit.EGG_TAB.get())) {
-            if (stack.getItem() != ItemInit.INCUBATED_EGG.get()) {
+            boolean incubated = stack.is(ItemInit.INCUBATED_EGG.get());
+            if (!incubated && !stack.is(ItemInit.UNINCUBATED_EGG.get())) {
                 continue;
             }
-            DinoData genome = stack.get(DataComponentInit.DINO_DATA.get());
+            assertSureToHatch(helper, stack);
+            DinoData genome = EggHatch.validGenome(stack).orElse(null);
             helper.assertTrue(genome != null, "Creative egg lacks a genome");
             var type = genome.getBaseDino();
+            if (!incubated) {
+                helper.assertTrue(toIncubate.remove(type), "Second unincubated egg of " + type);
+                DinoData clean = DefaultBase.cleanGenome(type);
+                clean.setIncubationProgress(0);
+                helper.assertValueEqual(genome, clean, "Unincubated genome for " + type);
+                continue;
+            }
             var choice = genome.genderChoice();
             var choices = missing.get(type);
             helper.assertTrue(
@@ -178,7 +194,24 @@ public final class TooltipGameTests {
         }
         missing.values().removeIf(Set::isEmpty);
         helper.assertTrue(missing.isEmpty(), "Missing creative eggs " + missing);
+        helper.assertTrue(toIncubate.isEmpty(), "Missing unincubated eggs " + toIncubate);
         helper.succeed();
+    }
+
+    /** Requires the mark, its line, and no line of a chance that the mark takes away. */
+    private static void assertSureToHatch(GameTestHelper helper, ItemStack egg) {
+        helper.assertTrue(EggHatch.isSure(egg), "A creative egg with no mark: " + egg);
+        List<String> keys = new ArrayList<>();
+        for (Component line : details(helper, egg)) {
+            if (line.getContents() instanceof TranslatableContents text) {
+                keys.add(text.getKey());
+            }
+        }
+        helper.assertTrue(
+                keys.contains("tooltip.projectnublar.egg.sure_hatch")
+                        && !keys.contains("tooltip.projectnublar.egg.incubation_failure")
+                        && !keys.contains("tooltip.projectnublar.egg.hatch_chance"),
+                "Tooltip lines of a creative egg: " + keys);
     }
 
     /**

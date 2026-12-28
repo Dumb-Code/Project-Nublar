@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
@@ -18,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTraceSink;
+import net.dumbcode.projectnublar.api.dinosaur.LyingEgg;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -26,7 +29,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.Outcome;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -36,17 +41,22 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -55,16 +65,22 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -76,11 +92,26 @@ public final class PlacedEggGameTests {
     private static final long HATCH_TICKS = 1_200L;
     private static final int RETRY_TICKS = 100;
 
+    /** An age in the last third of the wait, where a winner has the most cracks. */
+    private static final int LAST_STAGE_TICKS = 850;
+
+    private static final int REPLACED_EGGS = 50;
+
+    /** Ticks in which an egg comes to rest after its placing or one push. */
+    private static final int SETTLE_TICKS = 10;
+
+    private static final double RAPTOR_EGG_LENGTH = 10.1 / 16;
+    private static final double RAPTOR_EGG_THICKNESS = 5.0 / 16;
+    private static final double REX_EGG_LENGTH = 12.6 / 16;
+
     private PlacedEggGameTests() {
         throw new AssertionError("No PlacedEggGameTests instances");
     }
 
-    /** A high shell needs a second block of air. A copy gets its box from the species update. */
+    /**
+     * A high shell that stands needs a second block of air. A copy gets its box from the species
+     * update.
+     */
     public static void theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
         var loaded = SpeciesRegistry.records();
@@ -89,7 +120,7 @@ public final class PlacedEggGameTests {
             SpeciesRegistry.replace(
                     HerdGameTests.withRecord(loaded, rex, largeEgg(loaded.get(rex))));
             ItemStack stack = eggOf(DefaultBase.cleanGenome(rex));
-            PlacedEggEntity placed = EggTestSupport.useEgg(helper, stack);
+            PlacedEggEntity placed = EggTestSupport.standEgg(helper, stack);
             helper.assertValueEqual(stack.getCount(), 0, "egg left after placement");
             GenomeGameTests.assertNear(helper, placed.getBbHeight(), 1.575, "placed height");
 
@@ -110,7 +141,7 @@ public final class PlacedEggGameTests {
             helper.setBlock(PAD.above(), Blocks.STONE_BRICKS);
             // The larger round egg still fits under this ceiling.
             ItemStack round = eggOf(DefaultBase.cleanGenome(EntityInit.BRACHIOSAURUS.get()));
-            PlacedEggEntity shortEgg = EggTestSupport.useEgg(helper, round);
+            PlacedEggEntity shortEgg = EggTestSupport.standEgg(helper, round);
             helper.assertValueEqual(round.getCount(), 0, "round egg left in hand");
             GenomeGameTests.assertNear(helper, shortEgg.eggScale(), 1.5, "round shell scale");
             GenomeGameTests.assertNear(helper, shortEgg.getBbHeight(), 0.8, "round egg height");
@@ -118,6 +149,7 @@ public final class PlacedEggGameTests {
             shortEgg.discard();
 
             Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setShiftKeyDown(true);
             player.setItemInHand(InteractionHand.MAIN_HAND, retry);
             BlockPos floor = helper.absolutePos(PAD.below());
             retry.useOn(
@@ -266,9 +298,9 @@ public final class PlacedEggGameTests {
                     helper.assertTrue(
                             !baby.isTame() && baby.getOwnerReference() == null, "owned baby");
                     GenomeGameTests.assertNear(
-                            helper, DinoNeedsUtils.getCurrentHunger(baby), 100, "hunger");
+                            helper, DinoNeedsUtils.getCurrentHunger(baby), 27, "hunger");
                     GenomeGameTests.assertNear(
-                            helper, DinoNeedsUtils.getCurrentThirst(baby), 100, "thirst");
+                            helper, DinoNeedsUtils.getCurrentThirst(baby), 23, "thirst");
                     helper.assertTrue(DinoNeedsUtils.isStaminaFull(baby), "stamina below maximum");
                     helper.succeed();
                 });
@@ -309,7 +341,7 @@ public final class PlacedEggGameTests {
         onlyBaby(helper, hatched).discard();
         assertIgnored(helper, hatched);
 
-        PlacedEggEntity failed = fail(helper, editedEgg());
+        PlacedEggEntity failed = EggTestSupport.placeWithOutcome(helper, editedEgg(), false);
         assertIgnored(helper, failed);
         failed.discard();
         PlacedEggEntity pickedUp = sureEgg(helper);
@@ -414,8 +446,8 @@ public final class PlacedEggGameTests {
     /** Only a successful add and removal can publish the actual baby's genome. */
     public static void aHatchEmitsOneTraceAndAFailedOrBlockedEggNone(GameTestHelper helper) {
         CountingSink sink = new CountingSink(helper);
-        PlacedEggEntity placed = EggTestSupport.useEgg(helper, editedEgg());
-        PlacedEggEntity failed = withSink(helper, EggTestSupport.failingEgg(placed), sink);
+        PlacedEggEntity old = load(helper, oldSave(helper, editedEgg(), false));
+        PlacedEggEntity failed = withSink(helper, old, sink);
         helper.assertValueEqual(failed.completeHatchNow(), HatchResult.FAILED, "failed egg");
         assertIgnored(helper, failed);
         helper.assertTrue(sink.traces.isEmpty(), "failure emitted a trace");
@@ -481,7 +513,7 @@ public final class PlacedEggGameTests {
      */
     public static void aBrachiosaurusEggNeedsItsRealHatchlingBox(GameTestHelper helper) {
         ItemStack stack = eggOf(DefaultBase.cleanGenome(EntityInit.BRACHIOSAURUS.get()));
-        PlacedEggEntity egg = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, stack));
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, stack, true);
         helper.setBlock(
                 PAD,
                 Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP));
@@ -576,18 +608,267 @@ public final class PlacedEggGameTests {
         helper.succeed();
     }
 
-    /** A failed roll still counts once when there is no space for a baby. */
+    /**
+     * The finish command can reach an egg of an old save before its first tick. The egg rolls then:
+     * a loser counts once, also with no space for a baby, and lies still from there on.
+     */
     public static void aFailingEggTurnsBrokenCountsOnTheLedgerAndGivesNoBaby(
             GameTestHelper helper) {
         UUID drive = UUID.randomUUID();
-        PlacedEggEntity egg =
-                EggTestSupport.failingEgg(EggTestSupport.useEgg(helper, trackedEgg(drive)));
+        PlacedEggEntity egg = load(helper, oldSave(helper, trackedEgg(drive), false));
         helper.setBlock(PAD, Blocks.STONE);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.FAILED, "failed hatch");
-        helper.assertTrue(egg.isBroken() && !egg.isRemoved(), "no standing broken egg");
+        assertLiesStill(helper, egg);
         assertIgnored(helper, egg);
-        helper.assertTrue(raptors(helper).isEmpty(), "a failure made a baby");
         checkLedger(helper, drive, 0, 1);
+        helper.succeed();
+    }
+
+    /**
+     * A losing egg keeps its whole shell past the 1,200 ticks after which a winner hatches, and it
+     * never rocks and never cracks.
+     */
+    public static void aLosingEggLiesStillForGood(GameTestHelper helper) {
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, editedEgg(), false);
+        helper.onEachTick(() ->
+                GenomeGameTests.assertNear(
+                        helper, egg.rockDegrees(0.5F), 0, "rock of a losing egg"));
+        helper.runAfterDelay(LAST_STAGE_TICKS, () -> assertLiesStill(helper, egg));
+        helper.runAfterDelay(
+                HATCH_TICKS + RETRY_TICKS,
+                () -> {
+                    assertLiesStill(helper, egg);
+                    helper.succeed();
+                });
+    }
+
+    /** The roll belongs to the placing, by an item too, and the client gets its result. */
+    public static void aLosingEggIsDecidedInTheTickOfItsPlacing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PlacedEggEntity egg =
+                placeAt(
+                        helper,
+                        editedEgg(),
+                        EggTestSupport.idWithOutcome(level, editedEgg(), false));
+        helper.assertValueEqual(egg.tickCount, 0, "ticks of the egg");
+        helper.assertValueEqual(egg.outcome(), Outcome.NEVER, "outcome before the first tick");
+
+        PlacedEggEntity copy =
+                EntityInit.PLACED_EGG.get().create(level, EntitySpawnReason.SPAWN_ITEM_USE);
+        helper.assertTrue(copy != null, "could not create a copy");
+        helper.assertValueEqual(copy.outcome(), Outcome.UNDECIDED, "outcome of an empty egg");
+        var values = egg.getEntityData().getNonDefaultValues();
+        helper.assertTrue(values != null, "no egg data to sync");
+        copy.getEntityData().assignValues(values);
+        helper.assertValueEqual(copy.outcome(), Outcome.NEVER, "synced outcome");
+
+        egg.discard();
+        PlacedEggEntity used = EggTestSupport.useEgg(helper, editedEgg());
+        helper.assertTrue(used.outcome() != Outcome.UNDECIDED, "an item placed an undecided egg");
+        helper.succeed();
+    }
+
+    /** A winner taps as soon as it is placed. A loser makes no sound at all. */
+    public static void aLosingEggMakesNoSoundAtItsPlacing(GameTestHelper helper) {
+        // Sounds go to the server's player list, which NeoForge makes read-only.
+        if ("Fabric".equals(Services.PLATFORM.getPlatformName())) {
+            helper.assertValueEqual(soundsOfPlacing(helper, true), 1L, "taps of a winner");
+            helper.assertValueEqual(soundsOfPlacing(helper, false), 0L, "sounds of a loser");
+        }
+        helper.succeed();
+    }
+
+    /** Counts the sounds that a player beside the egg gets while it is placed. */
+    private static long soundsOfPlacing(GameTestHelper helper, boolean hatches) {
+        ServerPlayer listener = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
+        var online = helper.getLevel().getServer().getPlayerList().getPlayers();
+        online.add(listener);
+        try {
+            EggTestSupport.placeWithOutcome(helper, editedEgg(), hatches).discard();
+        } finally {
+            online.remove(listener);
+        }
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) listener.connection;
+        return connection.sent().stream().filter(ClientboundSoundPacket.class::isInstance).count();
+    }
+
+    /** The whole shell of a losing egg gives what a broken one gave, in either game mode. */
+    public static void aHitOnALosingEggGivesOneCrackedEgg(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+            PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, editedEgg(), false);
+            hit(helper, egg, mode);
+            assertOneCrackedEgg(helper).discard();
+        }
+        helper.succeed();
+    }
+
+    /** A Cracked Artificial Egg holds no data. The recipe for bone meal takes one of a stack. */
+    public static void aCrackedEggStacksToSixtyFour(GameTestHelper helper) {
+        ItemStack stack = new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get(), 64);
+        helper.assertValueEqual(stack.getMaxStackSize(), 64, "cracked eggs in one stack");
+
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
+        InventoryMenu menu = player.inventoryMenu;
+        menu.getSlot(InventoryMenu.CRAFT_SLOT_START).set(stack);
+        menu.clicked(InventoryMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(
+                ItemStack.matches(menu.getCarried(), new ItemStack(Items.BONE_MEAL, 3)),
+                "the recipe gives " + menu.getCarried());
+        helper.assertValueEqual(
+                menu.getSlot(InventoryMenu.CRAFT_SLOT_START).getItem().getCount(),
+                63,
+                "cracked eggs left");
+        helper.succeed();
+    }
+
+    /** The count belongs to the placing: no reload, no tick and no hit adds another one. */
+    public static void aLosingEggCountsOnceOnItsDrive(GameTestHelper helper) {
+        UUID drive = UUID.randomUUID();
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, trackedEgg(drive), false);
+        egg.tick();
+        PlacedEggEntity loaded = reload(helper, egg, save(helper, egg));
+        helper.assertValueEqual(loaded.outcome(), Outcome.NEVER, "loaded outcome");
+        loaded.tick();
+        assertIgnored(helper, loaded);
+        hit(helper, loaded, GameType.SURVIVAL);
+        checkLedger(helper, drive, 0, 1);
+        helper.succeed();
+    }
+
+    /** Its count belongs to the placing. What destroys it adds no other one and leaves no item. */
+    public static void aDestroyedLosingEggGivesNoDropAndNoSecondCount(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Dinosaur attacker = helper.spawn(EntityInit.VELOCIRAPTOR.get(), PAD.east(4));
+        for (DamageSource source :
+                List.of(
+                        level.damageSources().explosion(null, null),
+                        level.damageSources().mobAttack(attacker))) {
+            UUID drive = UUID.randomUUID();
+            PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, trackedEgg(drive), false);
+            helper.assertTrue(egg.hurtServer(level, source, 1), "the egg ignored " + source);
+            helper.assertTrue(egg.isRemoved(), "the egg survived " + source);
+            helper.assertTrue(
+                    helper.getEntities(EntityTypes.ITEM).isEmpty(), source + " left an item");
+            checkLedger(helper, drive, 0, 1);
+        }
+        helper.succeed();
+    }
+
+    /** The mark on the drop decides, not the id: fifty ids that fail with no mark hatch with it. */
+    public static void aWinnerThatIsPickedUpIsSureToHatch(GameTestHelper helper) {
+        PlacedEggEntity winner = sureEgg(helper);
+        hit(helper, winner, GameType.SURVIVAL);
+        ItemStack drop = onlyDrop(helper).getItem();
+        helper.assertTrue(ItemStack.matches(drop, sure(editedEgg())), "no mark on " + drop);
+
+        double rate =
+                EggHatch.rate(SpeciesRegistry.get(EntityInit.VELOCIRAPTOR.get()), EggOrigin.LAB);
+        int placed = 0;
+        for (int n = 0; placed < REPLACED_EGGS; n++) {
+            UUID id = UUID.nameUUIDFromBytes(("again-" + n).getBytes(StandardCharsets.UTF_8));
+            if (EggHatch.hatches(id, rate)) {
+                continue;
+            }
+            PlacedEggEntity again = placeAt(helper, drop, id);
+            helper.assertValueEqual(again.outcome(), Outcome.WILL_HATCH, "outcome of " + id);
+            again.discard();
+            placed++;
+        }
+        helper.succeed();
+    }
+
+    /** An egg with the mark of the Eggs tab becomes a whole animal by an id that fails. */
+    public static void aCreativeEggWithAFailingIdHatches(GameTestHelper helper) {
+        ItemStack stack = sure(editedEgg());
+        UUID id = EggTestSupport.idWithOutcome(helper.getLevel(), stack, false);
+        PlacedEggEntity egg = placeAt(helper, stack, id);
+        helper.assertValueEqual(egg.outcome(), Outcome.WILL_HATCH, "outcome");
+        helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "sure hatch");
+        Dinosaur baby = onlyBaby(helper, egg);
+        checkEditedBaby(helper, baby);
+        helper.assertTrue(!baby.getDinoData().variation().isEmpty(), "the clone was not rolled");
+        helper.succeed();
+    }
+
+    /** The old game counted this shell when it broke. */
+    public static void anOldBrokenEggLoadsBrokenAndIsNotCountedAgain(GameTestHelper helper) {
+        UUID drive = UUID.randomUUID();
+        PlacedEggEntity broken = oldBroken(helper, trackedEgg(drive));
+        helper.assertTrue(broken.isBroken(), "lost the broken shell");
+        helper.assertValueEqual(broken.outcome(), Outcome.NEVER, "outcome of a broken shell");
+        broken.tick();
+        assertIgnored(helper, broken);
+        helper.assertTrue(broken.isBroken() && !broken.isRemoved(), "the shell changed in a tick");
+        checkLedger(helper, drive, 0, 0);
+        helper.succeed();
+    }
+
+    /** Its first tick gives it the result that its hatch would have had. */
+    public static void anOldEggWithNoOutcomeDecidesAtItsFirstTick(GameTestHelper helper) {
+        UUID drive = UUID.randomUUID();
+        PlacedEggEntity winner = load(helper, oldSave(helper, trackedEgg(drive), true));
+        helper.assertValueEqual(winner.outcome(), Outcome.UNDECIDED, "loaded outcome");
+        winner.tick();
+        helper.assertValueEqual(winner.outcome(), Outcome.WILL_HATCH, "outcome of a winning id");
+        winner.discard();
+
+        PlacedEggEntity loser = load(helper, oldSave(helper, trackedEgg(drive), false));
+        helper.assertValueEqual(loser.outcome(), Outcome.UNDECIDED, "loaded outcome");
+        loser.tick();
+        assertLiesStill(helper, loser);
+        loser.tick();
+        checkLedger(helper, drive, 0, 1);
+        helper.succeed();
+    }
+
+    /** With no record there is no rate. The egg then waits, and a hit gives it back unchanged. */
+    public static void anEggWithNoSpeciesRecordWaitsAndThenDecides(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        var loaded = SpeciesRegistry.records();
+        UUID drive = UUID.randomUUID();
+        ItemStack stack = trackedEgg(drive);
+        UUID id = EggTestSupport.idWithOutcome(helper.getLevel(), stack, false);
+        PlacedEggEntity egg;
+        try {
+            var others = new HashMap<>(loaded);
+            others.remove(EntityInit.VELOCIRAPTOR.get());
+            SpeciesRegistry.replace(others);
+
+            hit(helper, placeAt(helper, stack, id), GameType.SURVIVAL);
+            ItemEntity drop = onlyDrop(helper);
+            helper.assertTrue(
+                    ItemStack.matches(drop.getItem(), stack), "the undecided egg changed");
+            drop.discard();
+
+            egg = placeAt(helper, stack, id);
+            egg.tick();
+            helper.assertValueEqual(egg.outcome(), Outcome.UNDECIDED, "outcome with no record");
+            assertIgnored(helper, egg);
+            assertWaiting(helper, egg);
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+        egg.tick();
+        assertLiesStill(helper, egg);
+        checkLedger(helper, drive, 0, 1);
+        helper.succeed();
+    }
+
+    /** The roll at the placing takes nothing from the draws that make the clone. */
+    public static void aWinnerHatchesTheSameBabyAsBefore(GameTestHelper helper) {
+        UUID id = new UUID(0L, 1L);
+        var expected =
+                EggHatch.roll(
+                        DinoData.fromStack(editedEgg()),
+                        SpeciesRegistry.get(EntityInit.VELOCIRAPTOR.get()),
+                        id,
+                        EggOrigin.LAB);
+        helper.assertTrue(expected.hatched(), "the pinned id fails");
+        PlacedEggEntity egg = placeAt(helper, editedEgg(), id);
+        helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "pinned hatch");
+        Dinosaur baby = onlyBaby(helper, egg);
+        helper.assertValueEqual(baby.getUUID(), expected.babyId(), "baby id");
+        helper.assertValueEqual(baby.getDinoData(), expected.rolled(), "genome of the baby");
         helper.succeed();
     }
 
@@ -621,21 +902,23 @@ public final class PlacedEggGameTests {
         helper.succeed();
     }
 
-    /** All five save keys survive a round trip, including a failed shell's original egg. */
+    /** Every save key survives a round trip, with the original egg of an old broken shell. */
     public static void theEggKeepsItsStackTimesAndBrokenFlagAcrossSaveAndLoad(
             GameTestHelper helper) {
-        PlacedEggEntity egg = fail(helper, editedEgg());
+        PlacedEggEntity egg = oldBroken(helper, editedEgg());
         CompoundTag tag = save(helper, egg);
         helper.assertValueEqual(tag.getIntOr("version", -1), SaveVersion.CURRENT, "save version");
         helper.assertTrue(
                 tag.contains("egg") && tag.getBooleanOr("broken", false),
                 "missing egg or broken flag");
+        helper.assertValueEqual(tag.getStringOr("outcome", ""), "never", "saved outcome");
         helper.assertValueEqual(
                 tag.getLongOr("start_game_time", -1), egg.getStartGameTime(), "saved start");
         helper.assertValueEqual(
                 tag.getLongOr("hatch_game_time", -1), egg.getHatchGameTime(), "saved deadline");
         PlacedEggEntity loaded = reload(helper, egg, tag);
         helper.assertTrue(loaded.isBroken(), "lost the broken flag");
+        helper.assertValueEqual(loaded.outcome(), Outcome.NEVER, "loaded outcome");
         helper.assertTrue(ItemStack.matches(loaded.getEgg(), editedEgg()), "lost the egg genome");
         helper.assertValueEqual(loaded.getSpeciesId(), egg.getSpeciesId(), "restored species");
         helper.assertValueEqual(loaded.getStartGameTime(), egg.getStartGameTime(), "start");
@@ -669,6 +952,8 @@ public final class PlacedEggGameTests {
         out.store("egg", ItemStack.CODEC, invalid);
         out.putLong("hatch_game_time", helper.getLevel().getGameTime());
         CompoundTag tag = out.buildResult();
+        // With no roll in the save, so that the stack comes back with no mark of a winner.
+        tag.remove("outcome");
         PlacedEggEntity inert = reload(helper, egg, tag);
         inert.tick();
         assertIgnored(helper, inert);
@@ -700,7 +985,7 @@ public final class PlacedEggGameTests {
         helper.succeed();
     }
 
-    /** A direct player hit gives back the intact egg in either game mode. */
+    /** A direct player hit gives back a winner, now sure to hatch, in either game mode. */
     public static void aDirectPlayerHitGivesTheEggBackInSurvivalAndCreative(GameTestHelper helper) {
         for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
             PlacedEggEntity egg = sureEgg(helper);
@@ -716,13 +1001,13 @@ public final class PlacedEggGameTests {
             hit(helper, egg, mode);
             ItemEntity drop = onlyDrop(helper);
             helper.assertTrue(
-                    ItemStack.matches(drop.getItem(), editedEgg()), "lost edit in " + mode);
+                    ItemStack.matches(drop.getItem(), sure(editedEgg())), "lost edit in " + mode);
             drop.discard();
         }
         helper.succeed();
     }
 
-    /** Replacing a picked-up egg preserves edits but restarts the clock and rolls a new id. */
+    /** A picked-up egg that is placed again keeps its edits, with a new clock and a new id. */
     public static void aBrokenAndReplacedEggHatchesTheEditedAnimal(GameTestHelper helper) {
         PlacedEggEntity egg = dueAt(helper, sureEgg(helper), helper.getLevel().getGameTime());
         hit(helper, egg, GameType.SURVIVAL);
@@ -733,9 +1018,8 @@ public final class PlacedEggGameTests {
         helper.assertTrue(!second.getUUID().equals(egg.getUUID()), "reused the first egg id");
         helper.assertValueEqual(
                 second.getHatchGameTime(), egg.getHatchGameTime() + HATCH_TICKS, "new hatch time");
-        PlacedEggEntity ready = EggTestSupport.sureEgg(second);
-        helper.assertValueEqual(ready.completeHatchNow(), HatchResult.HATCHED, "replacement hatch");
-        checkEditedBaby(helper, onlyBaby(helper, ready));
+        helper.assertValueEqual(second.completeHatchNow(), HatchResult.HATCHED, "second hatch");
+        checkEditedBaby(helper, onlyBaby(helper, second));
         helper.succeed();
     }
 
@@ -743,7 +1027,7 @@ public final class PlacedEggGameTests {
     public static void aCreatureAttackDestroysTheEggWithNoDropAndNoLedgerEntry(
             GameTestHelper helper) {
         UUID drive = UUID.randomUUID();
-        PlacedEggEntity egg = EggTestSupport.useEgg(helper, trackedEgg(drive));
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, trackedEgg(drive), true);
         Dinosaur attacker = helper.spawn(EntityInit.VELOCIRAPTOR.get(), PAD);
         ServerLevel level = helper.getLevel();
         helper.assertTrue(
@@ -756,7 +1040,7 @@ public final class PlacedEggGameTests {
     /** An explosion wins over direct player attribution. */
     public static void aPlayersExplosionDestroysTheEggWithNoDrop(GameTestHelper helper) {
         UUID drive = UUID.randomUUID();
-        PlacedEggEntity egg = EggTestSupport.useEgg(helper, trackedEgg(drive));
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, trackedEgg(drive), true);
         ServerLevel level = helper.getLevel();
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.assertTrue(
@@ -817,10 +1101,10 @@ public final class PlacedEggGameTests {
         helper.assertValueEqual(bursts, 1, "shell bursts for " + species);
     }
 
-    /** Only a player can clear the failed shell, for one cracked artificial egg. */
+    /** Only a player can clear the broken shell of an old save, for one cracked artificial egg. */
     public static void aPlayerHitOnABrokenEggGivesOneCrackedArtificialEgg(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        PlacedEggEntity broken = fail(helper, editedEgg());
+        PlacedEggEntity broken = oldBroken(helper, editedEgg());
         Dinosaur attacker = helper.spawn(EntityInit.VELOCIRAPTOR.get(), PAD);
         helper.assertTrue(
                 !broken.hurtServer(level, level.damageSources().mobAttack(attacker), 1),
@@ -829,14 +1113,11 @@ public final class PlacedEggGameTests {
                 !broken.hurtServer(level, level.damageSources().explosion(null, null), 1),
                 "explosion broke the shell");
         hit(helper, broken, GameType.CREATIVE);
-        ItemStack drop = onlyDrop(helper).getItem();
-        helper.assertTrue(
-                drop.is(ItemInit.CRACKED_ARTIFICIAL_EGG.get()) && drop.getCount() == 1,
-                "wrong shell drop " + drop);
+        assertOneCrackedEgg(helper);
         helper.succeed();
     }
 
-    /** The ordinary living-entity collision pass transfers motion to a standing egg. */
+    /** The ordinary living-entity collision pass transfers motion to a placed egg. */
     public static void aWalkingDinosaurPushesAPlacedEgg(GameTestHelper helper) {
         PlacedEggEntity egg = sureEgg(helper);
         Vec3 start = egg.position();
@@ -866,8 +1147,7 @@ public final class PlacedEggGameTests {
     /** Only the first successful add credits its source drive. */
     public static void aHatchAddsOneToTheDrivesLedger(GameTestHelper helper) {
         UUID drive = UUID.randomUUID();
-        PlacedEggEntity egg =
-                EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, trackedEgg(drive)));
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, trackedEgg(drive), true);
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "drive hatch");
         onlyBaby(helper, egg);
         assertIgnored(helper, egg);
@@ -916,7 +1196,7 @@ public final class PlacedEggGameTests {
     /** A projection change replaces the cached model, without sending the genome. */
     public static void theLookStackIsAnIncubatedEggWithItsModelAndData(GameTestHelper helper) {
         var previous = List.copyOf(SpeciesRegistry.projections().values());
-        PlacedEggEntity egg = EggTestSupport.failingEgg(EggTestSupport.useEgg(helper, editedEgg()));
+        PlacedEggEntity egg = EggTestSupport.placeWithOutcome(helper, editedEgg(), false);
         try {
             SpeciesRegistry.clearProjections();
             ItemStack fallback = egg.lookStack();
@@ -941,15 +1221,385 @@ public final class PlacedEggGameTests {
             ItemStack stack = egg.lookStack();
             checkLook(helper, stack, new EggLook(EggModels.VELOCIRAPTOR, tint, true, 0, false));
             helper.assertTrue(stack != fallback && egg.lookStack() == stack, "look cache");
-            helper.assertValueEqual(egg.completeHatchNow(), HatchResult.FAILED, "broken look");
+            CompoundTag old = save(helper, egg);
+            old.putBoolean("broken", true);
             checkLook(
                     helper,
-                    egg.lookStack(),
+                    reload(helper, egg, old).lookStack(),
                     new EggLook(EggModels.VELOCIRAPTOR, tint, true, 0, true));
         } finally {
             SpeciesRegistry.acceptProjections(previous);
         }
         helper.succeed();
+    }
+
+    /**
+     * A creative egg stays plain through a save. A save from before the mark names no plain egg.
+     */
+    public static void anOldPlacedEggKeepsItsStamp(GameTestHelper helper) {
+        ItemStack stack = sure(editedEgg());
+        stack.set(DataComponentInit.PLAIN_SHELL.get(), true);
+        PlacedEggEntity placed = EggTestSupport.placeWithOutcome(helper, stack, true);
+        CompoundTag tag = save(helper, placed);
+        PlacedEggEntity plain = reload(helper, placed, tag);
+        helper.assertTrue(plain.hasPlainShell(), "a load printed a code on a creative egg");
+        helper.assertFalse(EggTestSupport.showsStamp(plain.lookStack()), "code on a plain egg");
+
+        CompoundTag components = tag.getCompoundOrEmpty("egg").getCompoundOrEmpty("components");
+        helper.assertTrue(
+                components.remove("projectnublar:plain_shell") != null,
+                "no mark in the save: " + components);
+        PlacedEggEntity old = reload(helper, plain, tag);
+        helper.assertFalse(old.hasPlainShell(), "an old egg lost its code");
+        helper.assertTrue(EggTestSupport.showsStamp(old.lookStack()), "no code on an old egg");
+        helper.succeed();
+    }
+
+    // How an egg stands and lies (F1.15 E5).
+
+    /** The egg lies from its first tick on, in the box of a lying shell. */
+    public static void aNormalClickGivesAnEggThatLies(GameTestHelper helper) {
+        long now = helper.getLevel().getGameTime();
+        PlacedEggEntity egg = EggTestSupport.useEgg(helper, editedEgg());
+        helper.assertTrue(egg.isLying(), "the egg stands");
+        helper.assertValueEqual(egg.tipGameTime(), now, "start of the tip");
+        assertBox(helper, egg, RAPTOR_EGG_LENGTH, RAPTOR_EGG_THICKNESS);
+        Vec3 place = egg.position();
+        helper.runAfterDelay(
+                LyingEgg.TIP_TICKS,
+                () -> {
+                    helper.assertTrue(egg.isLying(), "the egg stood up");
+                    helper.assertValueEqual(egg.position(), place, "place of the egg");
+                    helper.succeed();
+                });
+    }
+
+    /** Nothing touches it, so it stands half a hatch time later as it was placed. */
+    public static void aSneakClickGivesAnEggThatStands(GameTestHelper helper) {
+        PlacedEggEntity egg = EggTestSupport.standEgg(helper, editedEgg());
+        Vec3 place = egg.position();
+        helper.runAfterDelay(
+                HATCH_TICKS / 2,
+                () -> {
+                    assertStands(helper, egg);
+                    helper.assertValueEqual(egg.position(), place, "place of the egg");
+                    helper.succeed();
+                });
+    }
+
+    /** The top of a slab and of a path is lower than a full block. An egg that fell would tip. */
+    public static void aStandingEggStartsOnTheTopOfASlabAndAPath(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        standOn(helper, sequence, Blocks.SMOOTH_STONE_SLAB, -0.5);
+        standOn(helper, sequence, Blocks.DIRT_PATH, -1.0 / 16);
+        sequence.thenSucceed();
+    }
+
+    private static void standOn(
+            GameTestHelper helper, GameTestSequence sequence, Block floor, double height) {
+        PlacedEggEntity[] egg = new PlacedEggEntity[1];
+        sequence.thenExecute(
+                        () -> {
+                            helper.setBlock(PAD.below(), floor);
+                            egg[0] = EggTestSupport.standEgg(helper, editedEgg());
+                        })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertStands(helper, egg[0]);
+                            assertHeight(helper, egg[0], height);
+                            egg[0].discard();
+                        });
+    }
+
+    /** The top falls away from the animal, and the shell does not turn about its own axis first. */
+    public static void aStandingEggTipsWhenAnAnimalTouchesIt(GameTestHelper helper) {
+        PlacedEggEntity egg = standAt(helper, editedEgg(), position(helper), 30);
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), PAD, 1);
+        animal.setNoAi(true);
+        animal.snapTo(egg.position().add(-0.5, 0, 0));
+        helper.assertTrue(
+                animal.getBoundingBox().intersects(egg.getBoundingBox()), "they do not touch");
+        helper.runAfterDelay(
+                2,
+                () -> {
+                    helper.assertTrue(egg.isLying(), "the egg still stands");
+                    float east = Direction.getYRot(Direction.EAST);
+                    GenomeGameTests.assertNear(helper, egg.getYRot(), east, "yaw of the top");
+                    // The front looked to the yaw 30. It is a quarter turn left of the top now.
+                    float roll = save(helper, egg).getFloatOr("roll", 0);
+                    GenomeGameTests.assertNear(
+                            helper, Mth.wrapDegrees(roll), 150, "turn of the shell");
+                    assertBox(helper, egg, RAPTOR_EGG_LENGTH, RAPTOR_EGG_THICKNESS);
+                    helper.succeed();
+                });
+    }
+
+    /** It tips in the air and lies where it lands. */
+    public static void aStandingEggTipsWhenItFalls(GameTestHelper helper) {
+        Vec3 floor = position(helper);
+        PlacedEggEntity egg = standAt(helper, editedEgg(), floor.add(0, 2, 0), 0);
+        helper.runAfterDelay(2, () -> helper.assertTrue(egg.isLying(), "it falls upright"));
+        helper.runAfterDelay(
+                2 * SETTLE_TICKS,
+                () -> {
+                    helper.assertTrue(egg.isLying() && egg.onGround(), "it does not lie on it");
+                    GenomeGameTests.assertNear(
+                            helper, egg.position().distanceTo(floor), 0, "way from its place");
+                    helper.succeed();
+                });
+    }
+
+    /** 0.79 blocks of shell do not fit between the pots. With one of them gone they do. */
+    public static void aStandingEggInANarrowGapStaysStanding(GameTestHelper helper) {
+        Vec3 gap = narrowGap(helper);
+        PlacedEggEntity egg = standAt(helper, rexEgg(), gap, 0);
+        helper.runAfterDelay(
+                SETTLE_TICKS,
+                () -> {
+                    egg.push(cowBeside(helper, egg, new Vec3(0, 0, -1)));
+                    assertStands(helper, egg);
+                    helper.assertTrue(egg.getDeltaMovement().z > 0, "the push is lost");
+                });
+        helper.runAfterDelay(
+                2 * SETTLE_TICKS,
+                () -> {
+                    assertStands(helper, egg);
+                    assertCutsNothing(helper, egg);
+                    helper.assertTrue(egg.getZ() > gap.z, "the push did not move the egg");
+                    helper.setBlock(PAD, Blocks.AIR);
+                    egg.push(cowBeside(helper, egg, new Vec3(0, 0, -1)));
+                    helper.assertTrue(egg.isLying(), "the egg did not try again");
+                    assertCutsNothing(helper, egg);
+                    helper.succeed();
+                });
+    }
+
+    /** Vanilla makes room for a grown box only after the first tick. */
+    public static void anEggThatIsPushedInItsFirstTickTipsOnlyIntoAFreePlace(
+            GameTestHelper helper) {
+        PlacedEggEntity stuck = standAt(helper, rexEgg(), narrowGap(helper), 0);
+        stuck.push(cowBeside(helper, stuck, new Vec3(0, 0, -1)));
+        helper.assertValueEqual(stuck.tickCount, 0, "ticks of the egg in the gap");
+        assertStands(helper, stuck);
+        assertCutsNothing(helper, stuck);
+        stuck.discard();
+        helper.setBlock(PAD, Blocks.AIR);
+        helper.setBlock(PAD.east(), Blocks.AIR);
+
+        helper.setBlock(PAD.west(), Blocks.STONE);
+        Vec3 wall = position(helper).add(-0.5, 0, 0);
+        PlacedEggEntity egg = standAt(helper, rexEgg(), wall.add(0.3, 0, 0), 0);
+        egg.push(cowBeside(helper, egg, new Vec3(0, 0, -1)));
+        helper.assertValueEqual(egg.tickCount, 0, "ticks of the egg at the wall");
+        helper.assertTrue(egg.isLying(), "the egg did not tip beside the wall");
+        assertCutsNothing(helper, egg);
+        GenomeGameTests.assertNear(helper, egg.getY(), wall.y, "height of the egg");
+        GenomeGameTests.assertNear(
+                helper, egg.getX() - wall.x, REX_EGG_LENGTH / 2, "way from the wall");
+        helper.succeed();
+    }
+
+    /**
+     * The place is too narrow for a lying Tyrannosaurus egg, and wide enough for a standing one.
+     */
+    public static void anEggIsNotPlacedWhereItCannotLie(GameTestHelper helper) {
+        Vec3 gap = narrowGap(helper);
+        helper.assertTrue(
+                PlacedEggEntity.place(helper.getLevel(), gap, rexEgg()).isEmpty(),
+                "a lying egg between the pots");
+        helper.assertTrue(eggs(helper).isEmpty(), "a refused egg is in the world");
+        assertStands(helper, standAt(helper, rexEgg(), gap, 0));
+        helper.succeed();
+    }
+
+    /** An egg that rolled aside is the same after a load. */
+    public static void saveAndLoadKeepLyingTipTimeYawAndRoll(GameTestHelper helper) {
+        PlacedEggEntity egg =
+                PlacedEggEntity.place(
+                                helper.getLevel(),
+                                position(helper),
+                                editedEgg(),
+                                UUID.randomUUID(),
+                                37,
+                                null)
+                        .orElseThrow();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS, () -> egg.push(cowBeside(helper, egg, new Vec3(-1, 0, 0))))
+                .thenExecuteAfter(SETTLE_TICKS, () -> checkReloadedLyingEgg(helper, egg))
+                .thenSucceed();
+    }
+
+    private static void checkReloadedLyingEgg(GameTestHelper helper, PlacedEggEntity egg) {
+        CompoundTag tag = save(helper, egg);
+        float roll = tag.getFloatOr("roll", 0);
+        // It went east with its top at the yaw 37: that turns it back about its axis.
+        helper.assertTrue(roll < -10, "the egg rolled " + roll);
+        PlacedEggEntity loaded = reload(helper, egg, tag);
+        helper.assertTrue(loaded.isLying(), "the loaded egg stands");
+        helper.assertValueEqual(loaded.tipGameTime(), egg.tipGameTime(), "tip time");
+        GenomeGameTests.assertNear(helper, loaded.getYRot(), 37, "yaw");
+        helper.assertValueEqual(save(helper, loaded).getFloatOr("roll", 0), roll, "roll");
+        assertBox(helper, loaded, RAPTOR_EGG_LENGTH, RAPTOR_EGG_THICKNESS);
+    }
+
+    /** The save of an egg from before it could lie has none of the three keys. */
+    public static void anOldPlacedEggLoadsStanding(GameTestHelper helper) {
+        PlacedEggEntity placed = sureEgg(helper);
+        CompoundTag tag = save(helper, placed);
+        for (String key : List.of("lying", "tip_game_time", "roll")) {
+            helper.assertTrue(tag.contains(key), "no " + key + " in " + tag);
+            tag.remove(key);
+        }
+        PlacedEggEntity old = reload(helper, placed, tag);
+        helper.runAfterDelay(
+                SETTLE_TICKS,
+                () -> {
+                    assertStands(helper, old);
+                    helper.succeed();
+                });
+    }
+
+    /** A creep below the resting speed shows the ticks in which the egg moves. */
+    public static void anEggAtRestMovesOnlyInEachFourthTick(GameTestHelper helper) {
+        PlacedEggEntity egg = sureEgg(helper);
+        helper.runAfterDelay(
+                SETTLE_TICKS,
+                () -> {
+                    helper.assertTrue(egg.onGround(), "the egg is not on the ground");
+                    int moves = 0;
+                    for (int tick = 0; tick < 12; tick++) {
+                        double before = egg.getX();
+                        egg.setDeltaMovement(0.003, 0, 0);
+                        egg.tickCount++;
+                        egg.tick();
+                        if (egg.getX() != before) {
+                            moves++;
+                        }
+                    }
+                    helper.assertValueEqual(moves, 3, "moves of an egg at rest in 12 ticks");
+                    helper.succeed();
+                });
+    }
+
+    /** One egg has its middle 0.1 blocks beyond the edge of a block, the other 0.1 before it. */
+    public static void aLyingEggFallsOffAnEdge(GameTestHelper helper) {
+        BlockPos other = PAD.south(3);
+        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(other, Blocks.STONE);
+        Vec3 top = position(helper).add(0.5, 1, 0);
+        PlacedEggEntity falls =
+                PlacedEggEntity.place(helper.getLevel(), top.add(0.1, 0, 0), editedEgg())
+                        .orElseThrow();
+        PlacedEggEntity stays =
+                PlacedEggEntity.place(helper.getLevel(), top.add(-0.1, 0, 3), editedEgg())
+                        .orElseThrow();
+        Vec3 stayed = stays.position();
+        helper.succeedWhen(() -> {
+            assertHeight(helper, falls, 0);
+            helper.assertTrue(falls.getX() > top.x, "the egg fell to the wrong side");
+            helper.assertValueEqual(stays.position(), stayed, "place of the egg on the block");
+        });
+    }
+
+    /**
+     * A slab beside a full block and the lower step of stairs do not hold an egg on the upper
+     * floor. One that lies across the gap between two chests stays there.
+     */
+    public static void aLyingEggFallsOffAStepOfHalfABlock(GameTestHelper helper) {
+        helper.setBlock(PAD, Blocks.STONE);
+        helper.setBlock(PAD.east(), Blocks.STONE_SLAB);
+        helper.setBlock(
+                PAD.south(3),
+                Blocks.STONE_STAIRS
+                        .defaultBlockState()
+                        .setValue(StairBlock.FACING, Direction.WEST));
+        helper.setBlock(PAD.north(3), Blocks.CHEST);
+        helper.setBlock(PAD.north(3).east(), Blocks.CHEST);
+        Vec3 floor = position(helper);
+        PlacedEggEntity besideSlab = layAt(helper, floor.add(0.55, 1, 0));
+        PlacedEggEntity onStairs = layAt(helper, floor.add(0.05, 1, 3));
+        PlacedEggEntity acrossGap = layAt(helper, floor.add(0.53, 14.0 / 16, -3));
+        Vec3 stayed = acrossGap.position();
+        helper.succeedWhen(() -> {
+            assertHeight(helper, besideSlab, 0.5);
+            assertHeight(helper, onStairs, 0.5);
+            helper.assertValueEqual(acrossGap.position(), stayed, "place of the egg on the chests");
+        });
+    }
+
+    private static PlacedEggEntity layAt(GameTestHelper helper, Vec3 place) {
+        return PlacedEggEntity.place(helper.getLevel(), place, editedEgg()).orElseThrow();
+    }
+
+    /** Until a lying egg has an opening of its own, it opens as a standing one does. */
+    public static void aLyingEggStillHatchesOneBaby(GameTestHelper helper) {
+        PlacedEggEntity egg = sureEgg(helper);
+        helper.assertTrue(egg.isLying(), "the egg stands");
+        helper.runAfterDelay(
+                LyingEgg.TIP_TICKS,
+                () -> {
+                    helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "hatch");
+                    checkEditedBaby(helper, onlyBaby(helper, egg));
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * Puts a flower pot into {@link #PAD} and into the block east of it. Returns the middle of the
+     * 0.625 blocks between them, on the floor.
+     */
+    private static Vec3 narrowGap(GameTestHelper helper) {
+        helper.setBlock(PAD, Blocks.FLOWER_POT);
+        helper.setBlock(PAD.east(), Blocks.FLOWER_POT);
+        return position(helper).add(0.5, 0, 0);
+    }
+
+    private static PlacedEggEntity standAt(
+            GameTestHelper helper, ItemStack stack, Vec3 place, float yaw) {
+        return PlacedEggEntity.place(
+                        helper.getLevel(), place, stack, UUID.randomUUID(), yaw, null, true)
+                .orElseThrow();
+    }
+
+    /** A cow that is only there to push the egg once: it is not in the world. */
+    private static Entity cowBeside(GameTestHelper helper, PlacedEggEntity egg, Vec3 side) {
+        Entity cow = EntityTypes.COW.create(helper.getLevel(), EntitySpawnReason.EVENT);
+        helper.assertTrue(cow != null, "could not create a cow");
+        cow.snapTo(egg.position().add(side));
+        return cow;
+    }
+
+    private static ItemStack rexEgg() {
+        return eggOf(DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get()));
+    }
+
+    private static void assertStands(GameTestHelper helper, PlacedEggEntity egg) {
+        helper.assertFalse(egg.isLying(), "the egg lies");
+        helper.assertValueEqual(egg.tipGameTime(), 0L, "tip time of a standing egg");
+        assertBox(helper, egg, 0.5, 0.8);
+    }
+
+    private static void assertBox(
+            GameTestHelper helper, PlacedEggEntity egg, double width, double height) {
+        AABB box = egg.getBoundingBox();
+        GenomeGameTests.assertNear(helper, box.getXsize(), width, "width of the egg's box");
+        GenomeGameTests.assertNear(helper, box.getYsize(), height, "height of the egg's box");
+    }
+
+    private static void assertCutsNothing(GameTestHelper helper, PlacedEggEntity egg) {
+        // Two boxes that touch can overlap by a rounding error.
+        helper.assertTrue(
+                helper.getLevel().noCollision(egg, egg.getBoundingBox().deflate(1.0E-6)),
+                "the box of the egg cuts a block at " + helper.relativeVec(egg.position()));
+    }
+
+    /** Requires the egg on the ground, this far above the floor of the arena. */
+    private static void assertHeight(GameTestHelper helper, PlacedEggEntity egg, double height) {
+        helper.assertTrue(egg.onGround(), "the egg is in the air");
+        GenomeGameTests.assertNear(
+                helper, egg.getY() - position(helper).y, height, "height of the egg");
     }
 
     private static Vec3 position(GameTestHelper helper) {
@@ -972,14 +1622,36 @@ public final class PlacedEggGameTests {
         return stack;
     }
 
-    private static PlacedEggEntity sureEgg(GameTestHelper helper) {
-        return EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, editedEgg()));
+    /** Marks the stack as the Eggs tab and a picked-up winner do, and returns it. */
+    private static ItemStack sure(ItemStack stack) {
+        stack.set(DataComponentInit.SURE_HATCH.get(), true);
+        return stack;
     }
 
-    private static PlacedEggEntity fail(GameTestHelper helper, ItemStack stack) {
-        PlacedEggEntity egg = EggTestSupport.failingEgg(EggTestSupport.useEgg(helper, stack));
-        helper.assertValueEqual(egg.completeHatchNow(), HatchResult.FAILED, "failure");
-        return egg;
+    private static PlacedEggEntity sureEgg(GameTestHelper helper) {
+        return EggTestSupport.placeWithOutcome(helper, editedEgg(), true);
+    }
+
+    private static PlacedEggEntity placeAt(GameTestHelper helper, ItemStack stack, UUID id) {
+        return PlacedEggEntity.place(helper.getLevel(), position(helper), stack, id).orElseThrow();
+    }
+
+    /** The save of an egg from before the roll moved to the placing: it holds no outcome. */
+    private static CompoundTag oldSave(GameTestHelper helper, ItemStack stack, boolean hatches) {
+        PlacedEggEntity placed = EggTestSupport.placeWithOutcome(helper, stack, true);
+        CompoundTag tag = save(helper, placed);
+        placed.discard();
+        tag.remove("outcome");
+        UUID id = EggTestSupport.idWithOutcome(helper.getLevel(), stack, hatches);
+        tag.store("UUID", UUIDUtil.CODEC, id);
+        return tag;
+    }
+
+    /** A shell that broke at its hatch in an old save. */
+    private static PlacedEggEntity oldBroken(GameTestHelper helper, ItemStack stack) {
+        CompoundTag tag = oldSave(helper, stack, false);
+        tag.putBoolean("broken", true);
+        return load(helper, tag);
     }
 
     private static List<PlacedEggEntity> eggs(GameTestHelper helper) {
@@ -1016,6 +1688,16 @@ public final class PlacedEggGameTests {
     private static void assertWaiting(GameTestHelper helper, PlacedEggEntity egg) {
         helper.assertValueEqual(eggs(helper), List.of(egg), "waiting egg");
         helper.assertTrue(!egg.isBroken() && raptors(helper).isEmpty(), "resolved too early");
+    }
+
+    /** The one egg in the arena lost its roll: a whole shell with no crack and no rock. */
+    private static void assertLiesStill(GameTestHelper helper, PlacedEggEntity egg) {
+        assertWaiting(helper, egg);
+        helper.assertValueEqual(egg.outcome(), Outcome.NEVER, "outcome of a losing egg");
+        var look = egg.lookStack().get(DataComponents.CUSTOM_MODEL_DATA);
+        helper.assertTrue(
+                look != null && look.floats().equals(List.of(0F)), "cracks on the egg: " + look);
+        GenomeGameTests.assertNear(helper, egg.rockDegrees(0.5F), 0, "rock of a losing egg");
     }
 
     private static void waitForRetry(GameTestHelper helper, PlacedEggEntity egg) {
@@ -1058,6 +1740,12 @@ public final class PlacedEggGameTests {
     private static PlacedEggEntity reload(
             GameTestHelper helper, PlacedEggEntity original, CompoundTag tag) {
         original.discard();
+        PlacedEggEntity loaded = load(helper, tag);
+        helper.assertValueEqual(loaded.getUUID(), original.getUUID(), "reloaded UUID");
+        return loaded;
+    }
+
+    private static PlacedEggEntity load(GameTestHelper helper, CompoundTag tag) {
         ServerLevel level = helper.getLevel();
         Entity loaded =
                 EntityType.loadEntityRecursive(
@@ -1067,7 +1755,6 @@ public final class PlacedEggGameTests {
                         EntitySpawnReason.LOAD,
                         entity -> entity);
         helper.assertTrue(loaded instanceof PlacedEggEntity, "could not load " + tag);
-        helper.assertValueEqual(loaded.getUUID(), original.getUUID(), "reloaded UUID");
         helper.assertTrue(level.addFreshEntity(loaded), "could not re-add egg");
         return (PlacedEggEntity) loaded;
     }
@@ -1090,6 +1777,15 @@ public final class PlacedEggGameTests {
         var drops = helper.getEntities(EntityTypes.ITEM);
         helper.assertValueEqual(drops.size(), 1, "item entities");
         return drops.getFirst();
+    }
+
+    private static ItemEntity assertOneCrackedEgg(GameTestHelper helper) {
+        ItemEntity entity = onlyDrop(helper);
+        ItemStack drop = entity.getItem();
+        helper.assertTrue(
+                drop.is(ItemInit.CRACKED_ARTIFICIAL_EGG.get()) && drop.getCount() == 1,
+                "wrong shell drop " + drop);
+        return entity;
     }
 
     private static void assertDestroyed(GameTestHelper helper, PlacedEggEntity egg, UUID drive) {

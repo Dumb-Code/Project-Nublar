@@ -1,14 +1,20 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
@@ -33,6 +39,14 @@ public final class EggOpeningGameTests {
     private static final double WALK_SPEED = 1;
     private static final double PLAYER_DISTANCE = 2;
     private static final double NEIGHBOUR_BLOCKS = 0.3;
+
+    /** Two Incubators beside each other, clear of the pad on which the eggs stand. */
+    private static final BlockPos BED = new BlockPos(5, 1, 5);
+
+    private static final BlockPos SECOND_BED = BED.east(6);
+
+    /** The unincubated, the male and the female egg of each of the six species. */
+    private static final int TAB_EGGS = 18;
 
     /** The most ticks after the climb until the baby's first step. */
     private static final int MOST_STEP_TICKS = 20;
@@ -68,22 +82,78 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
-    /** Failure, a second try on the broken egg and a blocked hatch produce no opening. */
+    /** Every egg of the Eggs tab has the mark, and one of them goes the whole way with no code. */
+    public static void aCreativeEggHasNoStampOnTheBedTheGroundAndInItsShell(GameTestHelper helper) {
+        List<ItemStack> eggs = IncubatorFixtures.tabEggs(helper);
+        helper.assertValueEqual(eggs.size(), TAB_EGGS, "eggs of the tab");
+        for (ItemStack egg : eggs) {
+            helper.assertTrue(EggVisual.hasPlainShell(egg), "no mark on " + egg);
+        }
+        ItemStack raptorEgg =
+                eggs.stream()
+                        .filter(egg -> egg.is(ItemInit.UNINCUBATED_EGG.get()))
+                        .filter(egg -> isRaptor(DinoData.fromStack(egg)))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalStateException("No raptor egg in the tab"));
+        checkStamps(helper, raptorEgg, false);
+    }
+
+    private static boolean isRaptor(DinoData genome) {
+        return genome.getBaseDino() == EntityInit.VELOCIRAPTOR.get();
+    }
+
+    /** An egg with no mark keeps the code of the Egg Printer until its shell is gone. */
+    public static void aPrintedEggKeepsItsStampInAllThree(GameTestHelper helper) {
+        checkStamps(helper, IncubatorMachine.unincubatedEgg(EntityInit.VELOCIRAPTOR.get()), true);
+    }
+
+    /**
+     * Takes an egg over the bed and the ground to its hatch; all but the hatch as a client has it.
+     */
+    private static void checkStamps(GameTestHelper helper, ItemStack egg, boolean stamped) {
+        var incubator = IncubatorFixtures.place(helper, BED);
+        int place =
+                IncubatorFixtures.putEgg(
+                        helper, incubator, egg, IncubatorFixtures.MID_PX, IncubatorFixtures.MID_PY);
+        var bed = IncubatorFixtures.client(helper, incubator);
+        helper.assertValueEqual(!bed.hasPlainShell(place), stamped, "stamp on the bed");
+
+        ItemStack ready = IncubatorFixtures.incubate(helper, SECOND_BED, egg);
+        PlacedEggEntity placed = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, ready));
+        PlacedEggEntity copy =
+                EntityInit.PLACED_EGG.get().create(helper.getLevel(), EntitySpawnReason.LOAD);
+        var values = placed.getEntityData().getNonDefaultValues();
+        helper.assertTrue(copy != null && values != null, "no egg data to sync");
+        copy.getEntityData().assignValues(values);
+        helper.assertValueEqual(!copy.hasPlainShell(), stamped, "stamp of the placed egg");
+        helper.assertValueEqual(
+                EggTestSupport.showsStamp(copy.lookStack()), stamped, "stamp on the ground");
+
+        EggTestSupport.hatch(helper, placed);
+        EggShellEntity shell = onlyShell(helper);
+        for (int piece = 0; piece < shell.pieceCount(); piece++) {
+            helper.assertValueEqual(
+                    EggTestSupport.showsStamp(shell.pieceStack(piece)),
+                    stamped,
+                    "stamp of shell piece " + piece);
+        }
+        helper.succeed();
+    }
+
+    /** An egg that lost its roll, a hit on it and a blocked hatch produce no opening. */
     public static void aFailedOrBlockedEggLeavesNoShell(GameTestHelper helper) {
-        PlacedEggEntity failed = EggTestSupport.failingEgg(EggTestSupport.useEgg(helper, egg()));
-        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.FAILED, "failed roll");
-        helper.assertTrue(failed.isBroken(), "failed egg stayed intact");
-        assertNoShell(helper);
-        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.IGNORED, "broken egg");
+        PlacedEggEntity failed = EggTestSupport.placeWithOutcome(helper, egg(), false);
+        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.IGNORED, "losing egg");
+        helper.assertTrue(!failed.isBroken() && failed.isAlive(), "the losing egg opened");
         assertNoShell(helper);
         var level = helper.getLevel();
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.assertTrue(
                 failed.hurtServer(level, level.damageSources().playerAttack(player), 1),
-                "could not pick up the broken egg");
+                "could not pick up the losing egg");
         assertNoShell(helper);
 
-        PlacedEggEntity blocked = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, egg()));
+        PlacedEggEntity blocked = EggTestSupport.placeWithOutcome(helper, egg(), true);
         helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.STONE);
         helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
         assertNoShell(helper);
@@ -221,7 +291,10 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
-    /** An east-facing player sees the opening and hatchling face west, even after a reload. */
+    /**
+     * An east-facing player who sneaks sees the opening and hatchling face west, even after a
+     * reload.
+     */
     public static void thePlacedEggTheShellAndTheBabyShareOneHeading(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var floor = GenomeGameTests.ANIMAL_POS.below();
@@ -229,6 +302,7 @@ public final class EggOpeningGameTests {
         Vec3 base = Vec3.atBottomCenterOf(block.above());
         player.snapTo(base.add(-PLAYER_DISTANCE, 0, 0), Direction.getYRot(Direction.EAST), 0);
         player.setItemInHand(InteractionHand.MAIN_HAND, egg());
+        player.setShiftKeyDown(true);
         helper.useBlock(floor, player, new BlockHitResult(base, Direction.UP, block, false));
 
         var eggs = helper.getEntities(EntityInit.PLACED_EGG.get());
@@ -256,16 +330,15 @@ public final class EggOpeningGameTests {
         var output =
                 TagValueOutput.createWithContext(
                         ProblemReporter.DISCARDING, level.registryAccess());
-        placed.saveWithoutId(output);
-        // sureEgg may replace the egg. Take only its winning UUID, keeping the player's rotation.
+        // sureEgg may replace the egg. The save must hold a winner, with the player's rotation.
         PlacedEggEntity winning = EggTestSupport.sureEgg(placed);
+        winning.saveWithoutId(output);
         winning.discard();
         PlacedEggEntity loaded = EntityInit.PLACED_EGG.get().create(level, EntitySpawnReason.LOAD);
         helper.assertTrue(loaded != null, "could not create the saved egg");
         loaded.load(
                 TagValueInput.create(
                         ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
-        loaded.setUUID(winning.getUUID());
         helper.assertTrue(level.addFreshEntity(loaded), "could not reload the placed egg");
         return loaded;
     }

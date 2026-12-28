@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theclipstartsonastandingbody",
+  "function": "projectnublar:theclipstartsonastandingbody",
+  "max_ticks": 2500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

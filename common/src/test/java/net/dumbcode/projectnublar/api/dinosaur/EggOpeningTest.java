@@ -477,7 +477,8 @@ final class EggOpeningTest {
         }
     }
 
-    private static List<Vector3f> corners(Identifier model) throws IOException {
+    /** Reads the corners of a shipped model in blocks, raised as the shell of a cracked egg is. */
+    static List<Vector3f> corners(Identifier model) throws IOException {
         Path file = MODELS.resolve(model.getPath() + ".json");
         JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         List<Vector3f> points = new ArrayList<>();

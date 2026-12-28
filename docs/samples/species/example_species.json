@@ -32,7 +32,13 @@
     "_hunger": "Required. The size of the hunger bar.",
     "hunger": 30,
     "_thirst": "Required. The size of the thirst bar.",
-    "thirst": 25
+    "thirst": 25,
+    "_drink_seconds_to_full": "Required. The seconds of the drink clip that fill an empty thirst bar. 1 to 600. The animal drinks whole rounds of its clip, so it can take a little longer.",
+    "drink_seconds_to_full": 15,
+    "_stay_after_drink_ticks": "Required. The least and the most ticks that an animal with no herd stays at the water after it drank enough. 0 to 12,000. One number, not in a list, is both.",
+    "stay_after_drink_ticks": [100, 200],
+    "_stay_after_meal_ticks": "Required. The least and the most ticks, 0 to 12000. An animal with no herd that ate enough stays at its food for a time between the two.",
+    "stay_after_meal_ticks": [100, 200]
   },
 
   "_group": "Required. The herd or the pack.",

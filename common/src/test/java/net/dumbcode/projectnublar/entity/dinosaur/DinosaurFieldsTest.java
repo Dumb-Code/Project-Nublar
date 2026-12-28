@@ -121,8 +121,9 @@ class DinosaurFieldsTest {
                     saved("DinoData.advancedGenes", "dino_data"),
                     saved("DinoData.editFields", "dino_data"),
                     // The needs.
-                    saved("NeedState.hunger", "hunger_bar"),
-                    saved("NeedState.thirst", "thirst_bar"),
+                    // Each bar with the maximum of the time of the save.
+                    saved("NeedState.hunger", "hunger_bar", "hunger_max"),
+                    saved("NeedState.thirst", "thirst_bar", "thirst_max"),
                     saved("NeedState.stamina", "stamina_bar"),
                     saved("NeedState.social", "social_bar"),
                     saved("NeedState.aggression", "dino_aggression"),
@@ -192,6 +193,9 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.URGENT_NEED", NEXT_TICK),
                     notSaved("Dinosaur.ACTIVITY", NEXT_TICK),
                     notSaved("Dinosaur.REVERSING", "a walk backward ends at a load"),
+                    notSaved(
+                            "Dinosaur.ACTION_VARIANT",
+                            "a meal and a drink end at a load, and the next one picks its own clip"),
                     // The objects of the animal that are not saved as a whole.
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),
@@ -206,6 +210,10 @@ class DinosaurFieldsTest {
                             "a jump away from its young: after a load the young takes an adult that"
                                     + " it sees, and the animal strolls again"),
                     notSaved(
+                            "Dinosaur.linger",
+                            "after a load the animal starts a new pause of 30 seconds at most, and"
+                                    + " it need not stay where it drank or ate"),
+                    notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
                                     + " load"),
@@ -218,6 +226,8 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.cullingMemory", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnBodyHeight", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnReach", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(
                             "Dinosaur.effectStamp",

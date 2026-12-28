@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
@@ -61,10 +62,11 @@ import org.joml.Vector3f;
  * the HUD hidden and a narrow view angle. In each picture of eggs alone, every egg fills at least a
  * third of the picture's height.
  *
- * <p>The eggs fall half a block before the world freezes, so gravity gave them their place. Each
- * stage comes from the egg's saved start and hatch time. The code reads the faces that the egg's
- * renderer submits. Each picture of the five models is also compared with one of the same empty
- * place ({@code f19_empty_*}), so an egg that does not draw or has a hole in its middle fails.
+ * <p>The eggs stand upright, as a player who sneaks places them; only the {@code f115_pt05}
+ * pictures show one that lies. Each stage comes from the egg's saved start and hatch time. The code
+ * reads the faces that the egg's renderer submits. Each picture of the five models is also compared
+ * with one of the same empty place ({@code f19_empty_*}), so an egg that does not draw or has a
+ * hole in its middle fails.
  *
  * <p>The camera looks from the north, the side of the QR stamp, so a row to the east runs from
  * right to left. The five models are, from right to left: {@code round}, {@code tyrannosaurus},
@@ -83,20 +85,30 @@ import org.joml.Vector3f;
  *       f19_p05_pair_west} and {@code f19_p05_pair_above}: a {@code round} and a {@code normal} egg
  *       with a closed shell on that side, with no hole and no clear or checkered pixel.
  *   <li>{@code f19_p12_broken_front} and {@code f19_p12_broken_above}: five upright eggs with their
- *       top part gone, with no stamp and no crack.
+ *       top part gone, with no stamp and no crack, as a world from before F1.15 holds them.
  *   <li>{@code f19_p02_six_species}: from right to left the Brachiosaurus, Tyrannosaurus,
  *       Triceratops, Gallimimus, Velociraptor and Dilophosaurus eggs, the last two with one shape
  *       and two tints.
  *   <li>{@code f19_p17_<species>}, one per species: from right to left a standing player figure,
  *       the species' egg and its hatchling, all three whole and on the floor.
+ *   <li>{@code f115_pt05_tip_side} and {@code f115_pt05_tip_front} ({@link LyingEggScenes}): one
+ *       Velociraptor egg in the middle of its tip, from the side and from the front. It leans
+ *       halfway over on the edge of its base, its top to the left and then to the viewer.
+ *   <li>{@code f115_pt05_rest_side} and {@code f115_pt05_rest_front}: the same egg on its side,
+ *       flat on the floor. From the side its top is at the left and its QR code looks at the
+ *       viewer; from the front its top looks at the viewer and the code is on its right side.
+ *   <li>{@code f115_pt05_lying_and_standing}: at the right a Velociraptor egg that stands, at the
+ *       left one that lies with its top to the left. Both show their QR code.
+ *   <li>{@code f115_pt06_ground}, {@code f115_pt06_shell} and {@code f115_pt06_bed} ({@link
+ *       PlainEggScenes}): two Velociraptor eggs upright on the floor, as the pieces of their open
+ *       shells, and on the bed of an Incubator. The right one is printed and has its QR code in all
+ *       three. The left one is from the Eggs tab: the same shell with no black square on it.
  * </ul>
  */
 public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
     private static final double ROW_SPACING_BLOCKS = 0.42;
     private static final double SIX_SPACING_BLOCKS = 0.42;
     private static final double PAIR_OFFSET_BLOCKS = 0.25;
-    private static final double DROP_BLOCKS = 0.5;
-    private static final int FALL_TICKS = 30;
     private static final Vec3 ROW_CENTRE = new Vec3(8.5, EggScene.FLOOR_Y, -6.5);
 
     /** Ticks into a stage at which no rock turns the egg. */
@@ -139,6 +151,8 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
                 for (Species species : Species.values()) {
                     besideHatchling(scene, species);
                 }
+                LyingEggScenes.run(scene);
+                PlainEggScenes.run(scene);
             }
         }
     }
@@ -216,7 +230,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
         return angle;
     }
 
-    /** Breaks the five eggs by a real failed hatch, then checks and shows the broken models. */
+    /** Loads the five eggs as the broken shells of an old world, then checks and shows them. */
     private static void broken(EggScene scene, List<Egg> intact, Map<View, BufferedImage> empty) {
         scene.setStage(intact, 0, REST_TICKS);
         List<Double> tops =
@@ -242,12 +256,10 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
 
     private static void roundAndNormal(EggScene scene, Map<View, BufferedImage> empty) {
         Vec3 corner = new Vec3(PAIR_OFFSET_BLOCKS, 0, PAIR_OFFSET_BLOCKS);
-        Vec3 drop = ROW_CENTRE.add(0, DROP_BLOCKS, 0);
         List<Egg> eggs =
                 List.of(
-                        scene.place(Species.BRACHIOSAURUS, drop.subtract(corner)),
-                        scene.place(Species.GALLIMIMUS, drop.add(corner)));
-        scene.context.waitTicks(FALL_TICKS);
+                        scene.place(Species.BRACHIOSAURUS, ROW_CENTRE.subtract(corner)),
+                        scene.place(Species.GALLIMIMUS, ROW_CENTRE.add(corner)));
         scene.freeze();
         // Stage 1 has no crack overlay that could hide a hole.
         scene.setStage(eggs, 0, REST_TICKS);
@@ -290,14 +302,13 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
         return Set.copyOf(tints);
     }
 
-    /** Places the eggs in a row to the east, lets them fall to the floor and freezes the world. */
+    /** Places the eggs in a row to the east and freezes the world. */
     private static List<Egg> row(EggScene scene, List<Species> kinds, double spacing) {
         List<Egg> eggs = new ArrayList<>();
         for (int index = 0; index < kinds.size(); index++) {
             double x = (index - (kinds.size() - 1) / 2.0) * spacing;
-            eggs.add(scene.place(kinds.get(index), ROW_CENTRE.add(x, DROP_BLOCKS, 0)));
+            eggs.add(scene.place(kinds.get(index), ROW_CENTRE.add(x, 0, 0)));
         }
-        scene.context.waitTicks(FALL_TICKS);
         scene.freeze();
         return List.copyOf(eggs);
     }
@@ -505,6 +516,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
     static final class EggScene {
         static final double FLOOR_Y = -60;
         static final int STAGES = 3;
+        private static final float NORTH_YAW = 180;
         static final double FRONT_RISE = 0.15;
         static final double PLACE_TOLERANCE = 0.005;
 
@@ -528,6 +540,9 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
 
         private static final String START_KEY = "start_game_time";
         private static final String HATCH_KEY = "hatch_game_time";
+        private static final String BROKEN_KEY = "broken";
+        private static final String OUTCOME_KEY = "outcome";
+        private static final String TIP_KEY = "tip_game_time";
 
         final ClientGameTestContext context;
         final TestSingleplayerContext world;
@@ -557,11 +572,26 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             return this.world.getServer().computeOnServer(server -> step.run(server.overworld()));
         }
 
-        /** Places an egg of the species and waits until the client has it. */
+        /**
+         * Stands an egg of the species that will hatch upright, with its code to the north, and
+         * waits until the client has it.
+         */
         Egg place(Species species, Vec3 pos) {
+            return place(species, species.stack(GenderChoice.MALE), pos);
+        }
+
+        /** Places this egg item of the species as {@link #place(Species, Vec3)} does. */
+        Egg place(Species species, ItemStack stack, Vec3 pos) {
             UUID id =
                     onServer(level ->
-                            PlacedEggEntity.place(level, pos, species.stack(GenderChoice.MALE))
+                            PlacedEggEntity.place(
+                                            level,
+                                            pos,
+                                            stack,
+                                            EggTestSupport.idWithOutcome(level, stack, true),
+                                            NORTH_YAW,
+                                            null,
+                                            true)
                                     .orElseThrow(
                                             () -> new IllegalStateException("No egg of " + species))
                                     .getUUID());
@@ -590,21 +620,26 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             return baby;
         }
 
-        /** Breaks the egg by a failed hatch and waits until the client has the broken egg. */
+        /**
+         * Loads the egg as the shell that a failed hatch left in a world from before F1.15, and
+         * waits until the client has the broken egg.
+         */
         Egg fail(Egg egg) {
-            UUID id =
-                    onServer(level -> {
-                        PlacedEggEntity failing = EggTestSupport.failingEgg(egg(level, egg.id()));
-                        HatchResult result = failing.completeHatchNow();
-                        require(
-                                result == HatchResult.FAILED && failing.isBroken(),
-                                egg + " gave " + result + " in place of a broken egg");
-                        return failing.getUUID();
-                    });
+            onServer(level -> {
+                PlacedEggEntity shell = egg(level, egg.id());
+                editSave(
+                        shell,
+                        tag -> {
+                            tag.putBoolean(BROKEN_KEY, true);
+                            tag.remove(OUTCOME_KEY);
+                        });
+                require(shell.isBroken(), egg + " did not load as a broken egg");
+                return shell;
+            });
             this.context.waitFor(client ->
-                    client.level.getEntity(id) instanceof PlacedEggEntity placed
+                    client.level.getEntity(egg.id()) instanceof PlacedEggEntity placed
                             && placed.isBroken());
-            return new Egg(id, egg.species());
+            return egg;
         }
 
         /** Stops the ticks and waits until the client's game time is the server's. */
@@ -666,15 +701,46 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
                             && placed.getHatchGameTime() == start + hatchTicks);
         }
 
-        private static void loadTimes(PlacedEggEntity egg, long start, long hatch) {
+        /**
+         * Shows a lying egg this many ticks after its placing, at which it began to tip. The world
+         * is frozen, and a frozen frame draws the next tick.
+         */
+        void setTip(Egg egg, int shownTicks) {
+            long tip =
+                    onServer(level -> {
+                        long start = level.getGameTime() + 1 - shownTicks;
+                        editSave(
+                                egg(level, egg.id()),
+                                tag -> {
+                                    tag.putLong(START_KEY, start);
+                                    tag.putLong(TIP_KEY, start);
+                                });
+                        return start;
+                    });
+            this.context.waitFor(client ->
+                    client.level.getEntity(egg.id()) instanceof PlacedEggEntity placed
+                            && placed.getStartGameTime() == tip
+                            && placed.tipGameTime() == tip);
+        }
+
+        /** Loads the egg's own save into it again after a change. */
+        private static void editSave(PlacedEggEntity egg, Consumer<CompoundTag> change) {
             var registries = egg.level().registryAccess();
             TagValueOutput saved =
                     TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
             egg.saveWithoutId(saved);
             CompoundTag tag = saved.buildResult();
-            tag.putLong(START_KEY, start);
-            tag.putLong(HATCH_KEY, hatch);
+            change.accept(tag);
             egg.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+        }
+
+        private static void loadTimes(PlacedEggEntity egg, long start, long hatch) {
+            editSave(
+                    egg,
+                    tag -> {
+                        tag.putLong(START_KEY, start);
+                        tag.putLong(HATCH_KEY, hatch);
+                    });
             require(
                     egg.getStartGameTime() == start && egg.getHatchGameTime() == hatch,
                     egg + " did not load its times");

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alosingeggmakesnosoundatitsplacing",
+  "function": "projectnublar:alosingeggmakesnosoundatitsplacing",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

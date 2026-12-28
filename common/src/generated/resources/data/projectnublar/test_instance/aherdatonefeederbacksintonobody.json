@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:aherdatonefeederbacksintonobody",
   "function": "projectnublar:aherdatonefeederbacksintonobody",
-  "max_ticks": 2400,
+  "max_ticks": 2800,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

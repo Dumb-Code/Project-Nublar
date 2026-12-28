@@ -18,7 +18,6 @@ import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
-import net.dumbcode.projectnublar.block.entity.SequencerMenu.ColourButton;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -42,6 +41,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -62,20 +62,24 @@ public final class PacketGateGameTests {
     private final Consumer<SequencerBlockEntity> insertDrive;
     private final BiFunction<BlockPos, Integer, UpdateEditInfoPacket> edit;
     private final BiFunction<Integer, Integer, SaveColourPresetPacket> preset;
+    private final BiFunction<Integer, EntityType<?>, ColourButtonPayload> natural;
 
     /**
-     * Takes each serverbound entry's handler under its own type, a drive with the colour gene and
-     * the two valid Edit tab requests for that drive.
+     * Takes each serverbound entry's handler under its own type, a drive with the colour gene, the
+     * two valid Edit tab requests for that drive, and a press of Natural by its menu id and
+     * dinosaur.
      */
     public PacketGateGameTests(
             Map<Type<?>, BiConsumer<?, ServerPlayer>> handlers,
             Consumer<SequencerBlockEntity> insertDrive,
             BiFunction<BlockPos, Integer, UpdateEditInfoPacket> edit,
-            BiFunction<Integer, Integer, SaveColourPresetPacket> preset) {
+            BiFunction<Integer, Integer, SaveColourPresetPacket> preset,
+            BiFunction<Integer, EntityType<?>, ColourButtonPayload> natural) {
         this.handlers = Map.copyOf(handlers);
         this.insertDrive = Objects.requireNonNull(insertDrive);
         this.edit = Objects.requireNonNull(edit);
         this.preset = Objects.requireNonNull(preset);
+        this.natural = Objects.requireNonNull(natural);
     }
 
     /**
@@ -167,17 +171,14 @@ public final class PacketGateGameTests {
         var machine = sequencer(helper, MASTER);
         var lab = new Lab(helper, machine, sequencer(helper, LINKED));
         lab.check(
-                id ->
-                        new ColourButtonPayload(
-                                id, ColourButton.NATURAL, EntityInit.TYRANNOSAURUS_REX.get()),
+                id -> natural.apply(id, EntityInit.TYRANNOSAURUS_REX.get()),
                 sender -> helper.assertValueEqual(colourTries(sender), 1L, "colour tries"),
                 sender ->
                         lab.refuse(
                                 sender,
                                 "a dinosaur that is not on the drive",
-                                new ColourButtonPayload(
+                                natural.apply(
                                         sender.containerMenu.containerId,
-                                        ColourButton.NATURAL,
                                         EntityInit.VELOCIRAPTOR.get())));
     }
 

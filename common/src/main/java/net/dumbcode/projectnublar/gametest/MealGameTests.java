@@ -1,0 +1,593 @@
+package net.dumbcode.projectnublar.gametest;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
+import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * GameTests of a meal at a feeder and from the ground (F1.15): whole rounds of the eat clip, one
+ * piece of food each 3 seconds, and a stay after it. The expected times are numbers from the
+ * animation files, not from the code.
+ *
+ * <p>The needs of each animal change only by its meal ({@link DrinkGameTests#load}). The tests set
+ * the clock of the world, so each has an environment of its own.
+ */
+public final class MealGameTests {
+    private static final BlockPos FEEDER = new BlockPos(13, 1, 12);
+
+    /** Where an animal starts that walks to the feeder. */
+    private static final BlockPos ON_ITS_WAY = new BlockPos(5, 1, 12);
+
+    /** The side of a body that stands at the feeder is this far from its middle, in blocks. */
+    private static final double SIDE_BLOCKS = 1.2;
+
+    /** The pieces of food in the feeder. */
+    private static final int PIECES = 8;
+
+    /** Just hungry: an animal wants food below 75 percent of its bar. */
+    private static final float HUNGRY_SHARE = 0.74F;
+
+    /** Several pieces of food fill the rest of this bar. */
+    private static final float VERY_HUNGRY_SHARE = 0.5F;
+
+    /** The blend into a clip. */
+    private static final int BLEND_TICKS = 10;
+
+    private static final int BITE_TICKS = 60;
+
+    /** Raw beef in the diet of the meat eaters. */
+    private static final float BEEF_POINTS = 5;
+
+    /** The first bite is still to come. */
+    private static final int BEFORE_A_BITE_TICKS = 30;
+
+    /** An animal that eats would take a bite in this time. */
+    private static final int NO_BITE_TICKS = 80;
+
+    /** The brain of the animal has seen a change of its food. */
+    private static final int SETTLE_TICKS = 2;
+
+    /** The least time after a meal in which a lone animal strolls again: the longest pause. */
+    private static final int STROLL_AGAIN_TICKS = 620;
+
+    private static final int FORWARD_TICKS = 200;
+
+    /** The least ticks between two meals: a client reads the clip only when the pose begins. */
+    private static final int LEAST_GAP_TICKS = 3;
+
+    private static final List<Numbers> SPECIES =
+            List.of(
+                    new Numbers(EntityInit.TYRANNOSAURUS_REX, Items.BEEF, 3, 200, 400),
+                    new Numbers(EntityInit.VELOCIRAPTOR, Items.BEEF, 1, 100, 200),
+                    new Numbers(EntityInit.DILOPHOSAURUS, Items.BEEF, 1, 200, 400),
+                    new Numbers(EntityInit.TRICERATOPS, Items.WHEAT, 2, 100, 200),
+                    new Numbers(EntityInit.BRACHIOSAURUS, Items.WHEAT, 3, 100, 200),
+                    new Numbers(EntityInit.GALLIMIMUS, Items.WHEAT, 1, 60, 160));
+
+    private static final Numbers TYRANNOSAURUS = SPECIES.get(0);
+    private static final Numbers VELOCIRAPTOR = SPECIES.get(1);
+    private static final Numbers GALLIMIMUS = SPECIES.get(5);
+
+    /**
+     * The numbers of one species.
+     *
+     * @param type the species
+     * @param food what it eats in these tests
+     * @param pieces the pieces of a meal that starts at {@link #HUNGRY_SHARE}
+     * @param leastStay the least ticks at the food after a meal
+     * @param mostStay the most ticks at the food after a meal
+     */
+    private record Numbers(
+            Supplier<? extends EntityType<? extends Dinosaur>> type,
+            Item food,
+            int pieces,
+            int leastStay,
+            int mostStay) {}
+
+    private MealGameTests() {
+        throw new AssertionError("No MealGameTests instances");
+    }
+
+    // Whole rounds, and one piece each 3 seconds.
+
+    /** The old meal emptied the slot in one tick. */
+    public static void aFeederMealTakesOnePieceEachThreeSeconds(GameTestHelper helper) {
+        PlacedBlocks blocks = prepare(helper);
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, PIECES);
+                    eater.standsAtTheFeeder(VERY_HUNGRY_SHARE);
+                })
+                .thenWaitUntil(() -> eater.assertPieces(1))
+                .thenExecute(() -> {
+                    assertLeft(helper, PIECES - 1);
+                    eater.assertRoseBy(BEEF_POINTS);
+                })
+                .thenWaitUntil(() -> eater.assertPieces(2))
+                .thenExecute(() -> {
+                    assertLeft(helper, PIECES - 2);
+                    eater.assertBiteTimes();
+                })
+                .thenSucceed();
+    }
+
+    /** All six species, one after the other, each at a full feeder. */
+    public static void theEatFlagIsOnForWholeRounds(GameTestHelper helper) {
+        eachSpecies(
+                helper,
+                (steps, eater) ->
+                        steps.thenExecute(() -> eater.standsAtTheFeeder(HUNGRY_SHARE))
+                                .thenWaitUntil(eater::assertHasEaten)
+                                .thenExecute(() -> {
+                                    eater.assertPieces(eater.numbers.pieces);
+                                    eater.assertBiteTimes();
+                                    eater.assertAteWholeRounds();
+                                }));
+    }
+
+    /** The third piece fills its bar above 90 percent, in the middle of a round. */
+    public static void aMealOfThreePiecesTakesThree(GameTestHelper helper) {
+        PlacedBlocks blocks = prepare(helper);
+        Eater eater = new Eater(helper, TYRANNOSAURUS);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, PIECES);
+                    eater.standsAtTheFeeder(HUNGRY_SHARE);
+                })
+                .thenWaitUntil(eater::assertHasEaten)
+                .thenExecute(() -> assertLeft(helper, 5))
+                .thenSucceed();
+    }
+
+    /** It is still hungry after the only piece, and the round of its clip plays to the end. */
+    public static void theLastPieceDoesNotCutTheClip(GameTestHelper helper) {
+        PlacedBlocks blocks = prepare(helper);
+        Eater eater = new Eater(helper, TYRANNOSAURUS);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, 1);
+                    eater.standsAtTheFeeder(VERY_HUNGRY_SHARE);
+                })
+                .thenWaitUntil(eater::assertMealIsOver)
+                .thenExecute(() -> {
+                    assertLeft(helper, 0);
+                    eater.assertPieces(1);
+                    eater.assertAteWholeRounds();
+                    helper.assertTrue(DinoNeedsUtils.isHungry(eater.animal), "it had enough");
+                    helper.assertFalse(
+                            feeder(helper).shouldDisplayFood, "the empty feeder shows food");
+                })
+                .thenSucceed();
+    }
+
+    /** It has no eat clip: it stands, with a round and a piece each 60 ticks and no blend. */
+    public static void theGallimimusEatsWheatWithNoClip(GameTestHelper helper) {
+        prepare(helper).remove();
+        Eater eater = new Eater(helper, GALLIMIMUS);
+        ItemEntity[] food = new ItemEntity[1];
+        helper.startSequence()
+                .thenExecute(() -> food[0] = eater.standsAtFoodOnTheGround(Items.WHEAT, 4))
+                .thenWaitUntil(eater::assertHasEaten)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(eater.variant, -1, "the clip");
+                    eater.assertPieces(2);
+                    eater.assertBiteTimes();
+                    eater.assertAteWholeRounds();
+                    helper.assertValueEqual(food[0].getItem().getCount(), 2, "the wheat");
+                    food[0].discard();
+                })
+                .thenSucceed();
+    }
+
+    // What ends a meal at once.
+
+    /** It burns or a player takes it, before the first bite. */
+    public static void aTakenSteakFeedsNobody(GameTestHelper helper) {
+        prepare(helper).remove();
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        ItemEntity[] food = new ItemEntity[1];
+        helper.startSequence()
+                .thenExecute(() -> food[0] = eater.standsAtFoodOnTheGround(Items.COOKED_BEEF, 1))
+                .thenWaitUntil(() -> eater.assertEatsFor(BEFORE_A_BITE_TICKS))
+                .thenExecute(() -> food[0].discard())
+                .thenIdle(SETTLE_TICKS)
+                .thenExecuteFor(NO_BITE_TICKS, eater::assertAteNothing)
+                .thenSucceed();
+    }
+
+    /** The meat goes with the feeder. A feeder that a player breaks drops it on the ground. */
+    public static void aBrokenFeederFeedsNobody(GameTestHelper helper) {
+        PlacedBlocks blocks = prepare(helper);
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, PIECES);
+                    eater.standsAtTheFeeder(VERY_HUNGRY_SHARE);
+                })
+                .thenWaitUntil(() -> eater.assertEatsFor(BEFORE_A_BITE_TICKS))
+                .thenExecute(() ->
+                        helper.getLevel()
+                                .setBlock(
+                                        helper.absolutePos(FEEDER),
+                                        Blocks.AIR.defaultBlockState(),
+                                        Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS))
+                .thenExecuteAfter(SETTLE_TICKS, eater::assertAteNothing)
+                .thenExecuteFor(NO_BITE_TICKS, eater::assertAteNothing)
+                .thenSucceed();
+    }
+
+    /** The test holds it 6 blocks away then. */
+    public static void anAnimalPushedOutOfReachStopsEating(GameTestHelper helper) {
+        PlacedBlocks blocks = prepare(helper);
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, PIECES);
+                    eater.standsAtTheFeeder(VERY_HUNGRY_SHARE);
+                })
+                .thenWaitUntil(() -> eater.assertEatsFor(BEFORE_A_BITE_TICKS))
+                .thenExecute(() -> eater.held = eater.held.add(-6, 0, 0))
+                .thenExecuteAfter(SETTLE_TICKS, eater::assertAteNothing)
+                .thenExecuteFor(NO_BITE_TICKS, eater::assertAteNothing)
+                .thenExecute(() -> assertLeft(helper, PIECES))
+                .thenSucceed();
+    }
+
+    /** A hit ends the clip. The piece that it ate counts, and then it begins a new meal. */
+    public static void aHitStopsAMealAndTheNextOneBeginsAnew(GameTestHelper helper) {
+        PlacedBlocks blocks = prepare(helper);
+        Eater eater = new Eater(helper, VELOCIRAPTOR);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, PIECES);
+                    eater.standsAtTheFeeder(VERY_HUNGRY_SHARE);
+                })
+                .thenWaitUntil(() -> eater.assertPieces(1))
+                .thenExecute(() ->
+                        eater.animal.hurtServer(
+                                helper.getLevel(), eater.animal.damageSources().generic(), 1))
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            helper.assertFalse(eater.animal.isEating(), "it eats on");
+                            eater.assertRoseBy(BEEF_POINTS);
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(eater.meals > 1, "no second meal"))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                eater.ticksAfter >= LEAST_GAP_TICKS,
+                                "only " + eater.ticksAfter + " ticks between two meals"))
+                .thenSucceed();
+    }
+
+    // The body.
+
+    /** It gets thirsty in its meal, with water some blocks behind it. */
+    public static void aThirstyAnimalEndsItsMealBeforeItWalksOff(GameTestHelper helper) {
+        int poolX = FEEDER.getX() - 8;
+        PlacedBlocks blocks = prepare(helper).water(poolX, FEEDER.getZ());
+        Eater eater = new Eater(helper, TYRANNOSAURUS);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    fill(helper, PIECES);
+                    eater.standsAtTheFeeder(HUNGRY_SHARE);
+                    eater.held = null;
+                })
+                .thenWaitUntil(() -> eater.assertEatsFor(BEFORE_A_BITE_TICKS))
+                .thenExecute(() -> {
+                    float half = DinoNeedsUtils.getMaxThirst(eater.animal) / 2;
+                    DinoNeedsUtils.setCurrentThirst(eater.animal, half);
+                    BrainUtil.setMemory(eater.animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+                    BrainUtil.setMemory(
+                            eater.animal,
+                            MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
+                            helper.absolutePos(new BlockPos(poolX, 0, FEEDER.getZ())));
+                })
+                .thenWaitUntil(eater::assertHasEaten)
+                .thenExecute(() -> {
+                    eater.assertAteWholeRounds();
+                    helper.assertTrue(
+                            eater.blocksInMeal < 0.05,
+                            "it went " + eater.blocksInMeal + " blocks in its meal");
+                })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(eater.animal.isDrinking(), "it does not drink"))
+                .thenSucceed();
+    }
+
+    /** It walks to the feeder, eats, stands there for a while and strolls again. */
+    public static void itStaysAndLeavesForward(GameTestHelper helper) {
+        eachSpecies(
+                helper,
+                (steps, eater) ->
+                        steps.thenExecute(() -> eater.walksToTheFeeder(HUNGRY_SHARE))
+                                .thenWaitUntil(() -> {
+                                    eater.assertHasEaten();
+                                    helper.assertTrue(
+                                            eater.standsTicks > 0
+                                                    && eater.ticksAfter >= FORWARD_TICKS,
+                                            eater.name() + " does not stroll");
+                                })
+                                .thenExecute(eater::assertStayedAndLeftForward));
+    }
+
+    // Helpers.
+
+    /** Sets the morning and places an empty feeder. */
+    private static PlacedBlocks prepare(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        PlacedBlocks blocks = new PlacedBlocks(helper).meatFeeder(FEEDER);
+        feeder(helper).clearContent();
+        feeder(helper).dispenseFood();
+        return blocks;
+    }
+
+    /** Runs the steps for one species after the other, each at a full feeder. */
+    private static void eachSpecies(
+            GameTestHelper helper, BiConsumer<PlacedBlocks.Steps, Eater> scene) {
+        PlacedBlocks.Steps steps = prepare(helper).startSequence();
+        for (Numbers numbers : SPECIES) {
+            Eater eater = new Eater(helper, numbers);
+            steps.thenExecute(() -> feeder(helper).setItem(0, new ItemStack(numbers.food, PIECES)));
+            scene.accept(steps, eater);
+            steps.thenExecute(() -> eater.animal.discard());
+        }
+        steps.thenSucceed();
+    }
+
+    private static DinosaurFeederBlockEntity feeder(GameTestHelper helper) {
+        return helper.getBlockEntity(FEEDER, DinosaurFeederBlockEntity.class);
+    }
+
+    private static void fill(GameTestHelper helper, int pieces) {
+        feeder(helper).setItem(0, new ItemStack(Items.BEEF, pieces));
+        feeder(helper).setTexture(true);
+    }
+
+    private static void assertLeft(GameTestHelper helper, int pieces) {
+        helper.assertValueEqual(
+                feeder(helper).getItem(0).getCount(), pieces, "the food in the feeder");
+    }
+
+    /** An animal of one species at its meal, and what a client sees of it in each tick. */
+    private static final class Eater {
+        private final GameTestHelper helper;
+        private final Numbers numbers;
+        private @Nullable Dinosaur animal;
+
+        /** Where the test holds the animal; null for one that walks as it wants. */
+        private @Nullable Vec3 held;
+
+        private Vec3 last = Vec3.ZERO;
+        private float firstBar;
+        private float bar;
+
+        // Of the first meal.
+        private int meals;
+        private int eatTicks;
+        private int variant;
+        private double blocksInMeal;
+
+        /** The ticks from the start of the pose to each bite. */
+        private final List<Integer> bites = new ArrayList<>();
+
+        // After the first meal.
+        private int ticksAfter;
+        private int standsTicks;
+        private double blocksBack;
+        private boolean looksBack;
+
+        Eater(GameTestHelper helper, Numbers numbers) {
+            this.helper = helper;
+            this.numbers = numbers;
+            helper.onEachTick(this::watch);
+        }
+
+        void standsAtTheFeeder(float hungerShare) {
+            this.appears(ON_ITS_WAY, hungerShare);
+            this.standsBeside(FEEDER);
+            this.showFeeder();
+        }
+
+        void walksToTheFeeder(float hungerShare) {
+            this.appears(ON_ITS_WAY, hungerShare);
+            this.showFeeder();
+        }
+
+        /** Returns the food, which stays where it is. */
+        ItemEntity standsAtFoodOnTheGround(Item item, int count) {
+            this.appears(ON_ITS_WAY, VERY_HUNGRY_SHARE);
+            this.standsBeside(FEEDER);
+            Vec3 place = Vec3.atBottomCenterOf(FEEDER);
+            ItemEntity food = this.helper.spawnItem(item, place);
+            food.setItem(new ItemStack(item, count));
+            food.setDeltaMovement(Vec3.ZERO);
+            food.setPos(this.helper.absoluteVec(place));
+            BrainUtil.setMemory(this.animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+            return food;
+        }
+
+        /** Each species starts in the morning, before the sleep windows. */
+        private void appears(BlockPos pos, float hungerShare) {
+            this.helper.setTime(DrinkGameTests.MORNING);
+            this.animal =
+                    DrinkGameTests.load(
+                            this.helper, this.numbers.type.get(), DrinkGameTests.FULL_PERCENT, pos);
+            this.last = this.animal.position();
+            this.firstBar = hungerShare * DinoNeedsUtils.getMaxHunger(this.animal);
+            this.bar = this.firstBar;
+            DinoNeedsUtils.setCurrentHunger(this.animal, this.firstBar);
+            DinoNeedsUtils.updateHungryFlag(this.animal);
+        }
+
+        /** Holds the animal to the west of a block, near enough to eat from it. */
+        private void standsBeside(BlockPos food) {
+            double away = SIDE_BLOCKS + this.animal.bodyBox().width() / 2.0;
+            this.held = this.helper.absoluteVec(Vec3.atBottomCenterOf(food).subtract(away, 0, 0));
+            this.animal.setPos(this.held);
+            this.last = this.held;
+        }
+
+        /** Spares the wait for the sensor. */
+        private void showFeeder() {
+            BrainUtil.setMemory(
+                    this.animal,
+                    MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(),
+                    this.helper.absolutePos(FEEDER));
+        }
+
+        /** One tick, after the tick of the animal. */
+        private void watch() {
+            if (this.animal == null || this.animal.isRemoved()) {
+                return;
+            }
+            Vec3 move = this.animal.position().subtract(this.last);
+            boolean isEating = this.animal.isEating();
+            if (isEating && (this.meals == 0 || this.ticksAfter > 0 && this.meals == 1)) {
+                this.meals++;
+                this.variant = this.animal.actionVariant();
+            }
+            if (this.meals == 1 && isEating) {
+                this.watchMeal(move);
+            } else if (this.meals == 1) {
+                this.watchAfter(move);
+            }
+            if (this.held != null) {
+                this.animal.setPos(this.held);
+            }
+            this.last = this.animal.position();
+        }
+
+        private void watchMeal(Vec3 move) {
+            float now = DinoNeedsUtils.getCurrentHunger(this.animal);
+            if (now > this.bar) {
+                this.bites.add(this.eatTicks);
+                this.bar = now;
+            }
+            // The first tick of the pose tells of the tick before it.
+            this.blocksInMeal += this.eatTicks == 0 ? 0 : move.horizontalDistance();
+            this.eatTicks++;
+        }
+
+        private void watchAfter(Vec3 move) {
+            this.ticksAfter++;
+            if (this.ticksAfter <= FORWARD_TICKS) {
+                Vec3 facing = Vec3.directionFromRotation(0, this.animal.yBodyRot);
+                this.blocksBack += Math.max(0, -move.dot(facing));
+                this.looksBack |=
+                        BrainUtil.getMemory(this.animal, MemoryModuleType.LOOK_TARGET)
+                                        instanceof BlockPosTracker look
+                                && look.currentBlockPosition()
+                                        .equals(this.helper.absolutePos(FEEDER));
+            }
+            if (this.standsTicks == 0
+                    && BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET)) {
+                this.standsTicks = this.ticksAfter - 1;
+            }
+        }
+
+        void assertEatsFor(int ticks) {
+            this.helper.assertTrue(this.eatTicks >= ticks, this.name() + " does not eat");
+        }
+
+        void assertMealIsOver() {
+            this.helper.assertTrue(this.ticksAfter > 0, this.name() + " is not done");
+        }
+
+        /** The first meal is over, and the animal is full. */
+        void assertHasEaten() {
+            this.assertMealIsOver();
+            this.helper.assertFalse(
+                    DinoNeedsUtils.isHungry(this.animal), this.name() + " is still hungry");
+            this.helper.assertValueEqual(
+                    this.animal.actionVariant(), -1, "the clip of " + this.name() + " after it");
+        }
+
+        void assertAteNothing() {
+            this.helper.assertFalse(this.animal.isEating(), this.name() + " eats on");
+            this.assertRoseBy(0);
+        }
+
+        void assertRoseBy(float points) {
+            float rise = DinoNeedsUtils.getCurrentHunger(this.animal) - this.firstBar;
+            this.assertNear(rise, points, 0.01, "the food in its bar");
+        }
+
+        void assertPieces(int pieces) {
+            this.helper.assertValueEqual(this.bites.size(), pieces, "the pieces of " + this.name());
+        }
+
+        void assertBiteTimes() {
+            for (int i = 0; i < this.bites.size(); i++) {
+                int expected = this.blendTicks() + (i + 1) * BITE_TICKS;
+                this.assertNear(this.bites.get(i), expected, 1, "the ticks to bite " + (i + 1));
+            }
+        }
+
+        /** The round with the last bite is the last round. */
+        void assertAteWholeRounds() {
+            int clipTicks = this.clipTicks();
+            int rounds = Math.ceilDiv(this.bites.size() * BITE_TICKS, clipTicks);
+            int expected = this.blendTicks() + rounds * clipTicks;
+            this.assertNear(this.eatTicks, expected, 1, "the ticks in which it eats");
+        }
+
+        void assertStayedAndLeftForward() {
+            int most = Math.max(STROLL_AGAIN_TICKS, this.numbers.mostStay + 20);
+            this.helper.assertTrue(
+                    this.standsTicks >= this.numbers.leastStay && this.standsTicks <= most,
+                    this.name() + " stands for " + this.standsTicks + " ticks at its food");
+            this.helper.assertTrue(
+                    this.blocksBack <= 0.05, this.name() + " went back " + this.blocksBack);
+            this.helper.assertFalse(this.looksBack, this.name() + " looks at its food");
+        }
+
+        private void assertNear(double actual, double expected, double tolerance, String what) {
+            GrowthGameTests.assertNear(
+                    this.helper, actual, expected, tolerance, what + ", " + this.name());
+        }
+
+        private String name() {
+            return this.animal.drawnModel().getPath();
+        }
+
+        private int blendTicks() {
+            return this.variant < 0 ? 0 : BLEND_TICKS;
+        }
+
+        /** The length of the clip that the server picked, from the animation files. */
+        private int clipTicks() {
+            return switch (this.name()) {
+                case "brachiosaurus", "brachiosaurus_sorna" -> 137;
+                case "dilophosaurus" -> 72;
+                case "gallimimus" -> BITE_TICKS;
+                case "triceratops" -> 134;
+                case "tyrannosaurus_rex", "tyrannosaurus_rex_male" -> this.variant == 0 ? 150 : 78;
+                case "velociraptor", "velociraptor_sorna" -> 80;
+                default -> throw new IllegalStateException("No eat clip known for " + this.name());
+            };
+        }
+    }
+}

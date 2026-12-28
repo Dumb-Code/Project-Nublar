@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
@@ -37,10 +38,12 @@ import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.item.DebugStick;
+import net.dumbcode.projectnublar.item.DinosaurSpawnEggItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.command.DebugPoseCommand;
 import net.dumbcode.projectnublar.machine.command.DebugRouteCommand;
 import net.dumbcode.projectnublar.machine.command.DebugSpawnCommand;
 import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
@@ -135,6 +138,7 @@ public class ModLangProvider extends LanguageProvider {
         add("message.projectnublar.egg.no_room", "The egg has no room to hatch");
         add("tooltip.projectnublar.egg.incubation_failure", "Incubation failure: %s%%");
         add("tooltip.projectnublar.egg.hatch_chance", "Hatch chance: %s%%");
+        add("tooltip.projectnublar.egg.sure_hatch", "Sure to hatch");
         add("tooltip.projectnublar.egg.may_be_random", "%s (may be random)");
         add("tooltip.projectnublar.egg.donor", "Donor: %1$s (%2$s%%)");
         add("tooltip.projectnublar.egg.edit", "%1$s: %2$s%%");
@@ -408,6 +412,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.HOT_BULB,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
+        addSpawnEggs();
         addMachineFramework();
         addDebugTools();
         addCarriedPigment();
@@ -417,6 +422,29 @@ public class ModLangProvider extends LanguageProvider {
         addVehicles();
         addVehicleKeys();
         addVehicleSubtitles();
+    }
+
+    /** The spawn eggs, by the name of the species and of the look where it has one. */
+    private void addSpawnEggs() {
+        add(DinosaurSpawnEggItem.SEXES_KEY, "Use: female. Sneak and use: male.");
+        addSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "%s Nublar Spawn Egg");
+        addSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "%s Sorna Spawn Egg");
+        addSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.DILOPHOSAURUS, "jptg", "%s JPTG Spawn Egg");
+        addSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "%s Nublar Spawn Egg");
+        addSpawnEgg(EntityInit.TRICERATOPS, "sorna", "%s Sorna Spawn Egg");
+        addSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "%s Nublar Spawn Egg");
+        addSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "%s Sorna Spawn Egg");
+        addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.GALLIMIMUS, "jw", "%s JW Spawn Egg");
+    }
+
+    private void addSpawnEgg(DeferredSupplier<? extends EntityType<?>> species, String lookSet,
+            String text) {
+        Item egg = ItemInit.spawnEggOf(species.get(), lookSet).orElseThrow();
+        addSpeciesName(egg.getDescriptionId(), fullSpeciesName(species.getId()),
+                name -> text.formatted(name));
     }
 
     /**
@@ -795,6 +823,8 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugSpawnCommand.UNKNOWN_GENE_KEY, "%s in the genome is not a gene");
         add(DebugSpawnCommand.OUT_OF_RANGE_KEY,
                 "%s in the genome is %s. The limits are %s and %s.");
+        add(DebugSpawnCommand.WRONG_PIGMENT_GENE_KEY,
+                "Pigment condition %s belongs to the gene %s");
         add(DebugSpawnCommand.OTHER_SPECIES_KEY, "%s in the genome is not the %s");
         add(DebugSpawnCommand.INCUBATING_KEY,
                 "The genome cannot have %s. The animal is not in an egg.");
@@ -803,6 +833,11 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugWatchCommand.NONE_KEY, "You do not watch an animal");
         add(DebugWatchCommand.NOT_DINOSAUR_KEY, "%s is not a dinosaur");
         add(DebugWatchCommand.OTHER_DIMENSION_KEY, "%s is in another dimension");
+        add(DebugPoseCommand.NO_WATCH_KEY,
+                "You do not watch an animal. Run /projectnublar debug watch first.");
+        add(DebugPoseCommand.UNKNOWN_KEY, "%s has no clip %s. It has: %s");
+        add(DebugPoseCommand.TICKS_KEY, "The ticks are %s. The limits are 1 and %s.");
+        add(DebugPoseCommand.NO_LENGTH_KEY, "The clip %s has no length. Add the ticks.");
     }
 
     /** The lines of the Debug Stick on spacing, path and ground (F2.2). */

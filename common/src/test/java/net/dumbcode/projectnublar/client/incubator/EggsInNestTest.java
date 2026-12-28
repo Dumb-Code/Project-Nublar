@@ -237,7 +237,7 @@ final class EggsInNestTest {
         var egg = placedEgg(new ArrayList<>());
         var items = new EggItems(List.of(new double[] {0, 0, 0}, new double[] {5, 10, 5}));
         var event = turn(EGG, 0, 1, 180);
-        egg.show(WHOLE, EGG, null);
+        egg.show(WHOLE, EGG, null, false);
         egg.pose(ArmEvent.AT_REST, 0, 180, false, SEED, 0, 0, true);
         var resting = submit(egg, items).getFirst();
         egg.pose(event, 0, 180, false, SEED, 120, 0, true);
@@ -408,12 +408,32 @@ final class EggsInNestTest {
         assertEquals(5, items.resolved);
     }
 
+    /** A creative egg can come to the place of a printed one of its species. */
+    @Test
+    void aPlainEggHasNoStampAndAModelOfItsOwn() {
+        List<EggLook> looks = new ArrayList<>();
+        PlacedEgg egg = placedEgg(looks);
+        EggItems items = new EggItems(NO_CORNERS);
+        SpeciesProjection species = species(EggModels.ROUND, 0x123456);
+        draw(egg, items, WHOLE, EGG, species);
+        for (int frame = 0; frame < 2; frame++) {
+            egg.show(WHOLE, EGG, species, true);
+            submit(egg, items);
+        }
+        assertEquals(
+                List.of(
+                        new EggLook(EggModels.ROUND, 0x123456, true, 0, false),
+                        new EggLook(EggModels.ROUND, 0x123456, false, 0, false)),
+                looks);
+        assertEquals(2, items.resolved);
+    }
+
     /** The claw and the fit rule know the shape of the spot, whatever a data pack changed since. */
     @Test
     void anEggWhoseSpeciesGotAnotherModelKeepsTheModelOfItsSpot() {
         for (int shape = 0; shape < MODELS.size(); shape++) {
             for (Identifier model : EggModels.all()) {
-                EggLook look = EggsInNest.look(WHOLE, species(model, 0x123456), shape);
+                EggLook look = EggsInNest.look(WHOLE, species(model, 0x123456), shape, false);
                 assertEquals(MODELS.get(shape), look.eggModel().getPath());
                 assertEquals(0x123456, look.tintRgb());
             }
@@ -423,7 +443,7 @@ final class EggsInNestTest {
     @Test
     void anEggOfAnUnknownSpeciesHasTheModelOfItsSpotInWhite() {
         for (int shape = 0; shape < MODELS.size(); shape++) {
-            EggLook look = EggsInNest.look(WHOLE, null, shape);
+            EggLook look = EggsInNest.look(WHOLE, null, shape, false);
             assertEquals(MODELS.get(shape), look.eggModel().getPath());
             assertEquals(0xFFFFFF, look.tintRgb());
         }
@@ -506,7 +526,7 @@ final class EggsInNestTest {
             EggsInNest.Drawing drawing,
             EggSpot spot,
             @Nullable SpeciesProjection species) {
-        egg.show(drawing, spot, species);
+        egg.show(drawing, spot, species, false);
         egg.pose(ArmEvent.AT_REST, 0, 0, false, SEED, 0, 0, false);
         return submit(egg, items);
     }

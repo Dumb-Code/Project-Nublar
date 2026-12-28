@@ -2,6 +2,6 @@
   "type": "minecraft:function",
   "environment": "projectnublar:agallimimusdoesnotdrinkwherewaterturnedtolava",
   "function": "projectnublar:agallimimusdoesnotdrinkwherewaterturnedtolava",
-  "max_ticks": 500,
+  "max_ticks": 1200,
   "structure": "projectnublar:herd_arena"
 }

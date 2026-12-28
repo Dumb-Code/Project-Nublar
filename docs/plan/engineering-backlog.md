@@ -4054,12 +4054,12 @@ The crash, the start and the loss of items come first.
 
 **Changed since last review:** The fixes from the playtests of 0.0.34 and F1.8 are in, with the Advanced Generator. New package, from the audit of 2026-12-22. The lead picked the trip countdown, the running loop that follows the load, the dye that stays, the boxes for blocked places, the overload sounds and the cave rule.
 
-### F1.15: The lab works while you are away
+### F1.15: The lab works while you are away, and the 0.0.36 playtest fixes
 
-F1.15 gives the lab the work of the time when its chunks were not loaded.
+F1.15 gives the lab the work of the time when its chunks were not loaded, and it fixes what the playtests of 0.0.35 and 0.0.36 found.
 
-- **Size:** L
-- **Depends on:** F1.8, F1.14
+- **Size:** XL
+- **Depends on:** F1.8, F1.14, and for the playtest fixes F2.1, F2.2, F2.4 and F4.3 (all done)
 - **Takes from them:** the eggs and their death by a power stop (F1.8), the way a run keeps its share of done work and the dark state of a power line (F1.14), the fuel that burns for the time that passed (F1.11, done).
 - **Runs beside:** F1.12. The M1 exit gate waits for F1.15.
 - **Touches:** `J/machine/MachineBlockEntity`, `MachineTask` and the tasks of the four machines, `J/block/entity/GeneratorBlockEntity`, `J/power/PowerNetwork` and `PowerNetworkManager`, the save data of machines and generators.
@@ -4071,29 +4071,101 @@ F1.15 gives the lab the work of the time when its chunks were not loaded.
 - **Same result.** A lab that was away ends as a lab that stayed loaded.
 - **Fuel is the limit.** With coal for 20 minutes, a trip of 30 minutes gives 20 minutes of work.
 - **Eggs can die.** An egg with no power for too long is dead, as if the player had been there.
-- **No free energy.** The time away fills no buffer.
+- **No free energy.** The burned fuel fills the power bars as in a lab that stayed loaded, and never more.
 
 #### Not in Beta
 
 - Chunks that stay loaded for the lab.
 
-#### Scope
+#### Scope: the time away
 
-- [ ] The lab has worked while the player was away. A player who is away for 30 minutes with coal for 20 finds 20 minutes of work. Each machine saves the game time of its last work, and each generator the time when its fuel ended. When all parts of a power line are loaded, the line settles the time away once for all its machines. Each machine does the work that its inputs, its tanks, its free output slots and the burned fuel allow. No energy is left over in a buffer, and no chunk is kept loaded. Until all parts are loaded, the line keeps its last state (D21). An egg whose power ended more than `incubation.stall_death_minutes` ago is dead. Ten trips of 3 minutes give the same work as one of 30 (audit 426).
+- [ ] The lab has worked while the player was away. A player who is away for 30 minutes with coal for 20 finds 20 minutes of work. Each machine and each generator saves the game time of its last tick. When every generator and every lab machine of a power line are loaded, the line settles the time away for all its machines; a long queue settles over some seconds. Fences and other users that are still not loaded count with the power that they last drew. When a generator near the player runs and a part of the line stays away, the line waits at most 20 seconds, settles for the parts that are there and runs on. The part that is away pauses for that time: no work, and its eggs neither grow nor die. Each machine does the work that its inputs, its tanks, its free output slots and the burned fuel allow. The buffers end as in a lab that stayed loaded, and no chunk is kept loaded. Items, fuel, upgrades and jobs that come in while a line waits get no work of the time before. Until these parts are loaded or the 20 seconds are over, the line keeps its last state (D21). An egg whose power ended more than `incubation.stall_death_minutes` ago is dead. Ten trips of 3 minutes give the same work as one of 30 (audit 426).
+
+#### Scope: from the playtests of 0.0.35 and 0.0.36
+
+The lead put these into F1.15 on 2026-12-26. Each PT number is an entry in `docs/superpowers/handoffs/2026-12-26-0.0.36-playtest-findings.md`. That entry holds the lead's own words, what the code does today and what nobody knows yet. Read it before you plan or build the line.
+
+Eggs and the Incubator:
+
+- [ ] PT1: luck never kills a creative egg. It dies of 5 minutes with no power or no plant matter, as any egg (D1210).
+- [ ] PT2, PT3: 11 creative spawn eggs in the vanilla style, one for each species and look, spawn full-grown dinosaurs. Use gives a female, sneak and use a male (D1211).
+- [ ] PT4: cracked eggs stack.
+- [ ] PT5: a placed egg tips over and lies. Sneak stands it up. Animals push it, and it opens where it lies, through its end or over its rim (D1212).
+- [ ] PT6: only printed eggs have a QR code, natural ones have none.
+- [ ] PT7: an egg that will fail never starts to hatch. The roll comes when it is placed; the loser lies still and whole (D1210).
+- [ ] PT8, PT9: the eggs in the Incubator lie in different ways, and the arm lays an egg down in a new one. The claw fits the size of the egg.
+- [ ] PT10: the Eggs tab gets one unincubated egg per species. The male and female incubated eggs stay (D1202).
+- [ ] PT11, PT12, PT13: the Incubator says why it refuses an egg, its chip agrees with the red square, and its panel lists only the eggs that are there.
+
+Ghosts, dyes and hints:
+
+- [ ] PT14: every machine has the ghost placement guide: machines blue, generators green, vehicles and their seats orange, red where the piece does not fit (D1209).
+- [ ] PT15: each part item shows its dye, and each part keeps its own colour when it is taken down (D1213).
+- [ ] PT16, PT17: the hover box and the refused click name the same missing part, and no internal name such as "Vehicle Section" shows in Jade.
+
+Dinosaurs:
+
+- [ ] PT18: animations have proper transitions, and calm stands between two idle acts.
+- [ ] PT19: a meal and a drink last as long as their clip.
+- [ ] PT20: no dinosaur slides. After a drink it stays a while and turns away in a curve; it steps back only on moving legs.
+- [ ] PT22: dinosaurs do not starve beside food: they eat items and plants, go back to the feeder, and a pack hunts one prey. An empty bar costs health slowly.
+- [ ] PT23: a thirsty dinosaur drinks from water near it and does not walk away from it.
+- [ ] PT27: the eyes of every species shine in the dark, not only those of the carnivores.
+- [ ] PT29: a female Dilophosaurus is larger than a male, as its species file says.
+- [ ] PT30: a command plays a clip on the animal that you look at.
+- [ ] PT31: "Natural" on the back of a male Velociraptor shows what the preview shows.
+- [ ] PT32: only the owner sees the death message of a dinosaur, and the game rule `show_death_messages` counts (D1201).
+- [ ] PT33: Carry On cannot pick up a dinosaur.
+
+Vehicles:
+
+- [ ] PT34: the headlights never flicker. This is the first vehicle fix, because flicker can harm people.
+- [ ] PT35: the lights of one vehicle never switch those of another.
+- [ ] PT36: the winch is made anew. The player attaches it by hand to any block up to 24 blocks away. The game shows the reach, the distance, whether a block takes the hook and why it refuses. It pulls at 3 blocks per second, with the gas from the seat or with a click on the bumper from outside. On a vehicle, the Jeep drives off and drags it (D1208, D1215).
+- [ ] PT37: water 1 block deep slows a vehicle, 2 deep slows it much, and at 3 or deeper it stalls and only a winch gets it out (D1206).
+- [ ] PT38: no rain or other weather particles under the Jeep's soft top or in the truck's cab.
+- [ ] PT39: the doors move, and they are parts of their own: a Jeep door and a truck door. A vehicle drives without them (D1216).
+- [ ] PT40: a dashboard on the screen in the style of car games, one design for the Jeep and one for the truck, and live instruments inside the vehicle, in blocks per second (approved mock-up `docs/mockups/f1.15/vehicle-hud/`, D1217).
+- [ ] PT41: animals and dinosaurs ride along and walk onto vehicles, and a Jeep drives onto the truck's flatbed and is fixed there.
+- [ ] PT42: a stopped vehicle does not move at all while Space is held.
+- [ ] PT43: a player can get back into a Jeep that stands on a downward slope.
+- [ ] PT44: the creative tab has the three Jeeps and the truck, fully assembled.
+- [ ] PT45: the Jeep takes 8 seconds to 95 % of its top speed, the truck 10.
+- [ ] PT46: drifting is a setting for each vehicle, on for both (D1207).
+- [ ] PT47: a sneak-click on the truck's deck opens the storage, and one on its cab takes the disc out (D1203).
+- [ ] PT48, PT49: the Wrench reaches the lower half of a wheel, and the driver's arms are not stretched.
+- [ ] PT50, PT51: beams on the four roof lamps, and more places for a dye: wheels, soft top, doors, and an easier aim at the red stripe.
+- [ ] PT52, PT53: the body leans more and flies more softly. On ice the brake hardly holds and the car slides. Sand and mud take tracks.
+- [ ] PT54: the horn sounds while the key is held; the crash and the landing follow the force; grass, sand and mud have sounds of their own.
+
+World and sounds:
+
+- [ ] PT55: 20 % less amber and 35 % fewer fossils (D1204).
+- [ ] PT56, PT57: a longer printing loop from the lead's pick and one from new printer recordings, and sounds for the arm and the lid of the Incubator. The lead picks by ear (D1205).
+
+Code and tests:
+
+- [ ] PT58: the batched drawing of dinosaurs makes no new lists or lambdas in each frame.
+- [ ] PT59: `Carcass`, `Looks` and `Distance` check the drawing again. This comes before the dinosaur lines.
+- [ ] PT60: the cause of the egg that does not move is found before any limit changes.
+- [ ] PT61, PT62, PT63: no test needs a picture that git ignores, no missing model in the log, and the checklist lines that could not work are corrected.
+
+Not in F1.15: PT21 (F2.2 builds the paces from amble to run that the lead approved on 2026-12-27), PT24, PT25, PT26, PT64 and the herd halves of PT21, PT23 and PT60 (taken out by the lead, 2026-12-26). PT28 stands in F2.5, F2.6 and F2.9.
+
 
 #### Config (defaults)
 
-No new key. It reads `incubation.stall_death_minutes` (F1.8) and the fuel and output keys of F1.11.
+The time away adds no key. The drift setting of each vehicle (PT46) does. F1.15 reads `incubation.stall_death_minutes` (F1.8) and the fuel and output keys of F1.11.
 
 #### Art
 
-None.
+The time away needs none. Open for the playtest fixes: the sprites of the spawn eggs, the Jeep's doors as parts of the model and the vehicle HUD. No new clips are made (lead, 2026-12-27).
 
 #### Acceptance (both loaders)
 
 - GameTest: two equal labs with a Processor, 10 fossils and fuel for 20 minutes. One stays loaded for 30 minutes, the other is unloaded. Both end with the same finished runs, progress, water, fuel and buffers, at most one tick apart. The same with a full output, with a generator chunk that loads 5 minutes later, with ten trips of 3 minutes, and with a save in the middle. An egg with no power for 6 minutes is dead, and with 4 minutes it lives. (audit 426)
 
-**Changed since last review:** New package, from the audit of 2026-12-22 (the lead's choice). The fuel that burns while a chunk is not loaded now pays for the work of the lab.
+**Changed since last review:** New package, from the audit of 2026-12-22 (the lead's choice). The fuel that burns while a chunk is not loaded now pays for the work of the lab. On 2026-12-26 the lead put the findings of the 0.0.35 and 0.0.36 playtests into it.
 
 ## M2. Dinosaurs
 
@@ -5559,6 +5631,7 @@ F2.6 gives the server and every client the same clip at the same tick, and bakes
 
 #### Scope
 
+- [ ] The baked poses hold the head and the neck of the Brachiosaurus where the player sees them, so that a hit can land there (PT28, 0.0.36 playtest).
 - [ ] Synced pose state: animation id, start tick, loop flag.
   - The server owns it.
   - Spawn data carries it, so a late player sees a roar at the right point.
@@ -5637,6 +5710,7 @@ F2.7 gives each dinosaur one hitbox per body part, so a hit lands where it looks
 
 #### Scope
 
+- [ ] No arrow passes through the head or the neck of a Brachiosaurus (PT28, 0.0.36 playtest).
 - [ ] Remove the dead T. rex head-part code: both `DinosaurPart` classes and the writes to `DINOSAUR_HEAD_POS`.
 - [ ] Section parts per the layout table: square footprints, two torso parts, one per leg, chained necks and tails.
   - Sizes come from the render-scaled posed model.
@@ -5773,6 +5847,7 @@ F2.8 puts the feet on the ground, bends the neck and tail away from blocks and t
 
 #### Scope
 
+- [ ] The neck of a Brachiosaurus does not go through the top of a gate that is 6 blocks high (PT28, 0.0.36 playtest).
 - [ ] Neck and tail bend on the server tick within joint limits, with a synced bend-side byte.
   - A GeckoLib 5 updater adds the bend delta, lerped by partial tick.
   - A playtest checks for double sway and 20 Hz steps.
@@ -13684,7 +13759,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1150 | F4.3, F4.4 | Does F4.3 wait for the fences and gates of M3? | Answered 2026-12-23 (lead): no. F4.3 is built now. The gate that opens for a vehicle and the shock of a live fence move to F4.4 | Answered |
 | D1151 | F4.3 | How does a player take a vehicle back? | Answered 2026-12-23 (lead): both: the Wrench takes the parts off, and a few hits break it like a boat | Answered |
 | D1152 | F4.3 | Do riders take fall damage? | Answered 2026-12-23 (lead): half, and only on long falls: nothing up to about 10 blocks | Answered |
-| D1153 | F4.3 | What does a vehicle do in water? | Answered 2026-12-23 (lead): it wades up to 1 block deep, deeper it crawls along the bottom | Answered |
+| D1153 | F4.3 | What does a vehicle do in water? | Answered 2026-12-23 (lead): it wades up to 1 block deep, deeper it crawls along the bottom. Replaced by D1206 | Answered |
 | D1154 | F4.3 | The grids of the FMTV truck's chassis, cab and deck? | Answered 2026-12-23 (lead): no choice made. Start grids of about 36 iron together stand until the lead has looked at it in game | Open |
 | D1155 | F4.3 | Is a parked vehicle solid? | Answered 2026-12-23 (lead): yes, in the shape of the model; a player walks through its gaps | Answered |
 | D1156 | F4.3 | What does a closed roof stop? | Answered 2026-12-23 (lead): bites and punches of every mob. Arrows, spit and explosions pass | Answered |
@@ -13724,6 +13799,23 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
 | D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
 | D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
+| D1201 | F1.15 | Who sees the death message of a dinosaur? | Answered 2026-12-26 (lead): only its owner, and the game rule `show_death_messages` counts | Answered |
+| D1202 | F1.15 | Which eggs does the Eggs tab hold? | Answered 2026-12-26 (lead): one unincubated egg per species comes in. The male and female incubated eggs stay (D894) | Answered |
+| D1203 | F1.15 | What does a sneak-click on the truck do when a disc plays? | Answered 2026-12-26 (lead): it depends on the place: the deck opens the storage, the cab takes the disc out | Answered |
+| D1204 | F1.15 | How common are amber and fossils? | Answered 2026-12-26 (lead): 20 % less amber and 35 % fewer fossils than in 0.0.36 | Answered |
+| D1205 | F1.15 | The printing loop of the Egg Printer is repetitive. What replaces it? | Answered 2026-12-26 (lead): make both, a longer version of the pick of 2026-12-22 and one from new printer recordings, and compare them by ear | Answered |
+| D1206 | F1.15 | What does deep water do to a vehicle? | Answered 2026-12-26 (lead): 1 block deep it is slower, 2 deep much slower, and at 3 or deeper it stalls and only a winch gets it out. Replaces D1153 | Answered |
+| D1207 | F1.15 | Can drifting be switched off? | Answered 2026-12-26 (lead): yes, a setting for each vehicle, on for both | Answered |
+| D1208 | F1.15 | Can the Jeep's winch pull another vehicle? | Answered 2026-12-26 (lead): "Yes, let it tow" | Answered |
+| D1209 | F1.15 | Which machines show a ghost of the next part, and in which colour? | Answered 2026-12-26 (lead): all of them: machines blue, generators green, vehicles and vehicle seats orange | Answered |
+| D1210 | F1.15 | When does an egg fail? | Answered 2026-12-26 (lead): the roll comes when the egg is placed, and the loser lies still and whole. Luck never kills a creative egg; no power does | Answered |
+| D1211 | F1.15 | Which spawn eggs are there? | Answered 2026-12-26 (lead): 11, one for each species and look. Use gives a female, sneak and use a male | Answered |
+| D1212 | F1.15 | How does a placed egg stand? | Answered 2026-12-26 (lead): it tips over, sneak stands it, and it opens where it lies, in both ways of the mock-up | Answered |
+| D1213 | F1.15 | Can one machine have parts in several colours? | Answered 2026-12-26 (lead): "Red, each part its own colour" | Answered |
+| D1214 | F2.2 | How fast does each dinosaur walk? | Answered 2026-12-26 and 2026-12-27 (lead): speed is a range from amble to run, with the walk and the run clip mixed, as in the approved mock-up. F1.15 keeps today's speeds | Answered |
+| D1215 | F1.15 | How does the winch pull? | Answered 2026-12-26 (lead): 24 blocks, faster, with the gas in the seat or a click from outside. On a vehicle: "Drive off and drag it" | Answered |
+| D1216 | F1.15 | Are doors needed to drive? | Answered 2026-12-26 (lead): no. There is a Jeep door and a truck door | Answered |
+| D1217 | F1.15 | How does the vehicle HUD look? | Answered 2026-12-27 (lead): "Yes, use them": the Jeep has one round gauge with an orange-red needle, the truck a steel speed dial with a rev dial over its edge. With the lights on the marks turn amber (Jeep) and pale green (truck) | Answered |
 
 ## Change log
 

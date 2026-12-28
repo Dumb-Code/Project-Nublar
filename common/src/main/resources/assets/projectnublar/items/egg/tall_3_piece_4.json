@@ -1,13 +1,29 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "projectnublar:egg/tall_3_piece_4",
-    "tints": [
-      {
-        "type": "minecraft:custom_model_data",
-        "index": 0,
-        "default": -1
-      }
-    ]
+    "type": "minecraft:condition",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "projectnublar:egg/tall_3_piece_4",
+      "tints": [
+        {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+        }
+      ]
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "projectnublar:egg/tall_3_piece_4_plain",
+      "tints": [
+        {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+        }
+      ]
+    }
   }
 }

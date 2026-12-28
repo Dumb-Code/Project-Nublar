@@ -91,7 +91,11 @@ final class EggsInNest {
                 continue;
             }
             var type = machine.eggSpecies(place);
-            eggs[place].show(drawing, spot, type == null ? null : Dinosaur.speciesProjection(type));
+            eggs[place].show(
+                    drawing,
+                    spot,
+                    type == null ? null : Dinosaur.speciesProjection(type),
+                    machine.hasPlainShell(place));
             eggs[place].pose(
                     event,
                     place,
@@ -226,11 +230,12 @@ final class EggsInNest {
     /**
      * Returns the look of an egg. The model is always the one of the spot, which the claw closes on
      * and the fit rule knows, also when the species has another model by now. The species gives the
-     * tint; a client that does not know it draws white.
+     * tint; a client that does not know it draws white. A plain shell has no stamp.
      */
-    static EggLook look(Drawing drawing, @Nullable SpeciesProjection species, int shape) {
+    static EggLook look(
+            Drawing drawing, @Nullable SpeciesProjection species, int shape, boolean plain) {
         int tint = species == null ? LayerColour.MAX_RGB : species.eggTint();
-        return new EggLook(modelOf(shape), tint, true, drawing.crackStage, false);
+        return new EggLook(modelOf(shape), tint, !plain, drawing.crackStage, false);
     }
 
     private static Identifier modelOf(int shape) {
@@ -310,6 +315,7 @@ final class EggsInNest {
 
         private Drawing drawing = Drawing.NOTHING;
         private @Nullable SpeciesProjection species;
+        private boolean plain;
         private float spin;
         private float wobble;
 
@@ -317,6 +323,7 @@ final class EggsInNest {
         private Drawing itemDrawing = Drawing.NOTHING;
         private @Nullable SpeciesProjection itemSpecies;
         private int itemShape;
+        private boolean itemPlain;
 
         PlacedEgg(Function<EggLook, ItemStack> stacks) {
             this.stacks = stacks;
@@ -326,10 +333,15 @@ final class EggsInNest {
             spot = null;
         }
 
-        void show(Drawing newDrawing, EggSpot newSpot, @Nullable SpeciesProjection newSpecies) {
+        void show(
+                Drawing newDrawing,
+                EggSpot newSpot,
+                @Nullable SpeciesProjection newSpecies,
+                boolean newPlain) {
             drawing = newDrawing;
             spot = newSpot;
             species = newSpecies;
+            plain = newPlain;
         }
 
         void pose(
@@ -378,14 +390,18 @@ final class EggsInNest {
          * can change the tint.
          */
         private void resolve(ItemModelResolver resolver, int shape) {
-            if (itemDrawing == drawing && itemSpecies == species && itemShape == shape) {
+            if (itemDrawing == drawing
+                    && itemSpecies == species
+                    && itemShape == shape
+                    && itemPlain == plain) {
                 return;
             }
-            ItemStack stack = stacks.apply(look(drawing, species, shape));
+            ItemStack stack = stacks.apply(look(drawing, species, shape, plain));
             resolver.updateForTopItem(item, stack, ItemDisplayContext.NONE, null, null, 0);
             itemDrawing = drawing;
             itemSpecies = species;
             itemShape = shape;
+            itemPlain = plain;
         }
     }
 }

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.LoopType;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
@@ -130,6 +131,21 @@ final class ModelClips {
         return this.file != null && this.file.getAnimation(name) != null;
     }
 
+    /**
+     * Returns a clip of the loaded file by its name, to play alone for any time ({@link
+     * DinoAnimator#preview}): it loops when the file says so, else its last frame stays. Null when
+     * the file has no such clip.
+     */
+    @Nullable
+    RawAnimation alone(String name) {
+        Animation clip = this.file == null ? null : this.file.getAnimation(name);
+        if (clip == null) {
+            return null;
+        }
+        RawAnimation raw = RawAnimation.begin();
+        return clip.loopType() == LoopType.LOOP ? raw.thenLoop(name) : raw.thenPlayAndHold(name);
+    }
+
     private static RawAnimation heldLieDown() {
         return RawAnimation.begin().thenPlayAndHold(AnimationChoice.SIT.name(0));
     }
@@ -221,9 +237,28 @@ final class ModelClips {
         return this.attackPick;
     }
 
-    /** A meal starts: another variant. */
-    void startEating(RandomSource random) {
-        this.eatPick = this.pick(AnimationChoice.EAT, random);
+    /**
+     * The candidate that the server picked, or null when the file has none of {@code choice}. A
+     * file that lacks this one (a resource pack) gives its first candidate.
+     *
+     * @param variant the candidate index, or -1 when the server picked none
+     */
+    private @Nullable RawAnimation variant(AnimationChoice choice, int variant) {
+        for (int candidate : this.files.available(this.model, choice)) {
+            if (candidate == variant) {
+                return DinoAnimationAvailability.raw(choice, candidate);
+            }
+        }
+        return this.first(choice);
+    }
+
+    /**
+     * A meal starts.
+     *
+     * @param variant the variant that the server picked ({@code Dinosaur.actionVariant})
+     */
+    void startEating(int variant) {
+        this.eatPick = this.variant(AnimationChoice.EAT, variant);
     }
 
     /** The clip of the meal of now, or null when the file has none. */
@@ -232,9 +267,13 @@ final class ModelClips {
         return this.eatPick != null ? this.eatPick : this.first(AnimationChoice.EAT);
     }
 
-    /** A drink starts: another variant. */
-    void startDrinking(RandomSource random) {
-        this.drinkPick = this.pick(AnimationChoice.DRINK, random);
+    /**
+     * A drink starts.
+     *
+     * @param variant the variant that the server picked ({@code Dinosaur.actionVariant})
+     */
+    void startDrinking(int variant) {
+        this.drinkPick = this.variant(AnimationChoice.DRINK, variant);
     }
 
     /** The clip of the drink of now, or null when the file has none. */
@@ -320,8 +359,9 @@ final class ModelClips {
      *
      * @param finished whether the cycle of the pick has ended ({@link #playsIdlePick})
      * @param now the age of the animal, in ticks
+     * @param blendTicks the blend into a clip that starts now, which its cycle waits for
      */
-    RawAnimation idle(boolean finished, long now, RandomSource random) {
+    RawAnimation idle(boolean finished, long now, int blendTicks, RandomSource random) {
         boolean picked =
                 this.idlePick == null
                         || AnimationChoice.shouldRepickIdle(
@@ -339,7 +379,7 @@ final class ModelClips {
             this.keepIdle(next, index, random);
         }
         if (AnimationChoice.idleTimerStarts(picked, this.playing == this.idlePick)) {
-            this.startIdleTimer(now);
+            this.startIdleTimer(now, blendTicks);
         }
         return this.idlePick;
     }
@@ -356,7 +396,7 @@ final class ModelClips {
         if (this.idlePick != main) {
             this.keepIdle(main, AnimationChoice.MAIN_IDLE, random);
         }
-        this.startIdleTimer(now);
+        this.startIdleTimer(now, DinoAnimator.MAIN_TRANSITION_TICKS);
         return main;
     }
 
@@ -373,14 +413,11 @@ final class ModelClips {
         this.idleCycleTicks = this.lengthTicks(AnimationChoice.IDLE, index);
     }
 
-    private void startIdleTimer(long now) {
+    private void startIdleTimer(long now, int blendTicks) {
         this.idlePickedAt = now;
         this.idleChangeAt =
                 AnimationChoice.idleChangeAt(
-                        now,
-                        this.idleTimerTicks,
-                        this.idleCycleTicks,
-                        DinoAnimator.MAIN_TRANSITION_TICKS);
+                        now, this.idleTimerTicks, this.idleCycleTicks, blendTicks);
     }
 
     /** The animation files of the models ({@link DinoAnimationAvailability}). */

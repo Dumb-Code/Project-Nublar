@@ -280,12 +280,15 @@ public final class HerdGameTests {
      * day animal (0 to 12 000).
      */
     private static final long LATE_CLOCK = 85_000L;
-    /** {@link #hatch}: a full hunger or thirst bar, as {@code IncubatedEggItem} sets it. */
-    private static final float FULL_BAR = 100F;
+    /** loadedDinosaurKeepsItsSavedHealth: the saved stamina of the starving animal. */
+    private static final float STARVING_STAMINA = 100F;
     /** The save key of a dinosaur's hunger bar ({@code Dinosaur.addAdditionalSaveData}). */
     private static final String HUNGER_BAR_KEY = "hunger_bar";
-    /** summonedDinosaurLivesPastDawn: the hunger that {@code /summon} with data gives. */
-    private static final float SUMMONED_HUNGER = 50F;
+    /**
+     * summonedDinosaurLivesPastDawn: the hunger that {@code /summon} with data gives, in percent:
+     * the data names no maximum.
+     */
+    private static final float SUMMONED_HUNGER_PERCENT = 50F;
     /**
      * A filled bar is at least this share of its maximum when the test checks it, in any world.
      * In a world past its first day the first tick runs a new day, which takes one hunger and one
@@ -302,25 +305,20 @@ public final class HerdGameTests {
     private static final float OVER_MAX_HEALTH = 500F;
     /** loadedDinosaurKeepsItsSavedHealth: the shipped Velociraptor file's {@code max_health}. */
     private static final double VELOCIRAPTOR_MAX_HEALTH = 35D;
-    /** loadedDinosaurKeepsItsSavedHealth: the saved thirst of the starving animal. */
-    private static final float STARVING_THIRST = 50F;
+    /** loadedDinosaurKeepsItsSavedHealth: the saved thirst of the starving animal, in percent. */
+    private static final float STARVING_THIRST_PERCENT = 50F;
+    private static final float WHOLE_PERCENT = 100F;
     private static final BlockPos GIVEN_HEALTH_POS = new BlockPos(8, FLOOR_Y, 6);
     private static final BlockPos OVER_MAX_HEALTH_POS = new BlockPos(16, FLOOR_Y, 6);
     private static final BlockPos STARVING_POS = new BlockPos(12, FLOOR_Y, 18);
     /**
-     * eatStopsWithoutADiet: a hunger below the 75 % line ({@code DinoNeedsUtils.WANTS_FOOD_BELOW}),
-     * so the animal wants food, but far from 0: in a world past its first day the need ticks of
-     * the test's ticks must not starve it.
+     * eatStopsWithoutADiet: a share of the hunger bar below the 75 % line
+     * ({@code DinoNeedsUtils.WANTS_FOOD_BELOW}), so the animal wants food, but far from 0.
      */
-    private static final float HUNGRY_BAR = 50F;
+    private static final float HUNGRY_SHARE = 0.5F;
     /**
-     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: the delay of the brain's {@code Eat}
-     * ({@code Dinosaur}).
-     */
-    private static final int EAT_DELAY_TICKS = 69;
-    /**
-     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: ticks with the food held or the
-     * {@code Eat} running, longer than the eat delay.
+     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: longer than the time to the first bite
+     * of a Gallimimus, which has no eat clip.
      */
     private static final int EAT_WATCH_TICKS = 80;
 
@@ -1169,7 +1167,8 @@ public final class HerdGameTests {
         data.setGeneValue(GeneInit.AGGRESSION.get(), aggressionGene);
         dinosaur.setDinoData(data);
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
-        dinosaur.setStartingNeeds(FULL_BAR, FULL_BAR, energy);
+        dinosaur.setStartingNeeds(DinoNeedsUtils.getMaxHunger(dinosaur),
+                DinoNeedsUtils.getMaxThirst(dinosaur), energy);
         return dinosaur;
     }
 
@@ -1214,8 +1213,8 @@ public final class HerdGameTests {
      * has {@code ENTITY_DATA}) starts at full health. Vanilla saves the fresh animal, merges the
      * item's data in and loads the result, so the animal is loaded with the default health 20;
      * its first tick must still raise it to the species maximum. The item is a plain stick with
-     * the component: the mod has no spawn egg yet, and {@code SpawnEggItem} spawns through the
-     * same {@code EntityType.spawn} call.
+     * the component, which spawns through the same {@code EntityType.spawn} call as
+     * {@code SpawnEggItem} and has no look and no sex of its own ({@link SpawnEggGameTests}).
      */
     public static void spawnEggDinosaurStartsAtFullHealth(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -1252,8 +1251,8 @@ public final class HerdGameTests {
                 OVER_MAX_HEALTH_POS);
         CompoundTag starvingData = healthOnly(SAVED_HEALTH);
         starvingData.putFloat(HUNGER_BAR_KEY, 0F);
-        starvingData.putFloat(THIRST_BAR_KEY, STARVING_THIRST);
-        starvingData.putFloat(STAMINA_BAR_KEY, FULL_BAR);
+        starvingData.putFloat(THIRST_BAR_KEY, STARVING_THIRST_PERCENT);
+        starvingData.putFloat(STAMINA_BAR_KEY, STARVING_STAMINA);
         Dinosaur starving = loadDinosaur(helper, type, starvingData, STARVING_POS);
         double energy = SpeciesRegistry.get(type).stats().energy();
 
@@ -1273,7 +1272,9 @@ public final class HerdGameTests {
                             HEALTH_TOLERANCE, "the health given above the species maximum");
                     helper.assertTrue(DinoNeedsUtils.getCurrentHunger(starving) == 0F,
                             "the saved hunger of 0 was filled");
-                    helper.assertTrue(DinoNeedsUtils.getCurrentThirst(starving) <= STARVING_THIRST,
+                    helper.assertTrue(DinoNeedsUtils.getCurrentThirst(starving)
+                                    <= STARVING_THIRST_PERCENT / WHOLE_PERCENT
+                                            * DinoNeedsUtils.getMaxThirst(starving),
                             "the saved thirst was filled");
                 })
                 .thenSucceed();
@@ -1323,7 +1324,8 @@ public final class HerdGameTests {
      *
      * <p>A second Velociraptor comes from {@code /summon} with data, {@code {hunger_bar: 50f}}
      * ({@link #loadDinosaur}): it keeps the hunger it was given and starts with a full thirst
-     * bar, which the data does not name. The checks allow the need ticks that a world past its
+     * bar, which the data does not name. The hunger is half of its bar, as the data names no
+     * maximum. The checks allow the need ticks that a world past its
      * first day runs on the animal's first ticks ({@link #FILLED_FRACTION}).
      *
      * <p>The test sets the clock to {@link #MORNING_DAY_TIME} of world day 0 (Task 9), because an
@@ -1355,7 +1357,7 @@ public final class HerdGameTests {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur raptor = summon(helper, type, SPECIES_POS);
         CompoundTag hungry = new CompoundTag();
-        hungry.putFloat(HUNGER_BAR_KEY, SUMMONED_HUNGER);
+        hungry.putFloat(HUNGER_BAR_KEY, SUMMONED_HUNGER_PERCENT);
         Dinosaur given = loadDinosaur(helper, type, hungry, SUMMONED_WITH_DATA_POS);
 
         helper.startSequence()
@@ -1384,7 +1386,8 @@ public final class HerdGameTests {
      */
     private static void checkGivenBars(GameTestHelper helper, Dinosaur given) {
         float hunger = DinoNeedsUtils.getCurrentHunger(given);
-        helper.assertTrue(hunger > 0F && hunger <= SUMMONED_HUNGER,
+        float most = SUMMONED_HUNGER_PERCENT / WHOLE_PERCENT * DinoNeedsUtils.getMaxHunger(given);
+        helper.assertTrue(hunger > 0F && hunger <= most,
                 "the hunger given to /summon was not kept: " + hunger);
         float thirst = DinoNeedsUtils.getCurrentThirst(given);
         float maxThirst = DinoNeedsUtils.getMaxThirst(given);
@@ -1545,8 +1548,8 @@ public final class HerdGameTests {
      * file. It is hungry and holds the wheat at its feet as its wanted item. {@code Eat}'s own
      * start check ({@code tryStart}, the path the brain runs) returns false and does not throw;
      * without its guard it threw, which in a brain tick is a server crash. The brain then ticks
-     * {@link #EAT_WATCH_TICKS} with the memory held, past the eat delay, and the wheat is not
-     * eaten. The test replaces the species records and puts them back as
+     * {@link #EAT_WATCH_TICKS} with the memory held, past the first bite of a meal, and the wheat
+     * is not eaten. The test replaces the species records and puts them back as
      * {@link #aSpeciesWithNoRecordUsesTheFallback} does.
      *
      * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
@@ -1562,7 +1565,8 @@ public final class HerdGameTests {
             withoutType.remove(type);
             SpeciesRegistry.replace(withoutType);
             Dinosaur animal = helper.spawn(type, SPECIES_POS);
-            animal.setStartingNeeds(HUNGRY_BAR, FULL_BAR, FULL_BAR);
+            animal.setStartingNeeds(HUNGRY_SHARE * DinoNeedsUtils.getMaxHunger(animal),
+                    DinoNeedsUtils.getMaxThirst(animal), DinoNeedsUtils.getMaxStamina(animal));
             ItemEntity food = helper.spawnItem(Items.WHEAT, SPECIES_POS);
             boolean[] holdFood = {false};
             // The food-item sensor drops the memory for an animal with no diet; hold it each tick.
@@ -1599,8 +1603,7 @@ public final class HerdGameTests {
         ServerLevel level = helper.getLevel();
         boolean started;
         try {
-            started = new Eat<Dinosaur>(EAT_DELAY_TICKS).tryStart(level, animal,
-                    level.getGameTime());
+            started = new Eat<Dinosaur>().tryStart(level, animal, level.getGameTime());
         } catch (RuntimeException e) {
             BrainUtil.clearMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
             helper.fail("Eat's start check threw for an animal with no diet: " + e);
@@ -1625,18 +1628,14 @@ public final class HerdGameTests {
      * {@code Eat} uses the ground item up only when it feeds the animal. A Gallimimus, whose diet
      * holds wheat but no meat, starts {@code Eat} on the wheat at its feet ({@code tryStart}, the
      * path the brain runs). The item then becomes beef, as a data pack reload can take the food
-     * out of the diet during the eat delay. When the delay ends, the beef lies there whole. The
-     * test drives an {@code Eat} of its own, each tick, because the brain's {@code Eat} does not
-     * start on food outside the diet; a callback shows that the delayed action ran.
+     * out of the diet during a meal. The meal ends in the next tick, and the beef lies there whole
+     * after the time of the first bite. The test drives an {@code Eat} of its own, each tick,
+     * because the brain's {@code Eat} does not start on food outside the diet.
      */
     public static void eatLeavesFoodOutsideItsDiet(GameTestHelper helper) {
         Dinosaur animal = helper.spawn(EntityInit.GALLIMIMUS.get(), SPECIES_POS);
         ItemEntity food = helper.spawnItem(Items.WHEAT, SPECIES_POS);
-        Eat<Dinosaur> eat = new Eat<>(EAT_DELAY_TICKS);
-        boolean[] delayEnded = {false};
-        eat.whenActivating(_ -> {
-            delayEnded[0] = true;
-        });
+        Eat<Dinosaur> eat = new Eat<>();
         ServerLevel level = helper.getLevel();
         helper.onEachTick(() -> {
             if (eat.getStatus() == Behavior.Status.RUNNING) {
@@ -1646,8 +1645,9 @@ public final class HerdGameTests {
         helper.startSequence()
                 .thenExecuteAfter(SPECIES_SETTLE_TICKS,
                         () -> startEatThenMakeTheFoodBeef(helper, animal, food, eat))
+                .thenExecuteAfter(1, () -> helper.assertTrue(
+                        eat.getStatus() == Behavior.Status.STOPPED, "Eat goes on with beef"))
                 .thenExecuteAfter(EAT_WATCH_TICKS, () -> {
-                    helper.assertTrue(delayEnded[0], "Eat's delayed action did not run");
                     helper.assertTrue(food.isAlive() && food.getItem().is(Items.BEEF)
                                     && food.getItem().getCount() == 1,
                             "Eat used up beef, which the Gallimimus does not eat");
@@ -1704,7 +1704,9 @@ public final class HerdGameTests {
         SpeciesData.Stats stats = data.stats();
         SpeciesData.Stats changed = new SpeciesData.Stats(maxHealth,
                 stats.healthRegenTicksPerHalfHeart(), stats.attackDamage(), stats.defense(),
-                stats.speed(), stats.energy(), stats.hunger(), stats.thirst());
+                stats.speed(), stats.energy(), stats.hunger(), stats.thirst(),
+                stats.drinkSecondsToFull(), stats.stayAfterDrinkTicks(),
+                stats.stayAfterMealTicks());
         return new SpeciesData(data.entityType(), data.clade(), changed, data.group(),
                 data.breeding(), data.growth(), data.behaviour(), data.diet(), data.fossil(),
                 data.movement(), data.look(), data.carriedOver(), data.body(), data.mouth(),

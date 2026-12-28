@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.client.renderer.bake;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.FutureTask;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.client.renderer.detail.PoseStore;
 import net.minecraft.resources.Identifier;
@@ -15,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A field of the animal, never a map entry, so it goes away with the animal. Not thread-safe:
  * only the render thread uses an instance, but for the pose ({@link #pose}, {@link #samplesPose},
- * {@link #tookPose}, {@link #swayStrength}). That belongs to {@link #poseWork} until it is done.
+ * {@link #tookPose}, {@link #swayStrength}). That belongs to the {@link PoseWork} until it is done.
  */
 public final class DrawnSkin {
     /**
@@ -55,7 +54,8 @@ public final class DrawnSkin {
     private int swayBand;
     private float swayStrength = 1;
     private double swayAge;
-    private @Nullable FutureTask<?> poseWork;
+    private @Nullable PoseWork poseWork;
+    private long poseWorkNumber;
 
     /** Creates the state of an animal of the world that has drawn nothing. */
     public DrawnSkin() {}
@@ -68,6 +68,20 @@ public final class DrawnSkin {
         BACK,
         /** The frame before this one drew it too. */
         GOES_ON
+    }
+
+    /**
+     * Takes the pose of an animal, on any thread. One object does it for one animal after another,
+     * so each work has a number of its own.
+     */
+    public interface PoseWork {
+        /**
+         * Waits for a work, or does it here when no thread has begun it. Does nothing when that
+         * work is done. Render thread only.
+         *
+         * @param number the number of the work
+         */
+        void finishPose(long number);
     }
 
     /**
@@ -278,16 +292,30 @@ public final class DrawnSkin {
     // The pose. The renderer decides when it changes; this class only remembers it.
 
     /**
-     * Notes the work that takes the pose of the animal in this frame. The caller waits for it
-     * before the frame ends.
+     * Notes the work that takes the pose of the animal now. The caller waits for it before the
+     * frame ends, and then calls {@link #forgetPoseWork}.
+     *
+     * @param work the work
+     * @param number its number
      */
-    public void posesWith(FutureTask<?> work) {
+    public void posesWith(PoseWork work, long number) {
         this.poseWork = Objects.requireNonNull(work, "work");
+        this.poseWorkNumber = number;
     }
 
-    /** Returns the work of the last {@link #posesWith}, or null before the first. */
-    public @Nullable FutureTask<?> poseWork() {
-        return this.poseWork;
+    /** Waits for the work of the last {@link #posesWith}: two works never change one pose. */
+    public void finishPose() {
+        if (this.poseWork != null) {
+            this.poseWork.finishPose(this.poseWorkNumber);
+        }
+    }
+
+    /**
+     * Drops the work, which is done. An animal that no frame draws any more would else keep a body
+     * and its model in the memory.
+     */
+    public void forgetPoseWork() {
+        this.poseWork = null;
     }
 
     /** Returns the last pose of the animal. */

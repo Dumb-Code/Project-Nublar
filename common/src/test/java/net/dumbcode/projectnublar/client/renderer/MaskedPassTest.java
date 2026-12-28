@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,6 +18,7 @@ import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -41,6 +44,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
@@ -57,15 +62,18 @@ import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
 import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * Which cubes a masked pass draws, and where. The right answer is always what GeckoLib itself draws
@@ -101,6 +109,13 @@ class MaskedPassTest {
     @AfterEach
     void forgetTheNotices() {
         RenderNotices.clear();
+    }
+
+    /** Also after a test that failed: the frame and the executor are the same for all tests. */
+    @AfterEach
+    void endTheFrameAndGiveTheThreadsBack() {
+        FrameCount.next();
+        PosedBody.executor = Util.backgroundExecutor();
     }
 
     @Test
@@ -497,11 +512,12 @@ class MaskedPassTest {
         List<Animal> herd = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
             float turn = i / 100F;
-            herd.add(new Animal(
-                    model,
-                    meshes,
-                    bones,
-                    snapshots -> snapshots.ifPresent("neck1", bone -> bone.setRotX(turn))));
+            herd.add(
+                    new Animal(
+                            model,
+                            meshes,
+                            bones,
+                            snapshots -> snapshots.ifPresent("neck1", bone -> bone.setRotX(turn))));
         }
         List<List<Vertex>> wanted = herd.stream().map(Animal::body).toList();
         assertNotEquals(wanted.get(1), wanted.get(2));
@@ -565,7 +581,9 @@ class MaskedPassTest {
                 all.subList(0, VERTICES_PER_CUBE),
                 withHole.subList(0, VERTICES_PER_CUBE),
                 "the box with the hole");
-        assertTrue(withHole.size() > solid && withHole.size() < all.size(), "the other boxes are solid");
+        assertTrue(
+                withHole.size() > solid && withHole.size() < all.size(),
+                "the other boxes are solid");
 
         int[] nothing = new int[SKIN * SKIN];
         animal.solid = animal.bones.solidSides(Occupancy.ofClear(nothing, SKIN, SKIN));
@@ -735,6 +753,65 @@ class MaskedPassTest {
         assertEquals(1, most.get());
     }
 
+    /** A test draws an animal at once, so its draw needs the body before the submit is over. */
+    @Test
+    void aSecondStartKeepsTheFirstWork() {
+        AtomicInteger poses = new AtomicInteger();
+        Animal animal =
+                new Animal(
+                        this.chain,
+                        bones -> {
+                            float turn = poses.incrementAndGet();
+                            bones.ifPresent("neck", bone -> bone.setRotX(turn));
+                        });
+        animal.drawn = new DrawnSkin();
+        Waiting body = animal.submitPosed(null);
+        PosedBody posed = animal.posed;
+        assertFalse(posed.isStarted());
+        List<Vertex> drawn = body.draw();
+        assertTrue(posed.isStarted(), "the draw started the work");
+
+        animal.startPosed();
+
+        assertEquals(1, poses.get());
+        assertEquals(drawn, body.draw());
+        FrameCount.next();
+        assertEquals(1, poses.get());
+    }
+
+    /** As when a layer of the renderer draws the same animal again, somewhere else. */
+    @Test
+    void anInnerSubmitLeavesTheOuterBody() {
+        PosedBody.Submitted submitted = new PosedBody.Submitted();
+        Animal outer = new Animal(this.chain, MaskedPassTest::turned);
+        Animal inner = new Animal(this.chain, _ -> {});
+
+        PosedBody aroundOuter = submitted.begin();
+        assertNull(aroundOuter);
+        outer.submitPosed(null);
+        submitted.use(outer.posed);
+
+        PosedBody aroundInner = submitted.begin();
+        assertNull(submitted.body(), "the inner submit makes a body of its own");
+        inner.submitPosed(null);
+        submitted.use(inner.posed);
+        submitted.end(aroundInner);
+
+        assertSame(outer.posed, submitted.body(), "the layers after it draw with the outer body");
+        assertTrue(inner.posed.isStarted());
+        assertFalse(outer.posed.isStarted(), "the outer layers can still change the render state");
+
+        // An animal with no model has no body.
+        submitted.end(submitted.begin());
+        assertSame(outer.posed, submitted.body());
+        assertFalse(outer.posed.isStarted());
+
+        submitted.end(aroundOuter);
+        assertNull(submitted.body());
+        assertTrue(outer.posed.isStarted());
+        FrameCount.next();
+    }
+
     @Test
     void aPoserThatFailsHidesItsAnimalForThisFrameOnly() {
         boolean[] fails = {true};
@@ -761,6 +838,322 @@ class MaskedPassTest {
         animal.startPosed();
         assertEquals(5 * VERTICES_PER_CUBE, body.draw().size());
         FrameCount.next();
+    }
+
+    // The life of a submitted body. A test that holds the runs picks the moment of each one.
+
+    /** Takes the runs in place of the threads of the game, as when all of them are busy. */
+    private static List<Runnable> holdRuns() {
+        List<Runnable> runs = new ArrayList<>();
+        PosedBody.executor = runs::add;
+        return runs;
+    }
+
+    /** Animals of one model, each with its own turn of the neck. Each pose is counted. */
+    private List<Animal> herdOf(int size, AtomicInteger poses) {
+        CubeMeshes meshes = new CubeMeshes();
+        DrawnBones bones = DrawnBones.of(this.chain, meshes);
+        List<Animal> herd = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            float turn = i / 100F;
+            herd.add(
+                    new Animal(
+                            this.chain,
+                            meshes,
+                            bones,
+                            snapshots -> {
+                                poses.incrementAndGet();
+                                snapshots.ifPresent("neck", bone -> bone.setRotX(turn));
+                            }));
+        }
+        return herd;
+    }
+
+    private static List<Waiting> submitAndStart(List<Animal> herd) {
+        List<Waiting> waiting = new ArrayList<>();
+        for (Animal animal : herd) {
+            waiting.add(animal.submitPosed(null));
+            animal.startPosed();
+        }
+        return waiting;
+    }
+
+    @Test
+    void aLateWorkerSkipsABodyThatWasGivenOutAgain() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        Animal animal = herdOf(1, poses).getFirst();
+        Waiting first = animal.submitPosed(null);
+        PosedBody body = animal.posed;
+        animal.startPosed();
+        first.draw();
+        assertEquals(1, runs.size(), "a draw sends the batch and then does the work itself");
+        // An animal that still knows the first submission of the body, which has the number 1.
+        DrawnSkin late = new DrawnSkin();
+        late.posesWith(body, 1);
+        FrameCount.next();
+
+        Waiting second = animal.submitPosed(null);
+        assertSame(body, animal.posed);
+        animal.startPosed();
+        runs.getFirst().run();
+        late.finishPose();
+        assertEquals(1, poses.get(), "only the first submission had the number of the late ones");
+
+        second.draw();
+        assertEquals(2, poses.get());
+    }
+
+    /** The executor is so late that the render thread did all the work for two frames. */
+    @Test
+    void aBatchWhoseRunIsLateIsNotFilledAgain() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herd = herdOf(6, poses);
+        for (int frame = 0; frame < 2; frame++) {
+            submitAndStart(herd).forEach(Waiting::draw);
+            FrameCount.next();
+        }
+        submitAndStart(herd);
+        assertEquals(3, runs.size());
+        assertNotSame(runs.get(0), runs.get(1));
+        assertNotSame(runs.get(0), runs.get(2));
+        assertNotSame(runs.get(1), runs.get(2));
+
+        runs.get(0).run();
+        runs.get(1).run();
+        assertEquals(12, poses.get(), "a late run has nothing to do");
+        runs.get(2).run();
+        assertEquals(18, poses.get(), "the run of this frame does all of it");
+        FrameCount.next();
+
+        submitAndStart(herd);
+        assertTrue(runs.subList(0, 3).contains(runs.get(3)), "a batch whose run is over");
+    }
+
+    @Test
+    void aBodyThatTheDrawTookIsNotRunTwice() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herd = herdOf(6, poses);
+        List<Waiting> waiting = submitAndStart(herd);
+        List<Vertex> drawn = waiting.get(3).draw();
+        assertEquals(1, poses.get());
+
+        runs.getFirst().run();
+
+        assertEquals(6, poses.get(), "the run does the five others");
+        assertEquals(drawn, waiting.get(3).draw());
+        waiting.forEach(Waiting::draw);
+        assertEquals(6, poses.get(), "and the draws do none again");
+    }
+
+    /**
+     * The thread goes on only when the draw waits for it, so the test needs no sleep. An interrupt
+     * does not end the wait, and is not lost.
+     */
+    @Test
+    @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aDrawWaitsForTheThreadThatHasItsBody() throws InterruptedException {
+        List<Runnable> runs = holdRuns();
+        Thread render = Thread.currentThread();
+        CountDownLatch taken = new CountDownLatch(1);
+        AtomicBoolean isDrawn = new AtomicBoolean();
+        Animal animal =
+                new Animal(
+                        this.chain,
+                        bones -> {
+                            taken.countDown();
+                            awaitWaiting(render, isDrawn);
+                            render.interrupt();
+                            awaitWaiting(render, isDrawn);
+                            turned(bones);
+                        });
+        List<Animal> herd = new ArrayList<>(List.of(animal));
+        herd.addAll(herdOf(5, new AtomicInteger()));
+        Waiting body = submitAndStart(herd).getFirst();
+        Util.backgroundExecutor().execute(runs.getFirst());
+        taken.await();
+
+        List<Vertex> drawn = body.draw();
+        isDrawn.set(true);
+
+        assertEquals(new Animal(this.chain, MaskedPassTest::turned).body(), drawn);
+        assertTrue(Thread.interrupted());
+    }
+
+    /** Returns when a thread waits for a body, or when its draw did not wait and is over. */
+    private static void awaitWaiting(Thread render, AtomicBoolean isDrawn) {
+        while (!isDrawn.get()
+                && (render.isInterrupted()
+                        || !(LockSupport.getBlocker(render) instanceof PosedBody))) {
+            Thread.onSpinWait();
+        }
+    }
+
+    @Test
+    void aPartBatchEndsWithTheFrame() {
+        List<Runnable> runs = holdRuns();
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herd = herdOf(8, poses);
+        submitAndStart(herd);
+        assertEquals(1, runs.size(), "two of the eight wait for more");
+        Animal idle = herdOf(1, poses).getFirst();
+        idle.submitPosed(null);
+        PosedBody neverStarted = idle.posed;
+        idle.posed = null;
+
+        FrameCount.next();
+        assertEquals(8, poses.get(), "all but the one that nothing started");
+        assertEquals(2, runs.size());
+        idle.submitPosed(null);
+        assertSame(neverStarted, idle.posed, "it serves the next frame too");
+
+        idle.startPosed();
+        FrameCount.next();
+        assertEquals(9, poses.get(), "nothing of the frame before is left");
+        runs.forEach(Runnable::run);
+        assertEquals(9, poses.get());
+    }
+
+    /** With an error the game stops. The frame has to end before that, and not wait for ever. */
+    @Test
+    @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aPoserThatThrowsStillEndsTheFrame() {
+        List<Runnable> runs = holdRuns();
+        AtomicBoolean fails = new AtomicBoolean();
+        Consumer<BoneSnapshots> fault =
+                _ -> {
+                    if (fails.get()) {
+                        throw new IllegalStateException("a fault in a clip");
+                    }
+                };
+        Consumer<BoneSnapshots> error =
+                _ -> {
+                    if (fails.get()) {
+                        throw new AssertionError("an error in a clip");
+                    }
+                };
+        List<Animal> herd = new ArrayList<>();
+        herd.add(new Animal(this.chain, fault));
+        herd.add(new Animal(this.chain, error));
+        herd.addAll(herdOf(4, new AtomicInteger()));
+        assertAllAreDrawn(submitAndStart(herd));
+        FrameCount.next();
+
+        fails.set(true);
+        List<Waiting> waiting = submitAndStart(herd);
+        BakerRig.linesOf(() -> assertThrows(AssertionError.class, runs.getLast()::run));
+        assertEquals(List.of(), waiting.get(0).draw());
+        assertEquals(List.of(), waiting.get(1).draw());
+        assertAllAreDrawn(waiting.subList(2, 6));
+        FrameCount.next();
+
+        fails.set(false);
+        assertAllAreDrawn(submitAndStart(herd));
+    }
+
+    private static void assertAllAreDrawn(List<Waiting> herd) {
+        for (Waiting body : herd) {
+            assertEquals(5 * VERTICES_PER_CUBE, body.draw().size());
+        }
+    }
+
+    /**
+     * Both lie in one batch: the draw does the second one, and the run then does the first. One
+     * poser serves both, so only the pass tells it which animal it is. The first animal leaves out
+     * its hidden sides, and the second one gets the same body later and shows all of its own.
+     */
+    @Test
+    void twoAnimalsOfOneModelKeepTheirOwnInputs() {
+        List<Runnable> runs = holdRuns();
+        DrawnBones bones = new Animal(this.chain, _ -> {}).bones;
+        BitSet solid = bones.solidSides(clearTexels(-1));
+        Inputs one = new Inputs(passAt(3, 0.5F), solid, LIGHT, OVERLAY, COLOUR);
+        Inputs other =
+                new Inputs(passAt(-7, 0), null, 0x00700030, OverlayTexture.NO_OVERLAY, 0xFFABCDEF);
+        // The first body of a test can come when the one before it found no room for a block.
+        one.bytesOf(one.submit(bones));
+        FrameCount.next();
+        PosedBody shared = one.submit(bones);
+        byte[] oneAlone = one.bytesOf(shared);
+        FrameCount.next();
+        assertSame(shared, other.submit(bones));
+        byte[] otherAlone = other.bytesOf(shared);
+        FrameCount.next();
+        int whole = 5 * VERTICES_PER_CUBE * EntityVertices.BYTES;
+        assertTrue(oneAlone.length < whole, oneAlone.length + " of " + whole);
+        assertEquals(whole, otherAlone.length);
+
+        PosedBody first = one.submit(bones);
+        PosedBody second = other.submit(bones);
+        assertArrayEquals(otherAlone, other.bytesOf(second));
+        runs.getLast().run();
+        assertArrayEquals(oneAlone, one.bytesOf(first));
+        assertArrayEquals(otherAlone, other.bytesOf(second));
+    }
+
+    /** The pass of an animal of the chain, with a turn of its neck in its render state. */
+    private RenderPassInfo<LivingEntityRenderState> passAt(float x, float turn) {
+        PoseStack place = new PoseStack();
+        place.translate(x, 64, -5);
+        var pass = passOf(this.chain, _ -> {}, place);
+        pass.renderState().xRot = turn;
+        return pass;
+    }
+
+    private static void turnNeck(
+            RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
+        bones.ifPresent("neck", bone -> bone.setRotX(pass.renderState().xRot));
+    }
+
+    /** What an animal gives to its body. */
+    private record Inputs(
+            RenderPassInfo<LivingEntityRenderState> pass,
+            @Nullable BitSet solid,
+            int light,
+            int overlay,
+            int colour) {
+        private PosedBody submit(DrawnBones bones) {
+            PosedBody body =
+                    PosedBody.of(
+                            bones,
+                            this.pass,
+                            MaskedPassTest::turnNeck,
+                            null,
+                            this.light,
+                            this.overlay,
+                            this.colour);
+            if (this.solid != null) {
+                body.hideSides(this.solid);
+            }
+            body.start();
+            return body;
+        }
+
+        private byte[] bytesOf(PosedBody body) {
+            return MaskedPassTest.bytesOf(
+                    buffer -> body.draw(null, buffer, this.light, this.overlay, this.colour));
+        }
+    }
+
+    @Test
+    void aSecondHerdInOneFrameGrowsTheStorage() {
+        AtomicInteger poses = new AtomicInteger();
+        List<Animal> herds = herdOf(200, poses);
+        List<List<Vertex>> wanted = herds.stream().map(Animal::body).toList();
+        assertNotEquals(wanted.get(99), wanted.get(199));
+        poses.set(0);
+        int all = 0;
+        for (int size : new int[] {100, 100, 200, 100, 200}) {
+            List<Waiting> waiting = submitAndStart(herds.subList(0, size));
+            for (int i = 0; i < size; i++) {
+                assertEquals(wanted.get(i), waiting.get(i).draw(), "animal " + i + " of " + size);
+            }
+            FrameCount.next();
+            all += size;
+            assertEquals(all, poses.get());
+        }
     }
 
     private static void bendAll(BakedGeoModel model, BoneSnapshots bones) {
@@ -859,7 +1252,7 @@ class MaskedPassTest {
 
     /** One animal in one frame. It draws nothing on a screen. */
     private static final class Animal {
-        private final RenderPassInfo<GeoRenderState.Impl> pass;
+        private final RenderPassInfo<LivingEntityRenderState> pass;
         private final CubeMeshes meshes;
         private final DrawnBones bones;
         private final Consumer<BoneSnapshots> pose;
@@ -879,13 +1272,7 @@ class MaskedPassTest {
             this.meshes = meshes;
             this.bones = bones == null ? DrawnBones.of(model, meshes) : bones;
             this.pose = pose;
-            this.pass =
-                    RenderPassInfo.create(
-                            new BareRenderer(model, pose),
-                            new GeoRenderState.Impl(),
-                            new PoseStack(),
-                            new CameraRenderState(),
-                            true);
+            this.pass = passOf(model, pose, new PoseStack());
         }
 
         /**
@@ -908,8 +1295,8 @@ class MaskedPassTest {
                     this.posed =
                             PosedBody.of(
                                     this.bones,
-                                    this.pass.poseStack().last(),
-                                    this.pose,
+                                    this.pass,
+                                    (_, snapshots) -> this.pose.accept(snapshots),
                                     this.drawn,
                                     LIGHT,
                                     OVERLAY,
@@ -1091,9 +1478,31 @@ class MaskedPassTest {
         }
     }
 
+    /**
+     * Makes the pass of an animal that draws nothing on a screen.
+     *
+     * @param pose poses its bones when GeckoLib walks them
+     * @param place where it stands
+     */
+    static RenderPassInfo<LivingEntityRenderState> passOf(
+            BakedGeoModel model, Consumer<BoneSnapshots> pose, PoseStack place) {
+        return RenderPassInfo.create(
+                new BareRenderer(model, pose), new State(), place, new CameraRenderState(), true);
+    }
+
+    /** The render state of an animal. In the game GeckoLib adds the data to vanilla's class. */
+    private static final class State extends LivingEntityRenderState {
+        private final Map<DataTicket<?>, Object> data = new IdentityHashMap<>();
+
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return this.data;
+        }
+    }
+
     /** A renderer that only gives the model and the pose. */
     private static final class BareRenderer
-            implements GeoRenderer<GeoAnimatable, Void, GeoRenderState.Impl> {
+            implements GeoRenderer<GeoAnimatable, Void, LivingEntityRenderState> {
         private final GeoModel<GeoAnimatable> model;
         private final Consumer<BoneSnapshots> pose;
 
@@ -1130,14 +1539,14 @@ class MaskedPassTest {
 
         @Override
         public void adjustModelBonesForRender(
-                RenderPassInfo<GeoRenderState.Impl> renderPassInfo, BoneSnapshots snapshots) {
+                RenderPassInfo<LivingEntityRenderState> renderPassInfo, BoneSnapshots snapshots) {
             this.pose.accept(snapshots);
         }
 
         @Override
-        public GeoRenderState.Impl createRenderState(
+        public LivingEntityRenderState createRenderState(
                 GeoAnimatable animatable, @Nullable Void relatedObject) {
-            return new GeoRenderState.Impl();
+            return new State();
         }
 
         @Override
@@ -1147,12 +1556,12 @@ class MaskedPassTest {
         public void fireCompileRenderStateEvent(
                 GeoAnimatable animatable,
                 @Nullable Void relatedObject,
-                GeoRenderState.Impl renderState,
+                LivingEntityRenderState renderState,
                 float partialTick) {}
 
         @Override
         public boolean firePreRenderEvent(
-                RenderPassInfo<GeoRenderState.Impl> renderPassInfo,
+                RenderPassInfo<LivingEntityRenderState> renderPassInfo,
                 SubmitNodeCollector renderTasks) {
             return true;
         }

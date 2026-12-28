@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alosingeggliesstillforgood",
+  "function": "projectnublar:alosingeggliesstillforgood",
+  "max_ticks": 1400,
+  "structure": "projectnublar:herd_arena"
+}

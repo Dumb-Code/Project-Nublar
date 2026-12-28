@@ -53,6 +53,8 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
         animal.scale = 1;
         animal.genome = new DinoData();
         set(Dinosaur.class, animal, "drawnHandScale", 1.0F);
+        set(Dinosaur.class, animal, "drawnBodyHeight", 1.0F);
+        set(Dinosaur.class, animal, "drawnReach", 1.0F);
         animal.useAnimator(new DinoAnimator(animal));
         set(Entity.class, animal, "entityData", animal.states());
         set(Entity.class, animal, "random", RandomSource.create(5));
@@ -103,6 +105,8 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
                 put(values, state, false);
             }
             put(values, HERD_TRAVELS, false);
+            put(values, SIZE_RATIO, 1.0F);
+            put(values, ACTION_VARIANT, (byte) 0);
             Constructor<SynchedEntityData> constructor =
                     SynchedEntityData.class.getDeclaredConstructor(
                             SyncedDataHolder.class, items.getType());

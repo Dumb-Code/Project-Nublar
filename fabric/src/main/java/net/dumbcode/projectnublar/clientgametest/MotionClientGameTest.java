@@ -16,9 +16,10 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove.Trigger;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
-import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
@@ -41,7 +42,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * How dinosaurs move (F2.1): four pictures of each move, for a person's eye. Each move runs in the
@@ -82,7 +82,6 @@ public final class MotionClientGameTest implements FabricClientGameTest {
 
     private static final BlockPos FEEDER = new BlockPos(60, GROUND_Y, 12);
     private static final double FEEDER_SIDE = FEEDER.getX() + 1;
-    private static final int MEAL_TICKS = 1_200;
     private static final int REVERSE_TICKS = 80;
     private static final int REVERSE_GAP_TICKS = 20;
 
@@ -271,12 +270,11 @@ public final class MotionClientGameTest implements FabricClientGameTest {
                         WEST);
         scene.runOnServer(
                 id,
-                animal -> {
-                    makeHungry(animal);
-                    BrainUtil.setMemory(
-                            animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(), FEEDER);
-                });
-        scene.waitForClient(id, MotionClientGameTest::isReversing, MEAL_TICKS, "it backs");
+                animal ->
+                        require(
+                                ReverseMove.tryStart(animal, Trigger.TIGHT_TURN, FEEDER),
+                                "The reverse does not start"));
+        scene.waitForClient(id, MotionClientGameTest::isReversing, REVERSE_TICKS, "it backs");
         double start = scene.onClient(id, Dinosaur::getX);
         float yaw = scene.onClient(id, animal -> animal.yBodyRot);
         scene.capture("f21_reverse_0", id);

@@ -72,6 +72,8 @@ import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.CreativeTabInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -81,6 +83,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -480,6 +483,32 @@ public final class IncubatorGameTests {
                         new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get()),
                         new ItemStack(Items.OAK_LEAVES),
                         new ItemStack(Items.EGG)));
+    }
+
+    /** The unincubated egg of each species in the Eggs tab lies on the bed with its mark. */
+    public static void anEggFromTheTabGoesOnTheBed(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var tab = CreativeTabInit.EGG_TAB.get();
+        tab.buildContents(
+                new CreativeModeTab.ItemDisplayParameters(
+                        level.enabledFeatures(), false, level.registryAccess()));
+        var incubator = place(helper, MASTER);
+        int placed = 0;
+        for (ItemStack egg : List.copyOf(tab.getDisplayItems())) {
+            if (!egg.is(ItemInit.UNINCUBATED_EGG.get())) {
+                continue;
+            }
+            putEgg(helper, incubator, egg, MID_PX, MID_PY);
+            ItemStack onBed = incubator.getItem(0);
+            helper.assertTrue(ItemStack.matches(onBed, egg), egg + " became " + onBed);
+            helper.assertTrue(
+                    onBed.getOrDefault(DataComponentInit.SURE_HATCH.get(), false),
+                    "no mark on " + onBed);
+            incubator.removeItem(0, 1);
+            placed++;
+        }
+        helper.assertValueEqual(placed, 6, "unincubated eggs of the tab");
+        helper.succeed();
     }
 
     private static void assertNotPlaced(GameTestHelper helper, List<ItemStack> stacks) {

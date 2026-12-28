@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
@@ -40,7 +41,6 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
-import net.dumbcode.projectnublar.entity.DeathMessageHandler;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
@@ -68,6 +68,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -148,6 +149,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDispl
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoOneShots;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.tslat.smartbrainlib.api.core.behaviour.base.FirstApplicableBehaviour;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetRandomWalkTarget;
@@ -208,12 +210,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final int DEATH_TICKS_WITHOUT_CLIP = 20;
     /** The ticks in which an animal gets up when its model has no clip for it, or one with no length. */
     private static final int GET_UP_TICKS_WITHOUT_CLIP = 69;
+    /** The ticks in which an animal lies down when its model has no clip for it, or no length. */
+    private static final int LIE_DOWN_TICKS_WITHOUT_CLIP = 69;
     /**
      * What a death takes longer than its clip, in ticks. The clip starts after its blend. A client is up to 3 ticks
      * behind: it hears of the death late, starts the clip on the next frame, and loses the last tick to the carcass.
      * The clip holds its last frame, so a tick too many does not show.
      */
-    private static final int DEATH_CLIP_LEAD_TICKS = DinoAnimator.MAIN_TRANSITION_TICKS + 3;
+    private static final int DEATH_CLIP_LEAD_TICKS = AnimationChoice.DEAD.entryTicks() + 3;
     /** Vanilla's share of a block's volume in the sound of a step on it ({@code Entity.playStepSound}). */
     private static final float VANILLA_STEP_VOLUME = 0.15F;
     /** A voice or a step is up to this share louder or quieter, and a step up to this share higher or lower. */
@@ -266,8 +270,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
-    // order they are defined here, from DINO_DATA down to REVERSING, and the server and every client
-    // must give each value the same number. Do not move or reorder them; add a new value only after the last one.
+    // order they are defined here, from DINO_DATA down to ACTION_VARIANT, and the server and every
+    // client must give each value the same number. Do not move or reorder them; add a new value only
+    // after the last one.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
 
     public static EntityDataAccessor<Optional<UUID>> DINO_FAMILY_UUID = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.OPTIONAL_UUID);
@@ -307,6 +312,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final String HUNGER_BAR_KEY = "hunger_bar";
     private static final String THIRST_BAR_KEY = "thirst_bar";
     private static final String STAMINA_BAR_KEY = "stamina_bar";
+    /** Save keys of the hunger and the thirst maximum of the time of the save. */
+    private static final String HUNGER_MAX_KEY = "hunger_max";
+    private static final String THIRST_MAX_KEY = "thirst_max";
+    /** The maximum of both bars in a save without its key: 100 for all species before the key. */
+    private static final float OLD_BAR_MAXIMUM = 100F;
     /**
      * Save key of {@link #cachedDayTime}, the world day of the animal's last new-day check, so a
      * load runs a new day only when a dawn passed since the save. Written always. An animal loaded
@@ -406,6 +416,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Boolean> REVERSING =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
+     * Which clip the last meal or drink plays: its candidate index in {@link AnimationChoice} plus
+     * 1, or 0 when the server picked none. {@code ActionClips.start} writes it before the state
+     * goes on.
+     */
+    public static final EntityDataAccessor<Byte> ACTION_VARIANT =
+            SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
+    /**
      * The {@code MOVEMENT_SPEED} attribute of a dinosaur before its first stats, and the adult's value for a species
      * with no walk speed in its file. The ground speed is 0.138 x modifier^2 blocks per tick at this value.
      */
@@ -461,6 +478,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final YoungGuard youngGuard = new YoungGuard();
     /** Server: the newcomers of its herd at which this animal still has to look (D732). It is not saved. */
     private final NewcomerLook newcomerLook = new NewcomerLook();
+    /** Server: how long this animal stays where it is before its next stroll ({@link #linger}). It is not saved. */
+    private final Linger linger = new Linger();
     /** Server: the other young animal at whose side this one walks and lies down ({@link #companion}). */
     private final Companion companion = new Companion(this);
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
@@ -488,6 +507,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private @Nullable DrawnSkin drawnSkin;
     /** Client: {@link #handScale()} of the last frame as an object ({@link #drawnHandScale}). Not saved. */
     private Float drawnHandScale = 1.0F;
+    /** Client: the height of {@link #bodyBox()} as an object ({@link #drawnBodyHeight}). Not saved. */
+    private Float drawnBodyHeight = 1.0F;
+    /** Client: the reach of the drawn body as an object ({@link #drawnReach}). Not saved. */
+    private Float drawnReach = 1.0F;
     /**
      * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
      * from {@code apply}, on a client from the synced genome. Gene readers take it from here
@@ -635,6 +658,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.animator.restartChangedClips();
     }
 
+    /**
+     * Client: plays one clip on this animal in place of every other one, or ends that
+     * ({@link DinoAnimator#preview}).
+     *
+     * @param clip  the name of a clip of the model that this animal draws, or null for none
+     * @param ticks for how many client ticks it plays; 0 for none
+     */
+    public void previewClip(@Nullable String clip, int ticks) {
+        this.animator.preview(clip, ticks);
+    }
+
     // DEATH
 
     /**
@@ -679,6 +713,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     int getUpTicks() {
         int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.GET_UP);
         return clipTicks > 0 ? clipTicks : GET_UP_TICKS_WITHOUT_CLIP;
+    }
+
+    /**
+     * The ticks in which this animal lies down: the blend into the clip that its model has for it
+     * and the whole clip, or a fixed time.
+     */
+    int lieDownTicks() {
+        int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.SIT);
+        return clipTicks > 0
+                ? AnimationChoice.blendTicks(null, AnimationChoice.SIT) + clipTicks
+                : LIE_DOWN_TICKS_WITHOUT_CLIP;
     }
 
     /** Returns this animal's brain. SmartBrainLib builds it for this animal, so it runs behaviours for a dinosaur. */
@@ -734,8 +779,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         double dz = this.getZ() - this.zo;
         return RunGait.running(false, Math.sqrt(dx * dx + dz * dz), this.getAttributeBaseValue(Attributes.MOVEMENT_SPEED));
     }
+
+    /** Whether the body stood in the last tick: it moved less than a client shows as a walk. The server's only. */
+    public boolean stoodInLastTick() {
+        return this.getKnownSpeed().horizontalDistance() < MovementGait.MOVING_SPEED;
+    }
+
     public boolean isFlinching(){
         return this.entityData.get(IS_FLINCHING_STATE);
+    }
+
+    /** Whether a hit, a startle, a call or a watch plays now, which a client shows in place of a drink or a meal. */
+    public boolean isInterrupted() {
+        return this.isFlinching() || this.oneShot() != OneShotAction.NONE;
     }
 
     /**
@@ -998,6 +1054,27 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.drawnHandScale = scale;
         }
         return this.drawnHandScale;
+    }
+
+    /** Client: returns the height of {@link #bodyBox()} as {@link #drawnHandScale()} returns the scale. */
+    public Float drawnBodyHeight() {
+        float height = this.bodyBox().height();
+        if (this.drawnBodyHeight != height) {
+            this.drawnBodyHeight = height;
+        }
+        return this.drawnBodyHeight;
+    }
+
+    /**
+     * Client: returns the reach of the drawn body as {@link #drawnHandScale()} returns the scale.
+     *
+     * @param reach how far the body reaches from the position of this animal now, in blocks
+     */
+    public Float drawnReach(float reach) {
+        if (this.drawnReach != reach) {
+            this.drawnReach = reach;
+        }
+        return this.drawnReach;
     }
 
     /** The scale by hand with {@link #SCALE_MODE} true: the render offset times what the attribute does not hold. */
@@ -1285,8 +1362,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * or later: a carcass does not grow.
      * Any animal's hunger, thirst and stamina that its data did not hold start full
      * ({@link #fillNeedBars}), unless a hatch set them ({@link #setStartingNeeds}):
-     * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
-     * first new day. Last, the days without food and water that the loaded data held become the
+     * {@code /summon} loads an animal with no saved bars.
+     * Last, the days without food and water that the loaded data held become the
      * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
      * them, and an animal with a thirst bar below its maximum is thirsty again
      * ({@link #restoreThirstyFlag}), one that wants food is hungry again, and one with little
@@ -2033,6 +2110,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(URGENT_NEED, UrgentNeed.NONE.id());
         builder.define(ACTIVITY, DinoActivity.IDLE.id());
         builder.define(REVERSING, false);
+        builder.define(ACTION_VARIANT, (byte) 0);
     }
 
     @Override
@@ -2054,7 +2132,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         output.storeNullable(HIDDEN_COLOURS_KEY, HiddenColours.CODEC,
                 this.hiddenColours.isEmpty() ? null : this.hiddenColours);
         output.putFloat(HUNGER_BAR_KEY, this.needs.getHunger());
+        output.putFloat(HUNGER_MAX_KEY, DinoNeedsUtils.getMaxHunger(this));
         output.putFloat(THIRST_BAR_KEY, this.needs.getThirst());
+        output.putFloat(THIRST_MAX_KEY, DinoNeedsUtils.getMaxThirst(this));
         output.putFloat(STAMINA_BAR_KEY, this.needs.getStamina());
         output.putInt(DAY_COUNT_KEY, this.cachedDayTime);
         output.store(HUNGER_TIMES_KEY, NEED_TIMES_CODEC, this.hungerSchedule);
@@ -2107,8 +2187,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.hungerFromSave = input.read(HUNGER_BAR_KEY, Codec.FLOAT).isPresent();
         this.thirstFromSave = input.read(THIRST_BAR_KEY, Codec.FLOAT).isPresent();
         this.staminaFromSave = input.read(STAMINA_BAR_KEY, Codec.FLOAT).isPresent();
-        this.needs.setHunger(input.getFloatOr(HUNGER_BAR_KEY, 0F));
-        this.needs.setThirst(input.getFloatOr(THIRST_BAR_KEY, 0F));
+        this.readNeedBars(input);
         this.needs.setStamina(input.getFloatOr(STAMINA_BAR_KEY, 0F));
         // One new day runs at the first tick if the world day differs, however many dawns passed.
         this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, 0);
@@ -2155,6 +2234,34 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (!this.level().isClientSide()) {
             GrowthPass.firstSize(this);
         }
+    }
+
+    /**
+     * Reads the hunger and the thirst bar. The maxima of the species come first, so a save before
+     * the first tick holds each bar with its own maximum.
+     */
+    private void readNeedBars(ValueInput input) {
+        if (!this.level().isClientSide()) {
+            DinoNeedsUtils.applyNeedMaxima(this, this.getSpeciesData());
+        }
+        this.needs.setHunger(loadedBar(input, HUNGER_BAR_KEY, HUNGER_MAX_KEY,
+                DinoNeedsUtils.getMaxHunger(this)));
+        this.needs.setThirst(loadedBar(input, THIRST_BAR_KEY, THIRST_MAX_KEY,
+                DinoNeedsUtils.getMaxThirst(this)));
+    }
+
+    /**
+     * The saved bar for the maximum of now: the animal keeps its share of the bar when its species
+     * got another maximum ({@link DinoNeedsUtils#keepShare}). Data with no maximum, as an old save
+     * or that of {@code /summon}, counts as one of {@link #OLD_BAR_MAXIMUM}. With no bar the
+     * animal is full.
+     */
+    private static float loadedBar(ValueInput input, String barKey, String maximumKey,
+                                   float maximum) {
+        float savedMaximum = input.getFloatOr(maximumKey, OLD_BAR_MAXIMUM);
+        return input.read(barKey, Codec.FLOAT)
+                .map(bar -> DinoNeedsUtils.keepShare(bar, savedMaximum, maximum))
+                .orElse(maximum);
     }
 
     /** Whether the loaded data holds the maximum health attribute, which vanilla's load has applied by now. */
@@ -2284,7 +2391,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         GrowthPass.run(this);
         // A save before the first tick keeps the saved health, so it must be right by now.
         this.setHealth(this.getMaxHealth());
-        this.setStartingNeeds(100.0F, 100.0F, DinoNeedsUtils.getMaxStamina(this));
+        this.setStartingNeeds(DinoNeedsUtils.getMaxHunger(this), DinoNeedsUtils.getMaxThirst(this),
+                DinoNeedsUtils.getMaxStamina(this));
     }
 
     void beginEggClimb(long start, float yaw) {
@@ -2354,8 +2462,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * server tick keeps them; without this call it fills the bars that its data did not hold
      * ({@link #fillNeedBars}). Call it before that tick.
      *
-     * @param hunger  the hunger bar
-     * @param thirst  the thirst bar
+     * @param hunger  the hunger bar, at most the maximum of the animal
+     *                ({@link DinoNeedsUtils#getMaxHunger})
+     * @param thirst  the thirst bar, at most the maximum of the animal
+     *                ({@link DinoNeedsUtils#getMaxThirst})
      * @param stamina the stamina bar, at most the stamina maximum that the genome gives
      *                ({@link DinoNeedsUtils#getMaxStamina}); the first tick does not always cut it
      */
@@ -2580,6 +2690,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Returns the newcomer of its herd at which this animal looks in this tick, or null for none. The server's only. */
     public @Nullable Dinosaur newcomerToLookAt() {
         return this.newcomerLook.current(this, this.level().getGameTime());
+    }
+
+    /** Returns what holds the next stroll of this animal while it has no herd. The server's only. */
+    public Linger linger() {
+        return this.linger;
     }
 
     /** Returns the companion of this animal while it is young, and what it does beside it. The server's only. */
@@ -2950,7 +3065,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 new SeekBank<>(),
                 // Also while the animal lies awake: a newcomer of the herd gets a look (D732).
                 new DinosaurLookAtTarget<>().stopIf(dinosaur -> !NewcomerLook.mayLook(dinosaur)),
-                new ChaseWalk().stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
+                // It does not start in a drink or a meal, whatever else the animal wants to walk to.
+                new ChaseWalk().startCondition(dinosaur -> !dinosaur.isDrinking() && !dinosaur.isEating())
+                        .stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isEating() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
                 // D36: on a journey an animal leaves the line only for a need that is critical (HerdNeeds.mayLeaveFor).
                 new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkToWater),
@@ -2983,6 +3100,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD) && !dinosaur.companion.goesToRestFirst();
     }
 
+    /** Whether a meal at food in reach may start: an animal that is down gets up first. */
+    private static boolean mayStartMeal(Dinosaur dinosaur) {
+        return mayWalkToFood(dinosaur) && !HerdNeeds.isDown(dinosaur);
+    }
+
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         return List.of(
@@ -2991,15 +3113,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new ClimbOutOfWater<>().startCondition(dinosaur -> !HerdLeading.swimsWithHerd(dinosaur)).stopIf(HerdLeading::swimsWithHerd),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
                         // D36: on a journey an animal stops to drink or eat only for that need, when it is critical (HerdNeeds.mayLeaveFor).
-                        new Drink<>(100).startCondition(Dinosaur::mayDrink)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"drink",true))
-                                .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"drink",false)),
-                        new EatFromMeatFeeder<>(20).startCondition(Dinosaur::mayEat)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
-                                .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
-                        new Eat<>(69).startCondition(Dinosaur::mayEat)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
-                                .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
+                        // It sets its own pose: the animal stands still for a moment first. One that is down gets up before,
+                        // and a tired swimmer goes to its bank before.
+                        new Drink<>().startCondition(dinosaur -> !dinosaur.seeksBank() && mayDrink(dinosaur) && !HerdNeeds.isDown(dinosaur))
+                                .stopIf(Dinosaur::seeksBank),
+                        // The two meals set their own pose too.
+                        new EatFromMeatFeeder<>().startCondition(Dinosaur::mayStartMeal),
+                        new Eat<>().startCondition(Dinosaur::mayStartMeal),
                         // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.
@@ -3007,7 +3127,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur)),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
-                        new Rest<>(69).startCondition(HerdNeeds::mayRest)
+                        new Rest<Dinosaur>(Dinosaur::lieDownTicks)
+                                .startCondition(HerdNeeds::mayRest)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true))
                                 // Both flags: a rest that stops before it switches sit -> rest left "sit" on (fix P10).
                                 .whenStopping(dinosaur -> {
@@ -3035,7 +3156,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
                         .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup() && dinosaur.youngGuard().mayStroll()
-                                && !dinosaur.companion.walksToRest())
+                                && !dinosaur.companion.walksToRest()
+                                // Last: the pause between two strolls counts from the first tick in which all else allows one.
+                                && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
     }
 
@@ -3434,6 +3557,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.entityData.get(IS_DRINKING_STATE);
     }
     public boolean isEating() {return this.entityData.get(IS_EATING_STATE);}
+
+    /**
+     * Returns the clip that the server picked for the last meal or drink, as its candidate index in
+     * {@link AnimationChoice}, or -1 when it picked none ({@link #ACTION_VARIANT}).
+     */
+    public int actionVariant() {
+        return this.entityData.get(ACTION_VARIANT) - 1;
+    }
+
     public boolean isSitting() {return this.entityData.get(IS_SITTING_STATE);}
     public boolean isRising() {
         return this.entityData.get(IS_RISING_STATE);
@@ -3705,10 +3837,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     // The dying animal stays in the world for its death clip (tickDeath), so it leaves the group here at once.
-    // The death message is sent here on both loaders (1.20.1 sent it from a Forge LivingDeathEvent listener).
+    // Vanilla sends the death message, to the owner only and under the game rule show_death_messages.
     @Override
     public void die(DamageSource source) {
-        DeathMessageHandler.onLivingDeath(this, source);
         GroupManager.leave(this);
         this.withdrawPathRequest();
         if (!this.dead) {
@@ -3765,6 +3896,43 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public boolean canBreed() {
         return NublarFeatures.breeding() && this.isAdult();
+    }
+
+    /**
+     * Server: gives an animal of a spawn egg of the mod a genome of its own, with the look and the
+     * sex that the egg holds now: an average adult, or a hatchling when the egg was used on an
+     * adult. Vanilla calls this after {@link #finalizeSpawn} and before it loads the entity data of
+     * the stack, so that data wins, except for {@code Age}: the birth stamp that the animal gets here
+     * decides its age ({@link GrowthPass#save}).
+     */
+    @Override
+    protected void applyImplicitComponents(DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        SpawnEggChoice choice = components.get(DataComponentInit.SPAWN_EGG.get());
+        if (choice != null) {
+            this.prepareSpawn(choice.genome(this.getType(), this.getSpeciesData()),
+                    this.isBaby() ? 0.0D : 1.0D);
+        }
+    }
+
+    /**
+     * Returns the spawn egg of this species and look. Vanilla takes any egg of the entity type, and
+     * a species can have two.
+     */
+    @Override
+    public @Nullable ItemStack getPickResult() {
+        return ItemInit.spawnEggOf(this.getType(), this.skinSet().id())
+                .map(ItemStack::new).orElse(null);
+    }
+
+    /**
+     * A spawn egg on an animal of its species gives a female hatchling, and a male one while the
+     * player sneaks. Vanilla makes the hatchling here and asks the egg item nothing.
+     */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+        return SpawnEggChoice.useWithSexOf(player, player.getItemInHand(hand),
+                () -> super.interact(player, hand, location));
     }
 
     @Override

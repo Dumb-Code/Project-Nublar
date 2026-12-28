@@ -80,8 +80,9 @@ import org.jspecify.annotations.Nullable;
  * <p>A far animal takes a new pose only in some of the frames, and does not sway ({@link FarPose}).
  *
  * <p>The bones are posed on other threads, after {@link #submit} ({@link PosedBody}). So all code that poses bones
- * ({@link #pose}) reads the data tickets and what the animal remembers of its pose, and nothing else: no entity, no
- * level, no field that the render thread changes. GeckoLib's own listeners for the place of a bone hear nothing.
+ * ({@link CodeBones#pose}) reads the data tickets and what the animal remembers of its pose, and nothing else: no
+ * entity, no level, no field that the render thread changes. GeckoLib's own listeners for the place of a bone hear
+ * nothing.
  */
 public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRenderState> {
     /** The animal is male (gender gene 2.0, as {@link Dinosaur#isMale()}); the Brachiosaurus crests read it. */
@@ -133,8 +134,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** The cubes of the bones that this renderer drew, as {@link CubeMesh} holds them. */
     private final CubeMeshes meshes = new CubeMeshes();
 
-    /** The animal that is submitted now, once its body is; else null. */
-    private @Nullable PosedBody posedBody;
+    /** The animal that is submitted now. */
+    private final PosedBody.Submitted submitted = new PosedBody.Submitted();
 
     /** Poses an animal from its clips, or as in its last pose while it is far away. */
     private final FarPose farPose = new FarPose(super::applyAnimationControllers);
@@ -214,10 +215,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         boolean leads = animatable.isGroupLeader();
         renderState.addGeckolibData(GROUP_LEADER, leads);
         if (leads) {
-            renderState.addGeckolibData(BODY_HEIGHT, animatable.bodyBox().height());
+            renderState.addGeckolibData(BODY_HEIGHT, animatable.drawnBodyHeight());
         }
-        renderState.addGeckolibData(REACH,
-                reach(animatable.modelBounds(), animatable.scaleFactor() * CULLING_MARGIN));
+        renderState.addGeckolibData(REACH, animatable.drawnReach(
+                reach(animatable.modelBounds(), animatable.scaleFactor() * CULLING_MARGIN)));
         addMaskedPasses(animatable, renderState);
         addPose(animatable, renderState);
     }
@@ -341,7 +342,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     /** The animal that is submitted now, with its bones in place; null when GeckoLib must pose it. */
     @Nullable PosedBody posedBody() {
-        return this.posedBody;
+        return this.submitted.body();
     }
 
     /** Draws the body once, with {@link CubeMesh} in place of GeckoLib's own slower way. */
@@ -352,16 +353,17 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             return;
         }
         CodeBones bones = bonesOf(pass.model());
-        if (this.posedBody == null && bones.drawn() != null) {
-            this.posedBody = PosedBody.of(bones.drawn(), pass.poseStack().last(),
-                    snapshots -> pose(pass, bones, snapshots), pass.getGeckolibData(FarPose.DRAWN),
+        PosedBody body = this.submitted.body();
+        if (body == null && bones.drawn() != null) {
+            body = PosedBody.of(bones.drawn(), pass, bones, pass.getGeckolibData(FarPose.DRAWN),
                     pass.packedLight(), pass.packedOverlay(), pass.renderColor());
+            this.submitted.use(body);
             BitSet solid = solidSides(pass, bones.drawn());
             if (solid != null) {
-                this.posedBody.hideSides(solid);
+                body.hideSides(solid);
             }
         }
-        MaskedPass.submit(pass, tasks, type, this.meshes, this.posedBody, null,
+        MaskedPass.submit(pass, tasks, type, this.meshes, body, null,
                 pass.packedLight(), pass.packedOverlay(), pass.renderColor());
     }
 
@@ -383,12 +385,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private static float reach(EntityDimensions bounds, float scale) {
         float half = bounds.width() / 2;
         return Mth.sqrt(2 * half * half + bounds.height() * bounds.height()) * scale;
-    }
-
-    /** Poses the bones of an animal: its clips, and then what code adds. Any thread: see the class. */
-    private void pose(RenderPassInfo<LivingEntityRenderState> pass, CodeBones bones, BoneSnapshots snapshots) {
-        this.farPose.pose(pass, bones.all(), snapshots);
-        adjust(pass, bones, snapshots);
     }
 
     /**
@@ -456,7 +452,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private CodeBones bonesOf(BakedGeoModel model) {
         CodeBones bones = this.bonesByModel.get(model);
         if (bones == null) {
-            bones = CodeBones.of(model, this.meshes);
+            bones = CodeBones.of(model, this.meshes, this.farPose);
             this.bonesByModel.put(model, bones);
         }
         return bones;
@@ -470,32 +466,41 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * The bones of one model, looked up once, because each animal needs them in each frame.
+     * The bones of one model, looked up once, because each animal needs them in each frame. It poses them too, for
+     * every animal of the model.
      *
      * @param drawn       the bones with their cubes, or null when the model has a bone with no plain cubes
      * @param all         every bone, in the order of the stored poses
      * @param maleCrest   the first bone of the male crest, or null
      * @param femaleCrest the first bone of the female crest, or null
      * @param throats     the bones that code turns
+     * @param farPose     poses them from the clips of an animal
      */
     private record CodeBones(@Nullable DrawnBones drawn, List<GeoBone> all, @Nullable GeoBone maleCrest,
-            @Nullable GeoBone femaleCrest, ThroatBones throats) {
-        private static CodeBones of(BakedGeoModel model, CubeMeshes meshes) {
+            @Nullable GeoBone femaleCrest, ThroatBones throats, FarPose farPose) implements PosedBody.Poser {
+        private static CodeBones of(BakedGeoModel model, CubeMeshes meshes, FarPose farPose) {
             Map<String, GeoBone> bones = model.boneLookup().get();
             return new CodeBones(DrawnBones.of(model, meshes), List.copyOf(bones.values()), bones.get(MALE_CREST),
-                    bones.get(FEMALE_CREST), ThroatBones.of(model));
+                    bones.get(FEMALE_CREST), ThroatBones.of(model), farPose);
+        }
+
+        /** Poses the bones of an animal: its clips, and then what code adds. Any thread: see the renderer. */
+        @Override
+        public void pose(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots snapshots) {
+            this.farPose.pose(pass, this.all, snapshots);
+            adjust(pass, this, snapshots);
         }
     }
 
     @Override
     public void submit(LivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         RenderCounts.count(FrameCount.now(), renderState.getGeckolibData(FarPose.DRAWN), RenderKeys.renderCounts());
-        super.submit(renderState, poseStack, submitNodeCollector, camera);
-        // The layers and the outline are done with the render state now.
-        PosedBody body = this.posedBody;
-        this.posedBody = null;
-        if (body != null) {
-            body.start();
+        PosedBody around = this.submitted.begin();
+        try {
+            super.submit(renderState, poseStack, submitNodeCollector, camera);
+        } finally {
+            // The layers and the outline are done with the render state now.
+            this.submitted.end(around);
         }
         // A crown would show where an animal is that this player cannot see.
         if (renderState.getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer) {

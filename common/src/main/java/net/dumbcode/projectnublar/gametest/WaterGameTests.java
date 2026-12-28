@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterProbe;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.MealRounds;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -1012,7 +1013,7 @@ public final class WaterGameTests {
                                 BrainUtil.hasMemory(
                                         animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get()),
                                 "no scan for water yet"))
-                // Else the scan after the first one finds the water again within the 3 ticks below.
+                // Else the scan after the first one finds the water again before it drinks.
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 NearestBlockGameTests.hasJustScanned(animal),
@@ -1021,14 +1022,18 @@ public final class WaterGameTests {
                     assertMode(helper, animal, Mode.WADE);
                     BrainUtil.clearMemory(animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
                     BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
-                    DinoNeedsUtils.setCurrentThirst(animal, 50);
+                    DinoNeedsUtils.setCurrentThirst(
+                            animal, DinoNeedsUtils.getMaxThirst(animal) / 2);
                     start[0] = animal.position();
                 })
                 .thenExecuteAfter(
-                        3, () -> helper.assertTrue(animal.isDrinking(), "it does not drink"))
+                        3 + MealRounds.SETTLE_TICKS,
+                        () -> helper.assertTrue(animal.isDrinking(), "it does not drink"))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                DinoNeedsUtils.getCurrentThirst(animal) > 99, "it is thirsty"))
+                                DinoNeedsUtils.getCurrentThirst(animal)
+                                        > 0.99F * DinoNeedsUtils.getMaxThirst(animal),
+                                "it is thirsty"))
                 .thenExecute(() -> {
                     double way = animal.position().distanceTo(start[0]);
                     helper.assertTrue(way < 1, "it went " + way + " blocks to its drink");

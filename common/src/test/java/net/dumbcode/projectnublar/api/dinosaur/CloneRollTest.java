@@ -525,6 +525,69 @@ class CloneRollTest {
         }
     }
 
+    /** The weights of the shipped file: 3.311 blocks for a female and 3.01 for a male. */
+    @Test
+    void anAverageDilophosaurusHasTheHeightOfItsSex() {
+        SpeciesData dilophosaurus = SpeciesDataCodecTest.shipped("dilophosaurus");
+        assertEquals(3.311, averageHeight(dilophosaurus, Gender.FEMALE), SIZE_TOLERANCE);
+        assertEquals(3.01, averageHeight(dilophosaurus, Gender.MALE), SIZE_TOLERANCE);
+    }
+
+    private static double averageHeight(SpeciesData species, Gender gender) {
+        return CloneRoll.averageOfSex(species, egg(), gender).variation().sizeFactor()
+                * species.growth().baseHeightBlocks();
+    }
+
+    @Test
+    void theTwoSexesOfASpeciesWithNoWeightsAreEqual() {
+        for (Gender gender : Gender.values()) {
+            DinoData average = CloneRoll.averageOfSex(SpeciesData.FALLBACK, egg(), gender);
+            assertEquals(CloneVariation.EMPTY, average.variation(), "a " + gender);
+            assertEquals(gender, average.gender());
+        }
+    }
+
+    /**
+     * The average of an animal that hatched: its rolls are gone, also its sex and the weight in its
+     * size. Its genes stay, a piebald one has the fixed patches, and the argument does not change.
+     */
+    @Test
+    void anAverageAdultKeepsItsGenesAndNoRoll() {
+        DinoData egg = egg().withGenderChoice(GenderChoice.FEMALE, true);
+        egg.setGeneValue(SPEED, 10);
+        PigmentGenes piebald =
+                PigmentGenes.NORMAL.with(
+                        PigmentGene.CELLS, PigmentCondition.PIEBALD, PigmentCondition.PIEBALD);
+        DinoData hatched = roll(egg, species(layer(BODY, WIDE)), 32).withPigment(piebald);
+        DinoData before = hatched.copy();
+
+        DinoData female = CloneRoll.averageOfSex(species(), hatched, Gender.FEMALE);
+        DinoData male = CloneRoll.averageOfSex(species(), hatched, Gender.MALE);
+
+        assertEquals(before, hatched, "the argument changed");
+        assertEquals(1.1, female.variation().sizeFactor(), SIZE_TOLERANCE);
+        assertEquals(1.0, male.variation().sizeFactor(), SIZE_TOLERANCE);
+        assertEquals(Map.of(SPEED, 10.0, GENDER, 1.0), female.getAdvancedGenes());
+        assertEquals(Map.of(SPEED, 10.0, GENDER, 2.0), male.getAdvancedGenes());
+        assertEquals(Gender.MALE, male.gender());
+        assertEquals(piebald, male.pigment());
+        PigmentLook look =
+                new PigmentLook(PigmentRoll.fixedLook(piebald), Optional.empty(), Optional.empty());
+        assertEquals(
+                new CloneVariation(
+                        Map.of(),
+                        1.0,
+                        Optional.empty(),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(),
+                        Optional.empty(),
+                        false,
+                        false,
+                        look),
+                male.variation());
+    }
+
     /**
      * D795: 1,000 hatches of the Tyrannosaurus (base 4 blocks, range 3.78 to 6) never go below 3.78
      * blocks, a factor of 0.945, though a male draws from 0.92. A draw of 0.92 becomes 0.945, and

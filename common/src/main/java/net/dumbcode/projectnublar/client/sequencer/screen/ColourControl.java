@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -496,12 +497,16 @@ final class ColourControl {
     }
 
     /**
-     * Asks the server for a colour try of the shown dinosaur; with none there is nothing to ask.
+     * Asks the server for a colour try of the shown dinosaur, of the sex that the preview draws;
+     * with no dinosaur there is nothing to ask.
      */
     private void press(ColourButton button) {
-        EntityType<?> base = this.model == null ? null : this.model.candidate().getBaseDino();
+        DinoData shown = this.model == null ? null : this.model.candidate();
+        EntityType<?> base = shown == null ? null : shown.getBaseDino();
         if (base != null) {
-            Services.NETWORK.sendToServer(new ColourButtonPayload(this.containerId, button, base));
+            Gender sex = ColourRules.shownSex(shown, previewGender());
+            Services.NETWORK.sendToServer(
+                    new ColourButtonPayload(this.containerId, button, base, sex));
         }
     }
 

@@ -233,6 +233,16 @@ final class ColourRules {
     }
 
     /**
+     * Returns the sex that the preview draws for a candidate, which Natural rolls the colours of.
+     *
+     * @param candidate the candidate genome; not changed
+     * @param layerGender the sex of the selected layer ({@link #layerGender}), or null for none
+     */
+    static Gender shownSex(DinoData candidate, @Nullable Gender layerGender) {
+        return layerGender == null ? PreviewSubject.shownGenome(candidate).gender() : layerGender;
+    }
+
+    /**
      * Returns the colour that a layer shows while the player has not coloured it, so the first move
      * of a tool starts from what the preview shows: the painted colour for the sex that the preview
      * shows, which the server sends with the species, drawn as the preview draws it with the tint
@@ -255,8 +265,7 @@ final class ColourRules {
         if (key == null || species == null) {
             return LayerColour.MAX_RGB;
         }
-        Gender sex =
-                layerGender == null ? PreviewSubject.shownGenome(genome).gender() : layerGender;
+        Gender sex = shownSex(genome, layerGender);
         int painted = species.paintedOf(key, sex);
         EditModel.Sources sources = shown.sources();
         LayerColour tint =

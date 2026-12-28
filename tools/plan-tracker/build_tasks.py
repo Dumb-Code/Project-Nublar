@@ -33,6 +33,8 @@ PARKED = {"F4.7"}
 MS_RE = re.compile(r"^## (M\d|Beta hardening|Release 1)\b\.? ?(.*)$")
 CHECK_RE = re.compile(r"^- \[( |x|X)\] (.+)$")
 TASK_RE = re.compile(r"^### Task (\d+)([A-Za-z]?)[^:]*: (.+)$")
+# A plan with a letter per group of tasks: "### E1: ...", "### Task D6a: ...", "### V5 (two cuts, V5a then V5b): ...".
+LETTER_RE = re.compile(r"^### (?:Task )?([A-Z])(\d+)([a-z]?)(?: \(([^)]*)\))?: (.+)$")
 MS_ID = {"Beta hardening": "BH", "Release 1": "R1"}
 MS_NAME = {
     "M0": "M0 Port and foundation", "M1": "M1 Fossil to egg", "M2": "M2 Dinosaurs",
@@ -203,6 +205,24 @@ def plan_text(rel_path, ref):
                           stdout=subprocess.PIPE).stdout.decode("utf-8")
 
 
+def parse_letter_plan(pkg, ms, rel_path, letters, ref=None):
+    """Read the tasks of a plan that numbers them by letter. A task with cuts gives one row for each cut."""
+    out = []
+    for n, line in enumerate(plan_text(rel_path, ref).splitlines(), 1):
+        t = LETTER_RE.match(line)
+        if not t or t.group(1) not in letters:
+            continue
+        letter, num = t.group(1), int(t.group(2))
+        cuts = re.findall(rf"\b{letter}{num}([a-z])\b", t.group(4) or "") or [t.group(3)]
+        for cut in cuts:
+            out.append({
+                "id": f"{pkg}-{letter}{num:02d}{cut}", "milestone": MS_NAME[ms], "package": pkg,
+                "kind": "Plan task", "section": f"Task {letter}{num}{cut}", "task": cap(clean(t.group(5))),
+                "ticked": False, "source": f"{rel_path}:{n}", "num": num,
+            })
+    return out
+
+
 def parse_plan(pkg, ms, rel_path, label, ref=None):
     out = []
     for n, line in enumerate(plan_text(rel_path, ref).splitlines(), 1):
@@ -258,7 +278,9 @@ def main(out_dir):
     ids = [p["id"] for p in packages]
     ms_of = {p["id"]: p["ms"] for p in packages}
     for plan in cfg["plans"]:
-        rows += parse_plan(plan["package"], ms_of[plan["package"]], plan["path"], plan["label"], plan.get("ref"))
+        read = parse_letter_plan if "letters" in plan else parse_plan
+        rows += read(plan["package"], ms_of[plan["package"]], plan["path"], plan.get("letters") or plan["label"],
+                     plan.get("ref"))
 
     pk = cfg["packages"]
     for r in rows:
@@ -270,7 +292,8 @@ def main(out_dir):
             st = "Done"
         if not st and r["kind"] == "Plan task":
             for plan in cfg["plans"]:
-                if r["id"].startswith(f'{plan["package"]}-{plan["label"]}'):
+                labels = tuple(f'{plan["package"]}-{x}' for x in plan.get("letters") or [plan["label"]])
+                if r["id"].startswith(labels):
                     num = r["num"]
                     st = plan["default"]
                     for rule in plan.get("ranges", []):

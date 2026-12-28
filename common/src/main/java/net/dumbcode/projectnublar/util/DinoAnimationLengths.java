@@ -11,8 +11,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Animation lengths for the server's timed animations (fix P10): one-shots (call, sentry, startled) and the
@@ -28,7 +30,8 @@ import java.util.Map;
  * When the file cannot be read, every answer is {@link AnimationChoice#LENGTH_UNKNOWN} and callers use their
  * fallback lengths.
  * <p>
- * Thread-safe (a lock); called rarely: when a one-shot or a get-up starts, and when a flinch or a death is counted.
+ * Thread-safe (a lock); called rarely: when a one-shot or a get-up starts, when a flinch or a death
+ * is counted, and when an operator asks for a clip by its name.
  */
 public final class DinoAnimationLengths {
     /** Model to (animation name to seconds, NaN without a length); an empty map when the file is unreadable. */
@@ -53,6 +56,26 @@ public final class DinoAnimationLengths {
     public static int lengthTicks(Identifier model, AnimationChoice choice, int candidate) {
         Map<String, Double> seconds = secondsOf(model);
         return seconds.isEmpty() ? AnimationChoice.LENGTH_UNKNOWN : choice.lengthTicks(seconds, candidate);
+    }
+
+    /**
+     * Returns the names of all clips in the file of {@code model}, also of those that no
+     * {@link AnimationChoice} has.
+     *
+     * @return an unmodifiable view, in no order; empty when the file cannot be read
+     */
+    public static Set<String> clipNames(Identifier model) {
+        return Collections.unmodifiableSet(secondsOf(model).keySet());
+    }
+
+    /**
+     * Returns the length of one clip of the file of {@code model}, in seconds.
+     *
+     * @return NaN for a clip with no {@code animation_length}, and when the file has no clip of
+     *     this name
+     */
+    public static double clipSeconds(Identifier model, String clip) {
+        return secondsOf(model).getOrDefault(clip, Double.NaN);
     }
 
     private static Map<String, Double> secondsOf(Identifier model) {

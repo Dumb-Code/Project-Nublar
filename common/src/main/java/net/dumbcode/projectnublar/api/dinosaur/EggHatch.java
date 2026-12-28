@@ -51,9 +51,21 @@ public final class EggHatch {
      */
     public static Result roll(
             DinoData eggGenome, SpeciesData species, UUID eggId, EggOrigin origin) {
+        return roll(eggGenome, species, eggId, origin, false);
+    }
+
+    /**
+     * Rolls as the method above, but a sure egg always hatches. Its first draw is still taken, so
+     * every later draw, and with it the clone, is the same.
+     *
+     * @param sure whether the egg hatches whatever its first draw says
+     */
+    public static Result roll(
+            DinoData eggGenome, SpeciesData species, UUID eggId, EggOrigin origin, boolean sure) {
         Objects.requireNonNull(eggGenome, "eggGenome");
         RandomSource random = random(eggId);
-        boolean hatched = random.nextDouble() < rate(species, origin);
+        boolean won = random.nextDouble() < rate(species, origin);
+        boolean hatched = sure || won;
         UUID babyId = babyId(eggId);
         DinoData rolled =
                 hatched
@@ -71,6 +83,11 @@ public final class EggHatch {
             return Optional.empty();
         }
         return Optional.of(data);
+    }
+
+    /** Returns whether luck never kills this egg, in the Incubator and on the ground. */
+    public static boolean isSure(ItemStack egg) {
+        return egg.getOrDefault(DataComponentInit.SURE_HATCH.get(), false);
     }
 
     /**

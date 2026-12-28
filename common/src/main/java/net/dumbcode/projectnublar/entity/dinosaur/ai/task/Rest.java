@@ -13,6 +13,7 @@ import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 import java.util.Set;
+import java.util.function.ToIntFunction;
 
 /**
  * The animal sits down, then rests. It starts when the animal is tired, or when its sleep window has begun
@@ -29,9 +30,14 @@ import java.util.Set;
  */
 public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
 
-    /** @param delayTicks how long the animal sits before it rests */
-    public Rest(int delayTicks) {
-        super(delayTicks);
+    /**
+     * Creates the behaviour.
+     *
+     * @param sitTicks gives the ticks in which an animal lies down before it rests, asked at each
+     *     start
+     */
+    public Rest(ToIntFunction<E> sitTicks) {
+        super(sitTicks);
     }
 
     @Override
