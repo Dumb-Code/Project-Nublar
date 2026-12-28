@@ -190,7 +190,10 @@ public final class VehicleEdgeGameTests {
                 .thenSucceed();
     }
 
-    /** The wheels feel blocks only, but the deck carries the Jeep. */
+    /**
+     * The wheels feel blocks only, but the deck carries the Jeep. After a moment it is lashed there
+     * ({@link VehicleLashGameTests}), and that does not move it.
+     */
     public static void aJeepDrivesOnToTheDeckOfATruckAndParksThere(GameTestHelper helper) {
         VehicleTerrainGameTests.pave(helper);
         VehicleTerrainGameTests.fill(helper, 20, 1, 8, 20, 1, 17, Blocks.STONE_SLAB);
@@ -198,7 +201,9 @@ public final class VehicleEdgeGameTests {
         VehicleTerrainGameTests.fill(helper, 22, 2, 8, 22, 2, 17, Blocks.STONE_SLAB);
         VehicleTerrainGameTests.fill(helper, 23, 1, 8, 23, 2, 17, Blocks.STONE);
         // Its tail is 10.04 behind its place, right at the high end of the ramp.
-        VehicleTerrainGameTests.vehicle(helper, VehicleKind.TRUCK, 34.06, FLOOR, 12.5, EAST);
+        VehicleEntity truck =
+                VehicleTerrainGameTests.vehicle(
+                        helper, VehicleKind.TRUCK, 34.06, FLOOR, 12.5, EAST);
         VehicleEntity jeep =
                 VehicleTerrainGameTests.vehicle(helper, VehicleKind.JEEP, 10.0, FLOOR, 12.5, EAST);
         CarState car = new CarState();
@@ -218,6 +223,8 @@ public final class VehicleEdgeGameTests {
                         () -> {
                             Vec3 place = VehicleTerrainGameTests.place(helper, jeep);
                             near(helper, place.distanceTo(parked), 0.0, 1.0E-4, "its way");
+                            helper.assertValueEqual(
+                                    jeep.carriedById(), truck.getId(), "what carries it");
                         })
                 .thenSucceed();
     }

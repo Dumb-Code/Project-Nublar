@@ -10,11 +10,13 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.StateSender;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -81,6 +83,7 @@ public final class VehicleDrive {
         moveCar(vehicle, car, input);
 
         State state = vehicle.drive;
+        state.wantedToGo = wantsToGo(input);
         state.turnRiders(vehicle, car);
         state.leftAt = vehicle.position();
         int bits = CarModel.bits(car, input);
@@ -134,6 +137,52 @@ public final class VehicleDrive {
         state.followed = true;
         state.drawnX = vehicle.getX() - x;
         state.drawnZ = vehicle.getZ() - z;
+    }
+
+    // ---- On the deck of another vehicle ----
+
+    /**
+     * Keeps a car at rest for one tick while it is fixed on another vehicle, on both sides: its car
+     * model does not run and sees no key. It takes the place of {@link #tick} and {@link #follow}.
+     * When it is free again, whoever runs it then starts it from rest.
+     *
+     * @param vehicle the vehicle on top
+     */
+    static void rideAlong(VehicleEntity vehicle) {
+        State state = vehicle.drive;
+        if (!state.followed) {
+            restart(vehicle, 0.0);
+            state.followed = true;
+        }
+        state.drawnX = 0.0;
+        state.drawnZ = 0.0;
+        if (vehicle.level().isClientSide()) {
+            askToBeFree(vehicle);
+        }
+        VehicleLashing.ride(vehicle);
+    }
+
+    /**
+     * Tells the server that the local driver of a fixed car wants to drive off: he presses the gas
+     * or the brake. It goes once per press, and a key that he held before does not count.
+     */
+    private static void askToBeFree(VehicleEntity vehicle) {
+        State state = vehicle.drive;
+        boolean drives = vehicle.driver() instanceof Player driver && driver.isLocalPlayer();
+        boolean wants =
+                !drives || wantsToGo(CarInput.ofBits(VehicleClientHooks.localHeld.getAsInt()));
+        if (drives && wants && !state.wantedToGo) {
+            vehicle.level()
+                    .sendPacketToServer(
+                            new ServerboundCustomPayloadPacket(
+                                    new VehicleActionPayload(
+                                            vehicle.getId(), VehicleActionPayload.UNLASH)));
+        }
+        state.wantedToGo = wants;
+    }
+
+    private static boolean wantsToGo(CarInput input) {
+        return input.gas() || input.brake();
     }
 
     /**
@@ -842,6 +891,9 @@ public final class VehicleDrive {
 
         /** The place after the last tick of the local driver. */
         private Vec3 leftAt = Vec3.ZERO;
+
+        /** Whether the local driver held the gas or the brake in the last tick; true with none. */
+        private boolean wantedToGo;
 
         /** The way that a followed car went here in the last tick. */
         private double drawnX;

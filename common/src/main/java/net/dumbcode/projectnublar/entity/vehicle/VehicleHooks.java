@@ -126,7 +126,7 @@ public final class VehicleHooks {
 
     /**
      * Returns whether the server acts on a key that a player pressed. He must ride that vehicle and
-     * be no spectator, and only the driver has the winch and the horn.
+     * be no spectator, and only the driver has the winch and the horn and drives off a deck.
      *
      * @param sender the player who pressed the key
      * @param vehicleId the entity id that his client sent
@@ -144,7 +144,8 @@ public final class VehicleHooks {
                     vehicle.seatOf(sender) != SavedSeats.NONE;
             case VehicleActionPayload.WINCH,
                     VehicleActionPayload.HORN,
-                    VehicleActionPayload.HORN_OFF ->
+                    VehicleActionPayload.HORN_OFF,
+                    VehicleActionPayload.UNLASH ->
                     vehicle.seatOf(sender) == 0;
             default -> false;
         };
@@ -152,7 +153,8 @@ public final class VehicleHooks {
 
     private static void takeState(VehicleStatePayload payload, ServerPlayer sender) {
         VehicleEntity vehicle = riddenVehicle(sender, payload.vehicleId());
-        if (vehicle != null) {
+        // A word about a car that drove comes late when the car is fixed on a deck by now.
+        if (vehicle != null && !VehicleLashing.isLashed(vehicle)) {
             VehicleDriverLink.state(
                     vehicle, sender, payload.bits(), payload.roll(), payload.landing());
         }
@@ -168,6 +170,7 @@ public final class VehicleHooks {
             case VehicleActionPayload.LIGHTS -> VehicleLights.toggle(vehicle);
             case VehicleActionPayload.HORN -> VehicleNoise.horn(vehicle);
             case VehicleActionPayload.HORN_OFF -> VehicleNoise.hornOff(vehicle);
+            case VehicleActionPayload.UNLASH -> VehicleLashing.free(vehicle);
             default -> VehicleExtras.action(vehicle, sender, payload.action());
         }
     }

@@ -11,8 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Client-to-server: one press of a vehicle key by a rider, or the release of the horn key. The
- * driving keys that a player holds down never travel: his own client drives. Field order on the
- * wire: the vehicle's entity id as a var-int, then the action as a byte.
+ * driving keys that a player holds down never travel: his own client drives. Only the first press
+ * in a vehicle that is fixed on another one does. Field order on the wire: the vehicle's entity id
+ * as a var-int, then the action as a byte.
  *
  * <p>The server ignores an action that it does not know and one of a player who does not ride that
  * vehicle.
@@ -38,6 +39,11 @@ public record VehicleActionPayload(int vehicleId, byte action) implements Custom
 
     /** Ends the horn: the driver has let its key go. */
     public static final byte HORN_OFF = 5;
+
+    /**
+     * Frees a vehicle that is fixed on another one: its driver has pressed the gas or the brake.
+     */
+    public static final byte UNLASH = 6;
 
     /** The payload id, {@code projectnublar:vehicle_action}. */
     public static final Type<VehicleActionPayload> TYPE =

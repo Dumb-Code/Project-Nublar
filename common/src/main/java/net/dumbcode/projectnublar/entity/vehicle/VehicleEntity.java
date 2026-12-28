@@ -13,6 +13,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.entity.api.ParkVehicle;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.LashRule;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.core.BlockPos;
@@ -132,6 +133,20 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private static final EntityDataAccessor<Integer> TOWED_BY =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
 
+    /**
+     * The entity id of the vehicle on which this one is fixed; 0 = none, below 0 = it is not there
+     * yet.
+     */
+    private static final EntityDataAccessor<Integer> CARRIED_BY =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+
+    /** Its place on that vehicle: forward, left and up in the frame of that one, and its yaw. */
+    private static final EntityDataAccessor<Vector3fc> CARRIED_AT =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.VECTOR3);
+
+    private static final EntityDataAccessor<Float> CARRIED_YAW =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
+
     private static final EntityDataAccessor<ItemStack> DISC =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Byte> RADIO_START =
@@ -166,6 +181,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     final VehicleNoise.State noise = new VehicleNoise.State();
     final VehicleLights.State lights = new VehicleLights.State();
     final VehicleExtras.State extras = new VehicleExtras.State();
+    final VehicleLashing.State lashing = new VehicleLashing.State();
 
     /** Who belongs on which seat. The server fills it. */
     final SavedSeats savedSeats = new SavedSeats();
@@ -235,6 +251,9 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         entityData.define(WINCH_OFFSET, new Vector3f());
         entityData.define(WINCH_HOLDER, 0);
         entityData.define(TOWED_BY, 0);
+        entityData.define(CARRIED_BY, 0);
+        entityData.define(CARRIED_AT, new Vector3f());
+        entityData.define(CARRIED_YAW, 0.0F);
         entityData.define(DISC, ItemStack.EMPTY);
         entityData.define(RADIO_START, (byte) 0);
     }
@@ -492,6 +511,25 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         entityData.set(WINCH_HOLDER, 0);
     }
 
+    /**
+     * Returns the entity id of the vehicle on which this one is fixed ({@link VehicleLashing}); 0 =
+     * it is on none. It is below 0 while that vehicle has not come from the disk yet.
+     */
+    public int carriedById() {
+        return entityData.get(CARRIED_BY);
+    }
+
+    /** Writes the vehicle on which this one is fixed. Only {@link VehicleLashing} calls it. */
+    void setCarriedBy(int carrierId) {
+        entityData.set(CARRIED_BY, carrierId);
+    }
+
+    /** Writes its place on that vehicle. Only {@link VehicleLashing} calls it. */
+    void setCarriedAt(LashRule.Place place) {
+        entityData.set(CARRIED_AT, new Vector3f(place.forward(), place.left(), place.up()));
+        entityData.set(CARRIED_YAW, place.yaw());
+    }
+
     /** Returns the music disc in the car radio; nobody may change this stack. */
     public ItemStack disc() {
         return entityData.get(DISC);
@@ -610,10 +648,17 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      * The rider behind the wheel, so his client runs the vehicle. A dead one stays on his seat for
      * a second, but the server takes no move of him any more: it runs the car itself from his last
      * living tick on. {@link #driver} still names him, because the guard keeps his speed for that.
+     *
+     * <p>Nobody runs a vehicle that is fixed on another one ({@link VehicleLashing}). So the server
+     * drops a move that the client of its driver has sent before it knew that, with no word back.
      */
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
-        return rider(0) instanceof LivingEntity living && living.isAlive() ? living : null;
+        return !VehicleLashing.isLashed(this)
+                        && rider(0) instanceof LivingEntity living
+                        && living.isAlive()
+                ? living
+                : null;
     }
 
     /**
@@ -671,11 +716,13 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     }
 
     /**
-     * Moves every section to its place on the vehicle. Both sides call it at the end of the tick,
-     * and at once after a move between two ticks. A section that is there already does not move.
+     * Moves every section to its place on the vehicle, and with them the vehicle that is fixed on
+     * its deck. Both sides call it at the end of the tick, and at once after a move between two
+     * ticks. A section that is there already does not move.
      */
     public void placeSections() {
         sections.place();
+        VehicleLashing.placeLoad(this);
     }
 
     /**
@@ -691,6 +738,9 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
                 || WINCH_ENTITY.equals(accessor)
                 || WINCH_HOLDER.equals(accessor)) {
             VehicleWinch.noteHook(this);
+        } else if (CARRIED_AT.equals(accessor) || CARRIED_YAW.equals(accessor)) {
+            Vector3fc at = entityData.get(CARRIED_AT);
+            lashing.place = new LashRule.Place(at.x(), at.y(), at.z(), entityData.get(CARRIED_YAW));
         }
     }
 
@@ -715,6 +765,10 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         super.onRemoval(reason);
         if (!level().isClientSide()) {
             VehicleWinch.goesAway(this);
+            if (reason != RemovalReason.UNLOADED_TO_CHUNK) {
+                // One that only unloads comes back, and its load waits for it.
+                VehicleLashing.setDown(this);
+            }
             riders.dot.hide(this);
             sections.discard();
         }
@@ -761,10 +815,15 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         VehicleRiders.tick(this);
         VehicleLights.tick(this);
         VehicleExtras.tick(this);
+        VehicleLashing.tick(this);
     }
 
     private void tickMovement(boolean client) {
-        if (isLocalInstanceAuthoritative()) {
+        if (VehicleLashing.isLashed(this)) {
+            // No block acts on it either: it must not go into a portal without its carrier.
+            VehicleDrive.rideAlong(this);
+            pressedUpTo = position();
+        } else if (isLocalInstanceAuthoritative()) {
             VehicleDrive.tick(this);
             applyEffectsFromBlocks();
             pressedUpTo = position();
@@ -817,14 +876,18 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     /**
      * Forgets the way since the last tick, points the car along its new yaw and takes the sections
-     * along at once: where no chunk ticks, no later tick would do it. Nobody on the deck comes
-     * along.
+     * along at once: where no chunk ticks, no later tick would do it. A vehicle that is fixed on
+     * the deck comes along, but nobody else there does.
      */
     private void relocated() {
         pressedUpTo = null;
         deck.startWayAt(this);
         car.faceYaw(getYRot());
         placeSections();
+        VehicleEntity load = VehicleLashing.load(this);
+        if (load != null) {
+            load.deck.startWayAt(load);
+        }
     }
 
     @Override
@@ -865,6 +928,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (VehiclePortal.waits(this, transition)) {
             return null;
         }
+        // Who sends a vehicle away takes it off its carrier.
+        VehicleLashing.free(this);
         Entity arrived = null;
         try {
             arrived = super.teleport(transition);

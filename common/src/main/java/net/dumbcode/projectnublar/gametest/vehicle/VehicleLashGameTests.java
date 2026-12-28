@@ -1,0 +1,416 @@
+package net.dumbcode.projectnublar.gametest.vehicle;
+
+import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The GameTests of a Jeep that is fixed on the flatbed of the truck (F1.15 V21): when that begins,
+ * what ends it, and how the truck drives with it. They run on the long track.
+ */
+public final class VehicleLashGameTests {
+    private static final float EAST = -90.0F;
+    private static final float SOUTH = 0.0F;
+
+    /** The height of the ground inside a test, and of the deck above the ground. */
+    private static final double FLOOR = 1.0;
+
+    private static final double DECK = 1.94;
+
+    /** The middle of the track, across it. */
+    private static final double LANE = 12.5;
+
+    /** Where the Jeep stands on the truck: forward, up and left. */
+    private static final Vec3 PLACE = new Vec3(-6.0, DECK, 0.1);
+
+    /** A Jeep that stands on the deck is lashed after a second, and it needs a moment to stand. */
+    private static final int LASHED_AFTER = 30;
+
+    /** In so many ticks a Jeep that cannot be lashed has been asked for twice. */
+    private static final int TWO_TRIES = 50;
+
+    private static final double EXACT = 1.0E-3;
+
+    private static final BlockPos BESIDE = new BlockPos(16, 1, 5);
+    private static final BlockPos BESIDE_TOO = new BlockPos(20, 1, 5);
+
+    private static final String TIED_DOWN = "message.projectnublar.vehicle.winch.tied_down";
+    private static final String LOAD_FIRST = "message.projectnublar.vehicle.load_first";
+
+    private VehicleLashGameTests() {
+        throw new AssertionError("No instances");
+    }
+
+    // ---- What lashes a Jeep ----
+
+    /** The wall of the dock is one block high, and the deck is 0.94 higher than that. */
+    public static void aJeepDrivesOnToTheDeckFromADockOneBlockHigh(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 1, 1, 8, 23, 1, 17, Blocks.STONE);
+        // Its tail is 10.04 behind its place, right at the dock.
+        VehicleEntity truck =
+                VehicleTerrainGameTests.vehicle(
+                        helper, VehicleKind.TRUCK, 34.06, FLOOR, LANE, EAST);
+        VehicleEntity jeep =
+                VehicleTerrainGameTests.vehicle(
+                        helper, VehicleKind.JEEP, 12.0, FLOOR + 1.0, LANE, EAST);
+        VehicleTestRig.mockDriver(helper, jeep);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    driveSlowlyTo(helper, jeep, 27.5);
+                    assertLashed(helper, jeep, truck);
+                })
+                .thenExecute(() -> {
+                    VehicleTestRig.hold(jeep, 0);
+                    VehicleTerrainGameTests.assertHeight(helper, jeep, FLOOR + DECK);
+                    double x = VehicleTerrainGameTests.place(helper, jeep).x;
+                    helper.assertTrue(x > 26.0 && x < 28.95, "it stands at " + x);
+                })
+                .thenSucceed();
+    }
+
+    /** Drives with 4 blocks per second at most, and stops at a place. */
+    private static void driveSlowlyTo(GameTestHelper helper, VehicleEntity jeep, double x) {
+        double speed = jeep.car().speed;
+        int keys = speed < 4.0 ? CarInput.GAS : 0;
+        if (VehicleTerrainGameTests.place(helper, jeep).x > x) {
+            keys = speed > 1.0 ? CarInput.BRAKE : CarInput.HANDBRAKE;
+        }
+        VehicleTestRig.hold(jeep, keys);
+    }
+
+    /** The test sets the truck: no car model and no driver is in it. */
+    public static void aTruckThatIsSetTenBlocksOnAndTurnedHasItsJeepOnItsDeckInTheNextTick(
+            GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    Vec3 to = truck.position().add(10.0, 0.0, 0.0);
+                    truck.snapTo(to.x, to.y, to.z, SOUTH, 0.0F);
+                    assertOnItsPlace(helper, jeep, truck);
+                })
+                .thenExecuteAfter(1, () -> assertOnItsPlace(helper, jeep, truck))
+                .thenExecuteAfter(20, () -> assertOnItsPlace(helper, jeep, truck))
+                .thenSucceed();
+    }
+
+    /** The hook goes back by the same click with which it came off the bumper. */
+    public static void aJeepWithItsHookOutIsNotLashedUntilTheHookIsBack(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        ServerPlayer player = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        VehicleHookGameTests.take(helper, jeep, player);
+        helper.startSequence()
+                .thenExecuteFor(TWO_TRIES, () -> assertFree(helper, jeep))
+                .thenExecute(() -> {
+                    VehicleHookGameTests.click(helper, jeep, player, jeep.spec().nose(), 0.0);
+                    helper.assertTrue(VehicleWinch.isOnBumper(jeep), "the hook is still out");
+                })
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenSucceed();
+    }
+
+    public static void aTowedJeepIsNotLashed(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleEntity second =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(10, 1, 18), EAST);
+        VehicleHookGameTests.putOnVehicle(helper, second, jeep, jeep.spec().tail());
+        helper.startSequence()
+                .thenExecuteFor(TWO_TRIES, () -> assertFree(helper, jeep))
+                .thenExecute(second::discard)
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenSucceed();
+    }
+
+    // ---- What a lashed Jeep does not do ----
+
+    /** Neither a second Jeep nor its own winch gets a hook. */
+    public static void aLashedJeepTakesNoHook(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleEntity second =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(10, 1, 18), EAST);
+        VehicleTestRig.Connected player = VehicleTestRig.connectedPlayer(helper, BESIDE);
+        VehicleTestRig.Connected other = VehicleTestRig.connectedPlayer(helper, BESIDE_TOO);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    VehicleHookGameTests.take(helper, second, player.player());
+                    VehicleHookGameTests.click(
+                            helper, jeep, player.player(), jeep.spec().tail(), 0.0);
+                    assertTold(helper, player, TIED_DOWN);
+                    helper.assertValueEqual(jeep.towedById(), 0, "who tows it");
+                    helper.assertValueEqual(second.winchEntityId(), 0, "what the hook holds");
+
+                    VehicleHookGameTests.click(
+                            helper, jeep, other.player(), jeep.spec().nose(), 0.0);
+                    assertTold(helper, other, TIED_DOWN);
+                    helper.assertTrue(VehicleWinch.isOnBumper(jeep), "it has given its hook");
+                })
+                .thenExecuteAfter(5, () -> assertLashed(helper, jeep, truck))
+                .thenSucceed();
+    }
+
+    /** The moves that his client sent before it knew of the lashing. No answer goes to him. */
+    public static void aLashedJeepsDriverIsNeverSetBack(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecuteFor(
+                        40,
+                        () -> {
+                            Vec3 to = jeep.position().add(-0.2, 0.0, 0.0);
+                            driver.move(to.x, to.y, to.z, jeep.getYRot(), 0.0F, true);
+                            assertOnItsPlace(helper, jeep, truck);
+                        })
+                .thenExecute(() -> {
+                    assertNeverSetBack(helper, driver);
+                    helper.assertTrue(jeep.driver() == driver.player(), "he is out of it");
+                })
+                .thenSucceed();
+    }
+
+    // ---- What ends it ----
+
+    /** He then drives off over the tail. A passenger and a stranger cannot free the Jeep. */
+    public static void gasInTheJeepFreesIt(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleEntity truck = truck(helper, 40.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        ServerPlayer passenger = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        ServerPlayer stranger = VehicleTestRig.connectedPlayer(helper, BESIDE_TOO).player();
+        jeep.setRider(1, passenger);
+        VehicleActionPayload unlash =
+                new VehicleActionPayload(jeep.getId(), VehicleActionPayload.UNLASH);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    unlash.handle(passenger);
+                    assertLashed(helper, jeep, truck);
+                    unlash.handle(stranger);
+                    assertLashed(helper, jeep, truck);
+                    unlash.handle(driver.player());
+                    assertFree(helper, jeep);
+                    assertOnItsPlace(helper, jeep, truck);
+                })
+                // Vanilla takes his moves after the next tick in which he drives.
+                .thenIdle(2)
+                .thenWaitUntil(() -> {
+                    driver.honestTicks(CarInput.BRAKE, 1);
+                    VehicleTerrainGameTests.assertHeight(helper, jeep, FLOOR);
+                })
+                .thenExecute(() -> {
+                    assertNeverSetBack(helper, driver);
+                    assertFree(helper, jeep);
+                })
+                .thenSucceed();
+    }
+
+    public static void aTruckThatIsBrokenSetsTheJeepDown(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    truck.kill(helper.getLevel());
+                    helper.assertTrue(truck.isRemoved(), "the truck lives");
+                    assertFree(helper, jeep);
+                })
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            helper.assertFalse(jeep.isRemoved(), "the Jeep went too");
+                            VehicleTerrainGameTests.assertHeight(helper, jeep, FLOOR);
+                        })
+                .thenSucceed();
+    }
+
+    /** The Wrench takes the parts off that went on after the deck, and then it stops. */
+    public static void theDeckDoesNotComeOffUnderAJeep(GameTestHelper helper) {
+        VehicleEntity truck = truck(helper, 28.0);
+        VehicleEntity jeep = jeepOn(helper, truck);
+        VehicleTestRig.Connected player = VehicleTestRig.connectedPlayer(helper, BESIDE);
+        int deck = truck.spec().deckBit();
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep, truck))
+                .thenExecute(() -> {
+                    while (truck.lastPart() != deck) {
+                        truck.removeLastPart();
+                    }
+                    useWrench(helper, truck, player.player());
+                    assertTold(helper, player, LOAD_FIRST);
+                    helper.assertTrue(truck.hasPart(deck), "the deck came off");
+                    assertLashed(helper, jeep, truck);
+
+                    jeep.discard();
+                    useWrench(helper, truck, player.player());
+                    helper.assertFalse(truck.hasPart(deck), "the empty deck stays on");
+                })
+                .thenSucceed();
+    }
+
+    private static void useWrench(
+            GameTestHelper helper, VehicleEntity vehicle, ServerPlayer player) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VehicleInit.WRENCH.get()));
+        player.setShiftKeyDown(true);
+        VehicleHookGameTests.click(helper, vehicle, player, 0.0, 0.0);
+        player.setShiftKeyDown(false);
+    }
+
+    // ---- The save file ----
+
+    /** At last the Jeep comes alone. Its truck never comes, so it is set down. */
+    public static void aSaveAndALoadKeepTheLoadWhicheverOfTheTwoLoadsFirst(GameTestHelper helper) {
+        VehicleEntity[] truck = {truck(helper, 28.0)};
+        VehicleEntity[] jeep = {jeepOn(helper, truck[0])};
+        CompoundTag[] saved = new CompoundTag[2];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLashed(helper, jeep[0], truck[0]))
+                .thenExecute(() -> unload(helper, truck, jeep, saved))
+                .thenExecute(() -> truck[0] = loaded(helper, VehicleKind.TRUCK, saved[0]))
+                .thenExecuteAfter(5, () -> jeep[0] = loaded(helper, VehicleKind.JEEP, saved[1]))
+                .thenExecuteAfter(2, () -> assertLashedInPlace(helper, jeep[0], truck[0]))
+                .thenExecuteAfter(40, () -> assertLashedInPlace(helper, jeep[0], truck[0]))
+                .thenExecute(() -> unload(helper, truck, jeep, saved))
+                .thenExecute(() -> jeep[0] = loaded(helper, VehicleKind.JEEP, saved[1]))
+                .thenExecuteFor(
+                        20,
+                        () -> {
+                            helper.assertTrue(VehicleLashing.isLashed(jeep[0]), "it is set down");
+                            VehicleTerrainGameTests.assertHeight(helper, jeep[0], FLOOR + DECK);
+                        })
+                .thenExecute(() -> truck[0] = loaded(helper, VehicleKind.TRUCK, saved[0]))
+                .thenExecuteAfter(2, () -> assertLashedInPlace(helper, jeep[0], truck[0]))
+                .thenExecuteAfter(40, () -> assertLashedInPlace(helper, jeep[0], truck[0]))
+                .thenExecute(() -> unload(helper, truck, jeep, saved))
+                .thenExecute(() -> jeep[0] = loaded(helper, VehicleKind.JEEP, saved[1]))
+                .thenExecuteAfter(
+                        140,
+                        () -> {
+                            assertFree(helper, jeep[0]);
+                            VehicleTerrainGameTests.assertHeight(helper, jeep[0], FLOOR);
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertLashedInPlace(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity truck) {
+        assertLashed(helper, jeep, truck);
+        assertOnItsPlace(helper, jeep, truck);
+    }
+
+    /** Saves both and takes them out of the level; the Jeep first, so nothing sets it down. */
+    private static void unload(
+            GameTestHelper helper,
+            VehicleEntity[] truck,
+            VehicleEntity[] jeep,
+            CompoundTag[] saved) {
+        saved[0] = save(helper, truck[0]);
+        saved[1] = save(helper, jeep[0]);
+        jeep[0].discard();
+        truck[0].discard();
+    }
+
+    private static CompoundTag save(GameTestHelper helper, VehicleEntity vehicle) {
+        TagValueOutput output =
+                TagValueOutput.createWithContext(
+                        ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        vehicle.saveWithoutId(output);
+        return output.buildResult();
+    }
+
+    private static VehicleEntity loaded(GameTestHelper helper, VehicleKind kind, CompoundTag tag) {
+        ServerLevel level = helper.getLevel();
+        VehicleEntity vehicle = kind.entityType().create(level, EntitySpawnReason.LOAD);
+        vehicle.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+        helper.assertTrue(level.addFreshEntity(vehicle), "it did not come into the level");
+        return vehicle;
+    }
+
+    // ---- Helpers ----
+
+    /** Returns a parked truck on the track that looks to the east. */
+    private static VehicleEntity truck(GameTestHelper helper, double x) {
+        return VehicleTerrainGameTests.vehicle(helper, VehicleKind.TRUCK, x, FLOOR, LANE, EAST);
+    }
+
+    /** Puts a Jeep on the deck of a truck; it looks the same way. */
+    private static VehicleEntity jeepOn(GameTestHelper helper, VehicleEntity truck) {
+        return VehicleTestRig.builtAt(
+                helper, VehicleKind.JEEP, VehicleDeckGameTests.on(truck, PLACE), truck.getYRot());
+    }
+
+    private static void assertLashed(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity truck) {
+        helper.assertValueEqual(jeep.carriedById(), truck.getId(), "what carries the Jeep");
+    }
+
+    private static void assertFree(GameTestHelper helper, VehicleEntity jeep) {
+        helper.assertFalse(VehicleLashing.isLashed(jeep), "the Jeep is lashed");
+    }
+
+    /** Checks the place and the yaw of the Jeep on the truck, and of its sections. */
+    private static void assertOnItsPlace(
+            GameTestHelper helper, VehicleEntity jeep, VehicleEntity truck) {
+        assertOnItsPlace(helper, jeep, truck, EXACT, 0.01F);
+    }
+
+    private static void assertOnItsPlace(
+            GameTestHelper helper,
+            VehicleEntity jeep,
+            VehicleEntity truck,
+            double within,
+            float degrees) {
+        double off = jeep.position().distanceTo(VehicleDeckGameTests.on(truck, PLACE));
+        helper.assertTrue(off <= within, "the Jeep is " + off + " off its place on the deck");
+        float turned = Math.abs(Mth.degreesDifference(truck.getYRot(), jeep.getYRot()));
+        helper.assertTrue(turned <= degrees, "it is turned by " + turned + " on the deck");
+        VehicleSectionEntity section = jeep.section(0);
+        helper.assertTrue(section != null, "the Jeep has no solid body");
+        VehicleSpec.Section shape = jeep.spec().sections().getFirst();
+        Vec3 middle = new Vec3(shape.forward(), shape.bottom(), shape.left());
+        double bodyOff = section.position().distanceTo(VehicleDeckGameTests.on(jeep, middle));
+        helper.assertTrue(bodyOff <= EXACT, "its solid body is " + bodyOff + " behind it");
+    }
+
+    private static void assertTold(
+            GameTestHelper helper, VehicleTestRig.Connected player, String key) {
+        helper.assertValueEqual(
+                VehicleHookGameTests.texts(player, Component.translatable(key)), 1, key);
+    }
+
+    private static void assertNeverSetBack(GameTestHelper helper, VehicleTestRig.Connected driver) {
+        VehicleTerrainGameTests.assertNeverSetBack(helper, driver);
+        helper.assertFalse(
+                driver.sent().stream().anyMatch(ClientboundMoveVehiclePacket.class::isInstance),
+                "vanilla set him back");
+    }
+}

@@ -122,6 +122,7 @@ class WinchHudTest {
     @Test
     void aVehicleThatTakesNoHookSaysTheWordsOfTheServer() {
         assertRefuses("That vehicle is on another cable", Target.VEHICLE_ON_A_CABLE, 6.3);
+        assertRefuses("That vehicle is tied down", Target.VEHICLE_TIED_DOWN, 6.3);
     }
 
     @Test

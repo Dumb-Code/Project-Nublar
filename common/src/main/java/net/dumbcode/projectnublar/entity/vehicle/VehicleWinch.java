@@ -55,6 +55,7 @@ public final class VehicleWinch {
     private static final String BLOCK_GONE = "message.projectnublar.vehicle.winch.block_gone";
     private static final String CABLE_ENDED = "message.projectnublar.vehicle.winch.cable_ended";
     private static final String CAME_LOOSE = "message.projectnublar.vehicle.winch.came_loose";
+    private static final String TIED_DOWN = "message.projectnublar.vehicle.winch.tied_down";
 
     /** Whoever is no farther from the vehicle or from its hook reads that it came loose. */
     private static final double READS_WITHIN = 16.0;
@@ -547,7 +548,9 @@ public final class VehicleWinch {
      */
     private static void useBumper(VehicleEntity vehicle, Player player) {
         Player holder = holder(vehicle);
-        if (vehicle.winchBlock() != null) {
+        if (VehicleLashing.isLashed(vehicle)) {
+            VehicleBuild.tell(player, Component.translatable(TIED_DOWN));
+        } else if (vehicle.winchBlock() != null) {
             vehicle.setFlag(VehicleEntity.WINCH_MOTOR, !vehicle.flag(VehicleEntity.WINCH_MOTOR));
         } else if (isHooked(vehicle)) {
             VehicleBuild.tell(player, Component.translatable(NO_REEL));
@@ -626,6 +629,10 @@ public final class VehicleWinch {
      */
     private static void attach(
             VehicleEntity jeep, Player holder, VehicleEntity anchor, double forward) {
+        if (VehicleLashing.isLashed(anchor)) {
+            VehicleBuild.tell(holder, Component.translatable(TIED_DOWN));
+            return;
+        }
         if (!takesHook(anchor, jeep)) {
             VehicleBuild.tell(holder, Component.translatable(ON_ANOTHER_CABLE));
             return;
@@ -638,7 +645,8 @@ public final class VehicleWinch {
 
     /**
      * Returns whether a vehicle takes the hook of a Jeep. A cable joins two vehicles, never more:
-     * it takes none while its own hook is off its bumper, or while another one tows it.
+     * it takes none while its own hook is off its bumper, or while another one tows it. One that is
+     * fixed on a deck takes none either ({@link VehicleLashing}): the caller asks for that first.
      */
     private static boolean takesHook(VehicleEntity anchor, VehicleEntity jeep) {
         return anchor != jeep && isOnBumper(anchor) && anchor.towedById() == 0;
@@ -698,6 +706,9 @@ public final class VehicleWinch {
         double forward = forwardInBody(vehicle, place);
         if (clickOn(vehicle, player, forward) == Click.PUT_BACK) {
             return HookAim.of(HookAim.Target.BUMPER, cableLength(jeep), range);
+        }
+        if (VehicleLashing.isLashed(vehicle)) {
+            return HookAim.of(HookAim.Target.VEHICLE_TIED_DOWN, cableLength(jeep), range);
         }
         if (!takesHook(vehicle, jeep)) {
             return HookAim.of(HookAim.Target.VEHICLE_ON_A_CABLE, cableLength(jeep), range);

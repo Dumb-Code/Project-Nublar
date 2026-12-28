@@ -42,6 +42,7 @@ final class WinchHud {
     private static final String TOO_FAR = "message.projectnublar.vehicle.winch.too_far";
     private static final String ON_ANOTHER_CABLE =
             "message.projectnublar.vehicle.winch.on_another_cable";
+    private static final String TIED_DOWN = "message.projectnublar.vehicle.winch.tied_down";
 
     /** What the shown line was made for: it is made anew only when one of the two changes. */
     private static @Nullable HookAim shownAim;
@@ -129,6 +130,7 @@ final class WinchHud {
             case BUMPER -> new Line(action(PUT_BACK, useKey), List.of(), false);
             case VEHICLE -> line(length, action(HOOK_VEHICLE, useKey));
             case VEHICLE_ON_A_CABLE -> refusal(Component.translatable(ON_ANOTHER_CABLE));
+            case VEHICLE_TIED_DOWN -> refusal(Component.translatable(TIED_DOWN));
         };
     }
 

@@ -217,13 +217,14 @@ public final class VehicleContacts {
 
     /**
      * Lets animals and driven vehicles push a parked one, and ends the contacts that are over.
-     * Nobody pushes one that deep water has stalled. Server side, once per tick.
+     * Nobody pushes one that deep water has stalled or that is fixed on another vehicle. Server
+     * side, once per tick.
      *
      * @param vehicle the vehicle
      */
     public static void tick(VehicleEntity vehicle) {
         endContacts(vehicle);
-        if (vehicle.isVehicle() || VehicleTerrain.isStalled(vehicle)) {
+        if (vehicle.isVehicle() || isHeld(vehicle)) {
             vehicle.contacts.pusher = NOBODY;
             return;
         }
@@ -235,9 +236,13 @@ public final class VehicleContacts {
         }
     }
 
+    private static boolean isHeld(VehicleEntity vehicle) {
+        return VehicleTerrain.isStalled(vehicle) || VehicleLashing.isLashed(vehicle);
+    }
+
     /**
      * Shoves a vehicle that has no driver, as far as a wall lets it. A driven one does not move,
-     * and one that deep water has stalled does not either.
+     * and one that deep water has stalled or that is fixed on another vehicle does not either.
      *
      * @param vehicle the vehicle, on the server
      * @param push the way of the shove, in blocks
@@ -245,7 +250,7 @@ public final class VehicleContacts {
     public static void jolt(VehicleEntity vehicle, Vec3 push) {
         if (vehicle.level().isClientSide()
                 || vehicle.driver() != null
-                || VehicleTerrain.isStalled(vehicle)) {
+                || isHeld(vehicle)) {
             return;
         }
         VehicleMover.Result result = vehicle.contacts.pushed;

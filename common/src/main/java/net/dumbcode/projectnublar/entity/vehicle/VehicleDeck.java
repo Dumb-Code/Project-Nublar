@@ -194,6 +194,19 @@ public final class VehicleDeck {
         return guest != null && guest.stoodLately(vehicle.level().getGameTime());
     }
 
+    /**
+     * As {@link #ridesOnTop}, and also for somebody who rides on the other one of two vehicles that
+     * are fixed together ({@link VehicleLashing}): on the server both are ahead of him.
+     */
+    static boolean ridesOnTopOfEither(VehicleEntity vehicle, Entity entity) {
+        if (!(entity instanceof ServerPlayer)) {
+            return false;
+        }
+        VehicleEntity carrier = VehicleLashing.carrier(vehicle);
+        VehicleEntity other = carrier == null ? VehicleLashing.load(vehicle) : carrier;
+        return ridesOnTop(vehicle, entity) || (other != null && ridesOnTop(other, entity));
+    }
+
     /** Keeps a vehicle from hitting somebody for a second: he gets out beside the rolling car. */
     static void spare(VehicleEntity vehicle, Entity entity) {
         vehicle.deck.spare(entity.getId(), vehicle.level().getGameTime());
@@ -416,9 +429,16 @@ public final class VehicleDeck {
      * call. Server side, at the end of each tick of the vehicle: the moves of a driver's client
      * come between two ticks, and so they count too. A vehicle that did not move looks for nobody.
      *
+     * <p>A vehicle that is fixed on its deck has its way from it, so that one comes first, in the
+     * same tick. Whoever goes along with it does not go along with the deck below it too.
+     *
      * @param vehicle the vehicle
      */
     static void carryAnimals(VehicleEntity vehicle) {
+        VehicleEntity load = VehicleLashing.load(vehicle);
+        if (load != null) {
+            carryAnimals(load);
+        }
         Way way = vehicle.deck.wayOfThisTick(vehicle);
         if (!(vehicle.level() instanceof ServerLevel level)) {
             return;
@@ -430,7 +450,10 @@ public final class VehicleDeck {
             state.animalSearches++;
             level.getEntities(ANIMALS, overTheTops(vehicle, way), VehicleDeck::isCarried, near);
             for (int i = 0; i < near.size(); i++) {
-                carryAnimal(vehicle, near.get(i), way, now);
+                Animal animal = near.get(i);
+                if (load == null || !load.deck.hasCarried(animal, now)) {
+                    carryAnimal(vehicle, animal, way, now);
+                }
             }
             near.clear();
         }
@@ -960,6 +983,12 @@ public final class VehicleDeck {
                 VehicleEntity vehicle, double x, double y, double z, float yaw) {
             double height = heightOverBody(vehicle, x, y, z, WORD_HALF_WIDTH, yaw, SUNK_BLOCKS);
             return height <= JUMP_BLOCKS;
+        }
+
+        /** Returns whether an animal has gone along with the vehicle in this tick. */
+        private boolean hasCarried(Animal animal, long now) {
+            Guest guest = guest(animal.getId());
+            return guest != null && guest.stoodAt == now;
         }
 
         private @Nullable Guest guest(int entityId) {
