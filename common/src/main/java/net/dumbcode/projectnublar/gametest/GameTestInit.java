@@ -3489,6 +3489,29 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("abrokenprintsendsbitswiththetintofitsspecies",
                 () -> EggPrinterGameTests::aBrokenPrintSendsBitsWithTheTintOfItsSpecies);
         // The test tools of F2.2 and the feeder scan at the edge of the loaded land.
+        // F2.2: the measuring test of the walk, and the cost of 100 walking animals.
+        TEST_FUNCTIONS.register("eachbodywalksfortyblocksstraight",
+                () -> WalkMeasureGameTests::eachBodyWalksFortyBlocksStraight);
+        TEST_FUNCTIONS.register("eachbodywalksthroughitspassingcorners",
+                () -> WalkMeasureGameTests::eachBodyWalksThroughItsPassingCorners);
+        TEST_FUNCTIONS.register("eachbodystandsbeforeacornerthatisnarrowerthanitsbox",
+                () -> WalkMeasureGameTests::eachBodyStandsBeforeACornerThatIsNarrowerThanItsBox);
+        TEST_FUNCTIONS.register("eachbodycomestoacornerthatitcannotturnin",
+                () -> WalkMeasureGameTests::eachBodyComesToACornerThatItCannotTurnIn);
+        TEST_FUNCTIONS.register("eachbodywalksfivebends",
+                () -> WalkMeasureGameTests::eachBodyWalksFiveBends);
+        TEST_FUNCTIONS.register("eachbodywalkstoagoalbehindandbesideit",
+                () -> WalkMeasureGameTests::eachBodyWalksToAGoalBehindAndBesideIt);
+        TEST_FUNCTIONS.register("eachbodyturnsroundinopenground",
+                () -> WalkMeasureGameTests::eachBodyTurnsRoundInOpenGround);
+        TEST_FUNCTIONS.register("eachbodywalksthroughalanethatistoonarrowtoturnin",
+                () -> WalkMeasureGameTests::eachBodyWalksThroughALaneThatIsTooNarrowToTurnIn);
+        TEST_FUNCTIONS.register("amadeupbodywalkseveryscene",
+                () -> WalkMeasureGameTests::aMadeUpBodyWalksEveryScene);
+        TEST_FUNCTIONS.register("onehundredadultsoffivespecieswalktheirjourneys",
+                () -> WalkCostGameTests::oneHundredAdultsOfFiveSpeciesWalkTheirJourneys);
+        TEST_FUNCTIONS.register("onehundredgallimimuswalktheirjourneys",
+                () -> WalkCostGameTests::oneHundredGallimimusWalkTheirJourneys);
         TEST_FUNCTIONS.register("thegametestserverrunswithapathbudgetofonethousand",
                 () -> TestToolGameTests::theGameTestServerRunsWithAPathBudgetOfOneThousand);
         TEST_FUNCTIONS.register("inanenvironmentwiththevaluefourthebudgetreadsfour",
@@ -4047,7 +4070,11 @@ public final class GameTestInit {
     private GameTestInit() {
     }
 
-    /** Hands the test functions to the loader's registry; {@code ProjectNublar.init()} calls it. */
+    /**
+     * Hands the test functions to the loader's registry. The entry point of each loader calls it, and
+     * not {@code ProjectNublar.init()}: common code that knew the tests would put each package that a
+     * test uses on a package cycle.
+     */
     public static void loadClass() {
         TEST_FUNCTIONS.register(
                 "astackofplantmatterpaysfor32ticksatdoublespeed",

@@ -146,3 +146,15 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - 65 tests of its own. In the reviewer's walks: no body in a block, no step without a test, no walk without an arrival or a failed corner. Gate starts that fail though a free line-up exists: 0 / 8 / 6 / 0 / 0 / 0 of 120 each (Tyrannosaurus, Triceratops, Brachiosaurus, Gallimimus, Velociraptor, Dilophosaurus); 16 / 41 / 35 / 14 / 0 / 5 before the last rounds.
 - Full run with W1 and F1.15's second part: 7,388 unit tests, 0 failed; both loaders compile; the style check passes.
 - The plan's text of W9 to W12 is corrected to what the reviews found.
+
+### F1.15's third part, 2026-12-28
+
+- Merge `c2c69518b` (m1/f1.15-build at d00004e66): D7, the finished need clock, the fixes of the meal and drink tests. 7,474 unit tests, 0 failed. 100 server GameTests of the classes that both sides changed: 0 failed. `entity/dinosaur/animation` is free for F2.2 now. Not in yet: D11, D12, the fix of two egg push tests (a fault of the tests).
+
+### W2 (tag high), done 2026-12-28
+
+- Builder: Opus, medium. Reviewer: a fresh Opus, high. Round 1: 8 findings, all accepted, 5 of them in the measures (two bodies one cell too narrow; the arrival limit; stops near the goal; deadlines of bends twice too long; the turn that a goal needs). Re-review: one hole in the stop count, fixed by the controller with a test.
+- **The numbers before**, on the old code with herds: `docs/performance/f2.2-walk-before.json`, 392 walks and the cost scene twice. Ticks with a standing turn over the 20 to 22 walks of each adult: Tyrannosaurus 836, Triceratops 637, Brachiosaurus 1,674, Gallimimus 474, Velociraptor 289, Dilophosaurus 752. The new walking must bring them to 0.
+- Cost of 100 animals with 4 searches a tick: median 3.8 ms a tick for five species, 2.6 to 2.7 ms for the Gallimimus. A builder used the machine at the same time, so read the medians, not the peaks. P1 repeats it.
+- A structure rule (packages on a cycle) stopped W2: `ProjectNublar.init()` registered the GameTests, so each package that a GameTest uses came on a cycle. The entry point of each loader registers them now. 20 frozen exceptions are gone, and W5 can move classes into `ai.util` with their tests.
+- 7,491 unit tests, 0 failed. 85 GameTests on Fabric and on NeoForge, 0 failed.

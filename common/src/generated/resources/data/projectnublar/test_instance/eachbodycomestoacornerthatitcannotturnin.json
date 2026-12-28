@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachbodycomestoacornerthatitcannotturnin",
+  "function": "projectnublar:eachbodycomestoacornerthatitcannotturnin",
+  "max_ticks": 60000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

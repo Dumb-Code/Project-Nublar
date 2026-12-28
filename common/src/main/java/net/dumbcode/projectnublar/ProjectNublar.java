@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.data.NublarReloadListeners;
-import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.registry.AttributesInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -56,9 +55,6 @@ public class ProjectNublar {
         MemoryModuleTypeInit.loadClass();
         SoundInit.loadClass();
         ParticleInit.loadClass();
-        if (TestCode.PRESENT) {
-            GameTestInit.loadClass();
-        }
         NublarReloadListeners.register();
     }
 

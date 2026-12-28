@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
@@ -85,6 +86,7 @@ public class ProjectNublarNeoForge {
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
         if (TestCode.PRESENT) {
+            GameTestInit.loadClass();
             NeoForgeGameTests.register();
         }
         if (TestCode.PRESENT) {

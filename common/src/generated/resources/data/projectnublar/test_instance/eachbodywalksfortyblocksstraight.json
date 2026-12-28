@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachbodywalksfortyblocksstraight",
+  "function": "projectnublar:eachbodywalksfortyblocksstraight",
+  "max_ticks": 60000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

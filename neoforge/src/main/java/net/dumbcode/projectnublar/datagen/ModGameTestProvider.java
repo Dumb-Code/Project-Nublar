@@ -8,6 +8,9 @@ import net.dumbcode.projectnublar.gametest.GrowthClockTestEnvironment;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
 import net.dumbcode.projectnublar.gametest.HerdScaleGameTests;
 import net.dumbcode.projectnublar.gametest.HerdScenes;
+import net.dumbcode.projectnublar.gametest.WalkCostGameTests;
+import net.dumbcode.projectnublar.gametest.WalkMeasureGameTests;
+import net.dumbcode.projectnublar.gametest.WalkScenes;
 import net.dumbcode.projectnublar.gametest.WorldStateTestEnvironment;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
@@ -732,6 +735,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     Map.entry(environment("inaherdofbrachiosaurusapendingsecondtryrunsinthenexttickwithnonewfirstsearch"),
                             new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4")),
                     Map.entry(environment("sixroutesandafencerowreplaceonlytheroutesnearit"),
+                            new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4")),
+                    Map.entry(environment("onehundredadultsoffivespecieswalktheirjourneys"),
+                            new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4")),
+                    Map.entry(environment("onehundredgallimimuswalktheirjourneys"),
                             new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4")),
                     Map.entry(environment("araptorthatgivesitsjumpupstandsandasksineachtickuntilitgetsitsnewpath"),
                             new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4")),
@@ -3537,6 +3544,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("afencepostthatissavedatitsunloadloadsnochunk", 200),
             new TestEntry("sixroutesandafencerowreplaceonlytheroutesnearit", HerdScenes.FIELD, 700,
                     environment("sixroutesandafencerowreplaceonlytheroutesnearit"), true, true),
+            walkTest("eachbodywalksfortyblocksstraight", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodywalksthroughitspassingcorners", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodystandsbeforeacornerthatisnarrowerthanitsbox", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodycomestoacornerthatitcannotturnin", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodywalksfivebends", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodywalkstoagoalbehindandbesideit", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodyturnsroundinopenground", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("eachbodywalksthroughalanethatistoonarrowtoturnin", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("amadeupbodywalkseveryscene", WalkMeasureGameTests.MAX_TICKS),
+            walkTest("onehundredadultsoffivespecieswalktheirjourneys", WalkCostGameTests.MAX_TICKS),
+            walkTest("onehundredgallimimuswalktheirjourneys", WalkCostGameTests.MAX_TICKS),
             trackTest("anewplanofafallbackpathwaitsforthesixtyticksofitsmember", 200),
             trackTest("awalkthatendswhileitssearchwaitsholdsnoplaceofitsherd", 200),
             trackTest("ananimalthatunloadswhileitssearchwaitsholdsnoplaceofitsherd", 200),
@@ -4513,6 +4531,11 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
     /** A growth test in the track arena, in an environment of its own, named after the test. */
     private static TestEntry trackTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.TRACK, maxTicks, environment(id), true, true);
+    }
+
+    /** A measuring test of the walk: open ground under open sky, in an environment of its own. */
+    private static TestEntry walkTest(String id, int maxTicks) {
+        return new TestEntry(id, WalkScenes.FIELD, maxTicks, environment(id), true, true);
     }
 
     /** A growth test in an environment of its own, named after the test. */

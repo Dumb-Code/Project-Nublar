@@ -111,6 +111,7 @@ public class ProjectNublarFabric implements ModInitializer {
             BuiltInRegistries.ITEM.addAlias(oldId, newId);
         });
         if (TestCode.PRESENT) {
+            GameTestInit.loadClass();
             FabricGameTests.register();
         }
         MachineFluidStorage.register();

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachbodyturnsroundinopenground",
+  "function": "projectnublar:eachbodyturnsroundinopenground",
+  "max_ticks": 60000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}
