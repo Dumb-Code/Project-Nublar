@@ -463,7 +463,7 @@ public final class VehicleDeckGameTests {
     }
 
     /** Sends one tick of a slow flight: ahead, a little up, with the nose at an angle. */
-    private static void flyOn(VehicleEntity truck, VehicleTestRig.Connected driver, float pitch) {
+    static void flyOn(VehicleEntity truck, VehicleTestRig.Connected driver, float pitch) {
         driver.move(truck.getX(), truck.getY() + 0.1, truck.getZ() + 0.3, 0.0F, pitch, false);
     }
 

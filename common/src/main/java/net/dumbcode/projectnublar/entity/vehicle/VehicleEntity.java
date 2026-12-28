@@ -731,6 +731,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (client) {
             VehicleClientHooks.tick.accept(this);
         } else {
+            VehicleDeck.carryAnimals(this);
             exactPose.tick(this);
         }
     }
@@ -797,10 +798,12 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     /**
      * Forgets the way since the last tick, points the car along its new yaw and takes the sections
-     * along at once: where no chunk ticks, no later tick would do it.
+     * along at once: where no chunk ticks, no later tick would do it. Nobody on the deck comes
+     * along.
      */
     private void relocated() {
         pressedUpTo = null;
+        deck.startWayAt(this);
         car.faceYaw(getYRot());
         placeSections();
     }

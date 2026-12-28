@@ -110,7 +110,8 @@ public final class VehicleContacts {
 
     /**
      * Returns whether an entity stops a driven vehicle as a wall does: the body of another vehicle,
-     * and a living animal that is too heavy to be pushed. The riders never stop their own vehicle.
+     * and a living animal that is too heavy to be pushed. The riders never stop their own vehicle,
+     * and neither does an animal on its deck: the truck could not climb with it.
      *
      * @param vehicle the vehicle that moves
      * @param other the entity in its way
@@ -123,7 +124,8 @@ public final class VehicleContacts {
         return other instanceof LivingEntity creature
                 && creature.isAlive()
                 && !vehicle.isPassengerOfSameVehicle(creature)
-                && isWall(creature);
+                && isWall(creature)
+                && !VehicleDeck.standsOn(creature, vehicle);
     }
 
     /**
@@ -353,7 +355,10 @@ public final class VehicleContacts {
             PushClass strength = classOf(animal, parked, limits);
             double own = strength.speed(hits);
             double reach = strength == PushClass.HEAVY ? HEAD_REACH : TOUCHES_WITHIN;
-            if (own > speed && walks(animal) && facesWhatItReaches(animal, parked, reach)) {
+            if (own > speed
+                    && walks(animal)
+                    && !VehicleDeck.standsOn(animal, parked)
+                    && facesWhatItReaches(animal, parked, reach)) {
                 speed = own;
                 yaw = animal.getYRot();
             }
