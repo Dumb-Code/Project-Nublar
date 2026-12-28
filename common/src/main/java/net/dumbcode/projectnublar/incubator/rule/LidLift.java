@@ -71,6 +71,11 @@ public record LidLift(boolean up, long flipGameTime, float ticksAtFlip) {
         return nowUp == up ? this : new LidLift(nowUp, gameTime, ticks(gameTime, 0));
     }
 
+    /** Returns the same move with a later start. */
+    public LidLift delayed(long ticks) {
+        return new LidLift(up, flipGameTime + ticks, ticksAtFlip);
+    }
+
     /** Returns whether the lid has not reached its end at this tick. */
     public boolean moving(long gameTime) {
         return ticks(gameTime, 0) != (up ? TICKS : 0);

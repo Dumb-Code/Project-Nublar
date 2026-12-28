@@ -93,6 +93,15 @@ final class IncubatorArm {
         }
     }
 
+    /** Moves the start of the move and the next search later, for ticks that the arm did not do. */
+    void delay(long ticks) {
+        searchFrom += ticks;
+        if (!atRest()) {
+            event = event.delayed(ticks);
+            incubator.poseChanged();
+        }
+    }
+
     /**
      * Ends a move whose ticks are over and starts the next one. The Incubator calls it once in each
      * game tick, after it has counted the waits of the eggs.

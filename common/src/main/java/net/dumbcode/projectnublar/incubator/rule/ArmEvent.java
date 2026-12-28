@@ -215,6 +215,23 @@ public record ArmEvent(
                 spinAtStart + quarterTurns * QUARTER_TURN * sense(chainStep));
     }
 
+    /** Returns the same move with a later start. */
+    public ArmEvent delayed(long ticks) {
+        return new ArmEvent(
+                kind,
+                place,
+                startGameTime + ticks,
+                chainStep,
+                from,
+                to,
+                gripDegrees,
+                spinAtStart,
+                turnedMask,
+                movedEgg,
+                turnTo,
+                spinAtEnd);
+    }
+
     /**
      * Returns the move back from this turn. An egg that stays on the bed settles from the direction
      * and the spin of this tick.

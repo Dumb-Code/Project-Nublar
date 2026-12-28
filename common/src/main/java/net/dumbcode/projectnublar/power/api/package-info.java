@@ -7,6 +7,8 @@
  *       neighbours it connects to. The network package installs the handler at start-up.
  *   <li>{@code PowerSource}: what a generator tells its network.
  *   <li>{@code PowerConsumer}: what a block that the network feeds by rated draw tells its network.
+ *   <li>{@code AwayMember}: how a generator or a lab machine waits for its line and gets the work
+ *       of the time in which its chunk was away.
  * </ul>
  *
  * <p>This package depends on Minecraft and Java only. The mod's blocks and block entities depend on

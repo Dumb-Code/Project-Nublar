@@ -778,6 +778,15 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
     }
 
+    /** The arm and a lid that moves go on where they stood. */
+    @Override
+    protected void awayClockJumped(long from, long ticks) {
+        arm.delay(ticks);
+        if (lid.moving(from)) {
+            setLid(lid.delayed(ticks));
+        }
+    }
+
     /** Sends a new move of the arm or of the lid with this tick's update, and has it saved. */
     void poseChanged() {
         markSyncDue();

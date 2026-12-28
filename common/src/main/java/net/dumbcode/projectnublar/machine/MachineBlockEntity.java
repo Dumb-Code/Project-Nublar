@@ -37,6 +37,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.machine.rule.RunCost;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.power.api.PowerLine;
@@ -105,7 +106,7 @@ import org.jetbrains.annotations.Nullable;
  * {@code canRun}, then {@link #findIssues}) only after a slot change, a tier change, a change of
  * the placed parts, a power event ({@link #markRulesDirty}) or a data reload, and it returns at
  * once when nothing is dirty, the machine is idle or dark, no edge is pending and the machine asks
- * for no tick of its own ({@link #needsTick}), so an idle machine costs a few field reads per
+ * for no tick of its own ({@link #needsTick}), so an idle machine costs a few field accesses per
  * tick. Only a finished machine runs a task: an unfinished
  * one does no work. While a task runs, each tick takes
  * {@link #powerDraw} from the buffer and advances every running task by one tick; a tick that the
@@ -128,6 +129,13 @@ import org.jetbrains.annotations.Nullable;
  * through its own storage, so an unfinished machine takes nothing. On a dark line idle ticks
  * count toward the same limit. A rise from an outside cable lets the machine use its charge
  * as it would with no line.
+ * <p>
+ * <b>Time away.</b> The machine remembers the last tick that it did ({@link AwayMember}), so that
+ * its line can give it the work of the ticks that it missed. A machine that waits for its line
+ * does nothing in {@link #serverTick}: it pays nothing, its runs and its counts stand, and it
+ * keeps its flags. Only a chunk load brings a saved clock, because it reads the save before the
+ * block entity has a level. A save that is read in a level (a structure, a hand-over, a command)
+ * brings none, so a copied machine owes no time.
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, for
@@ -186,7 +194,7 @@ import org.jetbrains.annotations.Nullable;
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
         BalmEnergyStorageProvider, BalmFluidTankProvider, HoverInfoProvider, PowerConsumer,
-        InstantFinish {
+        AwayMember, InstantFinish {
     /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
     /** The flag bit of a machine that shows power ({@link #isPowered}). */
@@ -257,6 +265,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String UNFED_TICKS_TAG = "unfed_ticks";
     private static final String POWER_LINE_TAG = "power_line";
     private static final String OUTSIDE_FED_TAG = "outside_fed";
+    /** The save key of {@link #awayClock}; absent while the machine has no clock. */
+    private static final String AWAY_CLOCK_TAG = "away_clock";
+    /** The save key of {@link #energyAtLastTick}; absent while it is the stored energy. */
+    private static final String ENERGY_AT_LAST_TICK_TAG = "energy_at_last_tick";
+    /** The save key of {@link #networkFilled}; absent while it is false. */
+    private static final String NETWORK_FILLED_TAG = "network_filled";
     /** The update tag key of the sync data; a save never has it. */
     private static final String SYNC_TAG = "sync";
     /** The two colours in an update. Each machine owns its save keys. */
@@ -378,7 +392,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private boolean networkFilled;
     /**
      * The stored energy that the work loop left at its last tick, so that the next tick sees
-     * energy that came in as a rise. A load starts with the saved charge.
+     * energy that came in as a rise.
      */
     private int energyAtLastTick = NO_ENERGY_READING;
     /**
@@ -410,6 +424,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private long screenFlipGameTime;
     /** The door angle at the last flip, in degrees ({@link #doorAngleAtFlip}); synced. */
     private float doorAngleAtFlip = DoorSwing.CLOSED_ANGLE;
+    /** The game time of the last tick that is done, or {@link #NO_CLOCK}. */
+    private long awayClock = NO_CLOCK;
+    /** As {@link #awayClock}, but only a tick sets it; never saved. */
+    private long lastDoneTick = NO_CLOCK;
+    private boolean heldForTests;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -1637,7 +1656,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Ticks the machine's work; the master block's server ticker calls it every tick. In order:
+     * Ticks the machine's work; the master block's server ticker calls it every tick. A machine
+     * that waits for its line does nothing. Else, in order:
      * at its first tick after the block entity is made or loaded, it checks that every part cell
      * stands, and a machine with a cell gone (removed while this chunk was not loaded) is removed
      * by the break rule. A data load ({@code /reload}) or a load of the server config file since
@@ -1664,24 +1684,43 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     private void work(Level level) {
-        if (!this.cellsChecked) {
-            if (level instanceof ServerLevel serverLevel) {
-                if (!takeHandover()) {
-                    return;
-                }
-                beforePartCellCheck(serverLevel);
-                if (isRemoved()) {
-                    return;
-                }
+        if (this.heldForTests || (!this.cellsChecked && !finishLoad(level))) {
+            return;
+        }
+        long now = level.getGameTime();
+        doTick(level, now);
+        this.awayClock = now;
+        this.lastDoneTick = now;
+    }
+
+    /**
+     * Does what a new or loaded machine needs the world for: takes an open hand-over, checks the
+     * part cells and drops the lost stacks.
+     *
+     * @return false when the machine can do no tick: the source of the hand-over is not loaded, or
+     *         the machine is removed
+     */
+    private boolean finishLoad(Level level) {
+        if (level instanceof ServerLevel serverLevel) {
+            if (!takeHandover()) {
+                return false;
             }
-            this.cellsChecked = checkPartCells(level);
+            beforePartCellCheck(serverLevel);
             if (isRemoved()) {
-                return;
-            }
-            if (this.cellsChecked && level instanceof ServerLevel server) {
-                dropLostStacks(server);
+                return false;
             }
         }
+        this.cellsChecked = checkPartCells(level);
+        if (isRemoved()) {
+            return false;
+        }
+        if (this.cellsChecked && level instanceof ServerLevel server) {
+            dropLostStacks(server);
+        }
+        return true;
+    }
+
+    private void doTick(Level level, long now) {
         int loads = countRuleLoads();
         if (loads != this.ruleLoads) {
             this.ruleLoads = loads;
@@ -1690,7 +1729,6 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (!this.rulesDirty && !this.edgesPending && (this.runningTasks == 0 || isDark())) {
             return;
         }
-        long now = level.getGameTime();
         List<MachineTask> all = tasks();
         if (this.rulesDirty) {
             prepareInputs();
@@ -1722,6 +1760,113 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.lastWorkGameTime = now;
         }
         updateEdges(level, now, heldProgress);
+    }
+
+    @Override
+    public final long awayClock() {
+        return this.awayClock;
+    }
+
+    @Override
+    public final void raiseAwayClock(long gameTime) {
+        if (gameTime > this.awayClock) {
+            moveAwayClock(gameTime);
+        }
+    }
+
+    @Override
+    public final void skipAway(long gameTime) {
+        moveAwayClock(gameTime);
+    }
+
+    private void moveAwayClock(long gameTime) {
+        long before = this.awayClock;
+        this.awayClock = gameTime;
+        if (before != NO_CLOCK && gameTime > before) {
+            awayClockJumped(before, gameTime - before);
+        }
+    }
+
+    /**
+     * Hears that the clock went forward with no tick done: the machine gave up the time, or its
+     * line ran without it. A subclass moves the start of each motion that it works out from the
+     * game time by the same ticks, so that the motion goes on where it stood. The base does
+     * nothing.
+     *
+     * @param from  the clock before the jump
+     * @param ticks the ticks of the jump, at least 1
+     */
+    protected void awayClockJumped(long from, long ticks) {
+    }
+
+    /** Does nothing: a machine may do each tick while no test holds it. */
+    @Override
+    public final void allowTick(long gameTime) {
+    }
+
+    @Override
+    public final boolean didTick(long gameTime) {
+        return this.lastDoneTick == gameTime;
+    }
+
+    /** Does nothing: a machine keeps no credit. */
+    @Override
+    public final void keepBaseline() {
+    }
+
+    @Override
+    public final boolean takesPart() {
+        return !this.outsideFed;
+    }
+
+    @Override
+    public final int storedFe() {
+        return this.energy.getEnergy();
+    }
+
+    @Override
+    public final Readiness prepareReplay() {
+        throw new UnsupportedOperationException("a machine has no replay");
+    }
+
+    @Override
+    public final void beginReplay() {
+        throw new UnsupportedOperationException("a machine has no replay");
+    }
+
+    @Override
+    public final void replayTick(long gameTime) {
+        throw new UnsupportedOperationException("a machine has no replay");
+    }
+
+    @Override
+    public final long restTicks() {
+        throw new UnsupportedOperationException("a machine has no replay");
+    }
+
+    @Override
+    public final void passRest(long ticks) {
+        throw new UnsupportedOperationException("a machine has no replay");
+    }
+
+    @Override
+    public final void endReplay() {
+        throw new UnsupportedOperationException("a machine has no replay");
+    }
+
+    @Override
+    public final boolean isHeldForTests() {
+        return this.heldForTests;
+    }
+
+    /** GameTest switch: a held machine waits, as for its line. */
+    public final void setHeldForTests(boolean held) {
+        this.heldForTests = held;
+    }
+
+    /** GameTest seam: sets only the clock, to any game time, also an earlier one. */
+    public final void setAwayClockForTests(long gameTime) {
+        this.awayClock = gameTime;
     }
 
     /**
@@ -2422,6 +2567,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putInt(UNFED_TICKS_TAG, this.unfedTicks);
         added().store(POWER_LINE_TAG, PowerLine.CODEC, this.powerLine);
         added().putBoolean(OUTSIDE_FED_TAG, this.outsideFed);
+        saveLastTick();
         if (this.lostStacks.isEmpty()) {
             this.added.remove(LOST_ITEMS_TAG);
         } else {
@@ -2429,6 +2575,27 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         saveMachine(output);
         AddedSave.save(output, this.added);
+    }
+
+    /**
+     * Writes the clock and what the next tick needs of the last one. A save can come after the
+     * network has filled the buffer: the next tick must still see that fill as energy from a line.
+     */
+    private void saveLastTick() {
+        CompoundTag added = added();
+        if (this.awayClock != NO_CLOCK) {
+            added.putLong(AWAY_CLOCK_TAG, this.awayClock);
+        }
+        if (this.energyAtLastTick == this.energy.getEnergy()) {
+            added.remove(ENERGY_AT_LAST_TICK_TAG);
+        } else {
+            added.putInt(ENERGY_AT_LAST_TICK_TAG, this.energyAtLastTick);
+        }
+        if (this.networkFilled) {
+            added.putBoolean(NETWORK_FILLED_TAG, true);
+        } else {
+            added.remove(NETWORK_FILLED_TAG);
+        }
     }
 
     /**
@@ -2442,7 +2609,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * work and power states restore the flags without playing sounds or puffing smoke. Older
      * saves infer power from work, charge and {@code NO_POWER}. The line, the outside feed
      * and the count of ticks on stored charge also come back. A load gives no new 5 s.
-     * The rules are checked again at the next tick.
+     * The clock of the last tick comes back only while the block entity has no level; else it is
+     * the game time now. The rules are checked again at the next tick.
      */
     @Override
     protected final void loadAdditional(ValueInput input) {
@@ -2490,7 +2658,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.working = input.getBooleanOr(WORKING_TAG, false);
         this.powerLine = added().read(POWER_LINE_TAG, PowerLine.CODEC).orElse(PowerLine.NONE);
         this.outsideFed = added().getBooleanOr(OUTSIDE_FED_TAG, false);
-        this.networkFilled = false;
+        this.networkFilled = added().getBooleanOr(NETWORK_FILLED_TAG, false);
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
         makeRoomForOutsidePower();
         boolean wasPowered = input.getBooleanOr(POWERED_TAG, !isDark() && powered());
@@ -2499,7 +2667,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.darkSinceGameTime = NO_POWER_FLIP;
         this.lastWorkGameTime = NEVER_WORKED;
         this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
-        this.energyAtLastTick = this.energy.getEnergy();
+        this.energyAtLastTick =
+                added().getIntOr(ENERGY_AT_LAST_TICK_TAG, this.energy.getEnergy());
+        this.awayClock = this.level == null
+                ? added().getLongOr(AWAY_CLOCK_TAG, NO_CLOCK)
+                : this.level.getGameTime();
         this.rulesDirty = true;
     }
 
@@ -2540,7 +2712,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * when its value is empty. Keep existing root keys in {@code output}.
      * <p>
      * The base reserves {@code lost_items}, {@code task_run_ticks}, {@code task_share},
-     * {@code power_line} and {@code outside_fed} in the compound and these keys at the root:
+     * {@code power_line}, {@code outside_fed}, {@code away_clock}, {@code energy_at_last_tick}
+     * and {@code network_filled} in the compound and these keys at the root:
      * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working},
      * {@code no_power}, {@code powered} and {@code unfed_ticks} in the save, and the top-level
      * {@code sync}, which marks an update tag ({@link #loadAdditional}). The vanilla container keys
