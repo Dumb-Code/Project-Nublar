@@ -1,6 +1,6 @@
 # Water effects of the original Alex's Caves
 
-Alex's Caves Revitalized is an add-on. It has one water effect of its own (CB152, ripples round a step or a roar) and takes the particle for it from the original mod. The original was not in the upload. Source here: `AlexModGuy/AlexsCaves`, branch `main`, commit 4718f42. **Only its water effects were read, not the rest of the mod.** Paths are below `src/main/java/com/github/alexmodguy/alexscaves/`.
+Alex's Caves Revitalized is an add-on. It has one water effect of its own (CB152, ripples round a step or a roar) and takes the particle for it from the original mod. The original was not in the upload. Source here: `AlexModGuy/AlexsCaves`, branch `main`, commit 4718f42. Only its water effects were read here. Its dinosaurs, eggs, packs, taming, cost patterns, vehicles, hit boxes and particle style were studied before: `research_notes/Reference mod survey for Beta/alexs_caves_dinosaurs.md`, `large_mob_infrastructure_and_vehicles.md` beside it, `research_notes/Multipart entity hitbox systems/citadel_alexs_caves.md` and `research_notes/Minecraft art animation VFX code practice/`. Paths are below `src/main/java/com/github/alexmodguy/alexscaves/`.
 
 **No swimming animal of the original leaves foam or a wake.** The foam particle has one user, the attack wave of the Deep One Mage. The large splash has two, a Deep One that is summoned or leaves, and a water bolt. The Tremorzilla and the Hullbreaker show their swimming by the tail alone.
 

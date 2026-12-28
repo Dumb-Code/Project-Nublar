@@ -255,7 +255,7 @@ These add something or change a rule that is decided. **None is in a package.** 
 | Topic | Result |
 |---|---|
 | Animation, all clips | 718 clips measured: Re:Animal 171, Raxiores 309, Alex's Caves 108, SAURAMAX 130; and Nublar's 263 beside them. Gives B1 to B3, A2, A4, A5, G2 |
-| Rendering, visual effects | B4 to B6, MV3, MV4, MV7, section 4. The water effects of the original Alex's Caves were read too (file 15); the rest of that mod was not |
+| Rendering, visual effects | B4 to B6, MV3, MV4, MV7, section 4. The water effects of the original Alex's Caves were read too (file 15). Its dinosaurs, vehicles, hit boxes and particles are in earlier research: `reports/Reference mod survey for Beta.md` and `reports/Multipart entity hitbox systems.md` |
 | AI, pathfinding | A1 to A9, G1 to G8, H1 to H4, H6, CO2 to CO5, CO8, MV1, MV8 |
 | Performance, lightweight ways | The table in section 3. MV5 gave the same fossil in all 2,400 test cases |
 | Gameplay, loop, feedback | H1, CO1, G3, G5, C1, C5, E1 to E7. Nublar's loop stays fossil, DNA, egg, paddock |
