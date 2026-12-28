@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove.Trigger;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.ReversedClip;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -45,8 +46,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * How dinosaurs move (F2.1): four pictures of each move, for a person's eye. Each move runs in the
- * game, and the test waits for it on the client. There is no clip for a jump, for the climb onto a
- * bank or for a walk backward: there the animal keeps the pose that the game has.
+ * game, and the test waits for it on the client. There is no clip for a jump or for the climb onto
+ * a bank: there the animal keeps the pose that the game has. A walk backward plays the walk clip
+ * from its end.
  *
  * <ul>
  *   <li>{@code f21_jump_0} to {@code _3}: an adult Velociraptor jumps an oak fence, from right to
@@ -92,7 +94,9 @@ public final class MotionClientGameTest implements FabricClientGameTest {
     private static final double HALF_WIDTH = 0.725;
     private static final double LEAST_REVERSE_BLOCKS = 0.8;
 
-    /** The legs walk in 39 of the 54 ticks: the first and the last steps are too slow. */
+    /**
+     * The first and the last of the 54 ticks are too slow for a back step: about 17, worked out.
+     */
     private static final int LEAST_WALK_TICKS = 30;
 
     private static final float SAME_DIRECTION_DEGREES = 15;
@@ -285,7 +289,8 @@ public final class MotionClientGameTest implements FabricClientGameTest {
             require(ticks < REVERSE_TICKS, "The reverse does not end");
             scene.context.waitTick();
             ticks++;
-            walking += scene.onClient(id, AnimalScene::clips).contains("move.walk") ? 1 : 0;
+            walking +=
+                    scene.onClient(id, AnimalScene::clips).contains(ReversedClip.WALK_BACK) ? 1 : 0;
             farthest = Math.max(farthest, scene.onClient(id, Dinosaur::getX));
             if (ticks == REVERSE_GAP_TICKS || ticks == 2 * REVERSE_GAP_TICKS) {
                 scene.capture("f21_reverse_" + ticks / REVERSE_GAP_TICKS, id);

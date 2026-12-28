@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.cache.animation.Animation;
@@ -31,6 +34,7 @@ import net.minecraft.util.GsonHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.WriterAppender;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,6 +82,29 @@ class DinoAnimationAvailabilityTest {
                     }
                 });
         assertEquals(List.of("Missing clip: ROAR in projectnublar:entity/clip_test_model"), after);
+    }
+
+    /** The walk from its end is one object for all animals of a model until a resource reload. */
+    @Test
+    void theBackStepIsMadeOncePerLoadedFile() {
+        Map<Identifier, BakedAnimations> loaded =
+                Map.of(FILE, clips("move.walk"), OTHER_FILE, clips("run"));
+
+        Animation back = backStep(MODEL, loaded);
+        assertNotNull(back);
+        assertEquals("move.walk.back", back.name());
+        assertSame(back, backStep(MODEL, loaded));
+        assertNull(backStep(OTHER, loaded), "a file with no walk");
+        assertNull(DinoAnimationAvailability.madeClip(MODEL, "move.walk", loaded::get));
+
+        Animation next = backStep(MODEL, Map.of(FILE, clips("move.walk")));
+        assertNotNull(next);
+        assertNotSame(back, next, "after a resource reload");
+    }
+
+    private static @Nullable Animation backStep(
+            Identifier model, Map<Identifier, BakedAnimations> loaded) {
+        return DinoAnimationAvailability.madeClip(model, "move.walk.back", loaded::get);
     }
 
     /** Before the first resource load nothing is missing, and nothing is logged. */

@@ -40,6 +40,9 @@ final class Stance {
 
     private boolean walked;
 
+    /** Whether that walk was the back step, which plays the walk from its end. */
+    private boolean walkedBack;
+
     /** The length of the blend between the stance and the leg clip, in ticks. */
     private int blendTicks = DinoAnimator.MOVEMENT_TRANSITION_TICKS;
 
@@ -71,6 +74,7 @@ final class Stance {
         boolean starts = isWalk && !this.movedLegs;
         this.movedLegs = true;
         this.walked = isWalk;
+        this.walkedBack = false;
         if (starts) {
             boolean isFromDefault = Double.isNaN(this.phase);
             this.isStarting = this.legs != null && isFromDefault;
@@ -81,6 +85,20 @@ final class Stance {
         }
         this.blendSpeed = RestartableAnimationController.blendSpeed(legRate, this.blendTicks);
         return starts ? this.nextWalk : 0;
+    }
+
+    /**
+     * The movement controller plays the back step on this frame: the walk clip from its end ({@link
+     * ReversedClip}). A pose is there as long before the end as it is after the start of the walk,
+     * so a phase p of the walk is 1 - p of the back step.
+     *
+     * @param legRate the rate at which the clip plays
+     * @return the phase in which the back step begins when it starts on this frame
+     */
+    double walksBack(double legRate) {
+        double start = 1 - walks(true, legRate);
+        this.walkedBack = true;
+        return start;
     }
 
     /** The animal has its legs in the default pose from now on, or in the walk that plays. */
@@ -102,7 +120,8 @@ final class Stance {
     void stops(RestartableAnimationController<?> movement) {
         AnimationPoint shown = movement.getCurrentAnimationPoint();
         if (this.walked && shown != null && shown.animation().length() > 0) {
-            this.phase = movement.clipTime() / shown.animation().length();
+            double played = movement.clipTime() / shown.animation().length();
+            this.phase = this.walkedBack ? 1 - played : played;
             this.walkShare = movement.easedInShare();
         }
         this.movedLegs = false;

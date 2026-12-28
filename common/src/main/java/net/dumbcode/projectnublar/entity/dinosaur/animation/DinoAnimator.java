@@ -11,6 +11,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.AnimationController;
@@ -38,8 +39,9 @@ import java.util.function.Function;
  *   <li>{@link #movement}: stand, walk or run from the smoothed ground speed, with a minimum time in each gait, and
  *       the leg cycle rate scaled by the ground speed over the model's own stride ({@link MovementGait}, fix P12a,
  *       Task 45). While the animal turns where it stands ({@link Dinosaur#getTurnIntent}) the walk clip plays at a
- *       slow pace, for every species, so no animal spins on still legs (D346, D1115). It stops for a dead animal, so a
- *       corpse that knockback slides does not walk.</li>
+ *       slow pace, for every species, so no animal spins on still legs (D346, D1115). While the server walks the animal
+ *       backward ({@link Dinosaur#REVERSING}) it plays the walk from its end ({@link ReversedClip}), or the legs stand.
+ *       It stops for a dead animal, so a corpse that knockback slides does not walk.</li>
  *   <li>{@link #main}, in priority order: dead, flinch, roar, attack, the server's one-shot action
  *       ({@link OneShotAction}: call, sentry, startled), sit down, get up, rest, drink, eat, swim, standing idle.
  *       Eat, drink and get up play the idle choice when the model has none of their names; dead plays
@@ -348,16 +350,33 @@ public final class DinoAnimator {
         // A hatchling that crawls out of a lying egg is only drawn on its way: the entity stands.
         double groundSpeed = Math.sqrt(dx * dx + dz * dz) + this.dinosaur.eggCrawlStep();
         double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
-        if (floats()) {
+        boolean isReversing = this.dinosaur.getEntityData().get(Dinosaur.REVERSING);
+        if (isReversing) {
+            this.gait.backTick(backwardSpeed(dx, dz, this.dinosaur.yBodyRot), clips.walkClip());
+        } else if (floats()) {
             this.gait.swimTick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
         } else {
             this.gait.tick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
         }
         followTurn();
+        // The walk of a turn can last on into a reverse, and it goes forward.
+        this.stepping &= !isReversing;
         this.legClock.tick(legRate());
 
         observeActions();
         followHeldState();
+    }
+
+    /**
+     * Returns how far a body goes against its facing, in blocks; below 0 when it goes ahead.
+     *
+     * @param dx      the move along x
+     * @param dz      the move along z
+     * @param bodyYaw the yaw of the body, in degrees
+     */
+    private static double backwardSpeed(double dx, double dz, float bodyYaw) {
+        Vec3 facing = Vec3.directionFromRotation(0F, bodyYaw);
+        return -(dx * facing.x + dz * facing.z);
     }
 
     /** A frame can see a synced flag before the next tick. Both take the same start. */
@@ -606,8 +625,14 @@ public final class DinoAnimator {
             this.stance.stops(this.movementController);
             return blendToRest(state);
         }
-        AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
         ModelClips clips = followModel();
+        if (this.gait.gait() == MovementGait.Gait.BACK) {
+            RawAnimation walkBack = clips.walkBack();
+            return walkBack == null
+                    ? blendToRest(state)
+                    : playLegs(state, walkBack, this.stance.walksBack(this.legClock.rate()));
+        }
+        AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
         RawAnimation animation = clips.first(choice);
         if (animation == null) {
             AnimationChoice fallback = AnimationChoice.resolve(choice, false);
@@ -617,7 +642,12 @@ public final class DinoAnimator {
             return blendToRest(state);
         }
         boolean isWalk = choice == AnimationChoice.WALK;
-        this.movementController.followLegs(this.legClock, this.stance.walks(isWalk, this.legClock.rate()));
+        return playLegs(state, animation, this.stance.walks(isWalk, this.legClock.rate()));
+    }
+
+    /** Plays a leg clip on the {@link #legClock}, from {@code startPhase} when it starts on this frame. */
+    private PlayState playLegs(AnimationTest<Dinosaur> state, RawAnimation animation, double startPhase) {
+        this.movementController.followLegs(this.legClock, startPhase);
         this.movementController.setTransitionTicks(
                 this.movementController.isAtRest() ? this.stance.blendTicks() : MOVEMENT_TRANSITION_TICKS);
         return playGait(state, animation, this.legClock.rate(), this.mainController);

@@ -19,10 +19,28 @@ import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.DoubleUnaryOperator;
 import java.util.stream.DoubleStream;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.Gait;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip;
+import net.dumbcode.projectnublar.entity.dinosaur.carnivore.DilophosaurusEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,6 +50,42 @@ import org.junit.jupiter.api.Test;
  */
 class LegPaceTest {
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("move.walk");
+
+    /** For how long an animal goes at one pace. */
+    private static final int TICKS = 60;
+
+    /** The legs may go this much farther or less far than the body, as a share. */
+    private static final double SAME_PACE = 0.02;
+
+    /** The speed of a hatchling as a share of the adult's (D960). */
+    private static final double HATCHLING_SPEED = 0.6;
+
+    private static final Animal MALE =
+            new Animal(
+                    "tyrannosaurus_rex_male",
+                    "tyrannosaurus_rex",
+                    TyrannosaurusRexEntity.MALE_ADULT_SCALE_OFFSET);
+
+    /** The adults of each species, and of each sex with a model of its own. */
+    private static final List<Animal> ADULTS =
+            List.of(
+                    new Animal(
+                            "tyrannosaurus_rex",
+                            "tyrannosaurus_rex",
+                            TyrannosaurusRexEntity.ADULT_SCALE_OFFSET),
+                    MALE,
+                    new Animal(
+                            "velociraptor", "velociraptor", VelociraptorEntity.ADULT_SCALE_OFFSET),
+                    new Animal(
+                            "dilophosaurus",
+                            "dilophosaurus",
+                            DilophosaurusEntity.ADULT_SCALE_OFFSET),
+                    new Animal("gallimimus", "gallimimus", GallimimusEntity.ADULT_SCALE_OFFSET),
+                    new Animal("triceratops", "triceratops", TriceratopsEntity.ADULT_SCALE_OFFSET),
+                    new Animal(
+                            "brachiosaurus",
+                            "brachiosaurus",
+                            BrachiosaurusEntity.ADULT_SCALE_OFFSET));
 
     /** A Gallimimus as a client saw it start and stop, in blocks per tick: pieces of 3 ticks. */
     private static final Mover GALLIMIMUS =
@@ -149,6 +203,167 @@ class LegPaceTest {
         assertEquals(1.4, DinoAnimator.legRate(1.4, 0.8, true, 2), "a faster walk in the turn");
         assertEquals(0.05, DinoAnimator.legRate(0.05, 0.8, true, 0.1F), "the turn is over");
         assertEquals(0.05, DinoAnimator.legRate(0.05, 0.8, false, 2), "a bend of a walk");
+    }
+
+    /** The feet of an adult keep the ground when it backs up at a third of its walk (D753). */
+    @Test
+    void theLegsKeepPaceBackward() {
+        for (Animal adult : ADULTS) {
+            double pace = adult.walkBlocksPerTick() / 3;
+            LegClip walk = adult.clips(1).walkClip();
+            double legs = clipTicksBackward(pace, walk) * walk.authoredSpeed();
+            assertEquals(1, legs / (TICKS * pace), SAME_PACE, adult.model);
+        }
+    }
+
+    /**
+     * A hatchling backs up at {@value #HATCHLING_SPEED} of that pace. Its legs would need more than
+     * the limit of the leg rate, but for the female Tyrannosaurus. A Triceratops and a Brachiosaurus
+     * are so slow then that they count as standing, and their legs do not step.
+     */
+    @Test
+    void theLegsOfAHatchlingThatBacksUpStayAtTheLimit() {
+        for (Animal animal : ADULTS) {
+            double pace = HATCHLING_SPEED * animal.walkBlocksPerTick() / 3;
+            LegClip walk = animal.clips(animal.hatchlingSize()).walkClip();
+            boolean stands =
+                    animal.model.startsWith("triceratops")
+                            || animal.model.startsWith("brachiosaurus");
+            assertEquals(stands, pace <= MovementGait.MOVING_SPEED, animal.model);
+            if (stands) {
+                continue;
+            }
+            double ticks = clipTicksBackward(pace, walk);
+            assertTrue(ticks <= MovementGait.MAX_ANIMATION_SPEED * TICKS, animal.model);
+            if (animal.model.equals("tyrannosaurus_rex")) {
+                assertEquals(1, ticks * walk.authoredSpeed() / (TICKS * pace), SAME_PACE);
+            }
+        }
+    }
+
+    private static double clipTicksBackward(double pace, LegClip walk) {
+        MovementGait gait = new MovementGait();
+        LegClock clock = new LegClock();
+        for (int tick = 0; tick < TICKS; tick++) {
+            gait.backTick(pace, walk);
+            clock.tick(gait.animationSpeed());
+        }
+        return clock.at(1);
+    }
+
+    /**
+     * The legs go on in the pose in which they stand: phase p of the walk is 1 - p from its end.
+     */
+    @Test
+    void aBackStepAndAWalkBeginInThePoseInWhichTheOtherOneEnded() {
+        Walk walk = new Walk(GALLIMIMUS);
+        for (int tick = 0; tick < 25; tick++) {
+            walk.gait.tick(0.1, GALLIMIMUS.attribute, GALLIMIMUS.clip, GALLIMIMUS.clip);
+            walk.clock.tick(walk.gait.animationSpeed());
+            walk.legs.extractControllerState(walk, new FrameState(tick), null, null, walk.model);
+        }
+        double phase = walk.legs.clipTime() * 20 / GALLIMIMUS.clip.cycleTicks();
+        assertTrue(phase > 0.6 && phase < 0.9, "it stops at " + phase);
+
+        Stance stance = new Stance(WalkLegs.of("gallimimus"));
+        stance.walks(true, 1);
+        assertEquals(1 - phase, startAfterAStand(stance, walk, stance::walksBack), 1.0E-9);
+        // The back step ends at the same time of its clip, which is another pose.
+        assertEquals(
+                1 - phase,
+                startAfterAStand(stance, walk, rate -> stance.walks(true, rate)),
+                1.0E-9);
+    }
+
+    /** The legs stand for some frames. Returns the phase in which the next clip begins. */
+    private static double startAfterAStand(Stance stance, Walk walk, DoubleUnaryOperator next) {
+        StanceController<Walk> feet =
+                new StanceController<>(
+                        "stance",
+                        DinoAnimator.MOVEMENT_TRANSITION_TICKS,
+                        _ -> PlayState.CONTINUE,
+                        StanceController.LEAST_STANDS_SECONDS);
+        stance.stops(walk.legs);
+        stance.play(feet, WALK, true, null);
+        return next.applyAsDouble(1);
+    }
+
+    /**
+     * The feet of the male cover other ground than those of the female: 3.99 to 4.85 blocks in a
+     * cycle of the walk and 8.03 to 8.96 in one of the run, as measured on his model.
+     */
+    @Test
+    void theMaleTyrannosaurusHasItsOwnStrides() {
+        double walk = MALE.walkBlocksPerTick();
+        assertEquals(1, malePace(walk, (3.99 + 4.85) / 2, Gait.WALK), SAME_PACE);
+        assertEquals(1, malePace(MALE.runBlocksPerTick(), (8.03 + 8.96) / 2, Gait.RUN), SAME_PACE);
+    }
+
+    /** Returns the way of the legs of the male as a share of the way of his body. */
+    private static double malePace(double pace, double measuredStride, Gait expected) {
+        ModelClips clips = MALE.clips(1);
+        // The steady ground speed is 1 / (1 - 0.6 x 0.91) of the square of the attribute.
+        double attribute = Math.sqrt(MALE.walkBlocksPerTick() * (1 - 0.6 * 0.91));
+        MovementGait gait = new MovementGait();
+        LegClock clock = new LegClock();
+        for (int tick = 0; tick < TICKS; tick++) {
+            gait.tick(pace, attribute, clips.walkClip(), clips.runClip());
+            clock.tick(gait.animationSpeed());
+        }
+        double before = clock.at(1);
+        for (int tick = 0; tick < TICKS; tick++) {
+            gait.tick(pace, attribute, clips.walkClip(), clips.runClip());
+            clock.tick(gait.animationSpeed());
+        }
+        assertEquals(expected, gait.gait());
+        LegClip clip = expected == Gait.RUN ? clips.runClip() : clips.walkClip();
+        double blocksPerClipTick = measuredStride * MALE.scale / clip.cycleTicks();
+        return (clock.at(1) - before) * blocksPerClipTick / (TICKS * pace);
+    }
+
+    /**
+     * A model of a species as an adult draws it.
+     *
+     * @param scale the render scale of an adult
+     */
+    private record Animal(String model, String species, float scale) {
+        /** Returns the clips of an animal of a size, as a share of the adult's. */
+        ModelClips clips(double size) {
+            ModelClips clips =
+                    ModelClips.of(
+                            null,
+                            Constants.modLoc(this.model),
+                            Constants.modLoc(this.species),
+                            (_, _) -> new int[] {0});
+            clips.followScale((float) (this.scale * size));
+            return clips;
+        }
+
+        double walkBlocksPerTick() {
+            return data("movement").get("walk_speed").getAsDouble() / 20;
+        }
+
+        double runBlocksPerTick() {
+            return data("movement").get("run_speed").getAsDouble() / 20;
+        }
+
+        double hatchlingSize() {
+            JsonObject sizes = data("growth").getAsJsonObject("young_size_ratios");
+            return sizes.get("hatchling").getAsDouble();
+        }
+
+        private JsonObject data(String block) {
+            String path = "/data/projectnublar/species/" + this.species + ".json";
+            try (Reader reader =
+                    new InputStreamReader(
+                            Objects.requireNonNull(
+                                    LegPaceTest.class.getResourceAsStream(path), path),
+                            StandardCharsets.UTF_8)) {
+                return GsonHelper.parse(reader).getAsJsonObject(block);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(path, failure);
+            }
+        }
     }
 
     /**

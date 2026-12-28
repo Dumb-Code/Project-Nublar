@@ -65,6 +65,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
+import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -170,6 +171,7 @@ import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.cache.animation.Animation;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
@@ -633,6 +635,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public void restartClipsIfModelChanged() {
         this.animator.restartChangedClips();
+    }
+
+    /**
+     * Client: returns a clip that the mod makes from the file of the model that this animal draws, or null for the name
+     * of any other clip ({@link DinoAnimationAvailability#madeClip}). Its model asks at each start of a clip.
+     */
+    public @Nullable Animation madeClip(String name) {
+        return DinoAnimationAvailability.madeClip(this.drawnModel(), name);
     }
 
     /**

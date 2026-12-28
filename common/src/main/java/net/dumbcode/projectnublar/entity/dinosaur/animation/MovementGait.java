@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
+import net.minecraft.util.Mth;
 
 /**
  * Stand, walk or run for the leg animation, and the leg cycle rate (fix P12a). Pure; one per animal, fed once per
@@ -34,6 +35,10 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
  * the second, and so on until it is there; on a tick with no switch before it by at most {@link #MAX_RATE_STEP}. So the
  * step rate changes smoothly over 3 to 5 ticks. A carried rate can lie outside the clamp for those few ticks; the
  * target never does.
+ * <p>
+ * <b>Back steps</b> ({@link #backTick}): while the server walks an animal backward, the gait reads the way of the tick
+ * against the facing of the body, and no average. The animal steps back ({@link Gait#BACK}), or it stands while its body
+ * is slower than {@link #MOVING_SPEED}. It never walks forward then.
  * <p>
  * The limit only softens the rate; it does not protect the leg phase. GeckoLib 5 adds each frame's time times the
  * speed to the clip's time ({@code AnimationController.checkControllerState}, 5.5.8 source), so a change of the
@@ -121,7 +126,9 @@ public final class MovementGait {
     public enum Gait {
         IDLE,
         WALK,
-        RUN
+        RUN,
+        /** The walk clip from its end ({@link ReversedClip}), while the body goes backward. */
+        BACK
     }
 
     /**
@@ -182,8 +189,10 @@ public final class MovementGait {
             case "velociraptor" -> new Strides(3.2D, 5.8D);
             // move.walk 26.6 ticks: 2.90 / 3.53; run 15 ticks: 5.34 / 6.36
             case "velociraptor_sorna" -> new Strides(3.2D, 5.8D);
-            // move.walk 33.4 ticks: 4.28 / 5.28; run 25 ticks: 8.47 / 7.86 (the male: 3.99 / 4.85 and 8.96 / 8.03)
+            // move.walk 33.4 ticks: 4.28 / 5.28; run 25 ticks: 8.47 / 7.86
             case "tyrannosaurus_rex" -> new Strides(4.7D, 8.3D);
+            // move.walk 33.4 ticks: 3.99 / 4.85; run 25 ticks: 8.96 / 8.03
+            case "tyrannosaurus_rex_male" -> new Strides(4.4D, 8.5D);
             // move.walk 37.5 ticks: 2.40 / 2.96; run 15.8 ticks: 6.71 / 5.21
             case "gallimimus" -> new Strides(2.7D, 6.0D);
             // move.walk 26.7 ticks: 3.85 / 3.95; run 20 ticks: 6.11 / 5.84
@@ -240,6 +249,29 @@ public final class MovementGait {
     }
 
     /**
+     * One client tick of an animal that the server walks backward ({@code Dinosaur.REVERSING}).
+     *
+     * @param backwardSpeed the blocks that the body moved against its facing on this tick; below 0 for a move ahead
+     * @param walk          the walk clip, which the back step plays from its end
+     */
+    public void backTick(double backwardSpeed, LegClip walk) {
+        this.legSpeed = Math.clamp(backwardSpeed, 0D, MAX_GROUND_SPEED);
+        // The client draws some steps back after the flag is off. With an average that lags they look like a walk that
+        // sets off.
+        this.groundSpeed = Math.max(this.legSpeed, Mth.lerp(SMOOTHING, this.groundSpeed, this.legSpeed));
+        this.spedUp = false;
+        this.owedTicks = 0;
+        this.ticksSinceStand = 0;
+        this.rateStep = MAX_RATE_STEP;
+        Gait now = backwardSpeed > MOVING_SPEED ? Gait.BACK : Gait.IDLE;
+        this.heldTicks = now == this.gait ? Math.min(HOLD_TICKS, this.heldTicks + 1) : 0;
+        this.gait = now;
+        this.animationSpeed = now == Gait.BACK && walk.authoredSpeed() > 0D
+                ? Math.clamp(this.legSpeed / walk.authoredSpeed(), MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
+                : 1D;
+    }
+
+    /**
      * One client tick.
      *
      * @param movingSpeed the average ground speed from which on the body moves
@@ -247,6 +279,11 @@ public final class MovementGait {
      */
     private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed,
             boolean walksAgain) {
+        if (this.gait == Gait.BACK) {
+            // The flag is off, but the client still draws the last steps back: the legs stand, and do not walk forward.
+            this.gait = Gait.IDLE;
+            this.heldTicks = 0;
+        }
         double step = Math.min(groundSpeed, MAX_GROUND_SPEED);
         this.groundSpeed += SMOOTHING * (evened(step) - this.groundSpeed);
         this.brakingTicks = step < this.legSpeed * (1D - BRAKING_SHARE)
@@ -341,7 +378,7 @@ public final class MovementGait {
         return this.gait;
     }
 
-    /** Whether the legs walk or run. */
+    /** Whether the legs walk, run or step back. */
     public boolean moving() {
         return this.gait != Gait.IDLE;
     }

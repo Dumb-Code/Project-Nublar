@@ -46,6 +46,10 @@ final class ModelClips {
      */
     static final int LEAST_HOLD_TICKS = 40;
 
+    /** The back step: the walk of the file from its end ({@link ReversedClip}). */
+    private static final RawAnimation WALK_BACK =
+            RawAnimation.begin().thenLoop(ReversedClip.WALK_BACK);
+
     /** The loaded files of the game. */
     private static final Files LOADED =
             new Files() {
@@ -224,6 +228,12 @@ final class ModelClips {
     /** The run at the scale of the last {@link #followScale}. */
     MovementGait.LegClip runClip() {
         return this.runClip;
+    }
+
+    /** The clip of an animal that steps back, or null when the file has no walk. */
+    @Nullable
+    RawAnimation walkBack() {
+        return this.first(AnimationChoice.WALK) == null ? null : WALK_BACK;
     }
 
     // The picks.
