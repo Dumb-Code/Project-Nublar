@@ -1991,7 +1991,7 @@ Milestone: Fossil to egg.
 
 - Skins (1): Container upgrade texture swap.
 
-**To check (26)**
+**To check (29)**
 
 - Models (3): Arm links: base turn, shoulder, elbow, wrist; Nest bed holds 9 eggs; Cable port.
 - Skins (9): Dye mask; Glass mask; Light shade on a matching dye; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask; Dark texture (no power).
@@ -2738,19 +2738,20 @@ Milestone: World and vehicles.
 
 - Vehicle damage, wrecks and repair. They wait for a later release (D206, Unassigned backlog).
 
-**To make (21)**
+**To make (25)**
 
 - Models (2): Tour track piece; Tour stop marker.
-- Skins (3): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Explorer.
+- Skins (4): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Explorer; Dye masks of wheels, soft top and doors (placeholder in the mod).
 - Sounds (1): Tour stop chime.
 - Effects (4): Tyre mark: Explorer; Tyre marks: Jeep and FMTV truck (placeholder in the mod); Exhaust backfire on a boost (placeholder in the mod); Slipstream wind lines (placeholder in the mod).
-- Sprites (15): Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wheel item (placeholder in the mod); Seats item (placeholder in the mod); Jeep body item (placeholder in the mod); FMTV truck chassis item (placeholder in the mod); FMTV truck cab item (placeholder in the mod); FMTV truck deck item (placeholder in the mod); Wrench item (placeholder in the mod); Jeep Door item (placeholder in the mod); FMTV Truck Door item (placeholder in the mod); Dye masks of the vehicle part items (placeholder in the mod); Gauge of the Jeep and of the truck.
+- Sprites (14): Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wheel item (placeholder in the mod); Seats item (placeholder in the mod); Jeep body item (placeholder in the mod); FMTV truck chassis item (placeholder in the mod); FMTV truck cab item (placeholder in the mod); FMTV truck deck item (placeholder in the mod); Wrench item (placeholder in the mod); Jeep Door item (placeholder in the mod); FMTV Truck Door item (placeholder in the mod); Dye masks of the vehicle part items (placeholder in the mod).
 
-**To check in game (21)**
+**To check in game (28)**
 
 - Models (3): Wheel groups, one per wheel (both vehicles); Jeep Wrangler (3 variations, wheels as separate groups); FMTV truck.
-- Skins (5): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Dye masks of wheels, soft top and doors (placeholder in the mod); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
+- Skins (4): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
 - Sounds (20): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep; Engine drive loop, FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow; Crash, hard; Tyre skid; Wheels on dirt; Wheels on grass; Wheels on sand; Wheels on mud; Boost burst; Slipstream wind; Landing thud; Landing, heavy; Building: body, wheel, seats; Winch motor; Drift charge, small and full.
+- Sprites (1): Gauge of the Jeep and of the truck.
 
 **To import (1)**
 
