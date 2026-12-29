@@ -192,3 +192,11 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - W14 built (7,104 unit tests; the 3 red ones are W10's), in review. It goes in together with the second half of W17.
 - W16, head room and hazards: started beside W10. The slope rule waits for W11.
 - F1.15 is finished at `e30314530`: still to merge.
+
+## 2026-12-29, W14, A3 and W16 joined
+
+- W14: review (7 findings) and re-review done, all fixed. A3: review found two serious faults (freeze after a stop, a snap when an action ends in it); the plan was wrong there and is corrected; fix round running. W16: review (a trap at the edge of a low roof) fixed, re-review done.
+- Accepted, for P1: a body that stands in a large fire or magma field costs up to 118,000 block reads in its dearest tick (about 0.8 ms); a standing Triceratops costs 14 us a frame.
+- Open question to the lead (W16): an animal under a roof that is too low for it (somebody built it over the animal) may walk into an open yard that has low roofs on all sides, and then stays there. Rare; the search would need one more rule. Not built.
+- For P1: a one-cell hole in a hazard patch with bushes on all eight sides can hold a body.
+- W17, second half: started on the joined state. First bundled server run of the joined state (1,223 dinosaur tests, Fabric) running.
