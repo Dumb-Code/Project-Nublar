@@ -184,3 +184,11 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - The six width GameTests pass on Fabric after round 1. Round 2 changed `SweptBody` only, which no animal uses before W10; its unit tests pass (1,067 in `entity/dinosaur`), and its GameTests run with W10.
 - The builder's round 2 was not reviewed a third time: its points were the reviewer's own tried fixes.
 - `required-tests.txt` gets the 11 newest unit tests of `SweptBodyTest` with the next full unit run.
+
+## 2026-12-29, W10 in the game, W14, W16
+
+- Joined checkout with W10's handover, W15, the first half of W17 and F1.15 `9ffbc0e4e`: first server run of 1,215 dinosaur tests on Fabric: 162 fail (a crash in `AnimalWalk.dropNear` fixed on the way). 01:52 UTC: 75 left. The water part (21) went to a second builder.
+- W17, first half: review done. Three small faults of `ActReach` fixed with W14. Two needs in reach, a push after a turn and a tired animal beside its food belong to the turn by the look: they end with the second half, and the plan lists their GameTests.
+- W14 built (7,104 unit tests; the 3 red ones are W10's), in review. It goes in together with the second half of W17.
+- W16, head room and hazards: started beside W10. The slope rule waits for W11.
+- F1.15 is finished at `e30314530`: still to merge.
