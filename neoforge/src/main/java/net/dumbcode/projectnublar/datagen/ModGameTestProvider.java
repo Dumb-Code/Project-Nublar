@@ -3444,6 +3444,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("therecordkeepsamemberwhosechunkisnotloaded", 2400),
             machineTest("amachineontwolinesgivesonerecordwithtwonetworks", 20),
             machineTest("arecordcountseachpostofafenceonce", 100),
+            machineTest("alongfencecountsthethirtypoststhatitscablepostcanpay", 100),
             machineTest("themanagersavesitsrecords", 20),
             machineTest("anunfinishedgeneratorisinnorecord", 20),
             machineTest("aloadedlinegetstheverdictrun", 1200),

@@ -1771,22 +1771,28 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         if (this.syncDueAt != NO_SYNC_DUE) {
             stopClocks();
-            this.standingTasks = this.working ? runningTaskBits() : 0;
+            this.standingTasks = this.working ? standingTaskBits() : 0;
         }
         poseInWait(now);
         showLook(level, now);
     }
 
-    /** Returns a bit for each task whose last {@code canRun} check said yes. */
-    private int runningTaskBits() {
+    /**
+     * Returns a bit for each task whose last {@code canRun} check said yes. A job that came in
+     * during the wait has done nothing yet, so it does not hide one that stands half done.
+     */
+    private int standingTaskBits() {
         List<MachineTask> all = tasks();
-        int bits = 0;
+        int able = 0;
+        int begun = 0;
         for (int i = 0; i < all.size(); i++) {
-            if (all.get(i).running()) {
-                bits |= 1 << i;
+            MachineTask task = all.get(i);
+            if (task.running()) {
+                able |= 1 << i;
+                begun |= task.progressTicks() > 0 ? 1 << i : 0;
             }
         }
-        return bits;
+        return begun != 0 ? begun : able;
     }
 
     /**

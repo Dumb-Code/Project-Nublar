@@ -9,6 +9,7 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.block
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
@@ -212,6 +213,31 @@ public final class LineRecordGameTests {
                 .thenExecuteAfter(
                         PowerNetworkManager.HEARTBEAT_TICKS + 1,
                         () -> assertPostsInRecord(helper, 3))
+                .thenSucceed();
+    }
+
+    /**
+     * One post of a fence of 33 stands at the cable. It shares at most 300 FE per tick, which pays
+     * for 30 posts, so the record counts no more than these and itself.
+     */
+    public static void aLongFenceCountsTheThirtyPostsThatItsCablePostCanPay(GameTestHelper helper) {
+        PowerFlowFixtures.placeGenerator(helper, GENERATOR);
+        PowerNetworkGameTests.placeRun(helper, RUN, 1);
+        List<BlockPos> posts = new ArrayList<>(List.of(RUN.south(), RUN.south(4)));
+        for (int i = 0; i < 31; i++) {
+            int row = i / 10;
+            int step = row % 2 == 0 ? i % 10 : 9 - i % 10;
+            posts.add(RUN.south(7 + 3 * row).east(2 * step));
+        }
+        for (int i = 1; i < posts.size(); i++) {
+            FenceGameTests.placeFence(
+                    helper, helper.absolutePos(posts.get(i - 1)), helper.absolutePos(posts.get(i)));
+        }
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        PowerNetworkManager.HEARTBEAT_TICKS + JOIN_TICKS,
+                        () -> assertPostsInRecord(helper, 31))
                 .thenSucceed();
     }
 

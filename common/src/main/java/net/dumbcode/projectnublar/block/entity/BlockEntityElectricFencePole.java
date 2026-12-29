@@ -59,6 +59,8 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     /** Above this stored energy the pole shares a 300-energy budget with connected poles. */
     private static final int DISTRIBUTION_THRESHOLD = 300;
     private static final int DISTRIBUTION_BUDGET = 300;
+    /** The most poles that live on the charge of one: itself and those that its shares pay for. */
+    private static final int MOST_POLES_FED = 1 + DISTRIBUTION_BUDGET / POWERED_DRAIN_PER_TICK;
     private static final double HALF_TURN_DEGREES = 180D;
     private static final double FULL_TURN_DEGREES = 360D;
 
@@ -228,13 +230,16 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         return POWERED_DRAIN_PER_TICK;
     }
 
-    /** {@inheritDoc} A post is found as its lowest block, which holds the charge of the column. */
+    /**
+     * {@inheritDoc} A post is found as its lowest block, which holds the charge of the column. The
+     * walk ends at the poles that the shares of this one can pay for: a longer fence takes no more.
+     */
     @Override
     public LongList findFed(LongSet counted) {
         LongList found = new LongArrayList();
         this.walkFence(pole -> {
             long pos = pole.getBlockPos().asLong();
-            return counted.add(pos) && found.add(pos);
+            return found.size() < MOST_POLES_FED && counted.add(pos) && found.add(pos);
         });
         return found;
     }
