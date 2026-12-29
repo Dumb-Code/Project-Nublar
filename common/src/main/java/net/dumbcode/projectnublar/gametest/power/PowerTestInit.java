@@ -1535,6 +1535,25 @@ public final class PowerTestInit {
                 "alabrunsonwhenamachineistakenoffitscable",
                 () -> AwayLineBehindGameTests::aLabRunsOnWhenAMachineIsTakenOffItsCable);
         TEST_FUNCTIONS.register(
+                "apartleftbehindgetsthetimeofthenexttrip",
+                () -> AwayLineBehindGameTests::aPartLeftBehindGetsTheTimeOfTheNextTrip);
+        TEST_FUNCTIONS.register(
+                "afencekeepsitspowerwhileitslinewaits",
+                () -> AwayLineBehindGameTests::aFenceKeepsItsPowerWhileItsLineWaits);
+        TEST_FUNCTIONS.register(
+                "adarkfencestaysdarkwhileitslinewaits",
+                () -> AwayLineBehindGameTests::aDarkFenceStaysDarkWhileItsLineWaits);
+        TEST_FUNCTIONS.register(
+                "apartleftbehindgetsitstimeafteratripthatonlystoppedthelab",
+                () ->
+                        AwayLineBehindGameTests
+                                ::aPartLeftBehindGetsItsTimeAfterATripThatOnlyStoppedTheLab);
+        TEST_FUNCTIONS.register(
+                "afencewithoutitsgeneratorgoesdarkthoughitscablehasalooseend",
+                () ->
+                        AwayLineBehindGameTests
+                                ::aFenceWithoutItsGeneratorGoesDarkThoughItsCableHasALooseEnd);
+        TEST_FUNCTIONS.register(
                 "alabthatwasleftbehindrunsonwithouttheother",
                 () -> AwayLineBehindGameTests::aLabThatWasLeftBehindRunsOnWithoutTheOther);
         TEST_FUNCTIONS.register(
