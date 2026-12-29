@@ -991,7 +991,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 | `fossils.amber_max_yield` | 80 |
 | `fossils.fortune_tier_up_chance` | 0.075 per level |
 | `fossils.periods.<name>.rarity` | Cretaceous 2.95, Jurassic 2.8 |
-| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 1.593, `small_cluster` 0.791, `skeleton_cluster` 0.395, `amber` 0.2625 (tuned in the M1 playtest; F1.4b sets these values, D541) |
+| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 1.03545, `small_cluster` 0.51415, `skeleton_cluster` 0.25675, `amber` 0.42 (tuned in the M1 playtests; F1.15 sets these values, D541, D1204) |
 | `fossils.vein_size.<form>` | blocks per vein: `single_ore` 1, `small_cluster` 4, `skeleton_cluster` 15, `amber` 3 |
 | `worldgen.amber_ore` | true |
 
@@ -1575,7 +1575,7 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
   - The change is in the sprites, not in `NextInputGlow`. So the glows of the arrow, the buttons and the lists stay.
   - Before and after, for this step and the step above: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png`.
 - [x] Fossil ore generates 18 % more often, and Amber Ore 5 % more often (D541).
-  - New defaults of `fossils.ore_rarity.<form>` in `NublarConfig`: `single_ore` 1.35 → 1.593, `small_cluster` 0.67 → 0.791, `skeleton_cluster` 0.335 → 0.395, `amber` 0.25 → 0.2625. Vein sizes stay.
+  - New defaults of `fossils.ore_rarity.<form>` in `NublarConfig`: `single_ore` 1.35 → 1.593, `small_cluster` 0.67 → 0.791, `skeleton_cluster` 0.335 → 0.395, `amber` 0.25 → 0.2625. Vein sizes stay. (F1.14 and F1.15 changed the values again: D1204.)
   - Expected count in the all-desert test world: about 11 → 13 fossil blocks per chunk, of which today about half are Dilophosaurus in deepslate (D542 changes this). A default world: about 2.5 → 3.0. Amber Ore about 0.50 → 0.53 blocks per chunk. `FossilWorldCountClientGameTest` reports the new counts before the next test build.
 
 #### From the 0.0.31 test results (2026-12-09)
@@ -2804,7 +2804,7 @@ Pivots are the values of `incubator.geo.json` since F1.8 Task 2. Before, x and z
 ##### Egg pose
 
 - [ ] Each egg stores a nest position (from the screen click) and a pickup direction. Poses save and sync.
-- [ ] The server chooses the direction once, at placement.
+- [ ] The server chooses the direction at placement. Each turn lays the egg down in a new direction where one is free (F1.15).
   - It has a pitch of 25° to 80° and a yaw of at most 60° beside the line to the arm.
   - It fits when the egg stays inside the closed lid and meets no other egg, and the claw reaches it and turns it clear of the raised lid, the tray and the other eggs, by the real boxes of the model. The leaf strips do not count.
   - After a capped number of tries with no fit, the egg is not placed and the cue is red.
@@ -2832,11 +2832,11 @@ Ticks count from the pick. The turn waits for the lid, because the longer arm wo
 | 55-75 | Reach | The claw moves to a point over the egg at the carry height |
 | 75-85 | Down | The claw comes down on the egg |
 | 85-95 | Grip | The claw closes |
-| 95-145 | Spin | The hand rolls the egg 180° (3.6° per tick) |
+| 95-145 | Spin | The hand rolls the egg to another of its four faces and turns it to its new direction |
 | 145-155 | Release | The claw opens |
 
 - **Settle shake.** (π/30) × sin(8π i) × max(0.5 − i, 0), with i = 0 to 1 over 15 ticks.
-- **Spin.** The egg turns 180° about its long axis.
+- **Spin.** Each turn lays the egg down in a new direction where one is free, and shows another face. A resting egg shows one of four faces. With up to five eggs in the bed nearly every turn finds a new direction, with nine about four of ten do. An egg with no free direction turns in place.
 - **Chain.** The next due egg takes 110 ticks: up 10, across 20, down 10, grip 10, spin 50, release 10. The roll direction flips for each egg in the chain. Nine eggs take 1,035 ticks.
 - **Return.** 65 ticks. The lid stays up for the first 50, then lowers in 20 ticks.
 - **Egg removed.** An egg removed during a turn makes the arm return from its current pose.
@@ -2977,7 +2977,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 
 - **Own egg.** Each species has its egg model from the asset repo, with a natural texture and a printed texture.
 - **Wobble.** Eggs wobble now and then in the Incubator.
-- **Place and hatch.** The placed egg starts to shake at once and cracks in 3 stages. 60 s after placing, a baby steps out with shell bits, a crack sound and a hatch sound.
+- **Place and hatch.** A placed egg that will hatch starts to shake at once and cracks in 3 stages. 60 s after placing, a baby steps out with shell bits, a crack sound and a hatch sound.
 - **Pushable.** The placed egg is an entity that dinosaurs can push.
 - **Wild.** A hatchling has no owner. It stays wild until a player tames it.
 
@@ -3039,7 +3039,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
   - On chunk load, an egg hatches at once if its hatch time is in the past.
   - The baby's UUID comes from the egg's UUID. The egg is removed in the same tick, and only after the baby is added. A failed add keeps the egg for the 100-tick retry. So a save holds the egg or the baby, never both and never neither (BD-35, row G154a).
 - [x] A player who breaks a placed egg gets an egg item with its `DinoData`. An explosion or an attack destroys the egg and its genome (D893).
-- [ ] **Chirps (D862).** They wait for the hatchling sounds of F2.15, which do not exist yet. A placed egg chirps while it shakes. It plays the hatchling sound of its species at low volume, with no new sound file. An egg that will fail chirps too.
+- [ ] **Chirps (D862).** They wait for the hatchling sounds of F2.15, which do not exist yet. A placed egg chirps while it shakes. It plays the hatchling sound of its species at low volume, with no new sound file. An egg that will fail lies still and does not chirp (D1210).
 - [x] Space check: before the hatch, test free space for the baby box.
   - If blocked, retry after 100 ticks (5 s).
   - Show an action-bar message to players within 8 blocks.
@@ -3089,7 +3089,7 @@ See Art list → Eggs and hatching (egg models, natural and printed textures, it
 
 - Each species shows its egg model with the printed texture in the printer and the Incubator, and the natural texture in a nest (F2.22).
 - Two clients see the same egg wobble at the same tick in one Incubator. The egg in the claw does not wobble.
-- A placed egg starts to shake at once and hatches 60 s after placing.
+- A placed egg that will hatch starts to shake at once and hatches 60 s after placing. One that will fail lies still and whole (D1210).
 - A dinosaur walks into a placed egg and pushes it.
 - A placed egg hatches a baby whose genome matches the edit.
 - Two eggs printed from one genome hatch animals with different rolled values. Each rolled stat stays within ± 8 %, and the gene values are equal (D725).
@@ -3515,7 +3515,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
   - Each post saves its powered flag.
   - When the chunk loads, the generator burns fuel for the game time that passed.
   - No chunk tickets and no forced chunk loading.
-- [x] This catch-up burn puts no energy into a buffer. F1.15 gives the machines the work that this fuel paid for (audit 426).
+- [x] F1.15 changes this: the fuel pays for the work of the machines and fills the buffers as in a lab that stayed loaded (audit 426; lead, 2026-12-23).
 - [x] Fuel ends: the generator runs on its buffer for about 5 s.
   - Then each machine runs on its own charge for at most 5 s (config key `power.unpowered_run_ticks`). It then stops with "No power", whatever charge it holds. So "No power" shows up to about 10 s after the fuel ends.
   - The fence lamps fade post by post over about 2 s (F3.1).
@@ -3876,7 +3876,7 @@ The crash, the start and the loss of items come first.
 - [ ] Nublar's blocks show on a vanilla map. Lab machines, generators and power cables get a metal grey map colour. Each new block from F3.1 on sets its own (audit 754)
 - [ ] Water and lava do not wash machines, generators and power cables away. They hold water back (`forceSolidOn`). A cable cannot stand in water, because that would double its 4,096 states (audit 674)
 - [ ] A hopper or a pipe brings fuel to a generator and never steals it. Fuel goes in through any side, also for a request that names no side. Only what no longer burns comes out, for example the empty bucket of a lava bucket. The rule holds for the Basic Generator and the Large Generator on both loaders, and on NeoForge the Basic Generator offers its slot to pipes too (audit 704).
-- [ ] In a blackout the whole lab goes dark. A machine follows its power line, with or without a job. When the line gives no power, an idle machine stays lit for `power.unpowered_run_ticks` (5 s). Then it plays the turn-off, goes dark and says "No power", whatever charge it holds. When power is back, it lights at once. A machine with a waiting job goes back to its still model 60 ticks after it went dark, and it does nothing until power, an input, an upgrade or a setting changes. While a generator of the line is in a chunk that is not loaded, the line keeps its last state (D21). A machine that is on no Nublar line, for example on another mod's cable, is lit while it holds charge (audit 714).
+- [ ] In a blackout the whole lab goes dark. A machine follows its power line, with or without a job. When the line gives no power, an idle machine stays lit for `power.unpowered_run_ticks` (5 s). Then it plays the turn-off, goes dark and says "No power", whatever charge it holds. When power is back, it lights at once. A machine with a waiting job goes back to its still model 60 ticks after it went dark, and it does nothing until power, an input, an upgrade or a setting changes. While a generator or a lab machine of the line is in a chunk that is not loaded, the line keeps its last state (D21). With a running generator and a user of the line near the player, for at most 20 seconds (F1.15). A line that really runs in the dark keeps the blackout rule. A machine that is on no Nublar line, for example on another mod's cable, is lit while it holds charge (audit 714).
 - [ ] A changed setting wakes a waiting machine. When the server's settings file changes while the server runs, each machine checks its rules again, once per change, as after `/reload`. The work loop reads the count of `RuleReloads`, which both loaders raise already (audit 719).
 - [ ] A better chip speeds up only the rest of a run. When the run time changes during a run, the bar stays where it is: at 25 % done, the last 75 % runs at the new speed. Taking the chip out does not throw the bar back. The bulbs of the Incubator follow the same rule. Many changes in a row and a reload add no work. A changed drive, sample or input keeps today's rules (audit 802).
 - [ ] The Large Generator says how long it still holds. On overload its screen and its hover box show "Overload: trips in 20 s" and count down. The time is the energy that the running Large Generators of the line can still add, divided by the missing power per tick, in seconds, rounded up (audit 629).
@@ -3979,7 +3979,7 @@ The crash, the start and the loss of items come first.
 
 #### Config (defaults)
 
-`fossils.ore_rarity.amber` goes from 0.2625 to 0.525. No new key. Each settings file gets a version number. The hardness and blast values, the fade times and the time of the red boxes are start values in code.
+`fossils.ore_rarity.amber` goes from 0.2625 to 0.525 (0.42 since F1.15, D1204). No new key. Each settings file gets a version number. The hardness and blast values, the fade times and the time of the red boxes are start values in code.
 
 #### Art
 
@@ -4055,7 +4055,7 @@ F1.15 gives the lab the work of the time when its chunks were not loaded, and it
 #### At a glance
 
 - **Same result.** A lab that was away ends as a lab that stayed loaded.
-- **Fuel is the limit.** With coal for 20 minutes, a trip of 30 minutes gives 20 minutes of work.
+- **Fuel is the limit.** With coal for 20 minutes, a trip of 30 minutes gives 20 minutes of work. The exact amount is that of a lab that stayed loaded: the full buffers pay for a little more (in the test lab 25,048 ticks).
 - **Eggs can die.** An egg with no power for too long is dead, as if the player had been there.
 - **No free energy.** The burned fuel fills the power bars as in a lab that stayed loaded, and never more.
 
@@ -4065,7 +4065,7 @@ F1.15 gives the lab the work of the time when its chunks were not loaded, and it
 
 #### Scope: the time away
 
-- [ ] The lab has worked while the player was away. A player who is away for 30 minutes with coal for 20 finds 20 minutes of work. Each machine and each generator saves the game time of its last tick. When every generator and every lab machine of a power line are loaded, the line settles the time away for all its machines; a long queue settles over some seconds. Fences and other users that are still not loaded count with the power that they last drew. When a generator near the player runs and a part of the line stays away, the line waits at most 20 seconds, settles for the parts that are there and runs on. The part that is away pauses for that time: no work, and its eggs neither grow nor die. Each machine does the work that its inputs, its tanks, its free output slots and the burned fuel allow. The buffers end as in a lab that stayed loaded, and no chunk is kept loaded. Items, fuel, upgrades and jobs that come in while a line waits get no work of the time before. Until these parts are loaded or the 20 seconds are over, the line keeps its last state (D21). An egg whose power ended more than `incubation.stall_death_minutes` ago is dead. Ten trips of 3 minutes give the same work as one of 30 (audit 426).
+- [x] The lab has worked while the player was away. A player who is away for 30 minutes with coal for 20 finds 20 minutes of work. Each machine and each generator saves the game time of its last tick. When every generator and every lab machine of a power line are loaded, the line settles the time away for all its machines; a long queue settles over some seconds. Fences and other users that are still not loaded count with the power that they last drew. When a generator near the player runs and a part of the line stays away, the line waits at most 20 seconds, settles for the parts that are there and runs on. The part that is away pauses for that time: no work, and its eggs neither grow nor die. Each machine does the work that its inputs, its tanks, its free output slots and the burned fuel allow. The buffers end as in a lab that stayed loaded, and no chunk is kept loaded. Items, fuel, upgrades and jobs that come in while a line waits get no work of the time before. Until these parts are loaded or the 20 seconds are over, the line keeps its last state (D21). An egg whose power ended more than `incubation.stall_death_minutes` ago is dead. Ten trips of 3 minutes give the same work as one of 30 (audit 426).
 
 #### Scope: from the playtests of 0.0.35 and 0.0.36
 
@@ -4073,71 +4073,79 @@ The lead put these into F1.15 on 2026-12-26. Each PT number is an entry in `docs
 
 Eggs and the Incubator:
 
-- [ ] PT1: luck never kills a creative egg. It dies of 5 minutes with no power or no plant matter, as any egg (D1210).
-- [ ] PT2, PT3: 11 creative spawn eggs in the vanilla style, one for each species and look, spawn full-grown dinosaurs. Use gives a female, sneak and use a male (D1211).
-- [ ] PT4: cracked eggs stack.
-- [ ] PT5: a placed egg tips over and lies. Sneak stands it up. Animals push it, and it opens where it lies, through its end or over its rim (D1212).
-- [ ] PT6: only printed eggs have a QR code, natural ones have none.
-- [ ] PT7: an egg that will fail never starts to hatch. The roll comes when it is placed; the loser lies still and whole (D1210).
-- [ ] PT8, PT9: the eggs in the Incubator lie in different ways, and the arm lays an egg down in a new one. The claw fits the size of the egg.
-- [ ] PT10: the Eggs tab gets one unincubated egg per species. The male and female incubated eggs stay (D1202).
-- [ ] PT11, PT12, PT13: the Incubator says why it refuses an egg, its chip agrees with the red square, and its panel lists only the eggs that are there.
+- [x] PT1: luck never kills a creative egg. It dies of 5 minutes with no power or no plant matter, as any egg (D1210).
+- [x] PT2, PT3: 11 creative spawn eggs in the vanilla style, one for each species and look, spawn full-grown dinosaurs. Use gives a female, sneak and use a male (D1211).
+- [x] PT4: cracked eggs stack.
+- [x] PT5: a placed egg tips over and lies. Sneak stands it up. Animals push it, and it opens where it lies, through its end or over its rim (D1212).
+- [x] PT6: only printed eggs have a QR code, natural ones have none.
+- [x] PT7: an egg that will fail never starts to hatch. The roll comes when it is placed; the loser lies still and whole (D1210).
+- [x] PT8, PT9: the eggs in the Incubator lie in different ways, and the arm lays an egg down in a new one. The claw fits the size of the egg.
+- [x] PT10: the Eggs tab gets one unincubated egg per species. The male and female incubated eggs stay (D1202).
+- [x] PT11, PT12, PT13: the Incubator says why it refuses an egg, its chip agrees with the red square, and its panel lists only the eggs that are there.
 
 Ghosts, dyes and hints:
 
-- [ ] PT14: every machine has the ghost placement guide: machines blue, generators green, vehicles and their seats orange, red where the piece does not fit (D1209).
-- [ ] PT15: each part item shows its dye, and each part keeps its own colour when it is taken down (D1213).
-- [ ] PT16, PT17: the hover box and the refused click name the same missing part, and no internal name such as "Vehicle Section" shows in Jade.
+- [x] PT14: every machine has the ghost placement guide: machines blue, generators green, vehicles and their seats orange, red where the piece does not fit (D1209).
+- [x] PT15: each part item shows its dye, and each part keeps its own colour when it is taken down (D1213).
+- [x] PT16, PT17: the hover box and the refused click name the same missing part, and no internal name such as "Vehicle Section" shows in Jade.
 
 Dinosaurs:
 
-- [ ] PT18: animations have proper transitions, and calm stands between two idle acts.
-- [ ] PT19: a meal and a drink last as long as their clip.
-- [ ] PT20: no dinosaur slides. After a drink it stays a while and turns away in a curve; it steps back only on moving legs.
-- [ ] PT22: dinosaurs do not starve beside food: they eat items and plants, go back to the feeder, and a pack hunts one prey. An empty bar costs health slowly.
-- [ ] PT23: a thirsty dinosaur drinks from water near it and does not walk away from it.
-- [ ] PT27: the eyes of every species shine in the dark, not only those of the carnivores.
-- [ ] PT29: a female Dilophosaurus is larger than a male, as its species file says.
-- [ ] PT30: a command plays a clip on the animal that you look at.
-- [ ] PT31: "Natural" on the back of a male Velociraptor shows what the preview shows.
-- [ ] PT32: only the owner sees the death message of a dinosaur, and the game rule `show_death_messages` counts (D1201).
-- [ ] PT33: Carry On cannot pick up a dinosaur.
+- [x] PT18: animations have proper transitions, and calm stands between two idle acts.
+- [x] PT19: a meal and a drink last as long as their clip.
+- [x] PT20: no dinosaur slides. After a drink it stays a while and turns away in a curve; it steps back only on moving legs.
+- [x] PT22: dinosaurs do not starve beside food: they eat items and plants, go back to the feeder, and a pack hunts one prey. An empty bar costs health slowly.
+- [x] PT23: a thirsty dinosaur drinks from water near it and does not walk away from it.
+- [x] PT27: the eyes of every species shine in the dark, not only those of the carnivores.
+- [x] PT29: a female Dilophosaurus is larger than a male, as its species file says.
+- [x] PT30: a command plays a clip on the animal that you look at.
+- [x] PT31: "Natural" on the back of a male Velociraptor shows what the preview shows.
+- [x] PT32: only the owner sees the death message of a dinosaur, and the game rule `show_death_messages` counts (D1201).
+- [x] PT33: Carry On cannot pick up a dinosaur.
 
 Vehicles:
 
 - [ ] PT34: the headlights never flicker. This is the first vehicle fix, because flicker can harm people.
-- [ ] PT35: the lights of one vehicle never switch those of another.
-- [ ] PT36: the winch is made anew. The player attaches it by hand to any block up to 24 blocks away. The game shows the reach, the distance, whether a block takes the hook and why it refuses. It pulls at 3 blocks per second, with the gas from the seat or with a click on the bumper from outside. On a vehicle, the Jeep drives off and drags it (D1208, D1215).
-- [ ] PT37: water 1 block deep slows a vehicle, 2 deep slows it much, and at 3 or deeper it stalls and only a winch gets it out (D1206).
-- [ ] PT38: no rain or other weather particles under the Jeep's soft top or in the truck's cab.
-- [ ] PT39: the doors move, and they are parts of their own: a Jeep door and a truck door. A vehicle drives without them (D1216).
-- [ ] PT40: a dashboard on the screen in the style of car games, one design for the Jeep and one for the truck, and live instruments inside the vehicle, in blocks per second (approved mock-up `docs/mockups/f1.15/vehicle-hud/`, D1217).
+- [x] PT35: the lights of one vehicle never switch those of another.
+- [x] PT36: the winch is made anew. The player attaches it by hand to any block up to 24 blocks away. The game shows the reach, the distance, whether a block takes the hook and why it refuses. It pulls at 3 blocks per second, with the gas from the seat or with a click on the bumper from outside. On a vehicle, the Jeep drives off and drags it (D1208, D1215).
+- [x] PT37: water 1 block deep slows a vehicle, 2 deep slows it much, and at 3 or deeper it stalls and only a winch gets it out (D1206).
+- [x] PT38: no rain or other weather particles under the Jeep's soft top or in the truck's cab.
+- [x] PT39: the doors move, and they are parts of their own: a Jeep door and a truck door. A vehicle drives without them (D1216).
+- [x] PT40: a dashboard on the screen in the style of car games, one design for the Jeep and one for the truck, and live instruments inside the vehicle, in blocks per second (approved mock-up `docs/mockups/f1.15/vehicle-hud/`, D1217).
 - [ ] PT41: animals and dinosaurs ride along and walk onto vehicles, and a Jeep drives onto the truck's flatbed and is fixed there.
-- [ ] PT42: a stopped vehicle does not move at all while Space is held.
-- [ ] PT43: a player can get back into a Jeep that stands on a downward slope.
-- [ ] PT44: the creative tab has the three Jeeps and the truck, fully assembled.
-- [ ] PT45: the Jeep takes 8 seconds to 95 % of its top speed, the truck 10.
-- [ ] PT46: drifting is a setting for each vehicle, on for both (D1207).
-- [ ] PT47: a sneak-click on the truck's deck opens the storage, and one on its cab takes the disc out (D1203).
-- [ ] PT48, PT49: the Wrench reaches the lower half of a wheel, and the driver's arms are not stretched.
-- [ ] PT50, PT51: beams on the four roof lamps, and more places for a dye: wheels, soft top, doors, and an easier aim at the red stripe.
-- [ ] PT52, PT53: the body leans more and flies more softly. On ice the brake hardly holds and the car slides. Sand and mud take tracks.
+- [x] PT42: a stopped vehicle does not move at all while Space is held.
+- [x] PT43: a player can get back into a Jeep that stands on a downward slope.
+- [x] PT44: the creative tab has the three Jeeps and the truck, fully assembled.
+- [x] PT45: the Jeep takes 8 seconds to 95 % of its top speed, the truck 10.
+- [x] PT46: drifting is a setting for each vehicle, on for both (D1207).
+- [x] PT47: a sneak-click on the truck's deck opens the storage, and one on its cab takes the disc out (D1203).
+- [x] PT48, PT49: the Wrench reaches the lower half of a wheel, and the driver's arms are not stretched.
+- [x] PT50, PT51: beams on the four roof lamps, and more places for a dye: wheels, soft top, doors, and an easier aim at the red stripe.
+- [x] PT52, PT53: the body leans more and flies more softly. On ice the brake hardly holds and the car slides. Sand and mud take tracks.
 - [ ] PT54: the horn sounds while the key is held; the crash and the landing follow the force; grass, sand and mud have sounds of their own.
 
 World and sounds:
 
-- [ ] PT55: 20 % less amber and 35 % fewer fossils (D1204).
+- [x] PT55: 20 % less amber and 35 % fewer fossils (D1204).
 - [ ] PT56, PT57: a longer printing loop from the lead's pick and one from new printer recordings, and sounds for the arm and the lid of the Incubator. The lead picks by ear (D1205).
 
 Code and tests:
 
-- [ ] PT58: the batched drawing of dinosaurs makes no new lists or lambdas in each frame.
-- [ ] PT59: `Carcass`, `Looks` and `Distance` check the drawing again. This comes before the dinosaur lines.
-- [ ] PT60: the cause of the egg that does not move is found before any limit changes.
+- [x] PT58: the batched drawing of dinosaurs makes no new lists or lambdas in each frame.
+- [x] PT59: `Carcass`, `Looks` and `Distance` check the drawing again. This comes before the dinosaur lines.
+- [x] PT60: the cause of the egg that does not move is found before any limit changes.
 - [ ] PT61, PT62, PT63: no test needs a picture that git ignores, no missing model in the log, and the checklist lines that could not work are corrected.
 
 Not in F1.15: PT21 (F2.2 builds the paces from amble to run that the lead approved on 2026-12-27), PT24, PT25, PT26, PT64 and the herd halves of PT21, PT23 and PT60 (taken out by the lead, 2026-12-26). PT28 stands in F2.5, F2.6 and F2.9.
 
+
+#### Still open (2026-12-28)
+
+- PT34: the vehicle and its driver keep a steady light. The lit road ahead still goes up and down by about 10 % (Jeep) and 7 % (truck) at top speed. The three planned remedies do not reach the limit. The lead decides about a fourth.
+- PT41: animals ride along and a Jeep goes onto the flatbed. Animals do not yet walk onto a parked vehicle by themselves: F2.2 takes that with its paths.
+- PT54, PT56, PT57: the triggers are in, with today's sounds. The lead picks from the listening page, then the files go in.
+- PT63: the corrected lines go into the checklist of the next test build.
+- Known limits: PT8, an egg finds a new direction where the bed has room (see F1.8). PT51, no dye on the inside of a vehicle, on truck wheels and on the spare wheel's hub.
 
 #### Config (defaults)
 
@@ -4145,7 +4153,7 @@ The time away adds no key. The drift setting of each vehicle (PT46) does. F1.15 
 
 #### Art
 
-The time away needs none. Open for the playtest fixes: the sprites of the spawn eggs, the Jeep's doors as parts of the model and the vehicle HUD. No new clips are made (lead, 2026-12-27).
+The time away needs none. The spawn egg sprites, the doors and the vehicle HUD are in the mod. No new clips are made (lead, 2026-12-27).
 
 #### Acceptance (both loaders)
 
@@ -4739,6 +4747,7 @@ Build in this order.
 - [ ] The game hitches less when a large dinosaur sets off. The per-search column cache serves every block look-up of a path search, for every dinosaur, in a herd or not. For an adult Brachiosaurus that means about 16,000 look-ups in place of about 236,000 (counted in the code, not measured). (audit 877)
 - [ ] Young that cannot jump are not left behind at a fence. The Velociraptor and the Gallimimus jump a vanilla fence, and an animal below half size does not. When a herd or a parent crosses one, the young get to them again. The task plan picks the way (D1094).
 - [ ] A player can sidestep a charging T. rex. At its run each species has a smallest turning circle. Radius in blocks: Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6. The allowed turn per tick is the ground speed ÷ that radius, and never more than the top rate of D965. The circle acts above the walk speed only. All values are start values for playtest. (audit 878)
+- [ ] An animal walks up onto a parked truck or past it by itself. Its path search knows no vehicle today: an animal goes onto the deck only when its way leads there, and it stops in front of a parked vehicle (F1.15, V20, PT41)
 
 #### Config (defaults)
 
@@ -5086,9 +5095,9 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
 - A glow layer of the mod draws with vanilla's `RenderTypes.eyes`. It serves the eyeshine here and the glow marks of F2.20.
   - One mask per model and sex serves all its skin sets.
   - Name glow files without the `_e` suffix, for ETF.
-- Eyeshine (D812): T. rex, Velociraptor and Dilophosaurus eyes glow through the same glow layer, at full opacity, as vanilla's `SpiderEyesLayer` does with `RenderTypes.eyes`.
+- Eyeshine (D812): the eyes of every species glow through the same glow layer (all six since F1.15, PT27), at full opacity, as vanilla's `SpiderEyesLayer` does with `RenderTypes.eyes`.
   - At species load, code builds the eyeshine mask per species and gender from the existing `eyes` layer: iris texels take the species' eyeshine colour, dark pupil texels (highest channel 44 or less) that colour × 0.55, and light highlight texels (lowest channel 220 or more) stay white. Only the eye's own faces draw. No new texture.
-  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). Green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor. A species without the key has no eyeshine.
+  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). Green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor, orange-red (255, 90, 30) for the Triceratops, light green (150, 255, 170) for the Brachiosaurus and light blue (150, 215, 255) for the Gallimimus. A species without the key has no eyeshine.
   - The mask is skipped while the eyelids are closed (blink, sleep, death).
 - Closed eyes: every species has an eyelid layer. An animal that shows a pigment condition gets lids in its own colours.
 - Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per model at each species load. The saved size roll (`CloneVariation.sizeFactor`) multiplies it (D795, BD-30).
@@ -5308,7 +5317,7 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 - 100 equal render notices log 1 line. A `debug.render_counts` capture changes no render setting (BD-35, row B186a).
 - Client GameTest, in both size modes and at growth 0, 0.5 and 1: the drawn shadow has the adult radius of the species × the size of the animal, within 5 %. (audit 15)
 - Client GameTest: an animal with eyeshine and glow marks blinks; its eyes go dark and its body marks do not. A unit test finds `RenderTypes.eyes` with no question about the system, and the same mask for a baked and a layered skin. (audit 16)
-- Client GameTest with fixed light at the head: eyeshine at 6, none at 7. At noon in the open there is none, at midnight in the open there is, and beside a lamp there is none. A Triceratops never has it. (audit 146)
+- Client GameTest with fixed light at the head: eyeshine at 6, none at 7. At noon in the open there is none, at midnight in the open there is, and beside a lamp there is none. It holds for a plant eater too (F1.15, PT27). (audit 146)
 - Client GameTest: a Brachiosaurus with its eye inside a stone block, in daylight, draws with the light of the open air. In a dark cave with no lamp it stays dark. (audit 147)
 - Client GameTest: with no mask file there is no glow pass and no missing texture. After a resource reload that adds a valid mask, the glow shows. The asset test fails for a mask with an opaque black texel. (audit 171)
 - Client GameTest: a Velociraptor hit by a spectral arrow shows its outline behind a wall, visible and invisible. The outline is gone when the effect ends, and one frame has one outline pass. (audit 176)
@@ -5382,7 +5391,7 @@ F2.5 gives the server and every client the same clip at the same tick, and bakes
   - A loop fires its events once per loop.
   - Use GeckoLib 5 keyframe events.
   - Species data holds only the events that clip files lack.
-- Operator command `/projectnublar debug pose <action or clip> [ticks]` plays a clip on the watched animal on that operator's client only, at most 200 ticks, with keyframe events muted. Server state does not change, and other players see nothing (row M131a).
+- Operator command `/projectnublar debug pose <action or clip> [ticks]` plays a clip on the watched animal on that operator's client only, for the length of the clip and at most 600 ticks (F1.15), with keyframe events muted. Server state does not change, and other players see nothing (row M131a).
 
 #### Config (defaults)
 
@@ -8462,7 +8471,7 @@ F2.22 lets a calm pair build a nest, lay eggs and raise its young.
 - [ ] **Chirps (D862):** in the last 6,000 ticks (5 minutes) before the shake, the eggs of a nest chirp, and more often as the hatch comes near. At most 2 eggs of a nest chirp at a time.
   - The sound is the hatchling sound of the species at low volume. No new sound file.
   - The parents hear it, walk back and stay within 8 blocks of the nest until the hatch. An urgent need still comes first. Brachiosaurus parents do not come (D864).
-  - Eggs that will fail chirp too, so the sound does not tell which eggs hatch.
+  - Eggs that will fail do not chirp. They lie still and whole (D1210). The roll comes once, when the egg is laid.
 - Nest eggs use the natural egg texture (F1.9).
 - A nest egg's young carry no `sourceDrive`: clear it in `DinoData.toBredYoung`, or record no hatch for a bred egg, so that a lab drive's hatch ledger (F1.5) counts only its own clones. Today bred young keep the mother's `sourceDrive`, which is harmless only while no bred egg hatches through `IncubatedEggItem`.
 - A nest egg with sniffer DNA hatches 15 % slower on moss.
@@ -9001,6 +9010,7 @@ F3.1 adds pylons, and it puts fence power on the F1.11 power network. The Large 
 - [ ] Pylons stand in water, as vanilla fences do, and neither water nor lava washes them away (audit 674)
 - [ ] A fence that the player comes back to corrects itself at once. When the chunk of a post loads, the post asks its network in the next tick; it does not wait for the check that runs every 60 ticks. From there the normal rules hold: a full post still uses up its reserve (audit 702)
 - [ ] A cut pylon cable whips back. Both halves spring to their ends, sink and are gone in less than a second. Code moves them; there is no new art (audit 847)
+- [ ] A fence that hangs on two power lines pays once for the time away. Today each of the two generators pays for all posts of that fence, so both come back with less in their buffers. The network that supplies a post is known, and the post counts there only. A record counts at most the 31 posts that its cable post can supply (F1.15 review, 2026-12-28)
 
 #### Config (defaults)
 
@@ -10835,6 +10845,9 @@ F4.6 adds flatbed trailers, so the Jeep and the FMTV truck can tow a loaded cage
 - [ ] A flatbed is still hitched when the player comes back. The hitch is saved in both halves. If one half loads later, the other waits for it. When the place of the other half has been loaded for 100 ticks and it is not there, the hitch lets go. The driver unhooks the flatbed with a key, and that key joins the key list of F4.3 while a flatbed is hitched (audit 315, 649)
 - [ ] The flatbed lies on its own piece of road, tilts with it and turns with no delay. Each player's game works out its angle and tilt from the hitch, the axle distance, its last heading and the ground, so nothing more is sent while driving. The server does the same for its walls and its load (audit 642)
 - [ ] Backing up with a flatbed is a skill: it folds like a real one, and the game does not help. The driver steers against it. At its fold limit the flatbed meets the vehicle, and reversing stops until the driver pulls forward. The limit starts at 80° and is smaller where the bodies would touch earlier (audit 648)
+- [ ] A Jeep that is fixed on a flatbed does not pass through walls. It may stand out by up to 1.35 blocks at the back of the truck, and when the truck backs up that part goes through a wall today. The box of the load counts in the truck's own wall test (F1.15 review)
+- [ ] A dye hits the part of a fixed Jeep that the player looks at, also when the truck stands on a slope (F1.15 review)
+- [ ] The text "Take the Jeep off first" names the vehicle that is on the deck. `VehicleLashing` and `LashRule` name no Jeep, so other flatbeds take them as they are
 
 #### Config (defaults)
 
@@ -10976,6 +10989,7 @@ Far dinosaurs think less often. They still walk at full speed, and their needs c
 - A carcass drop, a leaf-breaking charge or a fence cascade never freezes the server.
   - The queue of F2.2 runs 8 units per tick (estimate).
   - The queue runs to its end before the last save (F2.2), so level unload clears an empty queue.
+- [ ] A changed client cannot lift itself with the winch, keep the cable slack or pull further than the cable is long. The server checks the pull of the winch only roughly today, by choice (F1.15 review)
 
 #### Fast-path switches
 
@@ -12072,7 +12086,7 @@ Each vehicle part except the body serves both vehicles.
   - The five `dev_*` items.
   - Fossils and amber (world drops).
   - Machine outputs: DNA tube, the Embryo Syringe and the dinosaur-embryo syringe, eggs, the cracked artificial egg.
-- The assembled Jeep, Explorer and FMTV truck have no recipe. The player builds them from parts (F4.3).
+- The assembled Jeep, Explorer and FMTV truck have no recipe. The player builds them from parts (F4.3). The creative tab has three finished Jeeps and a finished truck (F1.15).
 
 #### Related rules
 
@@ -12274,7 +12288,7 @@ These rows come from the lead's answers to the M1 open items on 2026-10-12. D113
 | D120 | F1.1 | Fossil pouch: can the player put items in by hand? | Answered 2026-10-12 (lead): yes. D145 widened it: fossils and amber. The pouch refuses every other item | Answered |
 | D121 | F1.4 | Does the Sequencer use up the sample? | Answered 2026-10-12 (lead): the run uses up the DNA. The empty tube or syringe returns to the player for reuse. Neither the video nor the design doc gives this rule | Answered |
 | D122 | F1.8 | How fast does the Incubator use plant matter? | Answered 2026-10-12 (lead): plant matter drains per machine, not per egg. A config rate, tuned in playtest | Answered |
-| D123 | F1.9 | How long does a placed egg wait before it shakes and hatches? | Answered 2026-10-12 (lead): no wait. The shake starts at once, and the baby comes out 60 s after placing | Answered |
+| D123 | F1.9 | How long does a placed egg wait before it shakes and hatches? | Answered 2026-10-12 (lead): no wait. The shake starts at once, and the baby comes out 60 s after placing. Changed by D1210: only an egg that will hatch shakes | Answered |
 | D124 | F1.3 | Filter durability and water per run. | Answered 2026-10-12 (lead): iron 150, gold 250, diamond 500 runs, as in the original. Water per run is a config value, tuned in playtest | Answered |
 | D125 | F1.1 | Fortune tier-up chance per level. | Answered 2026-10-12 (lead): a config band from +5 % to +10 % per level. Answered 2026-10-13 (lead, final pass): +7.5 % per level, so Fortune III gives +22.5 % | Answered |
 | D126 | F1.1 | Are random ore opacity and random rotation in Beta? Are the tier names and the T. rex neck right? | Answered 2026-10-12 (lead): random opacity (15 to 100 %) and random rotation are in Beta. The names fragmented, poor, common, pristine stay. The T. rex has a neck piece | Answered |
@@ -12441,7 +12455,7 @@ The lead answered D249, D250, D252 to D255 and the rest of D112 later on 2026-10
 | D242 | F1.11, F3.1 | What happens when demand is more than supply? | Answered 2026-10-13 (lead): the generator trips and shuts off until the player removes load or adds a generator. "The player has to build another generator, this is a gameplay decision." This replaces the draft rule "fences first". Changed by D530 on 2026-12-08 for the Large Generator: it runs on its buffer before it trips, and it starts again only with the pump | Answered |
 | D243 | F1.11, F1.4c | Conduit capacity and outside cables. | Answered 2026-10-13 (lead): no capacity limit inside a network. Other mods' cables may take the full output of a generator. Changed 2026-12-12 (lead, 0.0.32 playtest): "Loss per block". A network still has no capacity limit, but each machine loses a share of its power for each conduit block between it and its nearest generator (D822, D825). Other mods' cables take power from a generator outside the network and have no loss | Answered |
 | D244 | F3.1 | Posts per feed point. | Answered 2026-10-13 (lead): keep the parity share, about 31 posts per feed point on a loop. Large fences need more feed points (pylons or generators) | Answered |
-| D245 | F1.11, F3.1 | Generator buffer, fence fade and the catch-up burn. | Answered 2026-10-13 (lead): a buffer of 5 s of full output, then the fence lamps fade post by post over about 2 s. Whether the catch-up burn after a chunk load makes energy is a developer choice. Changed by the audit answer of 2026-12-22 (426): the fuel that burns while the chunk is not loaded pays for the work of the lab in that time | Answered |
+| D245 | F1.11, F3.1 | Generator buffer, fence fade and the catch-up burn. | Answered 2026-10-13 (lead): a buffer of 5 s of full output, then the fence lamps fade post by post over about 2 s. Whether the catch-up burn after a chunk load makes energy is a developer choice. Changed by the audit answer of 2026-12-22 (426): the fuel that burns while the chunk is not loaded pays for the work of the lab in that time. The fuel also fills the buffers as in a lab that stayed loaded (lead, 2026-12-23) | Answered |
 | D246 | F2.22, F2.3 | Do young count toward group size? | Answered 2026-10-13 (lead): no, not until they are adult | Answered |
 | D247 | F2.22 | When does a natural (nest) egg hatch? | Answered 2026-10-13 (lead): 3 in-game days (72,000 ticks) after laying, then the 60 s shake. Lab eggs keep their rule (no wait) | Answered |
 | D248 | F2.4 | Velociraptor looks from fossils. | Answered 2026-10-13 and 2026-12-23 (lead): fossils from Nublar biomes give Nublar with the Nublar crest. Fossils from Sorna biomes give Sorna with the Sorna crest, and a male Sorna clone always has head quills (D1123). Mixed looks come only from Nublar × Sorna breeding, or from the Sequencer after the player unlocks both sets | Answered |
@@ -12451,7 +12465,7 @@ The lead answered D249, D250, D252 to D255 and the rest of D112 later on 2026-10
 | D252 | F2.12 | Nocturnal window length. The lead reviewed only the cathemeral part of the windows draft. | Answered 2026-10-13 (lead, Z-8): 10:00 to 18:00 (4,000 to 12,000 ticks, 8 h), the same total as a diurnal sleep. This replaces the plan window 06:00 to 18:00 | Answered |
 | D253 | F3.2, F3.1 | Pole height and fence parity. Does a pole with fence wires keep the parity height (3 or 8 blocks)? Then only a pylon pole takes any height | Answered 2026-10-13 (lead, Z-8): only a pole used as a pylon takes any height. A fence post keeps 3 blocks (low) and 8 blocks (high), so fence parity holds | Answered |
 | D254 | F1.1 | The lead calls the Dilophosaurus Triassic. Board #4 dates it 201.3 to 182.7 Ma, the earliest Jurassic. Which period rarity applies? | Answered 2026-10-13 (lead, Z-8): the Jurassic period rarity, 2.8. Depth stays y −20 to 30 | Answered |
-| D255 | F2.22, F1.9 | What does a failed natural egg leave? Most nest eggs fail. | Answered 2026-10-13 (lead, Z-8): the egg cracks open, drops tissue (a DNA source for the Fossil Processor), then vanishes. No broken egg stays in the nest | Answered |
+| D255 | F2.22, F1.9 | What does a failed natural egg leave? Most nest eggs fail. | Answered 2026-10-13 (lead, Z-8): the egg cracks open, drops tissue (a DNA source for the Fossil Processor), then vanishes. No broken egg stays in the nest. Changed by D1210: an egg that will fail never starts to hatch, it lies still and whole | Answered |
 | D256 | F1.12, F1.3, F1.4, F1.7, F1.8 | Lab part recipes and the quartz gate. Z-8 left 11 machine-part grids re-costed by Claude, and the lead had not approved them. | Answered 2026-10-13 (lead): the 17 machine-part grids of "Recipes and progression gates". No lab part uses a stone material, because the parts are machines and computers smaller than a player. Quartz slabs replace smooth stone. The Incubator nest is an empty iron tray until the player adds plant matter, with no wool and no hay. The Processor lid has no nugget and no glass pane. The Sequencer door takes an iron trapdoor. The four machines cost about 50 iron value, 4 gold ingots and 14 quartz slabs. The first lab needs nether quartz, so a Nether trip, and the lead accepted this gate. This replaces the Z-8 text (about 45 iron value, grids re-costed by Claude). Answered 2026-12-02 (lead): the nest grid is `I.I` / `INI`, with an iron nugget, because `I.I` / `III` is the vanilla minecart | Answered |
 | D257 | F1.3, F1.1, BH.3 | How do the fossil DNA yield and the filter combine? The code multiplied them (iron 25 %, gold 50 %, diamond 100 %), so a pristine fossil "yielding 30 %" gave 7.5 % on iron. | Answered 2026-10-13 (lead): the filter tops up, not cuts. Tube DNA = fossil yield × filter multiplier: iron ×1.15, gold ×1.20, diamond ×1.25, so each better filter adds less. The card yields stay (pristine 30 %), so about 6 fossils reach 50 % DNA on iron. Wear only shortens a filter's life: the boost depends only on the filter type (D556). This replaces the 25/50/100 % efficiency rule and the "25 to 30 fossils on iron" pacing | Answered |
 
@@ -13157,7 +13171,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D812 | F2.4 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.4 | Answered |
+| D812 | F2.4 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.4. Since F1.15 the eyes of the plant eaters glow too (lead, 2026-12-26, PT27) | Answered |
 ### D830: the Large Generator in M1, of 2026-12-12
 
 | Id | Work package | Question | Default if unanswered | Status |
@@ -13278,9 +13292,9 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
 | D892 | F1.9, Art list | What does F1.9 use for the egg art that does not exist? | Answered 2026-12-16 (lead): "Vanilla stand-ins". The cracks follow the vanilla turtle and sniffer egg crack pixels, fitted to each egg model. The sounds are the vanilla egg crack and hatch sounds. The broken egg of a failed hatch is the same egg model with its top part gone. All stay Placeholder on the Art list until the artist delivers | Answered |
-| D893 | F1.9 | What is left of a failed hatch, how long does it stay, and what can break a placed egg? | Answered 2026-12-16 (lead): 1 Cracked Artificial Egg and nothing else. The broken egg stands until a player hits it. Explosions and attacks destroy a placed egg and its genome; a hit by a player always gives the egg back | Answered |
+| D893 | F1.9 | What is left of a failed hatch, how long does it stay, and what can break a placed egg? | Answered 2026-12-16 (lead): 1 Cracked Artificial Egg and nothing else. The broken egg stands until a player hits it. Explosions and attacks destroy a placed egg and its genome; a hit by a player always gives the egg back. Changed by D1210: a failed hatch leaves no broken shell any more, because the egg never starts to hatch | Answered |
 | D894 | F1.9 | What are the creative eggs called, and how does a player tell male from female? | Answered 2026-12-16 (lead): "Tyrannosaurus Egg", with no "Incubated". The tooltip has the tag male or female. The tab holds one egg of each sex per species | Answered |
-| D895 | F1.9, Art list | How does an egg crack, and how does it open? | Answered 2026-12-16 (lead): the egg really comes apart. The baby pushes it open from inside: the cap tips off and breaks up, then the sides give way along the cracks and slump down, and the baby climbs out (`docs/mockups/2026-12-16-egg-crack-apart.html`, version 1, with a cap that breaks a bit more). The cracks are style B, dark lines from one point with small chips missing (`docs/mockups/2026-12-16-egg-cracks.png`). They replace the vanilla crack pixels of D892 | Answered |
+| D895 | F1.9, Art list | How does an egg crack, and how does it open? | Answered 2026-12-16 (lead): the egg really comes apart. The baby pushes it open from inside: the cap tips off and breaks up, then the sides give way along the cracks and slump down, and the baby climbs out (`docs/mockups/2026-12-16-egg-crack-apart.html`, version 1, with a cap that breaks a bit more). The cracks are style B, dark lines from one point with small chips missing (`docs/mockups/2026-12-16-egg-cracks.png`). They replace the vanilla crack pixels of D892. A lying egg opens where it lies, through its end or over its rim (D1212) | Answered |
 
 ### D914 to D918: the looks of F1.5b and F1.6, of 2026-12-17
 
@@ -13531,7 +13545,7 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
-| D1120 | F2.4 | What colour is the eyeshine of each predator? | Answered 2026-12-23 (lead): green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor | Answered |
+| D1120 | F2.4 | What colour is the eyeshine of each predator? | Answered 2026-12-23 (lead): green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor. F1.15 (lead): orange-red (255, 90, 30) for the Triceratops, light green (150, 255, 170) for the Brachiosaurus, light blue (150, 215, 255) for the Gallimimus | Answered |
 | D1121 | F2.4, F2.22 | Which model does a young of two skin sets have? | Answered 2026-12-23 (lead): the model of the parent whose base it takes | Answered |
 | D1122 | F2.4 | Do the pigment genes become a package of their own? | Answered 2026-12-23 (lead): no, they are part of F2.4 | Answered |
 | D1123 | F2.4 | Which quills does a male Sorna clone have? | Answered 2026-12-23 (lead): always head quills. A male with none, or with arm quills, comes from editing or breeding | Answered |
@@ -13605,7 +13619,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
 | D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
 | D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
-| D1201 | F1.15 | Who sees the death message of a dinosaur? | Answered 2026-12-26 (lead): only its owner, and the game rule `show_death_messages` counts | Answered |
+| D1201 | F1.15 | Who sees the death message of a dinosaur? | Answered 2026-12-26 (lead): only its owner, and the game rule `show_death_messages` counts. An animal with no owner sends no message | Answered |
 | D1202 | F1.15 | Which eggs does the Eggs tab hold? | Answered 2026-12-26 (lead): one unincubated egg per species comes in. The male and female incubated eggs stay (D894) | Answered |
 | D1203 | F1.15 | What does a sneak-click on the truck do when a disc plays? | Answered 2026-12-26 (lead): it depends on the place: the deck opens the storage, the cab takes the disc out | Answered |
 | D1204 | F1.15 | How common are amber and fossils? | Answered 2026-12-26 (lead): 20 % less amber and 35 % fewer fossils than in 0.0.36 | Answered |
@@ -13613,8 +13627,8 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1206 | F1.15 | What does deep water do to a vehicle? | Answered 2026-12-26 (lead): 1 block deep it is slower, 2 deep much slower, and at 3 or deeper it stalls and only a winch gets it out. Replaces D1153 | Answered |
 | D1207 | F1.15 | Can drifting be switched off? | Answered 2026-12-26 (lead): yes, a setting for each vehicle, on for both | Answered |
 | D1208 | F1.15 | Can the Jeep's winch pull another vehicle? | Answered 2026-12-26 (lead): "Yes, let it tow" | Answered |
-| D1209 | F1.15 | Which machines show a ghost of the next part, and in which colour? | Answered 2026-12-26 (lead): all of them: machines blue, generators green, vehicles and vehicle seats orange | Answered |
-| D1210 | F1.15 | When does an egg fail? | Answered 2026-12-26 (lead): the roll comes when the egg is placed, and the loser lies still and whole. Luck never kills a creative egg; no power does | Answered |
+| D1209 | F1.15 | Which machines show a ghost of the next part, and in which colour? | Answered 2026-12-26 (lead): all of them: machines blue, generators green, vehicles and vehicle seats orange. Values: machines `#3399FF`, generators `#55FF55`, vehicles `#FF891C`, 78 % colour mix, 50 % opacity, red `#FF5555` where the piece does not fit. The first piece has a ghost too, and it replaces the green and red boxes of the Advanced Generator's Chassis | Answered |
+| D1210 | F1.15 | When does an egg fail? | Answered 2026-12-26 (lead): the roll comes when the egg is placed, and the loser lies still and whole. Luck never kills a creative egg; no power does. A creative egg carries "Sure to hatch". A natural egg rolls when it is laid | Answered |
 | D1211 | F1.15 | Which spawn eggs are there? | Answered 2026-12-26 (lead): 11, one for each species and look. Use gives a female, sneak and use a male | Answered |
 | D1212 | F1.15 | How does a placed egg stand? | Answered 2026-12-26 (lead): it tips over, sneak stands it, and it opens where it lies, in both ways of the mock-up | Answered |
 | D1213 | F1.15 | Can one machine have parts in several colours? | Answered 2026-12-26 (lead): "Red, each part its own colour" | Answered |

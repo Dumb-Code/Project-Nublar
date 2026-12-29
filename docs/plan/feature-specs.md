@@ -43,7 +43,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 - Fossil ore generates in stone, sandstone and deepslate.
 - Three forms in M1: single ore, small cluster, skeleton cluster. The digsite deposit comes with the digsites (F4.1).
-- Veins per chunk and blocks per vein: single ore 1.593 and 1, small cluster 0.791 and 4, skeleton cluster 0.395 and 15, amber 0.2625 and 3. These are config values, tuned in the M1 playtest (D541).
+- Veins per chunk and blocks per vein: single ore 1.03545 and 1, small cluster 0.51415 and 4, skeleton cluster 0.25675 and 15, amber 0.42 and 3. These are config values, tuned in the M1 playtests (D541, D1204).
 - A vein try picks a time period first, by period rarity, then one species of that period with equal chance, then a height in that species' band (D542). New species change the shares.
 - Each try is a vein of its own species, so the fossils per chunk rise with the period-first pick: a default world about 2.5 → 5.8 fossil blocks per chunk (D557). The lead sets the target after the count. A vein takes the biome group of its own height.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
@@ -1128,7 +1128,7 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 
 - **Egg models.** Each species has its egg model from the asset repo, with a printed or a natural texture.
 - **Incubation.** In the incubator each egg rocks now and then.
-- **Hatch.** The player places the incubated egg on the ground. It starts to shake at once, then shakes harder and cracks in stages.
+- **Hatch.** The player places the incubated egg on the ground. An egg that will hatch starts to shake at once, then shakes harder and cracks in stages. One that will fail lies still and whole.
 - **Baby.** 60 s after placing, a baby steps out at the start of its growth.
 - **Physics.** Dinosaurs can push a placed egg.
 - **Variation.** The hatch rolls the clone's own variation and can fail.
@@ -1422,7 +1422,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 
 - Generators and machines keep their stored energy over a reload.
 - While a generator's chunk is not loaded, its fence keeps its last power state.
-- When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading. The machines get the work that this fuel paid for, and no energy is left over (audit 426).
+- When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading. The machines get the work that this fuel paid for, and their buffers end as in a lab that stayed loaded (audit 426).
 
 #### Screen, look and sounds
 
@@ -2494,7 +2494,7 @@ See Art list → each species (Sprites: raw and cooked meat), Fossils and amber 
 - **Gender.** Males and females look different.
 - **Skin set from the dig site.** The biome group that gave most of the DNA sets the skin set. At 100 % DNA the player picks any set.
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same. A colour that a clone roll, a laying or an edit gives is never the same shade as the animal's other layers: a too-close colour shifts a little (D796). Animals already saved keep their colours.
-- **Eyeshine** (D812). The eyes of a T. rex, a Velociraptor and a Dilophosaurus glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. The Tyrannosaurus and the Dilophosaurus glow green-yellow, the Velociraptor amber gold. Herbivores and the Gallimimus have no eyeshine.
+- **Eyeshine** (D812). The eyes of every species glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. The Tyrannosaurus and the Dilophosaurus glow green-yellow, the Velociraptor amber gold, the Triceratops orange-red, the Brachiosaurus light green and the Gallimimus light blue.
 - **Pigment genes.** Fourteen hidden colour genes, such as albino, melanistic and piebald, plus vitiligo with age and the rare chimera. About one clone in twenty shows one. Carriers look normal and pass them to their young (D936).
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
 - **Triceratops horns.** Each Triceratops shows one of four horn sets in one of three horn colours. The player picks and edits both in the Sequencer. Bred young inherit them.
@@ -3773,7 +3773,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 - Fuel ends: the generator runs on its buffer for about 5 s.
 - Then each post runs on its own 350 FE, and the lamps fade post by post over about 2 s.
 - While a generator's chunk is not loaded, its fence keeps its last power state.
-- When the chunk loads, the generator burns fuel for the time that passed. The machines get the work that this fuel paid for, and no energy is left over (audit 426).
+- When the chunk loads, the generator burns fuel for the time that passed. The machines get the work that this fuel paid for, and their buffers end as in a lab that stayed loaded (audit 426).
 
 #### Numbers
 

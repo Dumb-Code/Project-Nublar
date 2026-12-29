@@ -2051,7 +2051,7 @@ Arm reach and egg turn:
 
 - `RoboticHand1` turns about Y.
 - `RoboticHand2` and `RoboticHand3` make the two-link reach.
-- `RoboticHand4` aims the hand and rolls the egg 180 degrees.
+- `RoboticHand4` aims the hand, rolls the egg to another face and turns it to its new direction.
 
 ### Sounds
 
@@ -2718,7 +2718,7 @@ Milestone: World and vehicles.
 - **Variations:** every variation ships. Dye tints the colours of a vehicle. A new Wrench item moves a vehicle to its next variation.
 - **No clips:** code drives the wheels and the doors.
 - **Tour track:** the track is a visible road-marker block. A chime plays at each stop. The stop marker lamp lights while an Explorer stands at the stop.
-- **Assembly:** the player assembles each vehicle from parts, like a lab machine. There is no item for a finished vehicle.
+- **Assembly:** the player assembles each vehicle from parts, like a lab machine. The creative tab has the three Jeeps and the truck as finished vehicles (F1.15).
 
 #### Assembly order
 
@@ -2741,12 +2741,12 @@ Milestone: World and vehicles.
 - Skins (3): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Explorer.
 - Sounds (1): Tour stop chime.
 - Effects (4): Tyre mark: Explorer; Tyre marks: Jeep and FMTV truck (placeholder in the mod); Exhaust backfire on a boost (placeholder in the mod); Slipstream wind lines (placeholder in the mod).
-- Sprites (11): Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wheel item (placeholder in the mod); Seats item (placeholder in the mod); Jeep body item (placeholder in the mod); FMTV truck chassis item (placeholder in the mod); FMTV truck cab item (placeholder in the mod); FMTV truck deck item (placeholder in the mod); Wrench item (placeholder in the mod).
+- Sprites (15): Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wheel item (placeholder in the mod); Seats item (placeholder in the mod); Jeep body item (placeholder in the mod); FMTV truck chassis item (placeholder in the mod); FMTV truck cab item (placeholder in the mod); FMTV truck deck item (placeholder in the mod); Wrench item (placeholder in the mod); Jeep Door item (placeholder in the mod); FMTV Truck Door item (placeholder in the mod); Dye masks of the vehicle part items (placeholder in the mod); Gauge of the Jeep and of the truck.
 
 **To check in game (21)**
 
 - Models (3): Wheel groups, one per wheel (both vehicles); Jeep Wrangler (3 variations, wheels as separate groups); FMTV truck.
-- Skins (4): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
+- Skins (5): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Dye masks of wheels, soft top and doors (placeholder in the mod); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
 - Sounds (14): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep and FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow and hard; Tyre skid; Wheels on dirt; Boost burst; Slipstream wind; Landing thud; Building: body, wheel, seats; Winch motor; Drift charge, small and full.
 
 **To import (1)**
@@ -2841,8 +2841,13 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Tour track item | Lay track. 16 per craft | Missing | F4.4 | None |
 | Stop marker item | Set stops | Missing | F4.4 | None |
 | Wrench item | A Wrench moves a vehicle to its next variation | Placeholder | F4.3 | **Agent-made stand-in. A human artist replaces it** (lead, 2026-12-23). MOD/textures/item/wrench.png |
+| Jeep Door item | Assembly part of the Jeep | Placeholder | F1.15 | **Agent-made stand-in. A human artist replaces it**. MOD/textures/item/jeep_door.png. The sprite shows a mirror. The mirror stays on the Jeep's body, so the new sprite has none (lead, 2026-12-28) |
+| FMTV Truck Door item | Assembly part of the FMTV truck | Placeholder | F1.15 | **Agent-made stand-in. A human artist replaces it**. MOD/textures/item/truck_door.png |
+| Dye masks of the vehicle part items | A dyed part item shows its colour | Placeholder | F1.15 | **Agent-made stand-in. A human artist replaces it**. MOD/textures/item/: jeep_body_dye_mask, truck_chassis_dye_mask, vehicle_seats_dye_mask and those of the wheel and the two doors |
+| Dye masks of wheels, soft top and doors | A dye colours these parts of the Jeep, and the doors of the truck | Placeholder | F1.15 | **Agent-made stand-in. A human artist replaces it**. MOD/textures/entity/vehicle/ |
+| Gauge of the Jeep and of the truck (42 sprites) | Speed, engine speed, lamps and marks on the screen of the driver | To check in game | F1.15 | MOD/textures/gui/sprites/vehicle_hud/. Agent-made GUI art (D310) from the approved page (D1217) |
 
-**Changed since last review:** The Jeep, the truck, their textures, masks and sounds are in the mod and wait for the check in game. The 7 item sprites and the 3 effect rows are agent-made placeholders: a human artist replaces them (lead, 2026-12-23). The truck is built from three body pieces. The tyre smoke needs no art.
+**Changed since last review:** The Jeep, the truck, their textures, masks and sounds are in the mod and wait for the check in game. The 7 item sprites and the 3 effect rows are agent-made placeholders: a human artist replaces them (lead, 2026-12-23). The truck is built from three body pieces. The tyre smoke needs no art. F1.15 adds the two door items, the dye masks of the part items, wheels, soft top and doors, and the 42 sprites of the gauge.
 
 ---
 
