@@ -169,7 +169,10 @@ public record AdvancedGeneratorFixtures(
                 "wrong stack after adding " + item);
     }
 
-    /** Places a north-facing generator and releases its charge without waiting for a feed. */
+    /**
+     * Places a north-facing generator and releases its charge without waiting for a feed. In play a
+     * new generator gives outside blocks nothing before its first tick and feed.
+     */
     public static AdvancedGeneratorFixtures charged(GameTestHelper helper) {
         var placed = place(helper);
         placed.offer(400);
@@ -183,7 +186,9 @@ public record AdvancedGeneratorFixtures(
         return placed;
     }
 
+    // As after the first tick in play: the line has allowed the tick, and a feed left the charge.
     private void offer(int amount) {
+        core.allowTick(helper.getLevel().getGameTime());
         core.buffer().setEnergy(amount);
         core.leaveForOutside(amount);
     }
