@@ -56,6 +56,9 @@ public final class VehicleRiders {
 
     private static final String STALLED = "message.projectnublar.vehicle.stalled";
 
+    /** The same for a vehicle with no winch of its own. */
+    private static final String STALLED_NO_WINCH = STALLED + ".no_winch";
+
     private VehicleRiders() {
         throw new AssertionError("No instances");
     }
@@ -453,9 +456,10 @@ public final class VehicleRiders {
      * @param vehicle the vehicle whose engine stalls in this tick
      */
     static void engineStalled(VehicleEntity vehicle) {
+        String text = vehicle.spec().winchPoint() == null ? STALLED_NO_WINCH : STALLED;
         for (Entity rider : vehicle.getPassengers()) {
             if (rider instanceof Player player) {
-                VehicleBuild.tell(player, Component.translatable(STALLED));
+                VehicleBuild.tell(player, Component.translatable(text));
             }
         }
     }

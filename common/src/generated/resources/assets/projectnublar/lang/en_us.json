@@ -761,6 +761,7 @@
   "message.projectnublar.vehicle.not_empty": "Everyone must get out first",
   "message.projectnublar.vehicle.part_first": "Add the %s first",
   "message.projectnublar.vehicle.stalled": "Engine stalled: too deep. Use the winch.",
+  "message.projectnublar.vehicle.stalled.no_winch": "Engine stalled: too deep. Tow it out with a Jeep.",
   "message.projectnublar.vehicle.winch.block_gone": "That block is gone",
   "message.projectnublar.vehicle.winch.cable_ended": "The cable ended. The hook is back on the Jeep",
   "message.projectnublar.vehicle.winch.came_loose": "The hook came loose",

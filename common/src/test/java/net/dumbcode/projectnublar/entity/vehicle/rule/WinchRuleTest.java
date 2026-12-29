@@ -329,13 +329,49 @@ class WinchRuleTest {
     void aTightCableToAVehicleSlowsTheJeepToTheTowSpeed() {
         assertEquals(8.4, WinchRule.towSpeed(JEEP), EXACT);
         car.speed = 28.0;
-        WinchRule.slowThePuller(car, 22.9, JEEP);
+        WinchRule.slowThePuller(car, 13.0, true, JEEP);
         assertEquals(28.0, car.speed, EXACT, "with a loose cable");
-        WinchRule.slowThePuller(car, 23.1, JEEP);
+        WinchRule.slowThePuller(car, 22.9, false, JEEP);
+        assertEquals(28.0, car.speed, EXACT, "on its way back to the other one");
+        WinchRule.slowThePuller(car, Double.NaN, true, JEEP);
+        assertEquals(28.0, car.speed, EXACT, "with no hook");
+        WinchRule.slowThePuller(car, 23.1, false, JEEP);
         assertEquals(8.4, car.speed, EXACT);
         car.speed = -14.0;
-        WinchRule.slowThePuller(car, 23.1, JEEP);
+        WinchRule.slowThePuller(car, 23.1, true, JEEP);
         assertEquals(-8.4, car.speed, EXACT, "in reverse");
+    }
+
+    /** At its top speed it goes to the end of a slack cable, on full gas. */
+    @Test
+    void theJeepGetsSlowOverHalfASecondAndNotInOneTick() {
+        car.speed = 28.0;
+        double length = 5.0;
+        int ticks = 0;
+        while (length < 23.0) {
+            double before = car.speed;
+            car.speed = 28.0;
+            WinchRule.slowThePuller(car, length, true, JEEP);
+            assertTrue(before - car.speed < 2.8, "it loses " + (before - car.speed) + " at once");
+            ticks += car.speed < 28.0 ? 1 : 0;
+            length += car.speed * 0.05;
+        }
+        assertTrue(ticks >= 8 && ticks <= 13, "it gets slow in " + ticks + " ticks");
+    }
+
+    /** The cable is tight at once, with a Jeep at the tow speed at its other end. */
+    @Test
+    void theDraggedVehicleGetsTheTowSpeedOverHalfASecond() {
+        hookAt(0.0, 0.8, NOSE + 24.0);
+        int ticks = 0;
+        while (car.speed < 8.39) {
+            hookZ += 8.4 * 0.05;
+            double before = car.speed;
+            dragTicks(NO_KEY, NOSE, 1);
+            assertTrue(car.speed - before < 0.9, "it gains " + (car.speed - before) + " at once");
+            assertTrue(++ticks < 20, "it never has the tow speed");
+        }
+        assertTrue(ticks >= 9, "it has the tow speed after " + ticks + " ticks");
     }
 
     @Test
@@ -353,11 +389,11 @@ class WinchRuleTest {
         for (int tick = 0; tick < 100; tick++) {
             hookZ += 8.4 * 0.05;
             dragTicks(NO_KEY, NOSE, 1);
-            assertTrue(hookZ - noseZ() < 24.5, "the cable is " + (hookZ - noseZ()) + " long");
+            assertTrue(hookZ - noseZ() < 27.0, "the cable is " + (hookZ - noseZ()) + " long");
         }
-        assertTrue(z > 41.0, "it came only " + z);
+        assertTrue(z > 39.0, "it came only " + z);
         assertEquals(0.0, x, 1.0E-6);
-        assertTrue(car.wheelTravel > 41.0, "its wheels rolled only " + car.wheelTravel);
+        assertTrue(car.wheelTravel > 39.0, "its wheels rolled only " + car.wheelTravel);
     }
 
     @Test
@@ -367,7 +403,7 @@ class WinchRuleTest {
             hookZ -= 8.4 * 0.05;
             dragTicks(NO_KEY, -NOSE, 1);
         }
-        assertTrue(z < -41.0, "it came only " + z);
+        assertTrue(z < -39.0, "it came only " + z);
         assertEquals(0.0, car.heading, 1.0E-6, "it turned round");
         assertTrue(car.speed < 0.0, "it does not run backward: " + car.speed);
     }

@@ -482,6 +482,9 @@ public class ModLangProvider extends LanguageProvider {
         add("message.projectnublar.vehicle.wrong_door", "This door does not fit");
         add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
         add("message.projectnublar.vehicle.stalled", "Engine stalled: too deep. Use the winch.");
+        add(
+                "message.projectnublar.vehicle.stalled.no_winch",
+                "Engine stalled: too deep. Tow it out with a Jeep.");
         add("message.projectnublar.vehicle.load_first", "Take the Jeep off first");
         String winch = "message.projectnublar.vehicle.winch.";
         add(winch + "stop_first", "Stop the Jeep first");

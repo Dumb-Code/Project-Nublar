@@ -4105,7 +4105,7 @@ Dinosaurs:
 
 Vehicles:
 
-- [ ] PT34: the headlights never flicker. This is the first vehicle fix, because flicker can harm people.
+- [x] PT34: the headlights never flicker. This is the first vehicle fix, because flicker can harm people.
 - [x] PT35: the lights of one vehicle never switch those of another.
 - [x] PT36: the winch is made anew. The player attaches it by hand to any block up to 24 blocks away. The game shows the reach, the distance, whether a block takes the hook and why it refuses. It pulls at 3 blocks per second, with the gas from the seat or with a click on the bumper from outside. On a vehicle, the Jeep drives off and drags it (D1208, D1215).
 - [x] PT37: water 1 block deep slows a vehicle, 2 deep slows it much, and at 3 or deeper it stalls and only a winch gets it out (D1206).
@@ -4134,16 +4134,16 @@ Code and tests:
 - [x] PT58: the batched drawing of dinosaurs makes no new lists or lambdas in each frame.
 - [x] PT59: `Carcass`, `Looks` and `Distance` check the drawing again. This comes before the dinosaur lines.
 - [x] PT60: the cause of the egg that does not move is found before any limit changes.
-- [ ] PT61, PT62, PT63: no test needs a picture that git ignores, no missing model in the log, and the checklist lines that could not work are corrected.
+- [x] PT61, PT62, PT63: no test needs a picture that git ignores, no missing model in the log, and the checklist lines that could not work are corrected.
 
 Not in F1.15: PT21 (F2.2 builds the paces from amble to run that the lead approved on 2026-12-27), PT24, PT25, PT26, PT64 and the herd halves of PT21, PT23 and PT60 (taken out by the lead, 2026-12-26). PT28 stands in F2.5, F2.6 and F2.9.
 
 
-#### Still open (2026-12-28)
+#### Still open (2026-12-29)
 
-- PT34: the vehicle and its driver keep a steady light. The lit road ahead still goes up and down by about 10 % (Jeep) and 7 % (truck) at top speed. The three planned remedies do not reach the limit. The lead decides about a fourth.
+- PT34: the vehicle and its driver keep a steady light. The lit road ahead still goes up and down by about 10 % (Jeep) and 7 % (truck) at top speed. The lead accepted that (D1230).
 - PT41: animals ride along and a Jeep goes onto the flatbed. Animals do not yet walk onto a parked vehicle by themselves: F2.2 takes that with its paths.
-- PT63: the corrected lines go into the checklist of the next test build.
+- Frame rate: 8 vehicles at night past 30 walking dinosaurs run at 98 fps in the round of 2026-12-29 (1440p, every setting at its most). The lead accepted it for 0.0.37. BH.1 looks for the cause.
 - Known limits: PT8, an egg finds a new direction where the bed has room (see F1.8). PT51, no dye on the inside of a vehicle, on truck wheels and on the spare wheel's hub.
 
 #### Config (defaults)
@@ -10990,6 +10990,7 @@ Far dinosaurs think less often. They still walk at full speed, and their needs c
   - The queue of F2.2 runs 8 units per tick (estimate).
   - The queue runs to its end before the last save (F2.2), so level unload clears an empty queue.
 - [ ] A changed client cannot lift itself with the winch, keep the cable slack or pull further than the cable is long. The server checks the pull of the winch only roughly today, by choice (F1.15 review)
+- [ ] 8 vehicles at night past 30 walking dinosaurs reach 100 fps at 1440p with every setting at its most. In 0.0.37 it is 98. All lights off gain only 0.3 ms, and the drawing of the dinosaurs takes 0.5 ms of a frame of 10.3 ms, so the cause is not known yet (F1.15 review, 2026-12-29)
 
 #### Fast-path switches
 
@@ -13636,6 +13637,11 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1215 | F1.15 | How does the winch pull? | Answered 2026-12-26 (lead): 24 blocks, faster, with the gas in the seat or a click from outside. On a vehicle: "Drive off and drag it" | Answered |
 | D1216 | F1.15 | Are doors needed to drive? | Answered 2026-12-26 (lead): no. There is a Jeep door and a truck door | Answered |
 | D1217 | F1.15 | How does the vehicle HUD look? | Answered 2026-12-27 (lead): "Yes, use them": the Jeep has one round gauge with an orange-red needle, the truck a steel speed dial with a rev dial over its edge. With the lights on the marks turn amber (Jeep) and pale green (truck) | Answered |
+| D1230 | F1.15 | At top speed at night the lit road ahead still pulses by about 10 % (Jeep) and 7 % (truck). Build a fourth remedy? | Answered 2026-12-29 (lead): leave it | Answered |
+| D1231 | F1.15 | How does a slack tow cable go tight? | Answered 2026-12-29 (lead): softer. The Jeep gets slow over about half a second before the end of the cable, and the vehicle on the hook gets its speed over half a second | Answered |
+| D1232 | F1.15 | Do riders see the song on the gauge and also the game's "Now Playing" line? | Answered 2026-12-29 (lead): both | Answered |
+| D1233 | F1.15 | What does a truck say that stalls in deep water? It has no winch. | Answered 2026-12-29 (lead): "Engine stalled: too deep. Tow it out with a Jeep." | Answered |
+| D1234 | F1.15 | F1 hides the ghosts of machine parts and not those of vehicle parts. Change it? | Answered 2026-12-29 (lead): leave it | Answered |
 
 ## Change log
 
