@@ -141,6 +141,9 @@ final class PowerLines {
         for (int i = 0; i < this.records.size(); i++) {
             LineRecord record = this.records.get(i);
             if (!hasLoadedMember(level, record)) {
+                if (record.hasBehind()) {
+                    record = forgetBehind(record);
+                }
                 record.waitTick(comingTick, false);
             } else if (isAtWork(level, record, comingTick - 1)) {
                 allow(level, record, comingTick);
@@ -375,7 +378,7 @@ final class PowerLines {
                 }
             }
         }
-        return anyBack ? replaceMembers(record, members, found) : record;
+        return anyBack ? replaceMembers(record, members, found.main()) : record;
     }
 
     /** Marks each member that is away as behind: the line goes on without it. */
@@ -385,17 +388,31 @@ final class PowerLines {
                 stateOf(level, member, found.main(), found.open()) == MemberState.HERE
                         ? member
                         : member.withBehind(true));
-        return replaceMembers(record, members, found);
+        return replaceMembers(record, members, found.main());
     }
 
-    /** Puts a record with other marks in place of {@code record}; its networks count anew. */
+    /**
+     * Takes the marks off a line of which nothing is loaded. When the player comes back, the line
+     * waits for each member again, so a part that was left behind in the last visit gets its time
+     * of this trip. A clock that is older than the last feed is raised to it as in any wait.
+     */
+    private LineRecord forgetBehind(LineRecord record) {
+        List<LineRecord.Member> members = new ArrayList<>(record.members());
+        members.replaceAll(member -> member.withBehind(false));
+        return replaceMembers(record, members, null);
+    }
+
+    /**
+     * Puts a record with other marks in place of {@code record}; the networks of {@code main}, the
+     * line of the members that are here, count anew.
+     */
     private LineRecord replaceMembers(
-            LineRecord record, List<LineRecord.Member> members, Found found) {
+            LineRecord record, List<LineRecord.Member> members, @Nullable Line main) {
         LineRecord made = record.withMembers(members);
         this.records.set(this.records.indexOf(record), made);
         indexRecord(made);
-        if (found.main() != null) {
-            countAnew(found.main());
+        if (main != null) {
+            countAnew(main);
         }
         this.manager.setDirty();
         return made;

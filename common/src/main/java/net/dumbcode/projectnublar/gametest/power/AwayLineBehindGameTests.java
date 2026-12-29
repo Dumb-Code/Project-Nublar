@@ -40,6 +40,7 @@ public final class AwayLineBehindGameTests {
     private static final int BRANCH_REGION = 80;
     private static final int TWO_LABS_REGION = 81;
     private static final int MIDDLE_LAST_REGION = 82;
+    private static final int NEXT_TRIP_REGION = 83;
 
     private static final BlockPos MASTER = new BlockPos(6, FLOOR_Y, 6);
 
@@ -48,7 +49,7 @@ public final class AwayLineBehindGameTests {
 
     private static final int WATCH_TICKS = 20;
 
-    /** Ticks in which two halves of a lab are not loaded. */
+    /** Ticks in which no part of a lab is loaded. */
     private static final int AWAY_TICKS = 100;
 
     private AwayLineBehindGameTests() {
@@ -142,6 +143,37 @@ public final class AwayLineBehindGameTests {
                                     recordAt(helper, farGenerator).members().size(), 2, "members");
                         })
                 .thenExecute(lab::clear)
+                .thenSucceed();
+    }
+
+    /**
+     * The player stays where only the near lab ticks, and the far Incubator is left behind. Then
+     * the player goes on a trip, and on the return the near lab ticks first. It waits for the
+     * Incubator, and the egg gets the ticks since the near lab stopped.
+     */
+    public static void aPartLeftBehindGetsTheTimeOfTheNextTrip(GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, NEXT_TRIP_REGION, 2, true);
+        int[] egg = new int[1];
+        long[] stoppedAt = new long[1];
+
+        leaveTheFarPartBehind(helper, lab, 3, egg)
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, false)))
+                .thenExecute(() -> stoppedAt[0] = lab.record().fedTo())
+                .thenIdle(AWAY_TICKS)
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, true)))
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        () -> {
+                            assertNotBehind(helper, lab);
+                            assertVerdict(helper, lab.generator(), Verdict.WAIT);
+                        })
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
+                .thenWaitUntil(() -> assertOwesNothing(helper, lab))
+                .thenExecute(() -> {
+                    assertNotBehind(helper, lab);
+                    assertEggWorkedSince(helper, lab, egg[0], stoppedAt[0]);
+                    lab.clear();
+                })
                 .thenSucceed();
     }
 
@@ -321,6 +353,16 @@ public final class AwayLineBehindGameTests {
     /** Starts a near and far lab at work, and lets the far part go until it is behind. */
     private static GameTestSequence leaveTheFarPartBehind(
             GameTestHelper helper, Lab lab, int members) {
+        return leaveTheFarPartBehind(helper, lab, members, new int[1]);
+    }
+
+    /**
+     * As above.
+     *
+     * @param egg gets the ticks that the egg had worked when the far part went
+     */
+    private static GameTestSequence leaveTheFarPartBehind(
+            GameTestHelper helper, Lab lab, int members, int[] egg) {
         return helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, lab::assertTicks))
                 .thenExecute(() -> {
@@ -332,7 +374,15 @@ public final class AwayLineBehindGameTests {
                     helper.assertValueEqual(lab.record().members().size(), members, "members");
                     helper.assertTrue(eggTicks(lab) >= 5, "the egg has not begun");
                 })
-                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    if (helper.getLevel().isLoaded(lab.machine(1))) {
+                                        egg[0] = eggTicks(lab);
+                                    }
+                                    setLoaded(lab, 1, false);
+                                }))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(
                             isBehind(lab.record(), lab.machine(1)), "the Incubator is not behind");
