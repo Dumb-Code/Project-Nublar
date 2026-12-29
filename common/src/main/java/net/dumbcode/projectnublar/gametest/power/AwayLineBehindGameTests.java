@@ -453,26 +453,22 @@ public final class AwayLineBehindGameTests {
      */
     private static GameTestSequence leaveTheFarPartBehind(
             GameTestHelper helper, Lab lab, int members, int[] egg) {
+        // The test keeps the Incubator: a read through the level would load its chunk again.
+        IncubatorBlockEntity[] far = new IncubatorBlockEntity[1];
         return helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, lab::assertTicks))
                 .thenExecute(() -> {
                     lab.stock(8, 3);
-                    IncubatorFixtures.prepare(helper, lab.incubatorEntity());
+                    far[0] = lab.incubatorEntity();
+                    IncubatorFixtures.prepare(helper, far[0]);
                 })
                 .thenWaitUntil(() -> {
                     assertNearPartWorks(helper, lab);
                     helper.assertValueEqual(lab.record().members().size(), members, "members");
                     helper.assertTrue(eggTicks(lab) >= 5, "the egg has not begun");
                 })
-                .thenWaitUntil(
-                        chunkWait(
-                                helper,
-                                () -> {
-                                    if (helper.getLevel().isLoaded(lab.machine(1))) {
-                                        egg[0] = eggTicks(lab);
-                                    }
-                                    setLoaded(lab, 1, false);
-                                }))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
+                .thenExecute(() -> egg[0] = eggTicks(far[0]))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(
                             isBehind(lab.record(), lab.machine(1)), "the Incubator is not behind");
@@ -722,7 +718,11 @@ public final class AwayLineBehindGameTests {
     }
 
     private static int eggTicks(Lab lab) {
-        return lab.incubatorEntity().tasks().getFirst().progressTicks();
+        return eggTicks(lab.incubatorEntity());
+    }
+
+    private static int eggTicks(IncubatorBlockEntity incubator) {
+        return incubator.tasks().getFirst().progressTicks();
     }
 
     private static int eggStall(GameTestHelper helper, Lab lab) {
