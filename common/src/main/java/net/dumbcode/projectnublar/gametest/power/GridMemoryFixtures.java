@@ -75,7 +75,7 @@ final class GridMemoryFixtures {
      * Block flags that send the change to clients and update no neighbour, so no neighbour read
      * loads a chunk.
      */
-    private static final int NO_NEIGHBOUR_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    static final int NO_NEIGHBOUR_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     private GridMemoryFixtures() {
         throw new AssertionError("No instances");

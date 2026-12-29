@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.RepositoryFiles;
@@ -26,7 +25,7 @@ class VehicleSoundFilesTest {
     /** What the names of all vehicle events start with. */
     private static final String EVENTS = "vehicle.";
 
-    /** The 27 files of the lead's picks (D1164). */
+    /** The 33 files of the lead's picks (D1164, and PT54 of F1.15). */
     private static final List<String> FILES =
             List.of(
                     "boost_play",
@@ -36,6 +35,9 @@ class VehicleSoundFilesTest {
                     "crash_hard_crash",
                     "crash_slow_bump",
                     "drift_and_drive_on_dirt_dirt",
+                    "drift_and_drive_on_grass_grass",
+                    "drift_and_drive_on_mud_mud",
+                    "drift_and_drive_on_sand_sand",
                     "drift_charge_full",
                     "drift_charge_small",
                     "drift_on_road_drift",
@@ -43,29 +45,22 @@ class VehicleSoundFilesTest {
                     "jeep_door_open",
                     "jeep_engine_driving",
                     "jeep_engine_idle",
+                    "jeep_horn_loop",
                     "jeep_horn_play",
                     "jeep_starts_and_stops_start",
                     "jeep_starts_and_stops_stop",
+                    "landing_heavy",
                     "landing_play",
                     "slipstream_wind",
                     "truck_door_close",
                     "truck_door_open",
                     "truck_engine_driving",
                     "truck_engine_idle",
+                    "truck_horn_loop",
                     "truck_horn_play",
                     "truck_starts_and_stops_start",
                     "truck_starts_and_stops_stop",
                     "winch_winch");
-
-    /** The events that have no file of their own yet, and the file that each of them borrows. */
-    private static final Map<String, String> BORROWED =
-            Map.of(
-                    "vehicle.jeep_horn.loop", "jeep_horn_play",
-                    "vehicle.truck_horn.loop", "truck_horn_play",
-                    "vehicle.landing.heavy", "landing_play",
-                    "vehicle.drift_and_drive_on_grass.grass", "drift_and_drive_on_dirt_dirt",
-                    "vehicle.drift_and_drive_on_sand.sand", "drift_and_drive_on_dirt_dirt",
-                    "vehicle.drift_and_drive_on_mud.mud", "drift_and_drive_on_dirt_dirt");
 
     /** A name in another letter case works on Windows and fails on Linux. */
     @Test
@@ -78,8 +73,8 @@ class VehicleSoundFilesTest {
     }
 
     /**
-     * The entry {@code vehicle.jeep_horn.play} plays the file {@code jeep_horn_play}; one with no
-     * file of its own plays the one that it borrows. So no entry is without a file.
+     * The entry {@code vehicle.jeep_horn.play} plays the file {@code jeep_horn_play}. No entry is
+     * without a file.
      */
     @Test
     void eachFileIsPlayedByTheEntryOfItsOwnName() throws IOException {
@@ -89,8 +84,7 @@ class VehicleSoundFilesTest {
         TreeSet<String> named = new TreeSet<>();
         for (String event : sounds.keySet()) {
             if (event.startsWith(EVENTS)) {
-                String own = event.substring(EVENTS.length()).replace('.', '_');
-                String file = BORROWED.getOrDefault(event, own);
+                String file = event.substring(EVENTS.length()).replace('.', '_');
                 assertEquals(
                         "[\"projectnublar:vehicle/" + file + "\"]",
                         sounds.getAsJsonObject(event).getAsJsonArray("sounds").toString(),
@@ -99,7 +93,6 @@ class VehicleSoundFilesTest {
             }
         }
         assertEquals(FILES, List.copyOf(named));
-        assertTrue(sounds.keySet().containsAll(BORROWED.keySet()));
     }
 
     /** The game places only a sound with one channel to the left or the right, near or far. */

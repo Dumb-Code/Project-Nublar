@@ -331,28 +331,28 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_swing",
-    "sounds": ["projectnublar:block/incubator/arm_move"]
+    "sounds": ["projectnublar:block/incubator/arm_swing"]
   },
 
   "block.incubator.arm_reach":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_reach",
-    "sounds": []
+    "sounds": ["projectnublar:block/incubator/arm_reach"]
   },
 
   "block.incubator.arm_grip":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_grip",
-    "sounds": []
+    "sounds": ["projectnublar:block/incubator/arm_grip"]
   },
 
   "block.incubator.arm_turn":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_turn",
-    "sounds": []
+    "sounds": ["projectnublar:block/incubator/arm_turn"]
   },
 
   "block.incubator.lid_open":
@@ -450,14 +450,14 @@
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.jeep_horn.loop",
-    "sounds": ["projectnublar:vehicle/jeep_horn_play"]
+    "sounds": ["projectnublar:vehicle/jeep_horn_loop"]
   },
 
   "vehicle.truck_horn.loop":
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.truck_horn.loop",
-    "sounds": ["projectnublar:vehicle/truck_horn_play"]
+    "sounds": ["projectnublar:vehicle/truck_horn_loop"]
   },
 
   "vehicle.jeep_door.open":
@@ -520,21 +520,21 @@
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_grass.grass",
-    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_grass_grass"]
   },
 
   "vehicle.drift_and_drive_on_sand.sand":
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_sand.sand",
-    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_sand_sand"]
   },
 
   "vehicle.drift_and_drive_on_mud.mud":
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_mud.mud",
-    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_mud_mud"]
   },
 
   "vehicle.boost.play":
@@ -562,7 +562,7 @@
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.landing.heavy",
-    "sounds": ["projectnublar:vehicle/landing_play"]
+    "sounds": ["projectnublar:vehicle/landing_heavy"]
   },
 
   "vehicle.building_the_car.body":

@@ -2062,7 +2062,10 @@ Arm reach and egg turn:
 | Egg placed | Player puts an egg on the bed | To check in game | F1.8 | MOD/sounds/block/incubator/egg_placed.ogg. The lead's pick by ear (D1069) |
 | Done | Egg ready | To check in game | F1.8 | MOD/sounds/block/incubator/egg_done.ogg. The lead's pick by ear (D1069) |
 | Fault: egg dies | No power or no plant matter for 5 minutes | To check in game | F1.8 | MOD/sounds/block/incubator/egg_dies.ogg. The lead's pick by ear (D1069) |
-| Arm move | Arm reaches an egg | To check in game | F1.8 | MOD/sounds/block/incubator/arm_move.ogg, from REPO machines/incubator/hydraulic_08.ogg |
+| Arm: swing | The arm swings out, and back | To check in game | F1.15 | MOD/sounds/block/incubator/arm_swing.ogg, from Freesound 178147 (CC0). The lead's pick of 2026-12-29 (PT57) |
+| Arm: reach | The arm reaches over an egg, and folds | To check in game | F1.15 | MOD/sounds/block/incubator/arm_reach.ogg, from Freesound 532695 (CC0). The lead's pick of 2026-12-29 (PT57) |
+| Arm: claw | The claw closes, and opens | To check in game | F1.15 | MOD/sounds/block/incubator/arm_grip.ogg, from Freesound 824121 (CC0). The lead's pick of 2026-12-29 (PT57) |
+| Arm: turn | The arm turns an egg | To check in game | F1.15 | MOD/sounds/block/incubator/arm_turn.ogg, from Freesound 532695 (CC0). The lead's pick of 2026-12-29 (PT57) |
 | Heater hum | Incubating | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/magnet/obj_magnet_hum_01.ogg, 02 (generic). In the mod as hum_1.ogg and hum_2.ogg, played at 40 % volume (D1070) |
 | Fault: no power | Heater stops | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod as power_down.ogg |
 
@@ -2801,17 +2804,23 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Engine idle, Jeep and FMTV truck | Vehicle on | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
-| Engine drive loop, Jeep and FMTV truck | Driving | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Engine drive loop, Jeep | Driving | To check in game | F1.15 | MOD/sounds/vehicle/jeep_engine_driving.ogg, from Freesound 234902 (CC0). The lead's pick of 2026-12-29 (PT54) |
+| Engine drive loop, FMTV truck | Driving | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Engine start and stop, Jeep and FMTV truck | The driver gets in or out | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
-| Horn, Jeep and FMTV truck | Player horn | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Horn, Jeep and FMTV truck | Player horn: once for a press, and on while the key is held | To check in game | F1.15 | MOD/sounds/vehicle/, `_horn_play` and `_horn_loop`, from Freesound 254907 (Jeep) and 546528 (truck) (CC0). The lead's pick of 2026-12-29 (PT54) |
 | Door open and close, Jeep and FMTV truck | Get in and out | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
-| Crash, slow and hard | Collision | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Crash, slow | Collision | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Crash, hard | Collision | To check in game | F1.15 | MOD/sounds/vehicle/crash_hard_crash.ogg, from Freesound 426021 (CC0). The lead's pick of 2026-12-29 (PT54) |
 | Tour stop chime | Plays at each tour stop, with "Stop 2 of 4" and the stop name | Missing | F4.4 | None |
 | Tyre skid | Drift on a road | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
-| Wheels on dirt | Drift and drive on dirt and sand | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Wheels on dirt | Drive and drift on dirt | To check in game | F1.15 | MOD/sounds/vehicle/drift_and_drive_on_dirt_dirt.ogg, from Freesound 251661 (CC0). The lead's pick of 2026-12-29 (PT54) |
+| Wheels on grass | Drive and drift on grass | To check in game | F1.15 | MOD/sounds/vehicle/drift_and_drive_on_grass_grass.ogg, from Freesound 776155 and 251661 (CC0). The lead's pick of 2026-12-29 (PT54) |
+| Wheels on sand | Drive and drift on sand | To check in game | F1.15 | MOD/sounds/vehicle/drift_and_drive_on_sand_sand.ogg, from Freesound 564893 and 685231 (CC0). The lead's pick of 2026-12-29 (PT54) |
+| Wheels on mud | Drive and drift on mud | To check in game | F1.15 | MOD/sounds/vehicle/drift_and_drive_on_mud_mud.ogg, from Freesound 675266 (CC0). The lead's pick of 2026-12-29 (PT54) |
 | Boost burst | A boost fires | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Slipstream wind | Loops while a vehicle rides a slipstream | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Landing thud | A vehicle lands after time in the air | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Landing, heavy | A vehicle lands after a fall of about 6 blocks or more | To check in game | F1.15 | MOD/sounds/vehicle/landing_heavy.ogg, from Freesound 592388 and 843093 (CC0). The lead's pick of 2026-12-29 (PT54) |
 | Building: body, wheel, seats | A part goes on | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Winch motor | The winch pulls | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Drift charge, small and full | The boost is ready | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |

@@ -22,11 +22,13 @@ import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 
 /**
@@ -353,6 +355,10 @@ public final class AwayLineBehindGameTests {
     public static void aFenceBesideADeadCableWithALooseEndGoesDark(GameTestHelper helper) {
         Lab lab = AwayLineFixtures.nearAndFar(helper, DEAD_CABLE_REGION, 2, false);
         List<BlockPos> posts = lab.cutRunWithFence(9);
+        // The first conduit of the far part is missing.
+        BlockPos middle = lab.conduitIn(1);
+        BlockPos gap = middle.west(SectionPos.sectionRelative(middle.getX()));
+        helper.getLevel().setBlockAndUpdate(gap, Blocks.AIR.defaultBlockState());
 
         helper.startSequence()
                 .thenWaitUntil(chunkWait(helper, lab::assertTicks))
@@ -363,13 +369,23 @@ public final class AwayLineBehindGameTests {
                 })
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
                 .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, true))
+                // Put down again, the last loaded conduit reaches into land that nobody knows.
+                .thenExecute(() -> {
+                    BlockState conduit = helper.getLevel().getBlockState(gap.west(2));
+                    int flags = GridMemoryFixtures.NO_NEIGHBOUR_FLAGS;
+                    BlockState air = Blocks.AIR.defaultBlockState();
+                    helper.getLevel().setBlock(gap.west(), air, flags);
+                    helper.getLevel().setBlock(gap.west(), conduit, flags);
+                })
+                .thenIdle(2)
                 .thenExecute(() -> {
                     PowerNetworkManager manager = PowerNetworkManager.get(helper.getLevel());
                     BlockPos deadConduit = posts.getFirst().east();
                     helper.assertTrue(
                             manager.networkOf(deadConduit).holdsGridMemory()
                                     && manager.networkOf(deadConduit).hasEndpoint(posts.getFirst()),
-                            "the dead cable has no loose end, or does not touch the fence");
+                            "the dead cable has no loose end, or does not touch the fence: "
+                                    + manager.networkOf(deadConduit));
                     lab.generatorEntity().setSwitchedOn(false);
                     lab.generatorEntity().buffer().setEnergy(0);
                 })

@@ -657,11 +657,16 @@ public final class PreyGameTests {
         removeLeftovers(helper);
         Dinosaur prey =
                 GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
+        // The two would join as soon as the hunter looks for others, before any hunt.
+        prey.setAlone(true);
         Dinosaur hunter = spawnHunter(helper, HUNTER_POS);
         helper.startSequence()
                 .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stand(hunter, STARVING))
                 .thenWaitUntil(() -> assertHunts(helper, hunter, prey))
-                .thenExecute(() -> formPack(helper, List.of(hunter, prey)))
+                .thenExecute(() -> {
+                    prey.setAlone(false);
+                    formPack(helper, List.of(hunter, prey));
+                })
                 .thenExecuteAfter(DROP_TICKS, () -> assertStarvesInPeace(helper, hunter))
                 .thenExecuteFor(WATCH_TICKS, () -> assertStarvesInPeace(helper, hunter))
                 .thenSucceed();

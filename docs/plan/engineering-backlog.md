@@ -4122,12 +4122,12 @@ Vehicles:
 - [x] PT48, PT49: the Wrench reaches the lower half of a wheel, and the driver's arms are not stretched.
 - [x] PT50, PT51: beams on the four roof lamps, and more places for a dye: wheels, soft top, doors, and an easier aim at the red stripe.
 - [x] PT52, PT53: the body leans more and flies more softly. On ice the brake hardly holds and the car slides. Sand and mud take tracks.
-- [ ] PT54: the horn sounds while the key is held; the crash and the landing follow the force; grass, sand and mud have sounds of their own.
+- [x] PT54: the horn sounds while the key is held; the crash and the landing follow the force; grass, sand and mud have sounds of their own.
 
 World and sounds:
 
 - [x] PT55: 20 % less amber and 35 % fewer fossils (D1204).
-- [ ] PT56, PT57: a longer printing loop from the lead's pick and one from new printer recordings, and sounds for the arm and the lid of the Incubator. The lead picks by ear (D1205).
+- [x] PT56, PT57: sounds for the four moves of the Incubator's arm. The lead kept today's printing loop and today's lid sounds (picked by ear, D1205).
 
 Code and tests:
 
@@ -4143,7 +4143,6 @@ Not in F1.15: PT21 (F2.2 builds the paces from amble to run that the lead approv
 
 - PT34: the vehicle and its driver keep a steady light. The lit road ahead still goes up and down by about 10 % (Jeep) and 7 % (truck) at top speed. The three planned remedies do not reach the limit. The lead decides about a fourth.
 - PT41: animals ride along and a Jeep goes onto the flatbed. Animals do not yet walk onto a parked vehicle by themselves: F2.2 takes that with its paths.
-- PT54, PT56, PT57: the triggers are in, with today's sounds. The lead picks from the listening page, then the files go in.
 - PT63: the corrected lines go into the checklist of the next test build.
 - Known limits: PT8, an egg finds a new direction where the bed has room (see F1.8). PT51, no dye on the inside of a vehicle, on truck wheels and on the spare wheel's hub.
 
@@ -4748,6 +4747,7 @@ Build in this order.
 - [ ] Young that cannot jump are not left behind at a fence. The Velociraptor and the Gallimimus jump a vanilla fence, and an animal below half size does not. When a herd or a parent crosses one, the young get to them again. The task plan picks the way (D1094).
 - [ ] A player can sidestep a charging T. rex. At its run each species has a smallest turning circle. Radius in blocks: Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6. The allowed turn per tick is the ground speed ÷ that radius, and never more than the top rate of D965. The circle acts above the walk speed only. All values are start values for playtest. (audit 878)
 - [ ] An animal walks up onto a parked truck or past it by itself. Its path search knows no vehicle today: an animal goes onto the deck only when its way leads there, and it stops in front of a parked vehicle (F1.15, V20, PT41)
+- [ ] Three herd tests fail in some runs since F1.15, on either loader, and pass in others: `aherdoffiftywalksthestrip` (48 or 49 of 50 animals in the lane at one time), `apackthatfindsacarcassbehindarivergatherstherebeforeitsjourneyends` (the leader waits 7.28 blocks from the river, not 8 or more) and `bothherdscomethroughwhenoneisheldinthegapfor450ticks`. The cause is unknown (F1.15 review, 2026-12-29)
 
 #### Config (defaults)
 

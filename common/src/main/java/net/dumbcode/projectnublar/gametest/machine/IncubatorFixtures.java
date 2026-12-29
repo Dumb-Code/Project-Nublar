@@ -18,7 +18,6 @@ import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
-import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
@@ -623,18 +622,6 @@ public final class IncubatorFixtures {
         editSave(helper, incubator, save -> egg(helper, save, place).putFloat("spin", degrees));
     }
 
-    /**
-     * Returns the draws of one turn of the arm that finds no new direction: the claw has no room at
-     * the flattest pitch, which each try asks for.
-     *
-     * @param quarterTurns the quarter turns about the egg's long axis, 1 to 3
-     */
-    public static float[] drawsInPlace(int quarterTurns) {
-        float[] draws = new float[2 * ArmClearance.RANDOM_TRIES + 1];
-        draws[draws.length - 1] = drawOf(quarterTurns);
-        return draws;
-    }
-
     /** Returns the draw that gives an egg this many quarter turns, 1 to 3. */
     public static float drawOf(int quarterTurns) {
         return (quarterTurns - 0.5F) / 3;
@@ -642,12 +629,7 @@ public final class IncubatorFixtures {
 
     /** Lets the arm turn the next eggs in place, each by half a turn about its long axis. */
     public static void halfTurnsInPlace(IncubatorBlockEntity incubator, int turns) {
-        float[] one = drawsInPlace(2);
-        float[] all = new float[turns * one.length];
-        for (int turn = 0; turn < turns; turn++) {
-            System.arraycopy(one, 0, all, turn * one.length, one.length);
-        }
-        incubator.queueArmRolls(all);
+        incubator.turnInPlaceForTests(turns);
     }
 
     /** Sets the paid ticks of the egg of a place. */

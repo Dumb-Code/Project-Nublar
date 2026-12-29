@@ -273,8 +273,7 @@ public final class PartToPlaceGameTests {
             survival.expect(floor, Direction.UP, null, machine + " in survival mode");
         }
 
-        var creative =
-                new Click(helper, (ServerPlayer) helper.makeMockServerPlayer(GameType.CREATIVE));
+        var creative = new Click(helper, makeMenuPlayer(helper, PLACE, GameType.CREATIVE));
         var stack = new ItemStack(finished);
         creative.hold(stack, ItemStack.EMPTY);
         creative.expect(floor, Direction.NORTH, null, "a finished machine on a side face");
