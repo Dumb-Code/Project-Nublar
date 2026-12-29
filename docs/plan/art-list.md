@@ -117,7 +117,7 @@ Status words:
 | Fossil Processor | 8 | 10 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 16 | 0 | 0 | 6 | 0 | 0 |
-| Incubator | 8 | 24 | 0 | 0 | 1 | 2 | 0 |
+| Incubator | 8 | 27 | 0 | 0 | 1 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 12 | 4 | 1 | 0 | 6 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
@@ -126,13 +126,13 @@ Status words:
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
-| Vehicles | 0 | 21 | 1 | 3 | 21 | 0 | 0 |
+| Vehicles | 0 | 28 | 1 | 3 | 25 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **243** | **340** | **74** | **47** | **343** | **26** | **3** |
+| **Total (without guns)** | **243** | **350** | **74** | **47** | **347** | **26** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1073 (guns not included).
-- **Work left:** 804 rows (343 to make, 47 to export or convert, 74 to import, 340 to check in game), plus 26 shared files for the artist to confirm.
+- **Counted rows:** 1087 (guns not included).
+- **Work left:** 818 rows (347 to make, 47 to export or convert, 74 to import, 350 to check in game), plus 26 shared files for the artist to confirm.
 - **Done:** 243.
 - **Not counted:** 3 rows that wait on the lead, 65 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1995,7 +1995,7 @@ Milestone: Fossil to egg.
 
 - Models (3): Arm links: base turn, shoulder, elbow, wrist; Nest bed holds 9 eggs; Cable port.
 - Skins (9): Dye mask; Glass mask; Light shade on a matching dye; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask; Dark texture (no power).
-- Sounds (8): Start; Lid up and down; Egg placed; Done; Fault: egg dies; Arm move; Heater hum (confirm shared); Fault: no power (confirm shared).
+- Sounds (11): Start; Lid up and down; Egg placed; Done; Fault: egg dies; Arm: swing; Arm: reach; Arm: claw; Arm: turn; Heater hum (confirm shared); Fault: no power (confirm shared).
 - Sprites (1): Incubator base.
 - GUI (5): Spot cue; Upgrade slots: bulb and container; Bed fills with plants; Empty plant slot sprout icon; Incubator screen.
 
@@ -2750,7 +2750,7 @@ Milestone: World and vehicles.
 
 - Models (3): Wheel groups, one per wheel (both vehicles); Jeep Wrangler (3 variations, wheels as separate groups); FMTV truck.
 - Skins (5): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Dye masks of wheels, soft top and doors (placeholder in the mod); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
-- Sounds (14): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep and FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow and hard; Tyre skid; Wheels on dirt; Boost burst; Slipstream wind; Landing thud; Building: body, wheel, seats; Winch motor; Drift charge, small and full.
+- Sounds (20): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep; Engine drive loop, FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow; Crash, hard; Tyre skid; Wheels on dirt; Wheels on grass; Wheels on sand; Wheels on mud; Boost burst; Slipstream wind; Landing thud; Landing, heavy; Building: body, wheel, seats; Winch motor; Drift charge, small and full.
 
 **To import (1)**
 
