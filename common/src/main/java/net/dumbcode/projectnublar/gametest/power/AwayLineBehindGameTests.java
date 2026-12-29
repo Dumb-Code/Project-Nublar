@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.assertVerdict;
+import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.setKeptLoaded;
 import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.setLoaded;
+import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.stopTicking;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR_Y;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.power.rule.LineWait.SETTLE_WAIT_TICKS;
@@ -46,6 +48,8 @@ public final class AwayLineBehindGameTests {
     private static final int NEXT_TRIP_REGION = 83;
     private static final int LIT_FENCE_REGION = 84;
     private static final int DARK_FENCE_REGION = 85;
+    private static final int NO_GENERATOR_FENCE_REGION = 86;
+    private static final int STOPPED_TRIP_REGION = 87;
 
     private static final BlockPos MASTER = new BlockPos(6, FLOOR_Y, 6);
 
@@ -185,6 +189,48 @@ public final class AwayLineBehindGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * As above, but on the trip both parts stay loaded and only stop to tick, as a lab beyond the
+     * simulation distance does.
+     */
+    public static void aPartLeftBehindGetsItsTimeAfterATripThatOnlyStoppedTheLab(
+            GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, STOPPED_TRIP_REGION, 2, true);
+        int[] egg = new int[1];
+        long[] stoppedAt = new long[1];
+
+        leaveTheFarPartBehind(helper, lab, 3, egg)
+                .thenExecute(() -> {
+                    setKeptLoaded(lab, 0, true);
+                    setKeptLoaded(lab, 1, true);
+                })
+                .thenWaitUntil(chunkWait(helper, () -> stopTicking(lab, 1)))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                isBehind(lab.record(), lab.machine(1)),
+                                "the near lab runs and the Incubator is not behind"))
+                .thenWaitUntil(chunkWait(helper, () -> stopTicking(lab, 0)))
+                .thenWaitUntil(() -> assertNotBehind(helper, lab))
+                .thenExecute(() -> stoppedAt[0] = lab.record().fedTo())
+                .thenIdle(AWAY_TICKS)
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, true)))
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        () -> {
+                            assertNotBehind(helper, lab);
+                            assertVerdict(helper, lab.generator(), Verdict.WAIT);
+                        })
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
+                .thenWaitUntil(() -> assertOwesNothing(helper, lab))
+                .thenExecute(() -> {
+                    assertEggWorkedSince(helper, lab, egg[0], stoppedAt[0]);
+                    setKeptLoaded(lab, 0, false);
+                    setKeptLoaded(lab, 1, false);
+                    lab.clear();
+                })
+                .thenSucceed();
+    }
+
     // A fence near the player, on the line of a lab of which one part is away.
 
     /**
@@ -248,6 +294,33 @@ public final class AwayLineBehindGameTests {
                             assertFence(helper, posts, false);
                         })
                 .thenExecuteFor(LONG_WAIT_TICKS, () -> assertFence(helper, posts, false))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
+                .thenExecute(lab::clear)
+                .thenSucceed();
+    }
+
+    /**
+     * The cable of a fence goes on into land that is not loaded, and the player breaks the only
+     * generator. No line can feed the fence any more, so it goes dark on its own charge.
+     */
+    public static void aFenceWithoutItsGeneratorGoesDarkThoughItsCableHasALooseEnd(
+            GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, NO_GENERATOR_FENCE_REGION, 2, false);
+        List<BlockPos> posts = lab.addFence(9);
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, lab::assertTicks))
+                .thenExecute(() -> lab.stock(8, 3))
+                .thenWaitUntil(() -> {
+                    assertNearPartWorks(helper, lab);
+                    assertFence(helper, posts, true);
+                })
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
+                .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, true))
+                .thenExecute(() -> AwayLineFixtures.remove(helper.getLevel(), lab.generator()))
+                // Two full posts share what they have: 35 ticks each, and some to spare.
+                .thenIdle(100)
+                .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, false))
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
                 .thenExecute(lab::clear)
                 .thenSucceed();

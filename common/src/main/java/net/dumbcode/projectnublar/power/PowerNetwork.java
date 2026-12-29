@@ -91,7 +91,8 @@ import org.jetbrains.annotations.Nullable;
  * A machine saves the last line state. Work still needs energy, so without a feed it runs on its
  * own charge for at most {@code power.unpowered_run_ticks}. A network whose line waits for a part
  * keeps its state in the same way ({@link #hold}), and its machines wait with it. In both cases a
- * fence post spends no charge ({@link #keepCharges}), so a fence stays as it is.
+ * fence post spends no charge while a line with a generator knows the network ({@link
+ * #keepCharges}), so a fence stays as it is.
  *
  * <p><b>Steps.</b> A tick of the network is a {@link NetworkStep}: it says which game time it is,
  * and which generators and users take part. So a tick of the past runs by the rules of a live one.
@@ -513,23 +514,27 @@ public final class PowerNetwork {
     }
 
     /**
-     * While the network keeps its last state, lets the users that spend their charge by themselves
-     * keep it too: from the first such tick on, and again every {@value #KEEP_CHARGE_TICKS} ticks.
+     * Counts a tick of the network. Returns true in the first tick in which it keeps its last
+     * state, and again every {@value #KEEP_CHARGE_TICKS} such ticks: {@link #keepCharges} is due.
      */
-    void keepCharges(NetworkStep step) {
+    boolean isKeepChargesDue() {
         if (!this.gridMemory) {
             this.heldTicks = 0;
-            return;
+            return false;
         }
-        if (this.heldTicks == 0) {
-            long until = step.gameTime() + KEEP_CHARGE_TICKS;
-            for (int i = 0; i < this.endpoints.size(); i++) {
-                if (step.receiver(this.endpoints.getLong(i)) instanceof PowerKeeper keeper) {
-                    keeper.keepChargeUntil(until);
-                }
+        boolean due = this.heldTicks == 0;
+        this.heldTicks = (this.heldTicks + 1) % KEEP_CHARGE_TICKS;
+        return due;
+    }
+
+    /** Lets the users that spend their charge by themselves keep it up to the next such call. */
+    void keepCharges(NetworkStep step) {
+        long until = step.gameTime() + KEEP_CHARGE_TICKS;
+        for (int i = 0; i < this.endpoints.size(); i++) {
+            if (step.receiver(this.endpoints.getLong(i)) instanceof PowerKeeper keeper) {
+                keeper.keepChargeUntil(until);
             }
         }
-        this.heldTicks = (this.heldTicks + 1) % KEEP_CHARGE_TICKS;
     }
 
     /**

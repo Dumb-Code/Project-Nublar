@@ -327,6 +327,26 @@ public final class AwayLineFixtures {
     }
 
     /**
+     * Keeps a part loaded without a tick, as land beyond the simulation distance, or ends that. A
+     * part that is forced itself ({@link #setLoaded}) ticks all the same.
+     */
+    static void setKeptLoaded(Lab lab, int index, boolean kept) {
+        ChunkPos chunk = lab.part(index);
+        lab.level.setChunkForced(
+                chunk.x(), chunk.z() + GridMemoryFixtures.NOT_TICKING_CHUNKS_APART, kept);
+    }
+
+    /** Lets a part that is kept loaded go, and fails unless it is loaded and does not tick. */
+    static void stopTicking(Lab lab, int index) {
+        ChunkPos chunk = lab.part(index);
+        lab.level.setChunkForced(chunk.x(), chunk.z(), false);
+        lab.helper.assertTrue(
+                GridMemoryFixtures.isLoaded(lab.level, chunk)
+                        && !lab.level.isPositionTickingWithEntitiesLoaded(chunk.pack()),
+                "part " + index + " of the lab ticks or is not loaded");
+    }
+
+    /**
      * Fails unless the work, the water, the fuel and the stored energy of two labs are at most one
      * tick apart. Both labs must be loaded. The work counts a finished run by the fossil that it
      * took, so both labs must have started with the same items.

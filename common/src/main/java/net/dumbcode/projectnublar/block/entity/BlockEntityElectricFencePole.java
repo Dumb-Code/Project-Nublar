@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.util.LineUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -202,15 +204,21 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
 
     /**
      * {@inheritDoc} The poles that get their power from this one over the wires do the same. They
-     * still share their charge, so another line that runs can light the fence.
+     * still share their charge, so another line that runs can light the fence. A pole whose chunk
+     * does not tick spends nothing, and the walk ends there: a wire is shorter than a chunk, so the
+     * walk reads only chunks beside one that ticks, and those are loaded.
      */
     @Override
     public void keepChargeUntil(long gameTime) {
+        if (!(this.level instanceof ServerLevel server)) {
+            return;
+        }
         Deque<BlockEntityElectricFencePole> open = new ArrayDeque<>();
         open.add(this.getBasePoleForEnergyStorage());
         while (!open.isEmpty()) {
             BlockEntityElectricFencePole pole = open.remove();
             if (pole.keepsChargeUntil < gameTime
+                    && server.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pole.getBlockPos()))
                     && pole.getBlockState().getBlock() instanceof ElectricFencePostBlock post) {
                 pole.keepsChargeUntil = gameTime;
                 open.addAll(pole.findConnectedPoles(post.getType().getHeight()));
