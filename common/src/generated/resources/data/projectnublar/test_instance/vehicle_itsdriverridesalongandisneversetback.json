@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_itsdriverridesalongandisneversetback",
+  "function": "projectnublar:vehicle_itsdriverridesalongandisneversetback",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

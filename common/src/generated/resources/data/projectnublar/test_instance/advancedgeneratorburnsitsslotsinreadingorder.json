@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:away_replay",
   "function": "projectnublar:advancedgeneratorburnsitsslotsinreadingorder",
   "max_ticks": 6,
   "structure": "projectnublar:herd_arena"

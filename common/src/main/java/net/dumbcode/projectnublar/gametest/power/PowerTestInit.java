@@ -1526,6 +1526,15 @@ public final class PowerTestInit {
                 "amachinethatwasleftbehindwaitsforitsgenerator",
                 () -> AwayLineBehindGameTests::aMachineThatWasLeftBehindWaitsForItsGenerator);
         TEST_FUNCTIONS.register(
+                "eachhalfwithageneratorgetsitstimeaway",
+                () -> AwayLineBehindGameTests::eachHalfWithAGeneratorGetsItsTimeAway);
+        TEST_FUNCTIONS.register(
+                "alabwithtwogeneratorssettleswholeoneachreturn",
+                () -> AwayLineBehindGameTests::aLabWithTwoGeneratorsSettlesWholeOnEachReturn);
+        TEST_FUNCTIONS.register(
+                "alabrunsonwhenamachineistakenoffitscable",
+                () -> AwayLineBehindGameTests::aLabRunsOnWhenAMachineIsTakenOffItsCable);
+        TEST_FUNCTIONS.register(
                 "alabthatwasleftbehindrunsonwithouttheother",
                 () -> AwayLineBehindGameTests::aLabThatWasLeftBehindRunsOnWithoutTheOther);
         TEST_FUNCTIONS.register(

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_gasinthejeepfreesit",
+  "function": "projectnublar:vehicle_gasinthejeepfreesit",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

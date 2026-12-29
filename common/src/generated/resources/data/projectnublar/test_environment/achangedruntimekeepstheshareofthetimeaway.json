@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "projectnublar:away_replay"
+    },
+    {
+      "type": "projectnublar:server_config",
+      "path": "processor.base_run_time_ticks",
+      "value": "4800"
+    }
+  ]
+}

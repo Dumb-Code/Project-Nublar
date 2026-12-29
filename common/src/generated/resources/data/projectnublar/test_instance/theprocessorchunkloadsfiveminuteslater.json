@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_replay",
+  "function": "projectnublar:theprocessorchunkloadsfiveminuteslater",
+  "max_ticks": 10000,
+  "structure": "projectnublar:herd_arena"
+}

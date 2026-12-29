@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_alashedjeepsdriverisneversetback",
+  "function": "projectnublar:vehicle_alashedjeepsdriverisneversetback",
+  "max_ticks": 150,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

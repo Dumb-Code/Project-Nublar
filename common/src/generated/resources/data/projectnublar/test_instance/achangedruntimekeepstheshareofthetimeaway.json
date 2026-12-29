@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:achangedruntimekeepstheshareofthetimeaway",
+  "function": "projectnublar:achangedruntimekeepstheshareofthetimeaway",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

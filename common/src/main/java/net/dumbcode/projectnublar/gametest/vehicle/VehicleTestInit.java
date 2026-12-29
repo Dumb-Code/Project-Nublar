@@ -1093,6 +1093,22 @@ public final class VehicleTestInit {
                 "aPaintedTruckKeepsItsColourOnTheChassis",
                 VehiclePaintGameTests::aPaintedTruckKeepsItsColourOnTheChassis);
         test("aCustomNameStaysOnTheBodyItem", VehiclePaintGameTests::aCustomNameStaysOnTheBodyItem);
+        // The wheels, the soft top and the doors (F1.15 V17).
+        test(
+                "everyZoneOfTheTableShowsTogetherAndSurvivesAReload",
+                VehiclePaintGameTests::everyZoneOfTheTableShowsTogetherAndSurvivesAReload);
+        test(
+                "aDyeOnATruckWheelColoursTheBody",
+                VehiclePaintGameTests::aDyeOnATruckWheelColoursTheBody);
+        test(
+                "aWetSpongeOnAWheelClearsTheWheelsOnly",
+                VehiclePaintGameTests::aWetSpongeOnAWheelClearsTheWheelsOnly);
+        test(
+                "aRedWheelTakenOffIsARedWheelItem",
+                VehiclePaintGameTests::aRedWheelTakenOffIsARedWheelItem);
+        test(
+                "aLaterWheelOrDoorTakesTheColourOfTheFirstOne",
+                VehiclePaintGameTests::aLaterWheelOrDoorTakesTheColourOfTheFirstOne);
 
         // A dye click from outside (Task 22B).
         test(
@@ -1132,6 +1148,19 @@ public final class VehicleTestInit {
         test(
                 "theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock",
                 DyeAimGameTests::theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock);
+        // The stripes, the wheels, the soft top and the doors take a dye too (F1.15 V17).
+        test(
+                "aDyeOnTheStripeColoursTheStripesWithNoSneak",
+                DyeAimGameTests::aDyeOnTheStripeColoursTheStripesWithNoSneak);
+        test(
+                "aDyeOnTheHoodOrTheTailColoursTheBody",
+                DyeAimGameTests::aDyeOnTheHoodOrTheTailColoursTheBody);
+        test("aDyeOnAWheelColoursTheWheels", DyeAimGameTests::aDyeOnAWheelColoursTheWheels);
+        test("aDyeOnTheCanvasColoursTheSoftTop", DyeAimGameTests::aDyeOnTheCanvasColoursTheSoftTop);
+        test("sneakIsStillTheStripes", DyeAimGameTests::sneakIsStillTheStripes);
+        test(
+                "aDyeThroughTheOpeningOfADoorThatIsOffColoursTheSeats",
+                DyeAimGameTests::aDyeThroughTheOpeningOfADoorThatIsOffColoursTheSeats);
 
         // The horn and the crashes (Task 12).
         test(
@@ -1320,6 +1349,15 @@ public final class VehicleTestInit {
         test(
                 "aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt",
                 VehicleDeckAnimalGameTests::aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt);
+        test(
+                "aSleepingGallimimusTurnsWithTheTruck",
+                VehicleDeckAnimalGameTests::aSleepingGallimimusTurnsWithTheTruck);
+        test(
+                "aCowOverTwoTrucksGoesWithTheFirst",
+                VehicleDeckAnimalGameTests::aCowOverTwoTrucksGoesWithTheFirst);
+        test(
+                "aCowOnTheEdgeOfADockStaysThere",
+                VehicleDeckAnimalGameTests::aCowOnTheEdgeOfADockStaysThere);
         test(
                 "aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck",
                 VehicleDeckAnimalGameTests::aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck);
@@ -1720,6 +1758,56 @@ public final class VehicleTestInit {
         test(
                 "aDraggedTruckComesOutOfWaterThreeDeepWithAndWithoutItsDriver",
                 VehicleTowGameTests::aDraggedTruckComesOutOfWaterThreeDeepWithAndWithoutItsDriver);
+
+        // A Jeep that is fixed on the flatbed of the truck (F1.15 V21a).
+        test(
+                "aJeepDrivesOnToTheDeckFromADockOneBlockHigh",
+                VehicleLashGameTests::aJeepDrivesOnToTheDeckFromADockOneBlockHigh);
+        test(
+                "aTruckThatIsSetTenBlocksOnAndTurnedHasItsJeepOnItsDeckInTheNextTick",
+                VehicleLashGameTests
+                        ::aTruckThatIsSetTenBlocksOnAndTurnedHasItsJeepOnItsDeckInTheNextTick);
+        test(
+                "aJeepWithItsHookOutIsNotLashedUntilTheHookIsBack",
+                VehicleLashGameTests::aJeepWithItsHookOutIsNotLashedUntilTheHookIsBack);
+        test("aTowedJeepIsNotLashed", VehicleLashGameTests::aTowedJeepIsNotLashed);
+        test("aLashedJeepTakesNoHook", VehicleLashGameTests::aLashedJeepTakesNoHook);
+        test(
+                "aLashedJeepsDriverIsNeverSetBack",
+                VehicleLashGameTests::aLashedJeepsDriverIsNeverSetBack);
+        test("gasInTheJeepFreesIt", VehicleLashGameTests::gasInTheJeepFreesIt);
+        test(
+                "aTruckThatIsBrokenSetsTheJeepDown",
+                VehicleLashGameTests::aTruckThatIsBrokenSetsTheJeepDown);
+        test(
+                "theDeckDoesNotComeOffUnderAJeep",
+                VehicleLashGameTests::theDeckDoesNotComeOffUnderAJeep);
+        test(
+                "aSaveAndALoadKeepTheLoadWhicheverOfTheTwoLoadsFirst",
+                VehicleLashGameTests::aSaveAndALoadKeepTheLoadWhicheverOfTheTwoLoadsFirst);
+
+        // The truck drives with it (F1.15 V21b).
+        test(
+                "aParkedJeepRidesAlongThroughATurnAndABrake",
+                VehicleLashGameTests::aParkedJeepRidesAlongThroughATurnAndABrake);
+        test(
+                "itsDriverRidesAlongAndIsNeverSetBack",
+                VehicleLashGameTests::itsDriverRidesAlongAndIsNeverSetBack);
+        test(
+                "animalsOnTheDeckAndOnTheLashedJeepRideAlong",
+                VehicleLashGameTests::animalsOnTheDeckAndOnTheLashedJeepRideAlong);
+        test(
+                "aLoadedTruckStopsAtAGateFourBlocksHighAndPassesOneOfFive",
+                VehicleLashGameTests::aLoadedTruckStopsAtAGateFourBlocksHighAndPassesOneOfFive);
+        test(
+                "aLoadedTruckClimbsALedgeOfOneBlock",
+                VehicleLashGameTests::aLoadedTruckClimbsALedgeOfOneBlock);
+        test(
+                "anHonestTruckDriverWithALoadIsNeverSetBack",
+                VehicleLashGameTests::anHonestTruckDriverWithALoadIsNeverSetBack);
+        test(
+                "aLoadedTruckThatIsSentThroughALowGateIsSetBack",
+                VehicleLashGameTests::aLoadedTruckThatIsSentThroughALowGateIsSetBack);
     }
 
     private VehicleTestInit() {

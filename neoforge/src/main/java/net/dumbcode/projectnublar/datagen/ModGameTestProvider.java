@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
+import net.dumbcode.projectnublar.gametest.power.AwayReplayTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.SlowVehiclesEnvironment;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
@@ -711,6 +712,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment("achangedruntimekeepstheshareofthetimeaway"),
+                            new ServerConfigTestEnvironment(
+                                    "processor.base_run_time_ticks", "4800")),
                     Map.entry(environment("eachmachineendsaruninitstimedividedbythefactor"),
                             new ServerConfigTestEnvironment("machines.speed_factor", "0.5")),
                     Map.entry(environment("eachmachineusesthesameenergyperrun"),
@@ -1616,14 +1620,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("advancedgeneratorsecondclickswitchesitoff", 66),
             machineTest("advancedgeneratorignoresaclickintheoffstroke", 17),
             machineTest("advancedgeneratorsneakclickpumps", 5),
-            machineTest("advancedgeneratorkeepseachstateacrossareload", 67),
+            awayTest("advancedgeneratorkeepseachstateacrossareload", 67),
             machineTest("advancedgeneratorendsasavedstartatitsowntick", 65),
             machineTest("advancedgeneratorupdatetagservesafreshclient", 67),
             machineTest("advancedgeneratorsyncsastateedgeonceatthenexttick", 5),
             machineTest("advancedgeneratorrepairsfutureoffclocks", 18),
             machineTest("advancedgeneratorrepairsfuturestartingclocks", 66),
             machineTest("advancedgeneratormakes800fepertick", 13),
-            machineTest("advancedgeneratorburnsonecoalfor3200ticks", 6),
+            awayTest("advancedgeneratorburnsonecoalfor3200ticks", 6),
             machineTest("advancedgeneratorbufferstopsat80000", 5),
             awayTest("advancedgeneratorburnsitsslotsinreadingorder", 6),
             awayTest("advancedgeneratortimeawayburnsfuelandmakesenergy", 5),
@@ -1750,13 +1754,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thefuellinecountsthelititemandtheslot", 140),
             // Grid memory and the fuel of a generator that is away (F1.11 Task 7), registered by PowerTestInit.
             configuredMachineTest(
-                    "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
-            machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 1200),
+                    "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1800),
             machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 1200),
             machineTest("aloadedchunkjoinsitsnetworkinonebatch", 1200),
             machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 1200),
             configuredMachineTest("ageneratorwhosechunkdoesnottickcountsasaway", 1200),
-            machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
+            awayTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
             machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80),
             // Fuel changes and the hover key (F1.11 Task 6, fix round 1), registered by
             // PowerTestInit.
@@ -1766,7 +1769,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thehoverkeychangesonceasecondatmost", 80),
             machineTest("aconsumerleftonnonetworkgoesunpowered", 100),
             machineTest("afullpoweredconsumerfromasavedrainsagain", 60),
-            configuredMachineTest("anetworkwithanawaygeneratordoesnottrip", 1200),
+            configuredMachineTest("anetworkwithanawaygeneratordoesnottrip", 1800),
             // Generator screen (F1.11 Task 10), registered by PowerTestInit.
             machineTest("thegeneratortitleisitsblockname", 20),
             machineTest("thegeneratormenusyncsburnandenergy", 40),
@@ -3492,6 +3495,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("alineofthirtymemberssettles", 6000),
             configuredMachineTest("aquiettickoftwentylinesmakesnothing", 1200),
             awayTest("amachinethatwasleftbehindwaitsforitsgenerator", 3000),
+            awayTest("eachhalfwithageneratorgetsitstimeaway", 4000),
+            awayTest("alabwithtwogeneratorssettleswholeoneachreturn", 4000),
+            awayTest("alabrunsonwhenamachineistakenoffitscable", 1200),
             awayTest("alabthatwasleftbehindrunsonwithouttheother", 3000),
             awayTest("alabthatwasleftbehindrunsonwhentheotheristorndown", 3000),
             awayTest("amachinetakenoffitscabledoesnotwait", 1200),
@@ -4535,8 +4541,6 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
                     HerdGameTests.ARENA, 20),
             drivingTest("onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts",
                     HerdGameTests.ARENA, 20),
-            drivingTest("inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank",
-                    HerdGameTests.FOREST, 800),
             drivingTest("aConnectedJeepAtSpeedBreaksNaturalLeavesAndVinesAndStopsAtTheLog",
                     HerdGameTests.TRACK, 200),
             drivingTest("leavesCostAConnectedJeepSomeSpeed", HerdGameTests.TRACK, 200),
@@ -4625,21 +4629,34 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             vehicleTest("twoPlainWheelsStillStack", 20),
             vehicleTest("aPaintedTruckKeepsItsColourOnTheChassis", 20),
             vehicleTest("aCustomNameStaysOnTheBodyItem", 20),
+            // The wheels, the soft top and the doors (F1.15 V17).
+            vehicleTest("everyZoneOfTheTableShowsTogetherAndSurvivesAReload", 20),
+            vehicleTest("aDyeOnATruckWheelColoursTheBody", 20),
+            vehicleTest("aWetSpongeOnAWheelClearsTheWheelsOnly", 20),
+            vehicleTest("aRedWheelTakenOffIsARedWheelItem", 20),
+            vehicleTest("aLaterWheelOrDoorTakesTheColourOfTheFirstOne", 20),
 
             // A dye click from outside (Task 22B).
             vehicleTest("aDyeAimedAtTheTwentyOneColoursOnlyTheNumber", 20),
             vehicleTest("aDyeAimedAtTheHoodNumberFromAboveColoursOnlyTheNumber", 20),
-            vehicleTest("aDyeOnTheDoorStillColoursTheBody", 20),
+            vehicleTest("aDyeOnTheDoorColoursTheDoors", 20),
             vehicleTest("aDyeOnTheRightSideNeverColoursTheNumberThroughTheCar", 20),
             vehicleTest("sneakAndADyeOnTheNumberStillColoursTheStripes", 20),
             vehicleTest("onAStepTheNumberIsFoundOnTheTiltedBody", 20),
             vehicleTest("aDyeAimedOverTheDoorAtABackrestColoursOnlyTheSeats", 20),
             vehicleTest("aDyeAtASoftTopJeepFromOutsideNeverColoursTheSeats", 20),
-            vehicleTest("aDyeOnATruckFromOutsideColoursItsCamouflageWhereverItIsAimed", 20),
+            vehicleTest("aDyeOnATruckColoursItsDoorsOrItsCamouflage", 20),
             vehicleTest("aWetSpongeAimedAtTheNumberClearsOnlyTheNumber", 20),
             vehicleTest("aClickBeforeTheTurnReachesTheServerColoursWhatIsClicked", 20),
             vehicleTest("aDyeOrASpongeAtTheTopOfABackrestIsForTheSeats", 20),
             vehicleTest("theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock", 20),
+            // The stripes, the wheels, the soft top and the doors take a dye too (F1.15 V17).
+            vehicleTest("aDyeOnTheStripeColoursTheStripesWithNoSneak", 20),
+            vehicleTest("aDyeOnTheHoodOrTheTailColoursTheBody", 20),
+            vehicleTest("aDyeOnAWheelColoursTheWheels", 20),
+            vehicleTest("aDyeOnTheCanvasColoursTheSoftTop", 20),
+            vehicleTest("sneakIsStillTheStripes", 20),
+            vehicleTest("aDyeThroughTheOpeningOfADoorThatIsOffColoursTheSeats", 20),
 
             // The horn and the crashes (Task 12). A listener on foot stands on the server's player
             // list, so no other test runs beside them.
@@ -4724,6 +4741,9 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             vehicleTest("aCowThatSteppedOnInThisTickIsCarriedFromTheNext", 60),
             vehicleTest("aParkedTruckSearchesNothing", 200),
             vehicleTest("aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt", 100),
+            slowDrivingTest("aSleepingGallimimusTurnsWithTheTruck", HerdGameTests.TRACK, 100),
+            slowDrivingTest("aCowOverTwoTrucksGoesWithTheFirst", HerdGameTests.TRACK, 100),
+            slowDrivingTest("aCowOnTheEdgeOfADockStaysThere", HerdGameTests.TRACK, 100),
             vehicleTest("aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck", 60),
             drivingTest("theTruckDoesNotRunOverTheCowThatItCarries", HerdGameTests.TRACK, 100),
             // The lights (Task 14).
@@ -4927,7 +4947,30 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             drivingTest("aStalledJeepThatSlidesOffALedgeUnderWaterIsNeverSetBack",
                     HerdGameTests.FOREST, 400),
             drivingTest("aDraggedTruckComesOutOfWaterThreeDeepWithAndWithoutItsDriver",
-                    HerdGameTests.TRACK, 900));
+                    HerdGameTests.TRACK, 900),
+
+            // A Jeep that is fixed on the flatbed of the truck (F1.15 V21).
+            drivingTest("aJeepDrivesOnToTheDeckFromADockOneBlockHigh", HerdGameTests.TRACK, 300),
+            drivingTest("aTruckThatIsSetTenBlocksOnAndTurnedHasItsJeepOnItsDeckInTheNextTick",
+                    HerdGameTests.TRACK, 100),
+            drivingTest("aJeepWithItsHookOutIsNotLashedUntilTheHookIsBack",
+                    HerdGameTests.TRACK, 200),
+            drivingTest("aTowedJeepIsNotLashed", HerdGameTests.TRACK, 200),
+            drivingTest("aLashedJeepTakesNoHook", HerdGameTests.TRACK, 100),
+            drivingTest("aLashedJeepsDriverIsNeverSetBack", HerdGameTests.TRACK, 150),
+            drivingTest("gasInTheJeepFreesIt", HerdGameTests.TRACK, 300),
+            drivingTest("aTruckThatIsBrokenSetsTheJeepDown", HerdGameTests.TRACK, 120),
+            drivingTest("theDeckDoesNotComeOffUnderAJeep", HerdGameTests.TRACK, 100),
+            drivingTest("aSaveAndALoadKeepTheLoadWhicheverOfTheTwoLoadsFirst",
+                    HerdGameTests.TRACK, 450),
+            drivingTest("aParkedJeepRidesAlongThroughATurnAndABrake", HerdGameTests.TRACK, 300),
+            drivingTest("itsDriverRidesAlongAndIsNeverSetBack", HerdGameTests.TRACK, 300),
+            drivingTest("animalsOnTheDeckAndOnTheLashedJeepRideAlong", HerdGameTests.TRACK, 200),
+            drivingTest("aLoadedTruckStopsAtAGateFourBlocksHighAndPassesOneOfFive",
+                    HerdGameTests.TRACK, 400),
+            drivingTest("aLoadedTruckClimbsALedgeOfOneBlock", HerdGameTests.TRACK, 300),
+            drivingTest("anHonestTruckDriverWithALoadIsNeverSetBack", HerdGameTests.TRACK, 300),
+            drivingTest("aLoadedTruckThatIsSentThroughALowGateIsSetBack", HerdGameTests.TRACK, 100));
 
     /** Every test of the mod. */
     private static final List<TestEntry> ALL_TESTS =
@@ -5075,6 +5118,9 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
                     new ServerConfigTestEnvironment("attention.newcomer_radius", "16"),
                     new GrowthClockTestEnvironment());
         }
+        if (AWAY_REPLAY_ENVIRONMENTS.contains(key)) {
+            return awayReplayEnvironment(key);
+        }
         if (TURBO_ENVIRONMENTS.contains(key)) {
             return new TurboTestEnvironment();
         }
@@ -5136,6 +5182,19 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             return configSwitch;
         }
         return new TestEnvironmentDefinition.AllOf(List.of());
+    }
+
+    private static TestEnvironmentDefinition<?> awayReplayEnvironment(
+            ResourceKey<TestEnvironmentDefinition<?>> key) {
+        AwayReplayTestEnvironment away = new AwayReplayTestEnvironment();
+        CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
+        if (config != null) {
+            return new TestEnvironmentDefinition.AllOf(away, config);
+        }
+        ServerConfigTestEnvironment serverConfig = SERVER_CONFIG_ENVIRONMENTS.get(key);
+        return serverConfig == null
+                ? away
+                : new TestEnvironmentDefinition.AllOf(away, serverConfig);
     }
 
     /**

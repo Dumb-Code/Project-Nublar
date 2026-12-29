@@ -259,9 +259,7 @@ public final class VehicleContacts {
      * @param push the way of the shove, in blocks
      */
     public static void jolt(VehicleEntity vehicle, Vec3 push) {
-        if (vehicle.level().isClientSide()
-                || vehicle.driver() != null
-                || isHeld(vehicle)) {
+        if (vehicle.level().isClientSide() || vehicle.driver() != null || isHeld(vehicle)) {
             return;
         }
         VehicleMover.Result result = vehicle.contacts.pushed;

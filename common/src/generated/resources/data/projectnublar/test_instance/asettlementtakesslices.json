@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asettlementtakesslices",
+  "function": "projectnublar:asettlementtakesslices",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

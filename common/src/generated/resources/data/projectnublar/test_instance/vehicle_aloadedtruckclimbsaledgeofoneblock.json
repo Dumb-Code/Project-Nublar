@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aloadedtruckclimbsaledgeofoneblock",
+  "function": "projectnublar:vehicle_aloadedtruckclimbsaledgeofoneblock",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}
