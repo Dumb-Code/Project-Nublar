@@ -6,6 +6,9 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.power.rule.LineWait.SETTLE_WAIT_TICKS;
 
+import java.util.List;
+import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
+import net.dumbcode.projectnublar.block.api.fence.EnumConnectionType;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
@@ -41,6 +44,8 @@ public final class AwayLineBehindGameTests {
     private static final int TWO_LABS_REGION = 81;
     private static final int MIDDLE_LAST_REGION = 82;
     private static final int NEXT_TRIP_REGION = 83;
+    private static final int LIT_FENCE_REGION = 84;
+    private static final int DARK_FENCE_REGION = 85;
 
     private static final BlockPos MASTER = new BlockPos(6, FLOOR_Y, 6);
 
@@ -48,6 +53,9 @@ public final class AwayLineBehindGameTests {
     private static final int LONG_WAIT_TICKS = SETTLE_WAIT_TICKS + 50;
 
     private static final int WATCH_TICKS = 20;
+
+    /** Ticks inside the wait of a line; a full fence post lasts 35 ticks on its own charge. */
+    private static final int FENCE_TICKS = SETTLE_WAIT_TICKS - 100;
 
     /** Ticks in which no part of a lab is loaded. */
     private static final int AWAY_TICKS = 100;
@@ -175,6 +183,88 @@ public final class AwayLineBehindGameTests {
                     lab.clear();
                 })
                 .thenSucceed();
+    }
+
+    // A fence near the player, on the line of a lab of which one part is away.
+
+    /**
+     * An Incubator of the line goes out of range, and the near lab waits 20 seconds for it. The
+     * fence of the line has power all the time, at the conduit and over the wires.
+     */
+    public static void aFenceKeepsItsPowerWhileItsLineWaits(GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, LIT_FENCE_REGION, 2, true);
+        List<BlockPos> posts = lab.addFence(9);
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, lab::assertTicks))
+                .thenExecute(() -> lab.stock(8, 3))
+                .thenWaitUntil(() -> {
+                    assertNearPartWorks(helper, lab);
+                    assertFence(helper, posts, true);
+                    helper.assertValueEqual(lab.record().members().size(), 3, "members");
+                })
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    assertFence(helper, posts, true);
+                                    setLoaded(lab, 1, false);
+                                }))
+                .thenExecuteFor(
+                        FENCE_TICKS,
+                        () -> {
+                            assertVerdict(helper, lab.generator(), Verdict.WAIT);
+                            assertFence(helper, posts, true);
+                        })
+                .thenExecuteFor(LONG_WAIT_TICKS, () -> assertFence(helper, posts, true))
+                .thenExecute(() -> assertNearPartWorks(helper, lab))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
+                .thenExecute(lab::clear)
+                .thenSucceed();
+    }
+
+    /** As above, but the generator is off and the fence is dark: it stays dark. */
+    public static void aDarkFenceStaysDarkWhileItsLineWaits(GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, DARK_FENCE_REGION, 2, true);
+        List<BlockPos> posts = lab.addFence(9);
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, lab::assertTicks))
+                .thenExecute(() -> lab.stock(8, 3))
+                .thenWaitUntil(() -> {
+                    assertFence(helper, posts, true);
+                    helper.assertValueEqual(lab.record().members().size(), 3, "members");
+                })
+                .thenExecute(() -> {
+                    lab.generatorEntity().setSwitchedOn(false);
+                    lab.generatorEntity().buffer().setEnergy(0);
+                })
+                .thenWaitUntil(() -> assertFence(helper, posts, false))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
+                .thenExecuteFor(
+                        FENCE_TICKS,
+                        () -> {
+                            assertVerdict(helper, lab.generator(), Verdict.WAIT);
+                            assertFence(helper, posts, false);
+                        })
+                .thenExecuteFor(LONG_WAIT_TICKS, () -> assertFence(helper, posts, false))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
+                .thenExecute(lab::clear)
+                .thenSucceed();
+    }
+
+    /** Fails unless each block of each post shows {@code powered}. */
+    private static void assertFence(GameTestHelper helper, List<BlockPos> posts, boolean powered) {
+        for (BlockPos post : posts) {
+            for (int row = 0; row < EnumConnectionType.LOW_SECURITY.getHeight(); row++) {
+                helper.assertValueEqual(
+                        helper.getLevel()
+                                .getBlockState(post.above(row))
+                                .getValue(ElectricFencePostBlock.POWERED_PROPERTY),
+                        powered,
+                        "power of the post at " + post.above(row));
+            }
+        }
     }
 
     // Two halves with a generator each, and the part between them.

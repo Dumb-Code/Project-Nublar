@@ -535,12 +535,13 @@ final class PowerLines {
         for (int i = 0; i < networks.size(); i++) {
             PowerNetwork network = networks.get(i);
             Line line = this.lineByNetwork.get(network);
+            this.liveStep.start(level, line.record);
             if (line.turn == LineTurn.WAITS) {
                 network.hold();
             } else if (line.turn == LineTurn.RUNS) {
-                this.liveStep.start(level, line.record);
                 sums += network.run(this.liveStep) ? 1 : 0;
             }
+            network.keepCharges(this.liveStep);
         }
         for (int i = 0; i < networks.size(); i++) {
             PowerNetwork network = networks.get(i);

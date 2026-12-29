@@ -14,6 +14,7 @@ import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
+import net.dumbcode.projectnublar.power.api.PowerKeeper;
 import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.CappedShares;
@@ -89,7 +90,8 @@ import org.jetbrains.annotations.Nullable;
  * network starts powered, so a network built again while its generator is away keeps the flag too.
  * A machine saves the last line state. Work still needs energy, so without a feed it runs on its
  * own charge for at most {@code power.unpowered_run_ticks}. A network whose line waits for a part
- * keeps its state in the same way ({@link #hold}), and its machines wait with it.
+ * keeps its state in the same way ({@link #hold}), and its machines wait with it. In both cases a
+ * fence post spends no charge ({@link #keepCharges}), so a fence stays as it is.
  *
  * <p><b>Steps.</b> A tick of the network is a {@link NetworkStep}: it says which game time it is,
  * and which generators and users take part. So a tick of the past runs by the rules of a live one.
@@ -99,6 +101,9 @@ import org.jetbrains.annotations.Nullable;
 public final class PowerNetwork {
     /** Ticks between two refreshes of the load that the sources show in their hover box. */
     public static final int LOAD_REFRESH_TICKS = 20;
+
+    /** Ticks between two calls of a network in grid memory to its fence posts. */
+    private static final int KEEP_CHARGE_TICKS = 20;
 
     private static final PowerConsumer[] NO_CONSUMERS = new PowerConsumer[0];
     private static final EnergyStorage[] NO_STORAGES = new EnergyStorage[0];
@@ -146,6 +151,9 @@ public final class PowerNetwork {
      * True while the network keeps its last {@link #powered} flag; see {@link #holdsGridMemory}.
      */
     private boolean gridMemory;
+
+    /** Ticks of grid memory since the last call to the users that keep their charge. */
+    private int heldTicks;
 
     /**
      * True while the network is open or a generator of it is away, whether or not another one
@@ -502,6 +510,26 @@ public final class PowerNetwork {
     /** Lets the network wait with its line: it keeps its last state, as in grid memory. */
     void hold() {
         this.gridMemory = true;
+    }
+
+    /**
+     * While the network keeps its last state, lets the users that spend their charge by themselves
+     * keep it too: from the first such tick on, and again every {@value #KEEP_CHARGE_TICKS} ticks.
+     */
+    void keepCharges(NetworkStep step) {
+        if (!this.gridMemory) {
+            this.heldTicks = 0;
+            return;
+        }
+        if (this.heldTicks == 0) {
+            long until = step.gameTime() + KEEP_CHARGE_TICKS;
+            for (int i = 0; i < this.endpoints.size(); i++) {
+                if (step.receiver(this.endpoints.getLong(i)) instanceof PowerKeeper keeper) {
+                    keeper.keepChargeUntil(until);
+                }
+            }
+        }
+        this.heldTicks = (this.heldTicks + 1) % KEEP_CHARGE_TICKS;
     }
 
     /**

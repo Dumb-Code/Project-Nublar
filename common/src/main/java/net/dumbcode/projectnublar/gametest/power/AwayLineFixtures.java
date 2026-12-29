@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.FenceGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -681,6 +682,21 @@ public final class AwayLineFixtures {
             this.added.add(branch);
             addTestMachine(branch.south());
             return branch;
+        }
+
+        /**
+         * Places a fence in the first part: a post at a conduit of the run and a second one six
+         * blocks north of it, which gets its power over the wires.
+         *
+         * @param east blocks from the generator to that conduit
+         * @return the base blocks of the two posts
+         */
+        List<BlockPos> addFence(int east) {
+            BlockPos atRun = this.generator.east(east).north();
+            List<BlockPos> posts = List.of(atRun, atRun.north(6));
+            FenceGameTests.placeFence(this.helper, atRun, posts.getLast());
+            this.added.addAll(posts);
+            return posts;
         }
 
         private void addTestMachine(BlockPos master) {

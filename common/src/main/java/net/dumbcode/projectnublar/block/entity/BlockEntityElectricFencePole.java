@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.block.api.fence.ConnectableBlockEntity;
 import net.dumbcode.projectnublar.block.api.fence.Connection;
 import net.dumbcode.projectnublar.block.api.fence.ConnectionType;
 import net.dumbcode.projectnublar.block.api.fence.FencePowerService;
+import net.dumbcode.projectnublar.power.api.PowerKeeper;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.LineUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -27,8 +28,10 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,7 +41,7 @@ import java.util.Set;
  * connected poles, and caches the rendered rotation/shape. NBT keys {@code rotation_flipped} and
  * {@code energy} are frozen save contracts.
  */
-public class BlockEntityElectricFencePole extends BlockEntityElectricFence implements ConnectableBlockEntity, GeoBlockEntity, BalmEnergyStorageProvider {
+public class BlockEntityElectricFencePole extends BlockEntityElectricFence implements ConnectableBlockEntity, GeoBlockEntity, BalmEnergyStorageProvider, PowerKeeper {
 
     private static final String ROTATION_FLIPPED_TAG = "rotation_flipped";
     private static final String ENERGY_TAG = "energy";
@@ -80,6 +83,8 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
 
     private NotifyingInsertOnlyEnergyStorage energyStorage;
 
+    /** The last game time in which the pole spends nothing ({@link #keepChargeUntil}); not saved. */
+    private long keepsChargeUntil = Long.MIN_VALUE;
 
     public BlockEntityElectricFencePole(BlockPos pos, BlockState state) {
         super(BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(),pos, state);
@@ -184,13 +189,32 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
             return;
         }
 
-        if (this.getEnergyStorage().getEnergy() > 0) {
+        if (this.getEnergyStorage().getEnergy() > 0
+                && world.getGameTime() > this.keepsChargeUntil) {
             consume(POWERED_DRAIN_PER_TICK);
         }
 
         syncPoweredBlockstates(state);
         if (this.getEnergyStorage().getEnergy() > DISTRIBUTION_THRESHOLD) {
             distributePowerToConnectedPoles(post.getType().getHeight());
+        }
+    }
+
+    /**
+     * {@inheritDoc} The poles that get their power from this one over the wires do the same. They
+     * still share their charge, so another line that runs can light the fence.
+     */
+    @Override
+    public void keepChargeUntil(long gameTime) {
+        Deque<BlockEntityElectricFencePole> open = new ArrayDeque<>();
+        open.add(this.getBasePoleForEnergyStorage());
+        while (!open.isEmpty()) {
+            BlockEntityElectricFencePole pole = open.remove();
+            if (pole.keepsChargeUntil < gameTime
+                    && pole.getBlockState().getBlock() instanceof ElectricFencePostBlock post) {
+                pole.keepsChargeUntil = gameTime;
+                open.addAll(pole.findConnectedPoles(post.getType().getHeight()));
+            }
         }
     }
 
@@ -215,11 +239,10 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     }
 
     /**
-     * Shares a fixed energy budget evenly with the poles at the other ends of the column's complete
-     * wire runs. Each column block holds the wires of its own row, so a run cut on one row still
-     * shares over the other rows.
+     * Returns the poles at the other ends of the column's complete wire runs. Each column block
+     * holds the wires of its own row, so a run cut on one row still counts over the other rows.
      */
-    private void distributePowerToConnectedPoles(int columnHeight) {
+    private Set<BlockEntityElectricFencePole> findConnectedPoles(int columnHeight) {
         Set<BlockEntityElectricFencePole> poles = new LinkedHashSet<>();
         BlockPos.MutableBlockPos columnPos = this.getBlockPos().mutable();
         for (int row = 0; row < columnHeight; row++) {
@@ -229,7 +252,12 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
             }
             columnPos.move(Direction.UP);
         }
+        return poles;
+    }
 
+    /** Shares a fixed energy budget evenly with the connected poles. */
+    private void distributePowerToConnectedPoles(int columnHeight) {
+        Set<BlockEntityElectricFencePole> poles = findConnectedPoles(columnHeight);
         if (poles.isEmpty()) {
             return;
         }
