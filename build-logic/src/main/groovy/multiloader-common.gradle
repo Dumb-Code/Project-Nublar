@@ -71,6 +71,12 @@ repositories {
 }
 
 // The JDK's own tag for what an implementation does. The javadoc tool knows it only when it is declared.
+// No names of local variables in the class files: no player needs them, and they take 0.4 MB of each
+// jar. Crash reports keep their files and line numbers.
+tasks.withType(JavaCompile).configureEach {
+    options.debugOptions.debugLevel = 'source,lines'
+}
+
 tasks.withType(Javadoc).configureEach {
     options.tags('implSpec:a:Implementation Requirements:')
 }

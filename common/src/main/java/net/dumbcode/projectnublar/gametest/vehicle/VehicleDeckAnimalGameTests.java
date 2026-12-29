@@ -249,13 +249,39 @@ public final class VehicleDeckAnimalGameTests {
 
     // ---- Who stays behind ----
 
-    /** The dock is as high as the deck. Only the edge of the cow is over the truck. */
-    public static void aCowOnTheEdgeOfADockStaysThere(GameTestHelper helper) {
+    /** It rides along first, and then it steps off onto the dock beside the driving truck. */
+    public static void aCowThatStepsOffOntoADockStaysThere(GameTestHelper helper) {
         VehicleEntity truck = driven(helper, VehicleKind.TRUCK, 14.5, 12.9);
+        layDock(helper);
+        Vec3 place = new Vec3(-5.0, DECK, 0.0);
+        Mob cow = onTop(helper, EntityTypes.COW, truck, place);
+        Vec3 onTheDock = helper.absoluteVec(new Vec3(9.5, 3.0, 15.1));
+        helper.startSequence()
+                .thenExecuteFor(3, () -> assertRides(helper, truck, cow, place))
+                .thenExecute(() -> {
+                    cow.setPos(onTheDock);
+                    cow.setOnGround(true);
+                })
+                .thenExecuteFor(
+                        25,
+                        () ->
+                                helper.assertTrue(
+                                        cow.position().closerThan(onTheDock, NEAR),
+                                        "it went to " + helper.relativeVec(cow.position())))
+                .thenSucceed();
+    }
+
+    private static void layDock(GameTestHelper helper) {
         for (BlockPos pos :
                 BlockPos.betweenClosed(new BlockPos(2, 1, 15), new BlockPos(16, 2, 17))) {
             helper.setBlock(pos, Blocks.STONE);
         }
+    }
+
+    /** The dock is as high as the deck. Only the edge of the cow is over the truck. */
+    public static void aCowOnTheEdgeOfADockStaysThere(GameTestHelper helper) {
+        VehicleEntity truck = driven(helper, VehicleKind.TRUCK, 14.5, 12.9);
+        layDock(helper);
         Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, BESIDE);
         Vec3 onTheDock = helper.absoluteVec(new Vec3(9.5, 3.0, 15.1));
         cow.setPos(onTheDock);

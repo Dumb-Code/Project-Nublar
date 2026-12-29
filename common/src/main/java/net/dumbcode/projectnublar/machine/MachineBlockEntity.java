@@ -272,6 +272,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String ENERGY_AT_LAST_TICK_TAG = "energy_at_last_tick";
     /** The save key of {@link #networkFilled}; absent while it is false. */
     private static final String NETWORK_FILLED_TAG = "network_filled";
+    /** The save key of {@link #unpaidTicks}; absent while it is 0. */
+    private static final String UNPAID_TICKS_TAG = "unpaid_ticks";
     /** The update tag key of the sync data; a save never has it. */
     private static final String SYNC_TAG = "sync";
     /** The two colours in an update. Each machine owns its save keys. */
@@ -290,6 +292,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String SCREEN_FLIP_TIME_TAG = "screen_flip_time";
     /** The sync key of {@link #settlements}. */
     private static final String SETTLEMENTS_TAG = "settlements";
+    /** The sync key of {@link #standingTasks}; absent while it is 0. */
+    private static final String STANDING_TASKS_TAG = "standing_tasks";
     /** The sync key of the powered flag's last flip. */
     private static final String POWER_FLIP_TIME_TAG = "power_flip_time";
     /**
@@ -363,6 +367,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private @Nullable List<MachineTask> tasks;
     /** True when the rules must be checked at the next tick; a new or loaded machine checks. */
     private boolean rulesDirty = true;
+    /** True while no wait has looked at the rules since the last change ({@code showWait}). */
+    private boolean shownRulesDirty = true;
     /**
      * The count of data loads and rule reloads ({@link #countRuleLoads}) at the last rules check;
      * a new count, after a {@code /reload} or a change of the server config file, makes the rules
@@ -447,6 +453,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private int settlements;
     /** True from the first tick of a wait to the next live tick. */
     private boolean waitShown;
+    /**
+     * A bit for each task whose run stands because the machine waits, so that the hover box still
+     * says that it works; 0 outside a wait. Synced, never saved.
+     */
+    private int standingTasks;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -1239,10 +1250,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return (int) (progressFraction(task, gameTime, 0.0F) * FULL_PERCENT);
     }
 
-    /** Returns the index of the first task whose clock runs, or -1 when none runs. */
+    /**
+     * Returns the index of the first task whose clock runs, or whose run stands in a wait; -1 when
+     * there is none.
+     */
     private int firstRunningTask() {
         for (int i = 0; i < this.clocks.length; i++) {
-            if (this.clocks[i].running()) {
+            if (this.clocks[i].running() || (this.standingTasks & 1 << i) != 0) {
                 return i;
             }
         }
@@ -1563,6 +1577,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     protected final void markRulesDirty() {
         this.rulesDirty = true;
+        this.shownRulesDirty = true;
     }
 
     /**
@@ -1721,6 +1736,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         if (this.waitShown) {
             this.waitShown = false;
+            this.standingTasks = 0;
             markSyncDue();
         }
         long now = level.getGameTime();
@@ -1738,18 +1754,39 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Sends a sync in the first tick of a wait, and later only one that a change asks for, such as
      * an egg that a player puts in or a screen that opens. Each has stopped clocks at the counted
      * progress, so the bars of a client stand. The flags stay as they are.
+     * <p>
+     * A save keeps no answer of the rules, so a loaded machine asks them once, and again after each
+     * change: its screen and its hover box then show the job that stands. That takes no input and
+     * pays nothing. The rules stay dirty, so the next tick that is done does its whole check.
      */
     private void showWait(Level level) {
         long now = level.getGameTime();
+        if (this.rulesDirty && this.shownRulesDirty) {
+            this.shownRulesDirty = false;
+            checkRules(tasks());
+        }
         if (!this.waitShown) {
             this.waitShown = true;
             this.syncDueAt = now;
         }
         if (this.syncDueAt != NO_SYNC_DUE) {
             stopClocks();
+            this.standingTasks = this.working ? runningTaskBits() : 0;
         }
         poseInWait(now);
         showLook(level, now);
+    }
+
+    /** Returns a bit for each task whose last {@code canRun} check said yes. */
+    private int runningTaskBits() {
+        List<MachineTask> all = tasks();
+        int bits = 0;
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).running()) {
+                bits |= 1 << i;
+            }
+        }
+        return bits;
     }
 
     /**
@@ -2150,6 +2187,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     protected void setAwayAmount(int index, int amount) {
         throw new IndexOutOfBoundsException(index);
+    }
+
+    /**
+     * Returns what came into one of the stores in the wait, such as water from a pipe, while a
+     * replay runs and does not see it; else 0. It is back in the store after the replay, so a store
+     * that takes something in must count it as full to that part.
+     *
+     * @param index from 0 to {@link #awayAmountCount} less 1
+     */
+    protected final int hiddenAwayAmount(int index) {
+        return this.credit == null ? 0 : this.credit.hiddenAmount(index);
     }
 
     /** Returns true for a slot whose stack is the job itself, such as an egg on a bed. */
@@ -2841,8 +2889,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Writes the flags, issue mask, colours, upgrade tiers, power flip time, one clock per task,
-     * the screen flag with the game time and door angle of its last flip and the count of
-     * {@link #settlements}. It writes no save data.
+     * the screen flag with the game time and door angle of its last flip, the count of
+     * {@link #settlements} and, in a wait, the tasks whose run stands. It writes no save data.
      * <p>
      * A subclass adds what its renderer or screen reads, calls {@code super}, and reads the same
      * in {@link #readSync}. When such a value changes, it calls {@link #markSyncDirty}.
@@ -2866,6 +2914,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putLong(SCREEN_FLIP_TIME_TAG, this.screenFlipGameTime);
         output.putFloat(DOOR_ANGLE_AT_FLIP_TAG, this.doorAngleAtFlip);
         output.putInt(SETTLEMENTS_TAG, this.settlements);
+        if (this.standingTasks != 0) {
+            output.putInt(STANDING_TASKS_TAG, this.standingTasks);
+        }
     }
 
     /**
@@ -2899,6 +2950,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.screenFlipGameTime = input.getLongOr(SCREEN_FLIP_TIME_TAG, 0L);
         this.doorAngleAtFlip = input.getFloatOr(DOOR_ANGLE_AT_FLIP_TAG, DoorSwing.CLOSED_ANGLE);
         this.settlements = input.getIntOr(SETTLEMENTS_TAG, 0);
+        this.standingTasks = input.getIntOr(STANDING_TASKS_TAG, 0);
         setDye(input.read(DYE_TAG, MachineDye.CODEC).orElse(MachineDye.NONE));
         if (this.level != null && this.level.isClientSide()
                 && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
@@ -2968,6 +3020,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         } else {
             added.remove(NETWORK_FILLED_TAG);
         }
+        if (this.unpaidTicks == 0) {
+            added.remove(UNPAID_TICKS_TAG);
+        } else {
+            added.putInt(UNPAID_TICKS_TAG, this.unpaidTicks);
+        }
         if (this.credit == null) {
             added.remove(AwayCredit.SAVE_KEY);
         } else {
@@ -2987,7 +3044,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * stopped clock at its saved progress, since game time went on during the unload. The saved
      * work and power states restore the flags without playing sounds or puffing smoke. Older
      * saves infer power from work, charge and {@code NO_POWER}. The line, the outside feed
-     * and the count of ticks on stored charge also come back. A load gives no new 5 s.
+     * and the counts of ticks on stored charge and of unpaid ticks also come back. A load gives no
+     * new 5 s and no new grace.
      * The clock of the last tick and the credit of a wait come back only while the block entity has
      * no level; else the clock is the game time now. The rules are checked again at the next tick.
      */
@@ -3043,13 +3101,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean wasPowered = input.getBooleanOr(POWERED_TAG, !isDark() && powered());
         setFlagsWithNoEdge(wasPowered);
         this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
+        this.unpaidTicks = Math.clamp(added().getIntOr(UNPAID_TICKS_TAG, 0), 0,
+                POWER_STALL_GRACE_TICKS);
         this.energyAtLastTick =
                 added().getIntOr(ENERGY_AT_LAST_TICK_TAG, this.energy.getEnergy());
         this.awayClock = this.level == null
                 ? added().getLongOr(AWAY_CLOCK_TAG, NO_CLOCK)
                 : this.level.getGameTime();
         loadCredit();
-        this.rulesDirty = true;
+        markRulesDirty();
     }
 
     /**
@@ -3126,7 +3186,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * <p>
      * The base reserves {@code lost_items}, {@code task_run_ticks}, {@code task_share},
      * {@code power_line}, {@code outside_fed}, {@code away_clock}, {@code energy_at_last_tick},
-     * {@code network_filled} and {@code away_credit} in the compound and these keys at the root:
+     * {@code network_filled}, {@code unpaid_ticks} and {@code away_credit} in the compound and
+     * these keys at the root:
      * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working},
      * {@code no_power}, {@code powered} and {@code unfed_ticks} in the save, and the top-level
      * {@code sync}, which marks an update tag ({@link #loadAdditional}). The vanilla container keys

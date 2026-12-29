@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.power;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongImmutableList;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -74,13 +75,16 @@ public final class LineRecord {
     }
 
     /**
-     * The last reading of a user that is no member, such as a fence post or a feeder.
+     * The last reading of a user that is no member, such as a feeder or a pole of a fence.
      *
-     * @param pos the user's position
+     * @param pos the user's position; for a pole of a fence, its lowest block
      * @param drawFePerTick its rated draw; 0 for a user that has none
      * @param lossTenThousandths the loss of its line
+     * @param surplus true for a pole of a fence, which spends its charge by itself: it takes only
+     *     what is left after the machines, so it never trips the line. A network is not known again
+     *     by it, because the wires can lead to the cable of another network
      */
-    public record RestLoad(long pos, int drawFePerTick, int lossTenThousandths) {
+    public record RestLoad(long pos, int drawFePerTick, int lossTenThousandths, boolean surplus) {
         private static final Codec<RestLoad> CODEC =
                 RecordCodecBuilder.create(instance ->
                         instance.group(
@@ -90,8 +94,21 @@ public final class LineRecord {
                                                 .forGetter(RestLoad::drawFePerTick),
                                         Codec.intRange(0, MAX_LOSS_TEN_THOUSANDTHS)
                                                 .fieldOf("loss")
-                                                .forGetter(RestLoad::lossTenThousandths))
+                                                .forGetter(RestLoad::lossTenThousandths),
+                                        Codec.BOOL
+                                                .optionalFieldOf("surplus", false)
+                                                .forGetter(RestLoad::surplus))
                                 .apply(instance, RestLoad::new));
+
+        /** Returns this load with the draw of both. */
+        private RestLoad with(RestLoad other) {
+            long draw = (long) this.drawFePerTick + other.drawFePerTick;
+            return new RestLoad(
+                    this.pos,
+                    (int) Math.min(draw, Integer.MAX_VALUE),
+                    this.lossTenThousandths,
+                    this.surplus);
+        }
     }
 
     /**
@@ -132,6 +149,24 @@ public final class LineRecord {
             List<RestLoad> allLoads = new ArrayList<>(this.restLoads);
             allLoads.addAll(other.restLoads);
             return new Network(allGenerators, allLoads);
+        }
+
+        /**
+         * Returns this network with a short list of loads, because a replay reads the list in each
+         * tick: the poles on one line loss are one load, and a user that draws nothing is left out.
+         */
+        Network forReplay() {
+            List<RestLoad> loads = new ArrayList<>();
+            Int2ObjectLinkedOpenHashMap<RestLoad> polesByLoss = new Int2ObjectLinkedOpenHashMap<>();
+            for (RestLoad load : this.restLoads) {
+                if (load.surplus()) {
+                    polesByLoss.merge(load.lossTenThousandths(), load, RestLoad::with);
+                } else if (load.drawFePerTick() > 0) {
+                    loads.add(load);
+                }
+            }
+            loads.addAll(polesByLoss.values());
+            return new Network(this.generators, loads);
         }
     }
 

@@ -70,6 +70,15 @@ public final class AwayLineGameTests {
     /** The members of a compact lab. */
     private static final int LAB_MEMBERS = 2;
 
+    /** Ticks in which a generator fills a Processor and two fence posts. */
+    private static final int FILL_TICKS = 40;
+
+    /** A trip that a full generator can pay for with no fuel. */
+    private static final int FENCE_TRIP = 300;
+
+    /** What a Processor at work and two fence posts take together. */
+    private static final int LAB_WITH_FENCE_FE_PER_TICK = 40;
+
     private AwayLineGameTests() {
         throw new AssertionError("No instances");
     }
@@ -814,7 +823,7 @@ public final class AwayLineGameTests {
                         JOIN_TICKS,
                         () -> {
                             generator.getEnergyStorage().setEnergy(GENERATOR_FE);
-                            manager(helper).addRestLoadForTests(pos, 100, 0);
+                            manager(helper).addRestLoadForTests(pos, 100, 0, false);
                             manager(helper).setBackForTests(pos, 50);
                             manager(helper).settleForTests(pos, now(helper));
                             assertStored(helper, generator, 15_000, "after 50 ticks");
@@ -835,7 +844,7 @@ public final class AwayLineGameTests {
                         JOIN_TICKS,
                         () -> {
                             setBurnAndEnergy(helper, generator, 1, 19_900);
-                            manager(helper).addRestLoadForTests(pos, 100, 0);
+                            manager(helper).addRestLoadForTests(pos, 100, 0, false);
                             manager(helper).setBackForTests(pos, 3);
                             for (int tick = 1; tick <= 3; tick++) {
                                 manager(helper).settleForTests(pos, now(helper) - 3 + tick);
@@ -864,7 +873,7 @@ public final class AwayLineGameTests {
                         () -> {
                             helper.assertFalse(
                                     away.isTripped() || live.isTripped(), "tripped too early");
-                            manager(helper).addRestLoadForTests(pos, 300, 0);
+                            manager(helper).addRestLoadForTests(pos, 300, 0, false);
                             manager(helper).setBackForTests(pos, 50);
                             manager(helper).settleForTests(pos, now(helper));
                             helper.assertTrue(away.isTripped(), "the line did not trip");
@@ -874,6 +883,65 @@ public final class AwayLineGameTests {
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> helper.assertTrue(live.isTripped(), "a loaded line does not trip"))
+                .thenSucceed();
+    }
+
+    /**
+     * Fences that spend 300 FE per tick on a generator of 200: they take all that it has, and trip
+     * nothing, as in a loaded lab.
+     */
+    public static void fencesTakeWhatIsLeftAndTripNothing(GameTestHelper helper) {
+        GeneratorBlockEntity generator = PowerFlowFixtures.placeGenerator(helper, MASTER);
+        generator.setItem(0, new ItemStack(Items.COAL, 4));
+        BlockPos pos = generator.getBlockPos();
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            generator.getEnergyStorage().setEnergy(0);
+                            manager(helper).addRestLoadForTests(pos, 300, 0, true);
+                            manager(helper).setBackForTests(pos, 50);
+                            manager(helper).settleForTests(pos, now(helper));
+                            helper.assertFalse(generator.isTripped(), "a fence tripped the line");
+                            assertStored(helper, generator, 0, "after 50 ticks");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Two labs live on what their generator holds, each with two fence posts beside it, and the
+     * player is away from one. A post spends 10 FE per tick there too, so both generators end with
+     * the same energy.
+     */
+    public static void aFenceCostsInTheTimeAwayWhatItCostsInALoadedLab(GameTestHelper helper) {
+        Lab loaded = basicLab(helper, MASTER);
+        Lab away = basicLab(helper, SECOND);
+        for (Lab lab : List.of(loaded, away)) {
+            for (Direction side : List.of(Direction.EAST, Direction.NORTH)) {
+                helper.getLevel()
+                        .setBlockAndUpdate(
+                                lab.generator().relative(side),
+                                BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST
+                                        .get()
+                                        .defaultBlockState());
+            }
+            lab.generatorEntity().getEnergyStorage().setEnergy(GENERATOR_FE);
+            lab.stock(0, 1);
+        }
+
+        helper.startSequence()
+                .thenExecuteAfter(FILL_TICKS, away::hold)
+                .thenExecuteAfter(FENCE_TRIP, away::release)
+                .thenWaitUntil(() -> assertOwesNothing(helper, loaded, away))
+                .thenExecute(() -> {
+                    helper.assertTrue(away.record().settlements() > 0, "no settlement");
+                    assertWithinOneTick(helper, loaded, away, FENCE_TRIP);
+                    int spent = GENERATOR_FE - loaded.generatorEntity().storedFe();
+                    helper.assertTrue(
+                            spent >= FENCE_TRIP * LAB_WITH_FENCE_FE_PER_TICK,
+                            "the loaded lab spent only " + spent + " FE");
+                })
                 .thenSucceed();
     }
 
@@ -890,7 +958,7 @@ public final class AwayLineGameTests {
                             west.getEnergyStorage().setEnergy(GENERATOR_FE);
                             east.getEnergyStorage().setEnergy(GENERATOR_FE);
                             BlockPos pos = west.getBlockPos();
-                            manager(helper).addRestLoadForTests(pos, 100, 0);
+                            manager(helper).addRestLoadForTests(pos, 100, 0, false);
                             manager(helper).setBackForTests(pos, 50);
                             manager(helper).settleForTests(pos, now(helper));
                             assertStored(helper, west, 15_000, "that has the fence");

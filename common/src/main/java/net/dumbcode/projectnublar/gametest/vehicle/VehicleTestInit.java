@@ -1179,6 +1179,9 @@ public final class VehicleTestInit {
                 "aHeldHornSendsOneSoundPacketAndNoMoreInFortyTicks",
                 VehicleSoundGameTests::aHeldHornSendsOneSoundPacketAndNoMoreInFortyTicks);
         test(
+                "theHornEndsWhenTheDriversChangeInOneTick",
+                VehicleSoundGameTests::theHornEndsWhenTheDriversChangeInOneTick);
+        test(
                 "tenSecondsOfHornLeaveNoBitAfterRelease",
                 VehicleSoundGameTests::tenSecondsOfHornLeaveNoBitAfterRelease);
         test(
@@ -1358,6 +1361,9 @@ public final class VehicleTestInit {
         test(
                 "aCowOnTheEdgeOfADockStaysThere",
                 VehicleDeckAnimalGameTests::aCowOnTheEdgeOfADockStaysThere);
+        test(
+                "aCowThatStepsOffOntoADockStaysThere",
+                VehicleDeckAnimalGameTests::aCowThatStepsOffOntoADockStaysThere);
         test(
                 "aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck",
                 VehicleDeckAnimalGameTests::aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck);

@@ -4,6 +4,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -57,7 +58,7 @@ public final class VehicleHud {
     private static int listedVariation;
 
     /** Whether they were made with the hook of the winch on a block. */
-    private static boolean listedHook;
+    private static KeyList.Hook listedHook = KeyList.Hook.FREE;
 
     private static int listedAt;
 
@@ -155,17 +156,17 @@ public final class VehicleHud {
     /** Draws the lines under one another. */
     private static void listKeys(GuiGraphicsExtractor graphics, VehicleEntity vehicle, int seat) {
         Minecraft minecraft = Minecraft.getInstance();
-        boolean hookOnBlock = vehicle.winchBlock() != null;
+        KeyList.Hook hook = hookOf(vehicle);
         boolean isOld = vehicle.tickCount - listedAt >= LIST_LIFE_TICKS;
         if (lines.isEmpty()
                 || isOld
                 || seat != listedSeat
                 || vehicle.variation() != listedVariation
-                || hookOnBlock != listedHook) {
-            lines = KeyList.lines(vehicle.kind(), seat, hookOnBlock, minecraft.options.keyShift);
+                || hook != listedHook) {
+            lines = KeyList.lines(vehicle.kind(), seat, hook, minecraft.options.keyShift);
             listedSeat = seat;
             listedVariation = vehicle.variation();
-            listedHook = hookOnBlock;
+            listedHook = hook;
             listedAt = vehicle.tickCount;
             listWidth = widest(minecraft.font);
         }
@@ -175,6 +176,13 @@ public final class VehicleHud {
         for (int i = 0; i < lines.size(); i++) {
             graphics.text(minecraft.font, lines.get(i), x, y + i * KeyList.LINE_STEP, WHITE, true);
         }
+    }
+
+    private static KeyList.Hook hookOf(VehicleEntity vehicle) {
+        if (!VehicleWinch.isHooked(vehicle)) {
+            return KeyList.Hook.FREE;
+        }
+        return vehicle.winchBlock() != null ? KeyList.Hook.ON_BLOCK : KeyList.Hook.ON_VEHICLE;
     }
 
     private static int widest(Font font) {

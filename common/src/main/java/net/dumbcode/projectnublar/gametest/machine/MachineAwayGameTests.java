@@ -46,6 +46,7 @@ import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorState;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
 import net.dumbcode.projectnublar.machine.AwayCredit;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -57,6 +58,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.AwayMember.Readiness;
 import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.printer.rule.Blend;
+import net.dumbcode.projectnublar.printer.rule.PrintState;
 import net.dumbcode.projectnublar.printer.rule.PrinterPose;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -65,6 +67,8 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -590,6 +594,103 @@ public final class MachineAwayGameTests {
     }
 
     /**
+     * An Incubator with an egg, an Egg Printer in the middle of a print and a Sequencer that can
+     * start a synthesis are loaded, and wait before their first tick. The screens and the hover
+     * boxes show what the machines did, and the wait takes no item, no energy and no time.
+     */
+    public static void aLoadedMachineShowsItsJobInTheWait(GameTestHelper helper) {
+        EggPrinterBlockEntity printer = EggPrinterFixtures.ready(helper, SECOND, 1);
+        // The chip of the fixture ends a print in some ticks.
+        printer.setItem(EggPrinterMachine.SLOT_CHIP, ItemStack.EMPTY);
+        SequencerBlockEntity sequencer =
+                SequencerGameTests.placeAssembled(helper, new BlockPos(6, FLOOR_Y, 13));
+        SequencerMachine.rigSynthesis(sequencer);
+        List<MachineBlockEntity> before =
+                List.of(IncubatorFixtures.ready(helper, MASTER), printer, sequencer);
+        List<MachineBlockEntity> loaded = new ArrayList<>();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            helper.assertTrue(sequencer.canSynth(), "Begin is off before the load");
+                            for (MachineBlockEntity machine : before) {
+                                loaded.add(reloadHeld(helper, machine));
+                            }
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            var loadedIncubator = (IncubatorBlockEntity) loaded.get(0);
+                            var loadedPrinter = (EggPrinterBlockEntity) loaded.get(1);
+                            var loadedSequencer = (SequencerBlockEntity) loaded.get(2);
+                            helper.assertValueEqual(
+                                    loadedIncubator.state(),
+                                    IncubatorState.INCUBATING,
+                                    "the state on the screen of the Incubator");
+                            helper.assertValueEqual(
+                                    loadedPrinter.printState(),
+                                    PrintState.PRINTING,
+                                    "the state on the screen of the Egg Printer");
+                            helper.assertTrue(loadedSequencer.canSynth(), "Begin is off");
+                            assertHoverSaysWorking(helper, loadedIncubator);
+                            assertHoverSaysWorking(helper, loadedPrinter);
+                            for (int i = 0; i < loaded.size(); i++) {
+                                assertHoldsTheSame(helper, before.get(i), loaded.get(i));
+                            }
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Puts a machine that a chunk load makes from the save in the place of the old one, and holds
+     * it before its first tick.
+     */
+    private static MachineBlockEntity reloadHeld(
+            GameTestHelper helper, MachineBlockEntity machine) {
+        ServerLevel level = helper.getLevel();
+        var copy =
+                (MachineBlockEntity)
+                        BlockEntity.loadStatic(
+                                machine.getBlockPos(),
+                                machine.getBlockState(),
+                                save(helper, machine),
+                                level.registryAccess());
+        helper.assertTrue(copy != null, "the machine did not reload");
+        copy.setHeldForTests(true);
+        level.setBlockEntity(copy);
+        return copy;
+    }
+
+    /** Checks the state line that a client with the update tag of now shows. */
+    private static void assertHoverSaysWorking(GameTestHelper helper, MachineBlockEntity machine) {
+        var client =
+                (MachineBlockEntity)
+                        machine.getType().create(machine.getBlockPos(), machine.getBlockState());
+        read(helper, client, updateTag(helper, machine));
+        List<Component> lines = new ArrayList<>();
+        client.addHoverLines(lines::add, now(helper));
+        helper.assertTrue(
+                lines.get(1).getContents() instanceof TranslatableContents state
+                        && state.getKey().equals(MachineBlockEntity.WORKING_KEY),
+                "the hover box says " + lines);
+    }
+
+    private static void assertHoldsTheSame(
+            GameTestHelper helper, MachineBlockEntity before, MachineBlockEntity after) {
+        String name = after.definition().name();
+        helper.assertValueEqual(after.storedFe(), before.storedFe(), "FE in the " + name);
+        helper.assertValueEqual(
+                after.tasks().getFirst().progressTicks(),
+                before.tasks().getFirst().progressTicks(),
+                "ticks of the job of the " + name);
+        for (int i = 0; i < after.getContainerSize(); i++) {
+            helper.assertTrue(
+                    ItemStack.matches(after.getItem(i), before.getItem(i)),
+                    "slot " + i + " of the " + name + " holds " + after.getItem(i));
+        }
+    }
+
+    /**
      * An Incubator that waits in the middle of a turn holds its arm and its lifted lid: a client
      * that has only the update of the first tick draws the same pose 100 ticks later.
      */
@@ -807,6 +908,31 @@ public final class MachineAwayGameTests {
                                 102L,
                                 "ticks from the last fill to the dark"))
                 .thenExecuteAfter(100, () -> assertSameState(helper, stays, loaded))
+                .thenSucceed();
+    }
+
+    /**
+     * Two machines have a job and no energy. One is saved and loaded in the 20 ticks for which a
+     * machine waits for power. Both stop with "No power" in the same tick.
+     */
+    public static void aSaveBeforeTheStopKeepsTheUnpaidTicks(GameTestHelper helper) {
+        TestMachineBlockEntity stays = assemble(helper, MACHINE);
+        TestMachineBlockEntity loaded = assemble(helper, TWIN);
+        for (TestMachineBlockEntity machine : List.of(stays, loaded)) {
+            fillInput(machine, 1);
+            machine.getEnergyStorage().setEnergy(0);
+        }
+        helper.startSequence()
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            helper.assertFalse(stays.isDark(), "it has stopped already");
+                            read(helper, loaded, save(helper, loaded));
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                stays.isDark() || loaded.isDark(), "both still wait for power"))
+                .thenExecute(() -> assertSameState(helper, stays, loaded))
                 .thenSucceed();
     }
 

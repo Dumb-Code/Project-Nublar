@@ -178,6 +178,25 @@ public final class VehicleSoundGameTests {
                 .thenSucceed();
     }
 
+    /** The next driver sits down in the same tick, so the seat is never empty in a tick. */
+    public static void theHornEndsWhenTheDriversChangeInOneTick(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
+        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
+        ServerPlayer next = VehicleTestRig.connectedPlayer(helper, BESIDE).player();
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> pressHorn(driver, jeep))
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertHorn(helper, jeep, true);
+                            driver.stopRiding();
+                            jeep.setRider(0, next);
+                            helper.assertTrue(jeep.driver() == next, "nobody took the wheel");
+                        })
+                .thenExecuteFor(5, () -> assertHorn(helper, jeep, false))
+                .thenSucceed();
+    }
+
     public static void aDriverWhoLeavesTheGameWithTheHornHeldLeavesNoHorn(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, EAST);
         VehicleTestGuest driver = VehicleTestGuest.join(helper, jeep.position());

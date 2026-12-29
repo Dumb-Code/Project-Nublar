@@ -38,6 +38,15 @@ final class KeyList {
     private static final String GET_OUT = "gui.projectnublar.vehicle.get_out";
     private static final String WINCH_PULL = "gui.projectnublar.vehicle.winch_pull";
     private static final String WINCH_OFF = "gui.projectnublar.vehicle.winch_off";
+    private static final String WINCH_TOW = "gui.projectnublar.vehicle.winch_tow";
+
+    /** Where the hook of the winch is, for the driver. */
+    enum Hook {
+        /** On the bumper, or in a hand: his keys do nothing with it. */
+        FREE,
+        ON_BLOCK,
+        ON_VEHICLE
+    }
 
     private KeyList() {
         throw new AssertionError("No instances");
@@ -59,12 +68,11 @@ final class KeyList {
      *
      * @param kind the vehicle; a truck has no winch and no soft top
      * @param seat the seat of the rider; 0 is the driver's
-     * @param hookOnBlock whether the hook of the winch is on a block: the driver then reads how to
-     *     pull and how to let go
+     * @param hook where the hook of the winch is: when something holds it, the driver reads how to
+     *     pull or to tow, and how to let go
      * @param sneak the game's own key for sneaking, with which a rider gets out
      */
-    static List<Component> lines(
-            VehicleKind kind, int seat, boolean hookOnBlock, KeyMapping sneak) {
+    static List<Component> lines(VehicleKind kind, int seat, Hook hook, KeyMapping sneak) {
         List<Component> lines = new ArrayList<>();
         // The server takes the horn and the winch from the driver only (VehicleHooks.mayAct).
         boolean drives = seat == 0;
@@ -74,11 +82,12 @@ final class KeyList {
             lines.add(line(VehicleKeys.HORN));
         }
         lines.add(line(VehicleKeys.LIGHTS));
-        if (drives && isJeep && hookOnBlock) {
-            lines.add(line(WINCH_PULL, VehicleKeys.GAS));
+        if (drives && isJeep && hook != Hook.FREE) {
+            lines.add(
+                    hook == Hook.ON_BLOCK
+                            ? line(WINCH_PULL, VehicleKeys.GAS)
+                            : Component.translatable(WINCH_TOW));
             lines.add(line(WINCH_OFF, VehicleKeys.WINCH));
-        } else if (drives && isJeep) {
-            lines.add(line(VehicleKeys.WINCH));
         }
         if (isJeep) {
             lines.add(line(VehicleKeys.ROOF));

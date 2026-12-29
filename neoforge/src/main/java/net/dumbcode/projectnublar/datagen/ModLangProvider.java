@@ -523,6 +523,7 @@ public class ModLangProvider extends LanguageProvider {
         // While the hook of the winch is on a block, these two stand in the place of "Winch".
         add("gui.projectnublar.vehicle.winch_pull", "Winch pull");
         add("gui.projectnublar.vehicle.winch_off", "Winch off");
+        add("gui.projectnublar.vehicle.winch_tow", "Drive off to tow");
         // The messages of the dashboard; the second form is for a cable of 10 blocks and more.
         add("gui.projectnublar.vehicle.stalled", "Engine stalled");
         add("gui.projectnublar.vehicle.cable", "Winch: %s of %s blocks");

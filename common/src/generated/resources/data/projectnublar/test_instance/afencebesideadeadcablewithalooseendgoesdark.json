@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_replay",
+  "function": "projectnublar:afencebesideadeadcablewithalooseendgoesdark",
+  "max_ticks": 3000,
+  "structure": "projectnublar:herd_arena"
+}

@@ -2,7 +2,8 @@ package net.dumbcode.projectnublar.client.ghost;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.function.UnaryOperator;
-import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
+import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.client.machine.BlockModelGhost;
 import net.dumbcode.projectnublar.client.machine.PartGhostRenderer;
 import net.dumbcode.projectnublar.client.machine.PartGhostRenderer.Ghost;
 import net.minecraft.client.Minecraft;
@@ -15,9 +16,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Draws the ghost of {@link MachineGhost} over the finished world, with the renderer of its build.
- * A first piece has no block in the world yet, so no block entity renderer runs for it by itself.
- * Client render thread only.
+ * Draws the ghost of {@link MachineGhost} over the finished world, with the renderer of its build,
+ * or from the block model of a build that has no renderer. A first piece has no block in the world
+ * yet, so nothing draws it by itself. Client render thread only.
  */
 public final class MachineGhostLayer {
     private static final int SEE_THROUGH = ARGB.white(GhostTint.ALPHA);
@@ -34,6 +35,8 @@ public final class MachineGhostLayer {
             texture -> GhostTint.texture(texture, GhostTint.GENERATOR_RGB);
     private static final UnaryOperator<Identifier> BLOCKED =
             texture -> GhostTint.texture(texture, GhostTint.BLOCKED_RGB);
+
+    private static final BlockModelGhost BLOCK_MODEL = new BlockModelGhost();
 
     private MachineGhostLayer() {
         throw new AssertionError("No instances");
@@ -69,9 +72,7 @@ public final class MachineGhostLayer {
         if (shown.blocked()) {
             return BLOCKED;
         }
-        return build.getBlockState().getBlock() instanceof AdvancedGeneratorBlock
-                ? GENERATOR
-                : MACHINE;
+        return build.getBlockState().getBlock() instanceof GeneratorBlock ? GENERATOR : MACHINE;
     }
 
     @SuppressWarnings("unchecked") // The dispatcher keeps each renderer by the type of its entity.
@@ -82,7 +83,9 @@ public final class MachineGhostLayer {
             SubmitNodeCollector tasks,
             CameraRenderState camera) {
         var renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(build);
-        if (renderer instanceof PartGhostRenderer<?> ghosts) {
+        if (renderer == null) {
+            BLOCK_MODEL.submitPartGhost(build, ghost, poses, tasks, camera);
+        } else if (renderer instanceof PartGhostRenderer<?> ghosts) {
             ((PartGhostRenderer<T>) ghosts).submitPartGhost(build, ghost, poses, tasks, camera);
         }
     }

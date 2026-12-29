@@ -78,9 +78,14 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         if (this.target == null) {
             return false;
         }
-        if (this.walkTry.hasFailed(entity, this.target) && !Drink.inReach(entity, this.target)) {
+        boolean hasFailed =
+                this.walkTry.hasFailed(entity, this.target) || this.standsAboveDeepWater(entity);
+        if (hasFailed && !Drink.inReach(entity, this.target)) {
             entity.failedGoals().addWater(level, this.target, level.getGameTime());
             NeedLook.end(entity, this.target);
+            if (this.standsAboveDeepWater(entity)) {
+                BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
+            }
             // The sensor's next scan finds another water.
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
             return false;
@@ -110,12 +115,29 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
      */
     private int closeEnough(E entity) {
         int wanted = this.closeEnoughDist.apply(entity, this.target);
-        boolean isDeep = entity.blockPosition().getY() - this.target.getY() >= DEEP_BLOCKS;
-        if (isDeep || Drink.inReach(entity, this.target)) {
+        if (this.isDeep(entity) || Drink.inReach(entity, this.target)) {
             return wanted;
         }
         int steps = this.target.distManhattan(entity.blockPosition());
         return Math.max(0, Math.min(wanted, steps) - 1);
+    }
+
+    private boolean isDeep(E entity) {
+        return entity.blockPosition().getY() - this.target.getY() >= DEEP_BLOCKS;
+    }
+
+    /**
+     * Returns whether the walk is at its end above water that is too deep to drink from there: at
+     * the edge of a pit, or over a cave with water in it. The game begins no path to a goal that is
+     * so near, but it leaves the walk target, so nothing else would end this walk.
+     */
+    private boolean standsAboveDeepWater(E entity) {
+        WalkTarget walk = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
+        return walk != null
+                && this.isDeep(entity)
+                && !entity.getNavigation().isInProgress()
+                && walk.getTarget().currentBlockPosition().equals(this.target)
+                && this.target.distManhattan(entity.blockPosition()) <= walk.getCloseEnoughDist();
     }
 
     @Override

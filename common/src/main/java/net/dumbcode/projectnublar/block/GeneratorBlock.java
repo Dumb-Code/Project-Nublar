@@ -188,6 +188,25 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     /**
+     * Returns true when a click with this stack ends here, because the generator takes it as a dye
+     * or a wet sponge. The click of a player who sneaks with an item never reaches the block.
+     *
+     * @param stack the stack in the hand that clicks
+     * @param level the level of the clicked cell
+     * @param pos the clicked cell
+     * @param state the state of the clicked cell
+     * @implSpec Checks {@link #dyeOwner} on both sides.
+     */
+    public final boolean takesAsDye(ItemStack stack, Level level, BlockPos pos, BlockState state) {
+        return dyeTaker(stack, level, pos, state) != null;
+    }
+
+    private @Nullable GeneratorBlockEntity dyeTaker(
+            ItemStack stack, Level level, BlockPos pos, BlockState state) {
+        return takesDye(this.kind) && DyeUse.isTool(stack) ? dyeOwner(level, pos, state) : null;
+    }
+
+    /**
      * Ends a dye or wet sponge use on a loaded generator even if the colour cannot change.
      *
      * @implSpec Checks {@link #dyeOwner} on both sides. Without an owner, lets
@@ -196,10 +215,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!takesDye(this.kind) || !DyeUse.isTool(stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
-        }
-        GeneratorBlockEntity owner = dyeOwner(level, pos, state);
+        GeneratorBlockEntity owner = dyeTaker(stack, level, pos, state);
         if (owner == null) {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }

@@ -1205,6 +1205,18 @@ public final class PowerTestInit {
                 "apartinadventuremodeneedsitsblock",
                 () -> PartToPlaceGameTests::aPartInAdventureModeNeedsItsBlock);
         TEST_FUNCTIONS.register(
+                "ageneratorofoneblockgoesoneveryface",
+                () -> PartToPlaceGameTests::aGeneratorOfOneBlockGoesOnEveryFace);
+        TEST_FUNCTIONS.register(
+                "ageneratorfitswheretheclickplacesit",
+                () -> PartToPlaceGameTests::aGeneratorFitsWhereTheClickPlacesIt);
+        TEST_FUNCTIONS.register(
+                "afinishedmachinegoesdownincreativemodeonly",
+                () -> PartToPlaceGameTests::aFinishedMachineGoesDownInCreativeModeOnly);
+        TEST_FUNCTIONS.register(
+                "nopartintheoffhandwhenthemainhandusestheclick",
+                () -> PartToPlaceGameTests::noPartInTheOffHandWhenTheMainHandUsesTheClick);
+        TEST_FUNCTIONS.register(
                 "dyeandspongenamethemissinggeneratorpart",
                 () -> AdvancedGeneratorDyeGameTests::dyeAndSpongeNameTheMissingGeneratorPart);
         TEST_FUNCTIONS.register(
@@ -1340,6 +1352,9 @@ public final class PowerTestInit {
                 "amachineontwolinesgivesonerecordwithtwonetworks",
                 () -> LineRecordGameTests::aMachineOnTwoLinesGivesOneRecordWithTwoNetworks);
         TEST_FUNCTIONS.register(
+                "arecordcountseachpostofafenceonce",
+                () -> LineRecordGameTests::aRecordCountsEachPostOfAFenceOnce);
+        TEST_FUNCTIONS.register(
                 "themanagersavesitsrecords", () -> LineRecordGameTests::theManagerSavesItsRecords);
         TEST_FUNCTIONS.register(
                 "anunfinishedgeneratorisinnorecord",
@@ -1443,6 +1458,12 @@ public final class PowerTestInit {
                 "theresttripsthelinewhileaway",
                 () -> AwayLineGameTests::theRestTripsTheLineWhileAway);
         TEST_FUNCTIONS.register(
+                "fencestakewhatisleftandtripnothing",
+                () -> AwayLineGameTests::fencesTakeWhatIsLeftAndTripNothing);
+        TEST_FUNCTIONS.register(
+                "afencecostsinthetimeawaywhatitcostsinaloadedlab",
+                () -> AwayLineGameTests::aFenceCostsInTheTimeAwayWhatItCostsInALoadedLab);
+        TEST_FUNCTIONS.register(
                 "eachnetworkpaysitsownrememberedload",
                 () -> AwayLineGameTests::eachNetworkPaysItsOwnRememberedLoad);
         TEST_FUNCTIONS.register(
@@ -1544,6 +1565,12 @@ public final class PowerTestInit {
                 "adarkfencestaysdarkwhileitslinewaits",
                 () -> AwayLineBehindGameTests::aDarkFenceStaysDarkWhileItsLineWaits);
         TEST_FUNCTIONS.register(
+                "afencekeepsitspowerwhileitsgeneratorisunloaded",
+                () -> AwayLineBehindGameTests::aFenceKeepsItsPowerWhileItsGeneratorIsUnloaded);
+        TEST_FUNCTIONS.register(
+                "afencebesideadeadcablewithalooseendgoesdark",
+                () -> AwayLineBehindGameTests::aFenceBesideADeadCableWithALooseEndGoesDark);
+        TEST_FUNCTIONS.register(
                 "apartleftbehindgetsitstimeafteratripthatonlystoppedthelab",
                 () ->
                         AwayLineBehindGameTests
@@ -1589,6 +1616,12 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "newwatergetsnorunofthepast",
                 () -> AwayCreditGameTests::newWaterGetsNoRunOfThePast);
+        TEST_FUNCTIONS.register(
+                "abuckettakeninthepastleavesroomfornewwater",
+                () -> AwayCreditGameTests::aBucketTakenInThePastLeavesRoomForNewWater);
+        TEST_FUNCTIONS.register(
+                "abucketafterasynthesisofthepastleavesroomfornewwater",
+                () -> AwayCreditGameTests::aBucketAfterASynthesisOfThePastLeavesRoomForNewWater);
         TEST_FUNCTIONS.register(
                 "emptiedoutputsgivenoroomforthepast",
                 () -> AwayCreditGameTests::emptiedOutputsGiveNoRoomForThePast);

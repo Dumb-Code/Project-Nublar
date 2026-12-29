@@ -42,7 +42,8 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * The see-through copy of the part that a click would place (F1.15 M3). A player builds each of the
- * five builds part by part. Before each click, the ghost of the part in the hand shows.
+ * five builds part by part. Before each click, the ghost of the part in the hand shows. A Basic
+ * Generator and a finished Processor go down in one click.
  *
  * <p>The pictures show the hand and the hotbar, because F1 hides the ghost. The outline of the
  * aimed block is off. The checks do not read the bottom of the pictures.
@@ -58,6 +59,9 @@ import org.lwjgl.glfw.GLFW;
  *       part in the hand in adventure mode, where a click places nothing. There is no ghost.
  *   <li>{@code f115_ghost_<build>_0_placed} to {@code _4_placed}: the same view after the click.
  *       The solid part stands exactly where the ghost was.
+ *   <li>{@code f115_ghost_basic_generator_0} and {@code f115_ghost_finished_processor_0}: the whole
+ *       generator in green and the whole machine in blue, each with its {@code _adventure} and its
+ *       {@code _placed} picture.
  *   <li>{@code f115_ghost_f1}: the view of {@code f115_ghost_processor_0} with F1. There is no
  *       ghost.
  *   <li>{@code f115_ghost_blocked}: a stone stands in the place of the Incubator's arm. The ghost
@@ -147,6 +151,8 @@ public final class MachineGhostClientGameTest implements FabricClientGameTest {
                 Block generator = BlockInit.ADVANCED_GENERATOR.get();
                 String name = "advanced_generator";
                 onFreeGround(site, name, () -> build(site, name, parts, generator, Hue.GREEN));
+                onFreeGround(site, "basic_generator", () -> aBasicGenerator(site));
+                onFreeGround(site, "finished_processor", () -> aFinishedMachine(site));
                 onFreeGround(site, "f1", () -> f1HidesTheGhost(site));
                 onFreeGround(site, "blocked", () -> aStoneInTheWay(site));
                 onFreeGround(site, "blocked_later", () -> aStandInTheWayOfALaterPart(site));
@@ -182,8 +188,9 @@ public final class MachineGhostClientGameTest implements FabricClientGameTest {
 
     /** Builds one build with real clicks, and looks at the ghost of each part before its click. */
     private void build(Site site, String name, List<Item> parts, Block block, Hue hue) {
-        // A machine faces the player, and the front of a generator points away from him.
-        Direction facing = hue == Hue.GREEN ? Direction.SOUTH : Direction.NORTH;
+        // The front of an Advanced Generator points away from the player. The others face him.
+        boolean away = block == BlockInit.ADVANCED_GENERATOR.get();
+        Direction facing = away ? Direction.SOUTH : Direction.NORTH;
         Path before = picture(site, "f115_ghost_" + name + "_ground");
         for (int part = 0; part < parts.size(); part++) {
             String picture = "f115_ghost_" + name + "_" + part;
@@ -208,6 +215,17 @@ public final class MachineGhostClientGameTest implements FabricClientGameTest {
                 before = placed;
             }
         }
+    }
+
+    private void aBasicGenerator(Site site) {
+        Block generator = BlockInit.BASIC_GENERATOR.get();
+        build(site, "basic_generator", List.of(generator.asItem()), generator, Hue.GREEN);
+    }
+
+    private void aFinishedMachine(Site site) {
+        var processor = BlockInit.PROCESSOR_MACHINE;
+        List<Item> whole = List.of(processor.assembledItem().get());
+        build(site, "finished_processor", whole, processor.block().get(), Hue.BLUE);
     }
 
     /**

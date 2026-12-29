@@ -2565,15 +2565,23 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Whether the running hunt goes on. It ends when the hunter is no longer adult, when its stamina bar is empty,
      * when its species may no longer hunt that prey ({@link PreyRules#mayHunt}), such as after a data pack reload with
-     * another clade, and when it is no longer strong enough for the prey ({@link #isStrongEnoughFor}), such as after a
-     * wound. It does not ask the whole {@link #canTarget}: the enclosure test reads each block between the two. The
+     * another clade, when the prey has joined its group, and when it is no longer strong enough for the prey ({@link
+     * #isStrongEnoughFor}), such as after a wound. It does not ask the whole {@link #canTarget}: the enclosure test reads each block between the two. The
      * target of a fight between two large carnivores is no prey, so these rules do not judge it.
      */
     private boolean mayHuntOn(LivingEntity prey) {
         return this.isAdult()
                 && !DinoNeedsUtils.isExhausted(this)
                 && PreyRules.mayHunt(this, prey)
+                && !this.isGroupMate(prey)
                 && this.isStrongEnoughFor(prey);
+    }
+
+    /** Returns whether another animal is a member of this animal's own group. */
+    final boolean isGroupMate(LivingEntity other) {
+        return other instanceof Dinosaur mate
+                && GroupManager.groupOf(this) != null
+                && GroupManager.groupOf(this) == GroupManager.groupOf(mate);
     }
 
     /**

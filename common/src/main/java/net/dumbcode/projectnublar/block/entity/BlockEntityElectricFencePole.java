@@ -28,6 +28,9 @@ import com.geckolib.animatable.GeoBlockEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongList;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -37,6 +40,7 @@ import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Block entity of a fence-post column base. Holds the pole's energy buffer, distributes power to
@@ -210,6 +214,38 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
      */
     @Override
     public void keepChargeUntil(long gameTime) {
+        this.walkFence(pole -> {
+            if (pole.keepsChargeUntil >= gameTime) {
+                return false;
+            }
+            pole.keepsChargeUntil = gameTime;
+            return true;
+        });
+    }
+
+    @Override
+    public int drainFePerTick() {
+        return POWERED_DRAIN_PER_TICK;
+    }
+
+    /** {@inheritDoc} A post is found as its lowest block, which holds the charge of the column. */
+    @Override
+    public LongList findFed(LongSet counted) {
+        LongList found = new LongArrayList();
+        this.walkFence(pole -> {
+            long pos = pole.getBlockPos().asLong();
+            return counted.add(pos) && found.add(pos);
+        });
+        return found;
+    }
+
+    /**
+     * Walks from the base of this column over the complete wire runs to each pole that shares its
+     * charge.
+     *
+     * @param takes hears of each pole that the walk reaches; false ends the walk there
+     */
+    private void walkFence(Predicate<BlockEntityElectricFencePole> takes) {
         if (!(this.level instanceof ServerLevel server)) {
             return;
         }
@@ -217,10 +253,9 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         open.add(this.getBasePoleForEnergyStorage());
         while (!open.isEmpty()) {
             BlockEntityElectricFencePole pole = open.remove();
-            if (pole.keepsChargeUntil < gameTime
+            if (pole.getBlockState().getBlock() instanceof ElectricFencePostBlock post
                     && server.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pole.getBlockPos()))
-                    && pole.getBlockState().getBlock() instanceof ElectricFencePostBlock post) {
-                pole.keepsChargeUntil = gameTime;
+                    && takes.test(pole)) {
                 open.addAll(pole.findConnectedPoles(post.getType().getHeight()));
             }
         }

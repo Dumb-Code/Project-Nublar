@@ -53,31 +53,38 @@ class KeyListTest {
     }
 
     @Test
-    void theDriverOfAJeepReadsEightKeys() {
+    void theDriverOfAJeepReadsSevenKeysWhileNothingHoldsTheHook() {
         assertEquals(
                 List.of(
                         KEY + "handbrake [Button 4]",
                         KEY + "horn [Button 5]",
                         KEY + "lights [Button 9]",
-                        KEY + "winch [Button 10]",
                         KEY + "roof [Button 11]",
                         KEY + "seat [Button 6]",
                         KEY + "look_back [Button 7]",
                         WORDS + "get_out [Button 8]"),
-                texts(VehicleKind.JEEP, 0, false));
+                texts(VehicleKind.JEEP, 0, KeyList.Hook.FREE));
     }
 
     @Test
     void withTheHookOnABlockTheDriverReadsWinchOffAndWinchPull() {
-        List<String> lines = texts(VehicleKind.JEEP, 0, true);
+        List<String> lines = texts(VehicleKind.JEEP, 0, KeyList.Hook.ON_BLOCK);
         assertEquals(9, lines.size());
         assertEquals(WORDS + "winch_pull [Button 12]", lines.get(3));
         assertEquals(WORDS + "winch_off [Button 10]", lines.get(4));
         assertEquals(KEY + "roof [Button 11]", lines.get(5));
         assertEquals(
-                texts(VehicleKind.JEEP, 1, false),
-                texts(VehicleKind.JEEP, 1, true),
+                texts(VehicleKind.JEEP, 1, KeyList.Hook.FREE),
+                texts(VehicleKind.JEEP, 1, KeyList.Hook.ON_BLOCK),
                 "a passenger cannot use the winch");
+    }
+
+    @Test
+    void withTheHookOnAVehicleTheDriverReadsHowToTowAndHowToLetGo() {
+        List<String> lines = texts(VehicleKind.JEEP, 0, KeyList.Hook.ON_VEHICLE);
+        assertEquals(9, lines.size());
+        assertEquals(WORDS + "winch_tow", lines.get(3));
+        assertEquals(WORDS + "winch_off [Button 10]", lines.get(4));
     }
 
     @Test
@@ -90,13 +97,13 @@ class KeyListTest {
                         KEY + "seat [Button 6]",
                         KEY + "look_back [Button 7]",
                         WORDS + "get_out [Button 8]"),
-                texts(VehicleKind.TRUCK, 0, false));
+                texts(VehicleKind.TRUCK, 0, KeyList.Hook.FREE));
     }
 
     @Test
     void aPassengerOfAnOpenJeepReadsLightsAndSoftTop() {
         for (int seat = 1; seat <= 3; seat++) {
-            List<String> lines = texts(VehicleKind.JEEP, seat, false);
+            List<String> lines = texts(VehicleKind.JEEP, seat, KeyList.Hook.FREE);
             assertEquals(KEY + "lights [Button 9]", lines.get(0), "seat " + seat);
             assertEquals(KEY + "roof [Button 11]", lines.get(1), "seat " + seat);
         }
@@ -110,10 +117,10 @@ class KeyListTest {
                         KEY + "seat [Button 6]",
                         KEY + "look_back [Button 7]",
                         WORDS + "get_out [Button 8]");
-        List<String> jeep = texts(VehicleKind.JEEP, 1, false);
+        List<String> jeep = texts(VehicleKind.JEEP, 1, KeyList.Hook.FREE);
         assertEquals(5, jeep.size());
         assertEquals(last, jeep.subList(2, 5));
-        List<String> truck = texts(VehicleKind.TRUCK, 1, false);
+        List<String> truck = texts(VehicleKind.TRUCK, 1, KeyList.Hook.FREE);
         assertEquals(4, truck.size());
         assertEquals(last, truck.subList(1, 4));
     }
@@ -121,15 +128,19 @@ class KeyListTest {
     @Test
     void aChangedLightsKeyShowsItsNewName() {
         VehicleKeys.LIGHTS.setKey(button(13));
-        assertEquals(KEY + "lights [Button 13]", texts(VehicleKind.TRUCK, 1, false).getFirst());
+        assertEquals(
+                KEY + "lights [Button 13]",
+                texts(VehicleKind.TRUCK, 1, KeyList.Hook.FREE).getFirst());
         VehicleKeys.LIGHTS.setKey(InputConstants.UNKNOWN);
-        assertEquals(KEY + "lights [Not Bound]", texts(VehicleKind.TRUCK, 1, false).getFirst());
+        assertEquals(
+                KEY + "lights [Not Bound]",
+                texts(VehicleKind.TRUCK, 1, KeyList.Hook.FREE).getFirst());
     }
 
     @Test
     void aChangedHornKeyShowsItsNewName() {
         VehicleKeys.HORN.setKey(button(9));
-        assertEquals(KEY + "horn [Button 9]", texts(VehicleKind.JEEP, 0, false).get(1));
+        assertEquals(KEY + "horn [Button 9]", texts(VehicleKind.JEEP, 0, KeyList.Hook.FREE).get(1));
     }
 
     /** A driver who brakes and goes into reverse stands for six ticks: no list flashes up. */
@@ -198,9 +209,7 @@ class KeyListTest {
         assertEquals(10, VehicleHud.stillTicks(9, 20, 0.0), "it comes into view again");
     }
 
-    private List<String> texts(VehicleKind kind, int seat, boolean hookOnBlock) {
-        return KeyList.lines(kind, seat, hookOnBlock, sneak).stream()
-                .map(Component::getString)
-                .toList();
+    private List<String> texts(VehicleKind kind, int seat, KeyList.Hook hook) {
+        return KeyList.lines(kind, seat, hook, sneak).stream().map(Component::getString).toList();
     }
 }

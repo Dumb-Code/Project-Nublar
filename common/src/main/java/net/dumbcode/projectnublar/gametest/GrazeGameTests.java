@@ -198,6 +198,24 @@ public final class GrazeGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * One plant is one bite and one round of 60 ticks: it does not stand there for a second one.
+     */
+    public static void aMealOfOnePlantEndsWithItsRound(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).fill(MIDDLE.east(), MIDDLE.east(), Blocks.SHORT_GRASS);
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
+        long[] start = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(gallimimus.isEating(), "it does not eat"))
+                .thenExecute(() -> start[0] = helper.getTick())
+                .thenWaitUntil(() -> helper.assertFalse(gallimimus.isEating(), "it still eats"))
+                .thenExecute(() -> {
+                    long ticks = helper.getTick() - start[0];
+                    helper.assertTrue(ticks >= 55 && ticks <= 70, "it ate for " + ticks + " ticks");
+                })
+                .thenSucceed();
+    }
+
     /** It is hungry on a meadow for two minutes, and its diet names no plant. */
     public static void aTyrannosaurusNeverEatsAPlant(GameTestHelper helper) {
         PlacedBlocks blocks = meadow(helper);

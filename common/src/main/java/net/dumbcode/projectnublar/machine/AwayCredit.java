@@ -231,6 +231,14 @@ public final class AwayCredit {
     }
 
     /**
+     * Returns what the running replay does not see of a store. It comes back at the end, so what
+     * the replay puts into the store must leave room for it. Outside a replay it is 0.
+     */
+    public int hiddenAmount(int index) {
+        return index < this.hiddenAmounts.length ? this.hiddenAmounts[index] : 0;
+    }
+
+    /**
      * First keeps what the replay left in each slot as the new baseline. Then takes the shown items
      * off and puts the parked items back.
      *

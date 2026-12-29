@@ -17,11 +17,12 @@ class EggTurnSearchTest {
     private static final int SEEDS = 20;
     private static final int KINDS = ArmSweepTest.FILL_NAMES.size();
 
-    /** The share of the turns that find a new direction, in percent, for a bed of 1 to 5 eggs. */
-    private static final List<Double> MEASURED = List.of(87.7, 79.3, 75.2, 70.1, 62.1);
+    /** The share of the turns that find a new direction, in percent, for a bed of 1 to 9 eggs. */
+    private static final List<Double> MEASURED =
+            List.of(96.7, 93.8, 90.0, 82.5, 77.8, 73.6, 64.2, 54.1, 43.3);
 
     /** The room below the measured share. A guess. */
-    private static final double POINTS = 5;
+    private static final double POINTS = 3;
 
     private static final int MOST_EGGS = MEASURED.size();
 
@@ -34,12 +35,11 @@ class EggTurnSearchTest {
 
     /**
      * Each egg of each bed gets one turn, on beds of the first eggs that a player placed by hand.
-     * The seeds are 0 to 19. Measured on 2026-12-28 with the seeds 0 to 99, which are 600 beds: 1
-     * egg 87.7 %, 2 eggs 79.3 %, 3 eggs 75.2 %, 4 eggs 70.1 %, 5 eggs 62.1 %, 6 eggs 53.8 %, 7 eggs
-     * 45.7 %, 8 eggs 34.6 %, 9 eggs 26.1 %.
+     * The seeds are 0 to 19, and the shares were measured with them. The other eggs have no free
+     * direction beside their neighbours.
      */
     @Test
-    void mostEggsOfABedOfUpToFiveFindANewDirection() {
+    void mostEggsFindANewDirectionUnlessTheBedIsFull() {
         List<Count> counts =
                 IntStream.range(0, KINDS * SEEDS)
                         .parallel()
@@ -113,29 +113,57 @@ class EggTurnSearchTest {
         assertEquals(3, turnOf(from).addWay(way, 3), "a turn in place has no way");
     }
 
-    /** Every try gives the direction that the egg has, so none is another one. */
+    /**
+     * Every random try gives the direction that the egg has, so none is another one. Alone on the
+     * bed the egg still never turns in place, wherever the scan begins.
+     */
     @Test
-    void anEggWithNoFreeDirectionTurnsInPlaceByEachNumberOfQuarterTurns() {
+    void anEggWhoseRandomTriesAllFailTakesADirectionOfTheScan() {
         EggSpot egg = EggSpot.of(16.5F, 0, 80, 0, EggShapes.NORMAL);
-        for (int quarters = 1; quarters <= 3; quarters++) {
-            ArmEvent turn = turn(egg, new EggSpot[0], sameDirection(quarters));
-            assertNull(turn.turnTo());
-            assertEquals(90 * quarters, turn.spinAtEnd());
+        for (int start = 0; start < ArmClearance.SCAN_DIRECTIONS; start++) {
+            double from = (start + 0.5) / ArmClearance.SCAN_DIRECTIONS;
+            ArmEvent turn = turn(egg, new EggSpot[0], sameDirection(1, from));
+            assertNotNull(turn.turnTo(), "the scan from " + start);
+            checkWay(turn, egg, new EggSpot[0]);
         }
     }
 
-    /** One pixel closer, the open claw would cut the other egg when its fingers are level. */
+    /** On a full bed some eggs have no free direction at all. Those turn in place. */
+    @Test
+    void anEggWithNoFreeDirectionTurnsInPlace() {
+        int stuck = 0;
+        for (int seed = 0; seed < SEEDS; seed++) {
+            EggSpot[] bed = ArmSweepTest.handFill(0, seed, 9);
+            for (int egg = 0; egg < bed.length; egg++) {
+                EggSpot[] others = ArmSweepTest.without(bed, egg);
+                ArmEvent turn = turn(bed[egg], others, sameDirection(2, 0));
+                if (turn.turnTo() == null) {
+                    stuck++;
+                    assertNull(turn(bed[egg], others, sameDirection(2, 0.5)).turnTo());
+                    assertEquals(180, turn.spinAtEnd());
+                }
+            }
+        }
+        assertTrue(stuck > 0, "each egg found a direction");
+    }
+
+    /** Half a pixel closer, the open claw would cut the other egg when its fingers are level. */
     @Test
     void anEggWithNoRoomForALevelClawGetsHalfATurn() {
         EggSpot egg = EggSpot.of(16.5F, 0, 80, 0, EggShapes.NORMAL);
-        EggSpot[] clear = {EggSpot.of(16.5F, 5.5F, 80, 0, EggShapes.NORMAL)};
-        EggSpot[] close = {EggSpot.of(16.5F, 4.5F, 80, 0, EggShapes.NORMAL)};
-        assertTrue(ArmClearance.fits(egg, clear, 1));
-        assertTrue(ArmClearance.fits(egg, close, 1));
-        for (int quarters = 1; quarters <= 3; quarters++) {
-            assertEquals(90 * quarters, turn(egg, clear, sameDirection(quarters)).spinAtEnd());
-            assertEquals(180, turn(egg, close, sameDirection(quarters)).spinAtEnd());
-        }
+        EggSpot[] clear = {EggSpot.of(16.5F, 6.5F, 80, 0, EggShapes.NORMAL)};
+        EggSpot[] close = {EggSpot.of(16.5F, 6, 80, 0, EggShapes.NORMAL)};
+        assertEquals(90, quarterTurnToTheSide(egg, clear).spinAtEnd());
+        assertEquals(180, quarterTurnToTheSide(egg, close).spinAtEnd());
+    }
+
+    /** The first random try is 52.5 degrees of pitch and 30 of yaw, and it fits. */
+    private static ArmEvent quarterTurnToTheSide(EggSpot egg, EggSpot[] others) {
+        float[] draws = {0.5F, 0.75F, 0};
+        int[] next = new int[1];
+        ArmEvent turn = turn(egg, others, () -> draws[next[0]++]);
+        assertEquals(EggSpot.of(16.5F, 0, 52.5F, 30, EggShapes.NORMAL), turn.turnTo());
+        return turn;
     }
 
     @Test
@@ -151,13 +179,19 @@ class EggTurnSearchTest {
         assertEquals(draws.length, next[0]);
     }
 
-    /** Draws the pitch of 80 and the yaw of 0 for each try, then a number of quarter turns. */
-    private static DoubleSupplier sameDirection(int quarterTurns) {
+    /**
+     * Draws the pitch of 80 and the yaw of 0 for each try, then a number of quarter turns, then the
+     * start of the scan.
+     */
+    private static DoubleSupplier sameDirection(int quarterTurns, double scanStart) {
         int[] drawn = new int[1];
         return () -> {
             int draw = drawn[0]++;
             if (draw == 2 * ArmClearance.RANDOM_TRIES) {
                 return (quarterTurns - 0.5) / 3;
+            }
+            if (draw > 2 * ArmClearance.RANDOM_TRIES) {
+                return scanStart;
             }
             return draw % 2 == 0 ? 1 : 0.5;
         };

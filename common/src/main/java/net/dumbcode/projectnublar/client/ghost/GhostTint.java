@@ -18,20 +18,20 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.ARGB;
 
 /**
- * The one place of the ghost colours (D1209): a machine part shows blue, a part of the Advanced
- * Generator green, a vehicle part orange, and a part with no room red. Client render thread only.
+ * The one place of the ghost colours (D1209): a machine or its part shows blue, a generator or its
+ * part green, a vehicle part orange, and what has no room red. Client render thread only.
  */
 public final class GhostTint {
-    /** The colour of a lab machine's part. */
+    /** The colour of a lab machine and its parts. */
     public static final int MACHINE_RGB = 0x3399FF;
 
-    /** The colour of a part of the Advanced Generator. */
+    /** The colour of every generator and of the parts of the Advanced Generator. */
     public static final int GENERATOR_RGB = 0x55FF55;
 
     /** The colour of a vehicle's part. */
     public static final int VEHICLE_RGB = 0xFF891C;
 
-    /** The colour of a part that has no room. */
+    /** The colour of a part or a build that has no room. */
     public static final int BLOCKED_RGB = 0xFF5555;
 
     /** The share of the ghost's colour in each texel. */

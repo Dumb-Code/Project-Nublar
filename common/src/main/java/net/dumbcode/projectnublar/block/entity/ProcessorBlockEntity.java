@@ -554,7 +554,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             if (!canFill(slot, fluid)) {
                 return 0;
             }
-            int accepted = Math.max(0, Math.min(amount, tankMb() - waterMb()));
+            int room = tankMb() - waterMb() - hiddenAwayAmount(0);
+            int accepted = Math.max(0, Math.min(amount, room));
             if (!simulate && accepted > 0) {
                 setFluid(slot, Fluids.WATER, waterMb() + accepted);
             }

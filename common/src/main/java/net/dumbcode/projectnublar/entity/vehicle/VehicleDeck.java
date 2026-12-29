@@ -473,7 +473,8 @@ public final class VehicleDeck {
             return;
         }
         boolean wasOn = guest != null && guest.stoodLately(now);
-        if ((!wasOn && isHeldElsewhere(vehicle, animal, way))
+        if (isHeldByBlock(vehicle, animal, way)
+                || (!wasOn && isHeldByAnother(vehicle, animal, way))
                 || !carry(animal, vehicle, way, wasOn)) {
             return;
         }
@@ -491,11 +492,11 @@ public final class VehicleDeck {
     }
 
     /**
-     * Returns whether something else holds an animal that stands on a vehicle and does not ride
-     * along on it yet. A block does, such as the edge of a dock, when only the edge of the animal
-     * is over the vehicle. And of two vehicles under one animal the first one keeps it.
+     * Returns whether a block holds an animal that stands on a vehicle, such as the edge of a dock,
+     * because only the edge of the animal is over the vehicle. It counts also for one that has just
+     * walked off the vehicle.
      */
-    private static boolean isHeldElsewhere(VehicleEntity vehicle, Animal animal, Way way) {
+    private static boolean isHeldByBlock(VehicleEntity vehicle, Animal animal, Way way) {
         if (heightBefore(animal, vehicle, way, STANDS_WITHIN_BLOCKS) > STANDS_WITHIN_BLOCKS) {
             // It does not stand on this one either.
             return false;
@@ -510,13 +511,27 @@ public final class VehicleDeck {
                         0.0,
                         (float) from.yawDegrees(),
                         STANDS_WITHIN_BLOCKS);
+        return middle > STANDS_WITHIN_BLOCKS
+                && !animal.level().noBlockCollision(animal, underTheFeetOf(animal));
+    }
+
+    private static AABB underTheFeetOf(Animal animal) {
         AABB box = animal.getBoundingBox();
-        AABB feet = box.expandTowards(0.0, -STANDS_WITHIN_BLOCKS, 0.0).setMaxY(box.minY);
-        if (middle > STANDS_WITHIN_BLOCKS && !animal.level().noBlockCollision(animal, feet)) {
-            return true;
+        return box.expandTowards(0.0, -STANDS_WITHIN_BLOCKS, 0.0).setMaxY(box.minY);
+    }
+
+    /**
+     * Returns whether an animal that does not ride along on a vehicle yet rides on another one that
+     * is under it too: the first one keeps it.
+     */
+    private static boolean isHeldByAnother(VehicleEntity vehicle, Animal animal, Way way) {
+        if (heightBefore(animal, vehicle, way, STANDS_WITHIN_BLOCKS) > STANDS_WITHIN_BLOCKS) {
+            // It does not stand on this one either.
+            return false;
         }
         for (VehicleSectionEntity section :
-                animal.level().getEntitiesOfClass(VehicleSectionEntity.class, feet)) {
+                animal.level()
+                        .getEntitiesOfClass(VehicleSectionEntity.class, underTheFeetOf(animal))) {
             VehicleEntity other = section.parent();
             Guest guest = other == null ? null : other.deck.guest(animal.getId());
             if (other != vehicle && guest != null && guest.isTold) {

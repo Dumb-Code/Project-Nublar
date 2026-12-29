@@ -652,6 +652,21 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /** The prey joins the group of its hunter in the middle of the hunt. */
+    public static void aStarvingTyrannosaurusLeavesPreyThatJoinsItsGroup(GameTestHelper helper) {
+        removeLeftovers(helper);
+        Dinosaur prey =
+                GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
+        Dinosaur hunter = spawnHunter(helper, HUNTER_POS);
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stand(hunter, STARVING))
+                .thenWaitUntil(() -> assertHunts(helper, hunter, prey))
+                .thenExecute(() -> formPack(helper, List.of(hunter, prey)))
+                .thenExecuteAfter(DROP_TICKS, () -> assertStarvesInPeace(helper, hunter))
+                .thenExecuteFor(WATCH_TICKS, () -> assertStarvesInPeace(helper, hunter))
+                .thenSucceed();
+    }
+
     // Prey behind a fence, and a player that the hunter trusts.
 
     /** It sees the cow between the wires. With one wire gone it hunts the cow. */

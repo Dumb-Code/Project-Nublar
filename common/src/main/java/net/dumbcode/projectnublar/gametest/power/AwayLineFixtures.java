@@ -712,7 +712,23 @@ public final class AwayLineFixtures {
          * @return the base blocks of the two posts
          */
         List<BlockPos> addFence(int east) {
-            BlockPos atRun = this.generator.east(east).north();
+            return addFenceAt(this.generator.east(east).north());
+        }
+
+        /**
+         * As {@link #addFence}, but the first post takes the place of the conduit. It cuts the run
+         * in two, and stands between the cable of the generator and one that has none.
+         */
+        List<BlockPos> cutRunWithFence(int east) {
+            return addFenceAt(this.generator.east(east));
+        }
+
+        /** As {@link #addFence}, in the last part of a lab that has no consumer there. */
+        List<BlockPos> addFarFence() {
+            return addFenceAt(lastConduit().north());
+        }
+
+        private List<BlockPos> addFenceAt(BlockPos atRun) {
             List<BlockPos> posts = List.of(atRun, atRun.north(6));
             FenceGameTests.placeFence(this.helper, atRun, posts.getLast());
             this.added.addAll(posts);

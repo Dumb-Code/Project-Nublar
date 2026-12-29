@@ -252,10 +252,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Returns {@code NO_INPUT} while a sample waits for a drive or synthesis is switched on
      * with an input missing. Returns {@code OUTPUT_FULL} while a sequencing run holds at its
      * end for room in the leftover slot, or synthesis is switched on with an item in its output
-     * slot.
+     * slot. It also works out why synthesis cannot start or waits ({@link
+     * SynthesisTask#updateBlock}), for the Synthesis tab.
      */
     @Override
     protected int findIssues() {
+        this.synthesis.updateBlock();
         boolean hasDrive =
                 getItem(SequencerMachine.SLOT_STORAGE).getItem() instanceof DiskStorageItem;
         boolean hasSample = SequencerMachine.isSample(getItem(SequencerMachine.SLOT_DNA_INPUT));
@@ -315,16 +317,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Takes the ingredients in on a finished machine, as the Processor takes its water bucket, then
-     * works out why synthesis cannot start or waits ({@link SynthesisTask#updateBlock}). The tiers
-     * are new here, so a tank that went in or out counts at once.
+     * Takes the ingredients in on a finished machine, as the Processor takes its water bucket. The
+     * tiers are new here, so a tank that went in or out counts at once.
      */
     @Override
     protected void prepareInputs() {
         if (isAssembled()) {
             this.synthesis.takeIngredients();
         }
-        this.synthesis.updateBlock();
     }
 
     /** Returns the Edit tab's data: the species and genes of the next synthesis. */
@@ -926,6 +926,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     @Override
     protected void setAwayAmount(int index, int amount) {
         this.synthesis.setStore(index, amount);
+    }
+
+    /** Returns the water in mB that a running replay does not see ({@link #hiddenAwayAmount}). */
+    int hiddenWaterMb() {
+        return hiddenAwayAmount(0);
     }
 
     /** Adds the Edit data and the synthesis switch for the screen. */

@@ -206,15 +206,16 @@ public final class ArmClearance {
     }
 
     /**
-     * Returns a turn with the end that random draws give it: a new direction of the egg, or the old
-     * one when no try fits, and one, two or three quarter turns about its long axis. After an odd
-     * number of them the fingers open level. Where that has no room, the egg gets half a turn.
+     * Returns a turn with the end that random draws give it: a new direction of the egg, and one,
+     * two or three quarter turns about its long axis. When no random try fits, the egg gets a
+     * direction of the fixed scan, and only when none of those fits it turns in place. After an odd
+     * number of quarter turns the fingers open level. Where that has no room, it gets half a turn.
      *
      * @param turn the turn of the egg
      * @param egg where the egg lies
      * @param others the other eggs of the bed
      * @param draws gives random numbers from 0 to 1: one for the pitch and one for the yaw of each
-     *     try, then one for the quarter turns
+     *     try, then one for the quarter turns, then one for the start of the scan if it is needed
      */
     public static ArmEvent withDrawnEnd(
             ArmEvent turn, EggSpot egg, EggSpot[] others, int count, DoubleSupplier draws) {
@@ -226,11 +227,32 @@ public final class ArmClearance {
             next = work.turnFits(egg, tried, others, count) ? tried : null;
         }
         int quarterTurns = 1 + (int) (3 * draws.getAsDouble());
+        if (next == null) {
+            next = scanForTurn(work, egg, others, count, draws.getAsDouble());
+        }
         work.asked.set(next == null ? egg : next);
         if (quarterTurns != HALF_TURN && !work.canOpenLevel(others, count)) {
             quarterTurns = HALF_TURN;
         }
         return turn.endingAt(next, quarterTurns);
+    }
+
+    /**
+     * Returns the first direction of the scan to which the arm can turn an egg, or null for none.
+     *
+     * @param start where the scan begins, 0 to 1: else each egg would come to the steepest pitch
+     */
+    private static @Nullable EggSpot scanForTurn(
+            WorkSpace work, EggSpot egg, EggSpot[] others, int count, double start) {
+        int first = (int) (start * SCAN_DIRECTIONS);
+        for (int i = 0; i < SCAN_DIRECTIONS; i++) {
+            int index = (first + i) % SCAN_DIRECTIONS;
+            EggSpot tried = scanSpot(egg.x(), egg.z(), egg.shape(), index);
+            if (work.turnFits(egg, tried, others, count)) {
+                return tried;
+            }
+        }
+        return null;
     }
 
     private static EggSpot drawDirection(EggSpot egg, DoubleSupplier draws) {
