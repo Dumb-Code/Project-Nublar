@@ -200,3 +200,6 @@ Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reor
 - Open question to the lead (W16): an animal under a roof that is too low for it (somebody built it over the animal) may walk into an open yard that has low roofs on all sides, and then stays there. Rare; the search would need one more rule. Not built.
 - For P1: a one-cell hole in a hazard patch with bushes on all eight sides can hold a body.
 - W17, second half: started on the joined state. First bundled server run of the joined state (1,223 dinosaur tests, Fabric) running.
+
+- 04:06 UTC: first complete server run of the joined state: 1,158 of 1,224 pass on Fabric. The 66: water (since fixed, 19 of 21 on both loaders), food (W17, second half), leaves and sprint and standing turns (a builder at work), gates (W11), dead ends (W13), orders (W12).
+- A3's fixes joined: a walk ends in the third standing tick. W10 handed back (1,171 of 1,192 in its own state); its open tests of Steps 2, 4 and 5 are being written; its review runs. W11 started.
