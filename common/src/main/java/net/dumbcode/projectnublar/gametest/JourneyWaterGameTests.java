@@ -633,7 +633,10 @@ public final class JourneyWaterGameTests {
                     double inland = gatherX[0] - (RIVER_LAST + 1);
                     helper.assertTrue(
                             inland >= 8 && inland < 14,
-                            "the leader waited " + inland + " blocks from the river, now at " + place(helper, pack.leader()));
+                            "the leader waited "
+                                    + inland
+                                    + " blocks from the river, now at "
+                                    + place(helper, pack.leader()));
                     pack.followers().forEach(animal -> assertIsAcross(helper, animal));
                 })
                 .thenWaitUntil(() -> pack.assertPhase(Phase.NONE))

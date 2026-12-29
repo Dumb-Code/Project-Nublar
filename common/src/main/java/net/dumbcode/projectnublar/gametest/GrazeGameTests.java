@@ -214,8 +214,8 @@ public final class GrazeGameTests {
         blocks.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(gallimimus.isEating(), "it does not eat"))
                 .thenExecute(() -> start[0] = helper.getTick())
-                .thenWaitUntil(() ->
-                        helper.assertTrue(countPlants(helper) < before, "it took no bite"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(countPlants(helper) < before, "it took no bite"))
                 .thenExecute(() -> blocks.fill(first, last, Blocks.AIR))
                 .thenWaitUntil(() -> helper.assertFalse(gallimimus.isEating(), "it still eats"))
                 .thenExecute(() -> {
