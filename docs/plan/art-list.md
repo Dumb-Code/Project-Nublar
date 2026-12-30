@@ -1573,42 +1573,42 @@ Clip file: MOD/geckolib/animations/entity/parasaurolophus.animation.json, 34 cli
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Limp | Low-health walk. It replaces the walk below 30 % health, a config value | Missing | F2.10 | None. Each species needs a new limp clip |
-| Startled | Reaction before running | Missing | F2.10 | None |
-| Guard nest | Adult guards nest and young | Missing | F2.10 | None |
-| Hatch | Young comes out of the egg | Missing | F2.10 | None |
-| Jump | Jump gene | Missing | F2.10 | None |
-| Scratch (extra) | Idle variety. Wanted for every species | Missing | F2.10 | None |
-| Walk on four legs | Moving | To check in game | F2.10 | `move.walk` |
-| Walk on two legs | 1 in 4 calm walks | To check in game | F2.10 | `move.walk_upright` |
-| Run on two legs | Flee | To check in game | F2.10 | `run` |
-| Stand up from four legs | Change from four legs to two | To check in game | F2.10 | `quadruped_to_stand` |
-| Drop to four legs | Change from two legs to four | To check in game | F2.10 | `drop_to_quadruped` |
-| Idle on four legs | Standing idle | To check in game | F2.10 | `misc.idle` |
-| Idle on two legs | It looks around on two legs | To check in game | F2.10 | `stood_idle` |
-| Eat low plants | Hunger | To check in game | F2.10 | `eat1`, `eat_loop` |
-| Eat high leaves | It stands up on two legs to reach them | To check in game | F2.10 | `eat_tall` |
-| Drink | Thirst | To check in game | F2.10 | `drink` |
-| Rest (lie down) | Rest need | To check in game | F2.10 | `rest` |
-| Rest idle | Lying idle | To check in game | F2.10 | `restidle` |
-| Sleep | Sleep need | To check in game | F2.10 | `sleep_down` |
-| Get up | Stand after rest | To check in game | F2.10 | `getup` |
-| Swim | Water | To check in game | F2.10 | `swim` |
-| Attack (two clips) | Cornered defence | To check in game | F2.10 | `attack1`, `attack2` |
-| Death | Death | To check in game | F2.10 | `dead` |
-| Flinch | Hit reaction | To check in game | F2.10 | `flinch` |
-| Call | Herd call | To check in game | F2.10 | `call` |
-| Call 2 | Second call | To check in game | F2.10 | `call_2`. No use yet |
-| Speak (extra) | Short vocal | To check in game | F2.10 | `speak` |
-| Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn` |
-| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze` |
-| Sniff air | Detection | To check in game | F2.10 | `sniffair` |
-| Sniff ground | Detection and idle | To check in game | F2.10 | `sniffground`. The file also has an old one, `sniffground_old` |
-| Look left and right | Detection | To check in game | F2.10 | `lookleft`, `lookright` |
-| Turn left and right | Head and body in a turn | To check in game | F2.10 | `turn_left`, `turn_right` (one pose each) |
-| Head shake | Idle | To check in game | F2.10 | `shakehead` |
-| Shake body (extra) | Idle variety | To check in game | F2.10 | `shakebody` |
-| Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.10 | Uses an idle clip |
+| Limp | Low-health walk. It replaces the walk below 30 % health, a config value | Missing | F2.12 | None. Each species needs a new limp clip |
+| Startled | Reaction before running | Missing | F2.12 | None |
+| Guard nest | Adult guards nest and young | Missing | F2.12 | None |
+| Hatch | Young comes out of the egg | Missing | F2.12 | None |
+| Jump | Jump gene | Missing | F2.12 | None |
+| Scratch (extra) | Idle variety. Wanted for every species | Missing | F2.12 | None |
+| Walk on four legs | Moving | To check in game | F2.12 | `move.walk` |
+| Walk on two legs | 1 in 4 calm walks | To check in game | F2.12 | `move.walk_upright` |
+| Run on two legs | Flee | To check in game | F2.12 | `run` |
+| Stand up from four legs | Change from four legs to two | To check in game | F2.12 | `quadruped_to_stand` |
+| Drop to four legs | Change from two legs to four | To check in game | F2.12 | `drop_to_quadruped` |
+| Idle on four legs | Standing idle | To check in game | F2.12 | `misc.idle` |
+| Idle on two legs | It looks around on two legs | To check in game | F2.12 | `stood_idle` |
+| Eat low plants | Hunger | To check in game | F2.12 | `eat1`, `eat_loop` |
+| Eat high leaves | It stands up on two legs to reach them | To check in game | F2.12 | `eat_tall` |
+| Drink | Thirst | To check in game | F2.12 | `drink` |
+| Rest (lie down) | Rest need | To check in game | F2.12 | `rest` |
+| Rest idle | Lying idle | To check in game | F2.12 | `restidle` |
+| Sleep | Sleep need | To check in game | F2.12 | `sleep_down` |
+| Get up | Stand after rest | To check in game | F2.12 | `getup` |
+| Swim | Water | To check in game | F2.12 | `swim` |
+| Attack (two clips) | Cornered defence | To check in game | F2.12 | `attack1`, `attack2` |
+| Death | Death | To check in game | F2.12 | `dead` |
+| Flinch | Hit reaction | To check in game | F2.12 | `flinch` |
+| Call | Herd call | To check in game | F2.12 | `call` |
+| Call 2 | Second call | To check in game | F2.12 | `call_2`. No use yet |
+| Speak (extra) | Short vocal | To check in game | F2.12 | `speak` |
+| Yawn | Yawn effect needs the motion | To check in game | F2.12 | `yawn` |
+| Sneeze | Sneeze effect needs the motion | To check in game | F2.12 | `sneeze` |
+| Sniff air | Detection | To check in game | F2.12 | `sniffair` |
+| Sniff ground | Detection and idle | To check in game | F2.12 | `sniffground`. The file also has an old one, `sniffground_old` |
+| Look left and right | Detection | To check in game | F2.12 | `lookleft`, `lookright` |
+| Turn left and right | Head and body in a turn | To check in game | F2.12 | `turn_left`, `turn_right` (one pose each) |
+| Head shake | Idle | To check in game | F2.12 | `shakehead` |
+| Shake body (extra) | Idle variety | To check in game | F2.12 | `shakebody` |
+| Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.12 | Uses an idle clip |
 
 ### Sounds
 
