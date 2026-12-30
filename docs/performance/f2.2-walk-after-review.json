@@ -1,0 +1,10622 @@
+{
+ "made_by": "WalkCostGameTests, Fabric server, 2026-12-30, one run",
+ "code": "764fdd07e, after the fixes of the review of F2.2",
+ "machine": "the development PC, 12 threads: compare the times with no run of the cloud container; the counts of walks do not depend on the machine",
+ "cost_runs": [
+  [
+   {
+    "scene": "five_species",
+    "ticks": 2400,
+    "tick_ms_mean": 23.985,
+    "tick_ms_median": 23.173,
+    "tick_ms_p95": 33.552,
+    "tick_ms_max": 137.473,
+    "ticks_over_50_ms": 9,
+    "waits": 686,
+    "wait_median": 0,
+    "wait_p95": 16,
+    "wait_max": 24
+   },
+   {
+    "scene": "five_species",
+    "species": "tyrannosaurus_rex",
+    "issued": 140,
+    "arrived": 30,
+    "refused": 27,
+    "expired": 63,
+    "active": 20,
+    "then_arrived": 4,
+    "then_refused": 2,
+    "then_expired": 14
+   },
+   {
+    "scene": "five_species",
+    "species": "triceratops",
+    "issued": 109,
+    "arrived": 17,
+    "refused": 27,
+    "expired": 45,
+    "active": 20,
+    "then_arrived": 3,
+    "then_refused": 3,
+    "then_expired": 14
+   },
+   {
+    "scene": "five_species",
+    "species": "brachiosaurus",
+    "issued": 109,
+    "arrived": 8,
+    "refused": 36,
+    "expired": 45,
+    "active": 20,
+    "then_arrived": 3,
+    "then_refused": 3,
+    "then_expired": 14
+   },
+   {
+    "scene": "five_species",
+    "species": "velociraptor",
+    "issued": 174,
+    "arrived": 109,
+    "refused": 20,
+    "expired": 25,
+    "active": 20,
+    "then_arrived": 10,
+    "then_refused": 4,
+    "then_expired": 6
+   },
+   {
+    "scene": "five_species",
+    "species": "dilophosaurus",
+    "issued": 154,
+    "arrived": 70,
+    "refused": 18,
+    "expired": 46,
+    "active": 20,
+    "then_arrived": 7,
+    "then_refused": 5,
+    "then_expired": 8
+   },
+   {
+    "scene": "five_species",
+    "walks": 196248,
+    "walk_us_mean": 211.8,
+    "walk_share_of_tick": 0.722
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "walk_us_of_all",
+    "mean": 17322.05,
+    "median": 16776,
+    "p95": 24746,
+    "max": 41802
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "interval_tests",
+    "mean": 1146.41,
+    "median": 1138,
+    "p95": 1553,
+    "max": 2126
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "interval_tests_of_one",
+    "mean": 64.0,
+    "median": 64,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "played_ticks",
+    "mean": 35561.97,
+    "median": 34395,
+    "p95": 54009,
+    "max": 99457
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "box_tests",
+    "mean": 2850.36,
+    "median": 2841,
+    "p95": 3820,
+    "max": 5121
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 91.46,
+    "median": 91,
+    "p95": 112,
+    "max": 143
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "entity_searches_of_others",
+    "mean": 27.93,
+    "median": 24,
+    "p95": 62,
+    "max": 280
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "path_searches",
+    "mean": 1.28,
+    "median": 1,
+    "p95": 4,
+    "max": 4
+   },
+   {
+    "scene": "five_species",
+    "refused_requests": 1378
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "tyrannosaurus_rex",
+    "looks": 4272,
+    "ticks_mean": 2.96,
+    "ticks_median": 2,
+    "ticks_p95": 9,
+    "ticks_max": 70,
+    "intervals_mean": 115.5,
+    "intervals_max": 4409,
+    "boxes_mean": 278.1,
+    "boxes_max": 7673,
+    "longest_intervals": 4409,
+    "longest_boxes": 7673
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "dilophosaurus",
+    "looks": 3917,
+    "ticks_mean": 3.1,
+    "ticks_median": 2,
+    "ticks_p95": 10,
+    "ticks_max": 61,
+    "intervals_mean": 145.7,
+    "intervals_max": 3858,
+    "boxes_mean": 297.9,
+    "boxes_max": 8475,
+    "longest_intervals": 3858,
+    "longest_boxes": 8475
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "triceratops",
+    "looks": 4528,
+    "ticks_mean": 3.05,
+    "ticks_median": 2,
+    "ticks_p95": 10,
+    "ticks_max": 46,
+    "intervals_mean": 107.0,
+    "intervals_max": 2777,
+    "boxes_mean": 261.3,
+    "boxes_max": 4428,
+    "longest_intervals": 2573,
+    "longest_boxes": 4350
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "velociraptor",
+    "looks": 3187,
+    "ticks_mean": 3.75,
+    "ticks_median": 2,
+    "ticks_p95": 12,
+    "ticks_max": 76,
+    "intervals_mean": 188.3,
+    "intervals_max": 4849,
+    "boxes_mean": 402.1,
+    "boxes_max": 8493,
+    "longest_intervals": 4849,
+    "longest_boxes": 5343
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "brachiosaurus",
+    "looks": 4967,
+    "ticks_mean": 3.01,
+    "ticks_median": 1,
+    "ticks_p95": 11,
+    "ticks_max": 55,
+    "intervals_mean": 87.5,
+    "intervals_max": 2336,
+    "boxes_mean": 229.8,
+    "boxes_max": 6228,
+    "longest_intervals": 2298,
+    "longest_boxes": 6228
+   },
+   {
+    "scene": "five_species",
+    "animal": 0,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 1,
+    "species": "triceratops",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      478
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      295
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      354
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      561
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      314
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      543
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 2,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 3,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      441
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      228
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      288
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      209
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      228
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      311
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      455
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      212
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      340
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 4,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      326
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      311
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      145
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 5,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      495
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      225
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      329
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      294
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      228
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 6,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      547
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 7,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      274
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      389
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      617
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      566
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 8,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      103
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      204
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      261
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      215
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      157
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      308
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      234
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      352
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 9,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      244
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      230
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      371
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      232
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 10,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      366
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      276
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      596
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 11,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      215
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      387
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      197
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      267
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      221
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 12,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      197
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      478
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      330
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 13,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 14,
+    "species": "triceratops",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      292
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      166
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      447
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 15,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      239
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      680
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 16,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      250
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      224
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 17,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      487
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 18,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      400
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      321
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      51
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      105
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      173
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      44
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      258
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 19,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      372
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 20,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      382
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      471
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      334
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      487
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 21,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      445
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      229
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      271
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 22,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 23,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      656
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 24,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      283
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      358
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      220
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      494
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      215
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      299
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 25,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      405
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      203
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      208
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      294
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      210
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      217
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      487
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 26,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 27,
+    "species": "triceratops",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      614
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 28,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 29,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      329
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      364
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      107
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      117
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      215
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      149
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      214
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      142
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      411
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      196
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 30,
+    "species": "triceratops",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      301
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      162
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      447
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      493
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 31,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      502
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      501
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      149
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      702
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 32,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      471
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      356
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      249
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      227
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      408
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      381
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 33,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      403
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      199
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      283
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      152
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      363
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      149
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 34,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      272
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      412
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      389
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 35,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      409
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      526
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 36,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      496
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      630
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 37,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      415
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      476
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      332
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      261
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 38,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      248
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      306
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      224
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      487
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 39,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      337
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      470
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 40,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      287
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      403
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      322
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      231
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      210
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 41,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      282
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      210
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      249
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      101
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      424
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      279
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 42,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      3
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 43,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      490
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 44,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      472
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 45,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      212
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      216
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      219
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      280
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      232
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      271
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      227
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 46,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      220
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      306
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      248
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      238
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      443
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 47,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      426
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 48,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      639
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      376
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 49,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      380
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 50,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      275
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      197
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      383
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      400
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      294
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 51,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      342
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      570
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 52,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      592
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 53,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      494
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      497
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      93
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      351
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 54,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      449
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      326
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      223
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      429
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      390
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      242
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 55,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      430
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      257
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      434
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      332
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 56,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      645
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      47
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      368
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 57,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      664
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 58,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      113
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      315
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      259
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 59,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      274
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      385
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      189
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      344
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 60,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      624
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 61,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      216
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      341
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      230
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      220
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      271
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      222
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      273
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 62,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      382
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      200
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 63,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      492
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 64,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      269
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      669
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 65,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      290
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 66,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      288
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      236
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      210
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      211
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 67,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      150
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      384
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      208
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      278
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      208
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 68,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      306
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      81
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      475
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 69,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      234
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      247
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 70,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      416
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      368
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      415
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      479
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 71,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      255
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      456
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      349
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 72,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      498
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      343
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      501
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 73,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      2
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      701
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      549
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 74,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      252
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      261
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      290
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      449
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      485
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      298
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      347
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      218
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 75,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      321
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      362
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      203
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      305
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      487
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 76,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      429
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 77,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      539
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      145
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      370
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 78,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      611
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      454
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 79,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      301
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      171
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 80,
+    "species": "triceratops",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      518
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      410
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      380
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      110
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 81,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      519
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      454
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 82,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      286
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      356
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      126
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      275
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      114
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      286
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      114
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      265
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      114
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 83,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      364
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      310
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      467
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      187
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      286
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      123
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      240
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      130
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      223
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      272
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 84,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      321
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      232
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 85,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      214
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      354
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      222
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 86,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      2
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      228
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      708
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 87,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      146
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      294
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      155
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 88,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      144
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      289
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      192
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      344
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 89,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      302
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      27
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      58
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      350
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 90,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      256
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      148
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      239
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      120
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      116
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      114
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      314
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      110
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      359
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 91,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      325
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      110
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      334
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      344
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      253
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      113
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      337
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      182
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 92,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      187
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      470
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      255
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 93,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      672
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      596
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      433
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      672
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 94,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      708
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      276
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      630
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 95,
+    "species": "velociraptor",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      222
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      114
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      383
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      101
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      336
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      493
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      343
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      339
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 96,
+    "species": "dilophosaurus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      288
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      294
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      306
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      487
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      256
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      487
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 97,
+    "species": "tyrannosaurus_rex",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      4
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      500
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      350
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      500
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 98,
+    "species": "triceratops",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      239
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      367
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "five_species",
+    "animal": 99,
+    "species": "brachiosaurus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      447
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      261
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      454
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      434
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      454
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "ticks": 2400,
+    "tick_ms_mean": 13.463,
+    "tick_ms_median": 13.358,
+    "tick_ms_p95": 18.561,
+    "tick_ms_max": 29.138,
+    "ticks_over_50_ms": 0,
+    "waits": 1030,
+    "wait_median": 0,
+    "wait_p95": 12,
+    "wait_max": 24
+   },
+   {
+    "scene": "gallimimus",
+    "species": "gallimimus",
+    "issued": 1030,
+    "arrived": 724,
+    "refused": 80,
+    "expired": 127,
+    "active": 99,
+    "then_arrived": 52,
+    "then_refused": 26,
+    "then_expired": 21
+   },
+   {
+    "scene": "gallimimus",
+    "walks": 216137,
+    "walk_us_mean": 113.1,
+    "walk_share_of_tick": 0.757
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "walk_us_of_all",
+    "mean": 10186.6,
+    "median": 10147,
+    "p95": 14105,
+    "max": 21888
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "interval_tests",
+    "mean": 1335.5,
+    "median": 1360,
+    "p95": 1806,
+    "max": 2509
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "interval_tests_of_one",
+    "mean": 64.0,
+    "median": 64,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "played_ticks",
+    "mean": 12721.5,
+    "median": 12416,
+    "p95": 19587,
+    "max": 65551
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "box_tests",
+    "mean": 3008.83,
+    "median": 3056,
+    "p95": 4021,
+    "max": 4894
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 111.15,
+    "median": 111,
+    "p95": 125,
+    "max": 139
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "entity_searches_of_others",
+    "mean": 16.39,
+    "median": 13,
+    "p95": 23,
+    "max": 190
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "path_searches",
+    "mean": 1.27,
+    "median": 1,
+    "p95": 4,
+    "max": 4
+   },
+   {
+    "scene": "gallimimus",
+    "refused_requests": 1144
+   },
+   {
+    "scene": "gallimimus",
+    "looks_of": "gallimimus",
+    "looks": 19144,
+    "ticks_mean": 3.16,
+    "ticks_median": 2,
+    "ticks_p95": 10,
+    "ticks_max": 79,
+    "intervals_mean": 153.4,
+    "intervals_max": 5047,
+    "boxes_mean": 309.1,
+    "boxes_max": 11111,
+    "longest_intervals": 5047,
+    "longest_boxes": 8467
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 0,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      159
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      185
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      431
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      178
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      173
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      99
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      322
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 1,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      294
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      313
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      230
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      273
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      229
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 2,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      368
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      333
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      203
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      381
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      308
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      322
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      231
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 3,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      246
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      207
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      217
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      197
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      217
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 4,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      208
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      288
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      413
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      199
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 5,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      173
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      222
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      254
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      206
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      121
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      360
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 6,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      231
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      161
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      168
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      223
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      248
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      168
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      231
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      191
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 7,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      363
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      329
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      163
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      242
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      173
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 8,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      85
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      312
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      87
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      141
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      144
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      130
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      141
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      276
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 9,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      275
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      364
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      313
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      222
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      123
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 10,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      161
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      246
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      320
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      204
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      209
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      304
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      351
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 11,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      242
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      277
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      183
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      168
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      333
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      433
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 12,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      291
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      361
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      189
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      199
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      168
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      292
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      321
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 13,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      235
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      255
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      395
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      189
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      292
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      325
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 14,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      162
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      223
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      425
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      271
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 15,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      219
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      366
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      359
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      382
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      319
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 16,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      292
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      187
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      384
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      159
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      354
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      255
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      252
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      343
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      179
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 17,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      236
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      416
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      375
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      194
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 18,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      83
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      173
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      189
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      188
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      298
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      208
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 19,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      104
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      181
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      229
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      308
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 20,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      164
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      310
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      191
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      361
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      210
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 21,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      344
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      367
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      238
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      229
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      217
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 22,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      372
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      398
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      245
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      173
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      171
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 23,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      233
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      189
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      281
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      309
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      207
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      200
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      299
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      165
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 24,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      229
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      217
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      220
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 25,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      210
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      403
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      199
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      288
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      181
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 26,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      345
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      163
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      95
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      260
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      286
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      309
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 27,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      221
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      294
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      296
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      337
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 28,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      88
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      409
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      147
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      364
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      199
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 29,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      140
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      180
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      126
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      252
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 30,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      225
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      103
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      270
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      231
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      237
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 31,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      101
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      178
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      361
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      265
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      292
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 32,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      296
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      284
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      426
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      320
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      232
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      272
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      171
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 33,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      240
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      214
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      361
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      261
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      328
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 34,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      185
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      198
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      267
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      257
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      340
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      205
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 35,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      188
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      164
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      400
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      334
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      164
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      385
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 36,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      297
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      185
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      361
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      312
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      309
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      247
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      224
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 37,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      241
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      311
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      358
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      340
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      251
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      381
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 38,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      88
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      142
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      333
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      95
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      183
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      262
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      209
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 39,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      204
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      260
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      200
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      295
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      292
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      158
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      188
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      172
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 40,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      191
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      178
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      259
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      408
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      228
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      203
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      298
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      254
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 41,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      173
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      272
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      268
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      236
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      168
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      336
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 42,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      349
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      330
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      363
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      244
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      256
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      220
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 43,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      238
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      337
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      185
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      331
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      229
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      172
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 44,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      332
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      95
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      348
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      423
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 45,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      274
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      290
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      246
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      197
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      250
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      244
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      310
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      203
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 46,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      350
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      236
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      223
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      242
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      388
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 47,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      239
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      270
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      273
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      237
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      332
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 48,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      93
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      212
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      120
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      359
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      143
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      378
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      311
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 49,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      286
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      82
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      178
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      305
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      298
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      232
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      196
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 50,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      247
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      331
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      200
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      272
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      272
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      331
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 51,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      153
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      197
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      195
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      330
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      247
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 52,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      301
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      185
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      295
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      392
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      319
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      189
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      247
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      321
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 53,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      245
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      209
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      247
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      377
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      267
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      265
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 54,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      247
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      200
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      217
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      238
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      167
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 55,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      183
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      427
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      407
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      288
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      325
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      229
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      330
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 56,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      302
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      412
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      399
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      145
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      345
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 57,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      246
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      222
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      235
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 58,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      93
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      268
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      308
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      356
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 59,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      270
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      219
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      424
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      193
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      377
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 60,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      239
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      302
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      355
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 61,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      210
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      193
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      407
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      433
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 62,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      354
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      168
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      178
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      1
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      382
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      238
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      302
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      393
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 63,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      257
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      251
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      297
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      309
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      342
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 64,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      239
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      364
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      366
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      309
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      383
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      161
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 65,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      267
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      423
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      290
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      224
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      296
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      176
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 66,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      355
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      100
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      238
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      269
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      362
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      180
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 67,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      244
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      264
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      222
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      207
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      343
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      284
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 68,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      98
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      301
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      207
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      376
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      126
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      248
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      83
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      125
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      233
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 69,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      228
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      211
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      264
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      154
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      268
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      115
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      193
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      203
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 70,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      176
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      359
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      259
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      189
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      224
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      232
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      283
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 71,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      245
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      203
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      381
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      328
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      341
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      331
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      230
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 72,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      306
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      354
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      398
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      185
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      202
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      181
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 73,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      250
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      234
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      313
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      337
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      345
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      331
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      255
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 74,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      429
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 75,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      175
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      180
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      384
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      346
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      276
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      326
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      280
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      188
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      339
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 76,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      307
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      218
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      214
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      172
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      222
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      416
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 77,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      251
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      93
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      335
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      230
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      206
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      281
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      370
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 78,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      98
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      211
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      204
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      260
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      191
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      408
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      244
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      283
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 79,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      214
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      174
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      269
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      212
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      173
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      195
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      195
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      213
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      209
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      198
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      171
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 80,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      118
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      123
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      299
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      79
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      0
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      293
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      354
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      80
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      348
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 81,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      181
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      140
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      397
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      170
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      289
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      271
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      94
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 82,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "REFUSED",
+      "REFUSED",
+      291
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      79
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      155
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      300
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      87
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      429
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      148
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      267
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      125
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      344
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 83,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      248
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      99
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      277
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      297
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      137
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      321
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      166
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      203
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      332
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      191
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 84,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      180
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      118
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      274
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      125
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      104
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      169
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      95
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      294
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      256
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      195
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 85,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      141
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      184
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      104
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      289
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      245
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      361
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      99
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      370
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      85
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      303
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      313
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 86,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      360
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      115
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      323
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      150
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      230
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      120
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      214
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      135
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      139
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 87,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      249
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      123
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      190
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      92
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      231
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      431
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      89
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      167
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      116
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      147
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      249
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 88,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      103
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      178
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      96
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      148
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      96
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      194
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      97
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      229
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      109
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 89,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      109
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      317
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      50
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      140
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      189
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      79
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      295
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 90,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      181
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      101
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      337
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      81
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      177
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      98
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      196
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      106
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      206
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      101
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      216
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      125
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      261
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 91,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      179
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      152
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      317
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      252
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      85
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      250
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      235
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      185
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      168
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 92,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      311
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      85
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      107
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      108
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      171
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      436
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 93,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      255
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      147
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      98
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      147
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      257
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 94,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      101
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      220
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      106
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      339
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      80
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      133
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      216
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 95,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      180
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      153
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      205
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      112
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      315
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      98
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      164
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      96
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      191
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      95
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      165
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      156
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 96,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      312
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      87
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      186
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      243
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      182
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      241
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      130
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      377
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      113
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      163
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      100
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 97,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      256
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      99
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      391
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      183
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      221
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      358
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      96
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      436
+     ],
+     [
+      "ACTIVE",
+      "EXPIRED",
+      318
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 98,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      103
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      115
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      180
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      169
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      226
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      99
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      115
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      108
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "ACTIVE",
+      "REFUSED",
+      107
+     ]
+    ]
+   },
+   {
+    "scene": "gallimimus",
+    "animal": 99,
+    "species": "gallimimus",
+    "orders": [
+     [
+      "ARRIVED",
+      "ARRIVED",
+      219
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      97
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      245
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      95
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      201
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      128
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      94
+     ],
+     [
+      "EXPIRED",
+      "EXPIRED",
+      318
+     ],
+     [
+      "REFUSED",
+      "REFUSED",
+      160
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      128
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      149
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      191
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      127
+     ],
+     [
+      "ARRIVED",
+      "ARRIVED",
+      106
+     ],
+     [
+      "ACTIVE",
+      "ARRIVED",
+      93
+     ]
+    ]
+   },
+   {
+    "scene": "paddock_50",
+    "ticks": 2400,
+    "tick_ms_mean": 1.427,
+    "tick_ms_median": 1.225,
+    "tick_ms_p95": 2.458,
+    "tick_ms_max": 6.846,
+    "ticks_over_50_ms": 0,
+    "walking_share": 0.138
+   },
+   {
+    "scene": "paddock_50",
+    "walks": 119451,
+    "walk_us_mean": 5.4,
+    "walk_share_of_tick": 0.187
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "walk_us_of_all",
+    "mean": 267.1,
+    "median": 197,
+    "p95": 705,
+    "max": 3324
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "interval_tests",
+    "mean": 18.12,
+    "median": 0,
+    "p95": 64,
+    "max": 192
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "interval_tests_of_one",
+    "mean": 15.57,
+    "median": 0,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "played_ticks",
+    "mean": 82.6,
+    "median": 0,
+    "p95": 517,
+    "max": 4567
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "box_tests",
+    "mean": 103.39,
+    "median": 72,
+    "p95": 285,
+    "max": 648
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 9.76,
+    "median": 10,
+    "p95": 17,
+    "max": 24
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "entity_searches_of_others",
+    "mean": 6.2,
+    "median": 0,
+    "p95": 3,
+    "max": 260
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "path_searches",
+    "mean": 0.18,
+    "median": 0,
+    "p95": 1,
+    "max": 3
+   },
+   {
+    "scene": "paddock_50",
+    "refused_requests": 0
+   },
+   {
+    "scene": "paddock_50",
+    "looks_of": "gallimimus",
+    "looks": 547,
+    "ticks_mean": 1.78,
+    "ticks_median": 1,
+    "ticks_p95": 4,
+    "ticks_max": 12,
+    "intervals_mean": 76.1,
+    "intervals_max": 729,
+    "boxes_mean": 180.3,
+    "boxes_max": 2343,
+    "longest_intervals": 729,
+    "longest_boxes": 1818
+   },
+   {
+    "scene": "paddock_100",
+    "ticks": 2400,
+    "tick_ms_mean": 2.692,
+    "tick_ms_median": 2.54,
+    "tick_ms_p95": 4.198,
+    "tick_ms_max": 10.079,
+    "ticks_over_50_ms": 0,
+    "walking_share": 0.155
+   },
+   {
+    "scene": "paddock_100",
+    "walks": 238592,
+    "walk_us_mean": 7.4,
+    "walk_share_of_tick": 0.272
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "walk_us_of_all",
+    "mean": 731.64,
+    "median": 660,
+    "p95": 1583,
+    "max": 5012
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "interval_tests",
+    "mean": 55.55,
+    "median": 58,
+    "p95": 183,
+    "max": 347
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "interval_tests_of_one",
+    "mean": 35.51,
+    "median": 56,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "played_ticks",
+    "mean": 363.41,
+    "median": 63,
+    "p95": 1689,
+    "max": 6777
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "box_tests",
+    "mean": 274.22,
+    "median": 254,
+    "p95": 606,
+    "max": 1098
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 21.71,
+    "median": 23,
+    "p95": 35,
+    "max": 46
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "entity_searches_of_others",
+    "mean": 12.74,
+    "median": 1,
+    "p95": 129,
+    "max": 260
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "path_searches",
+    "mean": 0.38,
+    "median": 0,
+    "p95": 2,
+    "max": 4
+   },
+   {
+    "scene": "paddock_100",
+    "refused_requests": 0
+   },
+   {
+    "scene": "paddock_100",
+    "looks_of": "gallimimus",
+    "looks": 1472,
+    "ticks_mean": 2.05,
+    "ticks_median": 2,
+    "ticks_p95": 5,
+    "ticks_max": 22,
+    "intervals_mean": 89.3,
+    "intervals_max": 1358,
+    "boxes_mean": 219.6,
+    "boxes_max": 5617,
+    "longest_intervals": 1358,
+    "longest_boxes": 1947
+   },
+   {
+    "scene": "paddock_20",
+    "ticks": 2400,
+    "tick_ms_mean": 0.723,
+    "tick_ms_median": 0.61,
+    "tick_ms_p95": 1.338,
+    "tick_ms_max": 21.83,
+    "ticks_over_50_ms": 0,
+    "walking_share": 0.135
+   },
+   {
+    "scene": "paddock_20",
+    "walks": 47689,
+    "walk_us_mean": 4.5,
+    "walk_share_of_tick": 0.124
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "walk_us_of_all",
+    "mean": 89.12,
+    "median": 60,
+    "p95": 331,
+    "max": 928
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "interval_tests",
+    "mean": 5.74,
+    "median": 0,
+    "p95": 64,
+    "max": 128
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "interval_tests_of_one",
+    "mean": 5.42,
+    "median": 0,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "played_ticks",
+    "mean": 32.09,
+    "median": 0,
+    "p95": 93,
+    "max": 4582
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "box_tests",
+    "mean": 37.39,
+    "median": 22,
+    "p95": 165,
+    "max": 562
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 3.62,
+    "median": 3,
+    "p95": 8,
+    "max": 12
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "entity_searches_of_others",
+    "mean": 2.24,
+    "median": 0,
+    "p95": 2,
+    "max": 250
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "path_searches",
+    "mean": 0.07,
+    "median": 0,
+    "p95": 1,
+    "max": 2
+   },
+   {
+    "scene": "paddock_20",
+    "refused_requests": 0
+   },
+   {
+    "scene": "paddock_20",
+    "looks_of": "gallimimus",
+    "looks": 230,
+    "ticks_mean": 1.63,
+    "ticks_median": 1,
+    "ticks_p95": 3,
+    "ticks_max": 8,
+    "intervals_mean": 59.8,
+    "intervals_max": 463,
+    "boxes_mean": 144.7,
+    "boxes_max": 1231,
+    "longest_intervals": 463,
+    "longest_boxes": 1231
+   }
+  ]
+ ]
+}
