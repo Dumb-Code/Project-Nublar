@@ -4777,7 +4777,7 @@ Built by 2026-12-24, with herd code around it. Check each line again when that c
 - [x] A wide animal's path starts at the cell that its footprint covers (D387). If the body does not fit there, it starts at the nearest of the 3 × 3 cells around it at the same height, and else at the vanilla start.
 - [x] An animal whose search starts inside cactus, powder snow or fire may path out through that block type, at a cost of at least 8, when its body fits (D387).
 - [x] No path search runs below the world floor (D387).
-- [x] Test item: if animals still stall at path nodes after the arrival fix, add a nudge. Not needed any more when the planner is the one driver; it must never skip a door, a gate or a take-off. It moves the path on when the animal is within 0.25 blocks of a node that does not advance (D388).
+- [x] Test item: if animals still stall at path nodes after the arrival fix, add a nudge. Not needed any more when the planner is the one driver; it must never skip a door, a gate or a take-off. It moves the path on when the animal is within 0.25 blocks of a node that does not advance (D388). A body that the end of a wall stops by half a hundredth of a block slides past it, wherever its lane is.
 - [x] Stuck detection.
   - Every 2 ticks add 2 to a window counter. Add 2 to a "trying" counter while a path is unfinished or the target is farther than width + 2. Neither counter runs while the animal stands on purpose (audit 874).
   - A move of 2 blocks resets both.
@@ -8113,7 +8113,7 @@ Special genes are a choice gene. Slots: 1 at 50 %, 2 at 75 % and 3 at 100 % DNA.
 | Thermal detection | T. rex, Velociraptor, Dilophosaurus | Bat (D870), salmon, squid, glow squid, frog |
 | Camouflage | T. rex, Velociraptor, Dilophosaurus | n/a |
 
-- One glow mask per model and sex serves all its skin sets. F2.4 supplies the glow layer that draws it.
+- One glow mask per model and sex serves all its skin sets. F2.4 supplies the glow layer that draws it. On a model whose cheek is a second pair of bones (`cheek2`), a mask with marks on `cheek2` alone does not glow while the mouth is open: read that bone too.
 - Cuttlefish, reed frog, tree frog and pit viper do not exist. `/projectnublar gene grant <player> <gene>` and a creative-tab item give their genes.
 
 #### Other genes
