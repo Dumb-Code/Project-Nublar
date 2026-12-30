@@ -54,7 +54,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 #### Fossil blocks per species
 
 - Code makes each fossil block: the host stone with the fossil overlay on top.
-- All six Beta species have fossil blocks.
+- All seven Beta species have fossil blocks.
 - A species has a block for a piece only when the sprite of that piece exists, in this repo or in the assets repo `Dumb-Code/ProjectNublar-Assets`. Each new sprite adds its block.
 - In a vein, each block rolls its own piece. If the vein's species has no block for that piece, the game skips that block, and the stone stays.
 - A vein never needs every piece. A vein never takes another species.
@@ -1414,9 +1414,9 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - It sends energy to conduits, machines and other mods' cables. Other mods' cables can take its full output.
 - Each tick, the running machines get their draw first. The power left over charges the machine buffers. The generator keeps in its own buffer only what is left after that.
 - One Basic Generator runs all four machines at base tier plus a first paddock of about 10 fence posts. A post draws 10 FE per tick.
-- **Overload.** When the demand on a network is more than its supply, the generator trips and stops. It stays off until the player removes load or adds a generator.
+- **Overload.** When the demand on a network is more than its supply, the generator trips and stops. It stays off until the player removes load or adds a generator, or, from F3.1, brings in enough outside power.
 - **Conduit capacity.** A network has no capacity limit. It carries all the energy that its generators make.
-- **Outside cables.** Other mods' cables connect to generators, machines and the Dinosaur Feeder (D515). Posts, pylons and conduits accept no outside cables.
+- **Outside cables.** Other mods' cables connect to generators, machines and the Dinosaur Feeder (D515). From F3.1 a Power Cable also accepts outside power (see Power grid → Other mods). Posts and pylons accept no outside cables.
 
 #### Saving and unloaded chunks
 
@@ -1559,7 +1559,7 @@ See Art list → Lab items. Advancement icons reuse these item sprites.
 **Changed since last review:** 17 machine-part grids approved. No stone parts, quartz slabs instead. First lab needs gold and nether quartz. Upgrades crafted fresh except the netherite tank. Paleontologist trades. New ids. No Identification Tag. Two creative items per lab machine.
 ## M2. Dinosaurs
 
-M2 makes the six Beta species into living animals: Tyrannosaurus, Velociraptor, Brachiosaurus, Triceratops, Dilophosaurus and Gallimimus.
+M2 makes the seven Beta species into living animals: Tyrannosaurus, Velociraptor, Brachiosaurus, Triceratops, Dilophosaurus, Gallimimus and Parasaurolophus.
 
 - Each species hatches small, grows smoothly, eats, drinks, rests, sleeps and leaves a carcass when it dies.
 - Each species looks, moves and sounds like itself. It has its own skins, clips, sounds and effects, and never borrows another species' assets.
@@ -1582,7 +1582,7 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 - **Shared food.** A herd gathers around one feeder or one tree. Each animal takes its own place, and the others wait their turn. A content herbivore grazes in its spare time and leaves the grass in place.
 - **Read at a glance.** Content animals sit, sniff, look around, graze and call softly. Hungry, thirsty, lonely or stressed animals pace to food and water, call more, sit less and turn aggressive.
 - **Hover box.** Any player who looks at a dinosaur sees a mood face and the icon of the need it lacks most. When a reason applies to that player, one more line says why the animal acts as it does. Otherwise there is no reason line (D715).
-- **Neglect kills.** If the park keeps failing them, animals lose health and die. They never attack a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops and the Brachiosaurus also break a High Security fence (D536).
+- **Neglect kills.** If the park keeps failing them, animals lose health and die. They never attack a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops, the Brachiosaurus and the Parasaurolophus also break a High Security fence (D536).
 - **Escape.** A hyper-intelligent animal that notices a dead fence section walks there and climbs out.
 
 #### Not in Beta
@@ -1598,7 +1598,7 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 - A knockdown from a heavy hit and a stumble while fleeing. Both need fall clips, and no species has one (D527).
 - A predator that grabs, shakes, throws or carries its prey, an ambush from water, and a temperature need (D532).
 
-#### The six species
+#### The seven species
 
 | Species | Diet | Sleep windows | Group (minimum, range) | Personal space | Answer to a threat |
 | --- | --- | --- | --- | --- | --- |
@@ -1608,6 +1608,7 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 | Triceratops | Herbivore, low plants | Diurnal: 22:00 to 06:00 | 4, herd of 4 to 6 | 8 blocks | Stands, roars and charges |
 | Brachiosaurus | Herbivore, high leaves | Diurnal: 22:00 to 06:00 | 3, herd of 3 to 5 | 10 blocks | Defends: bellow, then tail whip and stomp. Never flees |
 | Gallimimus | Omnivore | Diurnal: 22:00 to 06:00 | 6, herd of 6 to 12 | 5 blocks (startles at 6 by surprise, D704) | Flees. The herd bolts as one |
+| Parasaurolophus | Herbivore, low plants and high leaves | Diurnal: 22:00 to 06:00 | 5, herd of 5 to 10 | 7 blocks | Calls a warning, then the herd flees. A cornered one hits back |
 
 - A player near an animal's young or eggs provokes it at any distance it can see. The Brachiosaurus does not guard its eggs, only its young (D864). Herbivores also guard their herd area.
 - A player who breaks a nest block or an egg is attacked by the guarding parents at once. A player who breaks a feeder, a nest block or a tree that an animal eats from, close to that animal, raises its stress (D498).
@@ -1804,7 +1805,7 @@ A healthy, needs-met dinosaur meets every part of this table at once.
 | Thirst | Never below 25 %. Back above 75 % after each drink. Seeks water at 75 %, runs to it at 25 % |
 | Stamina | Above a third outside a chase. A herd leader is at 75 % or more when it starts a journey |
 | Sleep | Sleeps in each of its sleep windows each in-game day. Damage or a threat does not wake it |
-| Company | Its group near it has at least the species minimum (see "The six species") |
+| Company | Its group near it has at least the species minimum (see "The seven species") |
 | Stress | In the calm band all the time |
 | Food reachable | Its head reaches a diet source by a path its body fits (see below) |
 | Water reachable | Water whose surface its head reaches, from a stand point it can walk to |
@@ -1944,7 +1945,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Pace | Fast and light (speed 0.75) |
 | Player near | Startled at 6 blocks by surprise only: never by a player in view, by one noticed earlier and now out of sight only at familiarity 40 or less, by an unnoticed one only at 70 or less (D704). Flees a noticed player inside its reaction distance: 2.5 to 7.5 blocks around its 5-block personal space, closer for a known keeper, sooner for a feared player (D702). One startled animal makes the whole herd run |
 
-##### Common to all six
+##### Common to all seven
 
 - Babies take one extra nap each day and a longer night sleep. They call twice as often.
 - Content young play: they chase each other with no damage.
@@ -2017,7 +2018,7 @@ Engineering: feeding spots and the wait queue live on the feeder registry ("Need
 
 Each need has four bands: satisfied, wants, urgent, harmful. A need that the park does not supply makes the animal aggressive. Then it loses health and dies.
 
-- It never attacks a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops and the Brachiosaurus also break a High Security fence (D536), at any need level, 50 % per check (fence parity F29).
+- It never attacks a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops, the Brachiosaurus and the Parasaurolophus also break a High Security fence (D536), at any need level, 50 % per check (fence parity F29).
 - A hyper-intelligent animal climbs out at a dead fence section.
 - One stress step is 1 minute, 1,200 ticks. Each active cause adds 2 stress per step. Playtests tune both.
 - "Not set" values are open questions.
@@ -2198,7 +2199,7 @@ Effects that help a keeper (all in Beta): drinking drips, plant bits, blood drip
 
 #### Behaviour profile per species
 
-Temperament ratings are out of 10. Active hours, personal space and threat answers are in "The six species".
+Temperament ratings are out of 10. Active hours, personal space and threat answers are in "The seven species".
 
 | Species | Aggression | Intelligence | Group tendency | Metabolism | Group size and kind |
 | --- | --- | --- | --- | --- | --- |
@@ -2208,6 +2209,7 @@ Temperament ratings are out of 10. Active hours, personal space and threat answe
 | Triceratops | 5 to 7 | 1 to 2 | 6 to 7 | 5 to 7 | 4 to 6, herd |
 | Brachiosaurus | 1 to 2 | 0.5 to 1 | 5 to 7 | 8 to 10 | 3 to 5, herd |
 | Gallimimus | 1 to 3 | 2 to 3 | 7 to 10 | 7 to 8 | 6 to 12, herd |
+| Parasaurolophus | Not set | 2 to 3 (guess) | Not set | Not set | 5 to 10, herd |
 
 | Species | Diet and feeding style | Hunting style | Signature behaviours |
 | --- | --- | --- | --- |
@@ -2217,6 +2219,7 @@ Temperament ratings are out of 10. Active hours, personal space and threat answe
 | Triceratops | Grazes low plants. Herbivore feeder at ground height | None | Ram wind-up and charge. Low grazing. Snort. Breaks an unpowered fence of either kind (D536) |
 | Brachiosaurus | Browses high leaves, rears to reach. Very Tall Herbivore Feeder | None | High browsing on hind legs. Bellow. Ripples and screen shake. Breaks an unpowered fence of either kind (D536) |
 | Gallimimus | Pecks low plants, eats dropped meat and eggs. Herbivore and carnivore feeders | None | Herd travel, sentry, startle, burp. Breaks no fence (D536) |
+| Parasaurolophus | Grazes low plants, stands up on two legs for high leaves. Herbivore feeder | None | Walks on four legs, runs on two. One of three crests by fossil biome. Loud herd call. Breaks an unpowered fence of either kind (D536) |
 
 - Every Dilophosaurus carries poison from hatch. Every Velociraptor carries hyper intelligence from hatch: it opens chests and climbs out at a dead fence section.
 - The Brachiosaurus herd keeps to open ground.
@@ -2318,7 +2321,7 @@ Section 11.6: all seven are in Beta.
 | Poison | Its bite, and the Dilophosaurus spit, poisons. Its choices do not change | Found in the Dilophosaurus. Every Dilophosaurus carries it from hatch |
 | Gender swapping | Changes gender only in a one-gender group (bullets below). Its skin stays | 10 in-game days |
 | Lysine contingency | It needs lysine from food, or it falls into a coma and dies (bullets below) | Any species |
-| Bioluminescence | Its own choices do not change. Darkness does not hide it, so prey and hunters see it at night as by day (D871) | All six species. One glow mask per species, shared by all its skin sets |
+| Bioluminescence | Its own choices do not change. Darkness does not hide it, so prey and hunters see it at night as by day (D871) | All seven species. One glow mask per species, shared by all its skin sets |
 
 - **Hyper intelligence.** After it notices an unpowered fence, it walks to the dead section and climbs out. This is an approved exception to fence parity.
 - **Gender swapping.** It starts only when no animal of the other gender is in the group. It commits on day 8 if no animal of the other gender came, and finishes on day 10.
@@ -2494,7 +2497,7 @@ See Art list → each species (Sprites: raw and cooked meat), Fossils and amber 
 - **Gender.** Males and females look different.
 - **Skin set from the dig site.** The biome group that gave most of the DNA sets the skin set. At 100 % DNA the player picks any set.
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same. A colour that a clone roll, a laying or an edit gives is never the same shade as the animal's other layers: a too-close colour shifts a little (D796). Animals already saved keep their colours.
-- **Eyeshine** (D812). The eyes of every species glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. The Tyrannosaurus and the Dilophosaurus glow green-yellow, the Velociraptor amber gold, the Triceratops orange-red, the Brachiosaurus light green and the Gallimimus light blue.
+- **Eyeshine** (D812). The eyes of every species glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. Each species has its own colour: the Tyrannosaurus green-yellow, the Dilophosaurus mustard, the Velociraptor amber gold, the Triceratops orange-red, the Brachiosaurus light green, the Gallimimus light blue and the Parasaurolophus pale lemon.
 - **Pigment genes.** Fourteen hidden colour genes, such as albino, melanistic and piebald, plus vitiligo with age and the rare chimera. About one clone in twenty shows one. Carriers look normal and pass them to their young (D936).
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
 - **Triceratops horns.** Each Triceratops shows one of four horn sets in one of three horn colours. The player picks and edits both in the Sequencer. Bred young inherit them.
@@ -3160,7 +3163,7 @@ Herds travel together, packs hunt together, a leader rules each group, and calm 
 
 Rules that "Dinosaur behaviour" holds in full:
 
-- Group size per species, and young do not count until adult: see "Dinosaur behaviour", The six species, and When needs fail, Company.
+- Group size per species, and young do not count until adult: see "Dinosaur behaviour", The seven species, and When needs fail, Company.
 - A group above its maximum splits into two groups, each with its own leader. Crowding causes no stress, and a bigger herd only needs more room: see "Dinosaur behaviour", When needs fail, Company, and "Needs: hunger, thirst, stamina, sleep, stress and company", Room (D774).
 - A pack that loses its leader flees to safety first, then the top two by dominance contest the lead: see "Dinosaur behaviour", What a dinosaur can be doing, Groups and movement.
 - Alarm calls cross species: see "Dinosaur behaviour", Which activity wins.
@@ -3331,12 +3334,12 @@ Dinosaurs notice you, warn you before they strike, run or stand by species, and 
 
 Rules that "Dinosaur behaviour" holds in full:
 
-- Answer per species (Gallimimus flees, Triceratops attacks, Brachiosaurus defends with a bellow, tail whip and stomp): see "Dinosaur behaviour", The six species.
-- Carnivores stand or retreat by group threat, 2 × rule, 1.5 × to 2.5 × by the Stress Tolerance gene (D722): see "Dinosaur behaviour", The six species.
+- Answer per species (Gallimimus flees, Triceratops attacks, Brachiosaurus defends with a bellow, tail whip and stomp): see "Dinosaur behaviour", The seven species.
+- Carnivores stand or retreat by group threat, 2 × rule, 1.5 × to 2.5 × by the Stress Tolerance gene (D722): see "Dinosaur behaviour", The seven species.
 - A fight is weighed again while it runs, and a badly hurt animal breaks off (D523): see "Dinosaur behaviour", Conflict and moods.
 - Personal space: warn then attack, fleeing species flee at once with no warning: see "Dinosaur behaviour", Conflict and moods.
-- Personal-space radii (T. rex 10, Brachiosaurus 10, Triceratops 8, Dilophosaurus 6, Velociraptor 6, Gallimimus 5 blocks): see "Dinosaur behaviour", The six species.
-- Young provoke always, and eggs count as young: see "Dinosaur behaviour", The six species.
+- Personal-space radii (T. rex 10, Brachiosaurus 10, Triceratops 8, Dilophosaurus 6, Velociraptor 6, Gallimimus 5, Parasaurolophus 7 blocks): see "Dinosaur behaviour", The seven species.
+- Young provoke always, and eggs count as young: see "Dinosaur behaviour", The seven species.
 
 #### Detection
 
@@ -3430,7 +3433,7 @@ All seven special genes are in Beta. Donors that do not exist give their gene by
 | --- | --- | --- | --- |
 | Camouflage | Cuttlefish (by command until it exists) | Hard to see while still. Costs stamina | T. rex, Velociraptor, Dilophosaurus |
 | Gender swapping | Vanilla frog in Beta | One animal changes gender in a one-gender group. A female that is completely alone can, very rarely, lay one fertile egg (D872) | All |
-| Bioluminescence | Glow squid | Glow-in-the-dark patterns. Darkness does not hide the animal | All six |
+| Bioluminescence | Glow squid | Glow-in-the-dark patterns. Darkness does not hide the animal | All seven |
 | Lysine contingency | Chicken. Soy does not exist in Beta | Needs lysine from food, or coma and death | All |
 | Poison | Cave spider, bee | Bite or spit poisons the victim | Dilophosaurus, every one from hatch |
 | Hyper intelligence 1.0 and 2.0 | Camel, parrot, wolf, fox, mule | Raids chests, detects dead fence sections, +15 % intelligence and food and water detection | 1.0: Velociraptor, Dilophosaurus, Gallimimus. 2.0: Velociraptor. Every Velociraptor from hatch |
@@ -3465,7 +3468,7 @@ Fresh material gives much more DNA than a fossil.
 #### Items, skins, effects and sounds
 
 - **Items.** Lysine-rich food (chicken, eggs), soft tissue, fresh bones. No Lysine Pills item.
-- **Skins.** One bioluminescence glow mask per species (6 textures), shared by all its skin sets.
+- **Skins.** One bioluminescence glow mask per species, shared by all its skin sets. The Parasaurolophus has one for each crest.
 - **Effects.** Bioluminescent glow, the camouflage look. Vanilla poison and blindness effects.
 - **Sounds.** Clucking plays a chicken cluck. Imitation plays the imitated mob's sound.
 
@@ -3626,7 +3629,7 @@ The rules of F1.4 "Screen motion" apply: a click shows its result in the same fr
 
 - An unpowered wire is a ladder for every living entity.
 - Mobs always path around wires and posts.
-- Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops and the Brachiosaurus also break a High Security fence (D536). A breaker rolls 50 % per check, within 10 blocks, once. It ignores live wires.
+- Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops, the Brachiosaurus and the Parasaurolophus also break a High Security fence (D536). A breaker rolls 50 % per check, within 10 blocks, once. It ignores live wires.
 - A hyper-intelligent animal climbs out at a dead section (addition).
 
 #### Additions to the original
@@ -3723,7 +3726,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 - Beta has a basic generator and a Large Generator.
 - A generator burns any furnace fuel. It burns while it has fuel, also with no load.
 - The Large Generator makes fuel last longer.
-- Overload of a Basic Generator: it trips and stops at once. It starts again when the player removes load or adds a generator.
+- Overload of a Basic Generator: it trips and stops at once. It starts again when the player removes load, adds a generator or brings in enough outside power.
 - Overload of a Large Generator:
   - It gives the missing energy from its buffer and shows the overload on its displays.
   - If the load falls below the supply in time, it works on as before.
@@ -3759,13 +3762,23 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 #### Other mods
 
-- Other mods' cables connect to generators and machines only.
-- Posts, pylons and conduits stay closed to them.
-- An outside cable can take the full output of a generator.
+- Other mods' cables connect to generators, machines, the Dinosaur Feeder and Power Cables. Posts and pylons stay closed to them.
+- An outside cable can take the full output of a generator. It takes nothing out of a Power Cable or a machine.
+- **Outside power in a Power Cable.** Any side of a Power Cable or a Gold Power Cable accepts power from another mod. That power runs everything on the line: machines, feeders, fences and pylons. The line needs no Nublar generator.
+- **Order.** The generators pay first, up to their output. Outside power covers the rest. A generator that is off still gives what its buffer holds, as in F1.11. When no generator gives power, outside power runs the whole line.
+- **Overload.** A line trips only when its generators and the outside power together make less than the load. The generator then stops, and outside power still feeds the line with what comes in. A tripped Basic Generator starts again when the outside power of the last second covers what the generator cannot make. A tripped Large Generator still needs its pump. A Large Generator uses its own buffer only after the outside power, and it gives no warning while outside power covers the load.
+- **Too little outside power.** With no generator at work, nothing trips. The line shares what it gets. Machines and posts that get too little run out and stop.
+- **Outside power stops.** The line runs on what its cables hold. They fill up to 1 s of the line's load plus 200 FE (proposal, lead decides). Beside a generator that lasts longer, because the cables pay only the missing part. If the line used all that came in, the cables are empty and the power ends at once.
+- **Idle line.** With no generator at work, a line uses at least 10 FE per tick of its outside power, as much as one post (proposal, lead decides). So an idle lab loses its power when its cables are empty. That takes about 1 s for a lab that was idle, and about 30 s for a lab that used 280 FE per tick just before.
+- **Same rules as generator power.** Outside power has the same priorities, the same feed points and the same spread from post to post. The cable block where it enters counts as a generator for the loss per block.
+- **Unloaded chunks.** Nublar cannot see another mod's generator. When that generator unloads and its power stops, a loaded fence goes dark. A fence keeps its last state only when its own Power Cable leads into the unloaded land. Outside power that still comes in keeps the loaded part of a line at work.
+- **Time away.** Outside power gives no work for the time when the lab was not loaded (F1.15). Only Nublar fuel does.
+- **Server switch.** `power.cables_accept_outside_power` closes the Power Cables to outside power. Direct connections to machines and feeders stay open.
 
 #### Readouts
 
 - The hover box is always on. A client setting hides it.
+- While outside power comes in, the hover box of a generator adds a line, for example "Outside power: 120 FE/t". The number is what outside power paid for the load, as an average of the last second. The load line, the screen and the displays show the part that the generators carry.
 
 #### When the power fails
 
@@ -3847,7 +3860,7 @@ See Art list → Power: Large Generator, pylons, power line.
 
 **Engineering:** backlog F3.1 (pylons, Large Generator and fence power).
 
-**Changed since last review:** A wet sponge clears the dye of the Large Generator (D539). A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer first, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
+**Changed since last review:** Power Cables accept power from other mods (D1200, draft). A wet sponge clears the dye of the Large Generator (D539). A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer, after any outside power, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
 
 ### Feeders: carnivore, herbivore, live bait
 
